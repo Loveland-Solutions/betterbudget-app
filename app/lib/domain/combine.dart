@@ -290,6 +290,7 @@ class _Conflict implements Exception {
 /// be combined: one added to the schema has to be added.
 const combineKeys = <String, List<String>>{
   'accounts': ['id'],
+  'budgets': ['id'],
   'pay_schedules': ['id'],
   'payees': ['id'],
   'transactions': ['id'],
@@ -310,6 +311,8 @@ const combineKeys = <String, List<String>>{
 /// row is one thing (a pay's days make no sense taken from two answers).
 const _byColumn = {
   'accounts',
+  // Renamed on one computer, moved in the list on the other (#675).
+  'budgets',
   'payees',
   'transactions',
   'entries',
@@ -319,6 +322,8 @@ const _byColumn = {
 /// Parents before children: the order rows are put in. Taken away in the
 /// reverse.
 const combineOrder = [
+  // An account names its budget (#675).
+  'budgets',
   'accounts',
   'pay_schedules',
   'payees',
@@ -336,6 +341,7 @@ const combineOrder = [
 
 /// Every column that names a row of another table.
 const _references = <(String, String, String)>[
+  ('accounts', 'budget_id', 'budgets'),
   ('pay_schedules', 'category_id', 'accounts'),
   ('pay_schedules', 'account_id', 'accounts'),
   ('transactions', 'payee_id', 'payees'),

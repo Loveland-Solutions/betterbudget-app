@@ -55,6 +55,27 @@ class Accounts extends Table {
 
   /// What the person wrote about a category, shown under its name (v22).
   TextColumn get note => text().nullable()();
+
+  /// The budget it belongs to (v29, #675): a row of [Budgets]. Null is the
+  /// ledger's first budget, so every account and category already in a
+  /// ledger stays in it with nothing rewritten.
+  IntColumn get budgetId => integer().nullable()();
+}
+
+/// A budget besides the ledger's first (v29, #675; ADR 0004, "Several
+/// budgets in one ledger"). The first budget has no row: it is every account
+/// whose [Accounts.budgetId] is null, so two computers upgrading on their
+/// own never each make one under its own id. Each row here is made by a
+/// person on one computer, and reaches the others as any row does.
+// Not `Budget`: that is the budget's arithmetic (domain/budget.dart).
+@DataClassName('BudgetRow')
+class Budgets extends Table {
+  IntColumn get id => integer().autoIncrement().clientDefault(newRowId)();
+  TextColumn get name => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  /// Deleted: its accounts and categories went with it.
+  IntColumn get deletedAt => integer().nullable()();
 }
 
 /// Small settings the user chose, by key. The Savings steps keep their
@@ -1240,6 +1261,7 @@ class SharedKey {
 @DriftDatabase(
   tables: [
     Accounts,
+    Budgets,
     PaySchedules,
     Payees,
     Transactions,
@@ -1297,7 +1319,7 @@ class AppDatabase extends _$AppDatabase {
   String? thisComputer;
 
   @override
-  int get schemaVersion => 28;
+  int get schemaVersion => 29;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1564,6 +1586,15 @@ class AppDatabase extends _$AppDatabase {
           // what was counted (#119). Empty on every row already here: no
           // row is a count, so nothing is shown or counted differently.
           await _addColumnOnce(m, transactions, transactions.countedMinor);
+        }
+        if (from < 29) {
+          // Several budgets in one ledger (#675). A table of the budgets
+          // made from now on, empty, and a column naming an account's
+          // budget, empty on every account and category already here: empty
+          // is the first budget, so everything stays where it is and counts
+          // as it did.
+          await _createTableOnce(m, budgets);
+          await _addColumnOnce(m, accounts, accounts.budgetId);
         }
         // Each trigger names its table's columns: made afresh after every
         // upgrade, whatever it changed.
@@ -2355,6 +2386,8 @@ class AppDatabase extends _$AppDatabase {
     bool whole = false,
   }) async {
     const parentsFirst = [
+      // An account names its budget (#675).
+      'budgets',
       'accounts',
       'pay_schedules',
       'payees',
@@ -2693,6 +2726,9 @@ class AppDatabase extends _$AppDatabase {
 
   Future<LedgerData> loadLedger() async {
     final accountRows = await select(accounts).get();
+    final otherBudgetRows = await (select(
+      budgets,
+    )..where((b) => b.deletedAt.isNull())).get();
     final payeeNames = {
       for (final p in await select(payees).get()) p.id: p.name,
     };
@@ -2757,7 +2793,12 @@ class AppDatabase extends _$AppDatabase {
             currency: Currency.fromCode(a.currency),
             budgetGroup: a.budgetGroup,
             note: a.note,
+            budgetId: a.budgetId,
           ),
+      ],
+      otherBudgets: [
+        for (final b in otherBudgetRows)
+          BudgetInfo(id: b.id, name: b.name, sortOrder: b.sortOrder),
       ],
       prefs: {for (final p in prefRows) p.key: p.value},
       payeeRules: [for (final r in ruleRows) _ruleInfo(r, ruleLinks)],
@@ -4102,6 +4143,7 @@ class AppDatabase extends _$AppDatabase {
     required AccountType type,
     Currency currency = Currency.mnt,
     bool cash = false,
+    int? budget,
   }) => transaction(() async {
     final last =
         await (selectOnly(accounts)..addColumns([accounts.sortOrder.max()]))
@@ -4114,10 +4156,39 @@ class AppDatabase extends _$AppDatabase {
       sortOrder: (last ?? 0) + 1,
     );
     await (update(accounts)..where((a) => a.id.equals(id))).write(
-      AccountsCompanion(currency: Value(currency.code)),
+      AccountsCompanion(currency: Value(currency.code), budgetId: Value(budget)),
     );
     return id;
   });
+
+  // ---------- budgets (#675) ----------
+
+  /// A new budget named [name], after the others; its id. It starts with no
+  /// accounts and no categories.
+  Future<int> createBudget(String name) => transaction(() async {
+    final last =
+        await (selectOnly(budgets)..addColumns([budgets.sortOrder.max()]))
+            .map((r) => r.read(budgets.sortOrder.max()))
+            .getSingle();
+    return into(budgets).insert(
+      BudgetsCompanion.insert(
+        name: name.trim(),
+        sortOrder: Value((last ?? 0) + 1),
+      ),
+    );
+  });
+
+  /// Names budget [id] (null: the first, whose name is a setting, as it has
+  /// no row).
+  Future<void> renameBudget(int? id, String name) async {
+    if (id == null) {
+      await setPreference(BudgetListKeys.firstName, name.trim());
+      return;
+    }
+    await (update(budgets)..where((b) => b.id.equals(id))).write(
+      BudgetsCompanion(name: Value(name.trim())),
+    );
+  }
 
   /// Marks what an account is for on the Savings steps; null clears it.
   Future<void> setAccountRole(int accountId, AccountRole? role) =>
@@ -6037,26 +6108,37 @@ class AppDatabase extends _$AppDatabase {
     String name, {
     Currency currency = Currency.mnt,
     int? paidFrom,
+    int? budget,
   }) => transaction(() async {
     final id = await into(accounts).insert(
       AccountsCompanion.insert(
         // A category is its name in its currency, as combine counts them:
         // one row on every computer that makes it, by hand or for a phone
         // or an import. (A bank account isn't: two of one name may be two
-        // accounts.)
+        // accounts.) In a budget besides the first, the budget is part of
+        // that: Fuel in two budgets is two categories (#675). The first
+        // budget's key is as it always was, so its categories keep theirs.
         id: await _freeId(
           accounts,
           SharedKey(
             'category',
-            '${currency.code}|${name.trim().toLowerCase()}',
+            [
+              if (budget != null) 'budget $budget',
+              currency.code,
+              name.trim().toLowerCase(),
+            ].join('|'),
           ),
         ),
         name: name.trim(),
         type: AccountType.expense,
         currency: Value(currency.code),
+        budgetId: Value(budget),
       ),
     );
-    await _setPaidFrom(id, paidFrom ?? await _firstPaidFrom(currency));
+    await _setPaidFrom(
+      id,
+      paidFrom ?? await _firstPaidFrom(currency, budget: budget),
+    );
     return id;
   });
 
@@ -7401,15 +7483,17 @@ class AppDatabase extends _$AppDatabase {
   /// A new category's Paid from when nothing said one: the account pay
   /// goes into, in [currency], or that currency's first account (as the
   /// v23 upgrade, [fillPaidFrom]). Null with no account in it.
-  Future<int?> _firstPaidFrom(Currency currency) async {
+  Future<int?> _firstPaidFrom(Currency currency, {int? budget}) async {
     final here = [
       for (final r in await customSelect(
         'SELECT id FROM accounts '
         "WHERE type IN ('asset', 'liability') AND deleted_at IS NULL "
         'AND archived_at IS NULL AND currency = ? '
         "AND (role IS NULL OR role NOT IN ('mortgage', 'studentLoan')) "
+        // Only an account in the category's own budget pays it (#675).
+        'AND budget_id IS ? '
         'ORDER BY sort_order, id',
-        variables: [Variable(currency.code)],
+        variables: [Variable(currency.code), Variable(budget)],
         readsFrom: {accounts},
       ).get())
         r.read<int>('id'),

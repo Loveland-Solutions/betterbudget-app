@@ -159,6 +159,17 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _budgetIdMeta = const VerificationMeta(
+    'budgetId',
+  );
+  @override
+  late final GeneratedColumn<int> budgetId = GeneratedColumn<int>(
+    'budget_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -175,6 +186,7 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     role,
     budgetGroup,
     note,
+    budgetId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -268,6 +280,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('budget_id')) {
+      context.handle(
+        _budgetIdMeta,
+        budgetId.isAcceptableOrUnknown(data['budget_id']!, _budgetIdMeta),
+      );
+    }
     return context;
   }
 
@@ -337,6 +355,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      budgetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}budget_id'],
+      ),
     );
   }
 
@@ -381,6 +403,11 @@ class Account extends DataClass implements Insertable<Account> {
 
   /// What the person wrote about a category, shown under its name (v22).
   final String? note;
+
+  /// The budget it belongs to (v29, #675): a row of [Budgets]. Null is the
+  /// ledger's first budget, so every account and category already in a
+  /// ledger stays in it with nothing rewritten.
+  final int? budgetId;
   const Account({
     required this.id,
     required this.name,
@@ -396,6 +423,7 @@ class Account extends DataClass implements Insertable<Account> {
     this.role,
     this.budgetGroup,
     this.note,
+    this.budgetId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -434,6 +462,9 @@ class Account extends DataClass implements Insertable<Account> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || budgetId != null) {
+      map['budget_id'] = Variable<int>(budgetId);
+    }
     return map;
   }
 
@@ -463,6 +494,9 @@ class Account extends DataClass implements Insertable<Account> {
           ? const Value.absent()
           : Value(budgetGroup),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      budgetId: budgetId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(budgetId),
     );
   }
 
@@ -490,6 +524,7 @@ class Account extends DataClass implements Insertable<Account> {
       ),
       budgetGroup: serializer.fromJson<String?>(json['budgetGroup']),
       note: serializer.fromJson<String?>(json['note']),
+      budgetId: serializer.fromJson<int?>(json['budgetId']),
     );
   }
   @override
@@ -514,6 +549,7 @@ class Account extends DataClass implements Insertable<Account> {
       ),
       'budgetGroup': serializer.toJson<String?>(budgetGroup),
       'note': serializer.toJson<String?>(note),
+      'budgetId': serializer.toJson<int?>(budgetId),
     };
   }
 
@@ -532,6 +568,7 @@ class Account extends DataClass implements Insertable<Account> {
     Value<AccountRole?> role = const Value.absent(),
     Value<String?> budgetGroup = const Value.absent(),
     Value<String?> note = const Value.absent(),
+    Value<int?> budgetId = const Value.absent(),
   }) => Account(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -547,6 +584,7 @@ class Account extends DataClass implements Insertable<Account> {
     role: role.present ? role.value : this.role,
     budgetGroup: budgetGroup.present ? budgetGroup.value : this.budgetGroup,
     note: note.present ? note.value : this.note,
+    budgetId: budgetId.present ? budgetId.value : this.budgetId,
   );
   Account copyWithCompanion(AccountsCompanion data) {
     return Account(
@@ -572,6 +610,7 @@ class Account extends DataClass implements Insertable<Account> {
           ? data.budgetGroup.value
           : this.budgetGroup,
       note: data.note.present ? data.note.value : this.note,
+      budgetId: data.budgetId.present ? data.budgetId.value : this.budgetId,
     );
   }
 
@@ -591,7 +630,8 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('payday: $payday, ')
           ..write('role: $role, ')
           ..write('budgetGroup: $budgetGroup, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('budgetId: $budgetId')
           ..write(')'))
         .toString();
   }
@@ -612,6 +652,7 @@ class Account extends DataClass implements Insertable<Account> {
     role,
     budgetGroup,
     note,
+    budgetId,
   );
   @override
   bool operator ==(Object other) =>
@@ -630,7 +671,8 @@ class Account extends DataClass implements Insertable<Account> {
           other.payday == this.payday &&
           other.role == this.role &&
           other.budgetGroup == this.budgetGroup &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.budgetId == this.budgetId);
 }
 
 class AccountsCompanion extends UpdateCompanion<Account> {
@@ -648,6 +690,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<AccountRole?> role;
   final Value<String?> budgetGroup;
   final Value<String?> note;
+  final Value<int?> budgetId;
   const AccountsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -663,6 +706,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.role = const Value.absent(),
     this.budgetGroup = const Value.absent(),
     this.note = const Value.absent(),
+    this.budgetId = const Value.absent(),
   });
   AccountsCompanion.insert({
     this.id = const Value.absent(),
@@ -679,6 +723,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.role = const Value.absent(),
     this.budgetGroup = const Value.absent(),
     this.note = const Value.absent(),
+    this.budgetId = const Value.absent(),
   }) : name = Value(name),
        type = Value(type);
   static Insertable<Account> custom({
@@ -696,6 +741,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<String>? role,
     Expression<String>? budgetGroup,
     Expression<String>? note,
+    Expression<int>? budgetId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -712,6 +758,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (role != null) 'role': role,
       if (budgetGroup != null) 'budget_group': budgetGroup,
       if (note != null) 'note': note,
+      if (budgetId != null) 'budget_id': budgetId,
     });
   }
 
@@ -730,6 +777,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<AccountRole?>? role,
     Value<String?>? budgetGroup,
     Value<String?>? note,
+    Value<int?>? budgetId,
   }) {
     return AccountsCompanion(
       id: id ?? this.id,
@@ -746,6 +794,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       role: role ?? this.role,
       budgetGroup: budgetGroup ?? this.budgetGroup,
       note: note ?? this.note,
+      budgetId: budgetId ?? this.budgetId,
     );
   }
 
@@ -798,6 +847,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (budgetId.present) {
+      map['budget_id'] = Variable<int>(budgetId.value);
+    }
     return map;
   }
 
@@ -817,7 +869,307 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('payday: $payday, ')
           ..write('role: $role, ')
           ..write('budgetGroup: $budgetGroup, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('budgetId: $budgetId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, BudgetRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BudgetsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+    clientDefault: newRowId,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, sortOrder, deletedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'budgets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BudgetRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BudgetRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BudgetRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $BudgetsTable createAlias(String alias) {
+    return $BudgetsTable(attachedDatabase, alias);
+  }
+}
+
+class BudgetRow extends DataClass implements Insertable<BudgetRow> {
+  final int id;
+  final String name;
+  final int sortOrder;
+
+  /// Deleted: its accounts and categories went with it.
+  final int? deletedAt;
+  const BudgetRow({
+    required this.id,
+    required this.name,
+    required this.sortOrder,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    return map;
+  }
+
+  BudgetsCompanion toCompanion(bool nullToAbsent) {
+    return BudgetsCompanion(
+      id: Value(id),
+      name: Value(name),
+      sortOrder: Value(sortOrder),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory BudgetRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BudgetRow(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+    };
+  }
+
+  BudgetRow copyWith({
+    int? id,
+    String? name,
+    int? sortOrder,
+    Value<int?> deletedAt = const Value.absent(),
+  }) => BudgetRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    sortOrder: sortOrder ?? this.sortOrder,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  BudgetRow copyWithCompanion(BudgetsCompanion data) {
+    return BudgetRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, sortOrder, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BudgetRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.sortOrder == this.sortOrder &&
+          other.deletedAt == this.deletedAt);
+}
+
+class BudgetsCompanion extends UpdateCompanion<BudgetRow> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<int> sortOrder;
+  final Value<int?> deletedAt;
+  const BudgetsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  });
+  BudgetsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.sortOrder = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  }) : name = Value(name);
+  static Insertable<BudgetRow> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? sortOrder,
+    Expression<int>? deletedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+    });
+  }
+
+  BudgetsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<int>? sortOrder,
+    Value<int?>? deletedAt,
+  }) {
+    return BudgetsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      sortOrder: sortOrder ?? this.sortOrder,
+      deletedAt: deletedAt ?? this.deletedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -2902,9 +3254,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   final String? bankPayee;
 
   /// A count of a cash account (v28, #119): what the person counted in it
-  /// on [date]. The row's own amount is the difference, always this less
-  /// every other row of the account dated up to the count
-  /// ([AppDatabase.settleCounts]). Null on every other row.
+  /// on [date]. The row's own amount is the difference from what the rows
+  /// held when it was counted ([AppDatabase.postCount]), an ordinary
+  /// row from then on. Null on every other row.
   final int? countedMinor;
   final int createdAt;
   final int updatedAt;
@@ -7930,6 +8282,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $AccountsTable accounts = $AccountsTable(this);
+  late final $BudgetsTable budgets = $BudgetsTable(this);
   late final $PaySchedulesTable paySchedules = $PaySchedulesTable(this);
   late final $PayeesTable payees = $PayeesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
@@ -7959,6 +8312,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     accounts,
+    budgets,
     paySchedules,
     payees,
     transactions,
@@ -7991,6 +8345,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<AccountRole?> role,
   Value<String?> budgetGroup,
   Value<String?> note,
+  Value<int?> budgetId,
 });
 typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int> id,
@@ -8007,6 +8362,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<AccountRole?> role,
   Value<String?> budgetGroup,
   Value<String?> note,
+  Value<int?> budgetId,
 });
 
 final class $$AccountsTableReferences
@@ -8206,6 +8562,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get budgetId => $composableBuilder(
+    column: $table.budgetId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8438,6 +8799,11 @@ class $$AccountsTableOrderingComposer
     column: $table.note,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get budgetId => $composableBuilder(
+    column: $table.budgetId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AccountsTableAnnotationComposer
@@ -8498,6 +8864,9 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<int> get budgetId =>
+      $composableBuilder(column: $table.budgetId, builder: (column) => column);
 
   Expression<T> transactionsRefs<T extends Object>(
     Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
@@ -8700,6 +9069,7 @@ class $$AccountsTableTableManager
                 Value<AccountRole?> role = const Value.absent(),
                 Value<String?> budgetGroup = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<int?> budgetId = const Value.absent(),
               }) => AccountsCompanion(
                 id: id,
                 name: name,
@@ -8715,6 +9085,7 @@ class $$AccountsTableTableManager
                 role: role,
                 budgetGroup: budgetGroup,
                 note: note,
+                budgetId: budgetId,
               ),
           createCompanionCallback:
               ({
@@ -8732,6 +9103,7 @@ class $$AccountsTableTableManager
                 Value<AccountRole?> role = const Value.absent(),
                 Value<String?> budgetGroup = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<int?> budgetId = const Value.absent(),
               }) => AccountsCompanion.insert(
                 id: id,
                 name: name,
@@ -8747,6 +9119,7 @@ class $$AccountsTableTableManager
                 role: role,
                 budgetGroup: budgetGroup,
                 note: note,
+                budgetId: budgetId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8932,6 +9305,182 @@ typedef $$AccountsTableProcessedTableManager =
         bool payeeRulesRefs,
         bool payeeRuleAccountsRefs,
       })
+    >;
+typedef $$BudgetsTableCreateCompanionBuilder = BudgetsCompanion Function({
+  Value<int> id,
+  required String name,
+  Value<int> sortOrder,
+  Value<int?> deletedAt,
+});
+typedef $$BudgetsTableUpdateCompanionBuilder = BudgetsCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<int> sortOrder,
+  Value<int?> deletedAt,
+});
+
+class $$BudgetsTableFilterComposer
+    extends Composer<_$AppDatabase, $BudgetsTable> {
+  $$BudgetsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BudgetsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BudgetsTable> {
+  $$BudgetsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BudgetsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BudgetsTable> {
+  $$BudgetsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$BudgetsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BudgetsTable,
+          BudgetRow,
+          $$BudgetsTableFilterComposer,
+          $$BudgetsTableOrderingComposer,
+          $$BudgetsTableAnnotationComposer,
+          $$BudgetsTableCreateCompanionBuilder,
+          $$BudgetsTableUpdateCompanionBuilder,
+          (BudgetRow, BaseReferences<_$AppDatabase, $BudgetsTable, BudgetRow>),
+          BudgetRow,
+          PrefetchHooks Function()
+        > {
+  $$BudgetsTableTableManager(_$AppDatabase db, $BudgetsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BudgetsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BudgetsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BudgetsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+              }) => BudgetsCompanion(
+                id: id,
+                name: name,
+                sortOrder: sortOrder,
+                deletedAt: deletedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                Value<int> sortOrder = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+              }) => BudgetsCompanion.insert(
+                id: id,
+                name: name,
+                sortOrder: sortOrder,
+                deletedAt: deletedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BudgetsTable, BudgetRow>(table),
+                  BaseReferences<_$AppDatabase, $BudgetsTable, BudgetRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BudgetsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BudgetsTable,
+      BudgetRow,
+      $$BudgetsTableFilterComposer,
+      $$BudgetsTableOrderingComposer,
+      $$BudgetsTableAnnotationComposer,
+      $$BudgetsTableCreateCompanionBuilder,
+      $$BudgetsTableUpdateCompanionBuilder,
+      (BudgetRow, BaseReferences<_$AppDatabase, $BudgetsTable, BudgetRow>),
+      BudgetRow,
+      PrefetchHooks Function()
     >;
 typedef $$PaySchedulesTableCreateCompanionBuilder =
     PaySchedulesCompanion Function({
@@ -15234,6 +15783,8 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$AccountsTableTableManager get accounts =>
       $$AccountsTableTableManager(_db, _db.accounts);
+  $$BudgetsTableTableManager get budgets =>
+      $$BudgetsTableTableManager(_db, _db.budgets);
   $$PaySchedulesTableTableManager get paySchedules =>
       $$PaySchedulesTableTableManager(_db, _db.paySchedules);
   $$PayeesTableTableManager get payees =>

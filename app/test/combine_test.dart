@@ -67,6 +67,7 @@ Row pref(String key, String value) => {'key': key, 'value': value};
 /// A ledger: checking (1), cash (2), Groceries (3), Income (4), and one
 /// purchase (transaction 10, entries 20 and 21).
 LedgerRows ledger() => {
+  'budgets': [],
   'accounts': [
     account(1, 'Checking'),
     account(2, 'Cash'),
@@ -212,6 +213,24 @@ void main() {
     final result = combined();
     expect(row(result, 'accounts', 2)['name'], 'Wallet');
     expect(row(result, 'accounts', 2)['archived_at'], 500);
+  });
+
+  test('a budget made there comes in with its account, and a budget renamed '
+      'on one and moved on the other keeps both (#675)', () {
+    theirs['budgets']!.add({'id': 9, 'name': 'Business', 'sort_order': 1});
+    theirs['accounts']!.add({...account(8, 'Business checking'), 'budget_id': 9});
+    var result = combined();
+    expect(row(result, 'budgets', 9)['name'], 'Business');
+    expect(row(result, 'accounts', 8)['budget_id'], 9);
+
+    base = result;
+    mine = copy(base);
+    theirs = copy(base);
+    row(mine, 'budgets', 9)['name'] = 'The shop';
+    row(theirs, 'budgets', 9)['sort_order'] = 4;
+    result = combined();
+    expect(row(result, 'budgets', 9)['name'], 'The shop');
+    expect(row(result, 'budgets', 9)['sort_order'], 4);
   });
 
   test('one account given two names is asked about', () {
