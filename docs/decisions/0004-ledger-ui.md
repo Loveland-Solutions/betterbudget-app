@@ -8603,3 +8603,31 @@ Left. The owner picked **the column**.
   sentence) and the tooltip (a warning that must be hovered isn't one).
 - Not yet on the phone: an opened category there stacks Assigned, Spent and Left the
   same way (#672).
+
+## Several budgets in one ledger (owner, 2026-11-29, #675)
+
+The owner wants to track a business's expenses in BetterBudget beside the household's, as
+a separate budget, each account belonging to one of them. Already decided when asked: no
+combined view of the budgets ("I don't need this").
+
+Two were sketched: **one ledger with a budget for each account** (recommended) and a
+separate ledger file for each budget, with its own recovery key, folder and phones. The
+owner picked **one ledger**.
+
+- **A Budget switcher at the top of the sidebar** (Household ▾): the sidebar's accounts,
+  Net worth, the Budget page and Payees are the open budget's. One recovery key, one
+  folder, one set of backups, the same phones.
+- **A new account goes into the budget that's open** (owner: "you should assume that if
+  I'm adding an account it should be added to the budget I'm currently in"). Add account
+  has no Budget field; that was sketched and sent back. A new category goes into the open
+  budget too, and its Paid from offers that budget's accounts.
+- **Every phone shows every budget** (owner's pick over each phone choosing its own), with
+  the same switcher.
+- **Savings is the household's only** (owner's pick): the first budget keeps the Savings
+  steps, the Safety net and goals; another budget has no Savings section.
+- **Paying yourself from the business counts in both** (owner's pick of three): money
+  moved from a Business account to a Household account is spent in Business, under a
+  category picked for it (Owner's pay, say), and Income in Household, as a paycheck is.
+  Rejected: Income in Household only, and counting it in neither.
+- **The ledger already there becomes the first budget, Household**, every row kept; the
+  upgrade has its test, and the file is copied beside itself first, as every upgrade is.

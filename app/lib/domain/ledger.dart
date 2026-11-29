@@ -136,6 +136,29 @@ DateTime parseDateKey(String s) {
   return DateTime(p[0], p[1], p[2]);
 }
 
+/// One of a ledger's budgets (#675; ADR 0004, "Several budgets in one
+/// ledger"). The first has a null [id] and no row of its own: it is every
+/// account with no budget, and keeps the Savings steps. Its [name] is null
+/// until the person names it, and the screen then says "Household".
+class BudgetInfo {
+  const BudgetInfo({required this.id, required this.name, this.sortOrder = 0});
+
+  /// The ledger's first budget, named [name] (null: not named yet).
+  const BudgetInfo.first(this.name) : id = null, sortOrder = -1;
+
+  final int? id;
+  final String? name;
+  final int sortOrder;
+
+  bool get isFirst => id == null;
+}
+
+/// The settings kept for the budgets (#675), synced like any other.
+abstract final class BudgetListKeys {
+  /// The first budget's name, once the person gives it one.
+  static const firstName = 'budgets.firstName';
+}
+
 class AccountInfo {
   const AccountInfo({
     required this.id,
@@ -151,7 +174,12 @@ class AccountInfo {
     this.currency = Currency.mnt,
     this.budgetGroup,
     this.note,
+    this.budgetId,
   });
+
+  /// The budget it belongs to (#675): a [BudgetInfo]'s id, or null for the
+  /// ledger's first budget, which every account made before v29 is in.
+  final int? budgetId;
 
   /// A spending category's group on the Budget page (#100): a heading
   /// over it. Null: none.
@@ -1324,7 +1352,15 @@ class LedgerData {
     this.budgetAmounts = const [],
     List<CategoryPlan> plans = const [],
     this.paidFrom = const {},
+    List<BudgetInfo> otherBudgets = const [],
   }) : accounts = {for (final a in accounts) a.id: a},
+       budgets = [
+         BudgetInfo.first(prefs[BudgetListKeys.firstName]),
+         ...([...otherBudgets]..sort((a, b) {
+           final o = a.sortOrder.compareTo(b.sortOrder);
+           return o != 0 ? o : a.id!.compareTo(b.id!);
+         })),
+       ],
        plans = {for (final p in plans) p.categoryId: p} {
     // Amounts tell two currencies with one symbol apart only while both
     // are held.
@@ -1333,6 +1369,15 @@ class LedgerData {
         if (a.isBalanceSheet && !a.deleted) a.currency,
     });
   }
+
+  /// The ledger's budgets, the first one first (#675): it has a null id,
+  /// and the others follow in the order they were made.
+  final List<BudgetInfo> budgets;
+
+  /// The accounts and categories in budget [id] (null: the first), deleted
+  /// ones included, as [accounts] has them.
+  Iterable<AccountInfo> inBudget(int? id) =>
+      accounts.values.where((a) => a.budgetId == id);
 
   /// By spending category, the account it's paid from (#180): its bills
   /// are scheduled there and its forecast spending comes out of it. Any
