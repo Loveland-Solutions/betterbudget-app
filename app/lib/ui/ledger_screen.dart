@@ -72,6 +72,7 @@ import 'theme.dart';
 
 part 'accounts.dart';
 part 'budget.dart';
+part 'budgets.dart';
 part 'how_often.dart';
 part 'import_dialog.dart';
 part 'pay_setup.dart';
@@ -1300,6 +1301,8 @@ class _LedgerScreenState extends State<LedgerScreen>
           account?.currency ??
           (data == null ? Currency.mnt : Budget.currencyOf(data)),
       paidFrom: account?.id,
+      // In the budget the row's account is in (#675).
+      budget: account == null ? _openBudget : account.budgetId,
     );
   }
 
@@ -3258,7 +3261,11 @@ class _LedgerScreenState extends State<LedgerScreen>
       final into =
           s.categoryId ??
           _uncategorizedId(data) ??
-          (madeHolding = await db.createCategory(t.importUncategorized));
+          (madeHolding = await db.createCategory(
+            t.importUncategorized,
+            // The counted account's budget, the one that's open (#675).
+            budget: _openBudget,
+          ));
       // The popup says what was saved, not what the panel last showed.
       saved = await db.postCount(
         accountId: account.id,
@@ -4620,7 +4627,8 @@ class _LedgerScreenState extends State<LedgerScreen>
               editing: _editing,
               hoveredStatus: _hoveredStatus,
               categories: data.knownCategories,
-              transferTargets: open,
+              // Every budget's, as an account's register offers (#675).
+              transferTargets: data.openAccountsInEveryBudget,
               allAccounts: data.accounts,
               unclearedCheck: data.unclearedCheck,
               pointed: _pointed,
@@ -5426,6 +5434,74 @@ class _LedgerScreenState extends State<LedgerScreen>
     });
   }
 
+  // ---------- budgets (#675) ----------
+
+  /// The budget this computer has open in [d]: the one its own setting
+  /// names, while that budget still exists; else the first (null).
+  int? _openBudgetIn(LedgerData d) {
+    final id = int.tryParse(d.prefs[SyncKeys.openBudget] ?? '');
+    return id != null && d.budgets.any((b) => b.id == id) ? id : null;
+  }
+
+  /// The budget the screen shows: null is the first.
+  int? get _openBudget => _data?.viewing?.id;
+
+  /// Opens budget [id] (null: the first). Only this computer's setting
+  /// changes; the next snapshot shows it, and an account of the budget
+  /// left open takes the register.
+  Future<void> _showBudget(int? id) async {
+    if (id == _openBudget) return;
+    if (!_mayLeave()) return;
+    _endReconcile();
+    await db.setPreference(SyncKeys.openBudget, id?.toString());
+  }
+
+  /// Asks a name, makes the budget and opens it. Undo takes it out again
+  /// and opens the budget that was open.
+  Future<void> _newBudget() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => const _NewBudgetWindow(),
+    );
+    if (name == null || !mounted) return;
+    final was = _openBudget;
+    final int id;
+    try {
+      id = await db.createBudget(name);
+      await db.setPreference(SyncKeys.openBudget, '$id');
+    } catch (e) {
+      if (mounted) _showFailure(context.t.ledgerCouldntSave, error: e);
+      return;
+    }
+    if (!mounted) return;
+    _did(
+      context.t.budgetsMade(name),
+      // Opening it says it was made: no toast (as for a new account).
+      toast: false,
+      undo: () async {
+        await db.setPreference(SyncKeys.openBudget, was?.toString());
+        await db.removeBudget(id);
+      },
+      redo: () async {
+        await db.createBudget(name, id: id);
+        await db.setPreference(SyncKeys.openBudget, '$id');
+      },
+    );
+  }
+
+  /// Names [b] [name], with undo.
+  Future<void> _renameBudget(BudgetInfo b, String name) async {
+    final t = context.t;
+    final old = b.name;
+    await db.renameBudget(b.id, name);
+    if (!mounted) return;
+    _did(
+      t.ledgerRenamed(budgetNameOf(t, b), name),
+      undo: () => db.renameBudget(b.id, old),
+      redo: () => db.renameBudget(b.id, name),
+    );
+  }
+
   // ---------- accounts ----------
 
   void _openNewAccount() {
@@ -5453,6 +5529,8 @@ class _LedgerScreenState extends State<LedgerScreen>
         type: type,
         currency: currency,
         cash: cash,
+        // Into the budget that's open (owner, 2026-11-29, #675).
+        budget: _openBudget,
       );
     } catch (e) {
       debugPrint('Add account failed: $e');
@@ -6268,6 +6346,8 @@ class _LedgerScreenState extends State<LedgerScreen>
           e.name,
           currency: e.currency,
           paidFrom: e.paidFrom,
+          // A new category goes into the budget that's open (#675).
+          budget: _openBudget,
         );
         await settings();
         if (e.plan != null) {
@@ -7522,7 +7602,8 @@ class _LedgerScreenState extends State<LedgerScreen>
               if (!identical(loaded, _loaded) || incomeWord != _incomeWord) {
                 _loaded = loaded;
                 _incomeWord = incomeWord;
-                _data = loaded.withIncomeNamed(incomeWord);
+                _data = loaded.withIncomeNamed(incomeWord)
+                  ..viewing = (id: _openBudgetIn(loaded));
                 if (_nextData case final next?) {
                   _nextData = null;
                   WidgetsBinding.instance.addPostFrameCallback(
@@ -7570,6 +7651,9 @@ class _LedgerScreenState extends State<LedgerScreen>
                         data: data,
                         runsOut: _runsOut(data),
                         onReportProblem: _reportProblem,
+                        openBudget: _openBudget,
+                        onOpenBudget: _showBudget,
+                        onNewBudget: _newBudget,
                         section: _section,
                         onSection: (sec) {
                           if (!_mayLeave()) return;
@@ -7743,6 +7827,13 @@ class _LedgerScreenState extends State<LedgerScreen>
                                             ),
                                       toast: true,
                                     ),
+                                  ),
+                                  budgets: _BudgetsSettings(
+                                    budgets: data.budgets,
+                                    open: _openBudget,
+                                    onOpen: _showBudget,
+                                    onRename: _renameBudget,
+                                    onNew: _newBudget,
                                   ),
                                   register: _RegisterSettings(
                                     showSource:
@@ -8147,7 +8238,9 @@ class _LedgerScreenState extends State<LedgerScreen>
                 // Archived too, so an old row keeps its category when
                 // edited; menus and lists leave them out.
                 categories: data.knownCategories,
-                transferTargets: data.openAccounts
+                // Every budget's: paying yourself moves money from one
+                // budget's account into another's (#675).
+                transferTargets: data.openAccountsInEveryBudget
                     .where((a) => a.id != account.id)
                     .toList(),
                 currency: account.currency,
@@ -8266,11 +8359,20 @@ class _Sidebar extends StatelessWidget {
     required this.onAll,
     required this.runsOut,
     required this.onReportProblem,
+    required this.openBudget,
+    required this.onOpenBudget,
+    required this.onNewBudget,
     this.setup = false,
   });
 
   /// Opens lls.mn's form in the browser (#92).
   final VoidCallback onReportProblem;
+
+  /// The budget open (null: the first), and the switcher's two acts
+  /// (#675). The switcher shows while the ledger has more than one budget.
+  final int? openBudget;
+  final ValueChanged<int?> onOpenBudget;
+  final VoidCallback onNewBudget;
 
   /// Setup is on the page: the accounts and what they come to, and nothing
   /// to go to, since there is nothing behind the sections yet.
@@ -8378,6 +8480,15 @@ class _Sidebar extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (!setup && data.budgets.length > 1) ...[
+                              _BudgetSwitcher(
+                                budgets: data.budgets,
+                                open: openBudget,
+                                onOpen: onOpenBudget,
+                                onNew: onNewBudget,
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                             if (!setup)
                               header(
                                 AppSection.ledger,
@@ -8711,9 +8822,13 @@ class _SettingsPage extends StatelessWidget {
     this.language,
     this.register,
     this.budget,
+    this.budgets,
     this.problems,
   });
   final ValueListenable<BackupHealth> health;
+
+  /// The ledger's budgets, their names and New budget… (#675).
+  final Widget? budgets;
 
   /// Recent problems, a card of its own while there are any (#294).
   final Widget? problems;
@@ -9003,6 +9118,12 @@ class _SettingsPage extends StatelessWidget {
                 if (language != null) ...[
                   const SizedBox(height: 16),
                   language!,
+                ],
+                // The list of budgets before the open one's own settings
+                // (#675): "Budgets" right under "Budget" read as a slip.
+                if (budgets != null) ...[
+                  const SizedBox(height: 16),
+                  budgets!,
                 ],
                 if (budget != null) ...[const SizedBox(height: 16), budget!],
                 if (register != null) ...[

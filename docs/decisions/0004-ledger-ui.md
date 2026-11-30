@@ -8631,3 +8631,14 @@ owner picked **one ledger**.
   Rejected: Income in Household only, and counting it in neither.
 - **The ledger already there becomes the first budget, Household**, every row kept; the
   upgrade has its test, and the file is copied beside itself first, as every upgrade is.
+- **The switcher shows only from two budgets on** (0.161.0): with one there's nothing to
+  switch to (a thing is offered only while there's something for it), so the sidebar is
+  as it was, and **New budget…** is on Settings' **Budgets** card, above the Budget card
+  ("Budgets" right under "Budget" read as a slip). There each budget's name is typed in
+  place, as a computer's is, and Open opens another. A budget made opens at once, with no
+  toast, as a new account's doesn't; ⌘Z takes it back out.
+- **Which budget is open is each computer's own**, as which account is: one computer
+  can have Business open while another has Household. The sidebar's accounts, Net worth
+  and All accounts are the open budget's; a transfer can go to any budget's account.
+  A row's Category list offers its budget's categories and Income, and import's and a
+  count's Not categorized is the account's budget's own.

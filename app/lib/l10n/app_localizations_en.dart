@@ -8758,4 +8758,43 @@ class WordsEn extends Words {
   String phoneCopyBeforeStartOver(String when) {
     return '$when · saved before Start over';
   }
+
+  @override
+  String get budgetsFirstName => 'Household';
+
+  @override
+  String get budgetsSwitcherLabel => 'Budget';
+
+  @override
+  String get settingsBudgetsTitle => 'Budgets';
+
+  @override
+  String get settingsBudgetsHint =>
+      'Each account and category belongs to one budget. A new one goes into the budget that\'s open.';
+
+  @override
+  String get budgetsNew => 'New budget…';
+
+  @override
+  String get budgetsNewTitle => 'New budget';
+
+  @override
+  String get budgetsName => 'Name';
+
+  @override
+  String get budgetsAdd => 'Add';
+
+  @override
+  String get budgetsCancel => 'Cancel';
+
+  @override
+  String get budgetsOpen => 'Open';
+
+  @override
+  String get budgetsIsOpen => 'Open now';
+
+  @override
+  String budgetsMade(String name) {
+    return 'New budget $name';
+  }
 }

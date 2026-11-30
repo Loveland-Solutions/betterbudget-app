@@ -4165,28 +4165,43 @@ class AppDatabase extends _$AppDatabase {
 
   /// A new budget named [name], after the others; its id. It starts with no
   /// accounts and no categories.
-  Future<int> createBudget(String name) => transaction(() async {
+  /// [id] puts back one [removeBudget] took out, for redo.
+  Future<int> createBudget(String name, {int? id}) => transaction(() async {
     final last =
         await (selectOnly(budgets)..addColumns([budgets.sortOrder.max()]))
             .map((r) => r.read(budgets.sortOrder.max()))
             .getSingle();
     return into(budgets).insert(
       BudgetsCompanion.insert(
+        id: id == null ? const Value.absent() : Value(id),
         name: name.trim(),
         sortOrder: Value((last ?? 0) + 1),
       ),
     );
   });
 
+  /// Takes out budget [id], made and then undone: only while nothing is in
+  /// it (deleting a budget with its accounts is another thing, #675).
+  Future<void> removeBudget(int id) => transaction(() async {
+    final used = await (select(
+      accounts,
+    )..where((a) => a.budgetId.equals(id))).get();
+    if (used.isNotEmpty) {
+      throw StateError('budget $id still has ${used.length} accounts');
+    }
+    await (delete(budgets)..where((b) => b.id.equals(id))).go();
+  });
+
   /// Names budget [id] (null: the first, whose name is a setting, as it has
-  /// no row).
-  Future<void> renameBudget(int? id, String name) async {
+  /// no row). A null [name] takes the first budget back to no name of its
+  /// own, for undo.
+  Future<void> renameBudget(int? id, String? name) async {
     if (id == null) {
-      await setPreference(BudgetListKeys.firstName, name.trim());
+      await setPreference(BudgetListKeys.firstName, name?.trim());
       return;
     }
     await (update(budgets)..where((b) => b.id.equals(id))).write(
-      BudgetsCompanion(name: Value(name.trim())),
+      BudgetsCompanion(name: Value((name ?? '').trim())),
     );
   }
 
@@ -8687,17 +8702,27 @@ class AppDatabase extends _$AppDatabase {
     Future<int> uncategorized() async {
       holding++;
       if (fallback != null) return fallback!;
+      // The importing account's budget's own Not categorized (#675).
+      final budget = (await (select(
+        accounts,
+      )..where((a) => a.id.equals(accountId))).getSingleOrNull())?.budgetId;
       final existing =
           await (select(accounts)..where(
                 (a) =>
                     a.name.isIn(uncategorizedNames) &
                     a.type.equalsValue(AccountType.expense) &
                     a.deletedAt.isNull() &
-                    a.archivedAt.isNull(),
+                    a.archivedAt.isNull() &
+                    (budget == null
+                        ? a.budgetId.isNull()
+                        : a.budgetId.equals(budget)),
               ))
               .get();
       if (existing.isNotEmpty) return fallback = existing.first.id;
-      return fallback = made = await createCategory(uncategorizedNames.first);
+      return fallback = made = await createCategory(
+        uncategorizedNames.first,
+        budget: budget,
+      );
     }
 
     final rules = [

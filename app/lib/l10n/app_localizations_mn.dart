@@ -8469,4 +8469,43 @@ class WordsMn extends Words {
   String phoneCopyBeforeStartOver(String when) {
     return '$when · Шинээр эхлэхээс өмнө хадгалсан';
   }
+
+  @override
+  String get budgetsFirstName => 'Гэр бүл';
+
+  @override
+  String get budgetsSwitcherLabel => 'Төсөв';
+
+  @override
+  String get settingsBudgetsTitle => 'Төсвүүд';
+
+  @override
+  String get settingsBudgetsHint =>
+      'Данс, ангилал бүр нэг төсөвт хамаарна. Шинээр нэмсэн нь нээлттэй байгаа төсөвт орно.';
+
+  @override
+  String get budgetsNew => 'Шинэ төсөв…';
+
+  @override
+  String get budgetsNewTitle => 'Шинэ төсөв';
+
+  @override
+  String get budgetsName => 'Нэр';
+
+  @override
+  String get budgetsAdd => 'Нэмэх';
+
+  @override
+  String get budgetsCancel => 'Болих';
+
+  @override
+  String get budgetsOpen => 'Нээх';
+
+  @override
+  String get budgetsIsOpen => 'Нээлттэй';
+
+  @override
+  String budgetsMade(String name) {
+    return 'Шинэ төсөв: $name';
+  }
 }

@@ -1501,7 +1501,11 @@ class LedgerData {
     budgetAmounts: budgetAmounts,
     paidFrom: paidFrom,
     plans: plans.values.toList(),
-  );
+    otherBudgets: [
+      for (final b in budgets)
+        if (!b.isFirst) b,
+    ],
+  )..viewing = viewing;
 
   /// The app's one income category (rule 30); null in a ledger built
   /// without one.
@@ -1589,9 +1593,34 @@ class LedgerData {
     };
   }
 
+  /// The budget the computer's screen shows (#675), set by the screen after
+  /// each load: [balanceSheetAccounts], [openAccounts], [categories] and the
+  /// lists built on them are that budget's (`(id: null)`, the first). Null,
+  /// as every load starts: every budget, which is what the data layer, the
+  /// backups and the phone read. [accounts] always holds every account, so
+  /// a row that names another budget's account (paying yourself) still
+  /// finds it.
+  ({int? id})? viewing;
+
+  /// Whether [a] is in the budget [viewing] shows. The one Income category
+  /// is every budget's.
+  bool _shown(AccountInfo a) =>
+      viewing == null || a.isIncome || a.budgetId == viewing!.id;
+
   /// Every account that still exists, archived ones included: net worth.
   List<AccountInfo> get balanceSheetAccounts =>
-      accounts.values.where((a) => a.isBalanceSheet && !a.deleted).toList()
+      accounts.values
+          .where((a) => a.isBalanceSheet && !a.deleted && _shown(a))
+          .toList()
+        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+  /// The accounts in use in every budget, whatever [viewing] shows: where a
+  /// transfer can go, since paying yourself moves money from one budget's
+  /// account into another's (#675).
+  List<AccountInfo> get openAccountsInEveryBudget =>
+      accounts.values
+          .where((a) => a.isBalanceSheet && !a.deleted && !a.archived)
+          .toList()
         ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
   /// The accounts in use: the sidebar, transfers and Move to.
@@ -1604,7 +1633,7 @@ class LedgerData {
   /// Categories in use: the menus and the entry row.
   List<AccountInfo> get categories =>
       accounts.values
-          .where((a) => a.isCategory && !a.archived && !a.deleted)
+          .where((a) => a.isCategory && !a.archived && !a.deleted && _shown(a))
           .toList()
         ..sort(_byName);
 
@@ -1617,7 +1646,7 @@ class LedgerData {
 
   List<AccountInfo> get archivedCategories =>
       accounts.values
-          .where((a) => a.isCategory && a.archived && !a.deleted)
+          .where((a) => a.isCategory && a.archived && !a.deleted && _shown(a))
           .toList()
         ..sort(_byName);
 
@@ -1884,7 +1913,9 @@ class LedgerData {
       final sides =
           t.entries.where((e) {
             final a = accounts[e.accountId]!;
-            return a.isBalanceSheet && !a.deleted;
+            // The open budget's accounts only (#675): paying yourself shows
+            // in each budget from its own side.
+            return a.isBalanceSheet && !a.deleted && _shown(a);
           }).toList()..sort((a, b) {
             final x = accounts[a.accountId]!.archived ? 1 : 0;
             final y = accounts[b.accountId]!.archived ? 1 : 0;
