@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-11-29** · version 0.160.0 · schema v29 · 1485 tests pass
+**Last updated: 2026-11-30** · version 0.160.1 · schema v29 · 1486 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -29,7 +29,7 @@ tooltip, so those rows are one height (#471). What a category brought in from th
 period before is a column of its own, **From October** ("From the pay period before" by
 paycheck), before Assigned, so a row adds up; it shows only while some category brought
 something in, blank on a row that brought nothing (0.159.1, #672, the owner's pick; the
-phone's half is still open there). Each section's name is a line above its rows, which
+on the phone, an opened category's figures start with the same line, 0.160.1, not yet in a store). Each section's name is a line above its rows, which
 take the whole width, and stays at the top while they scroll, with Assigned, Spent and
 Left fixed over the list (#482, #489). Every row is one line, 40 points: after the name, one spot holds a warning, else
 the Assign link, else the bar, the plan's sentence is in their tooltips and in Edit, and
