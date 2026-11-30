@@ -1727,6 +1727,15 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                       open: _open == category.id
                           ? _OpenBudgetRow(
                               category: category,
+                              // The computer's From October column (#672).
+                              fromHead: snapshot.periodEnd != null
+                                  ? t.planSumFromPay
+                                  : t.planSumFromMonth(
+                                      monthName(
+                                        t,
+                                        snapshot.beforeMonth ?? today.month,
+                                      ),
+                                    ),
                               left: leftNow(category, store.waiting),
                               spent: spentNow(category, store.waiting),
                               onAdd: () => widget.onCategory(category),
@@ -2639,6 +2648,7 @@ class _CategoryRow extends StatelessWidget {
 class _OpenBudgetRow extends StatefulWidget {
   const _OpenBudgetRow({
     required this.category,
+    required this.fromHead,
     required this.left,
     required this.spent,
     required this.onAdd,
@@ -2647,6 +2657,10 @@ class _OpenBudgetRow extends StatefulWidget {
     required this.onEdit,
   });
   final PhoneCategory category;
+
+  /// "From October", or "From the pay period before": the line over
+  /// Assigned for what it brought in, shown when that isn't nothing.
+  final String fromHead;
   final int left;
   final int spent;
   final VoidCallback onAdd;
@@ -2750,6 +2764,19 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // What it brought in, so From + Assigned − Spent = Left (#672):
+          // coral while it is still short, as on the computer.
+          if (c.fromBeforeMinor != 0) ...[
+            figure(
+              'from',
+              widget.fromHead,
+              c.fromBeforeMinor,
+              color: c.fromBeforeMinor < 0 && c.overAt(widget.left)
+                  ? Mid.coral
+                  : null,
+            ),
+            const SizedBox(height: 6),
+          ],
           if (_inLedger)
             Row(
               children: [
