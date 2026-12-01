@@ -913,8 +913,21 @@ class ImportPlan {
     this.firstDay,
     this.lastDay,
     this.opening,
+    this.afterFile = 0,
+    this.beforeFile = 0,
   });
   final List<ImportPlanRow> rows;
+
+  /// What the account's rows already here come to after the file's last
+  /// day, up to the day [opening] was true for (its own row left out):
+  /// with them, a file that ends early may still come to that balance
+  /// (#700).
+  final int afterFile;
+
+  /// What the rows already here come to after [opening]'s day and before
+  /// the file's first (its own row left out): what the account starts at,
+  /// as the file says, is the file's start less these (#700).
+  final int beforeFile;
 
   /// The account's opening balance, when it has one.
   final OpeningBalance? opening;
@@ -936,6 +949,8 @@ class ImportPlan {
     firstDay: firstDay,
     lastDay: lastDay,
     opening: opening,
+    afterFile: afterFile,
+    beforeFile: beforeFile,
   );
 }
 
@@ -947,8 +962,14 @@ class OpeningBalance {
     required this.asOf,
     required this.amount,
     required this.locked,
-  });
+    int? given,
+  }) : given = given ?? amount;
   final int transactionId;
+
+  /// The balance given for [asOf]: [amount] with what was taken out of it
+  /// for rows it held (moved before them, by an import or Take it out of
+  /// the opening balance) put back.
+  final int given;
   final DateTime date;
 
   /// The day it was true for, which a move earlier leaves behind: it holds
@@ -1072,8 +1093,8 @@ class ImportRecord {
   /// Not categorized: that row became the transfer (#117).
   final List<JoinedImport> joined;
 
-  /// The opening balance's two settings ([openingAsOfKey],
-  /// [openingTakenKey]) before and after the import moved it, so undo puts
+  /// The opening balance's settings ([openingAsOfKey], [openingTakenKey],
+  /// [statedBalanceKey]) before and after the import moved it, so undo puts
   /// them back as well as the balance.
   final ({
     int accountId,
@@ -1081,6 +1102,8 @@ class ImportRecord {
     String? asOfAfter,
     String? takenBefore,
     String? takenAfter,
+    String? statedBefore,
+    String? statedAfter,
   })?
   openingKept;
   final Map<int, String> added;
@@ -8609,7 +8632,47 @@ class AppDatabase extends _$AppDatabase {
       firstDay: first,
       lastDay: last,
       opening: opening,
+      afterFile: opening == null || !opening.asOf.isAfter(last)
+          ? 0
+          : await _rowsBetween(
+              accountId,
+              after: last,
+              through: opening.asOf,
+              leaving: opening.transactionId,
+            ),
+      beforeFile: opening == null
+          ? 0
+          : await _rowsBetween(
+              accountId,
+              after: opening.date,
+              through: first.subtract(const Duration(days: 1)),
+              leaving: opening.transactionId,
+            ),
     );
+  }
+
+  /// What [accountId]'s rows dated after [after] and on or before
+  /// [through] come to, scheduled ones and [leaving]'s left out.
+  Future<int> _rowsBetween(
+    int accountId, {
+    required DateTime after,
+    required DateTime through,
+    required int leaving,
+  }) async {
+    final row = await customSelect(
+      'SELECT COALESCE(SUM(e.amount_minor), 0) AS total FROM entries e '
+      'JOIN transactions t ON t.id = e.transaction_id '
+      'WHERE e.account_id = ? AND t.deleted_at IS NULL AND t.scheduled = 0 '
+      'AND t.id != ? AND t.date > ? AND t.date <= ?',
+      variables: [
+        Variable.withInt(accountId),
+        Variable.withInt(leaving),
+        Variable.withString(dateKey(after)),
+        Variable.withString(dateKey(through)),
+      ],
+      readsFrom: {entries, transactions},
+    ).getSingle();
+    return row.read<int>('total');
   }
 
   /// [accountId]'s starting balance when a row dated [date] is one it
@@ -8756,11 +8819,17 @@ class AppDatabase extends _$AppDatabase {
     if (row == null) return null;
     final id = row.read<int>('txn_id');
     final date = parseDateKey(row.read<String>('date'));
+    final amount = row.read<int>('amount');
+    final taken = openingTaken(
+      await preference(openingTakenKey(accountId)),
+      id,
+    );
     return OpeningBalance(
       transactionId: id,
       date: date,
       asOf: openingAsOf(await preference(openingAsOfKey(accountId)), id, date),
-      amount: row.read<int>('amount'),
+      amount: amount,
+      given: amount + taken.values.fold(0, (a, b) => a + b),
       locked: row.read<int>('cleared') == Cleared.reconciled.index,
     );
   }
@@ -8802,6 +8871,7 @@ class AppDatabase extends _$AppDatabase {
     ({DateTime date, int amount})? moveOpening,
     ({DateTime date, int amount})? start,
     DateTime? today,
+    bool keepStated = false,
   }) => transaction(() async {
     await _assertLive(accountId);
     // A bank row deleted here and coming in again (#664): with nothing typed
@@ -9096,6 +9166,8 @@ class AppDatabase extends _$AppDatabase {
       String? asOfAfter,
       String? takenBefore,
       String? takenAfter,
+      String? statedBefore,
+      String? statedAfter,
     })?
     openingKept;
     final opening = moveOpening == null ? null : await _openingOf(accountId);
@@ -9120,19 +9192,37 @@ class AppDatabase extends _$AppDatabase {
       // The rows it now leaves out, so deleting one can put it back (#260).
       final takenKey = openingTakenKey(accountId);
       final takenBefore = await preference(takenKey);
+      // The balance it stood for, when the account now starts where the
+      // file does and the file ended before that day (#700): the account's
+      // page says how far apart they are until the rows between come in.
+      final statedKey = statedBalanceKey(accountId);
+      final statedBefore = await preference(statedKey);
+      // Started where the file does, the balance holds nothing after its
+      // own day: the rows up to the old one are in the ledger, not in it.
       openingKept = (
         accountId: accountId,
         asOfBefore: asOfBefore,
-        asOfAfter: openingAsOfValue(opening.transactionId, asOf),
+        asOfAfter: keepStated
+            ? null
+            : openingAsOfValue(opening.transactionId, asOf),
         takenBefore: takenBefore,
-        takenAfter: openingTakenValue(opening.transactionId, {
-          ...openingTaken(takenBefore, opening.transactionId),
-          for (final MapEntry(:key, :value) in addedOn.entries)
-            if (!value.date.isAfter(asOf)) key: value.amount,
-        }),
+        takenAfter: keepStated
+            ? null
+            : openingTakenValue(opening.transactionId, {
+                ...openingTaken(takenBefore, opening.transactionId),
+                for (final MapEntry(:key, :value) in addedOn.entries)
+                  if (!value.date.isAfter(asOf)) key: value.amount,
+              }),
+        statedBefore: statedBefore,
+        statedAfter: keepStated
+            ? statedBalanceValue(asOf, opening.given)
+            : statedBefore,
       );
       await setPreference(key, openingKept.asOfAfter);
       await setPreference(takenKey, openingKept.takenAfter);
+      if (openingKept.statedAfter != statedBefore) {
+        await setPreference(statedKey, openingKept.statedAfter);
+      }
     }
     final record = ImportRecord(
       freed: freed,
@@ -9561,6 +9651,7 @@ class AppDatabase extends _$AppDatabase {
     if (r.openingKept case final k?) {
       await setPreference(openingAsOfKey(k.accountId), k.asOfBefore);
       await setPreference(openingTakenKey(k.accountId), k.takenBefore);
+      await setPreference(statedBalanceKey(k.accountId), k.statedBefore);
     }
     if (r.openingId case final o?) {
       await _deleteUnlocked([o]);
@@ -9611,6 +9702,7 @@ class AppDatabase extends _$AppDatabase {
         if (r.openingKept case final k?) {
           await setPreference(openingAsOfKey(k.accountId), k.asOfAfter);
           await setPreference(openingTakenKey(k.accountId), k.takenAfter);
+          await setPreference(statedBalanceKey(k.accountId), k.statedAfter);
         }
         for (final (a, f) in r.openingFixes) {
           await redoTakeOutOfOpening(a, f);

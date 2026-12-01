@@ -5573,6 +5573,66 @@ abstract class Words {
   /// **'Leave it (those rows count twice)'**
   String get importKeepOpening;
 
+  /// Import window warning (#700): the bank's file ends before the day of the account's opening balance and doesn't come to it, so the rows between those days are missing from the file. missing is what those rows come to, signed.
+  ///
+  /// In en, this message translates to:
+  /// **'This file ends on {fileEnd}, before this account’s opening balance ({amount} on {date}). The file ends at {bankEnd}, so rows worth {missing} from between those days aren’t in it.'**
+  String importEndsEarly(
+    Object fileEnd,
+    Object amount,
+    Object date,
+    Object bankEnd,
+    Object missing,
+  );
+
+  /// Import window choice under importEndsEarly (the default): the opening balance goes before the file's rows at what the file says the account held then.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the account at {amount} on {date}, as the file says'**
+  String importStartAsFile(Object amount, Object date);
+
+  /// Import window choice under importEndsEarly: the opening balance goes before the file's rows at the amount that keeps the balance given for its day; start is that amount, often below zero, which the bank never showed.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep {amount} for {date}: the account would start at {start}'**
+  String importKeepStated(Object amount, Object date, Object start);
+
+  /// Line under importEndsEarly's choices: the rows missing come from a file running to the opening balance's day.
+  ///
+  /// In en, this message translates to:
+  /// **'Next, export from your bank through {date} and import that too.'**
+  String importExportThrough(Object date);
+
+  /// Line on an account's page after an import started the account where a bank file that ended early starts (#700): the balance given for date, what the rows here come to by then, and last, the day of the newest row from a bank's file.
+  ///
+  /// In en, this message translates to:
+  /// **'You gave {given} for {date}, and the rows here come to {here} by then. Rows after {last} aren’t here yet.'**
+  String ledgerStatedApart(Object given, Object date, Object here, Object last);
+
+  /// The same line when no row up to that day came from a bank's file.
+  ///
+  /// In en, this message translates to:
+  /// **'You gave {given} for {date}, and the rows here come to {here} by then. Some rows up to that day aren’t here yet.'**
+  String ledgerStatedApartNoBank(Object given, Object date, Object here);
+
+  /// The same line once rows from a bank's file reach the day: nothing is missing, so the balance given may be what's wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'You gave {given} for {date}, but the rows here come to {here} by then, and the bank’s rows reach that day. The balance you gave may be off.'**
+  String ledgerStatedApartReached(Object given, Object date, Object here);
+
+  /// Button on that line: the account's page stops saying it.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop showing this'**
+  String get ledgerStatedHide;
+
+  /// Toast and undo label after Stop showing this.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped showing how far this account is from {amount} on {date}'**
+  String ledgerStatedHidden(Object amount, Object date);
+
   /// Part of the import toast, after " · ": the opening balance moved before the file's rows.
   ///
   /// In en, this message translates to:

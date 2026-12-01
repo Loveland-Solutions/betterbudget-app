@@ -4070,6 +4070,60 @@ class WordsEn extends Words {
   String get importKeepOpening => 'Leave it (those rows count twice)';
 
   @override
+  String importEndsEarly(
+    Object fileEnd,
+    Object amount,
+    Object date,
+    Object bankEnd,
+    Object missing,
+  ) {
+    return 'This file ends on $fileEnd, before this account’s opening balance ($amount on $date). The file ends at $bankEnd, so rows worth $missing from between those days aren’t in it.';
+  }
+
+  @override
+  String importStartAsFile(Object amount, Object date) {
+    return 'Start the account at $amount on $date, as the file says';
+  }
+
+  @override
+  String importKeepStated(Object amount, Object date, Object start) {
+    return 'Keep $amount for $date: the account would start at $start';
+  }
+
+  @override
+  String importExportThrough(Object date) {
+    return 'Next, export from your bank through $date and import that too.';
+  }
+
+  @override
+  String ledgerStatedApart(
+    Object given,
+    Object date,
+    Object here,
+    Object last,
+  ) {
+    return 'You gave $given for $date, and the rows here come to $here by then. Rows after $last aren’t here yet.';
+  }
+
+  @override
+  String ledgerStatedApartNoBank(Object given, Object date, Object here) {
+    return 'You gave $given for $date, and the rows here come to $here by then. Some rows up to that day aren’t here yet.';
+  }
+
+  @override
+  String ledgerStatedApartReached(Object given, Object date, Object here) {
+    return 'You gave $given for $date, but the rows here come to $here by then, and the bank’s rows reach that day. The balance you gave may be off.';
+  }
+
+  @override
+  String get ledgerStatedHide => 'Stop showing this';
+
+  @override
+  String ledgerStatedHidden(Object amount, Object date) {
+    return 'Stopped showing how far this account is from $amount on $date';
+  }
+
+  @override
   String importOpeningMovedToast(Object date, Object amount) {
     return 'opening balance now $amount on $date';
   }

@@ -5923,6 +5923,81 @@
   "@importKeepOpening": {
     "description": "Import window choice: keep the opening balance where it is."
   },
+  "importEndsEarly": "This file ends on {fileEnd}, before this account’s opening balance ({amount} on {date}). The file ends at {bankEnd}, so rows worth {missing} from between those days aren’t in it.",
+  "@importEndsEarly": {
+    "description": "Import window warning (#700): the bank's file ends before the day of the account's opening balance and doesn't come to it, so the rows between those days are missing from the file. missing is what those rows come to, signed.",
+    "placeholders": {
+      "fileEnd": {},
+      "amount": {},
+      "date": {},
+      "bankEnd": {},
+      "missing": {}
+    }
+  },
+  "importStartAsFile": "Start the account at {amount} on {date}, as the file says",
+  "@importStartAsFile": {
+    "description": "Import window choice under importEndsEarly (the default): the opening balance goes before the file's rows at what the file says the account held then.",
+    "placeholders": {
+      "amount": {},
+      "date": {}
+    }
+  },
+  "importKeepStated": "Keep {amount} for {date}: the account would start at {start}",
+  "@importKeepStated": {
+    "description": "Import window choice under importEndsEarly: the opening balance goes before the file's rows at the amount that keeps the balance given for its day; start is that amount, often below zero, which the bank never showed.",
+    "placeholders": {
+      "amount": {},
+      "date": {},
+      "start": {}
+    }
+  },
+  "importExportThrough": "Next, export from your bank through {date} and import that too.",
+  "@importExportThrough": {
+    "description": "Line under importEndsEarly's choices: the rows missing come from a file running to the opening balance's day.",
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "ledgerStatedApart": "You gave {given} for {date}, and the rows here come to {here} by then. Rows after {last} aren’t here yet.",
+  "@ledgerStatedApart": {
+    "description": "Line on an account's page after an import started the account where a bank file that ended early starts (#700): the balance given for date, what the rows here come to by then, and last, the day of the newest row from a bank's file.",
+    "placeholders": {
+      "given": {},
+      "date": {},
+      "here": {},
+      "last": {}
+    }
+  },
+  "ledgerStatedApartNoBank": "You gave {given} for {date}, and the rows here come to {here} by then. Some rows up to that day aren’t here yet.",
+  "@ledgerStatedApartNoBank": {
+    "description": "The same line when no row up to that day came from a bank's file.",
+    "placeholders": {
+      "given": {},
+      "date": {},
+      "here": {}
+    }
+  },
+  "ledgerStatedApartReached": "You gave {given} for {date}, but the rows here come to {here} by then, and the bank’s rows reach that day. The balance you gave may be off.",
+  "@ledgerStatedApartReached": {
+    "description": "The same line once rows from a bank's file reach the day: nothing is missing, so the balance given may be what's wrong.",
+    "placeholders": {
+      "given": {},
+      "date": {},
+      "here": {}
+    }
+  },
+  "ledgerStatedHide": "Stop showing this",
+  "@ledgerStatedHide": {
+    "description": "Button on that line: the account's page stops saying it."
+  },
+  "ledgerStatedHidden": "Stopped showing how far this account is from {amount} on {date}",
+  "@ledgerStatedHidden": {
+    "description": "Toast and undo label after Stop showing this.",
+    "placeholders": {
+      "amount": {},
+      "date": {}
+    }
+  },
   "importOpeningMovedToast": "opening balance now {amount} on {date}",
   "@importOpeningMovedToast": {
     "description": "Part of the import toast, after \" · \": the opening balance moved before the file's rows.",

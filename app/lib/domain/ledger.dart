@@ -123,6 +123,27 @@ Map<int, int> openingTaken(String? kept, int transactionId) {
   return rows;
 }
 
+/// The setting holding the balance [accountId]'s opening balance stood for
+/// before an import started the account where its bank file starts (#700):
+/// that file ended before the balance's day, so the rows between are still
+/// to come in, and the account's page says so until they agree.
+String statedBalanceKey(int accountId) => 'opening.stated.$accountId';
+
+/// The value kept under [statedBalanceKey]: the day and the amount, on the
+/// account's side.
+String statedBalanceValue(DateTime day, int amount) =>
+    '${dateKey(day)}|$amount';
+
+/// [kept], read back: null when there's none or it can't be read.
+({DateTime day, int amount})? statedBalance(String? kept) {
+  final parts = kept?.split('|');
+  if (parts == null || parts.length != 2) return null;
+  final amount = int.tryParse(parts[1]);
+  final ymd = parts[0].split('-').map(int.tryParse).toList();
+  if (amount == null || ymd.length != 3 || ymd.contains(null)) return null;
+  return (day: DateTime(ymd[0]!, ymd[1]!, ymd[2]!), amount: amount);
+}
+
 /// The value kept under [openingTakenKey]: null for no rows.
 String? openingTakenValue(int transactionId, Map<int, int> rows) => rows.isEmpty
     ? null
@@ -2013,6 +2034,35 @@ class LedgerData {
       statement: latestReconciliation(accountId)?.statementDate,
       owed: account.isOwed,
     );
+  }
+
+  /// The balance kept under [statedBalanceKey] for [accountId] ([given] on
+  /// [day]) against what its rows up to that day come to ([here]: every row
+  /// here, typed or the bank's, since a typed one isn't missing), with the
+  /// day of the newest row from a bank's file up to then (#700). Null with
+  /// no balance kept, once either the rows or the cleared ones come to it,
+  /// or once a reconcile reaches the day: the bank's statement has the
+  /// last word.
+  ({DateTime day, int given, int here, DateTime? lastBankDay})? statedApart(
+    int accountId,
+  ) {
+    final kept = statedBalance(prefs[statedBalanceKey(accountId)]);
+    if (kept == null || !accounts.containsKey(accountId)) return null;
+    final reconciled = latestReconciliation(accountId)?.statementDate;
+    if (reconciled != null && !reconciled.isBefore(kept.day)) return null;
+    var here = 0, cleared = 0;
+    DateTime? last;
+    for (final t in txns) {
+      final day = dateOnly(t.date);
+      if (t.scheduled || day.isAfter(kept.day)) continue;
+      for (final e in t.entries.where((e) => e.accountId == accountId)) {
+        here += e.amount;
+        if (e.cleared != Cleared.uncleared) cleared += e.amount;
+        if (e.inBankFile && (last == null || day.isAfter(last))) last = day;
+      }
+    }
+    if (here == kept.amount || cleared == kept.amount) return null;
+    return (day: kept.day, given: kept.amount, here: here, lastBankDay: last);
   }
 
   AccountSummary _summary(int accountId) {
