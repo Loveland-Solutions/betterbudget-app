@@ -180,8 +180,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('budget-switcher')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('budget-new')), findsOneWidget);
+    // Clicked, it opens the New budget window (it did nothing, owner
+    // 2026-12-01); Cancel closes it with no budget made.
+    await tester.tap(find.byKey(const ValueKey('budget-new')));
+    await tester.pumpAndSettle();
+    expect(find.text('New budget'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
+    expect(find.text('New budget'), findsNothing);
+    expect(openName(tester), 'Household');
     await openSettings(tester);
     final card = find.byKey(const ValueKey('settings-budgets'));
     expect(card, findsOneWidget);
