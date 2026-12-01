@@ -8,6 +8,7 @@ import 'category_emoji.dart';
 import 'money.dart';
 import 'pay.dart';
 import 'payee_rules.dart';
+import 'sync.dart' show SyncKeys;
 
 enum AccountType { asset, liability, income, expense, equity }
 
@@ -1450,6 +1451,14 @@ class LedgerData {
   /// ones included, as [accounts] has them.
   Iterable<AccountInfo> inBudget(int? id) =>
       accounts.values.where((a) => a.budgetId == id);
+
+  /// The budget this computer or phone has open, by its own setting
+  /// ([SyncKeys.openBudget]), while that budget still exists; else the
+  /// first (null).
+  int? get openHere {
+    final id = int.tryParse(prefs[SyncKeys.openBudget] ?? '');
+    return id != null && budgets.any((b) => b.id == id) ? id : null;
+  }
 
   /// This ledger as the budget [viewing] shows counts it (#675, piece 3):
   /// [viewOfBudget] of that budget. With nothing viewed (the data layer,

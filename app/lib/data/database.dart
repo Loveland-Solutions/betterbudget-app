@@ -6993,9 +6993,13 @@ class AppDatabase extends _$AppDatabase {
   /// phone's file (Drive keeps two files of one name, and conflict copies)
   /// would bring it in again. An entry whose account or category has been
   /// deleted here is left with the phone.
+  ///
+  /// A category made there, and Not categorized, are found in or made in
+  /// [budget] (null: the first), the one the phone had open (#675).
   Future<PhoneTake?> takePhoneEntries(
     List<PhoneInbox> inboxes, {
     required DateTime today,
+    int? budget,
   }) => transaction(() async {
     final row = await (select(
       preferences,
@@ -7014,7 +7018,8 @@ class AppDatabase extends _$AppDatabase {
     };
     final byName = {
       for (final a in live)
-        if (a.type == AccountType.expense) nameKey(a.name): a.id,
+        if (a.type == AccountType.expense && a.budgetId == budget)
+          nameKey(a.name): a.id,
     };
     final currencyOf = {for (final a in live) a.id: a.currency};
     final cash = {
@@ -7060,7 +7065,11 @@ class AppDatabase extends _$AppDatabase {
           id = await incomeCategory();
           spending.add(id);
         } else if (id == null) {
-          id = await createCategory(c.name, currency: c.currency);
+          id = await createCategory(
+            c.name,
+            currency: c.currency,
+            budget: budget,
+          );
           made.add(id);
           madeNames.add(c.name.trim());
           spending.add(id);
@@ -7202,11 +7211,15 @@ class AppDatabase extends _$AppDatabase {
               (a) =>
                   a.type == AccountType.expense &&
                   uncategorizedNames.contains(a.name) &&
+                  a.budgetId == budget &&
                   a.archivedAt == null,
             )
             .firstOrNull;
         if (existing != null) return uncategorized = existing.id;
-        final id = await createCategory(uncategorizedNames.first);
+        final id = await createCategory(
+          uncategorizedNames.first,
+          budget: budget,
+        );
         made.add(id);
         madeNames.add(uncategorizedNames.first);
         spending.add(id);

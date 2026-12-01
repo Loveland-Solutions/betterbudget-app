@@ -25,7 +25,7 @@ Future<void> _openPay(
   PaySchedule? existing,
 }) async {
   final t = context.t;
-  final data = store.snapshot.data;
+  final data = store.snapshot.data?.budgetView();
   if (data == null) return;
   if (data.openAccounts.where((a) => !a.isOwed).isEmpty) {
     ScaffoldMessenger.of(context)
@@ -146,7 +146,9 @@ class _PayPage extends StatefulWidget {
 
 class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
   PhoneStore get _store => widget.store;
-  LedgerData get _data => _store.snapshot.data!;
+
+  /// The open budget's (#675): its accounts and categories.
+  LedgerData get _data => _store.snapshot.data!.budgetView();
   PaySchedule? get _existing => widget.existing;
 
   late final List<AccountInfo> _accounts = [

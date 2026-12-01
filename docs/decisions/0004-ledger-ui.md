@@ -8668,3 +8668,13 @@ owner picked **one ledger**.
   of another currency, drops back to no category yet. Considered: storing it
   as two more sides on the row (spent and Income), rejected because every place that
   knows a transfer by its two sides would have to learn a third and fourth.
+- **The phone has the same switcher** (0.164.0, piece 5): with two budgets or more, a
+  **Budget** line above the phone's tabs (Ledger, Budget) names the open one, and a tap
+  lists them all; Accounts has it at its top, and a budget's setup above its steps, as
+  the way back. Which budget is open is the phone's own, as each computer's is. The
+  open budget's accounts, categories, sum, pay and settings are what the phone shows,
+  and what it makes (an account, a category, an entry's Not categorized, setup's
+  answers, Settings' Budget card, titled "Budget: Business") goes into it. The Savings
+  tab shows only while the first budget is open; opening another from it goes to
+  Budget. Budgets are made and named in a computer's Settings, and a transfer's
+  category in another budget (piece 4) is picked on a computer; the phone says it.

@@ -30,6 +30,7 @@ import '../domain/forecast.dart' show ForecastSpan;
 import '../domain/ledger.dart'
     show
         AccountRole,
+        BudgetListKeys,
         AccountType,
         BudgetAmount,
         CategoryPlan,
@@ -62,7 +63,7 @@ import '../domain/phone.dart';
 import '../domain/money.dart' show Currency;
 import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
 import '../domain/setup.dart' show SetupKeys;
-import '../domain/sync.dart' show appliedMarkerOp, sharedRowId;
+import '../domain/sync.dart' show SyncKeys, appliedMarkerOp, sharedRowId;
 import 'account_edit.dart';
 import 'backup.dart';
 import 'cloud_folder.dart';
@@ -378,6 +379,14 @@ class PhoneFinishSetup extends PhoneRowAct {
 class PhoneSetPrefs extends PhoneRowAct {
   const PhoneSetPrefs(this.prefs);
   final Map<String, String?> prefs;
+}
+
+/// Another budget opened on this phone (#675, piece 5): this phone's own
+/// setting, as each computer's is, never sent to the others. [id] null is
+/// the first budget.
+class PhoneOpenBudget extends PhoneRowAct {
+  const PhoneOpenBudget(this.id);
+  final int? id;
 }
 
 /// Settings' Start over (#534 piece 5): a copy saved in Backups first, then
@@ -1460,8 +1469,11 @@ class PhoneSync implements PhoneLedgerSource {
     final seen = _cloud?.seenOfMine ?? 0;
     final alone = _alone;
     final ids = alone ? const <int>{} : (await _unapplied(db, seen)).entries;
+    final data = await db.loadLedger();
+    // The budget open on this phone (#675, piece 5), as a computer's.
+    data.viewing = (id: data.openHere);
     return snapshotOf(
-      await db.loadLedger(),
+      data,
       today: now,
       madeAt: await _looked() ?? now,
       mineIds: ids,
@@ -1478,7 +1490,11 @@ class PhoneSync implements PhoneLedgerSource {
     if (db == null) return null;
     // Each is a row of this phone's own, written to its log: the folder
     // cycle's next look puts it in the phone's change file.
-    final took = await db.takePhoneEntries([inbox], today: now);
+    final took = await db.takePhoneEntries(
+      [inbox],
+      today: now,
+      budget: (await db.loadLedger()).openHere,
+    );
     return (snapshot: await asItStands(now), take: took);
   }
 
@@ -2010,6 +2026,8 @@ class PhoneSync implements PhoneLedgerSource {
         return actOnSpan(db, act, again);
       case PhoneSetPrefs():
         return actOnPrefs(db, act, again);
+      case PhoneOpenBudget():
+        return actOnOpenBudget(db, act, again);
       case PhoneStartOver():
         return actOnStartOver(
           db,
@@ -2240,7 +2258,9 @@ Future<PhoneActed> actOnPay(
       final data = await db.loadLedger();
       final today = dateOnly(now);
       late PayChange change;
-      final wasNone = id == null ? data.prefs[noRegularPayKey] : null;
+      // The open budget's own (#675).
+      final noPay = BudgetListKeys.own(noRegularPayKey, data.openHere);
+      final wasNone = id == null ? data.prefs[noPay] : null;
       await db.transaction(() async {
         change = await db.savePaySchedule(
           id: id,
@@ -2265,7 +2285,7 @@ Future<PhoneActed> actOnPay(
         );
         // Pay added after "I don't have regular income": the saying no
         // longer holds. Undone together.
-        if (wasNone != null) await db.setPreference(noRegularPayKey, null);
+        if (wasNone != null) await db.setPreference(noPay, null);
       });
       act.replaced = change.replaced.length;
       return (
@@ -2274,7 +2294,7 @@ Future<PhoneActed> actOnPay(
           await db.transaction(() async {
             await db.undoPayChange(change);
             if (wasNone != null) {
-              await db.setPreference(noRegularPayKey, wasNone);
+              await db.setPreference(noPay, wasNone);
             }
           });
           return again();
@@ -2282,7 +2302,7 @@ Future<PhoneActed> actOnPay(
         redo: () async {
           await db.transaction(() async {
             await db.redoPayChange(change);
-            if (wasNone != null) await db.setPreference(noRegularPayKey, null);
+            if (wasNone != null) await db.setPreference(noPay, null);
           });
           return again();
         },
@@ -2336,19 +2356,21 @@ Future<PhoneActed> actOnPay(
         },
       );
     case PhoneNoPay(:final none):
-      final old = (await db.loadLedger()).prefs[noRegularPayKey];
+      final data = await db.loadLedger();
+      final key = BudgetListKeys.own(noRegularPayKey, data.openHere);
+      final old = data.prefs[key];
       final value = none ? '1' : null;
       // Said already: nothing changes, so nothing is undone (as the
       // computer's `_setNoRegularPay`).
-      if (old != value) await db.setPreference(noRegularPayKey, value);
+      if (old != value) await db.setPreference(key, value);
       return (
         snapshot: await again(),
         undo: () async {
-          await db.setPreference(noRegularPayKey, old);
+          await db.setPreference(key, old);
           return again();
         },
         redo: () async {
-          await db.setPreference(noRegularPayKey, value);
+          await db.setPreference(key, value);
           return again();
         },
       );
@@ -2366,14 +2388,17 @@ Future<PhoneActed> actOnSetup(
   DateTime now,
   Future<PhoneSnapshot> Function() again,
 ) async {
+  // Into the budget open here (#675), as the computer's setup writes it.
+  final budget = (await db.loadLedger()).openHere;
+  String own(String key) => BudgetListKeys.own(key, budget);
   switch (act) {
     case PhoneSetupDate(:final date):
-      final old = await db.preference(SetupKeys.date);
+      final old = await db.preference(own(SetupKeys.date));
       final key = dateKey(date);
       var was = <int, String>{};
       Future<void> write() => db.transaction(() async {
-        was = await db.redateOpeningBalances(date);
-        await db.setPreference(SetupKeys.date, key);
+        was = await db.redateOpeningBalances(date, budget: budget);
+        await db.setPreference(own(SetupKeys.date), key);
       });
       if (old != key) await write();
       return (
@@ -2382,7 +2407,7 @@ Future<PhoneActed> actOnSetup(
           if (old != key) {
             await db.transaction(() async {
               await db.setTransactionDates(was);
-              await db.setPreference(SetupKeys.date, old);
+              await db.setPreference(own(SetupKeys.date), old);
             });
           }
           return again();
@@ -2393,12 +2418,12 @@ Future<PhoneActed> actOnSetup(
         },
       );
     case PhoneBudgetBy(:final schedule):
-      final splitWas = await db.preference(BudgetKeys.splitBy);
+      final splitWas = await db.preference(own(BudgetKeys.splitBy));
       Future<List<int>> write() => db.transaction(() async {
-        final before = await db.setPeriodSchedule(schedule);
+        final before = await db.setPeriodSchedule(schedule, budget: budget);
         // Kept: a month's Assigned is split by the pay last viewed by.
         if (schedule != null) {
-          await db.setPreference(BudgetKeys.splitBy, '$schedule');
+          await db.setPreference(own(BudgetKeys.splitBy), '$schedule');
         }
         return before;
       });
@@ -2407,8 +2432,8 @@ Future<PhoneActed> actOnSetup(
         snapshot: await again(),
         undo: () async {
           await db.transaction(() async {
-            await db.setPeriodSchedule(before.firstOrNull);
-            await db.setPreference(BudgetKeys.splitBy, splitWas);
+            await db.setPeriodSchedule(before.firstOrNull, budget: budget);
+            await db.setPreference(own(BudgetKeys.splitBy), splitWas);
           });
           return again();
         },
@@ -2427,7 +2452,9 @@ Future<PhoneActed> actOnSetup(
       final done = await finishSetup(
         db,
         had: had,
-        emergency: emergency,
+        // The Safety net is the first budget's (Savings is its only).
+        emergency: budget == null ? emergency : 0,
+        budget: budget,
         today: dateOnly(now),
         safetyNetName: safetyNetName,
         follows: follows,
@@ -2449,6 +2476,27 @@ Future<PhoneActed> actOnSetup(
   }
 }
 
+/// Opens budget [PhoneOpenBudget.id] on this phone. Not a change of the
+/// ledger's, so nothing to undo: the undo and redo open the one before and
+/// this one again.
+Future<PhoneActed> actOnOpenBudget(
+  AppDatabase db,
+  PhoneOpenBudget act,
+  Future<PhoneSnapshot> Function() again,
+) async {
+  final was = (await db.loadLedger()).openHere;
+  Future<PhoneSnapshot> open(int? id) async {
+    await db.setPreference(SyncKeys.openBudget, id?.toString());
+    return again();
+  }
+
+  return (
+    snapshot: await open(act.id),
+    undo: () => open(was),
+    redo: () => open(act.id),
+  );
+}
+
 /// Settings' preferences (#534 piece 5), written in one transaction, with
 /// what each was put back by Undo.
 Future<PhoneActed> actOnPrefs(
@@ -2456,7 +2504,12 @@ Future<PhoneActed> actOnPrefs(
   PhoneSetPrefs act,
   Future<PhoneSnapshot> Function() again,
 ) async {
-  final prefs = act.prefs;
+  // A budget's own settings are the open one's (#675).
+  final budget = (await db.loadLedger()).openHere;
+  final prefs = {
+    for (final e in act.prefs.entries)
+      BudgetListKeys.own(e.key, budget): e.value,
+  };
   final was = <String, String?>{
     for (final k in prefs.keys) k: await db.preference(k),
   };
@@ -2556,7 +2609,13 @@ Future<PhoneActed> actOnSavings(
   DateTime now,
   Future<PhoneSnapshot> Function() again,
 ) async {
-  final values = {...act.values};
+  // Setup's answers kept here are the open budget's own (#675); Savings'
+  // own keys are no budget's but the first's.
+  final budget = (await db.loadLedger()).openHere;
+  final values = {
+    for (final e in act.values.entries)
+      BudgetListKeys.own(e.key, budget): e.value,
+  };
   if (act.aside case (final step, final aside)?) {
     values[ReadyKeys.setAside] = Readiness.setAsideStored(
       await db.preference(ReadyKeys.setAside),
@@ -3014,6 +3073,8 @@ Future<PhoneActed> actOnAccount(
           type: act.type,
           currency: act.currency,
           cash: act.cash,
+          // Into the budget open here (#675).
+          budget: (await db.loadLedger()).openHere,
         );
         // Kept for Savings, step 2.
         if (act.rate != null) {

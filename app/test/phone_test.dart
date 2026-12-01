@@ -518,6 +518,8 @@ class _ActingSource {
         return actOnSpan(db, act, _after);
       case PhoneSetPrefs():
         return actOnPrefs(db, act, _after);
+      case PhoneOpenBudget():
+        return actOnOpenBudget(db, act, _after);
       case PhoneStartOver():
         // The copy before is `PhoneSync`'s, tested in `phone_sync_test.dart`.
         return actOnStartOver(db, (_) async {}, act, now(), _after);
@@ -810,6 +812,73 @@ void main() {
     final icons =
         '${Platform.environment['FLUTTER_ROOT'] ?? '/opt/homebrew/share/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
     if (File(icons).existsSync()) await _loadFont('MaterialIcons', icons);
+  });
+
+  testWidgets('with two budgets the phone has the switcher above its tabs: '
+      'Business opens on its own setup, and Household '
+      'comes back (#675 piece 5)', (tester) async {
+    late AppDatabase db;
+    late PhoneSnapshot first;
+    late int business;
+    Future<PhoneSnapshot> again() async {
+      final data = await db.loadLedger();
+      data.viewing = (id: data.openHere);
+      return snapshotOf(data, today: _now, madeAt: _now);
+    }
+
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, _now);
+      business = await db.createBudget('Business');
+      first = await again();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await _pump(tester, snapshot: first);
+    store.actRowIn = (act) => switch (act) {
+      PhoneOpenBudget() => actOnOpenBudget(db, act, again),
+      _ => throw UnsupportedError('$act'),
+    };
+    String openName() => tester
+        .widget<Text>(find.byKey(const ValueKey('phone-budget-open-name')))
+        .data!;
+    Future<void> pick(int i) async {
+      await tester.tap(find.byKey(const ValueKey('phone-budget-switcher')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('phone-budget-pick-$i')));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    expect(openName(), 'Household');
+    expect(find.byKey(const ValueKey('to-savings')), findsOneWidget);
+
+    await pick(1);
+    expect(openName(), 'Business');
+    // A budget with no accounts yet opens on its own setup.
+    expect(find.byKey(const ValueKey('setup-step-accounts')), findsOneWidget);
+    expect(find.byKey(const ValueKey('to-savings')), findsNothing);
+
+    await pick(0);
+    expect(openName(), 'Household');
+    expect(find.byKey(const ValueKey('to-savings')), findsOneWidget);
+
+    // Business set up: its tabs, with no Savings, the first budget's only.
+    await tester.runAsync(() async {
+      await db.createAccount(
+        name: 'Business bank',
+        type: AccountType.asset,
+        budget: business,
+      );
+      await db.setPreference('budgets.$business.${SetupKeys.done}', '1');
+      store.snapshot = await again();
+    });
+    await tester.pumpAndSettle();
+    await pick(1);
+    expect(find.byKey(const ValueKey('to-budget')), findsOneWidget);
+    expect(find.byKey(const ValueKey('to-savings')), findsNothing);
   });
 
   group('the amount pad', () {

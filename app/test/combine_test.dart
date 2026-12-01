@@ -218,7 +218,10 @@ void main() {
   test('a budget made there comes in with its account, and a budget renamed '
       'on one and moved on the other keeps both (#675)', () {
     theirs['budgets']!.add({'id': 9, 'name': 'Business', 'sort_order': 1});
-    theirs['accounts']!.add({...account(8, 'Business checking'), 'budget_id': 9});
+    theirs['accounts']!.add({
+      ...account(8, 'Business checking'),
+      'budget_id': 9,
+    });
     var result = combined();
     expect(row(result, 'budgets', 9)['name'], 'Business');
     expect(row(result, 'accounts', 8)['budget_id'], 9);
