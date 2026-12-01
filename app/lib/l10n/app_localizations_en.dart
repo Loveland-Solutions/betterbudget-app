@@ -8797,4 +8797,9 @@ class WordsEn extends Words {
   String budgetsMade(String name) {
     return 'New budget $name';
   }
+
+  @override
+  String settingsBudgetTitleNamed(String name) {
+    return 'Budget: $name';
+  }
 }

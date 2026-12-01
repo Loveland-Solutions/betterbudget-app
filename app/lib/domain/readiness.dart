@@ -277,7 +277,13 @@ class MonthOfSpending {
   /// unit. Payments into a mortgage or student loan count too. Refunds count
   /// against spending; other transfers, card payments (the card's own
   /// spending already counts) and opening balances don't.
-  static MonthOfSpending of(LedgerData data, DateTime today, {Budget? budget}) {
+  static MonthOfSpending of(
+    LedgerData whole,
+    DateTime today, {
+    Budget? budget,
+  }) {
+    // Savings is the first budget's only (#675).
+    final data = whole.viewOfBudget(null);
     final main = savingsCurrency(data);
     final typed = typedMonth(data.prefs[ReadyKeys.month], main);
     final end = dateOnly(today);
@@ -471,7 +477,11 @@ class Readiness {
     required this.goals,
   });
 
-  factory Readiness.of(LedgerData data, DateTime today) {
+  factory Readiness.of(LedgerData whole, DateTime today) {
+    // Savings is the first budget's only (owner's pick, #675): its steps,
+    // the Safety net and goals count the first budget's accounts and
+    // categories, whichever budget is open.
+    final data = whole.viewOfBudget(null);
     // Archived accounts are out of the picker and the lists, so they're out
     // of the sums too: nothing counts that can't be seen and changed. One
     // currency, never added across (ROADMAP E).

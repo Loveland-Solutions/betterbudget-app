@@ -196,7 +196,8 @@ class _SourceNameState extends State<_SourceName> {
 
 /// Settings' Budget card: by month or by a pay's paychecks, the one place
 /// after setup it's switched (owner, 2026-11-16, #474); and what the
-/// household had when the budget began, by currency (#461).
+/// household had when the budget began, by currency (#461). [data] is the
+/// open budget's view (#675).
 class _BudgetSettings extends StatelessWidget {
   const _BudgetSettings({
     required this.data,
@@ -233,7 +234,22 @@ class _BudgetSettings extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t.settingsBudgetTitle, style: onest(16, weight: 600)),
+          // Its choices are the open budget's (#675): named while there
+          // is more than one.
+          Text(
+            data.budgets.length < 2
+                ? t.settingsBudgetTitle
+                : t.settingsBudgetTitleNamed(
+                    budgetNameOf(
+                      t,
+                      data.budgets.firstWhere(
+                        (b) => b.id == data.viewing?.id,
+                        orElse: () => data.budgets.first,
+                      ),
+                    ),
+                  ),
+            style: onest(16, weight: 600),
+          ),
           if (data.paySchedules.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(

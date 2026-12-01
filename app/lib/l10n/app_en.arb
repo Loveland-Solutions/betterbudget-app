@@ -12912,5 +12912,14 @@
         "type": "String"
       }
     }
+  },
+  "settingsBudgetTitleNamed": "Budget: {name}",
+  "@settingsBudgetTitleNamed": {
+    "description": "Settings: the Budget card's title while the ledger has more than one budget; its choices are the open budget's (#675).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -4156,7 +4156,10 @@ class AppDatabase extends _$AppDatabase {
       sortOrder: (last ?? 0) + 1,
     );
     await (update(accounts)..where((a) => a.id.equals(id))).write(
-      AccountsCompanion(currency: Value(currency.code), budgetId: Value(budget)),
+      AccountsCompanion(
+        currency: Value(currency.code),
+        budgetId: Value(budget),
+      ),
     );
     return id;
   });
@@ -4278,18 +4281,31 @@ class AppDatabase extends _$AppDatabase {
 
   /// Every amount dated in [start]–[end] moves to [to]. Returns what moved
   /// with its old date, for [unmoveBudgetAmounts].
+  /// Only [budget]'s categories' (null: the first's): another budget
+  /// begins on its own day (#675).
   Future<List<BudgetAmount>> moveBudgetAmounts(
     DateTime start,
     DateTime end,
-    DateTime to,
-  ) => transaction(() async {
+    DateTime to, {
+    int? budget,
+  }) => transaction(() async {
+    final its = [
+      for (final a
+          in await (select(accounts)..where(
+                (a) => budget == null
+                    ? a.budgetId.isNull()
+                    : a.budgetId.equals(budget),
+              ))
+              .get())
+        a.id,
+    ];
+    Expression<bool> mine($BudgetAmountsTable b) =>
+        _dateIn(b, start, end) & b.categoryId.isIn(its);
     final moved = [
-      for (final b in await (select(
-        budgetAmounts,
-      )..where((b) => _dateIn(b, start, end))).get())
+      for (final b in await (select(budgetAmounts)..where(mine)).get())
         _budgetAmount(b),
     ];
-    await (update(budgetAmounts)..where((b) => _dateIn(b, start, end))).write(
+    await (update(budgetAmounts)..where(mine)).write(
       BudgetAmountsCompanion(date: Value(dateKey(dateOnly(to)))),
     );
     return moved;
@@ -5617,7 +5633,7 @@ class AppDatabase extends _$AppDatabase {
         : await (select(
             paySchedules,
           )..where((p) => p.id.equals(id))).getSingle();
-    final periodBefore = await _periodIds();
+    final periodBefore = await _allPeriodIds();
     final companion = PaySchedulesCompanion(
       categoryId: Value(categoryId),
       accountId: Value(accountId),
@@ -5730,7 +5746,7 @@ class AppDatabase extends _$AppDatabase {
         final before = await (select(
           paySchedules,
         )..where((p) => p.id.equals(id))).getSingle();
-        final periodBefore = await _periodIds();
+        final periodBefore = await _allPeriodIds();
         final removed = await _removeComing(id, today);
         await (update(paySchedules)..where((p) => p.id.equals(id))).write(
           PaySchedulesCompanion(
@@ -5768,7 +5784,7 @@ class AppDatabase extends _$AppDatabase {
     } else {
       await update(paySchedules).replace(before);
     }
-    await _setPeriodIds(c.periodBefore);
+    await _restorePeriodIds(c.periodBefore);
   });
 
   /// Redo for [savePaySchedule] and [stopPaySchedule].
@@ -5784,21 +5800,68 @@ class AppDatabase extends _$AppDatabase {
   /// The Budget page is viewed by [id]'s pay periods, or by month with
   /// null. Returns the schedules that defined it before (empty for month),
   /// for undo.
-  Future<List<int>> setPeriodSchedule(int? id) => transaction(() async {
-    final before = await _periodIds();
-    await _setPeriodIds([?id]);
-    return before;
-  });
+  /// The pay [budget]'s page runs by ([id]; by month with null): each
+  /// budget runs by its own (#675). The pays that did before, for undo.
+  Future<List<int>> setPeriodSchedule(int? id, {int? budget}) =>
+      transaction(() async {
+        final before = await _periodIds(budget);
+        await _setPeriodIds([?id], budget);
+        return before;
+      });
 
-  Future<List<int>> _periodIds() =>
+  /// The pays into [budget]'s accounts.
+  Future<List<int>> _paysIn(int? budget) async {
+    final its = [
+      for (final a
+          in await (select(accounts)..where(
+                (a) => budget == null
+                    ? a.budgetId.isNull()
+                    : a.budgetId.equals(budget),
+              ))
+              .get())
+        a.id,
+    ];
+    return [
+      for (final p in await (select(
+        paySchedules,
+      )..where((p) => p.accountId.isIn(its))).get())
+        p.id,
+    ];
+  }
+
+  Future<List<int>> _periodIds(int? budget) async {
+    final its = await _paysIn(budget);
+    return (selectOnly(paySchedules)
+          ..addColumns([paySchedules.id])
+          ..where(
+            paySchedules.definesPeriod.equals(true) & paySchedules.id.isIn(its),
+          ))
+        .map((r) => r.read(paySchedules.id)!)
+        .get();
+  }
+
+  /// Exactly [ids] define [budget]'s period, no others of its; another
+  /// budget's stays as it is.
+  Future<void> _setPeriodIds(List<int> ids, int? budget) async {
+    final its = await _paysIn(budget);
+    await (update(paySchedules)..where((p) => p.id.isIn(its))).write(
+      const PaySchedulesCompanion(definesPeriod: Value(false)),
+    );
+    await (update(paySchedules)..where((p) => p.id.isIn(ids))).write(
+      const PaySchedulesCompanion(definesPeriod: Value(true)),
+    );
+  }
+
+  /// Every budget's period pay, for a pay's undo.
+  Future<List<int>> _allPeriodIds() =>
       (selectOnly(paySchedules)
             ..addColumns([paySchedules.id])
             ..where(paySchedules.definesPeriod.equals(true)))
           .map((r) => r.read(paySchedules.id)!)
           .get();
 
-  /// Exactly [ids] define the budget period, no others.
-  Future<void> _setPeriodIds(List<int> ids) async {
+  /// Exactly [ids] define the budgets' periods, as [_allPeriodIds] read.
+  Future<void> _restorePeriodIds(List<int> ids) async {
     await update(paySchedules)
         .write(const PaySchedulesCompanion(definesPeriod: Value(false)));
     await (update(paySchedules)..where((p) => p.id.isIn(ids))).write(
@@ -5806,7 +5869,18 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<void> _onlyPeriod(int id) => _setPeriodIds([id]);
+  /// [id] alone defines the period of the budget its account is in.
+  Future<void> _onlyPeriod(int id) async {
+    final pay = await (select(
+      paySchedules,
+    )..where((p) => p.id.equals(id))).getSingleOrNull();
+    final account = pay == null
+        ? null
+        : await (select(
+            accounts,
+          )..where((a) => a.id.equals(pay.accountId))).getSingleOrNull();
+    await _setPeriodIds([id], account?.budgetId);
+  }
 
   /// Paydays the app takes away itself (a changed plan, an undo) are
   /// unlinked as well as deleted: only a payday the user deleted stays
@@ -6479,32 +6553,42 @@ class AppDatabase extends _$AppDatabase {
   /// that's reconciled, which stays where its statement has it. Returns the
   /// date each moved one had, by transaction id, for [setTransactionDates]
   /// to put back.
-  Future<Map<int, String>> redateOpeningBalances(DateTime date) =>
-      transaction(() async {
-        final to = dateKey(dateOnly(date));
-        final rows = await customSelect(
-          'SELECT DISTINCT t.id, t.date FROM transactions t '
-          'JOIN entries e ON e.transaction_id = t.id '
-          'JOIN accounts a ON a.id = e.account_id '
-          'WHERE t.deleted_at IS NULL AND a.name = ?1 '
-          "AND a.type = 'equity' AND t.date != ?2",
-          variables: [
-            Variable.withString(openingBalancesName),
-            Variable.withString(to),
-          ],
-          readsFrom: {transactions, entries, accounts},
-        ).get();
-        final all = {
-          for (final r in rows) r.read<int>('id'): r.read<String>('date'),
-        };
-        final locked = await _reconciledAmong(all.keys);
-        final was = {
-          for (final e in all.entries)
-            if (!locked.contains(e.key)) e.key: e.value,
-        };
-        await setTransactionDates({for (final id in was.keys) id: to});
-        return was;
-      });
+  /// Only [budget]'s (null: the first): another budget's setup has a day
+  /// of its own (#675).
+  Future<Map<int, String>> redateOpeningBalances(
+    DateTime date, {
+    int? budget,
+  }) => transaction(() async {
+    final to = dateKey(dateOnly(date));
+    final rows = await customSelect(
+      'SELECT DISTINCT t.id, t.date FROM transactions t '
+      'JOIN entries e ON e.transaction_id = t.id '
+      'JOIN accounts a ON a.id = e.account_id '
+      'WHERE t.deleted_at IS NULL AND a.name = ?1 '
+      "AND a.type = 'equity' AND t.date != ?2 "
+      // The account the balance is in is the budget's.
+      'AND EXISTS (SELECT 1 FROM entries e2 '
+      'JOIN accounts b ON b.id = e2.account_id '
+      'WHERE e2.transaction_id = t.id '
+      "AND b.type IN ('asset', 'liability') AND b.budget_id IS ?3)",
+      variables: [
+        Variable.withString(openingBalancesName),
+        Variable.withString(to),
+        Variable(budget),
+      ],
+      readsFrom: {transactions, entries, accounts},
+    ).get();
+    final all = {
+      for (final r in rows) r.read<int>('id'): r.read<String>('date'),
+    };
+    final locked = await _reconciledAmong(all.keys);
+    final was = {
+      for (final e in all.entries)
+        if (!locked.contains(e.key)) e.key: e.value,
+    };
+    await setTransactionDates({for (final id in was.keys) id: to});
+    return was;
+  });
 
   /// Undo and redo for [redateOpeningBalances]: each transaction's date, as
   /// a date key. Refuses all of them if one has been reconciled since.

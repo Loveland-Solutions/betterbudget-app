@@ -54,10 +54,14 @@ abstract final class SetupKeys {
 /// has neither key and never sees it, even with its last account deleted:
 /// a deleted account is still in [LedgerData.accounts], and only starting a
 /// new ledger takes them out.
-bool inSetup(LedgerData data) =>
-    data.prefs[SetupKeys.done] == null &&
-    (data.prefs[SetupKeys.date] != null ||
-        !data.accounts.values.any((a) => a.isBalanceSheet));
+/// A budget made later has a setup of its own (#675): the open budget's
+/// is asked about.
+bool inSetup(LedgerData whole) {
+  final data = whole.budgetView();
+  return data.prefs[SetupKeys.done] == null &&
+      (data.prefs[SetupKeys.date] != null ||
+          !data.accounts.values.any((a) => a.isBalanceSheet));
+}
 
 /// What the bank and cash accounts hold today, by currency, where it isn't
 /// nothing: what "Money you have" asks about (#475). Below zero, the

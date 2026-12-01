@@ -8508,4 +8508,9 @@ class WordsMn extends Words {
   String budgetsMade(String name) {
     return 'Шинэ төсөв: $name';
   }
+
+  @override
+  String settingsBudgetTitleNamed(String name) {
+    return 'Төсөв: $name';
+  }
 }

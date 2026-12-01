@@ -2063,7 +2063,7 @@ class PhoneSync implements PhoneLedgerSource {
     for (final b in began) {
       await db.setPreference(b.key, back ? b.was : b.now);
       if (b.currency != null) {
-        await db.setPreference(BudgetKeys.currency, back ? null : b.currency);
+        await db.setPreference(b.currencyKey, back ? null : b.currency);
       }
     }
   }

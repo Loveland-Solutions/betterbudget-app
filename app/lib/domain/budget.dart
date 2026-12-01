@@ -712,7 +712,8 @@ class Budget {
   /// as an account or a category is in it. Once the last of those is gone
   /// (every dollar account deleted), it's the currency the accounts are in,
   /// so the Budget page doesn't lead with a currency nothing is in.
-  static Currency currencyOf(LedgerData data) {
+  static Currency currencyOf(LedgerData whole) {
+    final data = whole.budgetView();
     final code = data.prefs[BudgetKeys.currency];
     if (code != null) {
       final began = Currency.fromCode(code);
@@ -730,7 +731,8 @@ class Budget {
 
   /// The day the budget began in its own currency: its key, else the
   /// first amount assigned in that currency; null before any.
-  static DateTime? beganOf(LedgerData data) {
+  static DateTime? beganOf(LedgerData whole) {
+    final data = whole.budgetView();
     if (data.prefs[BudgetKeys.began] case final String day) {
       return parseDateKey(day);
     }
@@ -763,11 +765,13 @@ class Budget {
 
   /// The budget for the period [start]–[end], as of [today].
   static Budget of(
-    LedgerData data, {
+    LedgerData whole, {
     required DateTime start,
     required DateTime end,
     required DateTime today,
   }) {
+    // The budget open on the screen, counted on its own (#675).
+    final data = whole.budgetView();
     final main = currencyOf(data);
     final s = dateOnly(start), e = dateOnly(end);
     bool within(DateTime d) => !d.isBefore(s) && !d.isAfter(e);
@@ -2527,11 +2531,12 @@ typedef PeriodPay = ({
 });
 
 PeriodPay periodPay(
-  LedgerData data, {
+  LedgerData whole, {
   required DateTime start,
   required DateTime end,
   required DateTime today,
 }) {
+  final data = whole.budgetView();
   final day = dateOnly(today);
   final expected = <Currency, int>{}, toCome = <Currency, int>{};
   final tied = _payTied(data, start: start, end: end);
@@ -2665,7 +2670,8 @@ Map<int, int> _payTied(
 /// row typed later between those days changes it, as it changed the bank's
 /// balance. Otherwise the amount kept, as typed in setup or Settings; null
 /// for none.
-int? hadBeforeOf(LedgerData data, Currency c, DateTime? began) {
+int? hadBeforeOf(LedgerData whole, Currency c, DateTime? began) {
+  final data = whole.budgetView();
   if (data.prefs[BudgetKeys.hadFrom(c)] case final String from) {
     final asOf = parseDateKey(from);
     final eve = began == null

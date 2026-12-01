@@ -1995,5 +1995,6 @@
   "budgetsCancel": "Болих",
   "budgetsOpen": "Нээх",
   "budgetsIsOpen": "Нээлттэй",
-  "budgetsMade": "Шинэ төсөв: {name}"
+  "budgetsMade": "Шинэ төсөв: {name}",
+  "settingsBudgetTitleNamed": "Төсөв: {name}"
 }

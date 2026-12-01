@@ -157,6 +157,33 @@ class BudgetInfo {
 abstract final class BudgetListKeys {
   /// The first budget's name, once the person gives it one.
   static const firstName = 'budgets.firstName';
+
+  /// The settings each budget keeps for itself (#675, piece 3): when it
+  /// began, its currency, the pay it's split by, Had before the budget,
+  /// its setup and its first steps, and "I don't have regular income". The
+  /// first budget keeps them under their own keys, as a ledger always has,
+  /// so nothing in a ledger already there moves; another keeps them under
+  /// [own]. The names are spelled out here rather than taken from
+  /// `BudgetKeys`, `SetupKeys` and `WalkKeys`, which import this file;
+  /// budgets_test holds each of those to this list.
+  static bool isOwn(String key) =>
+      key == 'budget.began' ||
+      key.startsWith('budget.began.') ||
+      key == 'budget.currency' ||
+      key == 'budget.splitBy' ||
+      key == 'budget.keptStart' ||
+      key.startsWith('budget.hadBefore.') ||
+      key.startsWith('budget.hadFrom.') ||
+      (key.startsWith('setup.') && key != 'setup.backupOffer') ||
+      key.startsWith('walk.') ||
+      key == 'pay.none';
+
+  /// The key [key] is kept under for budget [budget] (null: the first,
+  /// whose keys are as they always were). Worked out when a change is made,
+  /// not when it's undone, so an Undo after switching budgets still undoes
+  /// the budget it was made in.
+  static String own(String key, int? budget) =>
+      budget == null || !isOwn(key) ? key : 'budgets.$budget.$key';
 }
 
 class AccountInfo {
@@ -310,6 +337,22 @@ class TxnData {
   /// Pending: not yet happened or not yet confirmed. Excluded from balances.
   final bool scheduled;
   final List<EntryData> entries;
+
+  /// This row with only [entries]: one budget's sides of it (#675).
+  TxnData withEntries(List<EntryData> entries) => TxnData(
+    id: id,
+    date: date,
+    entries: entries,
+    payee: payee,
+    memo: memo,
+    scheduled: scheduled,
+    payScheduleId: payScheduleId,
+    planCategoryId: planCategoryId,
+    madeHow: madeHow,
+    madeOn: madeOn,
+    bankPayee: bankPayee,
+    counted: counted,
+  );
 }
 
 class Reconciliation {
@@ -1353,6 +1396,7 @@ class LedgerData {
     List<CategoryPlan> plans = const [],
     this.paidFrom = const {},
     List<BudgetInfo> otherBudgets = const [],
+    bool holdCurrencies = true,
   }) : accounts = {for (final a in accounts) a.id: a},
        budgets = [
          BudgetInfo.first(prefs[BudgetListKeys.firstName]),
@@ -1363,7 +1407,8 @@ class LedgerData {
        ],
        plans = {for (final p in plans) p.categoryId: p} {
     // Amounts tell two currencies with one symbol apart only while both
-    // are held.
+    // are held: the whole ledger's, never one budget's view of it.
+    if (!holdCurrencies) return;
     Currency.hold({
       for (final a in accounts)
         if (a.isBalanceSheet && !a.deleted) a.currency,
@@ -1378,6 +1423,110 @@ class LedgerData {
   /// ones included, as [accounts] has them.
   Iterable<AccountInfo> inBudget(int? id) =>
       accounts.values.where((a) => a.budgetId == id);
+
+  /// This ledger as the budget [viewing] shows counts it (#675, piece 3):
+  /// [viewOfBudget] of that budget. With nothing viewed (the data layer,
+  /// the phone until piece 5), the first: budgets are never added together.
+  LedgerData budgetView() => viewOfBudget(viewing?.id);
+
+  /// This ledger as budget [id] (null: the first) counts it, for its Budget
+  /// page, its sum and its setup: its own accounts and categories, with
+  /// the Income category and the ledger's own (opening balances, currency
+  /// exchange) that every budget shares; the rows that touch one of its
+  /// accounts or categories, each with only its own sides, so a transfer to
+  /// another budget's account is money gone from this one's; their
+  /// amounts, plans, pay and reconciles; and its own settings
+  /// ([BudgetListKeys.own]) under the keys the first budget's are kept by,
+  /// so everything that reads them counts one budget without knowing there
+  /// are others. A ledger with one budget is itself.
+  LedgerData viewOfBudget(int? id) {
+    if (_viewOf case final v? when v.id == id) return this;
+    if (id == null && budgets.length < 2) return this;
+    return _views[id] ??= _view(id);
+  }
+
+  /// Each budget's view, made once: a ledger's rows don't change.
+  final _views = <int?, LedgerData>{};
+
+  LedgerData _view(int? id) {
+    bool shared(AccountInfo a) =>
+        a.type == AccountType.income || a.type == AccountType.equity;
+    bool owned(AccountInfo? a) => a != null && !shared(a) && a.budgetId == id;
+    bool kept(AccountInfo? a) => a != null && (shared(a) || a.budgetId == id);
+    final view = LedgerData(
+      accounts: [
+        for (final a in accounts.values)
+          if (kept(a)) a,
+      ],
+      txns: [
+        for (final t in txns)
+          if (t.entries.any((e) => owned(accounts[e.accountId])))
+            t.entries.every((e) => kept(accounts[e.accountId]))
+                ? t
+                : t.withEntries([
+                    for (final e in t.entries)
+                      if (kept(accounts[e.accountId])) e,
+                  ]),
+      ],
+      reconciliations: [
+        for (final r in reconciliations)
+          if (owned(accounts[r.accountId])) r,
+      ],
+      paySchedules: [
+        for (final p in paySchedules)
+          if (owned(accounts[p.accountId])) p,
+      ],
+      stoppedPaySchedules: [
+        for (final p in stoppedPaySchedules)
+          if (owned(accounts[p.accountId])) p,
+      ],
+      payeeRules: payeeRules,
+      prefs: id == null
+          ? prefs
+          : {
+              for (final e in prefs.entries)
+                if (!BudgetListKeys.isOwn(e.key))
+                  if (e.key.startsWith('budgets.$id.'))
+                    e.key.substring('budgets.$id.'.length): e.value
+                  else
+                    e.key: e.value,
+            },
+      budgetAmounts: [
+        for (final b in budgetAmounts)
+          if (owned(accounts[b.categoryId])) b,
+      ],
+      paidFrom: {
+        for (final e in paidFrom.entries)
+          if (owned(accounts[e.key])) e.key: e.value,
+      },
+      plans: [
+        for (final p in plans.values)
+          if (owned(accounts[p.categoryId])) p,
+      ],
+      otherBudgets: [
+        for (final b in budgets)
+          if (!b.isFirst) b,
+      ],
+      holdCurrencies: false,
+    );
+    return view
+      ..viewing = (id: id)
+      .._viewOf = (id: id);
+  }
+
+  /// The budget this is [viewOfBudget] of; null for a whole ledger.
+  ({int? id})? _viewOf;
+
+  List<BudgetInfo> get _others => [
+    for (final b in budgets)
+      if (!b.isFirst) b,
+  ];
+
+  /// A copy made from [from] shows what it showed.
+  void _carry(LedgerData from) {
+    viewing = from.viewing;
+    _viewOf = from._viewOf;
+  }
 
   /// By spending category, the account it's paid from (#180): its bills
   /// are scheduled there and its forecast spending comes out of it. Any
@@ -1426,7 +1575,9 @@ class LedgerData {
         if (p.categoryId != categoryId) p,
       ?plan,
     ],
-  );
+    otherBudgets: _others,
+    holdCurrencies: _viewOf == null,
+  ).._carry(this);
 
   /// This ledger without [categories]' amounts dated [start]–[end]: what
   /// clearing that period's Assigned would leave (#100), worked out before
@@ -1452,7 +1603,9 @@ class LedgerData {
     ],
     paidFrom: paidFrom,
     plans: plans.values.toList(),
-  );
+    otherBudgets: _others,
+    holdCurrencies: _viewOf == null,
+  ).._carry(this);
 
   /// This ledger with [category] in it: a category not made yet, so the
   /// window that's making it can draw its row as it will read.
@@ -1471,7 +1624,9 @@ class LedgerData {
     budgetAmounts: budgetAmounts,
     paidFrom: paidFrom,
     plans: plans.values.toList(),
-  );
+    otherBudgets: _others,
+    holdCurrencies: _viewOf == null,
+  ).._carry(this);
 
   /// This ledger with the app's Income category called [name]: the word
   /// for it in the user's language, so menus, rows and typed names all use
@@ -1501,11 +1656,9 @@ class LedgerData {
     budgetAmounts: budgetAmounts,
     paidFrom: paidFrom,
     plans: plans.values.toList(),
-    otherBudgets: [
-      for (final b in budgets)
-        if (!b.isFirst) b,
-    ],
-  )..viewing = viewing;
+    otherBudgets: _others,
+    holdCurrencies: _viewOf == null,
+  ).._carry(this);
 
   /// The app's one income category (rule 30); null in a ledger built
   /// without one.
@@ -1514,8 +1667,15 @@ class LedgerData {
       .firstOrNull;
 
   /// The schedule the budget runs by, or null for calendar months.
-  PaySchedule? get periodSchedule =>
-      paySchedules.where((p) => p.definesPeriod).firstOrNull;
+  /// Each budget runs by its own (#675): the one [viewing] shows, else the
+  /// first.
+  PaySchedule? get periodSchedule => paySchedules
+      .where(
+        (p) =>
+            p.definesPeriod &&
+            accounts[p.accountId]?.budgetId == viewing?.id,
+      )
+      .firstOrNull;
 
   /// This ledger with [more] amounts added: what a write would leave,
   /// worked out before it's done (#468).
@@ -1530,7 +1690,9 @@ class LedgerData {
     budgetAmounts: [...budgetAmounts, ...more],
     paidFrom: paidFrom,
     plans: plans.values.toList(),
-  );
+    otherBudgets: _others,
+    holdCurrencies: _viewOf == null,
+  ).._carry(this);
 
   /// This ledger as the Budget page sees it by [schedule]'s pay periods
   /// (by month with null): what a paycheck asks, worked out from the
@@ -1548,7 +1710,9 @@ class LedgerData {
     budgetAmounts: budgetAmounts,
     paidFrom: paidFrom,
     plans: plans.values.toList(),
-  );
+    otherBudgets: _others,
+    holdCurrencies: _viewOf == null,
+  ).._carry(this);
 
   final Map<int, AccountInfo> accounts;
   final List<TxnData> txns;

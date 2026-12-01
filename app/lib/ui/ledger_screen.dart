@@ -604,7 +604,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (done.quiet) return;
     Map<Currency, ShortBy> overNow = const {};
     try {
-      overNow = over(await db.loadLedger());
+      // The open budget's, as before (#675).
+      overNow = over((await db.loadLedger())..viewing = (id: _openBudget));
     } catch (e) {
       debugPrint('The budget after the folder’s changes couldn’t be read: $e');
     }
@@ -4335,8 +4336,12 @@ class _LedgerScreenState extends State<LedgerScreen>
         }
         // Pay added after "I don't have regular pay": the saying no longer
         // holds, so stopping this pay later asks again. Undone together.
-        final wasNone = existing == null ? data.prefs[noRegularPayKey] : null;
-        if (wasNone != null) await db.setPreference(noRegularPayKey, null);
+        // The open budget's own saying (#675).
+        final noneKey = _own(noRegularPayKey);
+        final wasNone = existing == null
+            ? data.budgetView().prefs[noRegularPayKey]
+            : null;
+        if (wasNone != null) await db.setPreference(noneKey, null);
         final next = await db.loadLedger();
         final payday = next.txns
             .where((t) => change.created.contains(t.id))
@@ -4355,13 +4360,13 @@ class _LedgerScreenState extends State<LedgerScreen>
           undo: () async {
             await db.undoPayChange(change);
             if (wasNone != null) {
-              await db.setPreference(noRegularPayKey, wasNone);
+              await db.setPreference(noneKey, wasNone);
             }
           },
           redo: () async {
             await db.redoPayChange(change);
             if (wasNone != null) {
-              await db.setPreference(noRegularPayKey, null);
+              await db.setPreference(noneKey, null);
             }
           },
         );
@@ -4373,11 +4378,12 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// (Settings). Only the asking changes: "Add your pay" stays in Settings.
   Future<void> _setNoRegularPay(bool none, {bool toast = true}) async {
     final t = context.t;
-    final old = _data?.prefs[noRegularPayKey];
+    final key = _own(noRegularPayKey);
+    final old = _data?.budgetView().prefs[noRegularPayKey];
     final value = none ? '1' : null;
     if (old == value) return;
     try {
-      await db.setPreference(noRegularPayKey, value);
+      await db.setPreference(key, value);
     } catch (e) {
       _showFailure(t.ledgerCouldntSave, error: e);
       return;
@@ -4386,8 +4392,8 @@ class _LedgerScreenState extends State<LedgerScreen>
       none ? t.ledgerNoRegularPay : t.ledgerAskingForPayAgain,
       toast: toast,
       message: none ? t.ledgerNoRegularPayToast : t.ledgerAskForPayAgainToast,
-      undo: () => db.setPreference(noRegularPayKey, old),
-      redo: () => db.setPreference(noRegularPayKey, value),
+      undo: () => db.setPreference(key, old),
+      redo: () => db.setPreference(key, value),
     );
   }
 
@@ -4452,15 +4458,18 @@ class _LedgerScreenState extends State<LedgerScreen>
   Future<void> _budgetBy(PaySchedule? schedule) async {
     final t = context.t;
     // Put back with the view on ⌘Z (code review).
-    final splitWas = _data?.prefs[BudgetKeys.splitBy];
+    // The open budget's own (#675), fixed now for its undo.
+    final budget = _openBudget;
+    final splitKey = _own(BudgetKeys.splitBy);
+    final splitWas = _data?.budgetView().prefs[BudgetKeys.splitBy];
     // The view it already is: nothing to write or undo.
     if (schedule?.id == _data?.periodSchedule?.id) return;
     late List<int> before;
     if (!await _accountWrite(() async {
-      before = await db.setPeriodSchedule(schedule?.id);
+      before = await db.setPeriodSchedule(schedule?.id, budget: budget);
       // Kept: a month's Assigned is split by the pay last viewed by.
       if (schedule != null) {
-        await db.setPreference(BudgetKeys.splitBy, '${schedule.id}');
+        await db.setPreference(splitKey, '${schedule.id}');
       }
     }, what: 'budget period')) {
       return;
@@ -4471,13 +4480,13 @@ class _LedgerScreenState extends State<LedgerScreen>
           : t.ledgerBudgetByPayPeriod(payTitle(t, _data!, schedule)),
       toast: false,
       undo: () async {
-        await db.setPeriodSchedule(before.firstOrNull);
-        await db.setPreference(BudgetKeys.splitBy, splitWas);
+        await db.setPeriodSchedule(before.firstOrNull, budget: budget);
+        await db.setPreference(splitKey, splitWas);
       },
       redo: () async {
-        await db.setPeriodSchedule(schedule?.id);
+        await db.setPeriodSchedule(schedule?.id, budget: budget);
         if (schedule != null) {
-          await db.setPreference(BudgetKeys.splitBy, '${schedule.id}');
+          await db.setPreference(splitKey, '${schedule.id}');
         }
       },
     );
@@ -5293,14 +5302,22 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// Setup is on screen and nothing says so yet: the day its balances are
   /// as of is kept, which also keeps setup open once an account exists, and
   /// the ledger is the person's own from here.
+  /// [data] is the open budget's view: a budget made later has a setup of
+  /// its own (#675), and the ledger was the person's already.
   void _beginSetup(LedgerData data) {
     if (_beginningSetup || data.prefs[SetupKeys.date] != null) return;
     _beginningSetup = true;
+    final budget = data.viewing?.id;
     () async {
       try {
         await db.transaction(() async {
-          await db.setPreference(AppDatabase.startedKey, dateKey(today));
-          await db.setPreference(SetupKeys.date, dateKey(today));
+          if (budget == null) {
+            await db.setPreference(AppDatabase.startedKey, dateKey(today));
+          }
+          await db.setPreference(
+            BudgetListKeys.own(SetupKeys.date, budget),
+            dateKey(today),
+          );
         });
       } catch (e) {
         debugPrint('Starting setup failed: $e');
@@ -5318,7 +5335,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     Currency currency,
     int? typed,
   ) async {
-    final data = _data;
+    final data = _data?.budgetView();
     if (data == null) return;
     final date = setupDate(data, today);
     late int id;
@@ -5330,6 +5347,8 @@ class _LedgerScreenState extends State<LedgerScreen>
           type: type,
           currency: currency,
           cash: cash,
+          // Into the budget being set up (#675).
+          budget: _openBudget,
         );
         if (typed != null && typed != 0) {
           // What's owed is typed positive, as the bank shows it.
@@ -5378,21 +5397,24 @@ class _LedgerScreenState extends State<LedgerScreen>
 
   /// The one date changed: every balance typed so far moves to it.
   Future<void> _setupSetDate(DateTime date) async {
-    final old = _data?.prefs[SetupKeys.date];
+    final old = _data?.budgetView().prefs[SetupKeys.date];
     final key = dateKey(date);
     if (old == key) return;
     final t = context.t;
+    // The open budget's setup's (#675).
+    final budget = _openBudget;
+    final dateKeyOf = _own(SetupKeys.date);
     late Map<int, String> was;
     Future<void> write() => db.transaction(() async {
-      was = await db.redateOpeningBalances(date);
-      await db.setPreference(SetupKeys.date, key);
+      was = await db.redateOpeningBalances(date, budget: budget);
+      await db.setPreference(dateKeyOf, key);
     });
     if (!await _accountWrite(write)) return;
     _did(
       t.setupDateChanged,
       undo: () => db.transaction(() async {
         await db.setTransactionDates(was);
-        await db.setPreference(SetupKeys.date, old);
+        await db.setPreference(dateKeyOf, old);
       }),
       redo: write,
       toast: false,
@@ -5415,8 +5437,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     final ok = await _accountWrite(() async {
       done = await finishSetup(
         db,
+        budget: _openBudget,
         had: had,
-        emergency: emergency,
+        // The Safety net is the first budget's (#675).
+        emergency: _openBudget == null ? emergency : 0,
         today: today,
         safetyNetName: t.planFundCategoryName,
         follows: follows,
@@ -5446,6 +5470,10 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// The budget the screen shows: null is the first.
   int? get _openBudget => _data?.viewing?.id;
 
+  /// [key] as the open budget keeps it, when it's one each budget keeps for
+  /// itself (#675).
+  String _own(String key) => BudgetListKeys.own(key, _openBudget);
+
   /// Opens budget [id] (null: the first). Only this computer's setting
   /// changes; the next snapshot shows it, and an account of the budget
   /// left open takes the register.
@@ -5453,7 +5481,19 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (id == _openBudget) return;
     if (!_mayLeave()) return;
     _endReconcile();
+    _leaveSavings(id);
     await db.setPreference(SyncKeys.openBudget, id?.toString());
+  }
+
+  /// Savings is the first budget's only (#675): opening another from it
+  /// goes to that budget's Budget page.
+  void _leaveSavings(int? id) {
+    if (id != null && _section == AppSection.savings) {
+      setState(() {
+        _section = AppSection.budget;
+        _selected = null;
+      });
+    }
   }
 
   /// Asks a name, makes the budget and opens it. Undo takes it out again
@@ -5468,6 +5508,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     final int id;
     try {
       id = await db.createBudget(name);
+      _leaveSavings(id);
       await db.setPreference(SyncKeys.openBudget, '$id');
     } catch (e) {
       if (mounted) _showFailure(context.t.ledgerCouldntSave, error: e);
@@ -5711,7 +5752,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     for (final b in began) {
       await db.setPreference(b.key, back ? b.was : b.now);
       if (b.currency != null) {
-        await db.setPreference(BudgetKeys.currency, back ? null : b.currency);
+        await db.setPreference(b.currencyKey, back ? null : b.currency);
       }
     }
   }
@@ -6023,11 +6064,19 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// the next period, and the budget begins there.
   Future<void> _startBudgetLater(BudgetSpan period, BudgetSpan next) async {
     final t = context.t;
-    final began = _data!.prefs[BudgetKeys.began];
+    // The open budget's own amounts and first day (#675).
+    final budget = _openBudget;
+    final beganKey = _own(BudgetKeys.began);
+    final began = _data!.budgetView().prefs[BudgetKeys.began];
     late List<BudgetAmount> moved;
     Future<void> write() async {
-      moved = await db.moveBudgetAmounts(period.start, period.end, next.start);
-      await db.setPreference(BudgetKeys.began, dateKey(next.start));
+      moved = await db.moveBudgetAmounts(
+        period.start,
+        period.end,
+        next.start,
+        budget: budget,
+      );
+      await db.setPreference(beganKey, dateKey(next.start));
     }
 
     if (!await _accountWrite(write, what: 'category')) return;
@@ -6035,7 +6084,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       t.planStartLaterUndo(sayDate(t, next.start)),
       undo: () async {
         await db.unmoveBudgetAmounts(moved);
-        await db.setPreference(BudgetKeys.began, began);
+        await db.setPreference(beganKey, began);
       },
       redo: write,
     );
@@ -6784,7 +6833,8 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// change.
   var _reachedBusy = false;
   void _keepReached(LedgerData data) {
-    if (_reachedBusy || inSetup(data)) return;
+    // Savings is the first budget's (#675).
+    if (_reachedBusy || inSetup(data.viewOfBudget(null))) return;
     final Map<String, String> keep;
     try {
       keep = Readiness.of(data, dateOnly(widget.clock())).reachedToKeep;
@@ -6810,7 +6860,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// setup that has none gets it, once. A category the user made for it
   /// under the build before, or one already called that, becomes it.
   void _ensureSafetyNet(LedgerData data) {
-    if (_safetyNetAsked || inSetup(data)) return;
+    if (_safetyNetAsked || inSetup(data.viewOfBudget(null))) return;
     if (data.accounts.values.any(isSafetyNet)) return;
     _safetyNetAsked = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -6826,7 +6876,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           name: name,
           // The budget's own currency: the one setup was told is saved in
           // (#616), else the one most accounts are in.
-          currency: Budget.currencyOf(data),
+          currency: Budget.currencyOf(data.viewOfBudget(null)),
           adopt: own(made)
               ? made!.id
               : own(named)
@@ -6850,6 +6900,9 @@ class _LedgerScreenState extends State<LedgerScreen>
     String? Function(String? old)? from,
   }) async {
     final t = context.t;
+    // A budget's own setting is the open budget's (#675), fixed now so an
+    // Undo after switching budgets undoes this one.
+    key = BudgetListKeys.own(key, _openBudget);
     late String? old;
     try {
       // Read from the file, not the last ledger shown: two quick clicks
@@ -6879,6 +6932,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     bool toast = false,
   }) async {
     final t = context.t;
+    values = {
+      for (final e in values.entries)
+        BudgetListKeys.own(e.key, _openBudget): e.value,
+    };
     // In one go, so the page changes once.
     Future<void> write(Map<String, String?> v) => db.transaction(() async {
       for (final e in v.entries) {
@@ -7621,8 +7678,10 @@ class _LedgerScreenState extends State<LedgerScreen>
                 }
               }
               final data = _data!;
+              // What the open budget's own pages count (#675).
+              final budgetData = data.budgetView();
               final setup = inSetup(data);
-              if (setup) _beginSetup(data);
+              if (setup) _beginSetup(budgetData);
               final accounts = data.openAccounts;
               final current = data.accounts[_accountId];
               // Archived or deleted since: the first open one takes over.
@@ -7682,7 +7741,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                       Expanded(
                         child: setup
                             ? _SetupPage(
-                                data: data,
+                                data: budgetData,
                                 today: today,
                                 onDate: _setupSetDate,
                                 onBudgetBy: _budgetBy,
@@ -7810,7 +7869,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                     ),
                                   },
                                   budget: _BudgetSettings(
-                                    data: data,
+                                    data: budgetData,
                                     onPick: _budgetBy,
                                     // A figure typed here takes the place
                                     // of setup's, which followed the
@@ -7855,7 +7914,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                 AppSection.budget => _BudgetPage(
                                   key: _budgetKey,
                                   keep: _budgetEdit,
-                                  data: data,
+                                  data: budgetData,
                                   today: today,
                                   onShowRows: (c, period) =>
                                       _openAll(category: c.id, period: period),
@@ -8480,7 +8539,9 @@ class _Sidebar extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (!setup && data.budgets.length > 1) ...[
+                            // In a new budget's setup too (#675): it's
+                            // the way back to the others.
+                            if (data.budgets.length > 1) ...[
                               _BudgetSwitcher(
                                 budgets: data.budgets,
                                 open: openBudget,
@@ -8558,12 +8619,16 @@ class _Sidebar extends StatelessWidget {
                                 Icons.pie_chart_outline_rounded,
                                 t.ledgerSectionBudget,
                               ),
-                              const SizedBox(height: 2),
-                              header(
-                                AppSection.savings,
-                                Icons.savings_outlined,
-                                t.ledgerSectionSavings,
-                              ),
+                              // Savings is the first budget's only
+                              // (owner's pick, #675).
+                              if (openBudget == null) ...[
+                                const SizedBox(height: 2),
+                                header(
+                                  AppSection.savings,
+                                  Icons.savings_outlined,
+                                  t.ledgerSectionSavings,
+                                ),
+                              ],
                               const SizedBox(height: 2),
                               header(
                                 AppSection.payees,
@@ -9121,10 +9186,7 @@ class _SettingsPage extends StatelessWidget {
                 ],
                 // The list of budgets before the open one's own settings
                 // (#675): "Budgets" right under "Budget" read as a slip.
-                if (budgets != null) ...[
-                  const SizedBox(height: 16),
-                  budgets!,
-                ],
+                if (budgets != null) ...[const SizedBox(height: 16), budgets!],
                 if (budget != null) ...[const SizedBox(height: 16), budget!],
                 if (register != null) ...[
                   const SizedBox(height: 16),
