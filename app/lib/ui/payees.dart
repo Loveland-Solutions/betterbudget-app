@@ -1340,6 +1340,7 @@ class _PayeeEditorState extends State<_PayeeEditor> {
                                       child: CategoryMenu(
                                         controller: _categoryMenu,
                                         consumeOutsideTap: true,
+                                        typeToFind: true,
                                         leading: [
                                           for (final p in pays)
                                             (

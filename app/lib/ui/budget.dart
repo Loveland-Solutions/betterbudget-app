@@ -2527,10 +2527,12 @@ class _SumBox extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 3),
-        Text(
-          figure,
-          key: figureKey,
-          style: onest(big ? 21 : 18, weight: 600, color: hue, tabular: true),
+        _Highlightable(
+          child: Text(
+            figure,
+            key: figureKey,
+            style: onest(big ? 21 : 18, weight: 600, color: hue, tabular: true),
+          ),
         ),
         if (below case final below?) ...[
           const SizedBox(height: 2),
@@ -2542,6 +2544,36 @@ class _SumBox extends StatelessWidget {
         ],
       ],
     ),
+  );
+}
+
+/// Words the mouse can highlight and ⌘C copies (owner, 2026-12-01, of the
+/// Budget page's sum: "I want to be able to highlight these figures"). A
+/// click anywhere else lets go of them, and Tab passes over: it is no
+/// control.
+class _Highlightable extends StatefulWidget {
+  const _Highlightable({required this.child});
+  final Widget child;
+
+  @override
+  State<_Highlightable> createState() => _HighlightableState();
+}
+
+class _HighlightableState extends State<_Highlightable> {
+  final _focus = FocusNode(skipTraversal: true, debugLabel: 'highlight');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TapRegion(
+    onTapOutside: (_) {
+      if (_focus.hasFocus) _focus.unfocus();
+    },
+    child: SelectionArea(focusNode: _focus, child: widget.child),
   );
 }
 
@@ -4493,6 +4525,7 @@ class _DeleteCategoryDialogState extends State<_DeleteCategoryDialog> {
                 CategoryMenu(
                   categories: targets,
                   current: into?.name,
+                  typeToFind: true,
                   onPicked: (t) => setState(() => _into = t),
                   builder: (open, toggle) => BarButton(
                     key: const ValueKey('delete-category-into'),
@@ -4874,6 +4907,9 @@ class _CurrencyMenuState extends State<_CurrencyMenu> {
     Widget item(Currency c) => MenuItemButton(
       key: ValueKey('${widget.itemPrefix}${c.code}'),
       closeOnActivate: false,
+      // With a box to type in, the pointer crossing a line leaves the
+      // cursor in the box.
+      requestFocusOnHover: !_searchable,
       onPressed: () => pick(c),
       style: ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(Size(260, 34)),

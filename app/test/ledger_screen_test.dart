@@ -3950,6 +3950,73 @@ void main() {
       await tidy(tester, db);
     });
 
+    testWidgets("the list on a row's category takes typing: the cursor is "
+        'in its box when it opens and stays there while the pointer '
+        'crosses the lines, a letter typed on a line goes to the box, and '
+        'Esc closes it (owner, 2026-12-01)', (tester) async {
+      final db = await pumpLedger(tester);
+      Finder box() => find.byKey(const ValueKey('menu-find'));
+      bool inBox() => tester
+          .widget<EditableText>(
+            find.descendant(of: box(), matching: find.byType(EditableText)),
+          )
+          .focusNode
+          .hasPrimaryFocus;
+      String typed() => tester.widget<TextField>(box()).controller!.text;
+      // A row not chosen: its category, clicked with the mouse.
+      final chip = find.byType(CategoryChip).evaluate().firstWhere((e) {
+        final y = tester.getCenter(find.byWidget(e.widget)).dy;
+        return y > 300 && y < 600;
+      });
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      final at = tester.getCenter(find.byWidget(chip.widget));
+      await mouse.moveTo(at);
+      await tester.pumpAndSettle();
+      await mouse.down(at);
+      await tester.pump();
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(box(), findsOneWidget);
+      expect(inBox(), isTrue);
+      // The pointer goes down the list, as it does on the way to reading
+      // it.
+      for (final i in [0, 4, 6]) {
+        await mouse.moveTo(tester.getCenter(find.byType(MenuItemButton).at(i)));
+        await tester.pumpAndSettle();
+        expect(inBox(), isTrue, reason: 'pointer over line $i');
+      }
+      // ↓ walks the lines; a letter then goes back to the box, and a
+      // second one after it, not in its place.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(inBox(), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyG, character: 'g');
+      await tester.pumpAndSettle();
+      expect(inBox(), isTrue);
+      expect(typed(), 'g');
+      final field = tester.widget<TextField>(box()).controller!;
+      expect(field.selection, const TextSelection.collapsed(offset: 1));
+      // Esc closes the list and gives the keys back to the ledger.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(box(), findsNothing);
+      await mouse.removePointer();
+      // Tab still passes over a row's line: its category is no stop.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(
+        find.ancestor(
+          of: find.byWidget(
+            FocusManager.instance.primaryFocus!.context!.widget,
+          ),
+          matching: find.byType(CategoryChip),
+        ),
+        findsNothing,
+      );
+      await tidy(tester, db);
+    });
+
     testWidgets('a row made a transfer in its editor takes the other '
         "account's own copy as its other side, said in the popup; undo "
         'puts both back (#655)', (tester) async {
@@ -9293,6 +9360,41 @@ void main() {
         ],
         [('2026-09-11', 5000000)],
       );
+      await tidy(tester, db);
+    });
+
+    testWidgets("a figure of the Budget page's sum can be highlighted with "
+        'the mouse and copied; a click elsewhere lets go of it (owner, '
+        '2026-12-01)', (tester) async {
+      final db = await pumpLedger(tester);
+      await openBudget(tester);
+      final copied = _catchClipboard(tester);
+      final figure = find.byKey(const ValueKey('not-assigned'));
+      final words = tester.widget<Text>(figure).data!;
+      final box = tester.getRect(figure);
+      final mouse = await tester.startGesture(
+        box.centerLeft + const Offset(1, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await mouse.moveTo(box.center);
+      await tester.pump();
+      await mouse.moveTo(box.centerRight - const Offset(1, 0));
+      await tester.pump();
+      await mouse.up();
+      await tester.pumpAndSettle();
+      await chord(tester, LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      expect(copied, [words]);
+      // A click on the page's name lets go: nothing is left to copy, and
+      // the page's keys are the screen's again.
+      await tester.tapAt(tester.getCenter(find.text('Not assigned')));
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'register');
+      await chord(tester, LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      expect(copied, [words]);
+      await mouse.removePointer();
       await tidy(tester, db);
     });
 
@@ -15613,6 +15715,19 @@ void main() {
       expect(find.byKey(const ValueKey('payee-editor')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('payee-category')));
       await tester.pumpAndSettle();
+      // Typed, not scrolled to: the list opens with the cursor in its box.
+      final find_ = find.byKey(const ValueKey('menu-find'));
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: find_, matching: find.byType(EditableText)),
+            )
+            .focusNode
+            .hasPrimaryFocus,
+        isTrue,
+      );
+      await tester.enterText(find_, 'din');
+      await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
           of: find.byType(MenuItemButton),
@@ -15657,12 +15772,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('payee-category')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(MenuItemButton),
-          matching: find.text('Dining out'),
-        ),
+      // Scrolled to this time: under the box, the line is below the fold.
+      final diningOut = find.descendant(
+        of: find.byType(MenuItemButton),
+        matching: find.text('Dining out'),
       );
+      await tester.ensureVisible(diningOut);
+      await tester.pumpAndSettle();
+      await tester.tap(diningOut);
       await tester.pumpAndSettle();
       await tapAndWait(tester, find.byKey(const ValueKey('payee-save')));
       expect(
@@ -15910,7 +16027,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsWidgets);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      // The cursor is in the list's box: Enter there takes the first line.
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsNothing);
       expect(focusedKey(), 'payee-category');
