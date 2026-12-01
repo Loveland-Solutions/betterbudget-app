@@ -29,18 +29,20 @@ class _BudgetSwitcher extends StatelessWidget {
       orElse: () => budgets.first,
     );
     // A null id is the first budget, so the menu's values are records: a
-    // plain null would read as the menu closing with nothing picked.
-    return PopupMenuButton<({int? id})?>(
+    // plain null reads as the menu closing with nothing picked, and New
+    // budget… is a value of its own for the same reason (it was null, and
+    // its click did nothing, owner 2026-12-01).
+    return PopupMenuButton<({int? id, bool make})>(
       key: const ValueKey('budget-switcher'),
       tooltip: '',
       position: PopupMenuPosition.under,
       color: Mid.panel,
-      onSelected: (pick) => pick == null ? onNew() : onOpen(pick.id),
+      onSelected: (pick) => pick.make ? onNew() : onOpen(pick.id),
       itemBuilder: (_) => [
         for (final b in budgets)
-          PopupMenuItem<({int? id})?>(
+          PopupMenuItem<({int? id, bool make})>(
             key: ValueKey('budget-pick-${b.id ?? 'first'}'),
-            value: (id: b.id),
+            value: (id: b.id, make: false),
             child: Text(
               budgetNameOf(t, b),
               style: onest(
@@ -51,9 +53,9 @@ class _BudgetSwitcher extends StatelessWidget {
             ),
           ),
         const PopupMenuDivider(),
-        PopupMenuItem<({int? id})?>(
+        PopupMenuItem<({int? id, bool make})>(
           key: const ValueKey('budget-new'),
-          value: null,
+          value: (id: null, make: true),
           child: Text(t.budgetsNew, style: onest(14, color: Mid.blue)),
         ),
       ],

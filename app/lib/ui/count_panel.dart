@@ -232,6 +232,7 @@ class CountPanel extends StatelessWidget {
                     CategoryMenu(
                       controller: s.categoryMenu,
                       categories: categories,
+                      typeToFind: true,
                       current: categoryName,
                       onPicked: (c) {
                         s.categoryId = isUncategorized(c) ? null : c.id;

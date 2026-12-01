@@ -8531,6 +8531,23 @@ be the same! Why are they different??"
   pay ("Paycheck from …") is in the quick list on a row of money in, and not in an
   editor opened on a row already in, which can't save a paycheck yet.
 - A payee's list on the Payees page keeps its accounts at the top (#516).
+- **The box holds the cursor however the list was opened** (owner, 2026-12-01: "Why
+  is autocomplete still not working when I click on a category?? I click and type
+  and nothing happens. I have to scroll and click"). Three things were wrong, none of
+  which the first test met, since it opened the list from **Categorize** and typed
+  without moving the pointer. A row's line is shut out of the keys so Tab passes over
+  it, and the list opened from the category on the line was shut out with it: its
+  box never had the cursor. Only the category's cell is let back in, and the
+  category itself is still no Tab stop. The pointer crossing a line took the keys
+  to that line, and the list opens right under the pointer: now a line under the
+  pointer lights up and the cursor stays in the box. And ↓ from the box went to the
+  page behind, not to the list's lines. A letter typed while a line holds the keys
+  (after ↓) goes into the box. The currency list's box keeps its cursor under the
+  pointer the same way.
+- **Every list of categories on the computer takes typing** (the same day, mine, on
+  the owner's line): a payee's Category list, the category for a cash count's
+  difference, and the category a deleted one's rows move to open with the same box.
+  The lists of accounts (Move to, a pay's accounts) don't: they are a few lines.
 
 ## A row made a transfer in its editor takes the other account's own copy (owner, 2026-11-25, #655)
 
@@ -8577,6 +8594,19 @@ the sum at the top of Budget. The figure was only in the Total row at the list's
 - **On the phone too** (owner: "then add it"): the line ends the phone's sum card, under
   the result, in the same words from one function (`spentWords`); the phone shows
   today's period only, and its line opens nothing (0.159.0).
+
+## The figures of Budget's sum can be highlighted (owner, 2026-12-01)
+
+Owner, of the boxes at the top of Budget (Income, Assigned, the result): "I want to
+be able to highlight these figures."
+
+- The figure in each box of the sum takes the mouse: drag over it to highlight it,
+  ⌘C copies it as it is written, a right click offers Copy. Each box's figure is its
+  own; the names and the signs between the boxes are not part of it.
+- A click anywhere else lets go of it, and Tab passes over it: it is no control.
+- The line under the sum ("Spent in November: …") stays a link to the period's rows;
+  a click on it opens them, so it isn't also for highlighting.
+- The computer only. On the phone a long press on a figure does nothing new.
 
 ## Budget: a From October column before Assigned (owner, 2026-11-26, #672)
 

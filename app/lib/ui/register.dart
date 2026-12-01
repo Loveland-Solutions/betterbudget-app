@@ -1110,10 +1110,34 @@ class _Tab extends StatelessWidget {
 /// [Expanded], is the cell that grows.
 List<Widget> _onFirstLine(List<Widget> cells) => [
   for (final c in cells)
-    c is Expanded
-        ? c
-        : SizedBox(height: 52, child: Center(widthFactor: 1, child: c)),
+    if (c is Expanded)
+      Expanded(
+        flex: c.flex,
+        child: ExcludeFocus(child: c.child),
+      )
+    else
+      SizedBox(
+        height: 52,
+        child: Center(
+          widthFactor: 1,
+          child: c is _TakesKeys ? c : ExcludeFocus(child: c),
+        ),
+      ),
 ];
+
+/// A cell of a row's line that the keys can reach. The rest of the line
+/// is shut out, so Tab goes to the row's bar and not through every row;
+/// a list that opens from the line is drawn inside its cell, and shut out
+/// with it, its box could never hold the cursor (owner, 2026-12-01: "I
+/// click and type and nothing happens"). What stays closed in it mustn't
+/// be a Tab stop itself ([CategoryChip.focusable]).
+class _TakesKeys extends StatelessWidget {
+  const _TakesKeys({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
 
 /// The clicked row's actions, attached under it. Only what applies to this
 /// row shows: one of Mark cleared / Mark uncleared, no Categorize on splits
@@ -1574,178 +1598,174 @@ class _PostedRow extends StatelessWidget {
             ),
             child: Column(
               children: [
-                // The row's line is chosen with ↑ ↓; only its bar takes Tab.
-                ExcludeFocus(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: _onFirstLine([
-                      SizedBox(
-                        width: Cols.bank,
-                        height: 28,
-                        child: r.inBankFile
-                            ? Align(
-                                alignment: Alignment.centerLeft,
-                                child: Tooltip(
-                                  message: bankTip(t, r),
-                                  child: const BankGlyph(),
-                                ),
-                              )
-                            : null,
-                      ),
-                      SizedBox(
-                        width: Cols.status - Cols.bank,
-                        child: cash
-                            ? null
-                            : MouseRegion(
-                                onEnter: (_) => hoveredStatus.value = r.cleared,
-                                onExit: (_) {
-                                  if (hoveredStatus.value == r.cleared) {
-                                    hoveredStatus.value = null;
-                                  }
-                                },
-                                child: Tooltip(
-                                  message: statusTip,
-                                  child: Hoverable(
-                                    onTap: r.cleared == Cleared.reconciled
-                                        ? null
-                                        : onToggleCleared,
-                                    builder: (h) => Container(
-                                      height: 28,
-                                      decoration: BoxDecoration(
-                                        color:
-                                            h && r.cleared != Cleared.reconciled
-                                            ? Mid.raised
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Center(
-                                        child: StatusGlyph(r.cleared),
-                                      ),
+                // The row's line is chosen with ↑ ↓; only its bar takes Tab
+                // ([_onFirstLine] shuts each cell out of it).
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: _onFirstLine([
+                    SizedBox(
+                      width: Cols.bank,
+                      height: 28,
+                      child: r.inBankFile
+                          ? Align(
+                              alignment: Alignment.centerLeft,
+                              child: Tooltip(
+                                message: bankTip(t, r),
+                                child: const BankGlyph(),
+                              ),
+                            )
+                          : null,
+                    ),
+                    SizedBox(
+                      width: Cols.status - Cols.bank,
+                      child: cash
+                          ? null
+                          : MouseRegion(
+                              onEnter: (_) => hoveredStatus.value = r.cleared,
+                              onExit: (_) {
+                                if (hoveredStatus.value == r.cleared) {
+                                  hoveredStatus.value = null;
+                                }
+                              },
+                              child: Tooltip(
+                                message: statusTip,
+                                child: Hoverable(
+                                  onTap: r.cleared == Cleared.reconciled
+                                      ? null
+                                      : onToggleCleared,
+                                  builder: (h) => Container(
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          h && r.cleared != Cleared.reconciled
+                                          ? Mid.raised
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Center(
+                                      child: StatusGlyph(r.cleared),
                                     ),
                                   ),
                                 ),
                               ),
+                            ),
+                    ),
+                    const SizedBox(width: Cols.gap),
+                    _Cell(
+                      width: Cols.date,
+                      onTap: () => onTap(EditField.date),
+                      child: Text(
+                        fullDate(r.date),
+                        style: onest(13, color: Mid.ink3, tabular: true),
                       ),
-                      const SizedBox(width: Cols.gap),
-                      _Cell(
-                        width: Cols.date,
-                        onTap: () => onTap(EditField.date),
-                        child: Text(
-                          fullDate(r.date),
-                          style: onest(13, color: Mid.ink3, tabular: true),
-                        ),
-                      ),
-                      const SizedBox(width: Cols.gap),
-                      Expanded(
-                        // 52 tall until a long memo needs more.
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 52),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 5),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    // The direction word goes before or after
-                                    // the account's name, as the language has it.
-                                    if (r.kind == RowKind.transfer &&
-                                        toBefore.isNotEmpty) ...[
-                                      Text(
-                                        toBefore,
-                                        style: onest(14.5, color: Mid.ink3),
-                                      ),
-                                      const SizedBox(width: 6),
-                                    ],
+                    ),
+                    const SizedBox(width: Cols.gap),
+                    Expanded(
+                      // 52 tall until a long memo needs more.
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 52),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  // The direction word goes before or after
+                                  // the account's name, as the language has it.
+                                  if (r.kind == RowKind.transfer &&
+                                      toBefore.isNotEmpty) ...[
+                                    Text(
+                                      toBefore,
+                                      style: onest(14.5, color: Mid.ink3),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      rowPayee(t, r),
+                                      style: onest(14.5, weight: 500),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (r.kind == RowKind.transfer &&
+                                      toAfter.isNotEmpty) ...[
+                                    const SizedBox(width: 6),
                                     Flexible(
                                       child: Text(
-                                        rowPayee(t, r),
-                                        style: onest(14.5, weight: 500),
+                                        toAfter,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
+                                        style: onest(14.5, color: Mid.ink3),
                                       ),
                                     ),
-                                    if (r.kind == RowKind.transfer &&
-                                        toAfter.isNotEmpty) ...[
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          toAfter,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: onest(14.5, color: Mid.ink3),
-                                        ),
-                                      ),
-                                    ],
-                                    if (r.kind == RowKind.transfer ||
-                                        r.kind == RowKind.split) ...[
-                                      const SizedBox(width: 8),
-                                      Icon(
-                                        r.kind == RowKind.transfer
-                                            ? Icons.swap_horiz_rounded
-                                            : Icons.call_split_rounded,
-                                        size: 14,
-                                        color: Mid.ink3,
-                                      ),
-                                    ],
                                   ],
-                                ),
-                                if (memo.isNotEmpty || stale != null) ...[
-                                  const SizedBox(height: 2),
-                                  if (memo.isEmpty)
-                                    // Brighter than the memo: it's why Working
-                                    // may be lower than it should be.
-                                    Text(
-                                      stale!,
-                                      key: const ValueKey('stale-note'),
-                                      style: onest(12.5, color: Mid.ink2),
-                                      maxLines: 1,
-                                    )
-                                  else
-                                    GestureDetector(
-                                      onTap: () => onTap(EditField.memo),
-                                      // Whole, a split's shares too, on as many
-                                      // lines as it takes; the note follows its
-                                      // last word, so it never squeezes the memo.
-                                      child: stale == null
-                                          ? Text(
-                                              memo,
-                                              key: const ValueKey('row-memo'),
-                                              style: onest(
-                                                12.5,
-                                                color: Mid.ink3,
-                                              ),
-                                            )
-                                          : Text.rich(
-                                              TextSpan(
-                                                text: memo,
-                                                children: [
-                                                  TextSpan(
-                                                    text: ' · $stale',
-                                                    style: onest(
-                                                      12.5,
-                                                      color: Mid.ink2,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              key: const ValueKey('row-memo'),
-                                              style: onest(
-                                                12.5,
-                                                color: Mid.ink3,
-                                              ),
-                                            ),
+                                  if (r.kind == RowKind.transfer ||
+                                      r.kind == RowKind.split) ...[
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      r.kind == RowKind.transfer
+                                          ? Icons.swap_horiz_rounded
+                                          : Icons.call_split_rounded,
+                                      size: 14,
+                                      color: Mid.ink3,
                                     ),
+                                  ],
                                 ],
+                              ),
+                              if (memo.isNotEmpty || stale != null) ...[
+                                const SizedBox(height: 2),
+                                if (memo.isEmpty)
+                                  // Brighter than the memo: it's why Working
+                                  // may be lower than it should be.
+                                  Text(
+                                    stale!,
+                                    key: const ValueKey('stale-note'),
+                                    style: onest(12.5, color: Mid.ink2),
+                                    maxLines: 1,
+                                  )
+                                else
+                                  GestureDetector(
+                                    onTap: () => onTap(EditField.memo),
+                                    // Whole, a split's shares too, on as many
+                                    // lines as it takes; the note follows its
+                                    // last word, so it never squeezes the memo.
+                                    child: stale == null
+                                        ? Text(
+                                            memo,
+                                            key: const ValueKey('row-memo'),
+                                            style: onest(12.5, color: Mid.ink3),
+                                          )
+                                        : Text.rich(
+                                            TextSpan(
+                                              text: memo,
+                                              children: [
+                                                TextSpan(
+                                                  text: ' · $stale',
+                                                  style: onest(
+                                                    12.5,
+                                                    color: Mid.ink2,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            key: const ValueKey('row-memo'),
+                                            style: onest(12.5, color: Mid.ink3),
+                                          ),
+                                  ),
                               ],
-                            ),
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: Cols.gap),
-                      SizedBox(
+                    ),
+                    const SizedBox(width: Cols.gap),
+                    // Its list's box takes the typing.
+                    _TakesKeys(
+                      child: SizedBox(
                         width: Cols.category,
                         child: Align(
                           alignment: Alignment.centerLeft,
@@ -1756,6 +1776,7 @@ class _PostedRow extends StatelessWidget {
                                     alert: notCategorized,
                                     open: open,
                                     onTap: toggle,
+                                    focusable: false,
                                   ),
                                 )
                               : Padding(
@@ -1769,56 +1790,56 @@ class _PostedRow extends StatelessWidget {
                                 ),
                         ),
                       ),
+                    ),
+                    const SizedBox(width: Cols.gap),
+                    if (SourceColumn.showing(context)) ...[
+                      _SourceCell(r),
                       const SizedBox(width: Cols.gap),
-                      if (SourceColumn.showing(context)) ...[
-                        _SourceCell(r),
-                        const SizedBox(width: Cols.gap),
-                      ],
-                      _Cell(
-                        width: Cols.amount,
-                        onTap: () => onTap(EditField.amount),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: _Amount(r.amount, lit: hover || selected),
-                        ),
+                    ],
+                    _Cell(
+                      width: Cols.amount,
+                      onTap: () => onTap(EditField.amount),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: _Amount(r.amount, lit: hover || selected),
                       ),
-                      const SizedBox(width: Cols.gap),
-                      SizedBox(
-                        width: Cols.balance,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: accountName != null
-                              ? Text(
-                                  accountName!,
-                                  style: onest(13, color: Mid.ink2),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                )
-                              : reconciling && r.cleared == Cleared.uncleared
-                              ? null
-                              : Builder(
-                                  builder: (context) {
-                                    final raw = reconciling
-                                        ? r.clearedBalance
-                                        : r.balance;
-                                    final b = owed ? -raw : raw;
-                                    return Money(
-                                      b,
-                                      centsColor: hover || selected
-                                          ? Mid.ink2
-                                          : null,
-                                      color: !owed && b < 0
-                                          ? Mid.coral
-                                          : (r.cleared == Cleared.uncleared
-                                                ? Mid.ink2
-                                                : Mid.ink),
-                                    );
-                                  },
-                                ),
-                        ),
+                    ),
+                    const SizedBox(width: Cols.gap),
+                    SizedBox(
+                      width: Cols.balance,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: accountName != null
+                            ? Text(
+                                accountName!,
+                                style: onest(13, color: Mid.ink2),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : reconciling && r.cleared == Cleared.uncleared
+                            ? null
+                            : Builder(
+                                builder: (context) {
+                                  final raw = reconciling
+                                      ? r.clearedBalance
+                                      : r.balance;
+                                  final b = owed ? -raw : raw;
+                                  return Money(
+                                    b,
+                                    centsColor: hover || selected
+                                        ? Mid.ink2
+                                        : null,
+                                    color: !owed && b < 0
+                                        ? Mid.coral
+                                        : (r.cleared == Cleared.uncleared
+                                              ? Mid.ink2
+                                              : Mid.ink),
+                                  );
+                                },
+                              ),
                       ),
-                    ]),
-                  ),
+                    ),
+                  ]),
                 ),
                 ?bar,
               ],
@@ -2210,8 +2231,12 @@ class CategoryChip extends StatelessWidget {
     this.arrow = true,
     this.alert = false,
     this.focusNode,
+    this.focusable = true,
   });
   final String label;
+
+  /// False on a register row's line, which Tab passes over.
+  final bool focusable;
 
   /// Red words: the row is still in Not categorized.
   final bool alert;
@@ -2226,6 +2251,7 @@ class CategoryChip extends StatelessWidget {
   Widget build(BuildContext context) => Hoverable(
     onTap: onTap,
     focusNode: focusNode,
+    focusable: focusable,
     builder: (hover) => Container(
       height: 28,
       padding: const EdgeInsets.fromLTRB(10, 0, 8, 0),
@@ -2353,12 +2379,40 @@ class CategoryMenu extends StatefulWidget {
 class _CategoryMenuState extends State<CategoryMenu> {
   var _remember = false;
   final _find = TextEditingController();
+  final _findFocus = FocusNode(debugLabel: 'menu-find');
   final _own = MenuController();
 
   @override
   void dispose() {
     _find.dispose();
+    _findFocus.dispose();
     super.dispose();
+  }
+
+  /// A letter typed while one of the lines holds the keys (after ↓) goes
+  /// into the box, and the cursor with it: typing narrows the list wherever
+  /// the keys are in it.
+  KeyEventResult _typedOnLine(FocusNode _, KeyEvent e) {
+    final typed = e.character;
+    final keys = HardwareKeyboard.instance;
+    if (e is! KeyDownEvent ||
+        typed == null ||
+        typed.trim().isEmpty ||
+        keys.isMetaPressed ||
+        keys.isControlPressed) {
+      return KeyEventResult.ignored;
+    }
+    void atEnd() =>
+        _find.selection = TextSelection.collapsed(offset: _find.text.length);
+    setState(() => _find.text += typed);
+    atEnd();
+    _findFocus.requestFocus();
+    // A box given the cursor by the keys selects its words, and the next
+    // letter would take their place.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) atEnd();
+    });
+    return KeyEventResult.handled;
   }
 
   @override
@@ -2403,9 +2457,23 @@ class _CategoryMenuState extends State<CategoryMenu> {
             (l) => l.label,
           );
     final menu = w.controller ?? _own;
+    // Under the pointer a line lights up but leaves the cursor in the box:
+    // the list opens under the pointer, and the keys went to whichever
+    // line it crossed (owner, 2026-12-01: "I click and type and nothing
+    // happens").
+    final hoverTakesKeys = !w.typeToFind;
+    Widget toBox(Widget item) => w.typeToFind
+        ? Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _typedOnLine,
+            child: item,
+          )
+        : item;
     Widget line(({String label, VoidCallback onTap}) l, {bool first = false}) =>
         MenuItemButton(
           onPressed: l.onTap,
+          requestFocusOnHover: hoverTakesKeys,
           style: ButtonStyle(
             minimumSize: const WidgetStatePropertyAll(Size(220, 34)),
             overlayColor: WidgetStatePropertyAll(Mid.blueWash),
@@ -2460,12 +2528,15 @@ class _CategoryMenuState extends State<CategoryMenu> {
               child: CallbackShortcuts(
                 // Down from the box to the lines, as in the menu itself.
                 bindings: {
-                  const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                      FocusScope.of(context).nextFocus(),
+                  // From the box itself: this context is the page's, not
+                  // the list's.
+                  const SingleActivator(LogicalKeyboardKey.arrowDown):
+                      _findFocus.nextFocus,
                 },
                 child: TextField(
                   key: const ValueKey('menu-find'),
                   controller: _find,
+                  focusNode: _findFocus,
                   autofocus: true,
                   style: onest(13, color: Mid.ink),
                   decoration: InputDecoration(
@@ -2493,34 +2564,40 @@ class _CategoryMenuState extends State<CategoryMenu> {
             ),
           ),
         if (onNew != null)
-          MenuItemButton(
-            onPressed: onNew,
-            style: ButtonStyle(
-              minimumSize: const WidgetStatePropertyAll(Size(220, 34)),
-              overlayColor: WidgetStatePropertyAll(Mid.blueWash),
-            ),
-            leadingIcon: Icon(Icons.add_rounded, size: 14, color: Mid.ink2),
-            child: Text(
-              context.t.rowsNewCategoryBlank,
-              style: onest(13, color: Mid.ink2),
+          toBox(
+            MenuItemButton(
+              onPressed: onNew,
+              requestFocusOnHover: hoverTakesKeys,
+              style: ButtonStyle(
+                minimumSize: const WidgetStatePropertyAll(Size(220, 34)),
+                overlayColor: WidgetStatePropertyAll(Mid.blueWash),
+              ),
+              leadingIcon: Icon(Icons.add_rounded, size: 14, color: Mid.ink2),
+              child: Text(
+                context.t.rowsNewCategoryBlank,
+                style: onest(13, color: Mid.ink2),
+              ),
             ),
           ),
         if (onSplit != null)
-          MenuItemButton(
-            key: const ValueKey('menu-split'),
-            onPressed: onSplit,
-            style: ButtonStyle(
-              minimumSize: const WidgetStatePropertyAll(Size(220, 34)),
-              overlayColor: WidgetStatePropertyAll(Mid.blueWash),
-            ),
-            leadingIcon: Icon(
-              Icons.call_split_rounded,
-              size: 14,
-              color: Mid.ink2,
-            ),
-            child: Text(
-              context.t.rowsSplitOption,
-              style: onest(13, color: Mid.ink2),
+          toBox(
+            MenuItemButton(
+              key: const ValueKey('menu-split'),
+              onPressed: onSplit,
+              requestFocusOnHover: hoverTakesKeys,
+              style: ButtonStyle(
+                minimumSize: const WidgetStatePropertyAll(Size(220, 34)),
+                overlayColor: WidgetStatePropertyAll(Mid.blueWash),
+              ),
+              leadingIcon: Icon(
+                Icons.call_split_rounded,
+                size: 14,
+                color: Mid.ink2,
+              ),
+              child: Text(
+                context.t.rowsSplitOption,
+                style: onest(13, color: Mid.ink2),
+              ),
             ),
           ),
         if (onNew != null || onSplit != null)
@@ -2531,31 +2608,34 @@ class _CategoryMenuState extends State<CategoryMenu> {
           // the order it's used and in sight however long the list (the
           // foot of a long list is out of sight until scrolled to). The
           // list stays open while it's ticked.
-          MenuItemButton(
-            key: const ValueKey('menu-remember'),
-            closeOnActivate: false,
-            onPressed: () => setState(() => _remember = !_remember),
-            style: ButtonStyle(
-              minimumSize: const WidgetStatePropertyAll(Size(220, 34)),
-              overlayColor: WidgetStatePropertyAll(Mid.blueWash),
-            ),
-            leadingIcon: Icon(
-              _remember
-                  ? Icons.check_box_rounded
-                  : Icons.check_box_outline_blank_rounded,
-              size: 16,
-              color: _remember ? Mid.blue : Mid.ink3,
-            ),
-            child: Text(
-              context.t.rowsRemember,
-              style: onest(12.5, color: _remember ? Mid.ink : Mid.ink2),
+          toBox(
+            MenuItemButton(
+              key: const ValueKey('menu-remember'),
+              closeOnActivate: false,
+              requestFocusOnHover: hoverTakesKeys,
+              onPressed: () => setState(() => _remember = !_remember),
+              style: ButtonStyle(
+                minimumSize: const WidgetStatePropertyAll(Size(220, 34)),
+                overlayColor: WidgetStatePropertyAll(Mid.blueWash),
+              ),
+              leadingIcon: Icon(
+                _remember
+                    ? Icons.check_box_rounded
+                    : Icons.check_box_outline_blank_rounded,
+                size: 16,
+                color: _remember ? Mid.blue : Mid.ink3,
+              ),
+              child: Text(
+                context.t.rowsRemember,
+                style: onest(12.5, color: _remember ? Mid.ink : Mid.ink2),
+              ),
             ),
           ),
           Divider(height: 1, color: Mid.rule),
         ],
         ...(w.typeToFind ? (List<Widget> l) => l : focusFirstOnKeys)([
           for (final (i, l) in shown.indexed) ...[
-            line(l, first: i == 0),
+            toBox(line(l, first: i == 0)),
             if (i == dividerAfter) Divider(height: 1, color: Mid.rule),
           ],
         ]),
