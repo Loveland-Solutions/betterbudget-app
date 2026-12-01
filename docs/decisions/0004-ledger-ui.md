@@ -8643,3 +8643,17 @@ owner picked **one ledger**.
   and All accounts are the open budget's; a transfer can go to any budget's account.
   A row's Category list offers its budget's categories and Income, and import's and a
   count's Not categorized is the account's budget's own.
+- **Each budget's Budget page is its own** (0.162.0, piece 3): its sum counts only its
+  own accounts and categories. Income is what came into its own accounts under Income;
+  Had before the budget, the day it began, its currency, the pay it runs by (By month
+  or By paycheck) and "I don't have regular income" are each budget's own, so the
+  household's stay exactly as they were. Settings' Budget card holds the open budget's,
+  titled "Budget: Business" while there is more than one. Money moved from one budget's
+  account to the other's is, for now, gone from the one and nothing in the other: piece 4
+  makes it spent in one and Income in the other.
+- **A new budget opens on its own setup**: Your accounts, Income and Money you have, as
+  a new ledger's, with the switcher above it as the way back. It asks nothing about
+  emergencies or which currency is saved in, since the Safety net and Savings are the
+  first budget's; finishing it opens the budget's Budget page with its own first steps.
+  Savings is in the sidebar, and its step band on Budget, only while the first budget
+  is open.

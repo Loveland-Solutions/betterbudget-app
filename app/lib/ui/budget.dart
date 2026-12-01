@@ -1490,22 +1490,24 @@ class _BudgetPageState extends State<_BudgetPage> {
                       _newCategory(type: CategoryType.bill, paying: a),
                   onPass: (label) => widget.onWalkPass(w.passKey, label),
                 )
-              else if (_readiness case final r)
-                if (r.current case final step?)
-                  _StepBand(
-                    r: r,
-                    step: step,
-                    currency: savingsCurrency(data),
-                    // Not before the budget has begun: with nothing
-                    // assigned yet, no plan has spoken for rent, and the
-                    // first big button mustn't be the safety net's.
-                    offers: isCurrent && budget.began != null,
-                    onAssign: (category, total, undo, full) {
-                      setState(() => _editing = null);
-                      widget.onAssignStep(category, total, undo, full);
-                    },
-                    onOpen: widget.onShowSavings,
-                  ),
+              // Savings is the first budget's only (#675).
+              else if (data.viewing?.id == null)
+                if (_readiness case final r)
+                  if (r.current case final step?)
+                    _StepBand(
+                      r: r,
+                      step: step,
+                      currency: savingsCurrency(data),
+                      // Not before the budget has begun: with nothing
+                      // assigned yet, no plan has spoken for rent, and the
+                      // first big button mustn't be the safety net's.
+                      offers: isCurrent && budget.began != null,
+                      onAssign: (category, total, undo, full) {
+                        setState(() => _editing = null);
+                        widget.onAssignStep(category, total, undo, full);
+                      },
+                      onOpen: widget.onShowSavings,
+                    ),
           ],
         ),
       );

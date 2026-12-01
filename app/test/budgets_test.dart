@@ -5,7 +5,13 @@
 import 'dart:convert';
 
 import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/domain/budget.dart';
+import 'package:betterbudget/domain/budget_amounts.dart' show beganBy;
+import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/ledger.dart';
+import 'package:betterbudget/domain/pay.dart';
+import 'package:betterbudget/domain/readiness.dart';
+import 'package:betterbudget/domain/setup.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,8 +62,14 @@ void main() {
     expect(data.accounts[groceries]!.budgetId, isNull);
     expect(data.accounts[work]!.budgetId, business);
     expect(data.accounts[fuel]!.budgetId, business);
-    expect(data.inBudget(null).map((a) => a.id), containsAll([home, groceries]));
-    expect(data.inBudget(business).map((a) => a.id), unorderedEquals([work, fuel]));
+    expect(
+      data.inBudget(null).map((a) => a.id),
+      containsAll([home, groceries]),
+    );
+    expect(
+      data.inBudget(business).map((a) => a.id),
+      unorderedEquals([work, fuel]),
+    );
   });
 
   test('a category is paid from an account in its own budget, never '
@@ -109,5 +121,252 @@ void main() {
       (jsonDecode(logged.single.read<String>('after')) as Map)['name'],
       'Business',
     );
+  });
+
+  // ---------- piece 3: each budget's own Budget page ----------
+
+  group("each budget's own sum (piece 3)", () {
+    final today = DateTime(2026, 11, 16);
+    final start = DateTime(2026, 11), end = DateTime(2026, 11, 30);
+    late int business, home, work, groceries, fuel, income;
+
+    setUp(() async {
+      business = await db.createBudget('Business');
+      home = await db.createAccount(
+        name: 'Household bank',
+        type: AccountType.asset,
+      );
+      work = await db.createAccount(
+        name: 'Business bank',
+        type: AccountType.asset,
+        budget: business,
+      );
+      groceries = await db.createCategory('Groceries');
+      fuel = await db.createCategory('Fuel', budget: business);
+      income = await db.incomeCategory();
+      // Pay into each budget's bank, and spending in each.
+      Future<void> post(int from, int to, int amount, int day) =>
+          db.postTransaction(
+            date: DateTime(2026, 11, day),
+            lines: [
+              (accountId: from, amount: -amount, cleared: Cleared.uncleared),
+              (accountId: to, amount: amount, cleared: Cleared.uncleared),
+            ],
+          );
+      await post(income, home, 300000000, 1);
+      await post(income, work, 800000000, 2);
+      await post(home, groceries, 40000000, 3);
+      await post(work, fuel, 60000000, 4);
+      await db.setBudgetAmount(groceries, start, end, 100000000);
+      await db.setBudgetAmount(fuel, start, end, 150000000);
+    });
+
+    Future<Budget> november(int? budget) async => Budget.of(
+      (await db.loadLedger())..viewing = (id: budget),
+      start: start,
+      end: end,
+      today: today,
+    );
+
+    test("income into a budget's account, and its categories, count in "
+        'that budget only', () async {
+      final h = await november(null), b = await november(business);
+      expect(h.pools.first.income, 300000000);
+      expect(b.pools.first.income, 800000000);
+      expect(h.lines.keys, contains(groceries));
+      expect(h.lines.keys, isNot(contains(fuel)));
+      expect(b.lines.keys, [fuel]);
+      expect(h.lines[groceries]!.spent, 40000000);
+      expect(b.lines[fuel]!.spent, 60000000);
+      // What wasn't given to a category: each budget's own.
+      expect(h.notAssigned, 300000000 - 100000000);
+      expect(b.notAssigned, 800000000 - 150000000);
+    });
+
+    test('money moved from one budget to the other is gone from the one '
+        'and has come into the other as no income of either, until piece 4 '
+        'says how paying yourself counts', () async {
+      final before = (await november(null)).notAssigned;
+      await db.postTransaction(
+        date: DateTime(2026, 11, 10),
+        lines: [
+          (accountId: work, amount: -20000000, cleared: Cleared.uncleared),
+          (accountId: home, amount: 20000000, cleared: Cleared.uncleared),
+        ],
+      );
+      final data = await db.loadLedger();
+      final view = data.viewOfBudget(null);
+      final row = view.txns.singleWhere(
+        (t) => t.entries.any((e) => e.amount == 20000000),
+      );
+      // Only its own side.
+      expect(row.entries.map((e) => e.accountId), [home]);
+      expect(view.balanceOf(home), 300000000 - 40000000 + 20000000);
+      expect(view.accounts[work], isNull);
+      expect((await november(null)).notAssigned, before);
+    });
+
+    test("each budget's own day it began, Had before the budget, and "
+        'I don\'t have regular income, under its own keys', () async {
+      await db.setPreference(BudgetKeys.hadBefore(Currency.mnt), '5000000');
+      await db.setPreference(
+        BudgetListKeys.own(BudgetKeys.hadBefore(Currency.mnt), business),
+        '7000000',
+      );
+      await db.setPreference(
+        BudgetListKeys.own(noRegularPayKey, business),
+        '1',
+      );
+      final data = await db.loadLedger();
+      expect(data.viewOfBudget(null).prefs[noRegularPayKey], isNull);
+      expect(data.viewOfBudget(business).prefs[noRegularPayKey], '1');
+      final h = await november(null), b = await november(business);
+      expect(h.pools.first.hadBefore, 5000000);
+      expect(b.pools.first.hadBefore, 7000000);
+      // The household's first day was moved back to October; the
+      // business's is still its first amount's, November.
+      await db.setPreference(BudgetKeys.began, '2026-10-01');
+      final moved = await db.loadLedger();
+      expect(moved.viewOfBudget(business).prefs[BudgetKeys.began], isNull);
+      expect(Budget.beganOf(moved..viewing = (id: null)), DateTime(2026, 10));
+      expect(Budget.beganOf(moved..viewing = (id: business)), start);
+    });
+
+    test('writing an amount in a budget keeps its first day under its own '
+        "key, and the household's stays where it was", () async {
+      final fresh = await db.createBudget('Rental flat');
+      final rent = await db.createCategory('Repairs', budget: fresh);
+      final data = (await db.loadLedger())..viewing = (id: fresh);
+      final began = beganBy(data, DateTime(2026, 10), [Currency.mnt]);
+      expect(began.single.key, 'budgets.$fresh.${BudgetKeys.began}');
+      expect(began.single.currencyKey, 'budgets.$fresh.${BudgetKeys.currency}');
+      expect(rent, isNot(groceries));
+    });
+
+    test("each budget runs by its own pay, and picking one doesn't change "
+        "another's", () async {
+      final homePay = await db.savePaySchedule(
+        accountId: home,
+        amount: 300000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        today: today,
+        definesPeriod: true,
+      );
+      final workPay = await db.savePaySchedule(
+        accountId: work,
+        amount: 800000000,
+        rule: PayRule.monthly,
+        day1: 5,
+        today: today,
+      );
+      await db.setPeriodSchedule(workPay.after.id, budget: business);
+      final data = await db.loadLedger();
+      expect((data..viewing = (id: null)).periodSchedule?.id, homePay.after.id);
+      expect(
+        (data..viewing = (id: business)).periodSchedule?.id,
+        workPay.after.id,
+      );
+      expect(data.viewOfBudget(business).paySchedules.map((p) => p.id), [
+        workPay.after.id,
+      ]);
+      // By month in the business: the household's pay still runs its own.
+      await db.setPeriodSchedule(null, budget: business);
+      final after = await db.loadLedger();
+      expect(
+        (after..viewing = (id: null)).periodSchedule?.id,
+        homePay.after.id,
+      );
+      expect((after..viewing = (id: business)).periodSchedule, isNull);
+    });
+
+    test(
+      "starting a budget a period later moves its own amounts only",
+      () async {
+        final moved = await db.moveBudgetAmounts(
+          start,
+          end,
+          DateTime(2026, 12),
+          budget: business,
+        );
+        expect(moved.map((b) => b.categoryId), [fuel]);
+        final data = await db.loadLedger();
+        final dates = {
+          for (final b in data.budgetAmounts) b.categoryId: b.date,
+        };
+        expect(dates[fuel], DateTime(2026, 12));
+        expect(dates[groceries], start);
+      },
+    );
+
+    test("Savings counts the first budget's, whichever is open", () async {
+      final data = await db.loadLedger();
+      final asHome = Readiness.of(data..viewing = (id: null), today);
+      final asWork = Readiness.of(data..viewing = (id: business), today);
+      expect(asWork.month.amount, asHome.month.amount);
+    });
+
+    test("a budget made later is in its own setup until it's done; the "
+        "first budget's setup is the ledger's", () async {
+      final data = await db.loadLedger();
+      expect(inSetup(data..viewing = (id: null)), isFalse);
+      // Its accounts are there: setup was left the way a ledger from
+      // before setup existed never sees it.
+      expect(inSetup(data..viewing = (id: business)), isFalse);
+      final fresh = await db.createBudget('Rental flat');
+      final next = await db.loadLedger();
+      expect(inSetup(next..viewing = (id: fresh)), isTrue);
+      await db.setPreference(BudgetListKeys.own(SetupKeys.done, fresh), '1');
+      expect(inSetup((await db.loadLedger())..viewing = (id: fresh)), isFalse);
+    });
+  });
+
+  test("a ledger with one budget is its own view, so nothing it counts "
+      'changes', () async {
+    await db.createAccount(name: 'TDB Checking', type: AccountType.asset);
+    final data = await db.loadLedger();
+    expect(identical(data.viewOfBudget(null), data), isTrue);
+    expect(identical(data.budgetView(), data), isTrue);
+  });
+
+  test("the settings each budget keeps for itself are the budget page's "
+      'own, and no others', () {
+    const c = Currency.mnt;
+    for (final key in [
+      BudgetKeys.began,
+      BudgetKeys.beganIn(Currency.usd),
+      BudgetKeys.currency,
+      BudgetKeys.splitBy,
+      BudgetKeys.keptStart,
+      BudgetKeys.hadBefore(c),
+      BudgetKeys.hadFrom(c),
+      SetupKeys.date,
+      SetupKeys.done,
+      SetupKeys.step,
+      SetupKeys.had(c),
+      SetupKeys.saveIn,
+      SetupKeys.emergency,
+      SetupKeys.everyday,
+      WalkKeys.started,
+      WalkKeys.passed(WalkStep.values.first),
+      WalkKeys.debtPassed(7),
+      noRegularPayKey,
+    ]) {
+      expect(BudgetListKeys.isOwn(key), isTrue, reason: key);
+      expect(BudgetListKeys.own(key, 12), 'budgets.12.$key');
+      expect(BudgetListKeys.own(key, null), key);
+    }
+    for (final key in [
+      SetupKeys.backupOffer,
+      BudgetKeys.splitOnce,
+      '${BudgetKeys.loanPrefix}7',
+      '${BudgetKeys.fromPrefix}7',
+      BudgetKeys.fund(7),
+      BudgetListKeys.firstName,
+      ReadyKeys.month,
+    ]) {
+      expect(BudgetListKeys.isOwn(key), isFalse, reason: key);
+      expect(BudgetListKeys.own(key, 12), key);
+    }
   });
 }

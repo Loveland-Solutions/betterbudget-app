@@ -226,10 +226,16 @@ class _SetupPageState extends State<_SetupPage> {
   int? get _emergencyAmount =>
       _emergency.text.trim().isEmpty ? 0 : parseAmount(_emergency.text, _main);
 
+  /// Whether this is the first budget's setup, which keeps the Savings
+  /// steps: another budget's (#675) asks nothing of the Safety net or of
+  /// the currency saved in.
+  bool get _savings => widget.data.viewing?.id == null;
+
   /// The emergency amount that counts: only while its question is on the
   /// page, which is while the budget uses some of its own currency's money.
   /// Null when it can't be read.
   int? get _emergencyCounted {
+    if (!_savings) return 0;
     final held = setupHeld(widget.data)[_main];
     if (held == null || (_hadNow(_main, held) ?? 0) <= 0) return 0;
     return _emergencyAmount;
@@ -866,7 +872,7 @@ class _SetupPageState extends State<_SetupPage> {
       // With money in more than one currency: which one is saved in
       // (owner, 2026-11-23, #616), the one most accounts are in to begin
       // with.
-      if (currencies.length > 1) ...[
+      if (_savings && currencies.length > 1) ...[
         const SizedBox(height: 24),
         Container(height: 1, color: Mid.rule),
         const SizedBox(height: 18),
@@ -892,7 +898,7 @@ class _SetupPageState extends State<_SetupPage> {
       ],
       // Asked while the budget uses some of its own currency's money:
       // the Safety net is in that currency.
-      if ((usedMain ?? 0) > 0) ...[
+      if (_savings && (usedMain ?? 0) > 0) ...[
         const SizedBox(height: 24),
         Container(height: 1, color: Mid.rule),
         const SizedBox(height: 18),

@@ -4,7 +4,8 @@
 // and one undo. The computer's setup and the phone's (#534) both call it.
 import '../domain/budget.dart' show Budget, BudgetKeys;
 import '../domain/budget_amounts.dart' show BudgetBegan, beganBy, budgetRows;
-import '../domain/ledger.dart' show BudgetAmount, dateKey, parseDateKey;
+import '../domain/ledger.dart'
+    show BudgetAmount, BudgetListKeys, dateKey, parseDateKey;
 import '../domain/money.dart' show Currency;
 import '../domain/pay.dart' show budgetPeriod;
 import '../domain/readiness.dart' show mainCurrency;
@@ -27,9 +28,11 @@ typedef SetupDone = ({
 /// [safetyNetName] when there is none; [saveIn] picked becomes the budget's
 /// own currency. The Safety net, once made, is kept on undo: there is only
 /// ever one. Throws what the ledger refuses; nothing of the finish is then
-/// written.
+/// written. [budget] is the budget being set up (null: the first; #675):
+/// its accounts, under its own keys.
 Future<SetupDone> finishSetup(
   AppDatabase db, {
+  int? budget,
   required Map<Currency, int> had,
   required int emergency,
   required DateTime today,
@@ -37,7 +40,8 @@ Future<SetupDone> finishSetup(
   Set<Currency> follows = const {},
   Currency? saveIn,
 }) async {
-  var data = await db.loadLedger();
+  String own(String key) => BudgetListKeys.own(key, budget);
+  var data = (await db.loadLedger()).viewOfBudget(budget);
   final asOf = data.prefs[SetupKeys.date] ?? dateKey(today);
   final period = budgetPeriod(today, data.periodSchedule);
   final start = period.start, end = period.end;
@@ -67,7 +71,7 @@ Future<SetupDone> finishSetup(
       BudgetKeys.hadFrom(c),
     ],
   ];
-  final old = {for (final k in keys) k: data.prefs[k]};
+  final old = {for (final k in keys) own(k): data.prefs[k]};
   var began = beganBy(data, start, using);
   int? net;
   var before = const <BudgetAmount>[];
@@ -76,7 +80,7 @@ Future<SetupDone> finishSetup(
     for (final b in began) {
       await db.setPreference(b.key, back ? b.was : b.now);
       if (b.currency != null) {
-        await db.setPreference(BudgetKeys.currency, back ? null : b.currency);
+        await db.setPreference(b.currencyKey, back ? null : b.currency);
       }
     }
   }
@@ -84,22 +88,27 @@ Future<SetupDone> finishSetup(
   // All of it or none of it: a half-written finish would leave Had before
   // and the day it began with nothing to undo them (code review).
   Future<void> write() => db.transaction(() async {
-    if (fixCurrency) await db.setPreference(BudgetKeys.currency, saveIn.code);
+    if (fixCurrency) {
+      await db.setPreference(own(BudgetKeys.currency), saveIn.code);
+    }
     for (final e in had.entries) {
       final follow = following.contains(e.key);
       await db.setPreference(
-        BudgetKeys.hadBefore(e.key),
+        own(BudgetKeys.hadBefore(e.key)),
         !follow && e.value != 0 ? '${e.value}' : null,
       );
-      await db.setPreference(BudgetKeys.hadFrom(e.key), follow ? asOf : null);
+      await db.setPreference(
+        own(BudgetKeys.hadFrom(e.key)),
+        follow ? asOf : null,
+      );
     }
     await writeBegan(began);
     // Setup said where the budget starts: the first-period offer to start
     // next period instead isn't asked (it would leave Had before counted a
     // period late).
-    await db.setPreference(BudgetKeys.keptStart, '1');
+    await db.setPreference(own(BudgetKeys.keptStart), '1');
     if (net case final id?) {
-      final fresh = await db.loadLedger();
+      final fresh = (await db.loadLedger()).viewOfBudget(budget);
       final c = fresh.accounts[id]!;
       final rows = budgetRows(
         fresh,
@@ -113,8 +122,8 @@ Future<SetupDone> finishSetup(
     }
     // The Budget page walks a ledger set up from now on through its first
     // steps (#475); one set up before is never walked.
-    await db.setPreference(WalkKeys.started, dateKey(today));
-    await db.setPreference(SetupKeys.done, '1');
+    await db.setPreference(own(WalkKeys.started), dateKey(today));
+    await db.setPreference(own(SetupKeys.done), '1');
   });
 
   // Built in, as Income is; made here rather than after setup, since its
@@ -123,8 +132,8 @@ Future<SetupDone> finishSetup(
     // Written first, so the day the budget began is worked out in its
     // own currency; taken back with the rest if the finish fails.
     if (fixCurrency) {
-      await db.setPreference(BudgetKeys.currency, saveIn.code);
-      data = await db.loadLedger();
+      await db.setPreference(own(BudgetKeys.currency), saveIn.code);
+      data = (await db.loadLedger()).viewOfBudget(budget);
       began = beganBy(data, start, using);
     }
     if (emergency > 0) {
@@ -133,7 +142,10 @@ Future<SetupDone> finishSetup(
     await write();
   } catch (_) {
     if (fixCurrency) {
-      await db.setPreference(BudgetKeys.currency, old[BudgetKeys.currency]);
+      await db.setPreference(
+        own(BudgetKeys.currency),
+        old[own(BudgetKeys.currency)],
+      );
     }
     rethrow;
   }

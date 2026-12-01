@@ -8,12 +8,14 @@ import 'budget.dart';
 
 /// The day the budget began, before and after an amount moved it, and
 /// the currency fixed with the first amount ever (null after that).
+/// [key] and [currencyKey] are the budget's own (#675).
 typedef BudgetBegan = ({
   String key,
   String? was,
   String now,
   bool moved,
   String? currency,
+  String currencyKey,
 });
 
 /// How a new Assigned [amount] for [period] is written for [c]: one row
@@ -168,10 +170,13 @@ List<({DateTime date, int amount})> byPaychecks(
 /// tugrik budget (#163). [currencies] are those of the categories
 /// written to.
 List<BudgetBegan> beganBy(
-  LedgerData data,
+  LedgerData whole,
   DateTime start,
   Iterable<Currency> currencies,
 ) {
+  // The open budget's own first day (#675), kept under its own keys.
+  final data = whole.budgetView();
+  String own(String key) => BudgetListKeys.own(key, data.viewing?.id);
   final main = Budget.currencyOf(data);
   final shared = data.prefs[BudgetKeys.began];
   // The budget's own currency, fixed with the first amount ever.
@@ -182,11 +187,12 @@ List<BudgetBegan> beganBy(
         if (c == main ? shared : (data.prefs[key] ?? shared) case final was
             when was == null || dateOnly(start).isBefore(parseDateKey(was)))
           (
-            key: key,
+            key: own(key),
             was: data.prefs[key],
             now: dateKey(start),
             moved: was != null,
             currency: fixes ? main.code : null,
+            currencyKey: own(BudgetKeys.currency),
           ),
   ];
 }

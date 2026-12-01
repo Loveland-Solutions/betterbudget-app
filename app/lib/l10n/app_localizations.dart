@@ -12175,6 +12175,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'New budget {name}'**
   String budgetsMade(String name);
+
+  /// Settings: the Budget card's title while the ledger has more than one budget; its choices are the open budget's (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Budget: {name}'**
+  String settingsBudgetTitleNamed(String name);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {
