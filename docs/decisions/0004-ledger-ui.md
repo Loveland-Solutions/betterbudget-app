@@ -8697,3 +8697,10 @@ owner picked **one ledger**.
   rows, and Income's, list the transfers between budgets counted there, and the
   register's Not categorized tab counts one still without a category; an import files
   a row only under a category of its account's budget.
+- **The owner's answers to the budget review** (2026-12-01): an account can move to
+  another budget, with **Move to budget…** in its ⋯ ("Sure. That would be a nice
+  feature"; #685, on the board). A business expense paid from a household account is
+  not offered the business's categories ("No", #686): a row files under its account's
+  budget's categories only. A loan or a pay-back between budgets is not set apart from
+  paying yourself ("No, just leave it", #687): money moved between budgets is spent in
+  one and Income in the other, whatever it is for.
