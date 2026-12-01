@@ -37,6 +37,7 @@ import '../../data/phone_ledger.dart' show SavedTo;
 import '../../data/phone_sync.dart'
     show
         LedgerMove,
+        PhoneOpenBudget,
         PhoneActed,
         PhoneBackups,
         PhoneKeptCopy,
@@ -1074,6 +1075,7 @@ class _PhoneHomeState extends State<PhoneHome> {
     // reconcile open, whatever the last one left: its tabs are there.
     widget.store.reconciling.value = false;
     widget.store.now = widget.now;
+    _open = _openShown;
     widget.store.addListener(_settingChanged);
     widget.store.news.addListener(_brought);
     widget.store.asking.addListener(_asked);
@@ -1197,6 +1199,7 @@ class _PhoneHomeState extends State<PhoneHome> {
       old.store.removeListener(_settingChanged);
       widget.store.addListener(_settingChanged);
       _setting = _inSetup;
+      _open = _openShown;
       for (final l in _sentWaitsOn(old.store)) {
         l.removeListener(_takeSent);
       }
@@ -1250,7 +1253,31 @@ class _PhoneHomeState extends State<PhoneHome> {
 
   @override
   Widget build(BuildContext context) => _setting
-      ? _PhoneSetup(store: widget.store, now: widget.now)
+      ? _PhoneBudgetSwitcher.shows(widget.store)
+            // A budget made later opens on its own setup: the switcher
+            // above it is the way back (#675).
+            ? Scaffold(
+                backgroundColor: Mid.ground,
+                body: SafeArea(
+                  bottom: false,
+                  child: Column(
+                    children: [
+                      _PhoneBudgetSwitcher(store: widget.store),
+                      Expanded(
+                        child: MediaQuery.removePadding(
+                          context: context,
+                          removeTop: true,
+                          child: _PhoneSetup(
+                            store: widget.store,
+                            now: widget.now,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : _PhoneSetup(store: widget.store, now: widget.now)
       : _home(context);
 
   /// A ledger that has never had an account, as one started on the phone
@@ -1266,18 +1293,34 @@ class _PhoneHomeState extends State<PhoneHome> {
   /// as on the computer.
   void _settingChanged() {
     final now = _inSetup;
-    if (now == _setting || !mounted) return;
+    final open = _openShown;
+    if ((now == _setting && open == _open) || !mounted) return;
     setState(() {
-      if (!now) _tab = 1;
+      // Setup finished opens Budget; another budget opened keeps the tab,
+      // unless it was Savings, the first budget's only (#675).
+      if (!now && _setting && open == _open) _tab = 1;
+      if (open.$1 != null && _tab == 2) _tab = 1;
       _setting = now;
+      _open = open;
     });
   }
+
+  /// The budget open here and how many there are: a change redraws the
+  /// tabs (#675).
+  (int?, int) get _openShown {
+    final data = widget.store.snapshot.data;
+    return (data?.viewing?.id, data?.budgets.length ?? 0);
+  }
+
+  late (int?, int) _open;
 
   Widget _home(BuildContext context) {
     final t = context.t;
     // The phone's Back on Budget or Savings goes to Ledger, not out of the
     // app.
-    final savings = widget.store.snapshot.data != null;
+    // Savings is the first budget's only (#675).
+    final data = widget.store.snapshot.data;
+    final savings = data != null && data.viewing?.id == null;
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (popped, _) {
@@ -1305,6 +1348,16 @@ class _PhoneHomeState extends State<PhoneHome> {
                     asking == null || widget.onAnswer == null
                     ? const SizedBox.shrink()
                     : PhoneAskingLine(asking: asking, onTap: _openAsking),
+              ),
+              // Which budget the tabs show (#675, piece 5). Savings is the
+              // first budget's: opening another from it goes to Budget.
+              _PhoneBudgetSwitcher(
+                store: widget.store,
+                onOpened: (id) {
+                  if (id != null && _tab == 2 && mounted) {
+                    setState(() => _tab = 1);
+                  }
+                },
               ),
               Expanded(
                 child: IndexedStack(
@@ -5598,6 +5651,15 @@ class _AccountsScreenState extends State<_AccountsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         children: [
+          // The open budget's accounts (#675).
+          if (_PhoneBudgetSwitcher.shows(store))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+              child: _PhoneBudgetSwitcher(
+                store: store,
+                padding: EdgeInsets.zero,
+              ),
+            ),
           if (!snapshot.onItsOwn)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -6050,6 +6112,99 @@ class _WaitingScreen extends StatelessWidget {
               deleteLabel: t.rowsDelete,
             );
           },
+        ),
+      );
+    },
+  );
+}
+
+/// The open budget, at the top of Ledger, Budget, Accounts and a budget's
+/// setup while the ledger has more than one (#675, piece 5): a tap lists
+/// them all, and the one picked opens on this phone only, as on a
+/// computer. Budgets are made and named in a computer's Settings.
+class _PhoneBudgetSwitcher extends StatelessWidget {
+  const _PhoneBudgetSwitcher({
+    required this.store,
+    this.onOpened,
+    this.padding = const EdgeInsets.fromLTRB(20, 8, 20, 0),
+  });
+
+  final PhoneStore store;
+
+  /// Around it: in line with the page's own edges.
+  final EdgeInsets padding;
+
+  /// After another budget opened, with its id (null: the first).
+  final ValueChanged<int?>? onOpened;
+
+  /// Whether there is another budget to switch to.
+  static bool shows(PhoneStore store) =>
+      (store.snapshot.data?.budgets.length ?? 0) > 1;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      final data = store.snapshot.data;
+      if (data == null || data.budgets.length < 2) {
+        return const SizedBox.shrink();
+      }
+      final t = context.t;
+      final open = data.viewing?.id;
+      final current = data.budgets.firstWhere(
+        (b) => b.id == open,
+        orElse: () => data.budgets.first,
+      );
+      Future<void> pick() async {
+        final picked = await _pickFrom<({int? id})>(
+          context,
+          t.budgetsSwitcherLabel,
+          [for (final b in data.budgets) ((id: b.id), budgetNameOf(t, b))],
+          chosen: (id: current.id),
+          keyPrefix: 'phone-budget-pick',
+        );
+        if (picked == null || picked.id == current.id) return;
+        try {
+          await store.actRow(PhoneOpenBudget(picked.id));
+          onOpened?.call(picked.id);
+        } catch (e) {
+          debugPrint('Another budget couldn’t be opened: $e');
+        }
+      }
+
+      return Padding(
+        padding: padding,
+        child: Material(
+          color: Mid.card,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            key: const ValueKey('phone-budget-switcher'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: pick,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+              child: Row(
+                children: [
+                  Text(
+                    t.budgetsSwitcherLabel,
+                    style: onest(13, color: Mid.ink3),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      budgetNameOf(t, current),
+                      key: const ValueKey('phone-budget-open-name'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: onest(15, weight: 600),
+                    ),
+                  ),
+                  Icon(Icons.expand_more_rounded, size: 22, color: Mid.ink2),
+                ],
+              ),
+            ),
+          ),
         ),
       );
     },

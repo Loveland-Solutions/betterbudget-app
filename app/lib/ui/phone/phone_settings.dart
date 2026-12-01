@@ -382,7 +382,18 @@ class _SettingsPageState extends State<_SettingsPage> {
     final one = data.paySchedules.length == 1;
     return _SettingsCard(
       key: const ValueKey('settings-budget'),
-      title: t.settingsBudgetTitle,
+      // The open budget's, named while there is more than one (#675).
+      title: data.budgets.length < 2
+          ? t.settingsBudgetTitle
+          : t.settingsBudgetTitleNamed(
+              budgetNameOf(
+                t,
+                data.budgets.firstWhere(
+                  (b) => b.id == data.viewing?.id,
+                  orElse: () => data.budgets.first,
+                ),
+              ),
+            ),
       children: [
         if (data.paySchedules.isNotEmpty) ...[
           Text(t.budgetByHint, style: onest(14, color: Mid.ink2)),
@@ -641,7 +652,8 @@ class _SettingsPageState extends State<_SettingsPage> {
       body: ListenableBuilder(
         listenable: store,
         builder: (context, _) {
-          final data = store.snapshot.data;
+          // The open budget's own settings (#675).
+          final data = store.snapshot.data?.budgetView();
           final problems = widget.problems;
           return ListView(
             key: const ValueKey('settings-list'),

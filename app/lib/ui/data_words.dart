@@ -275,3 +275,10 @@ String bankTip(Words t, RegisterRow r) {
       ? t.rowsBankTipImported
       : t.rowsBankTipMatchedNoDay;
 }
+
+/// A budget's name as the screen says it: the first budget is "Household"
+/// until the person names it (#675).
+String budgetNameOf(Words t, BudgetInfo b) => switch (b.name?.trim()) {
+  final n? when n.isNotEmpty => n,
+  _ => t.budgetsFirstName,
+};

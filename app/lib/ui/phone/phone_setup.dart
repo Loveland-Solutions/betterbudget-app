@@ -43,7 +43,8 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
   /// A write is under way: a second tap waits.
   var _busy = false;
 
-  LedgerData get _data => widget.store.snapshot.data!;
+  /// The open budget's (#675): its own setup's answers and accounts.
+  LedgerData get _data => widget.store.snapshot.data!.budgetView();
 
   /// The currency saved in (#616): the Safety net's, and the emergency
   /// question's.
@@ -254,6 +255,8 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
 
   /// It counts only while its question is on the page.
   int? get _emergencyCounted {
+    // Asked only in the first budget, whose Savings it is (#675).
+    if (_data.viewing?.id != null) return 0;
     final held = setupHeld(_data)[_currency];
     if (held == null || (_hadNow(_currency, held) ?? 0) <= 0) return 0;
     return _emergencyAmount;
@@ -806,6 +809,7 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
           )
         : null;
     final currencies = setupCurrencies(data);
+    final first = data.viewing?.id == null;
     return [
       _heading(
         asOf == _today
@@ -971,7 +975,8 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
       // With money in more than one currency: which one is saved in
       // (owner, 2026-11-23, #616), the one most accounts are in to begin
       // with.
-      if (currencies.length > 1) ...[
+      // Savings, and so the Safety net, is the first budget's (#675).
+      if (currencies.length > 1 && first) ...[
         const SizedBox(height: 20),
         _card([
           _asked(
@@ -991,7 +996,7 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
       ],
       // Asked while the budget uses some of its own currency's money: the
       // Safety net is in that currency.
-      if ((usedMain ?? 0) > 0) ...[
+      if ((usedMain ?? 0) > 0 && first) ...[
         const SizedBox(height: 20),
         _card([
           _asked(

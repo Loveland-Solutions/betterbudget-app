@@ -918,14 +918,19 @@ String typedAmountShown(String typed, Currency currency) {
 /// what each spending category holds as of [today], each account's balance,
 /// and the payees and account its latest rows used, so an entry starts with
 /// them. [madeAt] is when that copy of the ledger was written.
+///
+/// With several budgets, everything it shows is the budget [whole] has
+/// open ([LedgerData.viewing]): its accounts, categories, sum and pay
+/// (#675, piece 5); [PhoneSnapshot.data] is the whole ledger, viewing it.
 PhoneSnapshot snapshotOf(
-  LedgerData data, {
+  LedgerData whole, {
   required DateTime today,
   required DateTime madeAt,
   Set<int> mineIds = const {},
   String? device,
   bool onItsOwn = false,
 }) {
+  final data = whole.budgetView();
   // The period the Mac's Budget page opens on, so the two agree.
   final by = data.periodSchedule;
   final period = budgetPeriod(today, by);
@@ -1015,7 +1020,7 @@ PhoneSnapshot snapshotOf(
   final saved = fundCategoryIds(data, savingsCurrency(data));
   return PhoneSnapshot(
     madeAt: madeAt,
-    data: data,
+    data: whole,
     sums: [
       for (final p in budget.pools)
         if (p.currency == budget.currency ||
@@ -1067,9 +1072,9 @@ PhoneSnapshot snapshotOf(
     ),
     mine: device == null || onItsOwn
         ? const []
-        : ownEntriesOf(data, mineIds, device),
+        : ownEntriesOf(whole, mineIds, device),
     onItsOwn: onItsOwn,
-    taken: PhoneTaken.decode(data.prefs[phoneTakenKey]),
+    taken: PhoneTaken.decode(whole.prefs[phoneTakenKey]),
     periodEnd: by == null ? null : period.end,
     walk: walkOf(data, budget, today),
     payees: everyPayee,

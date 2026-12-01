@@ -5473,10 +5473,7 @@ class _LedgerScreenState extends State<LedgerScreen>
 
   /// The budget this computer has open in [d]: the one its own setting
   /// names, while that budget still exists; else the first (null).
-  int? _openBudgetIn(LedgerData d) {
-    final id = int.tryParse(d.prefs[SyncKeys.openBudget] ?? '');
-    return id != null && d.budgets.any((b) => b.id == id) ? id : null;
-  }
+  int? _openBudgetIn(LedgerData d) => d.openHere;
 
   /// The budget the screen shows: null is the first.
   int? get _openBudget => _data?.viewing?.id;

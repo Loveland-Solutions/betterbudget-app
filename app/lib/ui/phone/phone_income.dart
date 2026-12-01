@@ -30,7 +30,8 @@ class _IncomePage extends StatelessWidget {
     PhoneIncome income,
   ) {
     final t = context.t;
-    final data = snapshot.data;
+    // The open budget's pay (#675).
+    final data = snapshot.data?.budgetView();
     if (data == null) return const [];
     final pays = data.paySchedules;
     String accountName(PaySchedule p) => data.accounts[p.accountId]?.name ?? '';

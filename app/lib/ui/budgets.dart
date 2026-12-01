@@ -4,13 +4,6 @@ part of 'ledger_screen.dart';
 // ledger"): the switcher at the top of the sidebar, Settings' Budgets card,
 // and the New budget window.
 
-/// A budget's name as the screen says it: the first budget is "Household"
-/// until the person names it.
-String budgetNameOf(Words t, BudgetInfo b) => switch (b.name?.trim()) {
-  final n? when n.isNotEmpty => n,
-  _ => t.budgetsFirstName,
-};
-
 /// The open budget, at the top of the sidebar, a click away from the others
 /// and from New budget…. Shown only while the ledger has more than one
 /// budget: with one there's nothing to switch to, and New budget… is in
