@@ -4410,6 +4410,58 @@ void main() {
     expect(find.text('Add a transaction'), findsNothing);
   });
 
+  testWidgets('an opened category says what it brought in from the month '
+      'before, over Assigned, so it adds up (#672)', (tester) async {
+    await _pump(
+      tester,
+      snapshot: PhoneSnapshot(
+        madeAt: DateTime(2026, 10, 7, 8, 10),
+        beforeMonth: 9,
+        accounts: const [
+          PhoneAccount(id: 'a', name: 'TDB Checking', balanceMinor: 0),
+        ],
+        categories: const [
+          PhoneCategory(
+            id: 't',
+            name: 'Transport',
+            leftMinor: -3000000,
+            hadMinor: 67000000,
+            assignedMinor: 70000000,
+            spentMinor: 70000000,
+            fromBeforeMinor: -3000000,
+          ),
+          PhoneCategory(
+            id: 'g',
+            name: 'Groceries',
+            leftMinor: 14800000,
+            hadMinor: 20000000,
+            assignedMinor: 20000000,
+            spentMinor: 5200000,
+          ),
+        ],
+      ),
+    );
+    await _toBudget(tester);
+    await tester.tap(find.text('Transport'));
+    await tester.pumpAndSettle();
+    final from = find.byKey(const ValueKey('open-from-t'));
+    expect(tester.widget<Text>(from).data, '−₮30,000.00');
+    expect(tester.widget<Text>(from).style!.color, Mid.coral);
+    expect(find.text('From September'), findsOneWidget);
+    // Over Assigned, as the computer's column stands before it.
+    expect(
+      tester.getTopLeft(from).dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const ValueKey('open-assigned-t'))).dy,
+      ),
+    );
+    // A category that brought nothing in has no such line.
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('open-from-g')), findsNothing);
+    expect(find.text('From September'), findsNothing);
+  });
+
   testWidgets('a category on Budget takes an Assigned amount, Assign what’s '
       'planned and Clear Assigned, each with Undo (#528)', (tester) async {
     late AppDatabase db;

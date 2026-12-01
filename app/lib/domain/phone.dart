@@ -68,6 +68,7 @@ class PhoneCategory {
     this.coverMonth,
     this.assignedMinor = 0,
     this.spentMinor = 0,
+    this.fromBeforeMinor = 0,
     this.plannedMinor,
   });
 
@@ -76,6 +77,10 @@ class PhoneCategory {
   /// counts the entries still waiting.
   final int assignedMinor;
   final int spentMinor;
+
+  /// What it held when the period began (#672): above Assigned in a row
+  /// opened on Budget, "From October", so the row adds up. 0 says nothing.
+  final int fromBeforeMinor;
 
   /// What its plan asks this period, while some of that isn't assigned
   /// yet (#528): what Assign what's planned sets Assigned to. Null when
@@ -1080,6 +1085,7 @@ PhoneSnapshot snapshotOf(
             leftMinor: budget.lines[c.id]!.left,
             assignedMinor: budget.lines[c.id]!.assigned,
             spentMinor: budget.lines[c.id]!.spent,
+            fromBeforeMinor: budget.lines[c.id]!.fromBefore,
             plannedMinor: budget.lines[c.id]!.toAssign > 0
                 ? budget.lines[c.id]!.plan!.planned
                 : null,

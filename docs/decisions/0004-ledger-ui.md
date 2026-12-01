@@ -8601,8 +8601,9 @@ Left. The owner picked **the column**.
   is the budget's whole.
 - Rejected: the words after the name (the owner's pick was the arithmetic, not a
   sentence) and the tooltip (a warning that must be hovered isn't one).
-- Not yet on the phone: an opened category there stacks Assigned, Spent and Left the
-  same way (#672).
+- **On the phone**, an opened category's figures start with the same line, **From
+  October** over Assigned, when it brought something in: coral while it's still short
+  (#672).
 
 ## Several budgets in one ledger (owner, 2026-11-29, #675)
 
