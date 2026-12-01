@@ -2147,10 +2147,22 @@ class LedgerData {
   ) {
     final posted = <RegisterRow>[];
     final scheduled = <RegisterRow>[];
+    final category = accounts[categoryId];
     for (final t in txns) {
+      // A transfer between budgets counts in the category it's spent under
+      // on the side it leaves, and in Income on the side it comes into
+      // (#675, piece 4): listed there from that side only.
+      var sign = 0;
       if (categoryId != null &&
           !t.entries.any((e) => e.accountId == categoryId)) {
-        continue;
+        if (category == null || !betweenBudgets(t)) continue;
+        if (category.isIncome) {
+          sign = 1;
+        } else if (spentAsOf(t) == categoryId) {
+          sign = -1;
+        } else {
+          continue;
+        }
       }
       // An open account's side before an archived one's (it has no register
       // to edit it from), then the side money leaves.
@@ -2159,7 +2171,10 @@ class LedgerData {
             final a = accounts[e.accountId]!;
             // The open budget's accounts only (#675): paying yourself shows
             // in each budget from its own side.
-            return a.isBalanceSheet && !a.deleted && _shown(a);
+            return a.isBalanceSheet &&
+                !a.deleted &&
+                _shown(a) &&
+                (sign == 0 || e.amount.sign == sign);
           }).toList()..sort((a, b) {
             final x = accounts[a.accountId]!.archived ? 1 : 0;
             final y = accounts[b.accountId]!.archived ? 1 : 0;

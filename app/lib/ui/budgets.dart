@@ -102,6 +102,7 @@ class _BudgetsSettings extends StatelessWidget {
     required this.onOpen,
     required this.onRename,
     required this.onNew,
+    required this.onDelete,
   });
 
   final List<BudgetInfo> budgets;
@@ -109,6 +110,10 @@ class _BudgetsSettings extends StatelessWidget {
   final ValueChanged<int?> onOpen;
   final void Function(BudgetInfo budget, String name) onRename;
   final VoidCallback onNew;
+
+  /// Delete… on a budget's row; the first budget, whose Savings it is,
+  /// has none (#675, piece 6).
+  final ValueChanged<BudgetInfo> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +144,7 @@ class _BudgetsSettings extends StatelessWidget {
               isOpen: b.id == open,
               onOpen: () => onOpen(b.id),
               onName: (name) => onRename(b, name),
+              onDelete: b.isFirst ? null : () => onDelete(b),
             ),
           const SizedBox(height: 6),
           BarButton(
@@ -161,12 +167,14 @@ class _BudgetNameRow extends StatefulWidget {
     required this.isOpen,
     required this.onOpen,
     required this.onName,
+    this.onDelete,
   });
 
   final String shown;
   final bool isOpen;
   final VoidCallback onOpen;
   final ValueChanged<String> onName;
+  final VoidCallback? onDelete;
 
   @override
   State<_BudgetNameRow> createState() => _BudgetNameRowState();
@@ -237,6 +245,14 @@ class _BudgetNameRowState extends State<_BudgetNameRow> {
               label: t.budgetsOpen,
               onTap: widget.onOpen,
             ),
+          if (widget.onDelete case final delete?) ...[
+            const SizedBox(width: 8),
+            BarButton(
+              key: const ValueKey('budget-delete'),
+              label: t.budgetsDelete,
+              onTap: delete,
+            ),
+          ],
         ],
       ),
     );
@@ -316,6 +332,222 @@ class _NewBudgetWindowState extends State<_NewBudgetWindow> {
                     tooltip: 'Enter',
                     // An empty name adds nothing (`_add`).
                     onTap: _add,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What deleting budget [b] of [data] would touch, for its window.
+typedef BudgetReach = ({
+  List<AccountInfo> accounts,
+  int categories,
+  int rows,
+  int onlyTheirs,
+  int transfers,
+  List<String> twins,
+});
+
+BudgetReach budgetReach(LedgerData data, BudgetInfo b) {
+  final own = data.inBudget(b.id).where((a) => !a.deleted).toList();
+  final accounts = [
+    for (final a in own)
+      if (a.isBalanceSheet) a,
+  ];
+  final ids = {for (final a in accounts) a.id};
+  final categories = [
+    for (final a in own)
+      if (a.isCategory && !a.isIncome) a,
+  ];
+  final firstNames = {
+    for (final a in data.inBudget(null))
+      if (a.isCategory && !a.isIncome && !a.deleted)
+        (a.name.trim().toLowerCase(), a.currency),
+  };
+  var rows = 0, onlyTheirs = 0, transfers = 0;
+  for (final t in data.txns) {
+    final sides = [
+      for (final e in t.entries)
+        if (data.accounts[e.accountId] case final a? when a.isBalanceSheet) a,
+    ];
+    if (!sides.any((a) => ids.contains(a.id))) continue;
+    rows++;
+    if (sides.every((a) => ids.contains(a.id))) {
+      onlyTheirs++;
+    } else if (data.betweenBudgets(t)) {
+      transfers++;
+    }
+  }
+  return (
+    accounts: accounts,
+    categories: categories.length,
+    rows: rows,
+    onlyTheirs: onlyTheirs,
+    transfers: transfers,
+    twins: [
+      for (final c in categories)
+        if (firstNames.contains((c.name.trim().toLowerCase(), c.currency)))
+          c.name,
+    ],
+  );
+}
+
+/// The Delete budget window (#675, piece 6, the owner's pick: ask each
+/// time): what the budget holds, said with its figures, then Move its
+/// accounts and categories into the first budget (the default) or Delete
+/// them too. Pops true to keep them, false to delete them, or nothing on
+/// Cancel, Esc or a click away.
+class _DeleteBudgetWindow extends StatefulWidget {
+  const _DeleteBudgetWindow({required this.data, required this.budget});
+
+  final LedgerData data;
+  final BudgetInfo budget;
+
+  @override
+  State<_DeleteBudgetWindow> createState() => _DeleteBudgetWindowState();
+}
+
+class _DeleteBudgetWindowState extends State<_DeleteBudgetWindow> {
+  var _keep = true;
+
+  Widget _choice({
+    required String key,
+    required bool value,
+    required String label,
+    required List<String> lines,
+  }) {
+    final on = _keep == value;
+    return InkWell(
+      key: ValueKey(key),
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => setState(() => _keep = value),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(12, 10, 14, 12),
+        decoration: BoxDecoration(
+          color: on ? Mid.blueWash : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: on ? Mid.blueEdge : Mid.rule),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              on
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 18,
+              color: on ? Mid.blue : Mid.ink3,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: onest(14, weight: 600)),
+                  for (final l in lines) ...[
+                    const SizedBox(height: 4),
+                    Text(l, style: onest(13, color: Mid.ink2, height: 1.4)),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final data = widget.data;
+    final name = budgetNameOf(t, widget.budget);
+    final first = budgetNameOf(t, data.budgets.first);
+    final reach = budgetReach(data, widget.budget);
+    final held = data.balancesByCurrency(reach.accounts);
+    return Dialog(
+      backgroundColor: Mid.panel,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Mid.rule),
+      ),
+      child: SizedBox(
+        width: 500,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.budgetsDeleteTitle(name),
+                style: onest(17, weight: 600, letterSpacing: -0.2),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                reach.accounts.isEmpty
+                    ? t.budgetsDeleteNoAccounts
+                    : t.budgetsDeleteAccounts(
+                        reach.accounts.map((a) => a.name).join(', '),
+                        [
+                          for (final e in held.entries)
+                            formatShort(e.value, currency: e.key),
+                        ].join(', '),
+                      ),
+                key: const ValueKey('budget-delete-accounts'),
+                style: onest(14, height: 1.4),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t.budgetsDeleteCounts(reach.categories, reach.rows),
+                key: const ValueKey('budget-delete-counts'),
+                style: onest(14, height: 1.4),
+              ),
+              const SizedBox(height: 16),
+              _choice(
+                key: 'budget-delete-move',
+                value: true,
+                label: t.budgetsDeleteMove(first),
+                lines: [
+                  t.budgetsDeleteMoveLine(first),
+                  if (reach.twins.isNotEmpty)
+                    t.budgetsDeleteTwins(first, reach.twins.join(', ')),
+                ],
+              ),
+              _choice(
+                key: 'budget-delete-all',
+                value: false,
+                label: t.budgetsDeleteAll,
+                lines: [
+                  t.budgetsDeleteAllLine(reach.onlyTheirs),
+                  if (reach.transfers > 0)
+                    t.budgetsDeleteTransfers(reach.transfers),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(t.budgetsDeleteUndo, style: onest(13, color: Mid.ink2)),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  BarButton(
+                    key: const ValueKey('budget-delete-cancel'),
+                    label: t.budgetsCancel,
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 8),
+                  _PrimaryButton(
+                    key: const ValueKey('budget-delete-go'),
+                    label: t.budgetsDeleteButton(name),
+                    icon: Icons.delete_outline_rounded,
+                    onTap: () => Navigator.of(context).pop(_keep),
                   ),
                 ],
               ),

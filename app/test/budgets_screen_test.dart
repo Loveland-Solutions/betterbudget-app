@@ -14,6 +14,7 @@ import 'package:betterbudget/domain/setup.dart' show SetupKeys;
 import 'package:betterbudget/domain/sync.dart' show SyncKeys;
 import 'package:betterbudget/ui/fit_window.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
+import 'package:betterbudget/ui/register.dart' show CategoryChip;
 import 'package:betterbudget/ui/theme.dart';
 import 'package:betterbudget/ui/window_title_area.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -361,7 +362,9 @@ void main() {
     await pick(tester, 'budget-pick-$business');
     await tester.tap(find.text('Business bank').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Not categorized').first);
+    // The row's chip, not the tab of rows waiting, which it now counts.
+    expect(find.byKey(const ValueKey('tab-uncategorized')), findsWidgets);
+    await tester.tap(find.widgetWithText(CategoryChip, 'Not categorized'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
       await tester.tap(find.text("Owner's pay").last);
@@ -377,6 +380,53 @@ void main() {
 
     await undo(tester);
     expect((await stored(tester, db)).prefs[spentAsKey(txn.id)], isNull);
+    await tidy(tester, db);
+  });
+
+  testWidgets("Delete… on a budget's row says what it holds and moves its "
+      'accounts into Household by default; Undo brings it back', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester);
+    late int business, work;
+    await tester.runAsync(() async {
+      business = await db.createBudget('Business');
+      work = await db.createAccount(
+        name: 'Business bank',
+        type: AccountType.asset,
+        budget: business,
+      );
+    });
+    await settle(tester);
+    await openSettings(tester);
+    final delete = find.descendant(
+      of: find.byKey(ValueKey('budget-row-$business')),
+      matching: find.byKey(const ValueKey('budget-delete')),
+    );
+    await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
+    // The first budget has none: Savings is its.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('budget-row-first')),
+        matching: find.byKey(const ValueKey('budget-delete')),
+      ),
+      findsNothing,
+    );
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Business?'), findsOneWidget);
+    expect(find.textContaining('Business bank'), findsWidgets);
+    await press(tester, 'budget-delete-go');
+    var data = await stored(tester, db);
+    expect(data.budgets.length, 1);
+    expect(data.accounts[work]!.budgetId, isNull);
+    expect(data.accounts[work]!.deleted, isFalse);
+
+    await undo(tester);
+    data = await stored(tester, db);
+    expect(data.budgets.length, 2);
+    expect(data.accounts[work]!.budgetId, business);
     await tidy(tester, db);
   });
 }

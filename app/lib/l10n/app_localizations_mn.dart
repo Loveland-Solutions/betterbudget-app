@@ -8502,6 +8502,87 @@ class WordsMn extends Words {
   String get budgetsAdd => 'Нэмэх';
 
   @override
+  String get budgetsDelete => 'Устгах…';
+
+  @override
+  String budgetsDeleteTitle(String name) {
+    return '$name-г устгах уу?';
+  }
+
+  @override
+  String budgetsDeleteAccounts(String names, String held) {
+    return 'Түүний данс: $names, нийт $held.';
+  }
+
+  @override
+  String get budgetsDeleteNoAccounts => 'Түүнд данс байхгүй.';
+
+  @override
+  String budgetsDeleteCounts(int categories, int rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      categories,
+      locale: localeName,
+      other: '$categories ангилал',
+      zero: 'Ангилалгүй',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other: '$rows гүйлгээ',
+      zero: 'гүйлгээгүй',
+    );
+    return '$_temp0, дансанд нь $_temp1.';
+  }
+
+  @override
+  String budgetsDeleteMove(String first) {
+    return 'Данс, ангиллыг нь $first руу шилжүүлэх';
+  }
+
+  @override
+  String budgetsDeleteMoveLine(String first) {
+    return 'Бүх гүйлгээ хэвээр үлдэж, цаашид $first-н Төсөв хуудсанд тооцогдоно.';
+  }
+
+  @override
+  String budgetsDeleteTwins(String first, String names) {
+    return '$first-д $names аль хэдийн бий: тус бүр хоёр болно, дараа нь нэгтгэж болно.';
+  }
+
+  @override
+  String get budgetsDeleteAll => 'Тэдгээрийг бас устгах';
+
+  @override
+  String budgetsDeleteAllLine(int rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other:
+          'Данс, ангилал нь зөвхөн тэдэнд хамаарах $rows гүйлгээний хамт устгагдана, тулгасан гүйлгээ ч мөн.',
+      zero: 'Данс, ангилал нь устгагдана. Зөвхөн тэдэнд хамаарах гүйлгээ алга.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String budgetsDeleteTransfers(int count) {
+    return 'Өөр төсөвтэй хийсэн $count шилжүүлэг тэр төсвийн талд үлдэнэ.';
+  }
+
+  @override
+  String get budgetsDeleteUndo => 'Буцаах нь бүгдийг сэргээнэ.';
+
+  @override
+  String budgetsDeleteButton(String name) {
+    return '$name-г устгах';
+  }
+
+  @override
+  String budgetsDeleted(String name) {
+    return '$name устгагдлаа';
+  }
+
+  @override
   String get budgetsCancel => 'Болих';
 
   @override

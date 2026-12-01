@@ -549,9 +549,11 @@ class RegisterPanel extends StatelessWidget {
               r.cleared == Cleared.uncleared && !cashIds.contains(r.accountId),
         )
         .length;
+    // A transfer into another budget with no category yet waits too
+    // (#675, piece 4): it's spent here with none.
     bool waiting(RegisterRow r) =>
-        uncategorizedId != null &&
-        r.categoryId == uncategorizedId &&
+        ((uncategorizedId != null && r.categoryId == uncategorizedId) ||
+            (spends(r) && r.spentAs == null)) &&
         !(uncategorizedFrom?.isAfter(r.date) ?? false) &&
         !(uncategorizedTo?.isBefore(r.date) ?? false);
     final uncategorized = posted.where(waiting).length;

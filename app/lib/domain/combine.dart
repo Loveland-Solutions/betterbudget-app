@@ -383,7 +383,10 @@ const _keyedById = [
 
 /// Settings whose whole value is a row's id.
 bool _valueIsId(String key) =>
-    key == 'ready.fundCategories' || key.startsWith('budget.loan.');
+    key == 'ready.fundCategories' ||
+    key.startsWith('budget.loan.') ||
+    // The category a transfer between budgets is spent under (#675).
+    key.startsWith('transfer.spentAs.');
 
 /// A skipped bill's setting (#357) after the category it names, [from],
 /// has become [to]: its value holds the category, and one for a bill with
@@ -1134,10 +1137,13 @@ class _Combine {
     final hereIds = _ids(mine, 'accounts');
     // There is one Income and one Safety net, whatever language named them
     // on each computer.
+    // Income is every budget's; another category is one only in one
+    // budget (#675): Business's Fuel isn't Household's.
     bool one(Row m, Row a) =>
         m['type'] == a['type'] &&
         (a['type'] == 'income' ||
             (m['currency'] == a['currency'] &&
+                m['budget_id'] == a['budget_id'] &&
                 (name(m) == name(a) ||
                     (a['role'] == 'emergencyFund' &&
                         m['role'] == 'emergencyFund'))));

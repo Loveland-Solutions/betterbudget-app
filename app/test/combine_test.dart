@@ -742,6 +742,23 @@ void main() {
       );
     });
 
+    test("one name in two budgets is two categories: Business's Fuel isn't "
+        "Household's (#675)", () {
+      mine['budgets']!.add({'id': 9, 'name': 'Business', 'sort_order': 1});
+      theirs['budgets']!.add({'id': 9, 'name': 'Business', 'sort_order': 1});
+      base['budgets']!.add({'id': 9, 'name': 'Business', 'sort_order': 1});
+      mine['accounts']!.add(account(51, 'Fuel', type: 'expense'));
+      theirs['accounts']!.add({
+        ...account(52, 'Fuel', type: 'expense'),
+        'budget_id': 9,
+      });
+      spend(theirs, 60);
+      row(theirs, 'entries', 601)['account_id'] = 52;
+      final result = combined();
+      expect(row(result, 'accounts', 52)['budget_id'], 9);
+      expect(row(result, 'entries', 601)['account_id'], 52);
+    });
+
     test('a bill skipped for a category both made keeps its skip (#363)', () {
       mine['accounts']!.add(account(51, 'Coffee', type: 'expense'));
       theirs['accounts']!.add(account(52, 'coffee', type: 'expense'));
