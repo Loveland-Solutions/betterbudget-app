@@ -12,6 +12,7 @@ typedef ImportPick = ({
   List<ImportPlanRow> plan,
   bool proven,
   ({DateTime date, int amount})? moveOpening,
+  bool keepStated,
   ({DateTime date, int amount})? start,
 });
 
@@ -139,7 +140,16 @@ class _ImportDialogState extends State<_ImportDialog> {
   ({List<ImportPlanRow> rows, DateTime date, int amount})? get _beforeOpening =>
       heldByOpening(_plan);
 
+  /// The file ends before the opening balance's day and doesn't come to
+  /// it (#700): the account starts where the file does (the default, owner
+  /// 2026-12-01) or keeps the balance for its day.
+  FileEndsEarly? get _endsEarly => widget.starting
+      ? null
+      : fileEndsEarly(read: _read, plan: _plan, owed: widget.owed);
+  bool _startAsFile = true;
+
   ({DateTime date, int amount})? get _openingMove {
+    if (_endsEarly case final e?) return _startAsFile ? e.start : e.keep;
     final b = _beforeOpening;
     final opening = _plan?.opening;
     if (b == null || !_moveOpening || opening == null || opening.locked) {
@@ -214,6 +224,7 @@ class _ImportDialogState extends State<_ImportDialog> {
       plan: plan.rows,
       proven: check == null || check.ok,
       moveOpening: _openingMove,
+      keepStated: _endsEarly != null && _startAsFile,
       start: start == null ? null : (date: start.date, amount: start.amount),
     ));
   }
@@ -593,8 +604,63 @@ class _ImportDialogState extends State<_ImportDialog> {
     final notes = <Widget>[];
     final before = _beforeOpening;
     final opening = plan.opening;
-    // A reconciled one can't move: planImport skips the rows it holds.
-    if (before != null && opening != null && !opening.locked) {
+    final early = _endsEarly;
+    if (early != null && opening != null) {
+      // The rows missing are after the file, not before it: said with the
+      // days and amounts, and the account starts where the file does.
+      notes.add(
+        Column(
+          key: const ValueKey('import-ends-early'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _note(
+              Icons.warning_amber_rounded,
+              Mid.coral,
+              t.importEndsEarly(
+                sayFullDate(t, early.fileEnd),
+                _money(_shown(opening.given)),
+                sayFullDate(t, opening.asOf),
+                _money(_shown(early.bankEnd)),
+                _money(_shown(early.missing)),
+              ),
+              big: true,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 18),
+              child: _choiceRow('', [
+                (
+                  t.importStartAsFile(
+                    _money(_shown(early.start.amount)),
+                    sayFullDate(t, early.start.date),
+                  ),
+                  _startAsFile,
+                  () => setState(() => _startAsFile = true),
+                  'import-start-as-file',
+                ),
+                (
+                  t.importKeepStated(
+                    _money(_shown(opening.given)),
+                    sayFullDate(t, opening.asOf),
+                    _money(_shown(early.keep.amount)),
+                  ),
+                  !_startAsFile,
+                  () => setState(() => _startAsFile = false),
+                  'import-keep-stated',
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 24, top: 8),
+              child: Text(
+                t.importExportThrough(sayFullDate(t, opening.asOf)),
+                style: onest(13, color: Mid.ink2),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (before != null && opening != null && !opening.locked) {
+      // A reconciled one can't move: planImport skips the rows it holds.
       notes.add(
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,7 +774,8 @@ class _ImportDialogState extends State<_ImportDialog> {
     }
     // What the account's cleared balance will be, against the bank's: the
     // balance on the file's last row, or the one balance an OFX file gives.
-    final against = start != null
+    // A file that ends early says its difference above.
+    final against = start != null || early != null
         ? null
         : clearedAgainstBank(
             read: read,

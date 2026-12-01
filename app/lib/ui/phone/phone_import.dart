@@ -385,7 +385,15 @@ class _ImportPageState extends State<_ImportPage> {
   int _count(ImportFate f) => _plan?.rows.where((p) => p.fate == f).length ?? 0;
   int get _toWrite => _count(ImportFate.add) + _count(ImportFate.match);
 
+  /// The file ends before the opening balance's day and doesn't come to
+  /// it (#700): the account starts where the file does (the default) or
+  /// keeps the balance for its day.
+  FileEndsEarly? get _endsEarly =>
+      _starting ? null : fileEndsEarly(read: _read, plan: _plan, owed: _owed);
+  bool _startAsFile = true;
+
   ({DateTime date, int amount})? get _openingMove {
+    if (_endsEarly case final e?) return _startAsFile ? e.start : e.keep;
     final b = heldByOpening(_plan);
     final opening = _plan?.opening;
     if (b == null || !_moveOpening || opening == null || opening.locked) {
@@ -418,6 +426,7 @@ class _ImportPageState extends State<_ImportPage> {
       plan: plan.rows,
       uncategorized: t.importUncategorized,
       moveOpening: _openingMove,
+      keepStated: _endsEarly != null && _startAsFile,
       start: start == null ? null : (date: start.date, amount: start.amount),
       // Remembered for the next file into this account.
       mapping: SavedMapping(
@@ -808,8 +817,62 @@ class _ImportPageState extends State<_ImportPage> {
     final notes = <Widget>[];
     final before = heldByOpening(plan);
     final opening = plan.opening;
-    // A reconciled one can't move: planImport skips the rows it holds.
-    if (before != null && opening != null && !opening.locked) {
+    final early = _endsEarly;
+    if (early != null && opening != null) {
+      // The rows missing are after the file, not before it (#700).
+      notes.add(
+        Column(
+          key: const ValueKey('import-ends-early'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _note(
+              Icons.warning_amber_rounded,
+              Mid.coral,
+              t.importEndsEarly(
+                sayFullDate(t, early.fileEnd),
+                _money(_shown(opening.given)),
+                sayFullDate(t, opening.asOf),
+                _money(_shown(early.bankEnd)),
+                _money(_shown(early.missing)),
+              ),
+              big: true,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 28),
+              child: _choiceRow('', [
+                (
+                  t.importStartAsFile(
+                    _money(_shown(early.start.amount)),
+                    sayFullDate(t, early.start.date),
+                  ),
+                  _startAsFile,
+                  () => setState(() => _startAsFile = true),
+                  'import-start-as-file',
+                ),
+                (
+                  t.importKeepStated(
+                    _money(_shown(opening.given)),
+                    sayFullDate(t, opening.asOf),
+                    _money(_shown(early.keep.amount)),
+                  ),
+                  !_startAsFile,
+                  () => setState(() => _startAsFile = false),
+                  'import-keep-stated',
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 28, top: 8),
+              child: Text(
+                t.importExportThrough(sayFullDate(t, opening.asOf)),
+                style: onest(14, color: Mid.ink2),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (before != null && opening != null && !opening.locked) {
+      // A reconciled one can't move: planImport skips the rows it holds.
       notes.add(
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -919,8 +982,9 @@ class _ImportPageState extends State<_ImportPage> {
       );
     }
     final cleared = widget.store.snapshot.data?.summaryFor(_a.id).cleared ?? 0;
-    // A new account's start already says where the file ends.
-    final against = start != null
+    // A new account's start already says where the file ends, and a file
+    // that ends early says its difference above.
+    final against = start != null || early != null
         ? null
         : clearedAgainstBank(
             read: read,

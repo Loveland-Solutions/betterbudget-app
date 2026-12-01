@@ -3900,6 +3900,60 @@ class WordsMn extends Words {
       'Хэвээр үлдээх (тэдгээр мөр давхар тооцогдоно)';
 
   @override
+  String importEndsEarly(
+    Object fileEnd,
+    Object amount,
+    Object date,
+    Object bankEnd,
+    Object missing,
+  ) {
+    return 'Энэ файл $fileEnd-нд дуусдаг нь энэ дансны эхний үлдэгдлээс ($date, $amount) өмнө байна. Файл $bankEnd-ээр дуусдаг тул тэр хоёр өдрийн хоорондох $missing-ийн мөр үүнд алга.';
+  }
+
+  @override
+  String importStartAsFile(Object amount, Object date) {
+    return 'Дансыг файлд байгаагаар $date-нд $amount-аас эхлүүлэх';
+  }
+
+  @override
+  String importKeepStated(Object amount, Object date, Object start) {
+    return '$date-ны $amount-ийг хэвээр үлдээх: данс $start-аас эхэлнэ';
+  }
+
+  @override
+  String importExportThrough(Object date) {
+    return 'Дараа нь банкнаасаа $date хүртэлх хуулгыг татаж аваад үүнийг бас импортлоорой.';
+  }
+
+  @override
+  String ledgerStatedApart(
+    Object given,
+    Object date,
+    Object here,
+    Object last,
+  ) {
+    return 'Та $date-нд $given гэж өгсөн, харин энд байгаа мөрүүд тэр өдөр гэхэд $here болж байна. $last-ээс хойших мөрүүд хараахан ороогүй байна.';
+  }
+
+  @override
+  String ledgerStatedApartNoBank(Object given, Object date, Object here) {
+    return 'Та $date-нд $given гэж өгсөн, харин энд байгаа мөрүүд тэр өдөр гэхэд $here болж байна. Тэр өдөр хүртэлх зарим мөр ороогүй байна.';
+  }
+
+  @override
+  String ledgerStatedApartReached(Object given, Object date, Object here) {
+    return 'Та $date-нд $given гэж өгсөн ч энд байгаа мөрүүд тэр өдөр гэхэд $here болж байгаа бөгөөд банкны мөрүүд тэр өдөр хүрсэн. Таны өгсөн үлдэгдэл буруу байж магадгүй.';
+  }
+
+  @override
+  String get ledgerStatedHide => 'Үүнийг харуулахаа болих';
+
+  @override
+  String ledgerStatedHidden(Object amount, Object date) {
+    return 'Энэ дансыг $date-ны $amount-аас хэр зөрүүтэйг харуулахаа больсон';
+  }
+
+  @override
   String importOpeningMovedToast(Object date, Object amount) {
     return 'эхний үлдэгдэл одоо $date-нд $amount';
   }

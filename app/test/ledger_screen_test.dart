@@ -14619,6 +14619,110 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('import: a file that ends before the opening balance\'s day '
+      'starts the account where the file does, and the page says what\'s '
+      'still to come in (#700)', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final dialogs = _FakeDialogs();
+    final before = FileSelectorPlatform.instance;
+    FileSelectorPlatform.instance = dialogs;
+    addTearDown(() => FileSelectorPlatform.instance = before);
+    final dir = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('bb-import-early'),
+    ))!;
+    final file = '${dir.path}/ST_TEST.XLS';
+    // From nothing to 1,200,000.00 by the 12th; the balance typed is for
+    // the 30th, and 200,000.00 went out since.
+    await tester.runAsync(
+      () => File(file).writeAsBytes(
+        buildXls({
+          (0, 0): 'Date',
+          (0, 2): 'Credit',
+          (0, 3): 'Debit',
+          (0, 6): 'Balance',
+          (0, 7): 'Description',
+          (1, 0): DateTime(2026, 9, 10, 9, 5),
+          (1, 2): 1500000.0,
+          (1, 3): 0.0,
+          (1, 6): 1500000.0,
+          (1, 7): 'Цалин',
+          (2, 0): DateTime(2026, 9, 12, 13, 30),
+          (2, 2): 0.0,
+          (2, 3): 300000.0,
+          (2, 6): 1200000.0,
+          (2, 7): 'Түрээс',
+        }),
+      ),
+    );
+    final db = await pumpLedger(tester);
+    final id = (await tester.runAsync(() async {
+      final id = await db.createAccount(
+        name: 'State Bank',
+        type: AccountType.asset,
+      );
+      await db.postOpeningBalance(
+        accountId: id,
+        date: DateTime(2026, 9, 30),
+        balance: 100000000,
+      );
+      return id;
+    }))!;
+    await settle(tester);
+    await tester.tap(find.text('State Bank'));
+    await tester.pumpAndSettle();
+
+    Future<void> run(Finder f) async {
+      await tester.runAsync(() async {
+        await tester.tap(f);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      for (var i = 0; i < 3; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
+    dialogs.openPath = file;
+    await run(find.byKey(const ValueKey('import')));
+    expect(find.byKey(const ValueKey('import-ends-early')), findsOneWidget);
+    expect(
+      find.textContaining(
+        'The file ends at ₮1,200,000.00, so rows worth −₮200,000.00 from '
+        'between those days aren’t in it.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Start the account at ₮0.00 on'), findsOne);
+    expect(
+      find.textContaining('the account would start at −₮200,000.00'),
+      findsOne,
+    );
+    // Not the note that blames rows before the file.
+    expect(find.textContaining('Rows from before this file'), findsNothing);
+    expect(find.byKey(const ValueKey('import-move-opening')), findsNothing);
+    await run(find.byKey(const ValueKey('import-do')));
+    var data = (await tester.runAsync(db.loadLedger))!;
+    expect(data.balanceOf(id), 120000000);
+    expect(
+      find.textContaining(
+        'and the rows here come to ₮1,200,000.00 by then. Rows after',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('stated-apart-import')), findsOne);
+
+    await run(find.byKey(const ValueKey('stated-apart-hide')));
+    expect(find.byKey(const ValueKey('stated-apart')), findsNothing);
+    data = (await tester.runAsync(db.loadLedger))!;
+    expect(data.prefs[statedBalanceKey(id)], isNull);
+    await tidy(tester, db);
+  });
+
   testWidgets('import: a typed row at another amount is offered as the same '
       'purchase; taken, it gets the bank\'s amount', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);

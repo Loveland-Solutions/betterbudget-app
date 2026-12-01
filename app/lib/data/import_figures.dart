@@ -101,6 +101,73 @@ String? dateReadBothWays(Sheet sheet, ImportMapping mapping) {
   );
 }
 
+/// A bank file that ends before the day of the opening balance it would
+/// move, whose own balance, with the rows already here after it, doesn't
+/// come to the balance given for that day (#700): rows between are missing
+/// from it. Worked out from the file alone, so rows already in the ledger
+/// elsewhere don't shift it. [fileEnd] is the day its balance is for and
+/// [bankEnd] that balance; [missing] is what the rows not here come to (the
+/// balance given, less [bankEnd] and the rows already here after it);
+/// [start] is where the account starts as the file says; [keep] is the move
+/// that keeps the balance given for its day. Null otherwise: a locked
+/// balance, rows that reach its day, a file that gives no balance, or one
+/// that agrees.
+typedef FileEndsEarly = ({
+  DateTime fileEnd,
+  int bankEnd,
+  int missing,
+  ({DateTime date, int amount}) start,
+  ({DateTime date, int amount}) keep,
+});
+
+FileEndsEarly? fileEndsEarly({
+  required ReadResult? read,
+  required ImportPlan? plan,
+  required bool owed,
+}) {
+  final held = heldByOpening(plan);
+  final opening = plan?.opening;
+  final span = fileSpan(read);
+  final first = plan?.firstDay;
+  if (read == null ||
+      plan == null ||
+      held == null ||
+      opening == null ||
+      opening.locked ||
+      span == null ||
+      first == null) {
+    return null;
+  }
+  // The file's own balances before its first row and after its last, on
+  // the account's side, as a new account's start reads them.
+  final int end, before;
+  var fileEnd = span.$2;
+  if (read.check case final c?) {
+    end = c.closing;
+    before = c.opening;
+  } else if (read.closing case final c?) {
+    // Banks write what a card owes with either sign.
+    end = owed && c > 0 ? -c : c;
+    before = end - read.rows.fold<int>(0, (s, r) => s + r.amount);
+    fileEnd = read.closingDay ?? fileEnd;
+  } else {
+    return null;
+  }
+  if (!fileEnd.isBefore(opening.asOf)) return null;
+  final missing = opening.given - end - plan.afterFile;
+  if (missing == 0) return null;
+  final dayBefore = first.subtract(const Duration(days: 1));
+  return (
+    fileEnd: fileEnd,
+    bankEnd: end,
+    missing: missing,
+    start: dayBefore.isBefore(opening.date)
+        ? (date: dayBefore, amount: before)
+        : (date: opening.date, amount: before - plan.beforeFile),
+    keep: (date: held.date, amount: held.amount),
+  );
+}
+
 /// What the account's cleared balance will be after the import ([ours])
 /// against the bank's ([bank]): the balance on the file's last row, or the
 /// one balance an OFX file gives, which is [day]'s. [held] is what the rows

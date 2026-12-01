@@ -548,12 +548,18 @@ class PhoneImport extends PhoneRowAct {
     required this.plan,
     required this.uncategorized,
     this.moveOpening,
+    this.keepStated = false,
     this.start,
     this.mapping,
   });
   final int account;
   final List<ImportPlanRow> plan;
   final ({DateTime date, int amount})? moveOpening;
+
+  /// The account starts where its file does, which ended before the
+  /// opening balance's day: that balance is kept for the account's page
+  /// (#700).
+  final bool keepStated;
 
   /// A new account's opening balance, from its file: the day before its
   /// first row coming in and what it held then.
@@ -2782,6 +2788,7 @@ Future<PhoneActed> actOnImport(
     accountId: act.account,
     plan: act.plan,
     moveOpening: act.moveOpening,
+    keepStated: act.keepStated,
     start: act.start,
     today: dateOnly(now),
     uncategorizedNames: {act.uncategorized, ...uncategorizedNames}.toList(),

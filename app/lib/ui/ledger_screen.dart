@@ -6638,6 +6638,30 @@ class _LedgerScreenState extends State<LedgerScreen>
         delete: () => _deleteAccount(data, account),
       );
 
+  /// Stop showing how far [accountId] is from the balance it was given
+  /// (#700), with undo.
+  Future<void> _hideStated(LedgerData data, int accountId) async {
+    final key = statedBalanceKey(accountId);
+    final kept = data.prefs[key];
+    final stated = statedBalance(kept);
+    if (kept == null || stated == null) return;
+    final t = context.t;
+    final account = data.accounts[accountId];
+    final amount = account != null && account.isOwed
+        ? -stated.amount
+        : stated.amount;
+    await db.setPreference(key, null);
+    if (!mounted) return;
+    _did(
+      t.ledgerStatedHidden(
+        moneyIn(context, amount),
+        sayFullDate(t, stated.day),
+      ),
+      undo: () => db.setPreference(key, kept),
+      redo: () => db.setPreference(key, null),
+    );
+  }
+
   /// Import a bank file into [account] (ADR 0002): pick it, read it, show
   /// the columns and the rows, write what the user confirms as one undoable
   /// action. The file type used last on this account is offered first.
@@ -6737,6 +6761,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         accountId: account.id,
         plan: pick.plan,
         moveOpening: pick.moveOpening,
+        keepStated: pick.keepStated,
         start: pick.start,
         today: today,
         uncategorizedNames: {uncategorized, ...uncategorizedNames}.toList(),
@@ -8291,6 +8316,16 @@ class _LedgerScreenState extends State<LedgerScreen>
                 _filter = _filter == f ? RegisterFilter.all : f;
               }),
             ),
+            // Rows still to come in after a file that ended early (#700).
+            if (data.statedApart(account.id) case final apart?) ...[
+              const SizedBox(height: 12),
+              StatedApartLine(
+                apart: apart,
+                owed: account.isOwed,
+                onImport: () => _startImport(data, account, summary.cleared),
+                onHide: () => _hideStated(data, account.id),
+              ),
+            ],
             const SizedBox(height: 20),
             Expanded(
               child: RegisterPanel(

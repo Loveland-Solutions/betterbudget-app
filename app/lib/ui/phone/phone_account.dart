@@ -219,6 +219,12 @@ class _AccountHeaderState extends State<_AccountHeader> {
               key: const ValueKey('account-reconciled'),
               style: onest(13, color: Mid.ink2),
             ),
+            // Rows still to come in after a file that ended early (#700):
+            // the Import button is just below.
+            if (_data.statedApart(_a.id) case final apart?) ...[
+              const SizedBox(height: 8),
+              _statedApart(apart),
+            ],
             // Both are about matching the bank: its file brought in, and
             // its statement checked (#531, #530).
             if (widget.onImport != null || widget.onReconcile != null) ...[
@@ -415,6 +421,86 @@ class _AccountHeaderState extends State<_AccountHeader> {
   PhoneAccount? get _phoneAccount => widget.store.snapshot.accounts
       .where((a) => a.id == '${_a.id}' && a.cash)
       .firstOrNull;
+
+  /// What's still to come in after a file that ended early (#700).
+  Widget _statedApart(
+    ({DateTime day, int given, int here, DateTime? lastBankDay}) a,
+  ) {
+    final t = context.t;
+    String money(int v) =>
+        formatMoney(_a.isOwed ? -v : v, currency: _a.currency);
+    final given = money(a.given), here = money(a.here);
+    final day = sayFullDate(t, a.day);
+    return Column(
+      key: const ValueKey('stated-apart'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                Icons.info_outline_rounded,
+                size: 16,
+                color: Mid.note,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(switch (a.lastBankDay) {
+                // The bank's rows reach the day: nothing's missing.
+                final last? when !last.isBefore(a.day) =>
+                  t.ledgerStatedApartReached(given, day, here),
+                final last? => t.ledgerStatedApart(
+                  given,
+                  day,
+                  here,
+                  sayFullDate(t, last),
+                ),
+                null => t.ledgerStatedApartNoBank(given, day, here),
+              }, style: onest(14, color: Mid.ink2)),
+            ),
+          ],
+        ),
+        TextButton(
+          key: const ValueKey('stated-apart-hide'),
+          onPressed: _hideStated,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(44, 44),
+            foregroundColor: Mid.blue,
+            textStyle: onest(14, weight: 600),
+          ),
+          child: Text(t.ledgerStatedHide),
+        ),
+      ],
+    );
+  }
+
+  /// Stop showing how far the account is from the balance it was given
+  /// (#700), with undo.
+  Future<void> _hideStated() async {
+    final key = statedBalanceKey(_a.id);
+    final stated = statedBalance(_data.prefs[key]);
+    if (stated == null) return;
+    final t = context.t;
+    final said = t.ledgerStatedHidden(
+      formatMoney(
+        _a.isOwed ? -stated.amount : stated.amount,
+        currency: _a.currency,
+      ),
+      sayFullDate(t, stated.day),
+    );
+    final PhoneActed done;
+    try {
+      done = await widget.store.actRow(PhoneSetPrefs({key: null}));
+    } catch (e) {
+      debugPrint('Stop showing this wasn’t saved on the phone: $e');
+      return;
+    }
+    if (!mounted) return;
+    _saidWithUndo(context, widget.store, done, said, 'stated-hidden');
+  }
 
   /// Reconcile, or Count the cash: outlined, beside the line it is about.
   Widget _headerButton(String key, String label, VoidCallback onTap) =>

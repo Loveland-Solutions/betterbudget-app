@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/data/import_figures.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/payee_rules.dart';
@@ -2507,6 +2508,227 @@ void main() {
         openingTaken(await db.preference(openingTakenKey(bank)), opening),
         taken,
       );
+    });
+
+    test('a file that ends before the opening balance\'s day: the account '
+        'starts where the file does, and its page says what\'s still to '
+        'come in (#700)', () async {
+      // Typed for the 30th; the file starts at nothing and ends on the
+      // 10th at 3,000,000.00, so 500,000.00 went out since and isn't in it.
+      await db.postOpeningBalance(
+        accountId: bank,
+        date: DateTime(2026, 9, 30),
+        balance: 250000000,
+      );
+      // A cleared row after that day, already here: the file alone says
+      // where the account starts, so it changes nothing.
+      await db.postTransaction(
+        date: DateTime(2026, 10, 5),
+        payee: 'Shop',
+        lines: [
+          (accountId: bank, amount: -1000000, cleared: Cleared.cleared),
+          (accountId: groceries, amount: 1000000, cleared: Cleared.cleared),
+        ],
+      );
+      final rows = [row(5, 500000000, 'Pay'), row(10, -200000000, 'Rent')];
+      final p = await db.planImport(bank, rows, importKeys(bank, rows));
+      final read = ReadResult(
+        rows: rows,
+        skipped: const [],
+        closing: 300000000,
+      );
+      final early = fileEndsEarly(read: read, plan: p, owed: false)!;
+      expect(early.fileEnd, DateTime(2026, 9, 10));
+      expect(early.bankEnd, 300000000);
+      expect(early.missing, -50000000);
+      expect(early.start, (date: DateTime(2026, 9, 4), amount: 0));
+      expect(early.keep, (date: DateTime(2026, 9, 4), amount: -50000000));
+      // A file that reaches the balance's day isn't one that ended early.
+      final through = [...rows, row(30, -50000000, 'Shop')];
+      expect(
+        fileEndsEarly(
+          read: ReadResult(
+            rows: through,
+            skipped: const [],
+            closing: 250000000,
+          ),
+          plan: await db.planImport(bank, through, importKeys(bank, through)),
+          owed: false,
+        ),
+        isNull,
+      );
+
+      final r = await db.applyImport(
+        accountId: bank,
+        plan: p.rows,
+        uncategorizedNames: ['Not categorized'],
+        moveOpening: early.start,
+        keepStated: true,
+      );
+      var data = await db.loadLedger();
+      expect(data.balanceOf(bank), 299000000);
+      expect(data.statedApart(bank), (
+        day: DateTime(2026, 9, 30),
+        given: 250000000,
+        here: 300000000,
+        lastBankDay: DateTime(2026, 9, 10),
+      ));
+      await db.undoImport(r);
+      data = await db.loadLedger();
+      expect(data.balanceOf(bank), 249000000);
+      expect(data.statedApart(bank), isNull);
+      expect(await db.preference(statedBalanceKey(bank)), isNull);
+      await db.redoImport(r, bank);
+      expect((await db.loadLedger()).statedApart(bank)?.here, 300000000);
+
+      // The balance holds nothing after its own day now, so the rest of
+      // the month's file isn't taken as rows it already counts.
+      expect(await db.preference(openingAsOfKey(bank)), isNull);
+      expect(await db.preference(openingTakenKey(bank)), isNull);
+      final rest = [row(20, -50000000, 'Shop')];
+      final p2 = await db.planImport(bank, rest, importKeys(bank, rest));
+      expect(heldByOpening(p2), isNull);
+      // Typed but not cleared, the rows are here all the same: no line.
+      final typed = await db.postSimple(
+        accountId: bank,
+        date: DateTime(2026, 9, 20),
+        today: DateTime(2026, 9, 30),
+        payee: 'Shop',
+        counterAccountId: groceries,
+        amount: -50000000,
+      );
+      expect((await db.loadLedger()).statedApart(bank), isNull);
+      await db.softDelete(typed);
+      expect((await db.loadLedger()).statedApart(bank), isNotNull);
+      // The bank's row comes in: they agree, and the line is gone.
+      final r2 = await db.applyImport(
+        accountId: bank,
+        plan: p2.rows,
+        uncategorizedNames: ['Not categorized'],
+      );
+      data = await db.loadLedger();
+      expect(data.balanceOf(bank), 249000000);
+      expect(data.statedApart(bank), isNull);
+      await db.undoImport(r2);
+      expect((await db.loadLedger()).statedApart(bank)?.here, 300000000);
+      // A reconcile through the day has the last word.
+      await db.reconcile(
+        accountId: bank,
+        statementDate: DateTime(2026, 9, 30),
+        today: DateTime(2026, 10, 1),
+        balance: 300000000,
+      );
+      expect((await db.loadLedger()).statedApart(bank), isNull);
+    });
+
+    test('a newer file, then an older one: the older one isn\'t taken as '
+        'ending early, as the rows after it are already here (code review, '
+        '#700)', () async {
+      await db.postOpeningBalance(
+        accountId: bank,
+        date: DateTime(2026, 9, 30),
+        balance: 100000000,
+      );
+      // The 20th to the 25th, from 1,300,000.00 down to 1,000,000.00: it
+      // comes to the balance, so the usual move.
+      final late = [row(20, -10000000, 'A'), row(25, -20000000, 'B')];
+      final pl = await db.planImport(bank, late, importKeys(bank, late));
+      final none = fileEndsEarly(
+        read: ReadResult(rows: late, skipped: const [], closing: 100000000),
+        plan: pl,
+        owed: false,
+      );
+      expect(none, isNull);
+      final held = heldByOpening(pl)!;
+      await db.applyImport(
+        accountId: bank,
+        plan: pl.rows,
+        uncategorizedNames: ['Not categorized'],
+        moveOpening: (date: held.date, amount: held.amount),
+      );
+      // The 5th to the 10th, ending at 1,300,000.00, where the newer began.
+      final early = [row(5, 5000000, 'C'), row(10, -15000000, 'D')];
+      final pe = await db.planImport(bank, early, importKeys(bank, early));
+      expect(pe.opening!.given, 100000000);
+      expect(pe.afterFile, -30000000);
+      expect(
+        fileEndsEarly(
+          read: ReadResult(rows: early, skipped: const [], closing: 130000000),
+          plan: pe,
+          owed: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('a card\'s file that ends early: what it owes, either sign the bank '
+        'writes it with, and where it starts (#700)', () async {
+      final card = await db.createAccount(
+        name: 'Visa',
+        type: AccountType.liability,
+      );
+      await db.postOpeningBalance(
+        accountId: card,
+        date: DateTime(2026, 9, 30),
+        balance: -30000000,
+      );
+      final rows = [row(5, -20000000, 'Shop')];
+      final p = await db.planImport(card, rows, importKeys(card, rows));
+      expect(p.opening!.given, -30000000);
+      // Owing 200,000.00, written as a positive figure.
+      final early = fileEndsEarly(
+        read: ReadResult(rows: rows, skipped: const [], closing: 20000000),
+        plan: p,
+        owed: true,
+      )!;
+      expect(early.bankEnd, -20000000);
+      expect(early.missing, -10000000);
+      expect(early.start, (date: DateTime(2026, 9, 4), amount: 0));
+    });
+
+    test('a balance a row was taken out of: the balance given is said and '
+        'kept, not what it holds now (code review, #700)', () async {
+      await db.postOpeningBalance(
+        accountId: bank,
+        date: DateTime(2026, 9, 30),
+        balance: 100000000,
+      );
+      final typed = await db.postSimple(
+        accountId: bank,
+        date: DateTime(2026, 9, 15),
+        today: DateTime(2026, 9, 30),
+        payee: 'Shop',
+        counterAccountId: groceries,
+        amount: -10000000,
+      );
+      await db.takeOutOfOpening(
+        accountId: bank,
+        date: DateTime(2026, 9, 15),
+        amount: -10000000,
+        rowId: typed,
+      );
+      final rows = [row(5, 50000000, 'Pay')];
+      final p = await db.planImport(bank, rows, importKeys(bank, rows));
+      expect(p.opening!.amount, 110000000);
+      expect(p.opening!.given, 100000000);
+      final early = fileEndsEarly(
+        read: ReadResult(rows: rows, skipped: const [], closing: 50000000),
+        plan: p,
+        owed: false,
+      )!;
+      // 1,000,000.00 given, the file ends at 500,000.00, and the typed
+      // −100,000.00 is already here between: the rows not here come to
+      // 600,000.00.
+      expect(early.missing, 60000000);
+      await db.applyImport(
+        accountId: bank,
+        plan: p.rows,
+        uncategorizedNames: ['Not categorized'],
+        moveOpening: early.start,
+        keepStated: true,
+      );
+      final kept = statedBalance(await db.preference(statedBalanceKey(bank)));
+      expect(kept, (day: DateTime(2026, 9, 30), amount: 100000000));
     });
 
     test('same purchase on a row taken out of the opening balance: the '

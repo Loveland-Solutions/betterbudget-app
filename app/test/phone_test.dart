@@ -9683,6 +9683,102 @@ void main() {
       expect(rows(), hasLength(1));
     });
 
+    testWidgets('a file that ends before the opening balance\'s day starts '
+        'the account where the file does, and the account\'s card says '
+        'what\'s still to come in until Stop showing this (#700)', (
+      tester,
+    ) async {
+      late AppDatabase db;
+      late LedgerData data;
+      late int bank;
+      await tester.runAsync(() async {
+        db = AppDatabase(NativeDatabase.memory());
+        await seedDemoIfEmpty(db, _now);
+        bank = await db.addAccount(name: 'Statement', type: AccountType.asset);
+        // Typed for the 20th; the file ends on the 3rd at 62,000.00.
+        await db.postOpeningBalance(
+          accountId: bank,
+          date: DateTime(2026, 10, 20),
+          balance: 5000000,
+        );
+        data = await db.loadLedger();
+      });
+      addTearDown(() => tester.runAsync(db.close));
+      final dialogs = _FakePicker();
+      final before = FileSelectorPlatform.instance;
+      FileSelectorPlatform.instance = dialogs;
+      addTearDown(() => FileSelectorPlatform.instance = before);
+      final store = await _pump(
+        tester,
+        snapshot: snapshotOf(data, today: _now, madeAt: _now),
+      );
+      final source = _ActingSource(db, () => _now, (d) => data = d);
+      store.actRowIn = (act) => source.act(act);
+      store.planImportIn = db.planImport;
+
+      Future<void> run(Finder f) async {
+        await tester.runAsync(() async {
+          await tester.tap(f);
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+        });
+        for (var i = 0; i < 3; i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 200)),
+          );
+        }
+        await tester.pumpAndSettle();
+      }
+
+      store.registerRequest.value = bank;
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('stated-apart')), findsNothing);
+      dialogs.openPath = bankFile('statement.csv', statement);
+      await run(find.byKey(const ValueKey('account-import')));
+      expect(find.byKey(const ValueKey('import-ends-early')), findsOneWidget);
+      expect(
+        find.textContaining(
+          'The file ends at ₮62,000.00, so rows worth −₮12,000.00 from '
+          'between those days aren’t in it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Start the account at ₮0.00 on'), findsOne);
+      await tester.ensureVisible(find.byKey(const ValueKey('import-do')));
+      await run(find.byKey(const ValueKey('import-do')));
+      expect(data.balanceOf(bank), 6200000);
+      expect(
+        find.textContaining(
+          'and the rows here come to ₮62,000.00 by then. Rows after',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('stated-apart-hide')),
+      );
+      // Tapped outside the real clock, so the bar's animations run on the
+      // test's; the write it starts is waited for on the real one.
+      Future<void> tapThen(Finder f) async {
+        await tester.tap(f);
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 200)),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await tapThen(find.byKey(const ValueKey('stated-apart-hide')));
+      expect(find.byKey(const ValueKey('stated-apart')), findsNothing);
+      await tapThen(find.text('Undo'));
+      expect(find.byKey(const ValueKey('stated-apart')), findsOneWidget);
+      // The bar's time runs out before the test ends.
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('Add account\'s "Or import a file from your bank" adds the '
         'account with no balance and opens its file, which says where the '
         'account starts; a file with no balance asks what is in it today '

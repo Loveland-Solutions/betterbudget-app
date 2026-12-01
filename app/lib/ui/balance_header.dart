@@ -3148,3 +3148,71 @@ class _ForecastPainter extends CustomPainter {
       old.scrubX != scrubX ||
       old.lowWord != lowWord;
 }
+
+/// Under the balance header, after an import started the account where a
+/// bank file that ended early starts (#700, sketch A): how far the cleared
+/// balance on the day of the balance given is from it, and the rows still
+/// to come in. Gone once they agree.
+class StatedApartLine extends StatelessWidget {
+  const StatedApartLine({
+    super.key,
+    required this.apart,
+    required this.owed,
+    required this.onImport,
+    required this.onHide,
+  });
+
+  final ({DateTime day, int given, int here, DateTime? lastBankDay}) apart;
+  final bool owed;
+  final VoidCallback onImport;
+  final VoidCallback onHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    String money(int v) => moneyIn(context, owed ? -v : v);
+    final given = money(apart.given), here = money(apart.here);
+    final day = sayFullDate(t, apart.day);
+    return Container(
+      key: const ValueKey('stated-apart'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: Mid.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Mid.rule),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline_rounded, size: 17, color: Mid.note),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(switch (apart.lastBankDay) {
+              // The bank's rows reach the day: nothing's missing.
+              final last? when !last.isBefore(apart.day) =>
+                t.ledgerStatedApartReached(given, day, here),
+              final last? => t.ledgerStatedApart(
+                given,
+                day,
+                here,
+                sayFullDate(t, last),
+              ),
+              null => t.ledgerStatedApartNoBank(given, day, here),
+            }, style: onest(13.5, color: Mid.ink2)),
+          ),
+          const SizedBox(width: 12),
+          BarButton(
+            key: const ValueKey('stated-apart-import'),
+            label: t.importButton,
+            onTap: onImport,
+          ),
+          const SizedBox(width: 6),
+          BarButton(
+            key: const ValueKey('stated-apart-hide'),
+            label: t.ledgerStatedHide,
+            onTap: onHide,
+          ),
+        ],
+      ),
+    );
+  }
+}

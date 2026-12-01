@@ -8738,3 +8738,47 @@ owner picked **one ledger**.
   budget's categories only. A loan or a pay-back between budgets is not set apart from
   paying yourself ("No, just leave it", #687): money moved between budgets is spent in
   one and Income in the other, whatever it is for.
+
+## A bank file that ends before the opening balance's day (owner, 2026-12-01, #700)
+
+The owner typed an account's balance for today, then imported a file that started at
+nothing but ended a month before today. The window took the file's rows as ones the
+opening balance already counted, moved the balance before them at a negative figure
+(today's balance less everything the file adds up to), and said "Rows from before this
+file, or ones not cleared, can make the difference". The missing rows were after the
+file, so both the figure and the reason were wrong ("help me understand this. The
+opening balance should be zero").
+
+Asked how to help a person when this happens, the owner picked **A** ("A, build it"):
+
+- When the file's last day (or an OFX file's balance day) is before the opening
+  balance's day and the file's balance isn't the one the account would have, the
+  warning says so with the days and amounts: "This file ends on …, before this
+  account's opening balance (… on …). The file ends at …, so rows worth … from between
+  those days aren't in it."
+- Two choices: **Start the account at … on …, as the file says** (the default: the
+  bank's own figure, the day before the file's rows) or **Keep … for … (start at …)**,
+  the move as before. There's no "Leave it" here, since nothing would count twice.
+  Under them: "Next, export from your bank through … and import that too."
+- Started where the file starts, the opening balance holds nothing after its own day,
+  and the balance given is kept (`opening.stated.<account>`). Until the cleared
+  balance on that day agrees with it, the account's page says "… apart from this
+  account's balance on …. Rows after … aren't here yet.", with **Import
+  transactions…** and **Stop showing this** (undo). The phone's account card says the
+  same, under Never reconciled, with Stop showing this; its Import button is just
+  below.
+
+Rejected: **B**, better words only (the negative opening balance would still happen
+and be fixed by hand), and **C**, asking before the window whether to export again
+(it asks every time someone means to import an older file).
+
+After both reviews: where the account starts, and what's missing, are worked out
+from the file alone (its own balances), with the balance given for the day (the
+opening balance with any rows taken out of it put back) and the rows already here
+between the file's end and that day. So an older file imported after a newer one
+isn't taken as ending early, and cleared rows elsewhere don't shift the start. A
+card's file that writes what's owed as a positive figure is read as owed. The line
+on the account's page names both figures ("You gave … for …, and the rows here come
+to … by then"), counts rows typed by hand as here, says the balance given may be off
+once the bank's rows reach that day, and goes once a reconcile reaches it. Keep says
+where the account would start ("the account would start at …").
