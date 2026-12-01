@@ -8791,6 +8791,96 @@ class WordsEn extends Words {
   String get budgetsAdd => 'Add';
 
   @override
+  String get budgetsDelete => 'Delete…';
+
+  @override
+  String budgetsDeleteTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String budgetsDeleteAccounts(String names, String held) {
+    return 'Its accounts: $names, holding $held.';
+  }
+
+  @override
+  String get budgetsDeleteNoAccounts => 'It has no accounts.';
+
+  @override
+  String budgetsDeleteCounts(int categories, int rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      categories,
+      locale: localeName,
+      other: '$categories categories',
+      one: '1 category',
+      zero: 'No categories',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other: '$rows rows',
+      one: '1 row',
+      zero: 'no rows',
+    );
+    return '$_temp0, and $_temp1 in its accounts.';
+  }
+
+  @override
+  String budgetsDeleteMove(String first) {
+    return 'Move its accounts and categories into $first';
+  }
+
+  @override
+  String budgetsDeleteMoveLine(String first) {
+    return 'Every row stays, and $first\'s Budget page counts them from then on.';
+  }
+
+  @override
+  String budgetsDeleteTwins(String first, String names) {
+    return '$first already has $names: it will have two of each, which you can merge.';
+  }
+
+  @override
+  String get budgetsDeleteAll => 'Delete them too';
+
+  @override
+  String budgetsDeleteAllLine(int rows) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other:
+          'Its accounts and categories are deleted, with the $rows rows that are only theirs, reconciled ones too.',
+      one: 'Its accounts and categories are deleted, with the 1 row that is only theirs, reconciled or not.',
+      zero: 'Its accounts and categories are deleted. No rows are only theirs.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String budgetsDeleteTransfers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transfers',
+      one: '1 transfer',
+    );
+    return '$_temp0 with another budget stay there, on that budget\'s side.';
+  }
+
+  @override
+  String get budgetsDeleteUndo => 'Undo puts it all back.';
+
+  @override
+  String budgetsDeleteButton(String name) {
+    return 'Delete $name';
+  }
+
+  @override
+  String budgetsDeleted(String name) {
+    return '$name deleted';
+  }
+
+  @override
   String get budgetsCancel => 'Cancel';
 
   @override

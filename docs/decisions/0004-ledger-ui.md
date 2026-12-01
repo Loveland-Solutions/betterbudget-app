@@ -8678,3 +8678,22 @@ owner picked **one ledger**.
   tab shows only while the first budget is open; opening another from it goes to
   Budget. Budgets are made and named in a computer's Settings, and a transfer's
   category in another budget (piece 4) is picked on a computer; the phone says it.
+- **Delete a budget asks each time** (0.165.0, piece 6, the owner's pick of three, over
+  always moving its accounts into the first budget and always deleting them): Delete…
+  on a budget's row in Settings' Budgets card (not the first's, whose Savings it is)
+  opens a window that names its accounts and what they hold, counts its categories and
+  rows, and offers **Move its accounts and categories into Household** (the default:
+  every row stays, a category of a name Household has too is said, two of each to
+  merge) or **Delete them too** (its accounts go as Delete on an account takes them,
+  with the rows only theirs, reconciled ones too; a transfer with another budget stays
+  on that side; a category still holding another budget's row moves instead of going).
+  Its own settings go with it, and a computer or phone that had it open opens the
+  first. One Undo puts it all back.
+- **After both reviews** (0.165.0): the phone's Assign and Move money, and the
+  computer's Assigned split by paychecks, use the open budget's pay, not the first's;
+  two computers' categories of one name are one only within one budget; the category
+  a transfer is spent under follows a category merged in sync; setup's step and
+  emergency answer are the open budget's; Start over leaves one budget; a category's
+  rows, and Income's, list the transfers between budgets counted there, and the
+  register's Not categorized tab counts one still without a category; an import files
+  a row only under a category of its account's budget.

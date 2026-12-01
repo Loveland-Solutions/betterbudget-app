@@ -6,12 +6,14 @@ import 'dart:convert';
 
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/budget.dart';
-import 'package:betterbudget/domain/budget_amounts.dart' show beganBy;
+import 'package:betterbudget/domain/budget_amounts.dart'
+    show beganBy, budgetRows;
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/domain/setup.dart';
+import 'package:betterbudget/domain/sync.dart' show SyncKeys;
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -293,6 +295,99 @@ void main() {
       expect(inside.betweenBudgets, isFalse);
     });
 
+    test("a category's rows list the transfers spent under it, from the "
+        "side they left; Income's those that came in", () async {
+      final id = await pay(work, home, 20000000);
+      await db.setPreference(spentAsKey(id), '$fuel');
+      final data = await db.loadLedger();
+      final inFuel = (data..viewing = (id: business))
+          .registerAll(categoryId: fuel)
+          .posted;
+      expect(inFuel.where((r) => r.txnId == id).single.accountId, work);
+      final home0 = await db.loadLedger();
+      final inIncome = (home0..viewing = (id: null))
+          .registerAll(categoryId: income)
+          .posted;
+      expect(inIncome.where((r) => r.txnId == id).single.accountId, home);
+      final business0 = await db.loadLedger();
+      expect(
+        (business0..viewing = (id: business))
+            .registerAll(categoryId: income)
+            .posted
+            .where((r) => r.txnId == id),
+        isEmpty,
+      );
+    });
+
+    group('Delete a budget (piece 6)', () {
+      test('moving its accounts and categories into the first keeps every '
+          'row, and its own settings go; Undo puts it all back', () async {
+        await db.setPreference('budgets.$business.${BudgetKeys.began}', 'x');
+        await db.setPreference(SyncKeys.openBudget, '$business');
+        final done = await db.deleteBudget(business, keep: true);
+        var data = await db.loadLedger();
+        expect(data.budgets.length, 1);
+        expect(data.accounts[work]!.budgetId, isNull);
+        expect(data.accounts[fuel]!.budgetId, isNull);
+        expect(data.accounts[work]!.deleted, isFalse);
+        expect(data.balanceOf(work), 800000000 - 60000000);
+        expect(data.prefs['budgets.$business.${BudgetKeys.began}'], isNull);
+        expect(data.openHere, isNull);
+        // The household counts it all now.
+        expect((await november(null)).lines.keys, contains(fuel));
+
+        await db.restoreBudget(done);
+        data = await db.loadLedger();
+        expect(data.budgets.length, 2);
+        expect(data.accounts[work]!.budgetId, business);
+        expect(data.accounts[fuel]!.budgetId, business);
+        expect(data.prefs['budgets.$business.${BudgetKeys.began}'], 'x');
+        expect(data.openHere, business);
+      });
+
+      test('deleting them too takes its accounts, rows and categories; a '
+          "transfer to the household keeps the household's side, and a "
+          'category with a household row in it moves instead', () async {
+        final id = await pay(work, home, 20000000);
+        // A household row filed under the business's Fuel.
+        await db.postTransaction(
+          date: DateTime(2026, 11, 12),
+          lines: [
+            (accountId: home, amount: -1000000, cleared: Cleared.uncleared),
+            (accountId: fuel, amount: 1000000, cleared: Cleared.uncleared),
+          ],
+        );
+        final tools = await db.createCategory('Tools', budget: business);
+        final done = await db.deleteBudget(business, keep: false);
+        var data = await db.loadLedger();
+        expect(data.budgets.length, 1);
+        expect(data.accounts[work]!.deleted, isTrue);
+        expect(data.accounts[tools]!.deleted, isTrue);
+        expect(data.accounts[fuel]!.deleted, isFalse);
+        expect(data.accounts[fuel]!.budgetId, isNull);
+        // The household still has the 20,000,000 it was paid.
+        expect(data.txns.any((t) => t.id == id), isTrue);
+        expect(data.balanceOf(home), 300000000 - 40000000 + 20000000 - 1000000);
+
+        await db.restoreBudget(done);
+        data = await db.loadLedger();
+        expect(data.accounts[work]!.deleted, isFalse);
+        expect(data.accounts[tools]!.deleted, isFalse);
+        expect(data.accounts[fuel]!.budgetId, business);
+        expect(data.balanceOf(work), 800000000 - 60000000 - 20000000);
+      });
+    });
+
+    test('Start over leaves one budget, open', () async {
+      await db.setPreference(SyncKeys.openBudget, '$business');
+      await db.startNewLedger(today, keepCategories: true);
+      final data = await db.loadLedger();
+      expect(data.budgets.length, 1);
+      expect(data.openHere, isNull);
+      expect(data.accounts[fuel], isNull);
+      expect(data.accounts[groceries], isNotNull);
+    });
+
     test("each budget's own day it began, Had before the budget, and "
         'I don\'t have regular income, under its own keys', () async {
       await db.setPreference(BudgetKeys.hadBefore(Currency.mnt), '5000000');
@@ -406,6 +501,61 @@ void main() {
       await db.setPreference(BudgetListKeys.own(SetupKeys.done, fresh), '1');
       expect(inSetup((await db.loadLedger())..viewing = (id: fresh)), isFalse);
     });
+  });
+
+  test("assigning in a second budget writes by its own pay, not the "
+      "household's paychecks", () {
+    const home = 1, salary = 2, biz = 3, fuel = 4, income = 5;
+    const pay = PaySchedule(
+      id: 9,
+      categoryId: salary,
+      accountId: home,
+      amount: 100,
+      rule: PayRule.twiceMonthly,
+      day1: 10,
+      day2: 25,
+      weekend: PayWeekend.keep,
+    );
+    final whole = LedgerData(
+      accounts: const [
+        AccountInfo(id: home, name: 'Home', type: AccountType.asset),
+        AccountInfo(id: salary, name: 'Salary', type: AccountType.expense),
+        AccountInfo(id: income, name: 'Income', type: AccountType.income),
+        AccountInfo(
+          id: biz,
+          name: 'Biz',
+          type: AccountType.asset,
+          budgetId: 77,
+        ),
+        AccountInfo(
+          id: fuel,
+          name: 'Fuel',
+          type: AccountType.expense,
+          budgetId: 77,
+        ),
+      ],
+      txns: const [],
+      paySchedules: const [pay],
+      prefs: {BudgetKeys.splitBy: '9'},
+      otherBudgets: const [BudgetInfo(id: 77, name: 'Business')],
+    )..viewing = (id: 77);
+    final today = DateTime(2026, 12, 1);
+    final period = budgetPeriod(today, whole.periodSchedule);
+    final b = Budget.of(
+      whole,
+      start: period.start,
+      end: period.end,
+      today: today,
+    );
+    final rows = budgetRows(
+      whole,
+      b,
+      whole.accounts[fuel]!,
+      period,
+      100000,
+      today: today,
+    );
+    expect(rows, [(date: period.start, amount: 100000)]);
   });
 
   test("a ledger with one budget is its own view, so nothing it counts "

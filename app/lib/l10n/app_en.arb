@@ -12900,6 +12900,73 @@
   "@budgetsAdd": {
     "description": "Makes the budget typed in the New budget window (#675)."
   },
+  "budgetsDelete": "Delete…",
+  "@budgetsDelete": {
+    "description": "On a budget's row in Settings' Budgets card (not the first budget's): opens the Delete budget window (#675)."
+  },
+  "budgetsDeleteTitle": "Delete {name}?",
+  "@budgetsDeleteTitle": {
+    "description": "Title of the Delete budget window.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "budgetsDeleteAccounts": "Its accounts: {names}, holding {held}.",
+  "@budgetsDeleteAccounts": {
+    "description": "In the Delete budget window: the budget's open accounts by name, and what they hold together (each currency apart, e.g. '₮500,000').",
+    "placeholders": {"names": {"type": "String"}, "held": {"type": "String"}}
+  },
+  "budgetsDeleteNoAccounts": "It has no accounts.",
+  "@budgetsDeleteNoAccounts": {
+    "description": "In the Delete budget window, when the budget has no accounts."
+  },
+  "budgetsDeleteCounts": "{categories, plural, =0{No categories} =1{1 category} other{{categories} categories}}, and {rows, plural, =0{no rows} =1{1 row} other{{rows} rows}} in its accounts.",
+  "@budgetsDeleteCounts": {
+    "description": "In the Delete budget window: how many categories the budget has and how many rows are in its accounts.",
+    "placeholders": {"categories": {"type": "int"}, "rows": {"type": "int"}}
+  },
+  "budgetsDeleteMove": "Move its accounts and categories into {first}",
+  "@budgetsDeleteMove": {
+    "description": "First choice in the Delete budget window, the default: the budget goes, its accounts, categories and rows join the first budget ({first}, e.g. Household).",
+    "placeholders": {"first": {"type": "String"}}
+  },
+  "budgetsDeleteMoveLine": "Every row stays, and {first}'s Budget page counts them from then on.",
+  "@budgetsDeleteMoveLine": {
+    "description": "Under the Move choice.",
+    "placeholders": {"first": {"type": "String"}}
+  },
+  "budgetsDeleteTwins": "{first} already has {names}: it will have two of each, which you can merge.",
+  "@budgetsDeleteTwins": {
+    "description": "Under the Move choice, when categories of the same name are in both budgets.",
+    "placeholders": {"first": {"type": "String"}, "names": {"type": "String"}}
+  },
+  "budgetsDeleteAll": "Delete them too",
+  "@budgetsDeleteAll": {
+    "description": "Second choice in the Delete budget window: the budget's accounts, categories and rows are deleted with it.",
+    "placeholders": {}
+  },
+  "budgetsDeleteAllLine": "{rows, plural, =0{Its accounts and categories are deleted. No rows are only theirs.} =1{Its accounts and categories are deleted, with the 1 row that is only theirs, reconciled or not.} other{Its accounts and categories are deleted, with the {rows} rows that are only theirs, reconciled ones too.}}",
+  "@budgetsDeleteAllLine": {
+    "description": "Under the Delete them too choice.",
+    "placeholders": {"rows": {"type": "int"}}
+  },
+  "budgetsDeleteTransfers": "{count, plural, =1{1 transfer} other{{count} transfers}} with another budget stay there, on that budget's side.",
+  "@budgetsDeleteTransfers": {
+    "description": "Under the Delete them too choice, when money moved between this budget and another.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "budgetsDeleteUndo": "Undo puts it all back.",
+  "@budgetsDeleteUndo": {
+    "description": "Last line of the Delete budget window."
+  },
+  "budgetsDeleteButton": "Delete {name}",
+  "@budgetsDeleteButton": {
+    "description": "The Delete budget window's button that deletes it.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "budgetsDeleted": "{name} deleted",
+  "@budgetsDeleted": {
+    "description": "Toast and undo label after a budget is deleted.",
+    "placeholders": {"name": {"type": "String"}}
+  },
   "budgetsCancel": "Cancel",
   "@budgetsCancel": {
     "description": "Closes the New budget window without making one (#675)."

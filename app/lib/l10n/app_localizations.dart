@@ -12164,6 +12164,90 @@ abstract class Words {
   /// **'Add'**
   String get budgetsAdd;
 
+  /// On a budget's row in Settings' Budgets card (not the first budget's): opens the Delete budget window (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete…'**
+  String get budgetsDelete;
+
+  /// Title of the Delete budget window.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String budgetsDeleteTitle(String name);
+
+  /// In the Delete budget window: the budget's open accounts by name, and what they hold together (each currency apart, e.g. '₮500,000').
+  ///
+  /// In en, this message translates to:
+  /// **'Its accounts: {names}, holding {held}.'**
+  String budgetsDeleteAccounts(String names, String held);
+
+  /// In the Delete budget window, when the budget has no accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'It has no accounts.'**
+  String get budgetsDeleteNoAccounts;
+
+  /// In the Delete budget window: how many categories the budget has and how many rows are in its accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{categories, plural, =0{No categories} =1{1 category} other{{categories} categories}}, and {rows, plural, =0{no rows} =1{1 row} other{{rows} rows}} in its accounts.'**
+  String budgetsDeleteCounts(int categories, int rows);
+
+  /// First choice in the Delete budget window, the default: the budget goes, its accounts, categories and rows join the first budget ({first}, e.g. Household).
+  ///
+  /// In en, this message translates to:
+  /// **'Move its accounts and categories into {first}'**
+  String budgetsDeleteMove(String first);
+
+  /// Under the Move choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Every row stays, and {first}\'s Budget page counts them from then on.'**
+  String budgetsDeleteMoveLine(String first);
+
+  /// Under the Move choice, when categories of the same name are in both budgets.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} already has {names}: it will have two of each, which you can merge.'**
+  String budgetsDeleteTwins(String first, String names);
+
+  /// Second choice in the Delete budget window: the budget's accounts, categories and rows are deleted with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete them too'**
+  String get budgetsDeleteAll;
+
+  /// Under the Delete them too choice.
+  ///
+  /// In en, this message translates to:
+  /// **'{rows, plural, =0{Its accounts and categories are deleted. No rows are only theirs.} =1{Its accounts and categories are deleted, with the 1 row that is only theirs, reconciled or not.} other{Its accounts and categories are deleted, with the {rows} rows that are only theirs, reconciled ones too.}}'**
+  String budgetsDeleteAllLine(int rows);
+
+  /// Under the Delete them too choice, when money moved between this budget and another.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transfer} other{{count} transfers}} with another budget stay there, on that budget\'s side.'**
+  String budgetsDeleteTransfers(int count);
+
+  /// Last line of the Delete budget window.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo puts it all back.'**
+  String get budgetsDeleteUndo;
+
+  /// The Delete budget window's button that deletes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}'**
+  String budgetsDeleteButton(String name);
+
+  /// Toast and undo label after a budget is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} deleted'**
+  String budgetsDeleted(String name);
+
   /// Closes the New budget window without making one (#675).
   ///
   /// In en, this message translates to:

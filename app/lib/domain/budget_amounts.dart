@@ -25,13 +25,15 @@ typedef BudgetBegan = ({
 /// the difference spread over its periods ([Budget.spread]), so an
 /// emptying category isn't handed the lot in its first period.
 List<({DateTime date, int amount})> budgetRows(
-  LedgerData data,
+  LedgerData whole,
   Budget budget,
   AccountInfo c,
   BudgetSpan period,
   int amount, {
   required DateTime today,
 }) {
+  // The open budget's own pay and split (#675), not the first's.
+  final data = whole.budgetView();
   final plan = data.plans[c.id];
   final own = plan?.kind == PlanKind.each
       ? data.payScheduleById(plan!.payScheduleId)
@@ -78,13 +80,14 @@ List<({DateTime date, int amount})> budgetRows(
 /// review: a retyped month wiped what was set per paycheck). A bill or
 /// goal fills its paychecks in order, each what it asks.
 List<({DateTime date, int amount})> byPaychecks(
-  LedgerData data,
+  LedgerData whole,
   AccountInfo c,
   BudgetSpan period,
   PaySchedule split,
   int amount, {
   required DateTime today,
 }) {
+  final data = whole.budgetView();
   final start = dateOnly(period.start), end = dateOnly(period.end);
   final kept = <DateTime, int>{};
   for (final b in data.budgetAmounts) {
@@ -200,7 +203,7 @@ List<BudgetBegan> beganBy(
 /// What moving [amount] from [from] to [to] (a null side is Not assigned)
 /// writes in [period]: each side's rows, by category id (#99, #528).
 Map<int, List<({DateTime date, int amount})>> moveRows(
-  LedgerData data,
+  LedgerData whole,
   Budget b,
   BudgetSpan period, {
   required AccountInfo? from,
@@ -208,6 +211,7 @@ Map<int, List<({DateTime date, int amount})>> moveRows(
   required int amount,
   required DateTime today,
 }) {
+  final data = whole.budgetView();
   final start = period.start, end = period.end;
   int assigned(AccountInfo c) => b.lines[c.id]?.assigned ?? 0;
   // A category whose own period isn't the page's (a pay seen by month)

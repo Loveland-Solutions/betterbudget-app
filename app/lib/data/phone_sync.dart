@@ -1733,6 +1733,8 @@ class PhoneSync implements PhoneLedgerSource {
         return _notTheBill(db, row, now);
       case PhoneAssign(:final category, :final amount):
         final data = await db.loadLedger();
+        // The budget open on this phone (#675).
+        data.viewing = (id: data.openHere);
         final c = data.accounts[category];
         if (c == null) throw NotFoundException(DbProblem.notCategory);
         final today = dateOnly(now);
@@ -1774,6 +1776,8 @@ class PhoneSync implements PhoneLedgerSource {
         );
       case PhoneMove(:final from, :final to, :final amount):
         final data = await db.loadLedger();
+        // The budget open on this phone (#675).
+        data.viewing = (id: data.openHere);
         final f = from == null ? null : data.accounts[from];
         final c = to == null ? null : data.accounts[to];
         if (amount <= 0 ||

@@ -676,6 +676,18 @@ class DeletedCategory {
 }
 
 /// What [AppDatabase.deleteAccount] deleted, so undo can put it back.
+/// What [AppDatabase.deleteBudget] did: what moved into the first budget,
+/// the accounts and categories deleted, its own settings, and whether this
+/// computer had it open.
+typedef DeletedBudget = ({
+  int id,
+  List<int> moved,
+  List<DeletedAccount> accounts,
+  List<DeletedCategory> categories,
+  Map<String, String?> prefs,
+  bool wasOpen,
+});
+
 class DeletedAccount {
   const DeletedAccount(this.accountId, this.transactionIds);
   final int accountId;
@@ -4195,6 +4207,88 @@ class AppDatabase extends _$AppDatabase {
     await (delete(budgets)..where((b) => b.id.equals(id))).go();
   });
 
+  /// Deletes budget [id] (#675, piece 6). With [keep], its accounts and
+  /// categories, and so every row, move into the first budget. Without,
+  /// its accounts go as Delete on an account takes them (every row only
+  /// theirs, a transfer with another budget keeping that side), and its
+  /// categories go too; one that still has rows from another budget's
+  /// account moves into the first budget instead, so no row is left with
+  /// nothing. Its own settings go, and this computer opens the first
+  /// budget if it had it open. Soft, like every delete: [restoreBudget]
+  /// puts it all back.
+  Future<DeletedBudget> deleteBudget(int id, {required bool keep}) =>
+      transaction(() async {
+        final own = await (select(
+          accounts,
+        )..where((a) => a.budgetId.equals(id) & a.deletedAt.isNull())).get();
+        final moved = <int>[];
+        final gone = <DeletedAccount>[];
+        final goneCategories = <DeletedCategory>[];
+        if (keep) {
+          moved.addAll(own.map((a) => a.id));
+        } else {
+          for (final a in own) {
+            if (_reconcilable.contains(a.type)) {
+              gone.add(await deleteAccount(a.id));
+            }
+          }
+          for (final a in own) {
+            if (a.type != AccountType.expense) continue;
+            if (await categoryEntryCount(a.id) == 0) {
+              goneCategories.add(await deleteCategory(a.id));
+            } else {
+              moved.add(a.id);
+            }
+          }
+        }
+        await (update(accounts)..where((a) => a.id.isIn(moved))).write(
+          const AccountsCompanion(budgetId: Value(null)),
+        );
+        final prefix = 'budgets.$id.';
+        final prefs = {
+          for (final p in await (select(
+            preferences,
+          )..where((p) => p.key.like('$prefix%'))).get())
+            p.key: p.value,
+        };
+        for (final key in prefs.keys) {
+          await setPreference(key, null);
+        }
+        final open = await preference(SyncKeys.openBudget);
+        if (open == '$id') await setPreference(SyncKeys.openBudget, null);
+        await (update(budgets)..where((b) => b.id.equals(id))).write(
+          BudgetsCompanion(deletedAt: Value(_now)),
+        );
+        return (
+          id: id,
+          moved: moved,
+          accounts: gone,
+          categories: goneCategories,
+          prefs: prefs,
+          wasOpen: open == '$id',
+        );
+      });
+
+  /// Puts back what [deleteBudget] took, newest first.
+  Future<void> restoreBudget(DeletedBudget d) => transaction(() async {
+    await (update(budgets)..where((b) => b.id.equals(d.id))).write(
+      const BudgetsCompanion(deletedAt: Value(null)),
+    );
+    for (final e in d.prefs.entries) {
+      await setPreference(e.key, e.value);
+    }
+    await (update(accounts)..where((a) => a.id.isIn(d.moved))).write(
+      AccountsCompanion(budgetId: Value(d.id)),
+    );
+    for (final c in d.categories.reversed) {
+      await undeleteCategory(c);
+    }
+    for (final a in d.accounts.reversed) {
+      await undeleteAccount(a);
+    }
+    if (d.wasOpen) await setPreference(SyncKeys.openBudget, '${d.id}');
+  });
+
   /// Names budget [id] (null: the first, whose name is a setting, as it has
   /// no row). A null [name] takes the first budget back to no name of its
   /// own, for undo.
@@ -5395,11 +5489,16 @@ class AppDatabase extends _$AppDatabase {
               (keepCategories
                   ? (a.type.equalsValue(AccountType.expense) &
                             a.archivedAt.isNull() &
-                            a.deletedAt.isNull())
+                            a.deletedAt.isNull() &
+                            // The first budget's: the others go (#675).
+                            a.budgetId.isNull())
                         .not()
                   : const Constant(true)),
         ))
         .go();
+    // A new ledger has one budget, open here.
+    await delete(budgets).go();
+    await setPreference(SyncKeys.openBudget, null);
     await incomeCategory();
     await setPreference(startedKey, dateKey(dateOnly(today)));
     // Starting clean was the choice: a backup isn't offered at the next
@@ -8741,10 +8840,12 @@ class AppDatabase extends _$AppDatabase {
             date: start.date,
             balance: start.amount,
           );
-    final here = (await (select(
+    final importing = await (select(
       accounts,
-    )..where((a) => a.id.equals(accountId))).getSingle()).currency;
-    // The categories a row on this account can go to: open, and in its
+    )..where((a) => a.id.equals(accountId))).getSingle();
+    final here = importing.currency;
+    // The categories a row on this account can go to: open, in its budget
+    // (Income is every budget's, #675), and in its
     // currency (Income and Not categorized take any).
     final categories = {
       for (final a
@@ -8759,8 +8860,8 @@ class AppDatabase extends _$AppDatabase {
               ))
               .get())
         if (a.type == AccountType.income ||
-            uncategorizedNames.contains(a.name) ||
-            a.currency == here)
+            (a.budgetId == importing.budgetId &&
+                (uncategorizedNames.contains(a.name) || a.currency == here)))
           a.id,
     };
     // The accounts a payee can say its rows are money moved to (#117):

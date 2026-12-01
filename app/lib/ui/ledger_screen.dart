@@ -5538,6 +5538,34 @@ class _LedgerScreenState extends State<LedgerScreen>
     );
   }
 
+  /// Delete… on a budget (#675, piece 6): its window says what it holds and
+  /// asks whether its accounts and categories move into the first budget
+  /// or go too; then it goes, with Undo.
+  Future<void> _deleteBudget(BudgetInfo b) async {
+    final data = _data;
+    if (data == null || b.isFirst) return;
+    final keep = await showDialog<bool>(
+      context: context,
+      builder: (_) => _DeleteBudgetWindow(data: data, budget: b),
+    );
+    if (keep == null || !mounted) return;
+    final t = context.t;
+    final name = budgetNameOf(t, b);
+    late DeletedBudget done;
+    try {
+      done = await db.deleteBudget(b.id!, keep: keep);
+    } catch (e) {
+      if (mounted) _showFailure(t.ledgerCouldntSave, error: e);
+      return;
+    }
+    if (!mounted) return;
+    _did(
+      t.budgetsDeleted(name),
+      undo: () => db.restoreBudget(done),
+      redo: () async => done = await db.deleteBudget(b.id!, keep: keep),
+    );
+  }
+
   /// Names [b] [name], with undo.
   Future<void> _renameBudget(BudgetInfo b, String name) async {
     final t = context.t;
@@ -7764,7 +7792,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                 onStep: (step) async {
                                   try {
                                     await db.setPreference(
-                                      SetupKeys.step,
+                                      _own(SetupKeys.step),
                                       step,
                                     );
                                   } catch (e) {
@@ -7790,7 +7818,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                 onEmergency: (v) async {
                                   try {
                                     await db.setPreference(
-                                      SetupKeys.emergency,
+                                      _own(SetupKeys.emergency),
                                       v?.toString(),
                                     );
                                   } catch (e) {
@@ -7901,6 +7929,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                     onOpen: _showBudget,
                                     onRename: _renameBudget,
                                     onNew: _newBudget,
+                                    onDelete: _deleteBudget,
                                   ),
                                   register: _RegisterSettings(
                                     showSource:
