@@ -326,4 +326,57 @@ void main() {
     expect((await stored(tester, db)).prefs[BudgetListKeys.firstName], isNull);
     await tidy(tester, db);
   });
+
+  testWidgets("money moved from the business's account into the household's "
+      'is spent in the business under the category picked on its row, with '
+      "undo, and is Income on the household's row", (tester) async {
+    final db = await pumpLedger(tester);
+    late int business, work, pay;
+    await tester.runAsync(() async {
+      final data = await db.loadLedger();
+      final home = data.openAccounts.firstWhere(
+        (a) => a.name == 'TDB Checking',
+      );
+      business = await db.createBudget('Business');
+      work = await db.createAccount(
+        name: 'Business bank',
+        type: AccountType.asset,
+        budget: business,
+      );
+      pay = await db.createCategory("Owner's pay", budget: business);
+      await db.postTransaction(
+        date: DateTime(2026, 9, 15),
+        lines: [
+          (accountId: work, amount: -20000000, cleared: Cleared.uncleared),
+          (accountId: home.id, amount: 20000000, cleared: Cleared.uncleared),
+        ],
+      );
+    });
+    await settle(tester);
+    // The household's side: Income.
+    await tester.tap(find.text('TDB Checking').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Income'), findsWidgets);
+
+    await pick(tester, 'budget-pick-$business');
+    await tester.tap(find.text('Business bank').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Not categorized').first);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text("Owner's pay").last);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    final txn = (await stored(
+      tester,
+      db,
+    )).txns.singleWhere((t) => t.entries.any((e) => e.accountId == work));
+    expect((await stored(tester, db)).prefs[spentAsKey(txn.id)], '$pay');
+    expect(find.text("Owner's pay"), findsWidgets);
+
+    await undo(tester);
+    expect((await stored(tester, db)).prefs[spentAsKey(txn.id)], isNull);
+    await tidy(tester, db);
+  });
 }

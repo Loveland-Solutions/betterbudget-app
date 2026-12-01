@@ -1573,6 +1573,8 @@
   "rowsPaidOnAskFrom": "{date} өдөр төлсөн үү? {payee}, {amount}, {account} данснаас",
   "rowsPaidYes": "Тийм",
   "rowsPaidNo": "Үгүй",
+  "rowsBetweenBudgetsIncome": "Орлого",
+  "rowsBetweenBudgetsNotCategorized": "Ангилаагүй",
   "rowsNotThisBill": "Энэ төлбөр биш",
   "rowsNoBillThisTime": "Энэ удаа төлбөр ирээгүй",
   "billAskTitle": "{name}: энэ төлбөрийг төлсөн үү?",

@@ -125,7 +125,7 @@ void main() {
 
   // ---------- piece 3: each budget's own Budget page ----------
 
-  group("each budget's own sum (piece 3)", () {
+  group("each budget's own sum (pieces 3 and 4)", () {
     final today = DateTime(2026, 11, 16);
     final start = DateTime(2026, 11), end = DateTime(2026, 11, 30);
     late int business, home, work, groceries, fuel, income;
@@ -183,27 +183,114 @@ void main() {
       expect(b.notAssigned, 800000000 - 150000000);
     });
 
-    test('money moved from one budget to the other is gone from the one '
-        'and has come into the other as no income of either, until piece 4 '
-        'says how paying yourself counts', () async {
-      final before = (await november(null)).notAssigned;
-      await db.postTransaction(
-        date: DateTime(2026, 11, 10),
-        lines: [
-          (accountId: work, amount: -20000000, cleared: Cleared.uncleared),
-          (accountId: home, amount: 20000000, cleared: Cleared.uncleared),
-        ],
-      );
+    // Paying yourself (piece 4, owner's pick): money moved from one
+    // budget's account into another's is spent in the one it leaves, under
+    // a category picked for it, and Income in the one it goes into.
+    Future<int> pay(int from, int to, int amount) => db.postTransaction(
+      date: DateTime(2026, 11, 10),
+      lines: [
+        (accountId: from, amount: -amount, cleared: Cleared.uncleared),
+        (accountId: to, amount: amount, cleared: Cleared.uncleared),
+      ],
+    );
+
+    test('money moved from one budget to the other is Income in the one '
+        'it goes into and spent, in no category yet, in the one it '
+        'leaves', () async {
+      final h0 = await november(null), b0 = await november(business);
+      await pay(work, home, 20000000);
+      final h = await november(null), b = await november(business);
+      expect(h.pools.first.income, h0.pools.first.income + 20000000);
+      expect(h.notAssigned, h0.notAssigned + 20000000);
+      expect(b.pools.first.income, b0.pools.first.income);
+      expect(b.pools.first.loose, b0.pools.first.loose + 20000000);
+      expect(b.notAssigned, b0.notAssigned - 20000000);
+      // Each budget's accounts hold what they hold, as before.
       final data = await db.loadLedger();
-      final view = data.viewOfBudget(null);
-      final row = view.txns.singleWhere(
+      expect(
+        data.viewOfBudget(null).balanceOf(home),
+        300000000 - 40000000 + 20000000,
+      );
+      expect(
+        data.viewOfBudget(business).balanceOf(work),
+        800000000 - 60000000 - 20000000,
+      );
+      // The row itself is the plain transfer it was.
+      final row = data.txns.singleWhere(
         (t) => t.entries.any((e) => e.amount == 20000000),
       );
-      // Only its own side.
-      expect(row.entries.map((e) => e.accountId), [home]);
-      expect(view.balanceOf(home), 300000000 - 40000000 + 20000000);
-      expect(view.accounts[work], isNull);
-      expect((await november(null)).notAssigned, before);
+      expect(
+        row.entries.map((e) => e.accountId),
+        unorderedEquals([work, home]),
+      );
+    });
+
+    test('the category picked for it is where it is spent', () async {
+      final b0 = await november(business);
+      final id = await pay(work, home, 20000000);
+      await db.setPreference(spentAsKey(id), '$fuel');
+      final b = await november(business);
+      expect(b.lines[fuel]!.spent, 60000000 + 20000000);
+      expect(b.pools.first.loose, b0.pools.first.loose);
+      // Spent out of what Fuel was given, so nothing more is short.
+      expect(b.notAssigned, b0.notAssigned);
+      // The household's isn't touched by the business's category.
+      expect((await november(null)).lines.keys, isNot(contains(fuel)));
+    });
+
+    test('a category of the other budget, or in another currency, is not '
+        'one it can be spent under', () async {
+      final id = await pay(work, home, 20000000);
+      final usd = await db.createCategory(
+        'Imports',
+        budget: business,
+        currency: Currency.usd,
+      );
+      for (final wrong in [groceries, usd]) {
+        await db.setPreference(spentAsKey(id), '$wrong');
+        final data = await db.loadLedger();
+        expect(data.spentAsOf(data.txns.firstWhere((t) => t.id == id)), isNull);
+      }
+    });
+
+    test('the other way, the household pays into the business: spent in the '
+        'household, Income in the business', () async {
+      final h0 = await november(null), b0 = await november(business);
+      final id = await pay(home, work, 5000000);
+      await db.setPreference(spentAsKey(id), '$groceries');
+      final h = await november(null), b = await november(business);
+      expect(h.lines[groceries]!.spent, 40000000 + 5000000);
+      expect(h.pools.first.income, h0.pools.first.income);
+      expect(b.pools.first.income, b0.pools.first.income + 5000000);
+    });
+
+    test("each side's row says it: the side it leaves picks a category, "
+        'the side it comes into is Income; a transfer inside one budget '
+        'is neither', () async {
+      final id = await pay(work, home, 20000000);
+      final save = await db.createAccount(
+        name: 'Household savings',
+        type: AccountType.asset,
+      );
+      await pay(home, save, 1000000);
+      await db.setPreference(spentAsKey(id), '$fuel');
+      final data = await db.loadLedger();
+      final out = data
+          .registerFor(work)
+          .posted
+          .singleWhere((r) => r.txnId == id);
+      final into = data
+          .registerFor(home)
+          .posted
+          .singleWhere((r) => r.txnId == id);
+      expect(out.betweenBudgets, isTrue);
+      expect(out.spentAs, fuel);
+      expect(out.categoryLabel, 'Fuel');
+      expect(into.betweenBudgets, isTrue);
+      expect(into.spentAs, isNull);
+      final inside = data.registerFor(save).posted.single;
+      expect(inside.kind, RowKind.transfer);
+      expect(inside.betweenBudgets, isFalse);
     });
 
     test("each budget's own day it began, Had before the budget, and "
