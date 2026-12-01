@@ -169,10 +169,19 @@ void main() {
   String openName(WidgetTester tester) =>
       tester.widget<Text>(find.byKey(const ValueKey('budget-open-name'))).data!;
 
-  testWidgets('with one budget the sidebar has no switcher, and Settings '
-      'lists it as Household, open', (tester) async {
+  testWidgets('with one budget the sidebar has the switcher too, New '
+      'budget… in it, and Settings lists it as Household, open', (
+    tester,
+  ) async {
     final db = await pumpLedger(tester);
-    expect(find.byKey(const ValueKey('budget-switcher')), findsNothing);
+    // Owner, 2026-12-01: New budget… was looked for here.
+    expect(find.byKey(const ValueKey('budget-switcher')), findsOneWidget);
+    expect(openName(tester), 'Household');
+    await tester.tap(find.byKey(const ValueKey('budget-switcher')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('budget-new')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
     await openSettings(tester);
     final card = find.byKey(const ValueKey('settings-budgets'));
     expect(card, findsOneWidget);
@@ -213,7 +222,7 @@ void main() {
     data = await stored(tester, db);
     expect(data.budgets, hasLength(1));
     expect(data.prefs[SyncKeys.openBudget], isNull);
-    expect(find.byKey(const ValueKey('budget-switcher')), findsNothing);
+    expect(openName(tester), 'Household');
     await toLedger(tester);
     expect(find.text('TDB Checking'), findsWidgets);
     await tidy(tester, db);
@@ -246,7 +255,9 @@ void main() {
       'finishing it opens its own Budget page, with no Savings; the '
       "household's Budget is as it was", (tester) async {
     final db = await pumpLedger(tester);
-    await tester.tap(find.text('Budget').first);
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     final today = DateTime(2026, 9, 16);
     Budget september(LedgerData d) => Budget.of(

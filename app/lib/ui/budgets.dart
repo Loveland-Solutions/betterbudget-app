@@ -5,9 +5,9 @@ part of 'ledger_screen.dart';
 // and the New budget window.
 
 /// The open budget, at the top of the sidebar, a click away from the others
-/// and from New budget…. Shown only while the ledger has more than one
-/// budget: with one there's nothing to switch to, and New budget… is in
-/// Settings.
+/// and from New budget…. Shown with one budget too (owner, 2026-12-01: New
+/// budget… was looked for here, not in Settings), outside a new ledger's
+/// setup.
 class _BudgetSwitcher extends StatelessWidget {
   const _BudgetSwitcher({
     required this.budgets,

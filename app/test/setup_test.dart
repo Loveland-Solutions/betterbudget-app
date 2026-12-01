@@ -362,7 +362,7 @@ void main() {
     expect((await ledger(tester, db)).prefs[SetupKeys.done], '1');
     await open(tester, db);
     expect(find.text('Your accounts'), findsNothing);
-    expect(find.text('Budget'), findsOneWidget);
+    expect(find.byKey(const ValueKey('section-budget')), findsOneWidget);
     await tidy(tester, db);
   });
 
@@ -763,7 +763,7 @@ void main() {
     });
     await open(tester, db);
     expect(find.text('Your accounts'), findsNothing);
-    expect(find.text('Budget'), findsOneWidget);
+    expect(find.byKey(const ValueKey('section-budget')), findsOneWidget);
     final data = await ledger(tester, db);
     expect(inSetup(data), isFalse);
     expect(data.prefs[SetupKeys.date], isNull);
@@ -797,7 +797,7 @@ void main() {
     await settle(tester);
     data = await ledger(tester, db);
     expect(data.balanceOf(id), 50000000);
-    expect(find.text('Budget'), findsOneWidget);
+    expect(find.byKey(const ValueKey('section-budget')), findsOneWidget);
     await tidy(tester, db);
   });
 
@@ -1182,7 +1182,9 @@ void main() {
       );
     });
     await open(tester, db);
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await settle(tester);
     expect(find.byKey(const ValueKey('walk-band')), findsNothing);
     await tidy(tester, db);

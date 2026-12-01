@@ -246,7 +246,7 @@ void main() {
         // Budget, both tabs, pay's Edit, a new category and a category's
         // Edit.
         page = 'Budget';
-        await tap(find.text(t.ledgerSectionBudget));
+        await tap(find.byKey(const ValueKey('section-budget')));
         await tap(find.byKey(const ValueKey('budget-tab-income')));
         page = 'Pay';
         await tap(_keyed('edit-pay-'));

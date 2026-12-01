@@ -222,9 +222,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('reconcile')));
       await tester.pumpAndSettle();
       // In the smallest window the sidebar's sections are a scroll away.
-      await reveal(tester, find.text('Budget'));
+      await reveal(tester, find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Savings'));
       await tester.pumpAndSettle();
@@ -470,7 +472,9 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
 
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     // The step they're on, by its name and marks, under the sum.
     final band = find.byKey(const ValueKey('step-band'));
@@ -590,7 +594,9 @@ void main() {
     );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     var data = (await tester.runAsync(db.loadLedger))!;
     final groceries = data.categories.firstWhere((c) => c.name == 'Groceries');
@@ -975,7 +981,9 @@ void main() {
     expect(find.byKey(const ValueKey('month-wrong')), findsNothing);
 
     // What's typed is still there after another page.
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Savings'));
     await tester.pumpAndSettle();
@@ -1230,7 +1238,9 @@ void main() {
     // On Budget it sits apart, under Saved, and can't be deleted.
     final data = (await tester.runAsync(db.loadLedger))!;
     final net = data.accounts.values.where(isSafetyNet).single;
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     final heading = find.byKey(const ValueKey('budget-saved'));
     final row = find.byKey(ValueKey('category-${net.id}'));
@@ -1342,7 +1352,9 @@ void main() {
     final db = await pumpLedger(tester);
     expect(find.text('Cash wallet'), findsOneWidget);
 
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     expect(find.text('Spending'), findsOneWidget); // the categories
     expect(find.text('Cash wallet'), findsNothing); // Ledger collapsed
@@ -1365,7 +1377,9 @@ void main() {
     double savingsTop() => tester.getTopLeft(find.text('Savings')).dy;
     final open = savingsTop();
 
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(savingsTop(), inExclusiveRange(0, open)); // still closing
@@ -1419,7 +1433,9 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final db = await pumpLedger(tester);
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pump();
     expect(find.text('Cash wallet'), findsNothing);
     await tester.tap(find.text('Ledger'));
@@ -6826,7 +6842,9 @@ void main() {
     }
 
     await settle(tester);
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await settle(tester);
     // One line: no sentence under the name, no Skip link on it.
     expect(find.text('Skip this bill'), findsNothing);
@@ -6914,7 +6932,9 @@ void main() {
     );
     final id = plan.category;
     await settle(tester);
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await settle(tester);
     final amount = find.byKey(ValueKey('plan-note-$id'));
     await tester.scrollUntilVisible(
@@ -6964,7 +6984,9 @@ void main() {
       await db.setPreference('${BudgetKeys.loanPrefix}$card', '$id');
     });
     await settle(tester);
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await settle(tester);
     await flipBill(tester, id);
     expect(
@@ -7073,7 +7095,9 @@ void main() {
     expect(find.text('Airtime bill paid. Next due 10.20.'), findsOneWidget);
     // On the Budget page it sits under Bills with no ring, and its line
     // says the day it was paid (#274, #241).
-    await tester.tap(find.text('Budget'));
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('budget-section-bill')), findsOneWidget);
     expect(find.byKey(ValueKey('used-${plan.category}')), findsNothing);
@@ -8041,7 +8065,9 @@ void main() {
 
   group('categories', () {
     Future<void> openBudget(WidgetTester tester) async {
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
     }
 
@@ -8181,7 +8207,9 @@ void main() {
       await tapAndWait(tester, choice);
       await settle(tester);
       // The sidebar's Budget: Settings has a Budget card of its own.
-      await tester.tap(find.text('Budget').first);
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       await settle(tester);
     }
@@ -11477,7 +11505,9 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('add-category')));
       await tester.pumpAndSettle();
@@ -11754,7 +11784,9 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       String paidFrom() => tester
           .widget<Text>(
@@ -11858,7 +11890,9 @@ void main() {
       tester,
     ) async {
       final db = await pumpLedger(tester);
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       final ledger = await tester.runAsync(db.loadLedger);
       final groceries = ledger!.categories.firstWhere(
@@ -11883,7 +11917,9 @@ void main() {
 
       // The usage, at the bottom of Edit (here from ⋯), opens every row,
       // all time.
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       await reveal(
         tester,
@@ -11902,7 +11938,9 @@ void main() {
 
       // The totals row's Spent opens the period's rows, every category's
       // (#273).
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       await reveal(tester, find.byKey(const ValueKey('total-spent-MNT')));
       await tester.pumpAndSettle();
@@ -11917,7 +11955,9 @@ void main() {
       // sentence, and opens the same rows.
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       final line = find.byKey(const ValueKey('sum-spent'));
       expect(line, findsOneWidget);
@@ -12145,7 +12185,9 @@ void main() {
 
       // The pay is listed on the Budget page's Income tab, with its next
       // payday; Settings keeps only Budget by.
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('budget-tab-income')));
       await tester.pumpAndSettle();
@@ -12305,7 +12347,9 @@ void main() {
     testWidgets('twice a month: an advance, then the rest', (tester) async {
       final db = await pumpLedger(tester);
       // Pay is set up from the Budget page's Income tab.
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('add-category')), findsOneWidget);
       // Add category is on the tabs' row, at its right end, as wide as its
@@ -12422,7 +12466,11 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey('add-pay')), findsNothing);
-        await tester.tap(find.text('Budget'));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('section-budget')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('section-budget')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('budget-tab-income')));
         await tester.pumpAndSettle();
@@ -12466,7 +12514,9 @@ void main() {
       tester,
     ) async {
       final db = await pumpLedger(tester);
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
       await tester.pumpAndSettle();
       // The Income tab carries a blue dot while pay isn't set up; on it,
       // the demo's salary this month, and that pay isn't set up.
@@ -14993,6 +15043,8 @@ void main() {
       );
       await tapAndWait(tester, find.byKey(const ValueKey('toast-more')));
       await closePopup(tester);
+      await tester.ensureVisible(find.text('Payees'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Payees'));
       await tester.pumpAndSettle();
       return db;
@@ -15023,6 +15075,8 @@ void main() {
         tester.getTopLeft(find.text('Payees')).dy,
         greaterThan(tester.getTopLeft(find.text('Savings')).dy),
       );
+      await tester.ensureVisible(find.text('Payees'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Payees'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('payees-empty')), findsOneWidget);
@@ -15042,7 +15096,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Another page and back: still open, as typed.
-      await tester.tap(find.text('Budget'));
+      await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Payees'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Payees'));
       await tester.pumpAndSettle();

@@ -8532,6 +8532,7 @@ class _Sidebar extends StatelessWidget {
 
     Widget header(AppSection sec, IconData icon, String label) =>
         _SectionHeader(
+          key: ValueKey('section-${sec.name}'),
           icon: icon,
           label: label,
           expanded: section == sec,
@@ -8578,9 +8579,11 @@ class _Sidebar extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // In a new budget's setup too (#675): it's
-                            // the way back to the others.
-                            if (data.budgets.length > 1) ...[
+                            // Always, with New budget… in it (owner,
+                            // 2026-12-01: they looked for it here); in a
+                            // new budget's setup too, as the way back to
+                            // the others, but not in a new ledger's.
+                            if (data.budgets.length > 1 || !setup) ...[
                               _BudgetSwitcher(
                                 budgets: data.budgets,
                                 open: openBudget,
@@ -10058,6 +10061,7 @@ class _NewLedgerDialogState extends State<_NewLedgerDialog> {
 
 class _SectionHeader extends StatefulWidget {
   const _SectionHeader({
+    super.key,
     required this.icon,
     required this.label,
     required this.expanded,

@@ -8632,9 +8632,13 @@ owner picked **one ledger**.
   Rejected: Income in Household only, and counting it in neither.
 - **The ledger already there becomes the first budget, Household**, every row kept; the
   upgrade has its test, and the file is copied beside itself first, as every upgrade is.
-- **The switcher shows only from two budgets on** (0.161.0): with one there's nothing to
-  switch to (a thing is offered only while there's something for it), so the sidebar is
-  as it was, and **New budget…** is on Settings' **Budgets** card, above the Budget card
+- **The switcher shows with one budget too** (owner, 2026-12-01, 0.165.1: "I can't
+  find where to make a new budget"; picked over leaving it in Settings): the top of the
+  sidebar always says **Budget: Household ▾**, and its menu has **New budget…**; only a
+  new ledger's own setup leaves it out. The phone's still shows from two budgets on,
+  since a phone doesn't make budgets. It first showed only from two budgets on
+  (0.161.0): with one there's nothing to switch to, and **New budget…** is also on
+  Settings' **Budgets** card, above the Budget card
   ("Budgets" right under "Budget" read as a slip). There each budget's name is typed in
   place, as a computer's is, and Open opens another. A budget made opens at once, with no
   toast, as a new account's doesn't; ⌘Z takes it back out.
