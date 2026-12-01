@@ -4,7 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
-import '../domain/budget.dart' show BillFit, BillPayment;
+import '../domain/budget.dart' show BillFit, BillPayment, isUncategorized;
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import '../domain/sync.dart' show MadeHow;
@@ -158,7 +158,12 @@ class RegisterActions {
     this.onPoint,
     this.onShowRow,
     this.onEditWith,
+    this.onSpentAs,
   });
+
+  /// The category a transfer into another budget's account is spent under
+  /// in the budget it leaves (#675, piece 4), picked on its chip.
+  final void Function(RegisterRow row, AccountInfo category)? onSpentAs;
 
   /// Split, or an account ("→ Savings"), picked in a row's quick Category
   /// list (#654): the row opens in its editor with it chosen there, since
@@ -334,6 +339,7 @@ class RegisterPanel extends StatelessWidget {
     required this.transferTargets,
     this.currency = Currency.mnt,
     this.allAccounts,
+    this.ledgerAccounts = const {},
     required this.unclearedCheck,
     this.pointed,
     this.pointedKey,
@@ -456,6 +462,31 @@ class RegisterPanel extends StatelessWidget {
   /// place of a running balance that would mix accounts, and the entry row
   /// asks which account a new row goes in.
   final Map<int, AccountInfo>? allAccounts;
+
+  /// Every account and category in the ledger, every budget's, by id: the
+  /// categories a transfer into another budget can be spent under.
+  final Map<int, AccountInfo> ledgerAccounts;
+
+  /// Money moved into another budget's account, on the side it leaves:
+  /// its chip picks what it's spent under in this budget (#675, piece 4).
+  bool spends(RegisterRow r) =>
+      r.betweenBudgets && r.amount < 0 && actions.onSpentAs != null;
+
+  /// The spending categories of the budget [r]'s money leaves, in its
+  /// currency.
+  List<AccountInfo> _spentAsChoices(RegisterRow r) {
+    final from = ledgerAccounts[r.accountId];
+    return [
+      for (final a in ledgerAccounts.values)
+        if (a.type == AccountType.expense &&
+            !a.deleted &&
+            !a.archived &&
+            !isUncategorized(a) &&
+            a.budgetId == from?.budgetId &&
+            a.currency == r.currency)
+          a,
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
 
   /// What an account's uncleared rows are held against, for the note an
   /// old one gets (`LedgerData.unclearedCheck`).
@@ -680,7 +711,8 @@ class RegisterPanel extends StatelessWidget {
     Widget postedRow(int i, RegisterRow r, {bool? isPointed}) => _PostedRow(
       row: r,
       notCategorized:
-          uncategorizedId != null && r.categoryId == uncategorizedId,
+          (uncategorizedId != null && r.categoryId == uncategorizedId) ||
+          (spends(r) && r.spentAs == null),
       today: today,
       check: unclearedCheck(r.accountId),
       owed: owed,
@@ -692,14 +724,23 @@ class RegisterPanel extends StatelessWidget {
       bar: bar(r),
       onTap: (field) => tap(r.txnId, field),
       onToggleCleared: () => actions.onToggleCleared(r),
-      categoryMenu: (builder) => rowCategoryMenu(
-        r: r,
-        categories: categories,
-        transfers: transferTargets,
-        actions: actions,
-        builder: builder,
-      ),
-      categoryShown: categoryShown(r, actions),
+      categoryMenu: (builder) => spends(r)
+          ? CategoryMenu(
+              categories: _spentAsChoices(r),
+              current: r.spentAs == null ? null : r.categoryLabel,
+              onPicked: (c) => actions.onSpentAs!(r, c),
+              typeToFind: true,
+              builder: builder,
+            )
+          : rowCategoryMenu(
+              r: r,
+              categories: categories,
+              transfers: transferTargets,
+              actions: actions,
+              builder: builder,
+            ),
+      categoryShown: spends(r) ? rowCategory(t, r) : categoryShown(r, actions),
+      spends: spends(r),
       hoveredStatus: hoveredStatus,
     );
 
@@ -1402,8 +1443,13 @@ class _PostedRow extends StatelessWidget {
     required this.onToggleCleared,
     required this.categoryMenu,
     this.categoryShown,
+    this.spends = false,
     required this.hoveredStatus,
   });
+
+  /// Money moved into another budget's account, seen from the side it
+  /// leaves: its chip picks what it is spent under here (#675, piece 4).
+  final bool spends;
 
   /// The row's quick Category list ([rowCategoryMenu]) around its chip.
   final Widget Function(Widget Function(bool open, VoidCallback toggle))
@@ -1701,7 +1747,7 @@ class _PostedRow extends StatelessWidget {
                         width: Cols.category,
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: r.kind == RowKind.simple
+                          child: r.kind == RowKind.simple || spends
                               ? categoryMenu(
                                   (open, toggle) => CategoryChip(
                                     label: categoryShown ?? r.categoryLabel,

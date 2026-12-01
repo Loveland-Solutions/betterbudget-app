@@ -91,11 +91,7 @@ class _BudgetSwitcher extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              Icons.expand_more_rounded,
-              size: 20,
-              color: Mid.sideInk2,
-            ),
+            Icon(Icons.expand_more_rounded, size: 20, color: Mid.sideInk2),
           ],
         ),
       ),

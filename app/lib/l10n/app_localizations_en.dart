@@ -6884,6 +6884,12 @@ class WordsEn extends Words {
   String get rowsPaidNo => 'No';
 
   @override
+  String get rowsBetweenBudgetsIncome => 'Income';
+
+  @override
+  String get rowsBetweenBudgetsNotCategorized => 'Not categorized';
+
+  @override
   String get rowsNotThisBill => 'Not this bill';
 
   @override

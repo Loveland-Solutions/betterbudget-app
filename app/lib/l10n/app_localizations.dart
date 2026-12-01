@@ -9619,6 +9619,18 @@ abstract class Words {
   /// **'No'**
   String get rowsPaidNo;
 
+  /// Category column of a transfer that came in from another budget's account (the business pays the household, say): in this budget it counts as Income.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get rowsBetweenBudgetsIncome;
+
+  /// Category chip of a transfer into another budget's account, seen from the account it left, before a category is picked: it is spent in this budget with no category yet. A click picks one.
+  ///
+  /// In en, this message translates to:
+  /// **'Not categorized'**
+  String get rowsBetweenBudgetsNotCategorized;
+
   /// On a row that was taken as a bill paid: it wasn't; the bill comes back as still to pay.
   ///
   /// In en, this message translates to:

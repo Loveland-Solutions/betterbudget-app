@@ -67,6 +67,13 @@ String rowPayee(Words t, RegisterRow r) {
 /// The category a row shows: "Transfer", "3 categories", the app's own
 /// "Opening balances" or "Balance adjustments", or the name.
 String rowCategory(Words t, RegisterRow r) => switch (r.kind) {
+  // Into another budget's account: spent here, or Income here (#675).
+  RowKind.transfer when r.betweenBudgets =>
+    r.amount > 0
+        ? t.rowsBetweenBudgetsIncome
+        : r.spentAs == null
+        ? t.rowsBetweenBudgetsNotCategorized
+        : r.categoryLabel,
   RowKind.transfer => t.startTransfer,
   RowKind.split => t.startSplitCategories(r.splitLines.length),
   _ => switch (r.equity) {

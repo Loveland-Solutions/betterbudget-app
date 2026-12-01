@@ -4639,6 +4639,7 @@ class _LedgerScreenState extends State<LedgerScreen>
               // Every budget's, as an account's register offers (#675).
               transferTargets: data.openAccountsInEveryBudget,
               allAccounts: data.accounts,
+              ledgerAccounts: data.accounts,
               unclearedCheck: data.unclearedCheck,
               pointed: _pointed,
               pointedKey: _pointedKey,
@@ -4679,6 +4680,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                 onClearSelection: _clearSelection,
                 onEdit: (r) => _startEdit(r.txnId, EditField.payee),
                 onEditWith: _editWith,
+                onSpentAs: _spentAs,
                 onCancelEdit: _cancelEdit,
                 onUnreconcile: (r) => _unreconcile(accountOf(r)),
                 onMove: (r, to) => _move(r, accountOf(r), to),
@@ -4750,6 +4752,15 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// A paycheck stops being one; a payday still scheduled stays its pay's.
   /// With [remember], the box at the foot of the list was ticked: the
   /// payee is remembered for [c] as well, in the same undo.
+  /// What a transfer into another budget's account is spent under in the
+  /// budget it leaves (#675, piece 4): a setting on the row, with Undo.
+  Future<void> _spentAs(RegisterRow r, AccountInfo c) => _setPref(
+    spentAsKey(r.txnId),
+    '${c.id}',
+    context.t.ledgerFiledUnder(c.name),
+    toast: true,
+  );
+
   Future<void> _setCategory(
     RegisterRow r,
     AccountInfo c, {
@@ -8297,6 +8308,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                 // Archived too, so an old row keeps its category when
                 // edited; menus and lists leave them out.
                 categories: data.knownCategories,
+                ledgerAccounts: data.accounts,
                 // Every budget's: paying yourself moves money from one
                 // budget's account into another's (#675).
                 transferTargets: data.openAccountsInEveryBudget
@@ -8358,6 +8370,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                   onClearSelection: _clearSelection,
                   onEdit: (r) => _startEdit(r.txnId, EditField.payee),
                   onEditWith: _editWith,
+                  onSpentAs: _spentAs,
                   onCancelEdit: _cancelEdit,
                   onUnreconcile: (_) => _unreconcile(account),
                   onMove: (r, to) => _move(r, account, to),

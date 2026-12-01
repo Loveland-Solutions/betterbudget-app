@@ -6670,6 +6670,12 @@ class WordsMn extends Words {
   String get rowsPaidNo => 'Үгүй';
 
   @override
+  String get rowsBetweenBudgetsIncome => 'Орлого';
+
+  @override
+  String get rowsBetweenBudgetsNotCategorized => 'Ангилаагүй';
+
+  @override
   String get rowsNotThisBill => 'Энэ төлбөр биш';
 
   @override

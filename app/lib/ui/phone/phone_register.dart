@@ -160,7 +160,6 @@ class _RegisterState extends State<_RegisterScreen>
     }
   }
 
-
   /// Opens the pad; once it closes, lights what this phone added there.
   Future<void> _add() async {
     final before = {for (final r in _everyRow) r.txnId};
