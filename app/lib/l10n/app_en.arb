@@ -12859,5 +12859,58 @@
         "type": "String"
       }
     }
+  },
+  "budgetsFirstName": "Household",
+  "@budgetsFirstName": {
+    "description": "The ledger's first budget, until the person names it (#675)."
+  },
+  "budgetsSwitcherLabel": "Budget",
+  "@budgetsSwitcherLabel": {
+    "description": "Small label over the open budget's name at the top of the sidebar (#675)."
+  },
+  "settingsBudgetsTitle": "Budgets",
+  "@settingsBudgetsTitle": {
+    "description": "Settings card listing the ledger's budgets (#675)."
+  },
+  "settingsBudgetsHint": "Each account and category belongs to one budget. A new one goes into the budget that's open.",
+  "@settingsBudgetsHint": {
+    "description": "Under the Budgets card's title (#675)."
+  },
+  "budgetsNew": "New budget…",
+  "@budgetsNew": {
+    "description": "Button that opens the New budget window (#675)."
+  },
+  "budgetsNewTitle": "New budget",
+  "@budgetsNewTitle": {
+    "description": "Title of the window that makes a budget (#675)."
+  },
+  "budgetsName": "Name",
+  "@budgetsName": {
+    "description": "Label of a budget's name field (#675)."
+  },
+  "budgetsAdd": "Add",
+  "@budgetsAdd": {
+    "description": "Makes the budget typed in the New budget window (#675)."
+  },
+  "budgetsCancel": "Cancel",
+  "@budgetsCancel": {
+    "description": "Closes the New budget window without making one (#675)."
+  },
+  "budgetsOpen": "Open",
+  "@budgetsOpen": {
+    "description": "Button beside a budget in Settings that opens it (#675)."
+  },
+  "budgetsIsOpen": "Open now",
+  "@budgetsIsOpen": {
+    "description": "Beside the budget that is open, in Settings (#675)."
+  },
+  "budgetsMade": "New budget {name}",
+  "@budgetsMade": {
+    "description": "Undo-menu label after a budget is made (#675).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

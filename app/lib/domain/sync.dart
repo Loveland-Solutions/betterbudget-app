@@ -11,6 +11,11 @@ abstract final class SyncKeys {
   /// Every key here starts with this.
   static const prefix = 'sync.';
 
+  /// The budget this computer has open (#675): a budget's id, absent for
+  /// the first. Each computer's own, as every key here is: one person can
+  /// have Business open while another has Household.
+  static const openBudget = '${prefix}openBudget';
+
   /// For each computer that has written this ledger to a folder: how many
   /// times, and what it calls itself. JSON, `{"<id>": {"n": 3, "name": "…"}}`.
   static const computers = '${prefix}computers';

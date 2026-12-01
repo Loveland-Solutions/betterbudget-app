@@ -12103,6 +12103,78 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{when} · saved before Start over'**
   String phoneCopyBeforeStartOver(String when);
+
+  /// The ledger's first budget, until the person names it (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Household'**
+  String get budgetsFirstName;
+
+  /// Small label over the open budget's name at the top of the sidebar (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Budget'**
+  String get budgetsSwitcherLabel;
+
+  /// Settings card listing the ledger's budgets (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Budgets'**
+  String get settingsBudgetsTitle;
+
+  /// Under the Budgets card's title (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Each account and category belongs to one budget. A new one goes into the budget that\'s open.'**
+  String get settingsBudgetsHint;
+
+  /// Button that opens the New budget window (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'New budget…'**
+  String get budgetsNew;
+
+  /// Title of the window that makes a budget (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'New budget'**
+  String get budgetsNewTitle;
+
+  /// Label of a budget's name field (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get budgetsName;
+
+  /// Makes the budget typed in the New budget window (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get budgetsAdd;
+
+  /// Closes the New budget window without making one (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get budgetsCancel;
+
+  /// Button beside a budget in Settings that opens it (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get budgetsOpen;
+
+  /// Beside the budget that is open, in Settings (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'Open now'**
+  String get budgetsIsOpen;
+
+  /// Undo-menu label after a budget is made (#675).
+  ///
+  /// In en, this message translates to:
+  /// **'New budget {name}'**
+  String budgetsMade(String name);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

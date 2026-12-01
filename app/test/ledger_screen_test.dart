@@ -7971,6 +7971,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('settings')));
       await tester.pumpAndSettle();
       expect(find.text('Archived accounts'), findsOneWidget);
+      // Below the fold since Settings has its Budgets card (#675).
+      await tester.ensureVisible(find.textContaining('Show in sidebar'));
+      await tester.pumpAndSettle();
       await tapAndWait(tester, find.textContaining('Show in sidebar'));
       expect(find.text('₮4,182,450.00'), findsOneWidget);
       expect(find.text('TDB Checking'), findsNWidgets(2)); // title, sidebar

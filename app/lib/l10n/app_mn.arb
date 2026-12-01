@@ -1983,5 +1983,17 @@
   "phoneBackInAccounts": "{name} Данс руу буцаж орлоо",
   "settingsHadBeforeSetLeft": "Төсөв эхлэхэд байсан мөнгө: {amount} · Хуваарилаагүй мөнгө одоо {left}",
   "settingsHadBeforeIn": "Төсөв эхлэхэд байсан мөнгө, {currency}-р",
-  "phoneCopyBeforeStartOver": "{when} · Шинээр эхлэхээс өмнө хадгалсан"
+  "phoneCopyBeforeStartOver": "{when} · Шинээр эхлэхээс өмнө хадгалсан",
+  "budgetsFirstName": "Гэр бүл",
+  "budgetsSwitcherLabel": "Төсөв",
+  "settingsBudgetsTitle": "Төсвүүд",
+  "settingsBudgetsHint": "Данс, ангилал бүр нэг төсөвт хамаарна. Шинээр нэмсэн нь нээлттэй байгаа төсөвт орно.",
+  "budgetsNew": "Шинэ төсөв…",
+  "budgetsNewTitle": "Шинэ төсөв",
+  "budgetsName": "Нэр",
+  "budgetsAdd": "Нэмэх",
+  "budgetsCancel": "Болих",
+  "budgetsOpen": "Нээх",
+  "budgetsIsOpen": "Нээлттэй",
+  "budgetsMade": "Шинэ төсөв: {name}"
 }
