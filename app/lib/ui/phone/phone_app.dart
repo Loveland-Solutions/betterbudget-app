@@ -1658,8 +1658,15 @@ class _BudgetScreenState extends State<_BudgetScreen> {
             snapshot,
             today,
             onIncome: () => _openIncome(context, store: store, today: today),
+            // By paycheck the line says the pay period's, so Reports
+            // opens on its days (#704 reviews).
             onSpent: () => unawaited(
-              _openSpending(context, store: store, now: () => today),
+              _openSpending(
+                context,
+                store: store,
+                now: () => today,
+                days: _payDaysOf(snapshot, today),
+              ),
             ),
           ),
         ?band,
@@ -1826,6 +1833,18 @@ class _BudgetScreenState extends State<_BudgetScreen> {
 /// but for Income and the result.
 /// A sum line that opens something when it has [onTap]: a row at least 44
 /// tall, spoken as [label]; a plain line when it has none.
+/// The pay period today is in, when the budget is by paycheck: what the
+/// line under the sum says was spent.
+({DateTime start, DateTime end})? _payDaysOf(
+  PhoneSnapshot snapshot,
+  DateTime today,
+) {
+  final data = snapshot.data;
+  if (data == null || snapshot.periodEnd == null) return null;
+  final p = budgetPeriod(today, data.budgetView().periodSchedule);
+  return (start: p.start, end: p.end);
+}
+
 class _SumLineTap extends StatelessWidget {
   const _SumLineTap({
     required this.onTap,

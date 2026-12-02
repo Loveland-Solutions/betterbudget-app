@@ -12480,6 +12480,18 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'No payee'**
   String get spendingNoPayee;
+
+  /// Reports page (#704): under the span when it reaches back before the budget's first day; the figures start that day. {date} is like 2026.11.01.
+  ///
+  /// In en, this message translates to:
+  /// **'The budget began on {date}. Spending before then isn\'t counted here.'**
+  String spendingBeganNote(String date);
+
+  /// Reports page (#704), one category's Where it went: payments on more than one credit card or loan counted in this category, together.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments on cards and loans'**
+  String get spendingCardPayments;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

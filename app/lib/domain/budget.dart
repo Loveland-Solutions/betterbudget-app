@@ -629,9 +629,11 @@ class BudgetSum {
       if (x.currency == c) ahead += aheadBy[x.id] ?? 0;
     }
     if (ahead > pool.overspent) ahead = pool.overspent;
+    // Every category's, archived ones too: an archived category's money
+    // went out all the same, and the Reports page counts it (#704 review).
     var spent = pool.loose;
-    for (final x in spending) {
-      if (x.currency == c) spent += budget.lines[x.id]?.spent ?? 0;
+    for (final line in budget.lines.values) {
+      if (line.currency == c) spent += line.spent;
     }
     return BudgetSum(
       pool: pool,

@@ -7,13 +7,16 @@ part of 'phone_app.dart';
 // to. Opened from Accounts and from the line under Budget's sum. The
 // figures are the computer's (`spendingOf` in `domain/spending.dart`).
 
+/// [days]: open on these days, as Custom… (a pay period, from the line
+/// under Budget's sum when the budget is by paycheck); null: this month.
 Future<void> _openSpending(
   BuildContext context, {
   required PhoneStore store,
   required DateTime Function() now,
+  ({DateTime start, DateTime end})? days,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => _SpendingPage(store: store, now: now),
+    builder: (_) => _SpendingPage(store: store, now: now, days: days),
   ),
 );
 
@@ -50,13 +53,9 @@ class _SpanBar extends StatelessWidget {
   void _move(int by) {
     final s = span.span;
     if (span.kind == SpendingSpanKind.custom) {
-      final days = s.end.difference(s.start).inDays + 1;
-      span.from = DateTime(
-        s.start.year,
-        s.start.month,
-        s.start.day + by * days,
-      );
-      span.to = DateTime(s.end.year, s.end.month, s.end.day + by * days);
+      final moved = spendingShift(s.start, s.end, by);
+      span.from = moved.start;
+      span.to = moved.end;
     } else {
       final months = switch (span.kind) {
         SpendingSpanKind.quarter => 3,
@@ -160,6 +159,21 @@ class _SpanBar extends StatelessWidget {
   }
 }
 
+/// Under the span when it reaches back before the budget's first day,
+/// where the figures start (#704 reviews).
+Widget? _beganNote(BuildContext context, LedgerData? data, DateTime start) {
+  final began = data == null ? null : spendingFrom(data);
+  if (began == null || !start.isBefore(began)) return null;
+  return Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Text(
+      context.t.spendingBeganNote(fullDate(began)),
+      key: const ValueKey('spending-began'),
+      style: onest(14, color: Mid.ink2),
+    ),
+  );
+}
+
 Widget _phoneSpent(
   int amount,
   Currency currency, {
@@ -192,16 +206,24 @@ class _SpendingCard extends StatelessWidget {
 }
 
 class _SpendingPage extends StatefulWidget {
-  const _SpendingPage({required this.store, required this.now});
+  const _SpendingPage({required this.store, required this.now, this.days});
   final PhoneStore store;
   final DateTime Function() now;
+  final ({DateTime start, DateTime end})? days;
 
   @override
   State<_SpendingPage> createState() => _SpendingPageState();
 }
 
 class _SpendingPageState extends State<_SpendingPage> {
-  late final _span = _PhoneSpan(widget.now());
+  late final _span = switch (widget.days) {
+    final d? =>
+      _PhoneSpan(d.end)
+        ..kind = SpendingSpanKind.custom
+        ..from = d.start
+        ..to = d.end,
+    null => _PhoneSpan(widget.now()),
+  };
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -232,6 +254,7 @@ class _SpendingPageState extends State<_SpendingPage> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           _SpanBar(span: _span, today: today, onChanged: () => setState(() {})),
+          ?_beganNote(context, data, s.start),
           const SizedBox(height: 14),
           if (pools.isEmpty)
             _SpendingCard(
@@ -442,6 +465,7 @@ class _CategorySpendingPageState extends State<_CategorySpendingPage> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           _SpanBar(span: span, today: today, onChanged: () => setState(() {})),
+          ?_beganNote(context, data, s.start),
           const SizedBox(height: 14),
           if (c != null) ...[
             _SpendingCard(
@@ -550,12 +574,17 @@ class _CategorySpendingPageState extends State<_CategorySpendingPage> {
                         children: [
                           Expanded(
                             child: Text(
-                              p.name ?? t.spendingNoPayee,
+                              p.name ??
+                                  (p.cards
+                                      ? t.spendingCardPayments
+                                      : t.spendingNoPayee),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: onest(
                                 15,
-                                color: p.name == null ? Mid.ink2 : Mid.ink,
+                                color: p.name == null && !p.cards
+                                    ? Mid.ink2
+                                    : Mid.ink,
                               ),
                             ),
                           ),

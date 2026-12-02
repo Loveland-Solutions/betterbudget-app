@@ -9051,4 +9051,12 @@ class WordsEn extends Words {
 
   @override
   String get spendingNoPayee => 'No payee';
+
+  @override
+  String spendingBeganNote(String date) {
+    return 'The budget began on $date. Spending before then isn\'t counted here.';
+  }
+
+  @override
+  String get spendingCardPayments => 'Payments on cards and loans';
 }

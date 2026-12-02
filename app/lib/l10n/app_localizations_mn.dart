@@ -8753,4 +8753,12 @@ class WordsMn extends Words {
 
   @override
   String get spendingNoPayee => 'Харилцагчгүй';
+
+  @override
+  String spendingBeganNote(String date) {
+    return 'Төсөв $date-нд эхэлсэн. Түүнээс өмнөх зарлагыг энд тооцохгүй.';
+  }
+
+  @override
+  String get spendingCardPayments => 'Карт, зээлийн төлбөр';
 }

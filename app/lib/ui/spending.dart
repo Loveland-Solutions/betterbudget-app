@@ -82,37 +82,28 @@ class _SpendingPageState extends State<_SpendingPage> {
     });
   }
 
-  /// Back or forward by the span's own length.
+  /// Back or forward by the span's own length. Custom… has no arrows.
   void _move(int by) {
     setState(() {
-      final s = _span;
-      switch (_k.kind) {
-        case SpendingSpanKind.custom:
-          final days = s.end.difference(s.start).inDays + 1;
-          _k.from = DateTime(
-            s.start.year,
-            s.start.month,
-            s.start.day + by * days,
-          );
-          _k.to = DateTime(s.end.year, s.end.month, s.end.day + by * days);
-          _fromText.text = fullDate(_k.from!);
-          _toText.text = fullDate(_k.to!);
-        case _:
-          final months = switch (_k.kind) {
-            SpendingSpanKind.quarter => 3,
-            SpendingSpanKind.year => 12,
-            _ => 1,
-          };
-          final a = s.end;
-          _k.anchor = DateTime(a.year, a.month + by * months, 1);
-      }
+      final months = switch (_k.kind) {
+        SpendingSpanKind.quarter => 3,
+        SpendingSpanKind.year => 12,
+        _ => 1,
+      };
+      final a = _span.end;
+      _k.anchor = DateTime(a.year, a.month + by * months, 1);
     });
   }
+
+  /// A day that can't be read is marked, and the span stays as it was.
+  bool _fromBad = false, _toBad = false;
 
   void _typed() {
     final from = parseRowDate(_fromText.text, widget.today);
     final to = parseRowDate(_toText.text, widget.today);
     setState(() {
+      _fromBad = from == null;
+      _toBad = to == null;
       if (from != null) _k.from = from;
       if (to != null) _k.to = to;
     });
@@ -240,6 +231,7 @@ class _SpendingPageState extends State<_SpendingPage> {
                     today: today,
                     allowFuture: false,
                     small: true,
+                    wanted: _fromBad,
                     onSubmitted: () {
                       _typed();
                       _toFocus.requestFocus();
@@ -263,6 +255,7 @@ class _SpendingPageState extends State<_SpendingPage> {
                     today: today,
                     allowFuture: false,
                     small: true,
+                    wanted: _toBad,
                     onSubmitted: _typed,
                     onPicked: _typed,
                   ),
@@ -350,11 +343,26 @@ class _SpendingPageState extends State<_SpendingPage> {
             ];
     }
 
+    // Before the budget's first day Budget counts money out unevenly, so
+    // the figures start that day, and the page says so (#704 reviews).
+    final began = spendingFrom(data);
+    final note = began != null && span.start.isBefore(began)
+        ? Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              t.spendingBeganNote(fullDate(began)),
+              key: const ValueKey('spending-began'),
+              style: onest(13, color: Mid.ink2),
+            ),
+          )
+        : null;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 28),
       children: [
         SizedBox(height: 36, child: head),
         ?custom,
+        ?note,
         const SizedBox(height: 16),
         ...body,
       ],
@@ -493,7 +501,10 @@ class _SpendingBarsPanel extends StatelessWidget {
               share: share(pool.loose),
               percent: percent(pool.loose),
               quiet: true,
-              onTap: onLoose,
+              // Only while its figure is exactly the Not categorized tab's
+              // money out: rows in a deleted category, or in a category's
+              // other currency, aren't there to show.
+              onTap: pool.looseIsUncategorized ? onLoose : null,
             ),
           ],
         ],
@@ -518,7 +529,7 @@ class _SpendingBarRow extends StatelessWidget {
   final Currency currency;
   final double share;
   final String percent;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// The money with no category: its name in the quieter ink.
   final bool quiet;
@@ -529,7 +540,7 @@ class _SpendingBarRow extends StatelessWidget {
     builder: (hover) => Container(
       height: 36,
       decoration: BoxDecoration(
-        color: hover ? Mid.hover : null,
+        color: hover && onTap != null ? Mid.hover : null,
         borderRadius: BorderRadius.circular(6),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -543,7 +554,9 @@ class _SpendingBarRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: onest(
                 14,
-                color: hover ? Mid.blue : (quiet ? Mid.ink2 : Mid.ink),
+                color: hover && onTap != null
+                    ? Mid.blue
+                    : (quiet ? Mid.ink2 : Mid.ink),
               ),
             ),
           ),
@@ -726,12 +739,17 @@ class _CategorySpendingPanel extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                p.name ?? t.spendingNoPayee,
+                                p.name ??
+                                    (p.cards
+                                        ? t.spendingCardPayments
+                                        : t.spendingNoPayee),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: onest(
                                   13.5,
-                                  color: p.name == null ? Mid.ink2 : Mid.ink,
+                                  color: p.name == null && !p.cards
+                                      ? Mid.ink2
+                                      : Mid.ink,
                                 ),
                               ),
                             ),

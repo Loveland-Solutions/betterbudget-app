@@ -3,10 +3,15 @@ import 'ledger.dart';
 import 'money.dart';
 
 /// What went out over any span of days, by category (#704; ADR 0004 "The
-/// Spending page"). The figures are the Budget page's own: each category's
-/// Spent and the money out with no category yet ([BudgetPool.loose]), from
-/// [Budget.of] over the span, so a month here is the "Spent in November"
-/// line under Budget's sum, to the tugrik.
+/// Reports page: what was spent"). The figures are the Budget page's own:
+/// each category's Spent and the money out with no category yet
+/// ([BudgetPool.loose]), from [Budget.of] over the span, so a month here is
+/// the "Spent in November" line under Budget's sum, to the tugrik.
+///
+/// Before the budget began, Budget counts money out unevenly (money with no
+/// category isn't counted, a card's payment is counted whole beside what
+/// was bought on the card), so a span starts no earlier than the budget's
+/// first day ([spendingFrom]) and the page says so (#704 reviews).
 
 /// One category's spending over the span.
 class SpendingLine {
@@ -29,6 +34,7 @@ class SpendingPool {
     required this.currency,
     required this.lines,
     required this.loose,
+    this.looseIsUncategorized = false,
   });
   final Currency currency;
 
@@ -36,8 +42,13 @@ class SpendingPool {
   final List<SpendingLine> lines;
 
   /// Money out with no category yet: still in Not categorized, in a
-  /// category since deleted, or a loan paid by a plain transfer.
+  /// category since deleted, in a category's other currency, or a loan
+  /// paid by a plain transfer.
   final int loose;
+
+  /// All of [loose] is money out still in Not categorized, so that tab's
+  /// rows in the span are what makes it up, and a click can show them.
+  final bool looseIsUncategorized;
 
   /// What went out: [lines] and [loose] together, as Budget's line says.
   int get total => lines.fold(loose, (s, l) => s + l.amount);
@@ -52,9 +63,36 @@ class SpendingPool {
   }
 }
 
+/// The first day the open budget's spending is counted from: the day it
+/// began. Null before it began, when Budget counts category spending on
+/// any day and nothing else, which is all a span then shows.
+DateTime? spendingFrom(LedgerData data) => Budget.beganOf(data.budgetView());
+
+/// [start] moved up to the budget's first day; null when the whole span is
+/// before it.
+DateTime? _clipped(LedgerData view, DateTime start, DateTime end) {
+  final began = Budget.beganOf(view);
+  final s = dateOnly(start);
+  if (began == null || !s.isBefore(began)) return s;
+  return began.isAfter(dateOnly(end)) ? null : began;
+}
+
+/// Worked out once per ledger read: the page asks again on every redraw.
+final _cache = Expando<Map<String, Object?>>('spending');
+
+T _remembered<T>(LedgerData view, String key, T Function() make) {
+  final m = _cache[view] ??= {};
+  if (m.containsKey(key)) return m[key] as T;
+  final v = make();
+  m[key] = v;
+  return v;
+}
+
+String _day(DateTime d) => '${d.year}-${d.month}-${d.day}';
+
 /// The span [start]–[end] (both whole days) of the budget open on the
-/// screen: one pool per currency that spent anything, the budget's own
-/// first.
+/// screen, from the budget's first day at the earliest: one pool per
+/// currency that spent anything, the budget's own first.
 List<SpendingPool> spendingOf(
   LedgerData data, {
   required DateTime start,
@@ -62,7 +100,39 @@ List<SpendingPool> spendingOf(
   required DateTime today,
 }) {
   final view = data.budgetView();
-  final budget = Budget.of(view, start: start, end: end, today: today);
+  return _remembered(
+    view,
+    'all ${_day(start)} ${_day(end)} ${_day(today)}',
+    () => _spendingOf(view, start, end, today),
+  );
+}
+
+List<SpendingPool> _spendingOf(
+  LedgerData view,
+  DateTime start,
+  DateTime end,
+  DateTime today,
+) {
+  final from = _clipped(view, start, end);
+  if (from == null) return const [];
+  final e = dateOnly(end);
+  final budget = Budget.of(view, start: from, end: e, today: today);
+  // Money out into Not categorized in the span, by currency, as Budget
+  // counts it into [BudgetPool.loose].
+  final waiting = <Currency, int>{};
+  final began = Budget.beganOf(view);
+  for (final t in view.txns) {
+    if (t.scheduled) continue;
+    final d = dateOnly(t.date);
+    if (d.isBefore(from) || d.isAfter(e)) continue;
+    for (final x in t.entries) {
+      final a = view.accounts[x.accountId];
+      if (a == null || a.deleted || !isUncategorized(a) || x.amount <= 0) {
+        continue;
+      }
+      waiting[x.currency] = (waiting[x.currency] ?? 0) + x.amount;
+    }
+  }
   final pools = <SpendingPool>[];
   for (final pool in budget.pools) {
     final lines = <SpendingLine>[];
@@ -78,7 +148,15 @@ List<SpendingPool> spendingOf(
     });
     if (lines.isEmpty && pool.loose == 0) continue;
     pools.add(
-      SpendingPool(currency: pool.currency, lines: lines, loose: pool.loose),
+      SpendingPool(
+        currency: pool.currency,
+        lines: lines,
+        loose: pool.loose,
+        looseIsUncategorized:
+            began != null &&
+            pool.loose > 0 &&
+            pool.loose == (waiting[pool.currency] ?? 0),
+      ),
     );
   }
   return pools;
@@ -102,15 +180,20 @@ class SpendingPart {
 
 /// Who a category's money went to over the span.
 class SpendingPayee {
-  const SpendingPayee({required this.name, required this.amount, this.loan});
+  const SpendingPayee({
+    required this.name,
+    required this.amount,
+    this.cards = false,
+  });
 
-  /// The payee as the row names it; null for rows with none.
+  /// The payee as the row names it, or the card or loan whose payments are
+  /// counted in the category; null for rows with no payee, or [cards].
   final String? name;
   final int amount;
 
-  /// The card or loan this is the category's payments on (a credit card's
-  /// bill), when it isn't a payee: [name] is then its name.
-  final int? loan;
+  /// The payments on more than one card or loan counted in this category,
+  /// together: no one name fits them.
+  final bool cards;
 }
 
 /// One category's spending over the span: its total, what was assigned to
@@ -133,13 +216,21 @@ class CategorySpending {
   final int amount;
   final int assigned;
 
-  /// How many rows were filed under it in the span.
+  /// How many rows were filed under it in the span, in its own currency.
   final int rows;
   final List<SpendingPart> parts;
 
   /// Most first; together they make [amount].
   final List<SpendingPayee> payees;
 }
+
+/// Whole days from [a] to [b], counted on the calendar: a day a clock
+/// moves for summer time is still one day.
+int _daysBetween(DateTime a, DateTime b) => DateTime.utc(
+  b.year,
+  b.month,
+  b.day,
+).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
 /// The span cut for a category's picture: up to 31 days in weeks from its
 /// first day (1–7, 8–14, …, the last one short), longer by calendar month.
@@ -149,7 +240,7 @@ List<({DateTime start, DateTime end, bool byMonth})> spendingCuts(
 ) {
   final s = dateOnly(start), e = dateOnly(end);
   final cuts = <({DateTime start, DateTime end, bool byMonth})>[];
-  final days = e.difference(s).inDays + 1;
+  final days = _daysBetween(s, e) + 1;
   if (days <= 31) {
     var from = s;
     while (!from.isAfter(e)) {
@@ -170,8 +261,23 @@ List<({DateTime start, DateTime end, bool byMonth})> spendingCuts(
   return cuts;
 }
 
-/// Category [id] over [start]–[end]; null when it isn't one of the open
-/// budget's spending categories.
+/// [start]–[end] moved by its own length, [by] times (−1 is the span just
+/// before it), counted in calendar days.
+({DateTime start, DateTime end}) spendingShift(
+  DateTime start,
+  DateTime end,
+  int by,
+) {
+  final days = _daysBetween(start, end) + 1;
+  return (
+    start: DateTime(start.year, start.month, start.day + by * days),
+    end: DateTime(end.year, end.month, end.day + by * days),
+  );
+}
+
+/// Category [id] over [start]–[end], from the budget's first day at the
+/// earliest; null when it isn't one of the open budget's spending
+/// categories, or the whole span is before the budget began.
 CategorySpending? categorySpendingOf(
   LedgerData data,
   int id, {
@@ -180,11 +286,27 @@ CategorySpending? categorySpendingOf(
   required DateTime today,
 }) {
   final view = data.budgetView();
-  final whole = Budget.of(view, start: start, end: end, today: today);
+  return _remembered(
+    view,
+    'one $id ${_day(start)} ${_day(end)} ${_day(today)}',
+    () => _categorySpendingOf(view, id, start, end, today),
+  );
+}
+
+CategorySpending? _categorySpendingOf(
+  LedgerData view,
+  int id,
+  DateTime start,
+  DateTime end,
+  DateTime today,
+) {
+  final s = _clipped(view, start, end);
+  if (s == null) return null;
+  final e = dateOnly(end);
+  final whole = Budget.of(view, start: s, end: e, today: today);
   final line = whole.lines[id];
   final a = view.accounts[id];
   if (line == null || a == null) return null;
-  final s = dateOnly(start), e = dateOnly(end);
 
   final parts = [
     for (final c in spendingCuts(s, e))
@@ -215,9 +337,8 @@ CategorySpending? categorySpendingOf(
     if (d.isBefore(s) || d.isAfter(e)) continue;
     var here = false;
     for (final x in t.entries) {
-      if (x.accountId != id) continue;
+      if (x.accountId != id || x.currency != a.currency) continue;
       here = true;
-      if (x.currency != a.currency) continue;
       final name = t.payee?.trim();
       final key = name == null || name.isEmpty ? '' : nameKey(name);
       byPayee[key] = (byPayee[key] ?? 0) + x.amount;
@@ -231,15 +352,22 @@ CategorySpending? categorySpendingOf(
       if (v != 0) SpendingPayee(name: shown[k], amount: v),
   ];
   // A card's or loan's payments counted in it are Spent too, though no row
-  // is filed under it: they are the card's.
+  // is filed under it: named by the card, or together when it pays more
+  // than one.
   final rest = line.spent - payeesSum;
   if (rest != 0) {
-    final loan = Budget.loanOfCategory(view, id);
+    final loans = [
+      for (final e in view.prefs.entries)
+        if (e.key.startsWith(BudgetKeys.loanPrefix) && e.value == '$id')
+          ?view.accounts[int.tryParse(
+            e.key.substring(BudgetKeys.loanPrefix.length),
+          )],
+    ].where((l) => !l.deleted).toList();
     payees.add(
       SpendingPayee(
-        name: loan == null ? null : view.accounts[loan]?.name,
+        name: loans.length == 1 ? loans.single.name : null,
         amount: rest,
-        loan: loan,
+        cards: loans.length > 1,
       ),
     );
   }

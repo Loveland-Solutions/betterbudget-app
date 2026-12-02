@@ -13228,5 +13228,18 @@
   "spendingNoPayee": "No payee",
   "@spendingNoPayee": {
     "description": "Spending page (#704), one category: the line for its rows with no payee."
+  },
+  "spendingBeganNote": "The budget began on {date}. Spending before then isn't counted here.",
+  "@spendingBeganNote": {
+    "description": "Reports page (#704): under the span when it reaches back before the budget's first day; the figures start that day. {date} is like 2026.11.01.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingCardPayments": "Payments on cards and loans",
+  "@spendingCardPayments": {
+    "description": "Reports page (#704), one category's Where it went: payments on more than one credit card or loan counted in this category, together."
   }
 }

@@ -2044,5 +2044,7 @@
   "spendingAssigned": "{span}: {amount} хуваарилсан.",
   "spendingShowRows": "{count, plural, =1{Мөрийг харах} other{{count} мөрийг харах}}",
   "spendingWhere": "Хаашаа зарцуулсан",
-  "spendingNoPayee": "Харилцагчгүй"
+  "spendingNoPayee": "Харилцагчгүй",
+  "spendingBeganNote": "Төсөв {date}-нд эхэлсэн. Түүнээс өмнөх зарлагыг энд тооцохгүй.",
+  "spendingCardPayments": "Карт, зээлийн төлбөр"
 }

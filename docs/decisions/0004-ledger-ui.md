@@ -8850,3 +8850,21 @@ and phone; the page first opens on Bars.
   offered there yet, as the phone's Ledger has no category filter.
 - The page keeps its span and category while the person looks at the rows and comes
   back.
+- **What the reviews changed** (both passes, 2026-12-02):
+  - **A span starts no earlier than the budget's first day.** Before it, Budget counts
+    money out unevenly (money with no category isn't counted; a card's payment is
+    counted whole beside what was bought on the card), so Year or a long Custom… would
+    be too low in one place and too high in another. The page says so under the span:
+    "The budget began on 2026.10.05. Spending before then isn't counted here."
+  - **An archived category's spending counts**, on Reports and in Budget's "Spent in
+    November" line alike: it went out all the same. Before, the line left it out.
+  - **Not yet in a category** opens its rows only while its figure is all money out
+    still in Not categorized; rows in a deleted category or in a category's other
+    currency aren't on that tab to show.
+  - A category paid by more than one card or loan names their payments together,
+    **Payments on cards and loans**, not under the first card's name.
+  - On the phone, by paycheck, the line under Budget's sum opens Reports on the pay
+    period's days (as Custom…), the figure it says.
+  - A Custom… day that can't be read is marked and the span stays as it was; days are
+    counted on the calendar, so a clock change for summer time doesn't shift a span.
+  - The figures are worked out once per ledger read, not on every redraw.
