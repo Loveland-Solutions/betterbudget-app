@@ -1531,65 +1531,68 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('Confirm opens the bill to check its amount; early posts today', (
-    tester,
-  ) async {
-    final db = await pumpLedger(tester);
-    await tester.tap(find.text('Confirm'));
-    await tester.pump();
-    await tester.pump();
-    // Dated today (it happened now), the amount selected, ready to change.
-    final focused = tester.widget<EditableText>(
-      find.byWidgetPredicate((w) => w is EditableText && w.focusNode.hasFocus),
-    );
-    expect(focused.controller.text, '1,800,000');
-    expect(focused.controller.selection.extentOffset, 9);
-    expect(find.widgetWithText(TextField, '2026.09.16'), findsOneWidget);
-    expect(find.text('Confirm'), findsOneWidget); // the row's button
-    await tester.pump(
-      const Duration(milliseconds: 200),
-    ); // row finishes growing
-    await expectLater(
-      find.byType(LedgerScreen),
-      matchesGoldenFile('goldens/confirm_open.png'),
-    );
-    tester.testTextInput.enterText('1850000');
-    await tester.pump();
-    await tester.runAsync(() async {
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await settle(tester);
-    expect(
-      find.text(
-        'Zaisan Residence confirmed early · ₮1,850,000, planned ₮1,800,000 · entered today, 09.16',
-      ),
-      findsOneWidget,
-    );
-    final box = tester.widget<Container>(
-      find
-          .ancestor(
-            of: find.textContaining('confirmed early'),
-            matching: find.byType(Container),
-          )
-          .first,
-    );
-    expect((box.decoration as BoxDecoration).color, Mid.toast);
-    await expectLater(
-      find.byType(LedgerScreen),
-      matchesGoldenFile('goldens/confirm_early.png'),
-    );
-    // Confirm can be undone like everything else: back to scheduled, and
-    // back to its planned amount.
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Undo'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await settle(tester);
-    expect(find.text('Undone · Zaisan Residence confirmed'), findsOneWidget);
-    expect(find.textContaining('next of 4 scheduled'), findsOneWidget);
-    await tidy(tester, db);
-  });
+  testWidgets(
+    'Confirm opens the payment to check its amount; early posts today',
+    (tester) async {
+      final db = await pumpLedger(tester);
+      await tester.tap(find.text('Confirm'));
+      await tester.pump();
+      await tester.pump();
+      // Dated today (it happened now), the amount selected, ready to change.
+      final focused = tester.widget<EditableText>(
+        find.byWidgetPredicate(
+          (w) => w is EditableText && w.focusNode.hasFocus,
+        ),
+      );
+      expect(focused.controller.text, '1,800,000');
+      expect(focused.controller.selection.extentOffset, 9);
+      expect(find.widgetWithText(TextField, '2026.09.16'), findsOneWidget);
+      expect(find.text('Confirm'), findsOneWidget); // the row's button
+      await tester.pump(
+        const Duration(milliseconds: 200),
+      ); // row finishes growing
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/confirm_open.png'),
+      );
+      tester.testTextInput.enterText('1850000');
+      await tester.pump();
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(
+        find.text(
+          'Zaisan Residence confirmed early · ₮1,850,000, planned ₮1,800,000 · entered today, 09.16',
+        ),
+        findsOneWidget,
+      );
+      final box = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.textContaining('confirmed early'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect((box.decoration as BoxDecoration).color, Mid.toast);
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/confirm_early.png'),
+      );
+      // Confirm can be undone like everything else: back to scheduled, and
+      // back to its planned amount.
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Undo'));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(find.text('Undone · Zaisan Residence confirmed'), findsOneWidget);
+      expect(find.textContaining('next of 4 scheduled'), findsOneWidget);
+      await tidy(tester, db);
+    },
+  );
 
   testWidgets('a toast can only undo while its action is the newest', (
     tester,
@@ -6406,7 +6409,9 @@ void main() {
     // Asked on the bill's row, without opening it, and under the forecast.
     expect(find.text('Paid on 09.10? Mobicom, −₮41,500.00'), findsOneWidget);
     expect(
-      find.text("A bill may already be paid. It's counted until you say yes."),
+      find.text(
+        "A payment may already be made. It's counted until you say yes.",
+      ),
       findsOneWidget,
     );
     await expectLater(
@@ -6417,7 +6422,7 @@ void main() {
     await tapAndWait(tester, find.text('Confirm'));
     expect(find.byKey(const ValueKey('looks-paid')), findsOneWidget);
     await tapAndWrite(tester, find.byKey(const ValueKey('looks-paid-yes')));
-    expect(find.text('Mobicom bill paid.'), findsOneWidget);
+    expect(find.text('Mobicom paid.'), findsOneWidget);
     // Univision is the next, and the only late one left.
     expect(find.text('due 4 days ago · not in Working yet'), findsOneWidget);
     expect(find.byKey(const ValueKey('overdue-count')), findsNothing);
@@ -6539,7 +6544,7 @@ void main() {
   });
 
   testWidgets('a category’s bill paid by a row in that category: Yes ties '
-      'it and schedules the next; Not this bill brings it back', (
+      'it and schedules the next; Not this payment brings it back', (
     tester,
   ) async {
     final db = await pumpLedger(tester);
@@ -6611,7 +6616,7 @@ void main() {
     );
 
     await tapAndWrite(tester, find.byKey(const ValueKey('looks-paid-yes')));
-    expect(find.text('СӨХ bill paid. Next due 10.12.'), findsOneWidget);
+    expect(find.text('СӨХ paid. Next due 10.12.'), findsOneWidget);
     // The row is the bill paid, and October's is the one waiting.
     await expectState([DateTime(2026, 10, 12)], fee);
 
@@ -6625,7 +6630,7 @@ void main() {
     await tapAndWait(tester, find.text('IB TRANSFER 0412'));
     await tapAndWrite(tester, find.byKey(const ValueKey('not-this-bill')));
     expect(
-      find.text("Not the СӨХ bill. It's still due 09.12."),
+      find.text("Not the СӨХ payment. It's still due 09.12."),
       findsOneWidget,
     );
     await expectState([DateTime(2026, 9, 12), DateTime(2026, 10, 12)], null);
@@ -6675,7 +6680,7 @@ void main() {
       findsOneWidget,
     );
     await tapAndWrite(tester, find.byKey(const ValueKey('looks-paid-yes')));
-    expect(find.text('Mobicom bill paid.'), findsOneWidget);
+    expect(find.text('Mobicom paid.'), findsOneWidget);
     expect(find.byKey(const ValueKey('looks-paid')), findsNothing);
     await tidy(tester, db);
   });
@@ -6711,7 +6716,7 @@ void main() {
     expect(find.byKey(const ValueKey('looks-paid')), findsOneWidget);
     await tapAndWrite(tester, find.byKey(const ValueKey('looks-paid-no')));
     expect(
-      find.text("Not the Mobicom bill. It's still due 09.09."),
+      find.text("Not the Mobicom payment. It's still due 09.09."),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('looks-paid')), findsNothing);
@@ -6760,7 +6765,7 @@ void main() {
     await tapAndWait(tester, find.byKey(const ValueKey('looks-paid-yes')));
     expect(find.text('Is ₮60,000 still to pay?'), findsOneWidget);
     expect(
-      find.text('You paid ₮60,000 of the ₮120,000 Интернэт bill.'),
+      find.text('You paid ₮60,000 of the ₮120,000 Интернэт payment.'),
       findsOneWidget,
     );
     await expectLater(
@@ -6769,7 +6774,7 @@ void main() {
     );
     await tapAndWrite(tester, find.text('Yes, pay the rest by 09.12'));
     expect(
-      find.text('Интернэт bill: ₮60,000 still to pay, due 09.12.'),
+      find.text('Интернэт: ₮60,000 still to pay, due 09.12.'),
       findsOneWidget,
     );
     expect(await coming(), [
@@ -6786,7 +6791,7 @@ void main() {
       (DateTime(2026, 9, 12), -6000000),
       (DateTime(2026, 10, 12), -12000000),
     ]);
-    // Not this bill on the half puts the whole bill back, and undo the rest.
+    // Not this payment on the half puts the whole bill back, and undo the rest.
     await tapAndWait(tester, find.text('All').first);
     await tapAndWait(tester, find.text('Univision').first);
     await reveal(tester, find.byKey(const ValueKey('not-this-bill')));
@@ -6822,7 +6827,7 @@ void main() {
     );
     expect(find.text('Paid on 09.15? Univision, −₮60,000.00'), findsOneWidget);
     await tapAndWrite(tester, find.byKey(const ValueKey('looks-paid-yes')));
-    expect(find.text('Интернэт bill paid. Next due 10.12.'), findsOneWidget);
+    expect(find.text('Интернэт paid. Next due 10.12.'), findsOneWidget);
     expect(await coming(), [(DateTime(2026, 10, 12), -12000000)]);
     await tidy(tester, db);
   });
@@ -6859,14 +6864,14 @@ void main() {
 
     expect(await coming(), [DateTime(2026, 8, 20), DateTime(2026, 9, 20)]);
     await tapAndWait(tester, find.byKey(const ValueKey('looks-paid-yes')));
-    expect(find.text('Did this pay 2 Цахилгаан bills?'), findsOneWidget);
+    expect(find.text('Did this cover 2 Цахилгаан payments?'), findsOneWidget);
     expect(
-      find.text('The bills due 08.20 and 09.20 are ₮87,500 each.'),
+      find.text('The payments due 08.20 and 09.20 are ₮87,500 each.'),
       findsOneWidget,
     );
-    await tapAndWrite(tester, find.text('Yes, both bills'));
+    await tapAndWrite(tester, find.text('Yes, both payments'));
     expect(
-      find.text('2 Цахилгаан bills paid. Next due 10.20.'),
+      find.text('2 Цахилгаан payments made. Next due 10.20.'),
       findsOneWidget,
     );
     expect(await coming(), [DateTime(2026, 10, 20)]);
@@ -6874,7 +6879,7 @@ void main() {
     expect(await coming(), [DateTime(2026, 8, 20), DateTime(2026, 9, 20)]);
     await redo(tester);
     expect(await coming(), [DateTime(2026, 10, 20)]);
-    // Not this bill brings back both months it paid.
+    // Not this payment brings back both months it paid.
     await tapAndWait(tester, find.text('УБЦТС'));
     await tapAndWrite(tester, find.byKey(const ValueKey('not-this-bill')));
     expect(await coming(), [
@@ -6885,7 +6890,9 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('a bill confirmed as usual has no Not this bill', (tester) async {
+  testWidgets('a bill confirmed as usual has no Not this payment', (
+    tester,
+  ) async {
     final db = await pumpLedger(tester);
     final plan = await billPlan(
       tester,
@@ -6918,39 +6925,40 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('No bill this time: the next is scheduled and its money stays', (
-    tester,
-  ) async {
-    final db = await pumpLedger(tester);
-    final plan = await billPlan(
-      tester,
-      db,
-      'Netflix',
-      2000000,
-      DateTime(2026, 9, 20),
-    );
-    Future<List<DateTime>> coming() async {
-      final ledger = (await tester.runAsync(db.loadLedger))!;
-      return [
-        for (final x in ledger.txns)
-          if (x.planCategoryId == plan.category && x.scheduled) x.date,
-      ]..sort();
-    }
+  testWidgets(
+    'No payment this time: the next is scheduled and its money stays',
+    (tester) async {
+      final db = await pumpLedger(tester);
+      final plan = await billPlan(
+        tester,
+        db,
+        'Netflix',
+        2000000,
+        DateTime(2026, 9, 20),
+      );
+      Future<List<DateTime>> coming() async {
+        final ledger = (await tester.runAsync(db.loadLedger))!;
+        return [
+          for (final x in ledger.txns)
+            if (x.planCategoryId == plan.category && x.scheduled) x.date,
+        ]..sort();
+      }
 
-    await tester.pumpAndSettle();
-    await tapAndWait(tester, find.text('Scheduled').first);
-    await tapAndWait(tester, find.text('Netflix').first);
-    expect(find.byKey(const ValueKey('no-bill')), findsOneWidget);
-    await tapAndWrite(tester, find.byKey(const ValueKey('no-bill')));
-    expect(
-      find.text('No Netflix bill on 09.20. The next one is due 10.20.'),
-      findsOneWidget,
-    );
-    expect(await coming(), [DateTime(2026, 10, 20)]);
-    await tapAndWait(tester, find.text('Undo'));
-    expect(await coming(), [DateTime(2026, 9, 20)]);
-    await tidy(tester, db);
-  });
+      await tester.pumpAndSettle();
+      await tapAndWait(tester, find.text('Scheduled').first);
+      await tapAndWait(tester, find.text('Netflix').first);
+      expect(find.byKey(const ValueKey('no-bill')), findsOneWidget);
+      await tapAndWrite(tester, find.byKey(const ValueKey('no-bill')));
+      expect(
+        find.text('No Netflix payment on 09.20. The next one is due 10.20.'),
+        findsOneWidget,
+      );
+      expect(await coming(), [DateTime(2026, 10, 20)]);
+      await tapAndWait(tester, find.text('Undo'));
+      expect(await coming(), [DateTime(2026, 9, 20)]);
+      await tidy(tester, db);
+    },
+  );
 
   // A bill's Edit, opened from its amount: its switch is turned and Save
   // pressed (#365).
@@ -7006,11 +7014,11 @@ void main() {
     expect(find.text('Skip this bill'), findsNothing);
     expect(find.byKey(ValueKey('plan-note-$id')), findsOneWidget);
 
-    // This month's has a row: No bill this time. Nothing was set aside, so
+    // This month's has a row: No payment this time. Nothing was set aside, so
     // the popup doesn't say any stays.
     await flipBill(tester, id);
     expect(
-      find.text('No Netflix bill on 09.20. The next one is due 10.20.'),
+      find.text('No Netflix payment on 09.20. The next one is due 10.20.'),
       findsOneWidget,
     );
     expect(await coming(), [DateTime(2026, 10, 20)]);
@@ -7024,7 +7032,7 @@ void main() {
     }
     await flipBill(tester, id);
     expect(
-      find.text('No Netflix bill on 11.20. The next one is due 12.20.'),
+      find.text('No Netflix payment on 11.20. The next one is due 12.20.'),
       findsOneWidget,
     );
     await settle(tester);
@@ -7064,7 +7072,7 @@ void main() {
     expect(await skipped(), {DateTime(2026, 11, 20)});
 
     await flipBill(tester, id);
-    expect(find.text('The Netflix bill on 11.20 is back.'), findsOneWidget);
+    expect(find.text('The Netflix payment on 11.20 is back.'), findsOneWidget);
     await settle(tester);
     expect(find.text('Skipped'), findsNothing);
     expect(await skipped(), isEmpty);
@@ -7248,7 +7256,7 @@ void main() {
         matching: find.text('Airtime'),
       ),
     );
-    expect(find.text('Airtime bill paid. Next due 10.20.'), findsOneWidget);
+    expect(find.text('Airtime paid. Next due 10.20.'), findsOneWidget);
     // On the Budget page it sits under Bills with no ring, and its line
     // says the day it was paid (#274, #241).
     await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
@@ -7297,7 +7305,7 @@ void main() {
     await tapAndWait(tester, find.byKey(const ValueKey('looks-paid-yes')));
     await tapAndWrite(tester, find.text('Yes, pay the rest by 09.14'));
     expect(
-      find.text('Univision bill: ₮60,000 still to pay, due 09.14.'),
+      find.text('Univision: ₮60,000 still to pay, due 09.14.'),
       findsOneWidget,
     );
     final ledger = (await tester.runAsync(db.loadLedger))!;
@@ -7883,7 +7891,7 @@ void main() {
     expect(find.text('+₮2,500,000'), findsOneWidget);
     expect(find.byKey(const ValueKey('forecast-not-counted')), findsOneWidget);
     expect(
-      find.text('Not counted: it may arrive after the bills go out.'),
+      find.text('Not counted: it may arrive after the payments go out.'),
       findsOneWidget,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -7963,7 +7971,7 @@ void main() {
     expect(
       find.text(
         'The forecast shows your financial short-term future if the budget '
-        'is followed. It puts scheduled bills and income on a timeline.',
+        'is followed. It puts scheduled payments and income on a timeline.',
         findRichText: true,
       ),
       findsOneWidget,
@@ -10356,7 +10364,7 @@ void main() {
       await pick('money-accounts');
       await pick('money-account-$checking');
       expect(
-        find.textContaining('The bill shows in TDB Checking'),
+        find.textContaining('The payment shows in TDB Checking'),
         findsOneWidget,
       );
       // Every six months, typed under "Every…" (a gap the presets don't

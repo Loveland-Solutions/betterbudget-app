@@ -47,7 +47,7 @@ void main() {
     expect(five, hasLength(4));
     expect(
       five.last,
-      '2 more bills waiting for Confirm are paid the same way.',
+      '2 more payments waiting for Confirm are paid the same way.',
     );
     expect(importBillsPaidLines(t, const [], Currency.mnt), isEmpty);
   });
@@ -62,14 +62,17 @@ void main() {
       accounts: const {1: account},
       uncategorized: 'Not categorized',
     );
-    expect(said(const ImportRecord(added: {}, matched: [bill])), '1 bill paid');
+    expect(
+      said(const ImportRecord(added: {}, matched: [bill])),
+      '1 payment made',
+    );
     expect(
       said(const ImportRecord(added: {}, matched: [typed, bill])),
-      '1 typed row now cleared · 1 bill paid.',
+      '1 typed row now cleared · 1 payment made.',
     );
     expect(
       said(const ImportRecord(added: {3: 'x'}, matched: [typed, bill])),
-      'Imported 1 row · 1 typed row now cleared · 1 bill paid.',
+      'Imported 1 row · 1 typed row now cleared · 1 payment made.',
     );
   });
 

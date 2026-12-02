@@ -580,17 +580,17 @@ void main() {
     // Empty on the 20th: this month's two have gone by.
     expect(
       note(),
-      '2 bills, 11.01 to 11.15, are before today, so they show as overdue: '
+      '2 payments, 11.01 to 11.15, are before today, so they show as overdue: '
       '${say(10000000)} in all.',
     );
     a.start.text = '2026.11.10';
     expect(
       note(),
-      'The bill on 11.15 is before today, so it shows as overdue: '
+      'The payment on 11.15 is before today, so it shows as overdue: '
       '${say(5000000)}.',
     );
     a.start.text = '2026.12.03';
-    expect(note(), 'First bill 12.15');
+    expect(note(), 'First payment 12.15');
     a.start.text = '2026.12.01';
     expect(note(), isNull);
     // Opened again on a bill whose first date has gone by: those were

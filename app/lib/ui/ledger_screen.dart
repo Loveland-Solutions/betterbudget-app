@@ -11370,7 +11370,7 @@ class _BillQuestion extends StatelessWidget {
         child: Focus(
           autofocus: true,
           child: SizedBox(
-            width: 540,
+            width: 620,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
               child: Column(

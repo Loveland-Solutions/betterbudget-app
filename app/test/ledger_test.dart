@@ -1656,7 +1656,7 @@ void main() {
     // Said not to be it, or already tied to a bill, it isn't looked at.
     expect(found([row(2, day(21)), row(3, day(23))], notIt: {2}), 3);
     expect(found([row(2, day(21), plan: 4)]), isNull);
-    // The same payee for another size isn't the bill: a top-up, or a phone
+    // The same payee for another size isn't the: a top-up, or a phone
     // bought where the bill is paid.
     expect(found([row(2, day(21), amount: -50000)]), isNull);
     expect(found([row(2, day(21), amount: -12000000)]), isNull);
@@ -1680,7 +1680,7 @@ void main() {
     expect(found([row(2, day(29))]), isNull);
     expect(found([row(2, day(29))], on: 30), 2);
 
-    // A category's bill: a row in that category for about the amount counts,
+    // A category's: a row in that category for about the amount counts,
     // whatever the bank called the payee, though a row with the payee comes
     // first; not the one already tied to the plan (the bill before).
     final planned = row(1, day(20), scheduled: true, plan: 9);
@@ -2906,7 +2906,7 @@ void main() {
         billSkippedDayKey(water, d),
         billSkippedValue(water, d),
       );
-      // As No bill this time does on the bill's own row.
+      // As No payment this time does on the bill's own row.
       Future<int> skipRow() async {
         final ledger = await db.loadLedger();
         final row = ledger
