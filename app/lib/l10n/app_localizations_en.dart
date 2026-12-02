@@ -9059,4 +9059,7 @@ class WordsEn extends Words {
 
   @override
   String get spendingCardPayments => 'Payments on cards and loans';
+
+  @override
+  String get spendingFromSavings => 'Spent from savings';
 }

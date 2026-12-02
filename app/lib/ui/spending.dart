@@ -20,6 +20,10 @@ class _SpendingKeep {
 
   /// The category shown alone; null: every category.
   int? category;
+
+  /// Its rows in this currency, not its own (a won purchase under the
+  /// tugrik Groceries); null: its own currency's.
+  Currency? categoryIn;
 }
 
 /// The label a span from the Spending page carries into the rows' filter,
@@ -109,7 +113,10 @@ class _SpendingPageState extends State<_SpendingPage> {
     });
   }
 
-  void _open(int? category) => setState(() => _k.category = category);
+  void _open(int? category, [Currency? currency]) => setState(() {
+    _k.category = category;
+    _k.categoryIn = currency;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +136,7 @@ class _SpendingPageState extends State<_SpendingPage> {
         : categorySpendingOf(
             data,
             _k.category!,
+            currency: _k.categoryIn,
             start: span.start,
             end: span.end,
             today: today,
@@ -453,7 +461,9 @@ class _SpendingBarsPanel extends StatelessWidget {
   });
   final SpendingPool pool;
   final String words;
-  final ValueChanged<int> onOpen;
+
+  /// A category, and the currency when it isn't the category's own.
+  final void Function(int id, Currency? currency) onOpen;
   final VoidCallback onLoose;
 
   @override
@@ -470,6 +480,22 @@ class _SpendingBarsPanel extends StatelessWidget {
       return p == 0 ? '<1%' : '$p%';
     }
 
+    var savedTop = 0;
+    for (final l in pool.saved) {
+      if (l.amount > savedTop) savedTop = l.amount;
+    }
+    Widget line(SpendingLine l, double share) => _SpendingBarRow(
+      key: ValueKey(
+        'spending-line-${l.id}${l.otherCurrency ? '-${c.code}' : ''}',
+      ),
+      name: l.name,
+      amount: l.amount,
+      currency: c,
+      share: share,
+      percent: percent(l.amount),
+      onTap: () => onOpen(l.id, l.otherCurrency ? c : null),
+    );
+
     return _SpendingPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -478,16 +504,7 @@ class _SpendingBarsPanel extends StatelessWidget {
           const SizedBox(height: 2),
           _spentMoney(total, c, size: 28, weight: 600),
           const SizedBox(height: 14),
-          for (final l in pool.lines)
-            _SpendingBarRow(
-              key: ValueKey('spending-line-${l.id}'),
-              name: l.name,
-              amount: l.amount,
-              currency: c,
-              share: share(l.amount),
-              percent: percent(l.amount),
-              onTap: () => onOpen(l.id),
-            ),
+          for (final l in pool.lines) line(l, share(l.amount)),
           if (pool.loose != 0) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -506,6 +523,22 @@ class _SpendingBarsPanel extends StatelessWidget {
               // other currency, aren't there to show.
               onTap: pool.looseIsUncategorized ? onLoose : null,
             ),
+          ],
+          // Out of savings, under a heading of its own and on its own
+          // scale: a hospital bill doesn't shrink the groceries (owner,
+          // 2026-12-02).
+          if (pool.saved.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 4),
+              child: Text(
+                t.spendingFromSavings,
+                key: ValueKey('spending-saved-${c.code}'),
+                style: onest(13.5, weight: 600, color: Mid.ink2),
+              ),
+            ),
+            for (final l in pool.saved)
+              line(l, savedTop <= 0 || l.amount <= 0 ? 0 : l.amount / savedTop),
           ],
         ],
       ),

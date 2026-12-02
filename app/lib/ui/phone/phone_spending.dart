@@ -276,28 +276,7 @@ class _SpendingPageState extends State<_SpendingPage> {
                   ),
                   _phoneSpent(p.total, p.currency, size: 26, weight: 600),
                   const SizedBox(height: 8),
-                  for (final l in p.lines)
-                    _SpendingLineTile(
-                      key: ValueKey('spending-line-${l.id}'),
-                      name: l.name,
-                      amount: l.amount,
-                      currency: p.currency,
-                      share: p.largest <= 0 || l.amount <= 0
-                          ? 0
-                          : l.amount / p.largest,
-                      onTap: () => unawaited(
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => _CategorySpendingPage(
-                              store: widget.store,
-                              now: widget.now,
-                              category: l.id,
-                              span: _span.copy(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  for (final l in p.lines) line(p, l, p.largest),
                   if (p.loose != 0)
                     _SpendingLineTile(
                       key: ValueKey('spending-loose-${p.currency.code}'),
@@ -309,6 +288,22 @@ class _SpendingPageState extends State<_SpendingPage> {
                           : p.loose / p.largest,
                       quiet: true,
                     ),
+                  // Out of savings, apart and on its own scale (owner,
+                  // 2026-12-02).
+                  if (p.saved.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      t.spendingFromSavings,
+                      key: ValueKey('spending-saved-${p.currency.code}'),
+                      style: onest(14, weight: 600, color: Mid.ink2),
+                    ),
+                    for (final l in p.saved)
+                      line(
+                        p,
+                        l,
+                        p.saved.fold(0, (m, x) => x.amount > m ? x.amount : m),
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -317,6 +312,31 @@ class _SpendingPageState extends State<_SpendingPage> {
       ),
     );
   }
+
+  /// A category's tile, its bar as long as its share of [top]; a tap opens
+  /// it on a page of its own, in this list's currency.
+  Widget line(SpendingPool p, SpendingLine l, int top) => _SpendingLineTile(
+    key: ValueKey(
+      'spending-line-${l.id}${l.otherCurrency ? '-${p.currency.code}' : ''}',
+    ),
+    name: l.name,
+    amount: l.amount,
+    currency: p.currency,
+    share: top <= 0 || l.amount <= 0 ? 0 : l.amount / top,
+    onTap: () => unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _CategorySpendingPage(
+            store: widget.store,
+            now: widget.now,
+            category: l.id,
+            currency: l.otherCurrency ? p.currency : null,
+            span: _span.copy(),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// A category's name and what it spent on one line, its bar under them.
@@ -409,10 +429,14 @@ class _CategorySpendingPage extends StatefulWidget {
     required this.now,
     required this.category,
     required this.span,
+    this.currency,
   });
   final PhoneStore store;
   final DateTime Function() now;
   final int category;
+
+  /// Its rows in this currency, not its own; null: its own currency's.
+  final Currency? currency;
   final _PhoneSpan span;
 
   @override
@@ -441,6 +465,7 @@ class _CategorySpendingPageState extends State<_CategorySpendingPage> {
             start: s.start,
             end: s.end,
             today: today,
+            currency: widget.currency,
           );
     var top = 0;
     for (final p in c?.parts ?? const <SpendingPart>[]) {

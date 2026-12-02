@@ -2,6 +2,7 @@ import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/ledger.dart';
+import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/spending.dart';
 import 'package:betterbudget/ui/spending_words.dart';
@@ -233,4 +234,85 @@ void main() {
     );
     expect(spring.start, DateTime(2026, 4, 1));
   });
+
+  test(
+    'the Safety net\'s spending is set apart, a dollar row under a '
+    'tugrik category is that category\'s in dollars (owner, 2026-12-02)',
+    () async {
+      final today = DateTime(2026, 10, 20);
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      await seedDemoIfEmpty(db, today);
+      var data = await db.loadLedger();
+      final checking = data.accounts.values
+          .firstWhere((a) => a.name == 'TDB Checking')
+          .id;
+      final groceries = data.categories
+          .firstWhere((c) => c.name == 'Groceries')
+          .id;
+      final net = await db.safetyNetCategory(
+        name: 'Safety net',
+        currency: Currency.mnt,
+      );
+      final dollars = await db.createAccount(
+        name: 'Dollar card',
+        type: AccountType.asset,
+        currency: Currency.usd,
+      );
+      await db.postTransaction(
+        date: DateTime(2026, 10, 12),
+        payee: 'Hospital',
+        lines: [
+          (accountId: checking, amount: -150000000, cleared: Cleared.cleared),
+          (accountId: net, amount: 150000000, cleared: Cleared.cleared),
+        ],
+      );
+      await db.postTransaction(
+        date: DateTime(2026, 10, 14),
+        payee: 'Seoul Mart',
+        lines: [
+          (accountId: dollars, amount: -4000, cleared: Cleared.cleared),
+          (accountId: groceries, amount: 4000, cleared: Cleared.cleared),
+        ],
+      );
+      data = await db.loadLedger();
+      final start = DateTime(2026, 10, 1), end = DateTime(2026, 10, 31);
+      final pools = spendingOf(data, start: start, end: end, today: today);
+      final tugrik = pools.firstWhere((p) => p.currency == Currency.mnt);
+      expect(tugrik.saved.single.id, net);
+      expect(tugrik.saved.single.amount, 150000000);
+      expect(tugrik.lines.any((l) => l.id == net), isFalse);
+      // The hospital bill doesn't set the scale for the groceries.
+      expect(tugrik.largest, lessThan(150000000));
+      final dollar = pools.firstWhere((p) => p.currency == Currency.usd);
+      final line = dollar.lines.single;
+      expect(line.id, groceries);
+      expect(line.otherCurrency, isTrue);
+      expect(line.amount, 4000);
+      expect(dollar.loose, 0);
+      final one = categorySpendingOf(
+        data,
+        groceries,
+        start: start,
+        end: end,
+        today: today,
+        currency: Currency.usd,
+      )!;
+      expect(one.currency, Currency.usd);
+      expect(one.amount, 4000);
+      expect(one.rows, 1);
+      expect(one.payees.single.name, 'Seoul Mart');
+      expect(one.parts.fold(0, (s, p) => s + p.amount), 4000);
+      // The tugrik Groceries is as it was: its own rows only.
+      final own = categorySpendingOf(
+        data,
+        groceries,
+        start: start,
+        end: end,
+        today: today,
+      )!;
+      expect(own.currency, Currency.mnt);
+      expect(own.payees.any((p) => p.name == 'Seoul Mart'), isFalse);
+    },
+  );
 }

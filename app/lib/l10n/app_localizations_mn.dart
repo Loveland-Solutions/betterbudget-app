@@ -8761,4 +8761,7 @@ class WordsMn extends Words {
 
   @override
   String get spendingCardPayments => 'Карт, зээлийн төлбөр';
+
+  @override
+  String get spendingFromSavings => 'Хуримтлалаас зарцуулсан';
 }

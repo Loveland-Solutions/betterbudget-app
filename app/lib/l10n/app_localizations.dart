@@ -12492,6 +12492,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Payments on cards and loans'**
   String get spendingCardPayments;
+
+  /// Reports page (#704): the heading over what was spent out of the Safety net, set apart from everyday spending under it (owner, 2026-12-02). A Fund or Goal is among everyday spending.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent from savings'**
+  String get spendingFromSavings;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

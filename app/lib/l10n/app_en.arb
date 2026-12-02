@@ -13241,5 +13241,9 @@
   "spendingCardPayments": "Payments on cards and loans",
   "@spendingCardPayments": {
     "description": "Reports page (#704), one category's Where it went: payments on more than one credit card or loan counted in this category, together."
+  },
+  "spendingFromSavings": "Spent from savings",
+  "@spendingFromSavings": {
+    "description": "Reports page (#704): the heading over what was spent out of the Safety net, set apart from everyday spending under it (owner, 2026-12-02). A Fund or Goal is among everyday spending."
   }
 }

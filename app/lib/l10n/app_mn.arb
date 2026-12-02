@@ -2046,5 +2046,6 @@
   "spendingWhere": "Хаашаа зарцуулсан",
   "spendingNoPayee": "Харилцагчгүй",
   "spendingBeganNote": "Төсөв {date}-нд эхэлсэн. Түүнээс өмнөх зарлагыг энд тооцохгүй.",
-  "spendingCardPayments": "Карт, зээлийн төлбөр"
+  "spendingCardPayments": "Карт, зээлийн төлбөр",
+  "spendingFromSavings": "Хуримтлалаас зарцуулсан"
 }

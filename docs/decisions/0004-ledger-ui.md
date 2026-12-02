@@ -8868,3 +8868,17 @@ and phone; the page first opens on Bars.
   - A Custom… day that can't be read is marked and the span stays as it was; days are
     counted on the calendar, so a clock change for summer time doesn't shift a span.
   - The figures are worked out once per ledger read, not on every redraw.
+- **The owner's answers to the budget review's questions** (2026-12-02):
+  - **A bill paid early counts in the month the money went** ("It's a report. It shows
+    reality."): rent for 12.01 paid on 11.30 is November's on Reports, as Budget's
+    Spent column already counts it.
+  - **Money shows in the currency it left the bank in** ("It should show in whatever
+    currency it cleared the bank with"): a won purchase filed under the tugrik
+    Groceries is Groceries in the won list, not money with no category; opened, it
+    shows those rows alone, with nothing assigned. Money exchanged from one currency
+    to another is still not spending.
+  - **Spending out of savings is set apart** ("If it's budgeted from savings, use it;
+    otherwise, it's set apart"): read as a Fund or Goal being budgeted spending,
+    among the bars, and what is spent straight from the Safety net (what Budget lists
+    under Saved) going under **Spent from savings**, below them and on its own scale,
+    so a hospital bill doesn't shrink the groceries. It still counts in the total.

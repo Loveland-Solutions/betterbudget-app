@@ -1,6 +1,7 @@
 import 'budget.dart';
 import 'ledger.dart';
 import 'money.dart';
+import 'readiness.dart' show fundCategoryIds, savingsCurrency;
 
 /// What went out over any span of days, by category (#704; ADR 0004 "The
 /// Reports page: what was spent"). The figures are the Budget page's own:
@@ -19,9 +20,15 @@ class SpendingLine {
     required this.id,
     required this.name,
     required this.amount,
+    this.otherCurrency = false,
   });
   final int id;
   final String name;
+
+  /// Rows filed under the category in this pool's currency, which isn't
+  /// the category's own: shown in the currency the money left the bank in
+  /// (owner, 2026-12-02), not as money with no category.
+  final bool otherCurrency;
 
   /// Positive is money out; a refund takes it down, below zero when more
   /// came back than went.
@@ -34,12 +41,20 @@ class SpendingPool {
     required this.currency,
     required this.lines,
     required this.loose,
+    this.saved = const [],
     this.looseIsUncategorized = false,
   });
   final Currency currency;
 
-  /// Every category that spent or took a refund, most spent first.
+  /// Every category that spent or took a refund, most spent first, but the
+  /// Safety net.
   final List<SpendingLine> lines;
+
+  /// What was spent out of savings, set apart under its own heading
+  /// (owner, 2026-12-02: "If it's budgeted from savings, use it; otherwise
+  /// it's set apart"): the Safety net, which Budget lists under Saved. A
+  /// Fund or Goal is budgeted spending and is among [lines].
+  final List<SpendingLine> saved;
 
   /// Money out with no category yet: still in Not categorized, in a
   /// category since deleted, in a category's other currency, or a loan
@@ -50,10 +65,12 @@ class SpendingPool {
   /// rows in the span are what makes it up, and a click can show them.
   final bool looseIsUncategorized;
 
-  /// What went out: [lines] and [loose] together, as Budget's line says.
-  int get total => lines.fold(loose, (s, l) => s + l.amount);
+  /// What went out: [lines], [saved] and [loose] together, as Budget's
+  /// line says.
+  int get total => [...lines, ...saved].fold(loose, (s, l) => s + l.amount);
 
-  /// The largest single figure, which a bar the whole width stands for.
+  /// The largest everyday figure, which a bar the whole width stands for:
+  /// a hospital bill from savings doesn't shrink the groceries.
   int get largest {
     var m = loose;
     for (final l in lines) {
@@ -133,29 +150,71 @@ List<SpendingPool> _spendingOf(
       waiting[x.currency] = (waiting[x.currency] ?? 0) + x.amount;
     }
   }
+  // Rows filed under a category in another currency than its own (a won
+  // purchase under the tugrik Groceries): Budget can't count them against
+  // the category and leaves them in money with no category. Here they are
+  // the category's, in the currency they left the bank in.
+  final other = <Currency, Map<int, int>>{};
+  for (final t in view.txns) {
+    if (t.scheduled) continue;
+    final d = dateOnly(t.date);
+    if (d.isBefore(from) || d.isAfter(e)) continue;
+    for (final x in t.entries) {
+      final a = view.accounts[x.accountId];
+      if (a == null ||
+          a.deleted ||
+          a.type != AccountType.expense ||
+          isUncategorized(a) ||
+          x.currency == a.currency) {
+        continue;
+      }
+      final m = other[x.currency] ??= {};
+      m[a.id] = (m[a.id] ?? 0) + x.amount;
+    }
+  }
+  final safety = fundCategoryIds(view, savingsCurrency(view));
+  int order(SpendingLine a, SpendingLine b) {
+    final by = b.amount.compareTo(a.amount);
+    return by != 0 ? by : compareNames(a.name, b.name);
+  }
+
   final pools = <SpendingPool>[];
   for (final pool in budget.pools) {
-    final lines = <SpendingLine>[];
+    final c = pool.currency;
+    final lines = <SpendingLine>[], saved = <SpendingLine>[];
     for (final MapEntry(key: id, value: line) in budget.lines.entries) {
-      if (line.currency != pool.currency || line.spent == 0) continue;
+      if (line.currency != c || line.spent == 0) continue;
       final a = view.accounts[id];
       if (a == null) continue;
-      lines.add(SpendingLine(id: id, name: a.name, amount: line.spent));
+      (safety.contains(id) ? saved : lines).add(
+        SpendingLine(id: id, name: a.name, amount: line.spent),
+      );
     }
-    lines.sort((a, b) {
-      final by = b.amount.compareTo(a.amount);
-      return by != 0 ? by : compareNames(a.name, b.name);
-    });
-    if (lines.isEmpty && pool.loose == 0) continue;
+    var foreign = 0;
+    for (final MapEntry(key: id, value: amount) in (other[c] ?? {}).entries) {
+      if (amount == 0) continue;
+      foreign += amount;
+      lines.add(
+        SpendingLine(
+          id: id,
+          name: view.accounts[id]!.name,
+          amount: amount,
+          otherCurrency: true,
+        ),
+      );
+    }
+    lines.sort(order);
+    saved.sort(order);
+    final loose = pool.loose - foreign < 0 ? 0 : pool.loose - foreign;
+    if (lines.isEmpty && saved.isEmpty && loose == 0) continue;
     pools.add(
       SpendingPool(
-        currency: pool.currency,
+        currency: c,
         lines: lines,
-        loose: pool.loose,
+        saved: saved,
+        loose: loose,
         looseIsUncategorized:
-            began != null &&
-            pool.loose > 0 &&
-            pool.loose == (waiting[pool.currency] ?? 0),
+            began != null && loose > 0 && loose == (waiting[c] ?? 0),
       ),
     );
   }
@@ -278,18 +337,119 @@ List<({DateTime start, DateTime end, bool byMonth})> spendingCuts(
 /// Category [id] over [start]–[end], from the budget's first day at the
 /// earliest; null when it isn't one of the open budget's spending
 /// categories, or the whole span is before the budget began.
+///
+/// [currency]: its rows in a currency other than its own, as the line in
+/// that currency's list shows them; null: its own.
 CategorySpending? categorySpendingOf(
   LedgerData data,
   int id, {
   required DateTime start,
   required DateTime end,
   required DateTime today,
+  Currency? currency,
 }) {
   final view = data.budgetView();
+  final own = view.accounts[id]?.currency;
+  final other = currency != null && currency != own ? currency : null;
   return _remembered(
     view,
-    'one $id ${_day(start)} ${_day(end)} ${_day(today)}',
-    () => _categorySpendingOf(view, id, start, end, today),
+    'one $id ${other?.code} ${_day(start)} ${_day(end)} ${_day(today)}',
+    () => other == null
+        ? _categorySpendingOf(view, id, start, end, today)
+        : _foreignSpendingOf(view, id, other, start, end),
+  );
+}
+
+/// Who a category's rows in [c] went to, and how many rows: rows in its own
+/// currency when [c] is that, else those in [c].
+({int rows, int sum, List<SpendingPayee> payees}) _payeesOf(
+  LedgerData view,
+  int id,
+  Currency c,
+  DateTime s,
+  DateTime e,
+) {
+  var rows = 0, sum = 0;
+  final byPayee = <String, int>{};
+  final shown = <String, String?>{};
+  for (final t in view.txns) {
+    if (t.scheduled) continue;
+    final d = dateOnly(t.date);
+    if (d.isBefore(s) || d.isAfter(e)) continue;
+    var here = false;
+    for (final x in t.entries) {
+      if (x.accountId != id || x.currency != c) continue;
+      here = true;
+      final name = t.payee?.trim();
+      final key = name == null || name.isEmpty ? '' : nameKey(name);
+      byPayee[key] = (byPayee[key] ?? 0) + x.amount;
+      shown.putIfAbsent(key, () => key.isEmpty ? null : name);
+      sum += x.amount;
+    }
+    if (here) rows++;
+  }
+  return (
+    rows: rows,
+    sum: sum,
+    payees: [
+      for (final MapEntry(key: k, value: v) in byPayee.entries)
+        if (v != 0) SpendingPayee(name: shown[k], amount: v),
+    ],
+  );
+}
+
+void _sortPayees(List<SpendingPayee> payees) => payees.sort((x, y) {
+  final by = y.amount.compareTo(x.amount);
+  if (by != 0) return by;
+  if (x.name == null) return 1;
+  if (y.name == null) return -1;
+  return compareNames(x.name!, y.name!);
+});
+
+/// A category's rows in [c], not its own currency: summed as they are, with
+/// nothing assigned to them.
+CategorySpending? _foreignSpendingOf(
+  LedgerData view,
+  int id,
+  Currency c,
+  DateTime start,
+  DateTime end,
+) {
+  final s = _clipped(view, start, end);
+  final a = view.accounts[id];
+  if (s == null || a == null || a.deleted) return null;
+  final e = dateOnly(end);
+  final cuts = spendingCuts(s, e);
+  final amounts = List.filled(cuts.length, 0);
+  for (final t in view.txns) {
+    if (t.scheduled) continue;
+    final d = dateOnly(t.date);
+    if (d.isBefore(s) || d.isAfter(e)) continue;
+    for (final x in t.entries) {
+      if (x.accountId != id || x.currency != c) continue;
+      final i = cuts.indexWhere((k) => !d.isAfter(k.end));
+      if (i >= 0) amounts[i] += x.amount;
+    }
+  }
+  final (:rows, :sum, :payees) = _payeesOf(view, id, c, s, e);
+  _sortPayees(payees);
+  return CategorySpending(
+    id: id,
+    name: a.name,
+    currency: c,
+    amount: sum,
+    assigned: 0,
+    rows: rows,
+    parts: [
+      for (final (i, k) in cuts.indexed)
+        SpendingPart(
+          start: k.start,
+          end: k.end,
+          byMonth: k.byMonth,
+          amount: amounts[i],
+        ),
+    ],
+    payees: payees,
   );
 }
 
@@ -327,30 +487,13 @@ CategorySpending? _categorySpendingOf(
 
   // Who it went to: the rows filed under it in its own currency, as Spent
   // counts them.
-  var rows = 0;
-  final byPayee = <String, int>{};
-  final shown = <String, String?>{};
-  var payeesSum = 0;
-  for (final t in view.txns) {
-    if (t.scheduled) continue;
-    final d = dateOnly(t.date);
-    if (d.isBefore(s) || d.isAfter(e)) continue;
-    var here = false;
-    for (final x in t.entries) {
-      if (x.accountId != id || x.currency != a.currency) continue;
-      here = true;
-      final name = t.payee?.trim();
-      final key = name == null || name.isEmpty ? '' : nameKey(name);
-      byPayee[key] = (byPayee[key] ?? 0) + x.amount;
-      shown.putIfAbsent(key, () => key.isEmpty ? null : name);
-      payeesSum += x.amount;
-    }
-    if (here) rows++;
-  }
-  final payees = [
-    for (final MapEntry(key: k, value: v) in byPayee.entries)
-      if (v != 0) SpendingPayee(name: shown[k], amount: v),
-  ];
+  final (:rows, sum: payeesSum, :payees) = _payeesOf(
+    view,
+    id,
+    a.currency,
+    s,
+    e,
+  );
   // A card's or loan's payments counted in it are Spent too, though no row
   // is filed under it: named by the card, or together when it pays more
   // than one.
@@ -371,13 +514,7 @@ CategorySpending? _categorySpendingOf(
       ),
     );
   }
-  payees.sort((x, y) {
-    final by = y.amount.compareTo(x.amount);
-    if (by != 0) return by;
-    if (x.name == null) return 1;
-    if (y.name == null) return -1;
-    return compareNames(x.name!, y.name!);
-  });
+  _sortPayees(payees);
 
   return CategorySpending(
     id: id,
