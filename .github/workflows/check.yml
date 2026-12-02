@@ -6,6 +6,12 @@
 # that catches a page that moved or lost a panel, not one word changed. No Flutter
 # cache: each pull request's ref kept its own 1.8 GB copy when the Windows build
 # ran here (#205), and the download takes about a minute.
+#
+# The tests are dealt out to four Macs at once, a quarter each (owner,
+# 2026-12-02: "I can't wait 20 minutes every time I need to change
+# something"): about 22 minutes on one became a few on each. The repository
+# is public, so the Mac minutes cost nothing. `flutter analyze` runs on the
+# first only.
 name: Check
 
 on:
@@ -25,8 +31,14 @@ concurrency:
 
 jobs:
   check:
+    name: check (quarter ${{ matrix.shard }})
     runs-on: macos-15
     timeout-minutes: 30
+    strategy:
+      # Every quarter runs to its end, so one failing doesn't hide another's.
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     defaults:
       run:
         working-directory: app
@@ -40,18 +52,19 @@ jobs:
 
       - run: flutter pub get
 
-      - run: flutter analyze
+      - if: matrix.shard == 0
+        run: flutter analyze
 
       # A golden that fails leaves its picture and the difference in
       # test/failures/; they are kept with the run for a week.
-      - run: flutter test
+      - run: flutter test --total-shards 4 --shard-index ${{ matrix.shard }}
         env:
           GOLDEN_TOLERANCE: '0.0075'
 
       - if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: golden-failures
+          name: golden-failures-${{ matrix.shard }}
           path: app/test/failures/
           if-no-files-found: ignore
           retention-days: 7

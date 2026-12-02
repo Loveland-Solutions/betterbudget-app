@@ -135,7 +135,8 @@ search for the marker. Keys for the `Preferences` table are defined in the domai
   Actions tab, and downloads from the run's Artifacts. Microsoft's C++ runtime DLLs
   are copied in beside `BetterBudget.exe`.
 - **Checks on GitHub.** `.github/workflows/check.yml` runs `flutter analyze` and
-  `flutter test` on each pull request that touches `app/`, on an arm64 Mac with the
+  `flutter test` on each pull request that touches `app/`, the tests dealt out to four
+  Macs at once (`--total-shards 4`, owner 2026-12-02), each an arm64 Mac with the
   Flutter version pinned there (the goldens are drawn on one). A new Flutter version
   goes in it and in `windows.yml` together. GitHub's macOS is older than the one
   the goldens are drawn on and smooths letters differently, so there a golden may
