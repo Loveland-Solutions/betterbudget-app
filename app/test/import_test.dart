@@ -12,6 +12,7 @@ import 'package:betterbudget/domain/payee_rules.dart';
 import 'package:betterbudget/import/csv.dart';
 import 'package:betterbudget/import/mapping.dart';
 import 'package:betterbudget/import/sheet.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -1809,6 +1810,212 @@ void main() {
             .posted
             .map((r) => r.categoryId),
         [holding],
+      );
+    });
+
+    test('a joined transfer edited back to a category leaves the other '
+        "account's bank row there, its own row in Not categorized; undo and "
+        'redo (#659)', () async {
+      final card = await db.createAccount(
+        name: 'Card',
+        type: AccountType.liability,
+      );
+      await bring([row(10, 200000, 'PAYMENT RECEIVED')], into: card);
+      final mine = await bring([row(11, -200000, 'CARD PAYMENT')]);
+      var data = await db.loadLedger();
+      final holding = data.accounts.values
+          .firstWhere((a) => a.name == 'Not categorized')
+          .id;
+      final groceries = await db.createCategory('Groceries');
+      final id = mine.added.keys.single;
+      await db.transaction(() async {
+        await db.editTransaction(
+          transactionId: id,
+          accountId: bank,
+          date: DateTime(2026, 9, 11),
+          today: DateTime(2026, 9, 16),
+          counterAccountId: card,
+        );
+        await db.joinTransferSide(
+          transactionId: id,
+          toAccountId: card,
+          holdingIds: {holding},
+        );
+      });
+      expect((await db.loadLedger()).registerFor(card).posted.single.txnId, id);
+
+      // As the editor saves it: the bank's side kept, then the edit.
+      final before = await db.snapshot(id);
+      final kept = await db.transaction(() async {
+        final k = await db.keepBankSide(
+          transactionId: id,
+          accountId: bank,
+          counterAccountId: groceries,
+        );
+        await db.editTransaction(
+          transactionId: id,
+          accountId: bank,
+          date: DateTime(2026, 9, 11),
+          today: DateTime(2026, 9, 16),
+          counterAccountId: groceries,
+        );
+        return k;
+      });
+      expect(kept, isNotNull);
+      expect(kept!.madeCategory, isNull);
+      final after = await db.snapshot(id);
+      data = await db.loadLedger();
+      // The card still has its ₮2,000, cleared, a row of its own.
+      final there = data.registerFor(card).posted.single;
+      expect(
+        (there.txnId, there.amount, there.cleared, there.categoryId),
+        (kept.transactionId, 200000, Cleared.cleared, holding),
+      );
+      expect(there.inBankFile, isTrue);
+      // The row the card's file brought, back as it was: its own words.
+      expect(there.payee, 'PAYMENT RECEIVED');
+      expect(data.registerFor(bank).posted.single.categoryId, groceries);
+      expect(
+        (await plan([
+          row(10, 200000, 'PAYMENT RECEIVED'),
+        ], into: card)).single.fate,
+        ImportFate.already,
+      );
+
+      // Undo, as the screen does: the kept row, then the edit.
+      await db.transaction(() async {
+        await db.undoKeepBankSide(kept);
+        await db.restoreSnapshot(before);
+      });
+      data = await db.loadLedger();
+      expect(data.registerFor(card).posted.map((r) => (r.txnId, r.cleared)), [
+        (id, Cleared.cleared),
+      ]);
+      expect(data.registerFor(card).posted.single.inBankFile, isTrue);
+
+      // Redo: the edit, then the kept row.
+      await db.transaction(() async {
+        await db.restoreSnapshot(after);
+        await db.redoKeepBankSide(kept);
+      });
+      data = await db.loadLedger();
+      expect(
+        data.registerFor(card).posted.map((r) => (r.txnId, r.inBankFile)),
+        [(kept.transactionId, true)],
+      );
+      expect(data.registerFor(bank).posted.single.categoryId, groceries);
+
+      // A statement holds the card's row since: undo leaves it, and the
+      // card still has the money once.
+      await (db.update(db.entries)..where((e) => e.id.equals(kept.entryId)))
+          .write(const EntriesCompanion(cleared: Value(Cleared.reconciled)));
+      await expectLater(
+        db.transaction(() async {
+          await db.undoKeepBankSide(kept);
+          await db.restoreSnapshot(before);
+        }),
+        throwsA(isA<LockedException>()),
+      );
+      expect(
+        (await db.loadLedger()).registerFor(card).posted.map((r) => r.txnId),
+        [kept.transactionId],
+      );
+    });
+
+    test('a joined transfer whose bank row is not found is kept as a new '
+        "row in that budget's Not categorized, made if there is none; undo "
+        'takes both away (#659)', () async {
+      final card = await db.createAccount(
+        name: 'Card',
+        type: AccountType.liability,
+      );
+      final mine = await bring([row(11, -200000, 'CARD PAYMENT')]);
+      final id = mine.added.keys.single;
+      final groceries = await db.createCategory('Groceries');
+      // A transfer whose card side holds a bank key with no row behind it
+      // (a typed row the bank matched).
+      await db.editTransaction(
+        transactionId: id,
+        accountId: bank,
+        date: DateTime(2026, 9, 11),
+        today: DateTime(2026, 9, 16),
+        counterAccountId: card,
+      );
+      final side = (await db.snapshot(id)).entries
+          .firstWhere((e) => e.accountId == card);
+      await (db.update(db.entries)..where((e) => e.id.equals(side.id))).write(
+        const EntriesCompanion(
+          importKey: Value('typed-and-matched'),
+          cleared: Value(Cleared.cleared),
+        ),
+      );
+      // No Not categorized at all.
+      for (final a in (await db.loadLedger()).accounts.values) {
+        if (a.name == 'Not categorized') await db.deleteEmptyAccount(a.id);
+      }
+      final before = await db.snapshot(id);
+      final kept = (await db.transaction(() async {
+        final k = await db.keepBankSide(
+          transactionId: id,
+          accountId: bank,
+          counterAccountId: groceries,
+        );
+        await db.editTransaction(
+          transactionId: id,
+          accountId: bank,
+          date: DateTime(2026, 9, 11),
+          today: DateTime(2026, 9, 16),
+          counterAccountId: groceries,
+        );
+        return k;
+      }))!;
+      expect(kept.madeCategory, isNotNull);
+      var data = await db.loadLedger();
+      final there = data.registerFor(card).posted.single;
+      expect(
+        (there.amount, there.cleared, there.categoryId, there.inBankFile),
+        (200000, Cleared.cleared, kept.madeCategory, true),
+      );
+      await db.transaction(() async {
+        await db.undoKeepBankSide(kept);
+        await db.restoreSnapshot(before);
+        expect(await db.deleteEmptyAccount(kept.madeCategory!), isTrue);
+      });
+      data = await db.loadLedger();
+      expect(data.registerFor(card).posted.map((r) => (r.txnId, r.cleared)), [
+        (id, Cleared.cleared),
+      ]);
+      expect(
+        data.accounts.values.where(
+          (a) => a.name == 'Not categorized' && !a.deleted,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a transfer whose other side no bank file brought is edited as '
+        'before: nothing kept (#659)', () async {
+      final card = await db.createAccount(
+        name: 'Card',
+        type: AccountType.liability,
+      );
+      final mine = await bring([row(11, -200000, 'CARD PAYMENT')]);
+      final id = mine.added.keys.single;
+      await db.editTransaction(
+        transactionId: id,
+        accountId: bank,
+        date: DateTime(2026, 9, 11),
+        today: DateTime(2026, 9, 16),
+        counterAccountId: card,
+      );
+      final groceries = await db.createCategory('Groceries');
+      expect(
+        await db.keepBankSide(
+          transactionId: id,
+          accountId: bank,
+          counterAccountId: groceries,
+        ),
+        isNull,
       );
     });
 

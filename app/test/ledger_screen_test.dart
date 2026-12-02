@@ -4017,6 +4017,64 @@ void main() {
       await tidy(tester, db);
     });
 
+    testWidgets('a transfer to one of two accounts with one name stays with '
+        'it when its row is edited (#656)', (tester) async {
+      final db = await pumpLedger(tester);
+      late final int second, txn;
+      await tester.runAsync(() async {
+        final data = await db.loadLedger();
+        final checking = data.accounts.values
+            .firstWhere((a) => a.name == 'TDB Checking')
+            .id;
+        second = await db.createAccount(
+          name: 'Khan Savings',
+          type: AccountType.asset,
+        );
+        txn = await db.postTransaction(
+          date: DateTime(2026, 9, 15),
+          payee: 'Saved away',
+          memo: 'For a rainy day',
+          lines: [
+            (accountId: checking, amount: -5000000, cleared: Cleared.uncleared),
+            (accountId: second, amount: 5000000, cleared: Cleared.uncleared),
+          ],
+        );
+      });
+      await settle(tester);
+      Future<Set<int>> accountsOf() async => (await tester.runAsync(
+        () async => {
+          for (final e in (await db.snapshot(txn)).entries) e.accountId,
+        },
+      ))!;
+      expect(await accountsOf(), contains(second));
+
+      for (var i = 0; i < 2 && find.text('Edit').evaluate().isEmpty; i++) {
+        await tester.tap(find.text('For a rainy day').first);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      // Named with its currency's code, as two of one name are (#656).
+      expect(
+        find.widgetWithText(TextField, '→ Khan Savings · MNT'),
+        findsOneWidget,
+      );
+      // Only the memo changes: Category still names the second one.
+      await tester.enterText(
+        find.widgetWithText(TextField, 'For a rainy day'),
+        'Rainy day',
+      );
+      await tester.pump();
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(find.byKey(const ValueKey('cancel-edit')), findsNothing);
+      expect(await accountsOf(), contains(second));
+      await tidy(tester, db);
+    });
+
     testWidgets('a row made a transfer in its editor takes the other '
         "account's own copy as its other side, said in the popup; undo "
         'puts both back (#655)', (tester) async {
@@ -4104,6 +4162,36 @@ void main() {
       expect(await copies(), [(false, false)]);
       expect(find.text('Phone & internet'), findsWidgets);
       await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
+      await settle(tester);
+      expect(await copies(), [(true, true)]);
+
+      // Back to its category: Khan Savings keeps the row its bank file
+      // brought, a row of its own again (#659); undo joins them again.
+      for (var i = 0; i < 2 && find.text('Edit').evaluate().isEmpty; i++) {
+        await tester.tap(find.text('Unitel').first);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, '→ Khan Savings'),
+        'Phone & internet',
+      );
+      await tester.pump();
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(
+        find.textContaining(
+          'Khan Savings’s row from its bank file stays there, in Not '
+          'categorized',
+        ),
+        findsOneWidget,
+      );
+      expect(await copies(), [(false, false)]);
+      await chord(tester, LogicalKeyboardKey.keyZ);
       await settle(tester);
       expect(await copies(), [(true, true)]);
       await tidy(tester, db);

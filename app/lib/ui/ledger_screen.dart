@@ -2824,6 +2824,9 @@ class _LedgerScreenState extends State<LedgerScreen>
     // Made a transfer: the other account's own copy of the money, if its
     // bank file brought it in, becomes the other side (#655).
     TransferJoin? joined;
+    // A joined transfer moved off its other account: that account's bank
+    // row stays there, a row of its own (#659).
+    BankSideKept? keptBank;
     // Every Not categorized there is (an English and a Mongolian one).
     final holding = {
       for (final c in _data?.categories ?? const <AccountInfo>[])
@@ -2846,6 +2849,17 @@ class _LedgerScreenState extends State<LedgerScreen>
         lineMade = split.made;
         if (d.amountUnlocked && d.amount != null && d.amount != row.amount) {
           takenBack = await db.unreconcileThrough(row.accountId, row.entryId);
+        }
+        final counterId = made ?? d.counter?.id;
+        if (!confirming &&
+            row.kind == RowKind.transfer &&
+            d.splits == null &&
+            counterId != null) {
+          keptBank = await db.keepBankSide(
+            transactionId: row.txnId,
+            accountId: row.accountId,
+            counterAccountId: counterId,
+          );
         }
         final owed = await db.editTransaction(
           transactionId: row.txnId,
@@ -2991,11 +3005,13 @@ class _LedgerScreenState extends State<LedgerScreen>
     final taken = takenBack;
     final gone = left;
     final join = joined;
+    final bankKept = keptBank;
     final rowPair = _alsoCategory(
-      [?made, for (final m in lineMade) m.id],
+      [?made, for (final m in lineMade) m.id, ?bankKept?.madeCategory],
       // The row as it was, then its statements locked again, oldest first.
       () => db.transaction(() async {
         if (join != null) await db.undoTransferJoin(join);
+        if (bankKept != null) await db.undoKeepBankSide(bankKept);
         await db.restoreSnapshot(before);
         if (gone != null) await db.undoLeavePay(gone);
         for (final r in taken.reversed) {
@@ -3008,6 +3024,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         }
         await db.restoreSnapshot(after);
         if (join != null) await db.redoTransferJoin(join);
+        if (bankKept != null) await db.redoKeepBankSide(bankKept);
         if (gone != null) await db.redoLeavePay(gone);
       }),
     );
@@ -3035,6 +3052,10 @@ class _LedgerScreenState extends State<LedgerScreen>
         if (kept != null) kept.said,
         if (taken.isNotEmpty) t.ledgerReconcilesTakenBack(taken.length),
         if (join != null) t.ledgerJoinedSide(to!.name),
+        if (bankKept != null)
+          t.ledgerKeptBankRow(
+            _data?.accounts[row.otherAccountId]?.name ?? rowPayee(t, row),
+          ),
         ...back.said,
       ].join(' · '),
     );

@@ -330,7 +330,19 @@ class _EntryRowState extends State<EntryRow> {
   );
   late final _payee = TextEditingController(text: _initial?.payee ?? '');
   late final _memo = TextEditingController(text: _initial?.memo ?? '');
-  late final _category = TextEditingController(text: _initial?.category ?? '');
+  late final _category = TextEditingController(
+    // A transfer to one of two accounts with one name opens on its
+    // currency's code too, as the list names it (#656).
+    text: switch (_initial?.row.otherAccountId) {
+      final id? when !_initial!.lockCategory =>
+        widget.transferTargets
+                .where((a) => a.id == id)
+                .map((a) => transferLabel(a, widget.transferTargets))
+                .firstOrNull ??
+            _initial.category,
+      _ => _initial?.category ?? '',
+    },
+  );
   late final _amount = TextEditingController(
     text: _initial == null
         ? ''
@@ -465,7 +477,7 @@ class _EntryRowState extends State<EntryRow> {
     for (final a in widget.transferTargets)
       // Not a transfer to the account it's coming from.
       if (!_picking || a.id != widget.controller.account?.id)
-        (label: '→ ${a.name}', account: a),
+        (label: transferLabel(a, widget.transferTargets), account: a),
   ];
 
   /// All accounts, adding: the row asks which account.
@@ -507,12 +519,15 @@ class _EntryRowState extends State<EntryRow> {
   /// The account a transfer typed in Category goes to or comes from.
   AccountInfo? get _transferOther {
     if (!_isTransfer) return null;
-    final q = _category.text.trim().toLowerCase();
-    return _counterOptions
-        .where((o) => o.account.isBalanceSheet && o.label.toLowerCase() == q)
-        .map((o) => o.account)
-        .firstOrNull;
+    final counter = _counterFor(_category.text)?.account;
+    return counter != null && counter.isBalanceSheet ? counter : null;
   }
+
+  /// The account picked for a transfer (in the list, from the quick list,
+  /// or the one the row opened with), by id: two accounts can have one
+  /// name, "Cash" in tugrik and in dollars, and "→ Cash" alone would find
+  /// the first (#656). Kept while Category still names it.
+  late int? _transferId = _initial?.row.otherAccountId;
 
   /// A transfer with an account in another currency: both sides are asked
   /// for, since no rate is stored (ROADMAP E).
@@ -659,7 +674,8 @@ class _EntryRowState extends State<EntryRow> {
         if (split) {
           _openSplit();
         } else if (transfer != null) {
-          _category.text = '→ ${transfer.name}';
+          _transferId = transfer.id;
+          _category.text = transferLabel(transfer, widget.transferTargets);
           setState(() => _remember = remember);
         }
       });
@@ -746,8 +762,14 @@ class _EntryRowState extends State<EntryRow> {
   ({String label, AccountInfo account})? _counterFor(String text) {
     final q = text.trim().toLowerCase();
     return _counterOptions
-            .where((o) => o.label.toLowerCase() == q)
+            .where(
+              (o) =>
+                  o.account.id == _transferId &&
+                  o.account.isBalanceSheet &&
+                  o.label.toLowerCase() == q,
+            )
             .firstOrNull ??
+        _counterOptions.where((o) => o.label.toLowerCase() == q).firstOrNull ??
         (q.startsWith('→')
             ? null
             : _counterOptions
@@ -810,11 +832,7 @@ class _EntryRowState extends State<EntryRow> {
   String? get _transferLine {
     final here = _here;
     if (here == null || !_isTransfer) return null;
-    final q = _category.text.trim().toLowerCase();
-    final other = _counterOptions
-        .where((o) => o.account.isBalanceSheet && o.label.toLowerCase() == q)
-        .map((o) => o.account)
-        .firstOrNull;
+    final other = _transferOther;
     if (other == null) return null;
     final raw = _amount.text.trim();
     final initial = _initial;
@@ -1752,8 +1770,11 @@ class _EntryRowState extends State<EntryRow> {
     if (date == null) {
       (error, fix) = (t.rowsErrorDate, _dateFocus);
     } else if (_picking &&
+        counter == null &&
         _category.text.trim().toLowerCase() ==
             '→ ${widget.controller.account?.name}'.toLowerCase()) {
+      // Not when another account has this one's name (#656): the list
+      // never offers the row's own account, so a match is the other one.
       (error, fix) = (t.rowsErrorSameAccount, _categoryFocus);
     } else if (_split == null &&
         !lockCategory &&
@@ -2220,6 +2241,9 @@ class _EntryRowState extends State<EntryRow> {
                                                 if (o.account.id == _blankId) {
                                                   _pickNew('');
                                                   return;
+                                                }
+                                                if (o.account.isBalanceSheet) {
+                                                  _transferId = o.account.id;
                                                 }
                                                 _amountFocus.requestFocus();
                                               },

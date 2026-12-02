@@ -8566,6 +8566,23 @@ the editor didn't. Owner: "655, do it".
 - The popup says it: "Changes saved · It's the other side of the row Khan Savings
   already had". One undo puts both rows back as they were, the bank's mark on its own
   row; redo joins them again.
+- **Edited back off it (#659, from the code review of #655).** A joined transfer
+  edited to a category, or to a third account, leaves the other account's bank row
+  where it is: the row its file brought comes back as it was (its own words, in Not
+  categorized), cleared and with the bank's mark, so the account keeps what its bank
+  shows and its file isn't taken as already in. A row typed and matched by the bank
+  has nothing to come back to: it is made again in that budget's Not categorized.
+  Undo leaves a kept row a statement holds since. The popup says it: "Khan Savings's row
+  from its bank file stays there, in Not categorized". One undo puts the transfer back
+  as it was.
+- **Two accounts with one name (#656, from the budget review of #654).** "Cash" in
+  tugrik and in dollars both read "→ Cash" in Category. The editor keeps the account
+  picked (in its list, from the quick list, or the one an existing transfer opened
+  with) while Category still names it, so a save no longer sends the money to the
+  first account of that name. Both Category lists, and the box, add the currency's
+  code to an account while another one offered has its name: "→ Cash · MNT" and
+  "→ Cash · USD" (owner, 2026-12-02: "add the currency code"). Two of one name in one
+  currency still read alike.
 
 ## What was spent this period, under Budget's sum (owner, 2026-11-26, #668)
 

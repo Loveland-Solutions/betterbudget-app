@@ -269,6 +269,7 @@ Widget rowCategoryMenu({
         if (l.account.isBalanceSheet) l.account,
     ],
     transfersLast: true,
+    transferLabel: (a) => lines.firstWhere((l) => l.account.id == a.id).label,
     typeToFind: true,
     onTransfer: editWith == null
         ? null
@@ -2317,6 +2318,7 @@ class CategoryMenu extends StatefulWidget {
     this.leadingRemembering,
     this.transfers = const [],
     this.transfersLast = false,
+    this.transferLabel,
     this.onTransfer,
     this.onSplit,
     this.typeToFind = false,
@@ -2330,6 +2332,10 @@ class CategoryMenu extends StatefulWidget {
   /// [transfers] after the categories, with no line between, as in a row's
   /// list in its editor (#654); otherwise before them (a payee's list).
   final bool transfersLast;
+
+  /// How a transfer's line reads; "→ name" when not given. The row's list
+  /// adds the currency's code to two of one name (#656).
+  final String Function(AccountInfo)? transferLabel;
 
   /// One of [transfers] picked, and whether the box was ticked; without it
   /// they go through [onPicked] like a category.
@@ -2438,8 +2444,10 @@ class _CategoryMenuState extends State<CategoryMenu> {
       for (final a in w.transfers)
         if (!a.archived) a,
     ];
-    ({String label, VoidCallback onTap}) toTransfer(AccountInfo a) =>
-        (label: '→ ${a.name}', onTap: () => transfer(a));
+    ({String label, VoidCallback onTap}) toTransfer(AccountInfo a) => (
+      label: w.transferLabel?.call(a) ?? '→ ${a.name}',
+      onTap: () => transfer(a),
+    );
     final lines = [
       for (final (i, l) in w.leading.indexed)
         (label: l.label, onTap: () => led(i)),
