@@ -73,7 +73,7 @@ Tanan checks it (#90).
 
 | Store | Has | Waiting |
 | --- | --- | --- |
-| Google Play (`mn.lls.betterbudget`) | 0.165.0 (925) on Internal testing, 2026-12-01: several budgets done, Delete a budget and the reviews' fixes; production 0.159.1 (900), 2026-11-26; alpha keeps 0.157.5 (890) | Google's review of production |
+| Google Play (`mn.lls.betterbudget`) | 0.170.1 (951) on Internal testing, 2026-12-02: Reports, Recurring payments, a split paying each of its payments; production 0.159.1 (900), 2026-11-26; alpha keeps 0.157.5 (890) | Google's review of production |
 | Microsoft Store (`9NH3HJNFJN4G`) | 0.157.5 | 0.159.1 in certification since 2026-11-26 (the first try failed reading the submission back; sent again), set to publish by itself when it passes |
 | Mac App Store, "The BetterBudget" | 0.157.0 (875), live; free in every country but France, the EU since the trader details were verified 2026-11-25 (#375) | 0.159.1 (900) in Apple's review since 2026-11-26, replacing 0.157.5 (taken out of review, the same version renamed). Not sold in France (owner, 2026-11-25; ROADMAP) |
 | iPhone App Store, same record | Nothing yet; TestFlight has 0.157.5 (890) | 0.157.5 (890) in Apple's review since 2026-11-26, replacing 0.157.0 (taken out of review, the same version renamed); the Review Notes and recording kept. A check with Google Drive on a real iPhone is on #114 |
