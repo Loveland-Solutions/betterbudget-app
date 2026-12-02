@@ -8890,6 +8890,10 @@ and phone; the page first opens on Bars.
   with no category is a pale slice; **Spent from savings** is listed under the pie with
   no slice, set apart as on Bars. A click on a slice or its line opens the category,
   which in Pie is a pie of its payees (Where it went), the five biggest and **Everyone
-  else**. The slices are the logo's blue and green, full, then lighter: not gold, which
-  says done and safe, nor coral, which says a shortfall; two side by side differ in
-  lightness. A sixth slice when only one is left past the five.
+  else**. A sixth slice when only one is left past the five. **The slices' colors**: first drawn in
+  the logo's blue and green, full then lighter, to keep gold for done and safe and coral
+  for a shortfall; the owner, seeing it: "You can break the rules in the chart screen.
+  We need colors." So the six are blue, green, gold, coral, and a violet and a teal that
+  are the charts' alone, each with a day and a night shade (`donutColors` in
+  `ui/spending_donut.dart`, allowed gold by `schemes_test`). On a chart a color names a
+  category, nothing more.

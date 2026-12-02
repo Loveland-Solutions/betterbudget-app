@@ -21,18 +21,20 @@ class DonutSlice {
   final VoidCallback? onTap;
 }
 
-/// The slices' colors, biggest first: the logo's blue and green, full,
-/// then lighter and lighter, so two beside each other differ in lightness
-/// as well as hue. Not gold, which says done and safe, nor coral, which
-/// says a shortfall (ADR 0004 "Gold is an accent").
+/// The slices' colors, biggest first: six hues that are easy to tell
+/// apart. The owner (2026-12-02): "You can break the rules in the chart
+/// screen. We need colors." So the logo's gold and coral are here too,
+/// though elsewhere gold says done and safe and coral a shortfall, and a
+/// violet and a teal that are the charts' alone, each in a day and a night
+/// shade.
 List<Color> donutColors() => [
   Mid.blue,
   Mid.green,
-  Mid.blue.withValues(alpha: 0.55),
-  Mid.green.withValues(alpha: 0.55),
-  Mid.blue.withValues(alpha: 0.3),
+  Mid.gold,
+  Mid.coral,
+  Mid.isLight ? const Color(0xFF6B4FBF) : const Color(0xFFB79CF5),
   // A sixth, when the one past the five is a slice of its own (`pieOf`).
-  Mid.green.withValues(alpha: 0.3),
+  Mid.isLight ? const Color(0xFF0E7C8A) : const Color(0xFF5FC6D3),
 ];
 
 /// The slice for the categories (or payees) together past the first five.
