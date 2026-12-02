@@ -8957,4 +8957,109 @@ class WordsEn extends Words {
   String settingsBudgetTitleNamed(String name) {
     return 'Budget: $name';
   }
+
+  @override
+  String get ledgerSectionSpending => 'Reports';
+
+  @override
+  String get monthShortNames =>
+      'Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec';
+
+  @override
+  String get spendingMonth => 'Month';
+
+  @override
+  String get spendingQuarter => '3 months';
+
+  @override
+  String get spendingYear => 'Year';
+
+  @override
+  String get spendingCustom => 'Custom…';
+
+  @override
+  String get spendingEarlier => 'Earlier';
+
+  @override
+  String get spendingLater => 'Later';
+
+  @override
+  String spendingMonthsSpan(String from, String to, String year) {
+    return '$from – $to $year';
+  }
+
+  @override
+  String spendingMonthsSpanYears(
+    String from,
+    String fromYear,
+    String to,
+    String toYear,
+  ) {
+    return '$from $fromYear – $to $toYear';
+  }
+
+  @override
+  String spendingDatesSpan(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get spendingFrom => 'From';
+
+  @override
+  String get spendingTo => 'To';
+
+  @override
+  String spendingSpentIn(String span) {
+    return 'Spent in $span';
+  }
+
+  @override
+  String spendingNothing(String span) {
+    return 'Nothing was spent in $span.';
+  }
+
+  @override
+  String get spendingLoose => 'Not yet in a category';
+
+  @override
+  String get spendingAll => 'All spending';
+
+  @override
+  String spendingOnIn(String category, String span) {
+    return 'Spent on $category in $span';
+  }
+
+  @override
+  String spendingAssigned(String amount, String span) {
+    return '$amount was assigned to it in $span.';
+  }
+
+  @override
+  String spendingShowRows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show the $count rows',
+      one: 'Show the row',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get spendingWhere => 'Where it went';
+
+  @override
+  String get spendingNoPayee => 'No payee';
+
+  @override
+  String spendingBeganNote(String date) {
+    return 'The budget began on $date. Spending before then isn\'t counted here.';
+  }
+
+  @override
+  String get spendingCardPayments => 'Payments on cards and loans';
+
+  @override
+  String get spendingFromSavings => 'Spent from savings';
 }

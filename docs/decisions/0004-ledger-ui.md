@@ -8799,3 +8799,86 @@ on the account's page names both figures ("You gave … for …, and the rows he
 to … by then"), counts rows typed by hand as here, says the balance given may be off
 once the bank's rows reach that day, and goes once a reconcile reaches it. Keep says
 where the account would start ("the account would start at …").
+
+## The Reports page: what was spent (owner, 2026-12-02, #704)
+
+The owner (2026-12-01): "at some point, I also want to see some pie charts or
+something. I want to be able to see what I spent my money on over the past month (or a
+time period I select) or how much I spent on a given category specifically over the
+past month or a time period I select."
+
+Three were sketched, each on the computer and the phone, each with both views (every
+category, and one category): **ranked bars** (recommended), **a donut with its list**,
+and **month by month** with a row of category chips. The owner: "I kind of like all of
+them. Can we do that?" So the page has all three, built one at a time: Bars first, then
+Donut, then Months, with a switch at the top once there is more than one (offered only
+while there's something for it). The view picked last is remembered on each computer
+and phone; the page first opens on Bars.
+
+- **A page of its own, Reports** (Тайлан), in the sidebar under Payees. It was built
+  as "Spending"; the owner asked for "Reports or some name like that", since Budget
+  has a Spending tab. The words reviewer picked Reports (Mongolians say "сарын
+  тайлан"); a first-time reader expected something formal to print behind it, which
+  the page answers at once: it opens on "Spent in November 2026" and the bars. The
+  owner chose **Reports**. Rejected: Spending (the tab's name), Spending report (still
+  starts with Spending), Where it went (a question among nouns, long in Mongolian),
+  Spent, Insights (app-speak). On the phone it opens from Accounts (under Payees) and
+  from the "Spent in November" line under Budget's sum, which opened nothing before.
+- **The figures are Budget's own.** A span is counted by the Budget page's own
+  counting over its days (`spendingOf` in `domain/spending.dart`, from `Budget.of`), so
+  a month here is the "Spent in November" line to the tugrik: every category's Spent,
+  Saved's too, and **Not yet in a category** for money out with no category (still in
+  Not categorized, in a category since deleted). Spent reads as Budget's Spent column
+  does: no sign, a plus where more came back than went. It follows the open budget.
+- **The span**: Month, 3 months (the three ending with the month shown), Year, or
+  Custom… (two days, typed or picked). The arrows move it by its own length; Later stops
+  at the span today is in, since nothing after today is spent. Custom… starts from the
+  span on screen.
+- **Bars**: every category that spent, most first, a bar as long as its share of the
+  largest, then its amount and its share of the whole ("<1%" for a share too small to
+  round to 1%). The bars are one color, the blue of what is clicked: their length is
+  all they say, and the Budget page's three colors (what's left) would mean something
+  else here. A click on a category shows it alone; on the money with no category, its
+  rows.
+- **One category**: what it spent in the span, what was assigned to it in the span
+  when anything was, a column for each week (a month or less: 1–7, 8–14, … from the
+  span's first day) or each month (longer), each with its figure over it, and **Where
+  it went**: its payees, most first, a card's payments counted in it named by the card.
+  **Show the 31 rows** opens All accounts on them, filtered by the category and the
+  span (a span that isn't a month says its two dates on the filter's chip). **All
+  spending** or Esc goes back. The phone opens it on a page of its own; its rows aren't
+  offered there yet, as the phone's Ledger has no category filter.
+- The page keeps its span and category while the person looks at the rows and comes
+  back.
+- **What the reviews changed** (both passes, 2026-12-02):
+  - **A span starts no earlier than the budget's first day.** Before it, Budget counts
+    money out unevenly (money with no category isn't counted; a card's payment is
+    counted whole beside what was bought on the card), so Year or a long Custom… would
+    be too low in one place and too high in another. The page says so under the span:
+    "The budget began on 2026.10.05. Spending before then isn't counted here."
+  - **An archived category's spending counts**, on Reports and in Budget's "Spent in
+    November" line alike: it went out all the same. Before, the line left it out.
+  - **Not yet in a category** opens its rows only while its figure is all money out
+    still in Not categorized; rows in a deleted category or in a category's other
+    currency aren't on that tab to show.
+  - A category paid by more than one card or loan names their payments together,
+    **Payments on cards and loans**, not under the first card's name.
+  - On the phone, by paycheck, the line under Budget's sum opens Reports on the pay
+    period's days (as Custom…), the figure it says.
+  - A Custom… day that can't be read is marked and the span stays as it was; days are
+    counted on the calendar, so a clock change for summer time doesn't shift a span.
+  - The figures are worked out once per ledger read, not on every redraw.
+- **The owner's answers to the budget review's questions** (2026-12-02):
+  - **A bill paid early counts in the month the money went** ("It's a report. It shows
+    reality."): rent for 12.01 paid on 11.30 is November's on Reports, as Budget's
+    Spent column already counts it.
+  - **Money shows in the currency it left the bank in** ("It should show in whatever
+    currency it cleared the bank with"): a won purchase filed under the tugrik
+    Groceries is Groceries in the won list, not money with no category; opened, it
+    shows those rows alone, with nothing assigned. Money exchanged from one currency
+    to another is still not spending.
+  - **Spending out of savings is set apart** ("If it's budgeted from savings, use it;
+    otherwise, it's set apart"): read as a Fund or Goal being budgeted spending,
+    among the bars, and what is spent straight from the Safety net (what Budget lists
+    under Saved) going under **Spent from savings**, below them and on its own scale,
+    so a hospital bill doesn't shrink the groceries. It still counts in the total.
