@@ -9090,4 +9090,17 @@ class WordsEn extends Words {
     );
     return '$_temp0';
   }
+
+  @override
+  String get spendingViewTime => 'Over time';
+
+  @override
+  String spendingAverageMonth(String amount) {
+    return '$amount a month on average';
+  }
+
+  @override
+  String spendingAverageWeek(String amount) {
+    return '$amount a week on average';
+  }
 }

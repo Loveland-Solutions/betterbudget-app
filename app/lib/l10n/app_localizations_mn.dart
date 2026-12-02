@@ -8792,4 +8792,17 @@ class WordsMn extends Words {
     );
     return '$_temp0';
   }
+
+  @override
+  String get spendingViewTime => 'Хугацаагаар';
+
+  @override
+  String spendingAverageMonth(String amount) {
+    return 'Сард дунджаар $amount';
+  }
+
+  @override
+  String spendingAverageWeek(String amount) {
+    return 'Долоо хоногт дунджаар $amount';
+  }
 }

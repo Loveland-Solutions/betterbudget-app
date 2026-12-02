@@ -16715,6 +16715,28 @@ void main() {
       await tidy(tester, db);
     });
 
+    testWidgets('Over time: the span\'s weeks or months as columns over '
+        'the list, with the average (#704)', (tester) async {
+      final db = await pumpLedger(tester);
+      await openSpending(tester);
+      await tester.tap(find.byKey(const ValueKey('spending-view-time')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('spending-time-MNT')), findsOneWidget);
+      // September in weeks, to today (the 16th).
+      expect(find.byKey(const ValueKey('time-column-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('time-column-3')), findsNothing);
+      expect(find.textContaining('a week on average'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('spending-kind-quarter')));
+      await tester.pumpAndSettle();
+      expect(find.text('Jul'), findsOneWidget);
+      expect(find.textContaining('a month on average'), findsOneWidget);
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/spending_time.png'),
+      );
+      await tidy(tester, db);
+    });
+
     testWidgets('the span moves by its own length and not past today; Show '
         'the rows opens them in All accounts', (tester) async {
       final db = await pumpLedger(tester);

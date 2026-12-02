@@ -130,15 +130,20 @@ class _SpendingPageState extends State<_SpendingPage> {
     final t = context.t;
     final data = widget.data, today = widget.today;
     final span = _span;
-    // Bars or Pie, the one this computer showed last (#704).
-    final pie = (_viewHere ?? data.prefs[SyncKeys.reportsView]) == 'pie';
-    Widget viewChip(String view, String label) => _SpendingChip(
-      key: ValueKey('spending-view-$view'),
+    // Bars, Pie or Over time, the one this computer showed last (#704).
+    final view = switch (_viewHere ?? data.prefs[SyncKeys.reportsView]) {
+      'pie' => 'pie',
+      'time' => 'time',
+      _ => 'bars',
+    };
+    final pie = view == 'pie', time = view == 'time';
+    Widget viewChip(String v, String label) => _SpendingChip(
+      key: ValueKey('spending-view-$v'),
       label: label,
-      chosen: pie == (view == 'pie'),
+      chosen: view == v,
       onTap: () {
-        setState(() => _viewHere = view);
-        widget.onView(view);
+        setState(() => _viewHere = v);
+        widget.onView(v);
       },
     );
     final views = DecoratedBox(
@@ -153,6 +158,7 @@ class _SpendingPageState extends State<_SpendingPage> {
           children: [
             viewChip('bars', t.spendingViewBars),
             viewChip('pie', t.spendingViewPie),
+            viewChip('time', t.spendingViewTime),
           ],
         ),
       ),
@@ -370,6 +376,14 @@ class _SpendingPageState extends State<_SpendingPage> {
         end: span.end,
         today: today,
       );
+      final overTime = time
+          ? spendingOverTime(
+              data,
+              start: span.start,
+              end: span.end,
+              today: today,
+            )
+          : null;
       body = pools.isEmpty
           ? [
               _SpendingPanel(
@@ -396,6 +410,7 @@ class _SpendingPageState extends State<_SpendingPage> {
                     words: words,
                     onOpen: _open,
                     onLoose: () => widget.onShowRows(null, rowsSpan),
+                    time: overTime == null ? null : overTime[p.currency],
                   ),
               ],
             ];
@@ -508,9 +523,13 @@ class _SpendingBarsPanel extends StatelessWidget {
     required this.words,
     required this.onOpen,
     required this.onLoose,
+    this.time,
   });
   final SpendingPool pool;
   final String words;
+
+  /// Over time: the span's weeks or months as columns over the list.
+  final List<SpendingTime>? time;
 
   /// A category, and the currency when it isn't the category's own.
   final void Function(int id, Currency? currency) onOpen;
@@ -553,6 +572,38 @@ class _SpendingBarsPanel extends StatelessWidget {
           Text(t.spendingSpentIn(words), style: onest(13.5, color: Mid.ink2)),
           const SizedBox(height: 2),
           _spentMoney(total, c, size: 28, weight: 600),
+          if (time case final cuts? when cuts.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            SpendingColumns(
+              key: ValueKey('spending-time-${c.code}'),
+              columns: [
+                for (final k in cuts)
+                  TimeColumn(
+                    label: spendingCutName(t, k.start, k.end, k.byMonth),
+                    everyday: k.everyday,
+                    saved: k.saved,
+                  ),
+              ],
+              figure: (n) => formatMoney(n, showCents: false, currency: c),
+            ),
+            if (cuts.length > 1) ...[
+              const SizedBox(height: 8),
+              Text(
+                (cuts.first.byMonth
+                    ? t.spendingAverageMonth
+                    : t.spendingAverageWeek)(
+                  formatMoney(
+                    cuts.fold(0, (n, k) => n + k.total) ~/ cuts.length,
+                    showCents: false,
+                    currency: c,
+                  ),
+                ),
+                key: ValueKey('spending-average-${c.code}'),
+                style: onest(13, color: Mid.ink2),
+              ),
+            ],
+            const SizedBox(height: 8),
+          ],
           const SizedBox(height: 14),
           for (final l in pool.lines) line(l, share(l.amount)),
           if (pool.loose != 0) ...[

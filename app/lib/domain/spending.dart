@@ -547,3 +547,65 @@ CategorySpending? _categorySpendingOf(
   }
   return (top: top, rest: rest);
 }
+
+/// One stretch of the span over time (a week, or a month of a longer
+/// span): everyday spending, and what came straight out of savings, which
+/// the chart stacks on top, lighter (owner, 2026-12-02: set apart).
+class SpendingTime {
+  const SpendingTime({
+    required this.start,
+    required this.end,
+    required this.byMonth,
+    required this.everyday,
+    required this.saved,
+  });
+  final DateTime start, end;
+  final bool byMonth;
+  final int everyday, saved;
+  int get total => everyday + saved;
+}
+
+/// The span over time for each currency that spent in it (#704, Over
+/// time): cut as a category's picture is (`spendingCuts`), from the
+/// budget's first day at the earliest and no later than [today], since
+/// nothing after it is spent yet. Every currency has every stretch.
+Map<Currency, List<SpendingTime>> spendingOverTime(
+  LedgerData data, {
+  required DateTime start,
+  required DateTime end,
+  required DateTime today,
+}) {
+  final view = data.budgetView();
+  var e = dateOnly(end);
+  if (e.isAfter(dateOnly(today))) e = dateOnly(today);
+  final s = _clipped(view, start, e);
+  if (s == null || s.isAfter(e)) return const {};
+  final cuts = spendingCuts(s, e);
+  final per = [
+    for (final c in cuts)
+      spendingOf(data, start: c.start, end: c.end, today: today),
+  ];
+  final currencies = <Currency>{
+    for (final pools in per)
+      for (final p in pools) p.currency,
+  };
+  return {
+    for (final c in currencies)
+      c: [
+        for (final (i, cut) in cuts.indexed)
+          () {
+            final p = per[i].where((x) => x.currency == c).firstOrNull;
+            final saved = p == null
+                ? 0
+                : p.saved.fold(0, (n, l) => n + l.amount);
+            return SpendingTime(
+              start: cut.start,
+              end: cut.end,
+              byMonth: cut.byMonth,
+              everyday: (p?.total ?? 0) - saved,
+              saved: saved,
+            );
+          }(),
+      ],
+  };
+}
