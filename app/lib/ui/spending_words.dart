@@ -63,7 +63,12 @@ String spendingSpanWords(
 
 /// The name under one stretch of a category's span: "1–7" for a week, the
 /// month's short name for a month.
-String spendingPartName(Words t, SpendingPart p) {
-  if (p.byMonth) return t.monthShortNames.split('|')[p.start.month - 1];
-  return p.start == p.end ? '${p.start.day}' : '${p.start.day}–${p.end.day}';
+String spendingPartName(Words t, SpendingPart p) =>
+    spendingCutName(t, p.start, p.end, p.byMonth);
+
+/// [spendingPartName] for any stretch: "1–7" for a week, the month's short
+/// name for a month.
+String spendingCutName(Words t, DateTime start, DateTime end, bool byMonth) {
+  if (byMonth) return t.monthShortNames.split('|')[start.month - 1];
+  return start == end ? '${start.day}' : '${start.day}–${end.day}';
 }

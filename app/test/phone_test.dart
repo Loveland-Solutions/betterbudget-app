@@ -2833,6 +2833,35 @@ void main() {
     );
   });
 
+  testWidgets('Reports over time on the phone: columns over the list '
+      '(#704)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, _now);
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    await _pump(
+      tester,
+      snapshot: snapshotOf(data, today: _now, madeAt: _now),
+    );
+    await _toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-spent-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('spending-view-time')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('spending-kind-quarter')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('spending-time-MNT')), findsOneWidget);
+    expect(find.text('Aug'), findsOneWidget);
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_spending_time.png'),
+    );
+  });
+
   testWidgets('Payees: a page from Accounts, a card with Save pinned, and the '
       'offer to file what waits in Not categorized (#532)', (tester) async {
     late AppDatabase db;

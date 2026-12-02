@@ -4,18 +4,15 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-// The Reports page's pie (#704; ADR 0004 "The Reports page: what was
-// spent"), shared by the computer's page and the phone's: a ring cut into
-// slices, each a share of what went out, and a tap on one opens it.
+// The Reports page's charts (#704; ADR 0004 "The Reports page: what was
+// spent"), shared by the computer's page and the phone's: the pie, a ring
+// cut into slices, each a share of what went out, a tap on one opening it;
+// and Over time's columns.
 
 /// One slice: what it stands for, how much, its color, and what a tap does
 /// (null: nothing behind it to open).
 class DonutSlice {
-  const DonutSlice({
-    required this.amount,
-    required this.color,
-    this.onTap,
-  });
+  const DonutSlice({required this.amount, required this.color, this.onTap});
   final int amount;
   final Color color;
   final VoidCallback? onTap;
@@ -145,4 +142,127 @@ class _DonutPainter extends CustomPainter {
         for (final (i, s) in slices.indexed)
           s.amount != old.slices[i].amount || s.color != old.slices[i].color,
       ].any((x) => x);
+}
+
+/// One column of Over time: its name under it, everyday spending, and what
+/// came straight out of savings on top of it, lighter.
+class TimeColumn {
+  const TimeColumn({
+    required this.label,
+    required this.everyday,
+    required this.saved,
+  });
+  final String label;
+  final int everyday, saved;
+}
+
+/// What went out each week or month as columns, each with its figure over
+/// it in whole units and its name under it.
+class SpendingColumns extends StatelessWidget {
+  const SpendingColumns({
+    super.key,
+    required this.columns,
+    required this.figure,
+    this.height = 170,
+    this.gap = 12,
+    this.small = false,
+  });
+  final List<TimeColumn> columns;
+
+  /// A column's figure as it's written over it.
+  final String Function(int) figure;
+  final double height, gap;
+
+  /// The phone's: figures and names a size smaller.
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    var top = 0;
+    for (final c in columns) {
+      final n = (c.everyday > 0 ? c.everyday : 0) + (c.saved > 0 ? c.saved : 0);
+      if (n > top) top = n;
+    }
+    double h(int amount) => top <= 0 || amount <= 0 ? 0 : amount / top * height;
+    final label = small ? 11.0 : 11.5;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: height + 22,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final (i, c) in columns.indexed) ...[
+                if (i > 0) SizedBox(width: gap),
+                Expanded(
+                  child: Column(
+                    key: ValueKey('time-column-$i'),
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (c.everyday + c.saved != 0)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            figure(c.everyday + c.saved),
+                            style: onest(label, color: Mid.ink2, tabular: true),
+                          ),
+                        ),
+                      const SizedBox(height: 4),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 72),
+                        child: Column(
+                          children: [
+                            if (c.saved > 0)
+                              Container(
+                                height: h(c.saved),
+                                decoration: BoxDecoration(
+                                  color: Mid.blue.withValues(alpha: 0.4),
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(4),
+                                  ),
+                                ),
+                              ),
+                            Container(
+                              height: h(c.everyday),
+                              decoration: BoxDecoration(
+                                color: Mid.blue,
+                                borderRadius: c.saved > 0
+                                    ? null
+                                    : const BorderRadius.vertical(
+                                        top: Radius.circular(4),
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Container(height: 1, color: Mid.rule),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (final (i, c) in columns.indexed) ...[
+              if (i > 0) SizedBox(width: gap),
+              Expanded(
+                child: Text(
+                  c.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: onest(small ? 11.5 : 12, color: Mid.ink3),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
 }

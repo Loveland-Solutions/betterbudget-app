@@ -12522,6 +12522,24 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Everyone else: 1 more} other{Everyone else: {count} more}}'**
   String spendingEveryoneElse(int count);
+
+  /// Reports page (#704): the view switch, what went out each week (a month or less) or each month (longer) as columns, over the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Over time'**
+  String get spendingViewTime;
+
+  /// Reports page, Over time (#704): under the columns when they are months; the months shown, the one today is in counted as far as it has gone.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} a month on average'**
+  String spendingAverageMonth(String amount);
+
+  /// Reports page, Over time (#704): under the columns when they are weeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} a week on average'**
+  String spendingAverageWeek(String amount);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

@@ -228,11 +228,16 @@ class _SpendingPageState extends State<_SpendingPage> {
   /// The view just picked, until the setting written comes back.
   String? _viewHere;
 
-  /// Bars or Pie, the one this phone showed last (#704): the phone's own
-  /// setting, as its open budget is.
-  bool get _pie =>
-      (_viewHere ?? widget.store.snapshot.data?.prefs[SyncKeys.reportsView]) ==
-      'pie';
+  /// Bars, Pie or Over time, the one this phone showed last (#704): the
+  /// phone's own setting, as its open budget is.
+  String get _shown => switch (_viewHere ??
+      widget.store.snapshot.data?.prefs[SyncKeys.reportsView]) {
+    'pie' => 'pie',
+    'time' => 'time',
+    _ => 'bars',
+  };
+
+  bool get _pie => _shown == 'pie';
 
   void _view(String view) {
     setState(() => _viewHere = view);
@@ -259,7 +264,10 @@ class _SpendingPageState extends State<_SpendingPage> {
     final today = widget.now();
     final data = widget.store.snapshot.data;
     final s = _span.span;
-    final pie = _pie;
+    final pie = _pie, time = _shown == 'time';
+    final overTime = time && data != null
+        ? spendingOverTime(data, start: s.start, end: s.end, today: today)
+        : const <Currency, List<SpendingTime>>{};
     final words = spendingSpanWords(t, _span.kind, s);
     final pools = data == null
         ? const <SpendingPool>[]
@@ -277,7 +285,7 @@ class _SpendingPageState extends State<_SpendingPage> {
         key: const ValueKey('spending-page'),
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          _ViewSwitch(pie: pie, onPick: _view),
+          _ViewSwitch(view: _shown, onPick: _view),
           const SizedBox(height: 4),
           _SpanBar(span: _span, today: today, onChanged: () => setState(() {})),
           ?_beganNote(context, data, s.start),
@@ -301,6 +309,52 @@ class _SpendingPageState extends State<_SpendingPage> {
                     style: onest(14, color: Mid.ink2),
                   ),
                   _phoneSpent(p.total, p.currency, size: 26, weight: 600),
+                  if (overTime[p.currency] case final cuts?
+                      when cuts.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    SpendingColumns(
+                      key: ValueKey('spending-time-${p.currency.code}'),
+                      small: true,
+                      gap: 6,
+                      height: 140,
+                      columns: [
+                        for (final k in cuts)
+                          TimeColumn(
+                            label: spendingCutName(
+                              t,
+                              k.start,
+                              k.end,
+                              k.byMonth,
+                            ),
+                            everyday: k.everyday,
+                            saved: k.saved,
+                          ),
+                      ],
+                      figure: (n) => formatMoney(
+                        n,
+                        showCents: false,
+                        currency: p.currency,
+                      ),
+                    ),
+                    if (cuts.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          (cuts.first.byMonth
+                              ? t.spendingAverageMonth
+                              : t.spendingAverageWeek)(
+                            formatMoney(
+                              cuts.fold(0, (n, k) => n + k.total) ~/
+                                  cuts.length,
+                              showCents: false,
+                              currency: p.currency,
+                            ),
+                          ),
+                          key: ValueKey('spending-average-${p.currency.code}'),
+                          style: onest(14, color: Mid.ink2),
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 8),
                   if (pie)
                     _PhonePie(pool: p, onOpen: (l) => _openLine(p, l))
@@ -675,10 +729,10 @@ class _CategorySpendingPageState extends State<_CategorySpendingPage> {
   }
 }
 
-/// Bars or Pie, over the span (#704).
+/// Bars, Pie or Over time, over the span (#704).
 class _ViewSwitch extends StatelessWidget {
-  const _ViewSwitch({required this.pie, required this.onPick});
-  final bool pie;
+  const _ViewSwitch({required this.view, required this.onPick});
+  final String view;
   final ValueChanged<String> onPick;
 
   @override
@@ -705,9 +759,11 @@ class _ViewSwitch extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        chip('bars', t.spendingViewBars, !pie),
+        chip('bars', t.spendingViewBars, view == 'bars'),
         const SizedBox(width: 8),
-        chip('pie', t.spendingViewPie, pie),
+        chip('pie', t.spendingViewPie, view == 'pie'),
+        const SizedBox(width: 8),
+        chip('time', t.spendingViewTime, view == 'time'),
       ],
     );
   }

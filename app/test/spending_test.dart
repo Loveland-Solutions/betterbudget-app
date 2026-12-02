@@ -313,6 +313,16 @@ void main() {
       )!;
       expect(own.currency, Currency.mnt);
       expect(own.payees.any((p) => p.name == 'Seoul Mart'), isFalse);
+      // Over time stacks the Safety net's on top of everyday spending, and
+      // adds up to the month.
+      final weeks = spendingOverTime(
+        data,
+        start: start,
+        end: end,
+        today: today,
+      )[Currency.mnt]!;
+      expect(weeks.fold(0, (n, w) => n + w.saved), 150000000);
+      expect(weeks.fold(0, (n, w) => n + w.total), tugrik.total);
     },
   );
 
@@ -328,5 +338,26 @@ void main() {
     final refund = pieOf([60, -5], id);
     expect(refund.top, [60]);
     expect(refund.rest, [-5]);
+  });
+
+  test('over time stops at today, and a year is its months', () async {
+    final today = DateTime(2026, 10, 20);
+    final data = await demo(today);
+    final year = spendingOverTime(
+      data,
+      start: DateTime(2026, 1, 1),
+      end: DateTime(2026, 12, 31),
+      today: today,
+    );
+    final months = year.values.first;
+    expect(months.every((m) => m.byMonth), isTrue);
+    expect(months.last.end, DateTime(2026, 10, 20));
+    final whole = spendingOf(
+      data,
+      start: DateTime(2026, 1, 1),
+      end: DateTime(2026, 10, 20),
+      today: today,
+    ).first;
+    expect(months.fold(0, (n, m) => n + m.total), whole.total);
   });
 }

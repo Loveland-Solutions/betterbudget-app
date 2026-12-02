@@ -13271,5 +13271,27 @@
         "type": "int"
       }
     }
+  },
+  "spendingViewTime": "Over time",
+  "@spendingViewTime": {
+    "description": "Reports page (#704): the view switch, what went out each week (a month or less) or each month (longer) as columns, over the list."
+  },
+  "spendingAverageMonth": "{amount} a month on average",
+  "@spendingAverageMonth": {
+    "description": "Reports page, Over time (#704): under the columns when they are months; the months shown, the one today is in counted as far as it has gone.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingAverageWeek": "{amount} a week on average",
+  "@spendingAverageWeek": {
+    "description": "Reports page, Over time (#704): under the columns when they are weeks.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

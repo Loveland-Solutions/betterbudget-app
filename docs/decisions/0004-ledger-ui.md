@@ -8897,3 +8897,13 @@ and phone; the page first opens on Bars.
   are the charts' alone, each with a day and a night shade (`donutColors` in
   `ui/spending_donut.dart`, allowed gold by `schemes_test`). On a chart a color names a
   category, nothing more.
+- **Over time** (0.169.0, the third view, sketch C): the switch is **Bars | Pie | Over
+  time**. Named Over time rather than Months: on a month's span its columns are
+  weeks. Over the bars list, a column for each week (a month or less) or month
+  (longer), each with its figure over it and its name under it, to today and no
+  further; what came straight out of the Safety net is stacked on top of a column,
+  lighter, so a hospital bill reads as savings and not as a month of everyday
+  spending; under the columns, "₮… a month on average" (or a week), the stretch today
+  is in counted as far as it has gone. A category opens on its own columns, as from
+  Bars. Sketch C's row of category chips was left out: a click on a category in the
+  list shows its columns already.
