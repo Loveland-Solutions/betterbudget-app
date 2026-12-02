@@ -722,6 +722,24 @@ String planEachPayLabel(Words t, LedgerData data, PaySchedule s) {
   return t.planEveryPayPeriodOf(payTitle(t, data, s));
 }
 
+/// A group's heading under Recurring payments on the Budget page: the
+/// words How often's menu gave it ("Every month", "Twice a month").
+String repeatGroupLabel(Words t, LedgerData? data, RepeatKey k) =>
+    switch (k.group) {
+      RepeatGroup.month => t.planRepeatMonths(1),
+      RepeatGroup.twice => t.planTwiceAMonth,
+      RepeatGroup.days =>
+        k.n % 7 == 0 ? t.planRepeatWeeks(k.n ~/ 7) : t.planRepeatDays(k.n),
+      RepeatGroup.payday => switch (data?.payScheduleById(k.pay)) {
+        final s? => planPaydayLabel(t, data!, s),
+        null => t.planEveryPayday,
+      },
+      RepeatGroup.months => t.planRepeatMonths(k.n),
+      RepeatGroup.years => t.planRepeatYears(k.n),
+      RepeatGroup.dates => t.planDatesAYear(k.n),
+      RepeatGroup.once => t.planOnce,
+    };
+
 /// What the How often button says.
 String planRepeatLabel(Words t, LedgerData data, PlanAnswers a) =>
     switch (a.repeat) {

@@ -9891,6 +9891,12 @@ void main() {
       expect(clearAll.top, greaterThanOrEqualTo(boxes.top));
       expect(clearAll.bottom, lessThanOrEqualTo(boxes.bottom));
       expect(assignAll.top, greaterThanOrEqualTo(boxes.bottom));
+      // What the month's recurring payments still ask, beside their
+      // heading (owner, 2026-12-02).
+      expect(
+        find.text('₮550,000 still to set aside in September'),
+        findsOneWidget,
+      );
       await expectLater(
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/budget_plans.png'),
@@ -9955,9 +9961,10 @@ void main() {
       // The list at its top, where no section's name is stuck over rows.
       await shown(tester, find.byKey(ValueKey('category-row-$groceries')));
       double top(Key k) => tester.getTopLeft(find.byKey(k)).dy;
-      // In sections by type (#469): Day-to-day, then Bills, which says
-      // once what its Left is; Clothing (due 12.31) before Tuition
-      // (2027.01.15), soonest first. No funds or goals: no heading.
+      // In sections by type (#469): Day-to-day, then Recurring payments,
+      // grouped by how often (owner, 2026-12-02): Tuition, every year,
+      // before Clothing, once, which comes last. No funds or goals: no
+      // heading.
       const bills = ValueKey('budget-section-bill');
       expect(
         top(const ValueKey('budget-section-dayToDay')),
@@ -9971,14 +9978,18 @@ void main() {
       expect(top(ValueKey('category-row-$groceries')), lessThan(top(bills)));
       expect(
         top(bills),
-        lessThanOrEqualTo(top(ValueKey('category-row-$clothing'))),
-      );
-      expect(
-        top(ValueKey('category-row-$clothing')),
-        lessThan(top(ValueKey('category-row-$tuition'))),
+        lessThanOrEqualTo(top(ValueKey('category-row-$tuition'))),
       );
       expect(
         top(ValueKey('category-row-$tuition')),
+        lessThan(top(ValueKey('category-row-$clothing'))),
+      );
+      expect(find.text('EVERY YEAR'), findsOneWidget);
+      expect(find.text('ONCE'), findsOneWidget);
+      expect(find.byKey(ValueKey('due-$tuition')), findsOneWidget);
+
+      expect(
+        top(ValueKey('category-row-$clothing')),
         lessThan(top(const ValueKey('budget-saved'))),
       );
       // Under them, the month's totals (#273): what was assigned, and what

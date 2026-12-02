@@ -70,7 +70,21 @@ class PhoneCategory {
     this.spentMinor = 0,
     this.fromBeforeMinor = 0,
     this.plannedMinor,
+    this.repeat,
+    this.repeatAt,
+    this.goal = false,
   });
+
+  /// How often a recurring payment comes, and where it sits in its group,
+  /// for Budget's groups under Recurring payments as the computer has them
+  /// (owner, 2026-12-02); null for any other category. Its own fields, not
+  /// [plan], which only a category made here carries.
+  final RepeatKey? repeat;
+  final DateTime? repeatAt;
+
+  /// A goal: dated, but not a recurring payment, so not in their groups or
+  /// their total.
+  final bool goal;
 
   /// This period's Assigned and Spent as the budget read them when the
   /// snapshot was made (#528), for a row opened on Budget; [spentNow]
@@ -1094,6 +1108,18 @@ PhoneSnapshot snapshotOf(
             plannedMinor: budget.lines[c.id]!.toAssign > 0
                 ? budget.lines[c.id]!.plan!.planned
                 : null,
+            repeat: switch (budget.lines[c.id]!.plan) {
+              final l? when l.plan.kind == PlanKind.byDate => repeatOf(l.plan),
+              _ => null,
+            },
+            repeatAt: switch (budget.lines[c.id]!.plan) {
+              final l? when l.plan.kind == PlanKind.byDate => repeatPlace(
+                l.plan,
+                due: l.due,
+              ),
+              _ => null,
+            },
+            goal: typeOf(data, c.id) == CategoryType.goal,
             currency: budget.lines[c.id]!.currency,
             // Its own Paid from (#180), else where its last row was paid.
             paidFromId: (data.paidFrom[c.id] ?? paidFrom[c.id])?.toString(),

@@ -977,8 +977,54 @@ List<Object?> _spendThenBills(List<PhoneCategory> categories) {
       ...spend.where((c) => c.group?.toLowerCase() == g),
     ],
     if (categories.any((c) => c.due != null)) null,
-    for (final c in categories)
-      if (c.due != null) c,
+    ..._byRepeat([
+      for (final c in categories)
+        if (c.due != null) c,
+    ]),
+  ];
+}
+
+/// A how-often group's heading under Recurring payments.
+class _RepeatMark {
+  const _RepeatMark(this.key);
+  final RepeatKey key;
+}
+
+/// The recurring payments grouped by how often they come, as on the
+/// computer (owner, 2026-12-02, sketch A): every month first, a heading
+/// over each group only with two or more, and inside a group by the day
+/// of the month or the date it waits on, so nothing moves all month. Goals
+/// follow, as they did.
+List<Object> _byRepeat(List<PhoneCategory> dated) {
+  // A category made here carries its plan; the computer's carry their group.
+  RepeatKey? keyOf(PhoneCategory c) =>
+      c.repeat ?? (c.plan == null ? null : repeatOf(c.plan!));
+  DateTime placeOf(PhoneCategory c) =>
+      c.repeatAt ??
+      (c.plan == null ? DateTime(9999) : repeatPlace(c.plan!, due: c.due));
+  bool isGoal(PhoneCategory c) => c.goal || c.type == CategoryType.goal;
+  final payments = [
+    for (final c in dated)
+      if (!isGoal(c) && keyOf(c) != null) c,
+  ];
+  payments.sort((a, b) {
+    final g = compareRepeat(keyOf(a)!, keyOf(b)!);
+    if (g != 0) return g;
+    final at = placeOf(a).compareTo(placeOf(b));
+    return at != 0 ? at : compareNames(a.name, b.name);
+  });
+  final keys = {for (final c in payments) keyOf(c)!};
+  RepeatKey? last;
+  return [
+    // Dated with nothing to group by: first, before any heading.
+    for (final c in dated)
+      if (!isGoal(c) && keyOf(c) == null) c,
+    for (final c in payments) ...[
+      if (keys.length > 1 && keyOf(c) != last) _RepeatMark(last = keyOf(c)!),
+      c,
+    ],
+    for (final c in dated)
+      if (isGoal(c)) c,
   ];
 }
 
@@ -999,15 +1045,33 @@ class _GroupHeading extends StatelessWidget {
 }
 
 class _BillsHeading extends StatelessWidget {
-  const _BillsHeading();
+  const _BillsHeading({this.toSetAside});
+
+  /// What this period's recurring payments still ask to be assigned, as
+  /// the computer says it beside its heading (owner, 2026-12-02).
+  final String? toSetAside;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-    child: Text(
-      context.t.phoneBills,
-      key: const ValueKey('bills-heading'),
-      style: onest(14, weight: 600, color: Mid.ink2),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.t.phoneBills,
+          key: const ValueKey('bills-heading'),
+          style: onest(14, weight: 600, color: Mid.ink2),
+        ),
+        if (toSetAside case final s?)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              s,
+              key: const ValueKey('recurring-to-set-aside'),
+              style: onest(13.5, color: Mid.ink2, tabular: true),
+            ),
+          ),
+      ],
     ),
   );
 }
@@ -1652,6 +1716,33 @@ class _BudgetScreenState extends State<_BudgetScreen> {
           onTap: widget.onSavings,
         ),
       };
+      // What this period's recurring payments still ask to be assigned,
+      // in the budget's currency, beside their heading (owner,
+      // 2026-12-02); nothing said when nothing is.
+      final inBudget = snapshot.budgetCurrency ?? Currency.mnt;
+      var stillAsked = 0;
+      for (final c in store.categories) {
+        if (c.due == null || c.goal || c.type == CategoryType.goal) continue;
+        if (c.currency != inBudget) continue;
+        // Paid already this period: what it asks covers money gone.
+        if (c.spentMinor > 0) continue;
+        final ask = (c.plannedMinor ?? 0) - c.assignedMinor;
+        if (ask > 0) stillAsked += ask;
+      }
+      final periodEnd = snapshot.periodEnd;
+      final toSetAside = stillAsked <= 0
+          ? null
+          : periodEnd != null
+          ? t.planRecurringToSetAsidePay(
+              formatShort(stillAsked, currency: inBudget),
+              shortDate(
+                DateTime(periodEnd.year, periodEnd.month, periodEnd.day + 1),
+              ),
+            )
+          : t.planRecurringToSetAsideMonth(
+              formatShort(stillAsked, currency: inBudget),
+              monthName(t, today.month),
+            );
       final listed = <Object?>[
         for (final sum in snapshot.sums)
           _PhoneSum(
@@ -1776,7 +1867,14 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                       );
                     }
                     final item = listed[i > newAt ? i - 1 : i];
-                    if (item == null) return const _BillsHeading();
+                    if (item == null) {
+                      return _BillsHeading(toSetAside: toSetAside);
+                    }
+                    if (item is _RepeatMark) {
+                      return _GroupHeading(
+                        repeatGroupLabel(t, snapshot.data, item.key),
+                      );
+                    }
                     if (item is _PhoneStepBand || item is _PhoneWalkBand) {
                       return item as Widget;
                     }
