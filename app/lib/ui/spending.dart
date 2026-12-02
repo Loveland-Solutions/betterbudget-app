@@ -36,10 +36,14 @@ class _SpendingPage extends StatefulWidget {
     required this.today,
     required this.keep,
     required this.onShowRows,
+    required this.onView,
   });
   final LedgerData data;
   final DateTime today;
   final _SpendingKeep keep;
+
+  /// Bars or Pie picked: this computer's own setting, kept for next time.
+  final ValueChanged<String> onView;
 
   /// A category's rows in the span, or (null) the money with no category.
   final void Function(int? category, BudgetSpan span) onShowRows;
@@ -118,11 +122,41 @@ class _SpendingPageState extends State<_SpendingPage> {
     _k.categoryIn = currency;
   });
 
+  /// The view just picked, until the setting written comes back.
+  String? _viewHere;
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final data = widget.data, today = widget.today;
     final span = _span;
+    // Bars or Pie, the one this computer showed last (#704).
+    final pie = (_viewHere ?? data.prefs[SyncKeys.reportsView]) == 'pie';
+    Widget viewChip(String view, String label) => _SpendingChip(
+      key: ValueKey('spending-view-$view'),
+      label: label,
+      chosen: pie == (view == 'pie'),
+      onTap: () {
+        setState(() => _viewHere = view);
+        widget.onView(view);
+      },
+    );
+    final views = DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: Mid.rule),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            viewChip('bars', t.spendingViewBars),
+            viewChip('pie', t.spendingViewPie),
+          ],
+        ),
+      ),
+    );
     final words = spendingSpanWords(t, _k.kind, span);
     final rowsSpan = (
       start: span.start,
@@ -307,6 +341,7 @@ class _SpendingPageState extends State<_SpendingPage> {
           ),
         ),
         const SizedBox(width: 16),
+        views,
         const Spacer(),
         chooser,
       ],
@@ -315,11 +350,18 @@ class _SpendingPageState extends State<_SpendingPage> {
     final List<Widget> body;
     if (shown != null) {
       body = [
-        _CategorySpendingPanel(
-          spending: shown,
-          words: words,
-          onShowRows: () => widget.onShowRows(shown.id, rowsSpan),
-        ),
+        if (pie)
+          _CategoryPiePanel(
+            spending: shown,
+            words: words,
+            onShowRows: () => widget.onShowRows(shown.id, rowsSpan),
+          )
+        else
+          _CategorySpendingPanel(
+            spending: shown,
+            words: words,
+            onShowRows: () => widget.onShowRows(shown.id, rowsSpan),
+          ),
       ];
     } else {
       final pools = spendingOf(
@@ -341,12 +383,20 @@ class _SpendingPageState extends State<_SpendingPage> {
           : [
               for (final (i, p) in pools.indexed) ...[
                 if (i > 0) const SizedBox(height: 14),
-                _SpendingBarsPanel(
-                  pool: p,
-                  words: words,
-                  onOpen: _open,
-                  onLoose: () => widget.onShowRows(null, rowsSpan),
-                ),
+                if (pie)
+                  _SpendingPiePanel(
+                    pool: p,
+                    words: words,
+                    onOpen: _open,
+                    onLoose: () => widget.onShowRows(null, rowsSpan),
+                  )
+                else
+                  _SpendingBarsPanel(
+                    pool: p,
+                    words: words,
+                    onOpen: _open,
+                    onLoose: () => widget.onShowRows(null, rowsSpan),
+                  ),
               ],
             ];
     }
@@ -811,6 +861,397 @@ class _CategorySpendingPanel extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A line of the pie's list: its slice's color, name, amount and share; a
+/// line with no slice (a category inside Everything else, savings) has an
+/// empty spot where the color is.
+class _PieLegendRow extends StatelessWidget {
+  const _PieLegendRow({
+    super.key,
+    required this.name,
+    required this.amount,
+    required this.currency,
+    required this.percent,
+    this.color,
+    this.onTap,
+    this.open,
+    this.quiet = false,
+    this.indent = false,
+  });
+  final String name;
+  final int amount;
+  final Currency currency;
+  final String percent;
+  final Color? color;
+  final VoidCallback? onTap;
+
+  /// Everything else: null for any other line; else whether it's open.
+  final bool? open;
+  final bool quiet;
+  final bool indent;
+
+  @override
+  Widget build(BuildContext context) => Hoverable(
+    onTap: onTap,
+    builder: (hover) => Container(
+      height: 34,
+      decoration: BoxDecoration(
+        color: hover && onTap != null ? Mid.hover : null,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      padding: EdgeInsets.only(left: indent ? 30 : 8, right: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 22,
+            child: color == null
+                ? null
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+          ),
+          Expanded(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: onest(
+                14,
+                color: hover && onTap != null
+                    ? Mid.blue
+                    : (quiet ? Mid.ink2 : Mid.ink),
+              ),
+            ),
+          ),
+          if (open != null)
+            Icon(
+              open! ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              size: 18,
+              color: Mid.ink3,
+            ),
+          const SizedBox(width: 12),
+          _spentMoney(amount, currency, size: 14),
+          SizedBox(
+            width: 52,
+            child: Text(
+              percent,
+              textAlign: TextAlign.right,
+              style: onest(13, color: Mid.ink3, tabular: true),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A share of [total] as a person says it: "<1%" where it rounds to none.
+String _shareOf(int amount, int total) {
+  if (total <= 0 || amount <= 0) return '';
+  final p = (amount * 100 / total).round();
+  return p == 0 ? '<1%' : '$p%';
+}
+
+/// Every category that spent in one currency as a pie (#704): the five
+/// biggest a slice each, the rest together (a click on their line shows
+/// each), the money with no category grey, and what came out of savings
+/// listed under it with no slice, set apart (owner, 2026-12-02).
+class _SpendingPiePanel extends StatefulWidget {
+  const _SpendingPiePanel({
+    required this.pool,
+    required this.words,
+    required this.onOpen,
+    required this.onLoose,
+  });
+  final SpendingPool pool;
+  final String words;
+  final void Function(int id, Currency? currency) onOpen;
+  final VoidCallback onLoose;
+
+  @override
+  State<_SpendingPiePanel> createState() => _SpendingPiePanelState();
+}
+
+class _SpendingPiePanelState extends State<_SpendingPiePanel> {
+  bool _more = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final pool = widget.pool, c = pool.currency, total = pool.total;
+    final (:top, :rest) = pieOf(pool.lines, (l) => l.amount);
+    final colors = donutColors();
+    final restSum = rest.fold(0, (s, l) => s + l.amount);
+    void open(SpendingLine l) =>
+        widget.onOpen(l.id, l.otherCurrency ? c : null);
+    String key(SpendingLine l) =>
+        'spending-line-${l.id}${l.otherCurrency ? '-${c.code}' : ''}';
+    void toggle() => setState(() => _more = !_more);
+    final loose = pool.looseIsUncategorized ? widget.onLoose : null;
+    final slices = [
+      for (final (i, l) in top.indexed)
+        DonutSlice(amount: l.amount, color: colors[i], onTap: () => open(l)),
+      if (restSum > 0)
+        DonutSlice(amount: restSum, color: donutRestColor(), onTap: toggle),
+      if (pool.loose > 0)
+        DonutSlice(amount: pool.loose, color: donutLooseColor(), onTap: loose),
+    ];
+    return _SpendingPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t.spendingSpentIn(widget.words),
+            style: onest(13.5, color: Mid.ink2),
+          ),
+          const SizedBox(height: 2),
+          _spentMoney(total, c, size: 28, weight: 600),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SpendingDonut(
+                key: ValueKey('spending-pie-${c.code}'),
+                slices: slices,
+                size: 230,
+              ),
+              const SizedBox(width: 36),
+              // An amount close enough to its name to be read as its own.
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, l) in top.indexed)
+                        _PieLegendRow(
+                          key: ValueKey(key(l)),
+                          name: l.name,
+                          amount: l.amount,
+                          currency: c,
+                          percent: _shareOf(l.amount, total),
+                          color: colors[i],
+                          onTap: () => open(l),
+                        ),
+                      if (rest.isNotEmpty) ...[
+                        _PieLegendRow(
+                          key: ValueKey('spending-rest-${c.code}'),
+                          name: t.spendingEverythingElse(rest.length),
+                          amount: restSum,
+                          currency: c,
+                          percent: _shareOf(restSum, total),
+                          color: donutRestColor(),
+                          open: _more,
+                          onTap: toggle,
+                        ),
+                        if (_more)
+                          for (final l in rest)
+                            _PieLegendRow(
+                              key: ValueKey(key(l)),
+                              name: l.name,
+                              amount: l.amount,
+                              currency: c,
+                              percent: _shareOf(l.amount, total),
+                              indent: true,
+                              onTap: () => open(l),
+                            ),
+                      ],
+                      if (pool.loose != 0)
+                        _PieLegendRow(
+                          key: ValueKey('spending-loose-${c.code}'),
+                          name: t.spendingLoose,
+                          amount: pool.loose,
+                          currency: c,
+                          percent: _shareOf(pool.loose, total),
+                          color: donutLooseColor(),
+                          quiet: true,
+                          onTap: loose,
+                        ),
+                      if (pool.saved.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8, bottom: 4),
+                          child: Text(
+                            t.spendingFromSavings,
+                            key: ValueKey('spending-saved-${c.code}'),
+                            style: onest(13.5, weight: 600, color: Mid.ink2),
+                          ),
+                        ),
+                        for (final l in pool.saved)
+                          _PieLegendRow(
+                            key: ValueKey(key(l)),
+                            name: l.name,
+                            amount: l.amount,
+                            currency: c,
+                            percent: _shareOf(l.amount, total),
+                            onTap: () => open(l),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One category over the span as a pie of who its money went to (#704,
+/// sketch B): the five biggest payees a slice each, the rest together.
+class _CategoryPiePanel extends StatefulWidget {
+  const _CategoryPiePanel({
+    required this.spending,
+    required this.words,
+    required this.onShowRows,
+  });
+  final CategorySpending spending;
+  final String words;
+  final VoidCallback onShowRows;
+
+  @override
+  State<_CategoryPiePanel> createState() => _CategoryPiePanelState();
+}
+
+class _CategoryPiePanelState extends State<_CategoryPiePanel> {
+  bool _more = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final s = widget.spending, c = s.currency;
+    final (:top, :rest) = pieOf(s.payees, (p) => p.amount);
+    final colors = donutColors();
+    final restSum = rest.fold(0, (n, p) => n + p.amount);
+    String nameOf(SpendingPayee p) =>
+        p.name ?? (p.cards ? t.spendingCardPayments : t.spendingNoPayee);
+    void toggle() => setState(() => _more = !_more);
+    final total = s.amount;
+    return _SpendingPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t.spendingOnIn(s.name, widget.words),
+            style: onest(13.5, color: Mid.ink2),
+          ),
+          const SizedBox(height: 2),
+          _spentMoney(s.amount, c, size: 28, weight: 600),
+          if (s.assigned != 0) ...[
+            const SizedBox(height: 4),
+            Text(
+              t.spendingAssigned(
+                formatMoney(s.assigned, currency: c),
+                widget.words,
+              ),
+              key: const ValueKey('spending-assigned'),
+              style: onest(13, color: Mid.ink2),
+            ),
+          ],
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SpendingDonut(
+                key: const ValueKey('spending-payee-pie'),
+                slices: [
+                  for (final (i, p) in top.indexed)
+                    DonutSlice(amount: p.amount, color: colors[i]),
+                  if (restSum > 0)
+                    DonutSlice(
+                      amount: restSum,
+                      color: donutRestColor(),
+                      onTap: toggle,
+                    ),
+                ],
+                size: 230,
+              ),
+              const SizedBox(width: 36),
+              // An amount close enough to its name to be read as its own.
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8, bottom: 4),
+                        child: Text(
+                          t.spendingWhere,
+                          style: onest(14, weight: 600),
+                        ),
+                      ),
+                      for (final (i, p) in top.indexed)
+                        _PieLegendRow(
+                          name: nameOf(p),
+                          amount: p.amount,
+                          currency: c,
+                          percent: _shareOf(p.amount, total),
+                          color: colors[i],
+                          quiet: p.name == null && !p.cards,
+                        ),
+                      if (rest.isNotEmpty) ...[
+                        _PieLegendRow(
+                          key: const ValueKey('spending-payees-rest'),
+                          name: t.spendingEveryoneElse(rest.length),
+                          amount: restSum,
+                          currency: c,
+                          percent: _shareOf(restSum, total),
+                          color: donutRestColor(),
+                          open: _more,
+                          onTap: toggle,
+                        ),
+                        if (_more)
+                          for (final p in rest)
+                            _PieLegendRow(
+                              name: nameOf(p),
+                              amount: p.amount,
+                              currency: c,
+                              percent: _shareOf(p.amount, total),
+                              indent: true,
+                              quiet: p.name == null && !p.cards,
+                            ),
+                      ],
+                      if (s.rows > 0) ...[
+                        const SizedBox(height: 10),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Hoverable(
+                            key: const ValueKey('spending-rows'),
+                            onTap: widget.onShowRows,
+                            builder: (hover) => Text(
+                              t.spendingShowRows(s.rows),
+                              style: onest(13.5, color: Mid.blue).copyWith(
+                                decoration: hover
+                                    ? TextDecoration.underline
+                                    : null,
+                                decorationColor: Mid.blue,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

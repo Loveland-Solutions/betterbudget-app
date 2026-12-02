@@ -225,6 +225,29 @@ class _SpendingPageState extends State<_SpendingPage> {
     null => _PhoneSpan(widget.now()),
   };
 
+  /// The view just picked, until the setting written comes back.
+  String? _viewHere;
+
+  /// Bars or Pie, the one this phone showed last (#704): the phone's own
+  /// setting, as its open budget is.
+  bool get _pie =>
+      (_viewHere ?? widget.store.snapshot.data?.prefs[SyncKeys.reportsView]) ==
+      'pie';
+
+  void _view(String view) {
+    setState(() => _viewHere = view);
+    unawaited(
+      widget.store
+          .actRow(PhoneSetPrefs({SyncKeys.reportsView: view}))
+          .then(
+            (_) {},
+            onError: (Object e) {
+              debugPrint('Keeping the Reports view on the phone failed: $e');
+            },
+          ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.store,
@@ -236,6 +259,7 @@ class _SpendingPageState extends State<_SpendingPage> {
     final today = widget.now();
     final data = widget.store.snapshot.data;
     final s = _span.span;
+    final pie = _pie;
     final words = spendingSpanWords(t, _span.kind, s);
     final pools = data == null
         ? const <SpendingPool>[]
@@ -253,6 +277,8 @@ class _SpendingPageState extends State<_SpendingPage> {
         key: const ValueKey('spending-page'),
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
+          _ViewSwitch(pie: pie, onPick: _view),
+          const SizedBox(height: 4),
           _SpanBar(span: _span, today: today, onChanged: () => setState(() {})),
           ?_beganNote(context, data, s.start),
           const SizedBox(height: 14),
@@ -276,33 +302,40 @@ class _SpendingPageState extends State<_SpendingPage> {
                   ),
                   _phoneSpent(p.total, p.currency, size: 26, weight: 600),
                   const SizedBox(height: 8),
-                  for (final l in p.lines) line(p, l, p.largest),
-                  if (p.loose != 0)
-                    _SpendingLineTile(
-                      key: ValueKey('spending-loose-${p.currency.code}'),
-                      name: t.spendingLoose,
-                      amount: p.loose,
-                      currency: p.currency,
-                      share: p.largest <= 0 || p.loose <= 0
-                          ? 0
-                          : p.loose / p.largest,
-                      quiet: true,
-                    ),
-                  // Out of savings, apart and on its own scale (owner,
-                  // 2026-12-02).
-                  if (p.saved.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      t.spendingFromSavings,
-                      key: ValueKey('spending-saved-${p.currency.code}'),
-                      style: onest(14, weight: 600, color: Mid.ink2),
-                    ),
-                    for (final l in p.saved)
-                      line(
-                        p,
-                        l,
-                        p.saved.fold(0, (m, x) => x.amount > m ? x.amount : m),
+                  if (pie)
+                    _PhonePie(pool: p, onOpen: (l) => _openLine(p, l))
+                  else ...[
+                    for (final l in p.lines) line(p, l, p.largest),
+                    if (p.loose != 0)
+                      _SpendingLineTile(
+                        key: ValueKey('spending-loose-${p.currency.code}'),
+                        name: t.spendingLoose,
+                        amount: p.loose,
+                        currency: p.currency,
+                        share: p.largest <= 0 || p.loose <= 0
+                            ? 0
+                            : p.loose / p.largest,
+                        quiet: true,
                       ),
+                    // Out of savings, apart and on its own scale (owner,
+                    // 2026-12-02).
+                    if (p.saved.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        t.spendingFromSavings,
+                        key: ValueKey('spending-saved-${p.currency.code}'),
+                        style: onest(14, weight: 600, color: Mid.ink2),
+                      ),
+                      for (final l in p.saved)
+                        line(
+                          p,
+                          l,
+                          p.saved.fold(
+                            0,
+                            (m, x) => x.amount > m ? x.amount : m,
+                          ),
+                        ),
+                    ],
                   ],
                 ],
               ),
@@ -323,16 +356,21 @@ class _SpendingPageState extends State<_SpendingPage> {
     amount: l.amount,
     currency: p.currency,
     share: top <= 0 || l.amount <= 0 ? 0 : l.amount / top,
-    onTap: () => unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => _CategorySpendingPage(
-            store: widget.store,
-            now: widget.now,
-            category: l.id,
-            currency: l.otherCurrency ? p.currency : null,
-            span: _span.copy(),
-          ),
+    onTap: () => _openLine(p, l),
+  );
+
+  /// Category [l] on a page of its own, in [p]'s currency, on this span
+  /// and in this view.
+  void _openLine(SpendingPool p, SpendingLine l) => unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _CategorySpendingPage(
+          store: widget.store,
+          now: widget.now,
+          category: l.id,
+          currency: l.otherCurrency ? p.currency : null,
+          span: _span.copy(),
+          pie: _pie,
         ),
       ),
     ),
@@ -430,7 +468,11 @@ class _CategorySpendingPage extends StatefulWidget {
     required this.category,
     required this.span,
     this.currency,
+    this.pie = false,
   });
+
+  /// Its payees as a pie, as the page it was opened from shows Pie.
+  final bool pie;
   final PhoneStore store;
   final DateTime Function() now;
   final int category;
@@ -515,114 +557,427 @@ class _CategorySpendingPageState extends State<_CategorySpendingPage> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    height: chart + 20,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                  if (widget.pie)
+                    _PhonePayeePie(spending: c)
+                  else ...[
+                    SizedBox(
+                      height: chart + 20,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final (i, p) in c.parts.indexed) ...[
+                            if (i > 0) const SizedBox(width: 6),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  // Its figure over it, in whole tugrik: a
+                                  // column is read by its height, then this.
+                                  if (p.amount != 0)
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        '${p.amount < 0 ? '+' : ''}'
+                                        '${formatMoney(p.amount.abs(), showCents: false, currency: c.currency)}',
+                                        style: onest(
+                                          11,
+                                          color: Mid.ink2,
+                                          tabular: true,
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 3),
+                                  Container(
+                                    key: ValueKey('spending-part-$i'),
+                                    height: top <= 0 || p.amount <= 0
+                                        ? 0
+                                        : (p.amount / top * chart).clamp(
+                                            2.0,
+                                            chart,
+                                          ),
+                                    decoration: BoxDecoration(
+                                      color: Mid.blue,
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(3),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, color: Mid.rule),
+                    const SizedBox(height: 4),
+                    Row(
                       children: [
                         for (final (i, p) in c.parts.indexed) ...[
                           if (i > 0) const SizedBox(width: 6),
                           Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                // Its figure over it, in whole tugrik: a
-                                // column is read by its height, then this.
-                                if (p.amount != 0)
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      '${p.amount < 0 ? '+' : ''}'
-                                      '${formatMoney(p.amount.abs(), showCents: false, currency: c.currency)}',
-                                      style: onest(
-                                        11,
-                                        color: Mid.ink2,
-                                        tabular: true,
-                                      ),
-                                    ),
-                                  ),
-                                const SizedBox(height: 3),
-                                Container(
-                                  key: ValueKey('spending-part-$i'),
-                                  height: top <= 0 || p.amount <= 0
-                                      ? 0
-                                      : (p.amount / top * chart).clamp(
-                                          2.0,
-                                          chart,
-                                        ),
-                                  decoration: BoxDecoration(
-                                    color: Mid.blue,
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(3),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              spendingPartName(t, p),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.clip,
+                              style: onest(11.5, color: Mid.ink3),
                             ),
                           ),
                         ],
                       ],
                     ),
-                  ),
-                  Divider(height: 1, color: Mid.rule),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      for (final (i, p) in c.parts.indexed) ...[
-                        if (i > 0) const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            spendingPartName(t, p),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.clip,
-                            style: onest(11.5, color: Mid.ink3),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            _SpendingCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(t.spendingWhere, style: onest(15, weight: 600)),
-                  const SizedBox(height: 4),
-                  for (final p in c.payees)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 36),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              p.name ??
-                                  (p.cards
-                                      ? t.spendingCardPayments
-                                      : t.spendingNoPayee),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: onest(
-                                15,
-                                color: p.name == null && !p.cards
-                                    ? Mid.ink2
-                                    : Mid.ink,
+            if (!widget.pie) ...[
+              const SizedBox(height: 12),
+              _SpendingCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(t.spendingWhere, style: onest(15, weight: 600)),
+                    const SizedBox(height: 4),
+                    for (final p in c.payees)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 36),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                p.name ??
+                                    (p.cards
+                                        ? t.spendingCardPayments
+                                        : t.spendingNoPayee),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: onest(
+                                  15,
+                                  color: p.name == null && !p.cards
+                                      ? Mid.ink2
+                                      : Mid.ink,
+                                ),
                               ),
                             ),
-                          ),
-                          _phoneSpent(p.amount, c.currency, weight: 400),
-                        ],
+                            _phoneSpent(p.amount, c.currency, weight: 400),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Bars or Pie, over the span (#704).
+class _ViewSwitch extends StatelessWidget {
+  const _ViewSwitch({required this.pie, required this.onPick});
+  final bool pie;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    Widget chip(String view, String label, bool on) => ChoiceChip(
+      key: ValueKey('spending-view-$view'),
+      label: Text(label),
+      selected: on,
+      showCheckmark: false,
+      onSelected: (_) {
+        if (!on) onPick(view);
+      },
+      labelStyle: onest(
+        14,
+        weight: on ? 600 : 400,
+        color: on ? Mid.onAccent : Mid.ink2,
+      ),
+      selectedColor: Mid.blue,
+      backgroundColor: Mid.card,
+      side: BorderSide(color: Mid.rule),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+    );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        chip('bars', t.spendingViewBars, !pie),
+        const SizedBox(width: 8),
+        chip('pie', t.spendingViewPie, pie),
+      ],
+    );
+  }
+}
+
+/// A line under the phone's pie: its slice's color, name and amount.
+class _PhonePieRow extends StatelessWidget {
+  const _PhonePieRow({
+    super.key,
+    required this.name,
+    required this.amount,
+    required this.currency,
+    this.color,
+    this.onTap,
+    this.open,
+    this.quiet = false,
+    this.indent = false,
+  });
+  final String name;
+  final int amount;
+  final Currency currency;
+  final Color? color;
+  final VoidCallback? onTap;
+  final bool? open;
+  final bool quiet, indent;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Padding(
+        padding: EdgeInsets.only(left: indent ? 26 : 0),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 24,
+              child: color == null
+                  ? null
+                  : Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+            ),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: onest(15, color: quiet ? Mid.ink2 : Mid.ink),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _phoneSpent(amount, currency),
+            if (open != null)
+              Icon(
+                open! ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                size: 20,
+                color: Mid.ink3,
+              )
+            else if (onTap != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Text('›', style: onest(20, color: Mid.ink3)),
+              ),
+          ],
+        ),
+      ),
+    );
+    return onTap == null
+        ? row
+        : InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(8),
+            child: row,
+          );
+  }
+}
+
+/// Every category of one currency as a pie, at phone size: the five
+/// biggest a slice each, the rest together and shown from their line, the
+/// money with no category grey, savings listed apart with no slice.
+class _PhonePie extends StatefulWidget {
+  const _PhonePie({required this.pool, required this.onOpen});
+  final SpendingPool pool;
+  final ValueChanged<SpendingLine> onOpen;
+
+  @override
+  State<_PhonePie> createState() => _PhonePieState();
+}
+
+class _PhonePieState extends State<_PhonePie> {
+  bool _more = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final p = widget.pool, c = p.currency;
+    final (:top, :rest) = pieOf(p.lines, (l) => l.amount);
+    final colors = donutColors();
+    final restSum = rest.fold(0, (s, l) => s + l.amount);
+    void toggle() => setState(() => _more = !_more);
+    String key(SpendingLine l) =>
+        'spending-line-${l.id}${l.otherCurrency ? '-${c.code}' : ''}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: SpendingDonut(
+            key: ValueKey('spending-pie-${c.code}'),
+            size: 200,
+            ground: Mid.card,
+            slices: [
+              for (final (i, l) in top.indexed)
+                DonutSlice(
+                  amount: l.amount,
+                  color: colors[i],
+                  onTap: () => widget.onOpen(l),
+                ),
+              if (restSum > 0)
+                DonutSlice(
+                  amount: restSum,
+                  color: donutRestColor(),
+                  onTap: toggle,
+                ),
+              if (p.loose > 0)
+                DonutSlice(amount: p.loose, color: donutLooseColor()),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final (i, l) in top.indexed)
+          _PhonePieRow(
+            key: ValueKey(key(l)),
+            name: l.name,
+            amount: l.amount,
+            currency: c,
+            color: colors[i],
+            onTap: () => widget.onOpen(l),
+          ),
+        if (rest.isNotEmpty) ...[
+          _PhonePieRow(
+            key: ValueKey('spending-rest-${c.code}'),
+            name: t.spendingEverythingElse(rest.length),
+            amount: restSum,
+            currency: c,
+            color: donutRestColor(),
+            open: _more,
+            onTap: toggle,
+          ),
+          if (_more)
+            for (final l in rest)
+              _PhonePieRow(
+                key: ValueKey(key(l)),
+                name: l.name,
+                amount: l.amount,
+                currency: c,
+                indent: true,
+                onTap: () => widget.onOpen(l),
+              ),
+        ],
+        if (p.loose != 0)
+          _PhonePieRow(
+            key: ValueKey('spending-loose-${c.code}'),
+            name: t.spendingLoose,
+            amount: p.loose,
+            currency: c,
+            color: donutLooseColor(),
+            quiet: true,
+          ),
+        if (p.saved.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            t.spendingFromSavings,
+            key: ValueKey('spending-saved-${c.code}'),
+            style: onest(14, weight: 600, color: Mid.ink2),
+          ),
+          for (final l in p.saved)
+            _PhonePieRow(
+              key: ValueKey(key(l)),
+              name: l.name,
+              amount: l.amount,
+              currency: c,
+              onTap: () => widget.onOpen(l),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One category's payees as a pie, at phone size.
+class _PhonePayeePie extends StatefulWidget {
+  const _PhonePayeePie({required this.spending});
+  final CategorySpending spending;
+
+  @override
+  State<_PhonePayeePie> createState() => _PhonePayeePieState();
+}
+
+class _PhonePayeePieState extends State<_PhonePayeePie> {
+  bool _more = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final s = widget.spending, c = s.currency;
+    final (:top, :rest) = pieOf(s.payees, (p) => p.amount);
+    final colors = donutColors();
+    final restSum = rest.fold(0, (n, p) => n + p.amount);
+    void toggle() => setState(() => _more = !_more);
+    String nameOf(SpendingPayee p) =>
+        p.name ?? (p.cards ? t.spendingCardPayments : t.spendingNoPayee);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: SpendingDonut(
+            key: const ValueKey('spending-payee-pie'),
+            size: 200,
+            ground: Mid.card,
+            slices: [
+              for (final (i, p) in top.indexed)
+                DonutSlice(amount: p.amount, color: colors[i]),
+              if (restSum > 0)
+                DonutSlice(
+                  amount: restSum,
+                  color: donutRestColor(),
+                  onTap: toggle,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(t.spendingWhere, style: onest(15, weight: 600)),
+        for (final (i, p) in top.indexed)
+          _PhonePieRow(
+            name: nameOf(p),
+            amount: p.amount,
+            currency: c,
+            color: colors[i],
+            quiet: p.name == null && !p.cards,
+          ),
+        if (rest.isNotEmpty) ...[
+          _PhonePieRow(
+            key: const ValueKey('spending-payees-rest'),
+            name: t.spendingEveryoneElse(rest.length),
+            amount: restSum,
+            currency: c,
+            color: donutRestColor(),
+            open: _more,
+            onTap: toggle,
+          ),
+          if (_more)
+            for (final p in rest)
+              _PhonePieRow(
+                name: nameOf(p),
+                amount: p.amount,
+                currency: c,
+                indent: true,
+                quiet: p.name == null && !p.cards,
+              ),
+        ],
+      ],
     );
   }
 }

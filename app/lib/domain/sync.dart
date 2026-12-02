@@ -16,6 +16,10 @@ abstract final class SyncKeys {
   /// have Business open while another has Household.
   static const openBudget = '${prefix}openBudget';
 
+  /// The Reports page's view this computer or phone showed last (#704):
+  /// `bars` or `pie`. Each one's own, as the budget open is.
+  static const reportsView = '${prefix}reportsView';
+
   /// For each computer that has written this ledger to a folder: how many
   /// times, and what it calls itself. JSON, `{"<id>": {"n": 3, "name": "…"}}`.
   static const computers = '${prefix}computers';

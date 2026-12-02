@@ -315,4 +315,18 @@ void main() {
       expect(own.payees.any((p) => p.name == 'Seoul Mart'), isFalse);
     },
   );
+
+  test('a pie: five slices and the rest together, or six when the rest is '
+      'one; a refund has no slice', () {
+    int id(int x) => x;
+    final six = pieOf([60, 50, 40, 30, 20, 10], id);
+    expect(six.top, [60, 50, 40, 30, 20, 10]);
+    expect(six.rest, isEmpty);
+    final seven = pieOf([60, 50, 40, 30, 20, 10, 5], id);
+    expect(seven.top, [60, 50, 40, 30, 20]);
+    expect(seven.rest, [10, 5]);
+    final refund = pieOf([60, -5], id);
+    expect(refund.top, [60]);
+    expect(refund.rest, [-5]);
+  });
 }

@@ -9062,4 +9062,32 @@ class WordsEn extends Words {
 
   @override
   String get spendingFromSavings => 'Spent from savings';
+
+  @override
+  String get spendingViewBars => 'Bars';
+
+  @override
+  String get spendingViewPie => 'Pie';
+
+  @override
+  String spendingEverythingElse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Everything else: $count more',
+      one: 'Everything else: 1 more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spendingEveryoneElse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Everyone else: $count more',
+      one: 'Everyone else: 1 more',
+    );
+    return '$_temp0';
+  }
 }

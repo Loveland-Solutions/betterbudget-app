@@ -78,6 +78,10 @@ void main() {
       // "Let's make still to spend yellow"): income green, spent red,
       // what hasn't gone yet gold. Its one use for money not yet spent.
       'budget.dart',
+      // The Reports page's pie (owner, 2026-12-02: "You can break the
+      // rules in the chart screen. We need colors."): a slice's color names
+      // a category, nothing more.
+      'spending_donut.dart',
     };
     final using = [
       for (final f in Directory('lib/ui').listSync(recursive: true))

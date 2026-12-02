@@ -13245,5 +13245,31 @@
   "spendingFromSavings": "Spent from savings",
   "@spendingFromSavings": {
     "description": "Reports page (#704): the heading over what was spent out of the Safety net, set apart from everyday spending under it (owner, 2026-12-02). A Fund or Goal is among everyday spending."
+  },
+  "spendingViewBars": "Bars",
+  "@spendingViewBars": {
+    "description": "Reports page (#704): the view switch, every category as a bar, most first."
+  },
+  "spendingViewPie": "Pie",
+  "@spendingViewPie": {
+    "description": "Reports page (#704): the view switch, every category as a slice of a pie (the owner's word: 'pie charts or something')."
+  },
+  "spendingEverythingElse": "{count, plural, =1{Everything else: 1 more} other{Everything else: {count} more}}",
+  "@spendingEverythingElse": {
+    "description": "Reports page, Pie (#704): the slice and line for the categories past the five biggest together. A click on the line shows each of them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spendingEveryoneElse": "{count, plural, =1{Everyone else: 1 more} other{Everyone else: {count} more}}",
+  "@spendingEveryoneElse": {
+    "description": "Reports page, Pie, one category (#704): the slice and line for the payees past the five biggest together. A click on the line shows each of them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -2780,6 +2780,59 @@ void main() {
     expect(find.byKey(const ValueKey('spending-page')), findsOneWidget);
   });
 
+  testWidgets('Reports as a pie on the phone: the five biggest a slice each, '
+      'the rest opened from their line, a category a pie of its payees '
+      '(#704)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, _now);
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    await _pump(
+      tester,
+      snapshot: snapshotOf(data, today: _now, madeAt: _now),
+    );
+    await _toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-spent-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('spending-view-pie')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('spending-pie-MNT')), findsOneWidget);
+    final lines = spendingOf(
+      data,
+      start: DateTime(2026, 10, 1),
+      end: DateTime(2026, 10, 31),
+      today: _now,
+    ).first.lines;
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_spending_pie.png'),
+    );
+    if (lines.length > 6) {
+      expect(
+        find.byKey(ValueKey('spending-line-${lines[5].id}')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('spending-rest-MNT')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('spending-line-${lines[5].id}')),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(find.byKey(ValueKey('spending-line-${lines[0].id}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('spending-payee-pie')), findsOneWidget);
+    expect(find.text('Where it went'), findsOneWidget);
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_spending_category_pie.png'),
+    );
+  });
+
   testWidgets('Payees: a page from Accounts, a card with Save pinned, and the '
       'offer to file what waits in Not categorized (#532)', (tester) async {
     late AppDatabase db;
