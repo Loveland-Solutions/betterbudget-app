@@ -834,6 +834,30 @@ String billPaidKey(int rowTxnId) => 'bill.paid.$rowTxnId';
 /// What every [billPaidKey] starts with.
 const billPaidPrefix = 'bill.paid.';
 
+/// The same setting for a further payment one split row made, under
+/// [categoryId] (#714: a receipt split over Tithing and Fast offering
+/// pays both). The row's own tie holds one category; each other part's is
+/// kept here. [billPaidKey]'s values, under the same prefix.
+String billPartKey(int rowTxnId, int categoryId) =>
+    '$billPaidPrefix$rowTxnId.$categoryId';
+
+/// A payment a row was taken to have made: [category] it counts in (null
+/// for a bill typed by hand), and [part] true when it is kept under
+/// [billPartKey] and not as the row's own tie.
+typedef BillTie = ({int? category, bool part, BillPaidRecord record});
+
+/// The payments [r] was taken to have made, the row's own first.
+List<BillTie> billTies(Map<String, String> prefs, RegisterRow r) => [
+  if (decodeBillPaid(prefs[billPaidKey(r.txnId)]) case final record?)
+    (category: r.planCategoryId, part: false, record: record),
+  for (final id in <int>{
+    ?r.categoryId,
+    for (final l in r.splitLines) l.accountId,
+  })
+    if (decodeBillPaid(prefs[billPartKey(r.txnId, id)]) case final record?)
+      (category: id, part: true, record: record),
+];
+
 /// The setting on a transfer from one budget's account into another's
 /// (#675, piece 4): the category, in the budget the money leaves, it is
 /// spent under there. With none it is spent with no category yet; in the

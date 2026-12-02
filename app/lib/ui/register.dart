@@ -4,7 +4,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
-import '../domain/budget.dart' show BillFit, BillPayment, isUncategorized;
+import '../domain/budget.dart'
+    show BillFit, BillPayment, billPaidPart, isUncategorized;
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import '../domain/sync.dart' show MadeHow;
@@ -193,9 +194,9 @@ class RegisterActions {
   /// No to "Paid on 10.13?": the row is something else, and the bill stays.
   final void Function(RegisterRow bill, RegisterRow found)? onNotIt;
 
-  /// "Not this bill" on a row that was taken as a bill paid: the bill
-  /// comes back to pay.
-  final ValueChanged<RegisterRow>? onNotThisBill;
+  /// "Not this bill" on a row that was taken as a bill paid ([tie], a
+  /// split can hold several): the bill comes back to pay.
+  final void Function(RegisterRow row, BillTie tie)? onNotThisBill;
 
   /// "No bill this time" on a category's scheduled bill: it won't come.
   final ValueChanged<RegisterRow>? onNoBill;
@@ -369,14 +370,15 @@ class RegisterPanel extends StatelessWidget {
     this.uncategorizedTo,
     this.looksPaid = const {},
     this.notItFor = _noNotIt,
-    this.paysBill = _paysNoBill,
+    this.billsPaidBy = _paysNoBill,
     this.accountNamed,
   });
 
-  static bool _paysNoBill(int _) => false;
+  static List<BillTie> _paysNoBill(RegisterRow _) => const [];
 
-  /// A row taken as a bill paid ([billPaidKey]): its bar has Not this bill.
-  final bool Function(int txnId) paysBill;
+  /// The bills a row was taken to have paid ([billTies]): its bar has Not
+  /// this bill for each.
+  final List<BillTie> Function(RegisterRow row) billsPaidBy;
 
   static Set<int> _noNotIt(int _) => const {};
 
@@ -598,7 +600,7 @@ class RegisterPanel extends StatelessWidget {
             categories: categories,
             accounts: transferTargets,
             actions: actions,
-            paysBill: paysBill(r.txnId),
+            billsPaid: billsPaidBy(r),
           )
         : null;
 
@@ -634,6 +636,7 @@ class RegisterPanel extends StatelessWidget {
       return _PaidAskLine(
         key: ValueKey('looks-paid-${r.txnId}-${found.txnId}'),
         found: found,
+        paid: billPaidPart(p),
         account: found.accountId == r.accountId
             ? null
             : accountNamed?.call(found.accountId),
@@ -1150,11 +1153,11 @@ class _RowActions extends StatelessWidget {
     required this.categories,
     required this.accounts,
     required this.actions,
-    this.paysBill = false,
+    this.billsPaid = const [],
   });
 
-  /// Taken as a bill paid: it may not have been.
-  final bool paysBill;
+  /// The bills it was taken to have paid: it may not have.
+  final List<BillTie> billsPaid;
 
   final RegisterRow row;
   final List<AccountInfo> categories;
@@ -1282,12 +1285,23 @@ class _RowActions extends StatelessWidget {
               if (!r.scheduled) clearButton,
               ?move,
               // Taken as a category's bill paid: it may not have been.
-              if (!r.scheduled && paysBill && actions.onNotThisBill != null)
-                BarButton(
-                  key: const ValueKey('not-this-bill'),
-                  label: t.rowsNotThisBill,
-                  onTap: () => actions.onNotThisBill!(r),
-                ),
+              // A split names which, since it can pay several (#714).
+              if (!r.scheduled && actions.onNotThisBill != null)
+                for (final tie in billsPaid)
+                  BarButton(
+                    key: ValueKey(
+                      r.kind == RowKind.split
+                          ? 'not-this-bill-${tie.category}'
+                          : 'not-this-bill',
+                    ),
+                    label: switch (r.splitLines
+                        .where((l) => l.accountId == tie.category)
+                        .firstOrNull) {
+                      final line? => t.rowsNotThePayment(line.name),
+                      null => t.rowsNotThisBill,
+                    },
+                    onTap: () => actions.onNotThisBill!(r, tie),
+                  ),
               // A category's bill: deleting it was always skipping it, so
               // the button says so, and its money stays for the next.
               if (r.scheduled &&
@@ -1861,12 +1875,16 @@ class _PaidAskLine extends StatelessWidget {
   const _PaidAskLine({
     super.key,
     required this.found,
+    required this.paid,
     required this.account,
     required this.onShow,
     required this.onYes,
     required this.onNo,
   });
   final RegisterRow found;
+
+  /// What it paid toward this bill: a split's part ([billPaidPart]).
+  final int paid;
 
   /// The account [found] is in, when it isn't the bill's.
   final String? account;
@@ -1879,7 +1897,7 @@ class _PaidAskLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final amount = formatMoney(found.amount, currency: found.currency);
+    final amount = formatMoney(paid, currency: found.currency);
     final text = account == null
         ? t.rowsPaidOnAsk(sayDate(t, found.date), rowPayee(t, found), amount)
         : t.rowsPaidOnAskFrom(

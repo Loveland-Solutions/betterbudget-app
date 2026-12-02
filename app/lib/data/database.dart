@@ -4970,7 +4970,9 @@ class AppDatabase extends _$AppDatabase {
   /// write. Returns the bills scheduled, the ones skipped, the settings
   /// written and the row's category before ([filed], empty when it
   /// wasn't), for undo, and the date of the plan's next bill, for the
-  /// popup.
+  /// popup. A split that has already paid another category's bill keeps
+  /// this one under [billPartKey] instead (#714); [onRow] says whether the
+  /// row's own tie was set, which is all an undo has to take off it.
   Future<
     ({
       List<int> made,
@@ -4978,6 +4980,7 @@ class AppDatabase extends _$AppDatabase {
       Map<String, String> wrote,
       Map<int, int> filed,
       DateTime? next,
+      bool onRow,
     })
   >
   payBill({
@@ -5010,9 +5013,12 @@ class AppDatabase extends _$AppDatabase {
         .where((e) => e.accountId == billAccountId)
         .firstOrNull
         ?.amountMinor;
-    if (tie && planCategoryId != null) {
-      await setPlanBill(foundId, planCategoryId);
-    }
+    final part =
+        tie &&
+        planCategoryId != null &&
+        await _paysAnother(foundId, planCategoryId);
+    final onRow = tie && planCategoryId != null && !part;
+    if (onRow) await setPlanBill(foundId, planCategoryId);
     if (rest != null) {
       if (sides.length != 2) {
         throw NotFoundException(DbProblem.notSingleCategory);
@@ -5050,7 +5056,9 @@ class AppDatabase extends _$AppDatabase {
       }
       made.addAll(await ensurePlanBills(today, only: planCategoryId));
     }
-    final record = billPaidKey(foundId);
+    final record = part
+        ? billPartKey(foundId, planCategoryId)
+        : billPaidKey(foundId);
     wrote[record] = encodeBillPaid((
       bill: billId,
       date: parseDateKey(bill.date),
@@ -5067,8 +5075,40 @@ class AppDatabase extends _$AppDatabase {
       wrote: wrote,
       filed: filed,
       next: next?.date,
+      onRow: onRow,
     );
   });
+
+  /// Whether [transactionId] is a split already tied to the bill of a
+  /// category other than [categoryId], with its line still there.
+  Future<bool> _paysAnother(int transactionId, int categoryId) async {
+    final row = await (select(
+      transactions,
+    )..where((t) => t.id.equals(transactionId))).getSingle();
+    final other = row.planCategoryId;
+    if (other == null || other == categoryId) return false;
+    return !(await _splitsOffPlan([
+      transactionId,
+    ], other)).contains(transactionId);
+  }
+
+  /// The rows that paid [categoryId]'s bill as one part of a split
+  /// ([billPartKey]) and are still in the ledger.
+  Future<List<TransactionRow>> _partsPaying(int categoryId) async {
+    final settings = await (select(
+      preferences,
+    )..where((p) => p.key.like('$billPaidPrefix%.$categoryId'))).get();
+    final ids = [
+      for (final s in settings)
+        ?int.tryParse(
+          s.key.substring(billPaidPrefix.length, s.key.lastIndexOf('.')),
+        ),
+    ];
+    if (ids.isEmpty) return const [];
+    return (select(
+      transactions,
+    )..where((t) => t.id.isIn(ids) & t.deletedAt.isNull())).get();
+  }
 
   /// [categoryId]'s plan's soonest scheduled bill, or the soonest dated
   /// after [after]; null when there is none.
@@ -5094,8 +5134,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// "Not this bill" (ADR 0004, "A bill paid another way"): [rowId] was
-  /// taken as a bill paid ([payBill], whose [record] it keeps) and wasn't.
-  /// It is untied, and what the tie did is put back: the bill is to pay
+  /// taken as a bill paid ([payBill], whose [record] it keeps) and wasn't;
+  /// with [part], the one [planCategoryId]'s line of a split was
+  /// ([billPartKey]), and the row's other payments stay. It is untied, and what the tie did is put back: the bill is to pay
   /// again in full, the bills skipped with it come back, and the bill
   /// doesn't ask about the row again ([billNotItKey]). The plan's bills
   /// are then kept scheduled. Returns what was scheduled, for undo.
@@ -5104,8 +5145,9 @@ class AppDatabase extends _$AppDatabase {
     required int? planCategoryId,
     required BillPaidRecord record,
     required DateTime today,
+    bool part = false,
   }) => transaction(() async {
-    if (planCategoryId != null) await setPlanBill(rowId, null);
+    if (planCategoryId != null && !part) await setPlanBill(rowId, null);
     if (record.amount case final was?) {
       final sides = await (select(
         entries,
@@ -5137,7 +5179,10 @@ class AppDatabase extends _$AppDatabase {
         rowId,
       }.join(','),
     );
-    await setPreference(billPaidKey(rowId), null);
+    await setPreference(
+      part ? billPartKey(rowId, planCategoryId!) : billPaidKey(rowId),
+      null,
+    );
     return planCategoryId == null
         ? const <int>[]
         : ensurePlanBills(today, only: planCategoryId);
@@ -5255,13 +5300,15 @@ class AppDatabase extends _$AppDatabase {
       for (final d in gone) {
         if (Budget.over(plan, d, pay: pay)) continue;
         // A row already there for that bill, paid early perhaps.
-        final tied =
-            await (select(transactions)..where(
-                  (x) =>
-                      x.planCategoryId.equals(plan.categoryId) &
-                      x.deletedAt.isNull(),
-                ))
-                .get();
+        final tied = [
+          ...await (select(transactions)..where(
+                (x) =>
+                    x.planCategoryId.equals(plan.categoryId) &
+                    x.deletedAt.isNull(),
+              ))
+              .get(),
+          ...await _partsPaying(plan.categoryId),
+        ];
         final there = tied.any((x) {
           final on = parseDateKey(x.date);
           return on == d || Budget.billDate(plan, on, pay: pay) == d;

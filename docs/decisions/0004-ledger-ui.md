@@ -1518,6 +1518,17 @@ What's known so far:
       is asked on the bill's line, never paid without asking (not on a
       save, a phone's rows or a bank file); Yes files the row under the
       bill's category in the same write, and Undo puts it back.
+      **A split pays each of its payments** (#714, 2026-12-02; the owner
+      paid Tithing and Fast offering with one bank row split in two, and
+      only Tithing was taken as paid). "Each row once" now means once in
+      each category: a split's line pays that category's payment, judged by
+      the line's amount, not the row's. A save that pays two says "Tithing
+      and Fast offering payments made." with one ⌘Z, and any that aren't
+      near are asked one window after another. The row's bar has a **Not
+      the Tithing payment** button for each it paid. No schema change: the
+      row keeps its first tie, and each further one is a setting
+      (`bill.paid.<row>.<category>`). A row already in from before isn't
+      tied on its own; the payment still scheduled asks on its line.
     - **A note under the category's name** says the plan (owner's pick,
       option A of three, 2026-10-01): "₮900,000 a month", "₮100,000 a
       month · up to ₮1,500,000", "₮1,500,000 set aside", "₮270,000 due

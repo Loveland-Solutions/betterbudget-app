@@ -3557,9 +3557,10 @@ class _LedgerScreenState extends State<LedgerScreen>
         planned != null &&
         (found.kind == RowKind.simple ||
             found.splitLines.any((l) => l.accountId == planned));
-    final short = bill.amount.abs() - found.amount.abs();
+    final paidPart = billPaidPart(p);
+    final short = bill.amount.abs() - paidPart.abs();
     final rest = keepRest && short > 0 && bill.kind == RowKind.simple
-        ? bill.amount - found.amount
+        ? bill.amount + paidPart.abs()
         : null;
     // The bill's "No" answers: gone with the bill; with the rest kept, a
     // row not tied to a plan is kept off it there, so it can't pay the
@@ -3580,6 +3581,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       Map<String, String> wrote,
       Map<int, int> filed,
       DateTime? next,
+      bool onRow,
     })
     done;
     try {
@@ -3633,7 +3635,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         await db.dropPlanBills(done.made);
         if (hadSkipped.isNotEmpty) await db.restoreMany(hadSkipped);
         // Only its tie: whatever was done to the row since stays.
-        if (tie) await db.setPlanBill(found.txnId, tiedBefore);
+        if (done.onRow) await db.setPlanBill(found.txnId, tiedBefore);
         if (done.filed.isNotEmpty) {
           await db.restoreCategories(done.filed, found.accountId);
         }
@@ -3645,7 +3647,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       }),
       redo: () => db.transaction(() async {
         await db.restoreSnapshot(billAfter);
-        if (tie) await db.setPlanBill(found.txnId, planned);
+        if (done.onRow) await db.setPlanBill(found.txnId, planned);
         if (done.filed.isNotEmpty && planned != null) {
           await db.setCategoryMany(
             transactionIds: done.filed.keys,
@@ -3680,6 +3682,40 @@ class _LedgerScreenState extends State<LedgerScreen>
       _clearSelection();
     }
     _did(tied.message, undo: tied.undo, redo: tied.redo);
+  }
+
+  /// The bills one save paid without asking: one action, one undo.
+  Future<void> _billsPaid(List<BillPayment> paid) async {
+    if (paid.isEmpty) return;
+    if (paid.length == 1) return _billPaid(paid.single, close: false);
+    final t = context.t;
+    final done = <_Tie>[];
+    final names = <String>[];
+    for (final p in paid) {
+      if (!mounted) break;
+      final tied = await _tieBill(p);
+      if (tied == null) continue;
+      done.add(tied);
+      names.add(rowPayee(t, p.bill));
+    }
+    if (done.isEmpty || !mounted) return;
+    _did(
+      switch (names) {
+        [_] => done.single.message,
+        [final first, final second] => t.ledgerTwoBillsPaid(first, second),
+        _ => t.ledgerBillsPaidCount(names.length),
+      },
+      undo: () => db.transaction(() async {
+        for (final tie in done.reversed) {
+          await tie.undo();
+        }
+      }),
+      redo: () => db.transaction(() async {
+        for (final tie in done) {
+          await tie.redo();
+        }
+      }),
+    );
   }
 
   /// Yes on "Paid on 10.13?": a row near its bill paid it; one that isn't
@@ -3773,15 +3809,17 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// "Not this bill" on a row taken as a bill paid: it wasn't, so what the
   /// tie did is put back ([AppDatabase.notTheBill]) and the bill won't ask
   /// about the row again.
-  Future<void> _notThisBill(RegisterRow r) async {
+  Future<void> _notThisBill(RegisterRow r, BillTie tie) async {
     final t = context.t;
     final data = _data;
     if (data == null) return;
-    final paidKey = billPaidKey(r.txnId);
+    final planned = tie.category;
+    final paidKey = tie.part
+        ? billPartKey(r.txnId, planned!)
+        : billPaidKey(r.txnId);
     final recordValue = data.prefs[paidKey];
     final record = decodeBillPaid(recordValue);
     if (record == null) return;
-    final planned = r.planCategoryId;
     final notItKey = billNotItKey(record.bill);
     final notItBefore = data.prefs[notItKey];
     final skippedBefore = {
@@ -3798,6 +3836,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         planCategoryId: planned,
         record: record,
         today: today,
+        part: tie.part,
       );
       billAfter = await db.snapshot(record.bill);
       notItAfter = await db.preference(notItKey);
@@ -3827,10 +3866,14 @@ class _LedgerScreenState extends State<LedgerScreen>
         }
         await db.setPreference(notItKey, notItBefore);
         await db.setPreference(paidKey, recordValue);
-        if (planned != null) await db.setPlanBill(r.txnId, planned);
+        if (planned != null && !tie.part) {
+          await db.setPlanBill(r.txnId, planned);
+        }
       }),
       redo: () => db.transaction(() async {
-        if (planned != null) await db.setPlanBill(r.txnId, null);
+        if (planned != null && !tie.part) {
+          await db.setPlanBill(r.txnId, null);
+        }
         await db.restoreSnapshot(billAfter);
         if (record.skipped.isNotEmpty) await db.restoreMany(record.skipped);
         for (final k in skippedBefore.keys) {
@@ -4077,17 +4120,24 @@ class _LedgerScreenState extends State<LedgerScreen>
   Future<void> _settleNow(LedgerData data, Set<int> ids) async {
     // Only a category's bill (owner, 2026-10-21): one typed by hand asks
     // on its own row.
-    final p = _payments(data).values
-        .where(
-          (x) => ids.contains(x.row.txnId) && x.bill.planCategoryId != null,
-        )
-        .firstOrNull;
-    if (p == null || !mounted) return;
-    if (p.fit == BillFit.paid && !billFoundByAmount(p)) {
-      return _billPaid(p, close: false);
+    final found = [
+      for (final x in _payments(data).values)
+        if (ids.contains(x.row.txnId) && x.bill.planCategoryId != null) x,
+    ];
+    if (found.isEmpty || !mounted) return;
+    bool sure(BillPayment p) => p.fit == BillFit.paid && !billFoundByAmount(p);
+    // A split can pay a bill in each of its categories (#714), named in
+    // the order of its lines.
+    int line(BillPayment p) => p.row.splitLines.indexWhere(
+      (l) => l.accountId == p.bill.planCategoryId,
+    );
+    await _billsPaid(
+      found.where(sure).toList()..sort((a, b) => line(a).compareTo(line(b))),
+    );
+    for (final p in found.where((p) => !sure(p))) {
+      if (!mounted || (_editing?.controller.isDirty() ?? false)) return;
+      await _askBill(p, keys: false, close: false);
     }
-    if (_editing?.controller.isDirty() ?? false) return;
-    await _askBill(p, keys: false, close: false);
   }
 
   /// Rows that came in ([ids], from the phone or a bank file): those near
@@ -4666,7 +4716,7 @@ class _LedgerScreenState extends State<LedgerScreen>
               ),
               accountNamed: (id) => data.accounts[id]?.name,
               notItFor: (id) => billNotIt(data.prefs, id),
-              paysBill: (id) => data.prefs.containsKey(billPaidKey(id)),
+              billsPaidBy: (r) => billTies(data.prefs, r),
               uncategorizedFrom: _uncategorizedFrom(data, today),
               uncategorizedTo: budgetPeriod(today, data.periodSchedule).end,
               search: _search.text,
@@ -8417,7 +8467,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                 ),
                 accountNamed: (id) => data.accounts[id]?.name,
                 notItFor: (id) => billNotIt(data.prefs, id),
-                paysBill: (id) => data.prefs.containsKey(billPaidKey(id)),
+                billsPaidBy: (r) => billTies(data.prefs, r),
                 uncategorizedFrom: _uncategorizedFrom(data, today),
                 uncategorizedTo: budgetPeriod(today, data.periodSchedule).end,
                 search: _search.text,
@@ -11290,11 +11340,12 @@ class _BillQuestion extends StatelessWidget {
     final name = rowPayee(t, bill);
     final payee = rowPayee(t, row);
     final when = sayDate(t, row.date);
+    final amount = billPaidPart(p);
     final paidLine = account == null
-        ? t.billAskPaid(payee, money(row.amount), when)
-        : t.billAskPaidFrom(payee, money(row.amount), account!, when);
+        ? t.billAskPaid(payee, money(amount), when)
+        : t.billAskPaidFrom(payee, money(amount), account!, when);
     final billLine = t.billAskBill(money(bill.amount), sayDate(t, bill.date));
-    final short = bill.amount.abs() - row.amount.abs();
+    final short = bill.amount.abs() - amount.abs();
     final String title;
     final List<String> lines;
     final List<({String label, _BillAnswer answer, String key})> answers;
@@ -11302,7 +11353,7 @@ class _BillQuestion extends StatelessWidget {
     switch (p.fit) {
       case BillFit.part:
         title = t.billRestTitle(money(short));
-        lines = [t.billRestPaid(money(row.amount), money(bill.amount), name)];
+        lines = [t.billRestPaid(money(amount), money(bill.amount), name)];
         answers = [
           (label: t.rowsNotThisBill, answer: _BillAnswer.notIt, key: 'no'),
           (label: t.billRestNo, answer: _BillAnswer.paid, key: 'paid'),
@@ -11317,7 +11368,7 @@ class _BillQuestion extends StatelessWidget {
         final each = money(bill.amount);
         title = t.billSeveralTitle(dues.length, name);
         lines = [
-          t.billSeveralPaid(money(row.amount), when),
+          t.billSeveralPaid(money(amount), when),
           dues.length == 2
               ? t.billSeveralBills2(
                   sayDate(t, dues[0]),
