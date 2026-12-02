@@ -51,6 +51,7 @@ import 'package:betterbudget/domain/payee_rules.dart'
     show PayeeMatch, PayeeSpelling, Remembered;
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/domain/readiness.dart' show ReadyKeys, isGoal;
+import 'package:betterbudget/domain/spending.dart';
 import 'package:betterbudget/domain/sync.dart' show MadeHow;
 import 'package:betterbudget/import/mapping.dart' show ImportRow, importKeys;
 import 'package:betterbudget/phone_preview.dart';
@@ -2692,6 +2693,91 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle();
     expect(data.accounts[id]!.archived, isFalse);
+  });
+
+  testWidgets('Spending: every category most first from the line under '
+      'Budget\'s sum and from Accounts; a tap opens one (#704)', (
+    tester,
+  ) async {
+    late AppDatabase db;
+    late LedgerData data;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, _now);
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    await _pump(
+      tester,
+      snapshot: snapshotOf(data, today: _now, madeAt: _now),
+    );
+    await _toBudget(tester);
+
+    // The line under the sum opens it on this month.
+    await tester.tap(find.byKey(const ValueKey('sum-spent-open')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('spending-page')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('spending-span'))).data,
+      'October 2026',
+    );
+    final lines = spendingOf(
+      data,
+      start: DateTime(2026, 10, 1),
+      end: DateTime(2026, 10, 31),
+      today: _now,
+    ).first.lines;
+    expect(lines.length, greaterThan(1));
+    double top(int id) =>
+        tester.getTopLeft(find.byKey(ValueKey('spending-line-$id'))).dy;
+    expect(top(lines[0].id), lessThan(top(lines[1].id)));
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_spending.png'),
+    );
+
+    // Nothing after today is spent yet; earlier is a month back.
+    await tester.tap(find.byKey(const ValueKey('spending-later')));
+    await tester.pumpAndSettle();
+    expect(find.text('October 2026'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('spending-kind-quarter')));
+    await tester.pumpAndSettle();
+    expect(find.text('August – October 2026'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('spending-kind-month')));
+    await tester.pumpAndSettle();
+
+    // A category on a page of its own, on the same month.
+    await tester.tap(find.byKey(ValueKey('spending-line-${lines[0].id}')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('spending-title'))).data,
+      lines[0].name,
+    );
+    expect(
+      find.text('Spent on ${lines[0].name} in October 2026'),
+      findsOneWidget,
+    );
+    expect(find.text('1–7'), findsOneWidget);
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_spending_category.png'),
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // And from Accounts, under Payees.
+    await tester.tap(find.byKey(const ValueKey('to-accounts')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('to-spending')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const ValueKey('to-spending')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('spending-page')), findsOneWidget);
   });
 
   testWidgets('Payees: a page from Accounts, a card with Save pinned, and the '

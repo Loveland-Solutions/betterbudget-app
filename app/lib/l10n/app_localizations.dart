@@ -12343,6 +12343,143 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Budget: {name}'**
   String settingsBudgetTitleNamed(String name);
+
+  /// Sidebar section and page title (#704), Reports (owner, 2026-12-02): what went out over a month or a span picked, by category. The page's own heading says it is spending. Also the phone's link to it on Accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get ledgerSectionSpending;
+
+  /// Short month names separated by |, under the columns of a category's spending over several months (#704).
+  ///
+  /// In en, this message translates to:
+  /// **'Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec'**
+  String get monthShortNames;
+
+  /// Spending page (#704): a choice of span, one calendar month, moved by the arrows beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get spendingMonth;
+
+  /// Spending page (#704): a choice of span, three calendar months, moved by the arrows beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'3 months'**
+  String get spendingQuarter;
+
+  /// Spending page (#704): a choice of span, one calendar year, moved by the arrows beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get spendingYear;
+
+  /// Spending page (#704): a choice of span, any first and last day the person types or picks.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom…'**
+  String get spendingCustom;
+
+  /// Spending page (#704): tooltip of the arrow that moves the span back by its own length.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get spendingEarlier;
+
+  /// Spending page (#704): tooltip of the arrow that moves the span forward by its own length.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get spendingLater;
+
+  /// Spending page (#704): three months in one year, like 'September – November 2026'. {from} and {to} are month names.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to} {year}'**
+  String spendingMonthsSpan(String from, String to, String year);
+
+  /// Spending page (#704): three months across two years, like 'November 2026 – January 2027'.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} {fromYear} – {to} {toYear}'**
+  String spendingMonthsSpanYears(
+    String from,
+    String fromYear,
+    String to,
+    String toYear,
+  );
+
+  /// Spending page (#704): a span the person picked, first and last day as dates, like '2026.09.15 – 2026.11.10'.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String spendingDatesSpan(String from, String to);
+
+  /// Spending page (#704), Custom…: the label before the span's first day.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get spendingFrom;
+
+  /// Spending page (#704), Custom…: the label before the span's last day.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get spendingTo;
+
+  /// Spending page (#704): over the total of what went out. {span} is like 'November 2026', '2026' or two dates.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent in {span}'**
+  String spendingSpentIn(String span);
+
+  /// Spending page (#704): the span shown has no money out at all.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was spent in {span}.'**
+  String spendingNothing(String span);
+
+  /// Spending page (#704): the line for money out still in Not categorized (or in a category since deleted). Clicking it shows those rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet in a category'**
+  String get spendingLoose;
+
+  /// Spending page (#704): the link back from one category to every category.
+  ///
+  /// In en, this message translates to:
+  /// **'All spending'**
+  String get spendingAll;
+
+  /// Spending page (#704): over one category's total. {category} is its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent on {category} in {span}'**
+  String spendingOnIn(String category, String span);
+
+  /// Spending page (#704), one category: what was assigned to it within the span, under what it spent.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} was assigned to it in {span}.'**
+  String spendingAssigned(String amount, String span);
+
+  /// Spending page (#704), one category: opens All accounts on its rows in the span.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show the row} other{Show the {count} rows}}'**
+  String spendingShowRows(int count);
+
+  /// Spending page (#704), one category: the heading over its payees, most first.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it went'**
+  String get spendingWhere;
+
+  /// Spending page (#704), one category: the line for its rows with no payee.
+  ///
+  /// In en, this message translates to:
+  /// **'No payee'**
+  String get spendingNoPayee;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

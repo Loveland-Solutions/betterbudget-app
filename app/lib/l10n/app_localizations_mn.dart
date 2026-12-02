@@ -8659,4 +8659,98 @@ class WordsMn extends Words {
   String settingsBudgetTitleNamed(String name) {
     return 'Төсөв: $name';
   }
+
+  @override
+  String get ledgerSectionSpending => 'Тайлан';
+
+  @override
+  String get monthShortNames =>
+      '1-р сар|2-р сар|3-р сар|4-р сар|5-р сар|6-р сар|7-р сар|8-р сар|9-р сар|10-р сар|11-р сар|12-р сар';
+
+  @override
+  String get spendingMonth => 'Сар';
+
+  @override
+  String get spendingQuarter => '3 сар';
+
+  @override
+  String get spendingYear => 'Жил';
+
+  @override
+  String get spendingCustom => 'Өөрөө сонгох…';
+
+  @override
+  String get spendingEarlier => 'Өмнөх';
+
+  @override
+  String get spendingLater => 'Дараах';
+
+  @override
+  String spendingMonthsSpan(String from, String to, String year) {
+    return '$year оны $from – $to';
+  }
+
+  @override
+  String spendingMonthsSpanYears(
+    String from,
+    String fromYear,
+    String to,
+    String toYear,
+  ) {
+    return '$fromYear оны $from – $toYear оны $to';
+  }
+
+  @override
+  String spendingDatesSpan(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get spendingFrom => 'Эхлэх';
+
+  @override
+  String get spendingTo => 'Дуусах';
+
+  @override
+  String spendingSpentIn(String span) {
+    return 'Зарлага, $span';
+  }
+
+  @override
+  String spendingNothing(String span) {
+    return '$span: зарлага гараагүй.';
+  }
+
+  @override
+  String get spendingLoose => 'Ангилалд ороогүй';
+
+  @override
+  String get spendingAll => 'Бүх зарлага';
+
+  @override
+  String spendingOnIn(String category, String span) {
+    return '$category: зарлага, $span';
+  }
+
+  @override
+  String spendingAssigned(String amount, String span) {
+    return '$span: $amount хуваарилсан.';
+  }
+
+  @override
+  String spendingShowRows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count мөрийг харах',
+      one: 'Мөрийг харах',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get spendingWhere => 'Хаашаа зарцуулсан';
+
+  @override
+  String get spendingNoPayee => 'Харилцагчгүй';
 }

@@ -16,6 +16,7 @@ import 'package:betterbudget/domain/payee_rules.dart'
 import 'package:betterbudget/domain/phone.dart'
     show computerMachinePrefix, computerNamePrefix;
 import 'package:betterbudget/domain/readiness.dart';
+import 'package:betterbudget/domain/spending.dart';
 import 'package:betterbudget/domain/sync.dart' show MadeHow;
 import 'package:betterbudget/import/mapping.dart' show ImportRow, importKeys;
 import 'package:betterbudget/ui/appearance.dart';
@@ -16593,6 +16594,140 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('payee-editor')), findsNothing);
       expect((await tester.runAsync(db.allPayeeRules))!.single.words, 'unitel');
+      await tidy(tester, db);
+    });
+  });
+
+  group('the Spending page (#704)', () {
+    Future<void> openSpending(WidgetTester tester) async {
+      // Under the accounts, scrolled to as the demo's list is long.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('section-spending')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-spending')));
+      await tester.pumpAndSettle();
+    }
+
+    String spanShown(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const ValueKey('spending-span'))).data!;
+
+    testWidgets('every category that spent, most first, as Budget counts '
+        'it; a click shows one alone, and Esc goes back', (tester) async {
+      final db = await pumpLedger(tester);
+      await openSpending(tester);
+      expect(spanShown(tester), 'September 2026');
+      expect(find.text('Spent in September 2026'), findsOneWidget);
+      final data = (await tester.runAsync(db.loadLedger))!;
+      final lines = spendingOf(
+        data,
+        start: DateTime(2026, 9, 1),
+        end: DateTime(2026, 9, 30),
+        today: DateTime(2026, 9, 16),
+      ).first.lines;
+      expect(lines.length, greaterThan(2));
+      double top(int id) =>
+          tester.getTopLeft(find.byKey(ValueKey('spending-line-$id'))).dy;
+      for (var i = 1; i < lines.length; i++) {
+        expect(top(lines[i - 1].id), lessThan(top(lines[i].id)));
+      }
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/spending.png'),
+      );
+
+      final first = lines.first;
+      await tester.tap(find.byKey(ValueKey('spending-line-${first.id}')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('spending-title'))).data,
+        first.name,
+      );
+      expect(find.text('Spent on ${first.name} in September 2026'), findsOne);
+      // September in weeks from the 1st.
+      expect(find.text('1–7'), findsOneWidget);
+      expect(find.text('29–30'), findsOneWidget);
+      expect(find.byKey(const ValueKey('spending-rows')), findsOneWidget);
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/spending_category.png'),
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('spending-all')), findsNothing);
+      expect(find.text('Spent in September 2026'), findsOneWidget);
+      await tidy(tester, db);
+    });
+
+    testWidgets('the span moves by its own length and not past today; Show '
+        'the rows opens them in All accounts', (tester) async {
+      final db = await pumpLedger(tester);
+      await openSpending(tester);
+      // Nothing after today is spent yet.
+      await tester.tap(find.byKey(const ValueKey('spending-later')));
+      await tester.pumpAndSettle();
+      expect(spanShown(tester), 'September 2026');
+      await tester.tap(find.byKey(const ValueKey('spending-earlier')));
+      await tester.pumpAndSettle();
+      expect(spanShown(tester), 'August 2026');
+      await tester.tap(find.byKey(const ValueKey('spending-kind-quarter')));
+      await tester.pumpAndSettle();
+      expect(spanShown(tester), 'June – August 2026');
+      await tester.tap(find.byKey(const ValueKey('spending-kind-year')));
+      await tester.pumpAndSettle();
+      expect(spanShown(tester), '2026');
+      await tester.tap(find.byKey(const ValueKey('spending-kind-month')));
+      await tester.pumpAndSettle();
+      expect(spanShown(tester), 'August 2026');
+
+      await tester.tap(find.byKey(const ValueKey('spending-later')));
+      await tester.pumpAndSettle();
+      expect(spanShown(tester), 'September 2026');
+
+      // Custom… starts from the span shown, and takes days typed.
+      await tester.tap(find.byKey(const ValueKey('spending-kind-custom')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('spending-span')), findsNothing);
+      expect(find.text('Spent in 2026.09.01 – 2026.09.30'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('spending-from')),
+          matching: find.byType(TextField),
+        ),
+        '2026.09.10',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2026.09.10 – 2026.09.30'), findsOneWidget);
+      expect(find.textContaining('2026.09.01'), findsNothing);
+
+      // Back to a month: the one Custom… ended in.
+      await tester.tap(find.byKey(const ValueKey('spending-kind-month')));
+      await tester.pumpAndSettle();
+      expect(spanShown(tester), 'September 2026');
+      final data = (await tester.runAsync(db.loadLedger))!;
+      final first = spendingOf(
+        data,
+        start: DateTime(2026, 9, 1),
+        end: DateTime(2026, 9, 30),
+        today: DateTime(2026, 9, 16),
+      ).first.lines.first;
+      await tester.tap(find.byKey(ValueKey('spending-line-${first.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('spending-rows')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('period-chip')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('period-chip')),
+          matching: find.text('September 2026'),
+        ),
+        findsOneWidget,
+      );
+      // And back: the page is as it was left.
+      await openSpending(tester);
+      expect(find.byKey(const ValueKey('spending-all')), findsOneWidget);
       await tidy(tester, db);
     });
   });

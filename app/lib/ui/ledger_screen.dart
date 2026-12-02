@@ -42,6 +42,7 @@ import '../domain/phone.dart'
 import '../domain/goals.dart';
 import '../domain/readiness.dart';
 import '../domain/setup.dart';
+import '../domain/spending.dart';
 import '../domain/sync.dart' show MadeHow, SyncKeys, sharedRowId;
 import '../import/mapping.dart';
 import '../import/sheet.dart';
@@ -57,6 +58,7 @@ import 'recovery_key_screen.dart';
 import 'register.dart';
 import 'appearance.dart';
 import 'schemes.dart';
+import 'spending_words.dart';
 import 'combined_label.dart';
 import 'language.dart';
 import 'headed_section.dart';
@@ -84,6 +86,7 @@ part 'savings_band.dart';
 part 'savings_goals.dart';
 part 'savings_payoff.dart';
 part 'setup.dart';
+part 'spending.dart';
 part 'walk_band.dart';
 
 bool get _isMac =>
@@ -93,7 +96,7 @@ bool get _isMac =>
 /// Top-level sections. Savings holds the steps to getting financially
 /// prepared (rule 25). Settings opens from the gear
 /// under Net worth, not from a section header.
-enum AppSection { ledger, budget, savings, payees, settings }
+enum AppSection { ledger, budget, savings, payees, spending, settings }
 
 class LedgerScreen extends StatefulWidget {
   const LedgerScreen({
@@ -179,6 +182,7 @@ class _LedgerScreenState extends State<LedgerScreen>
 
   /// The Payees page's open Edit, kept across pages.
   final _payeeKeep = _PayeeKeep();
+  final _spendingKeep = _SpendingKeep();
   final _payeesKey = GlobalKey<_PayeesPageState>();
   final _setupKey = GlobalKey<_SetupPageState>();
   int? _accountId;
@@ -2175,6 +2179,14 @@ class _LedgerScreenState extends State<LedgerScreen>
         !_typing &&
         event.logicalKey == LogicalKeyboardKey.escape &&
         (_payeesKey.currentState?.closeEdit() ?? false)) {
+      return KeyEventResult.handled;
+    }
+    // And one category on the Spending page goes back to every category.
+    if (_section == AppSection.spending &&
+        !_typing &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        _spendingKeep.category != null) {
+      setState(() => _spendingKeep.category = null);
       return KeyEventResult.handled;
     }
     // Esc closes setup's pay form, wherever the last click was.
@@ -4601,7 +4613,12 @@ class _LedgerScreenState extends State<LedgerScreen>
                     key: const ValueKey('period-chip'),
                     // A month as the Budget page names it: "November
                     // 2026" (owner, 2026-11-16).
-                    label: period.label == payPeriodLabel
+                    label: period.label == spendingSpanLabel
+                        ? t.spendingDatesSpan(
+                            fullDate(period.start),
+                            fullDate(period.end),
+                          )
+                        : period.label == payPeriodLabel
                         ? t.ledgerPeriodChip(
                             _spanName(t, period, today),
                             shortDate(period.start),
@@ -8058,6 +8075,18 @@ class _LedgerScreenState extends State<LedgerScreen>
                                   onUnarchive: (c) =>
                                       _archiveCategory(c, false),
                                 ),
+                                AppSection.spending => _SpendingPage(
+                                  data: data,
+                                  today: today,
+                                  keep: _spendingKeep,
+                                  // The money with no category: the Not
+                                  // categorized tab's rows in the span.
+                                  onShowRows: (category, span) => _openAll(
+                                    category:
+                                        category ?? _uncategorizedId(data),
+                                    period: span,
+                                  ),
+                                ),
                                 AppSection.payees => _PayeesPage(
                                   key: _payeesKey,
                                   data: data,
@@ -8732,6 +8761,12 @@ class _Sidebar extends StatelessWidget {
                                 AppSection.payees,
                                 Icons.storefront_outlined,
                                 t.ledgerSectionPayees,
+                              ),
+                              const SizedBox(height: 2),
+                              header(
+                                AppSection.spending,
+                                Icons.bar_chart_rounded,
+                                t.ledgerSectionSpending,
                               ),
                             ],
                           ],

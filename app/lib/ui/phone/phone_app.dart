@@ -102,6 +102,7 @@ import '../../domain/sync.dart' show MadeHow;
 import '../../domain/payee_rules.dart';
 import '../../domain/phone.dart';
 import '../../domain/readiness.dart';
+import '../../domain/spending.dart';
 import '../../domain/setup.dart'
     show
         SetupKeys,
@@ -131,6 +132,7 @@ import '../category_types.dart';
 import '../emoji_chooser.dart';
 import '../savings_steps.dart';
 import '../savings_words.dart';
+import '../spending_words.dart';
 import '../theme.dart';
 import 'phone_asking.dart';
 
@@ -151,6 +153,7 @@ part 'phone_savings.dart';
 part 'phone_settings.dart';
 part 'phone_setup.dart';
 part 'phone_share.dart';
+part 'phone_spending.dart';
 part 'phone_register.dart';
 part 'phone_walk.dart';
 
@@ -1655,6 +1658,9 @@ class _BudgetScreenState extends State<_BudgetScreen> {
             snapshot,
             today,
             onIncome: () => _openIncome(context, store: store, today: today),
+            onSpent: () => unawaited(
+              _openSpending(context, store: store, now: () => today),
+            ),
           ),
         ?band,
         ..._spendThenBills(store.categories),
@@ -1825,7 +1831,9 @@ class _SumLineTap extends StatelessWidget {
     required this.onTap,
     required this.label,
     required this.child,
+    this.tapKey = const ValueKey('sum-income-open'),
   });
+  final Key tapKey;
   final VoidCallback? onTap;
   final String label;
   final Widget child;
@@ -1837,7 +1845,7 @@ class _SumLineTap extends StatelessWidget {
           button: true,
           hint: label,
           child: InkWell(
-            key: const ValueKey('sum-income-open'),
+            key: tapKey,
             onTap: onTap,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
@@ -1848,7 +1856,16 @@ class _SumLineTap extends StatelessWidget {
 }
 
 class _PhoneSum extends StatelessWidget {
-  const _PhoneSum(this.sum, this.snapshot, this.today, {this.onIncome});
+  const _PhoneSum(
+    this.sum,
+    this.snapshot,
+    this.today, {
+    this.onIncome,
+    this.onSpent,
+  });
+
+  /// The line under the sum opens the Spending page on this month (#704).
+  final VoidCallback? onSpent;
   final BudgetSum sum;
   final PhoneSnapshot snapshot;
   final DateTime today;
@@ -2044,18 +2061,37 @@ class _PhoneSum extends StatelessWidget {
           // Under the sum, not a term of it: what went out this period, the
           // computer's line (#668). The phone shows today's period only.
           if (sum.spent > 0)
-            Padding(
-              padding: const EdgeInsets.only(left: 20, top: 8),
-              child: Text(
-                spentWords(
-                  t,
-                  sum,
-                  byPay: byPay,
-                  isCurrent: true,
-                  month: monthName(t, today.month),
+            _SumLineTap(
+              onTap: onSpent,
+              label: t.ledgerSectionSpending,
+              tapKey: ValueKey('sum-spent-open$tag'),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 20, top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        spentWords(
+                          t,
+                          sum,
+                          byPay: byPay,
+                          isCurrent: true,
+                          month: monthName(t, today.month),
+                        ),
+                        key: ValueKey('sum-spent$tag'),
+                        style: onest(14, color: Mid.ink2),
+                      ),
+                    ),
+                    if (onSpent != null)
+                      SizedBox(
+                        width: 18,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: Text('›', style: onest(20, color: Mid.ink3)),
+                        ),
+                      ),
+                  ],
                 ),
-                key: ValueKey('sum-spent$tag'),
-                style: onest(14, color: Mid.ink2),
               ),
             ),
         ],
@@ -5756,6 +5792,22 @@ class _AccountsScreenState extends State<_AccountsScreen> {
                   textStyle: onest(15, weight: 500),
                 ),
                 child: Text(t.ledgerPayees),
+              ),
+            ),
+            // What went out, by category, over a span picked (#704).
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('to-spending'),
+                onPressed: () => unawaited(
+                  _openSpending(context, store: store, now: widget.now),
+                ),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  foregroundColor: Mid.blue,
+                  textStyle: onest(15, weight: 500),
+                ),
+                child: Text(t.ledgerSectionSpending),
               ),
             ),
             FilledButton.icon(
