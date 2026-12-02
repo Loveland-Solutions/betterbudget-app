@@ -9105,4 +9105,14 @@ class WordsEn extends Words {
   String spendingAverageWeek(String amount) {
     return '$amount a week on average';
   }
+
+  @override
+  String planRecurringToSetAsidePay(String amount, String date) {
+    return '$amount still to set aside before your $date paycheck';
+  }
+
+  @override
+  String planRecurringToSetAsideMonth(String amount, String month) {
+    return '$amount still to set aside in $month';
+  }
 }

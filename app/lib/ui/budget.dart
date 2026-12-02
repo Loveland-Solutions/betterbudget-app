@@ -379,6 +379,35 @@ class _BudgetPageState extends State<_BudgetPage> {
       });
     }
 
+    // Recurring payments (owner, 2026-12-02, sketch A): grouped by how often
+    // they come, every month first; inside a group by the day of the month,
+    // or the date this period waits on, so a row keeps its place all month
+    // and nothing moves while money is assigned down the list (the
+    // committee). Its state is said in its spot: paid, Late, Skipped.
+    CategoryPlan? planOf(AccountInfo c) => budget.lines[c.id]?.plan?.plan;
+    List<AccountInfo> byRepeat() {
+      final xs = listed
+          .where((c) => !saved.contains(c.id) && typeIn(c) == CategoryType.bill)
+          .toList();
+      return xs..sort((a, b) {
+        final (pa, pb) = (planOf(a), planOf(b));
+        // One with no plan to group by goes first, before any heading
+        // (code review).
+        if (pa == null || pb == null) {
+          if ((pa == null) != (pb == null)) return pa == null ? -1 : 1;
+          return compareNames(a.name, b.name);
+        }
+        final g = compareRepeat(repeatOf(pa), repeatOf(pb));
+        if (g != 0) return g;
+        final at = repeatPlace(
+          pa,
+          due: budget.lines[a.id]?.plan?.due,
+        ).compareTo(repeatPlace(pb, due: budget.lines[b.id]?.plan?.due));
+        if (at != 0) return at;
+        return compareNames(a.name, b.name);
+      });
+    }
+
     final sections = [
       (
         CategoryType.dayToDay,
@@ -395,7 +424,7 @@ class _BudgetPageState extends State<_BudgetPage> {
             )
             .toList(),
       ),
-      (CategoryType.bill, byDue(CategoryType.bill)),
+      (CategoryType.bill, byRepeat()),
       (CategoryType.goal, byDue(CategoryType.goal)),
     ];
     final spending = [
@@ -408,6 +437,38 @@ class _BudgetPageState extends State<_BudgetPage> {
         spending.indexWhere((c) => everyday.contains(c) && groupOf(c) == g):
             groups[g]!,
     };
+    // A heading over each how-often group, only with two or more: one
+    // alone would say nothing the section's name doesn't.
+    final bills = sections.firstWhere((s) => s.$1 == CategoryType.bill).$2;
+    final repeatAt = <int, String>{};
+    {
+      final keys = [
+        for (final c in bills)
+          if (planOf(c) case final p?) repeatOf(p) else null,
+      ];
+      if (keys.nonNulls.toSet().length > 1) {
+        RepeatKey? last;
+        for (final (i, c) in bills.indexed) {
+          final k = keys[i];
+          if (k == null || k == last) continue;
+          last = k;
+          repeatAt[spending.indexOf(c)] = repeatGroupLabel(t, data, k);
+        }
+      }
+    }
+    // What this period's recurring payments still ask to be assigned,
+    // beside their heading (owner's pick, sketch A with the total).
+    var stillToSetAside = 0;
+    if (!period.end.isBefore(dateOnly(widget.today))) {
+      for (final c in bills) {
+        if (c.currency != budget.currency) continue;
+        // One already paid: what it still asks covers money gone, which
+        // Not assigned has already counted (budget review), so it isn't
+        // money still to set aside before the next paycheck.
+        if (budget.lines[c.id]?.paidOn != null) continue;
+        stillToSetAside += budget.lines[c.id]?.toAssign ?? 0;
+      }
+    }
     final firstSaved = spending.indexWhere((c) => saved.contains(c.id));
     // Where each section's heading goes: only with two sections or more
     // (Saved one of them), as one alone would be a label that says
@@ -743,6 +804,20 @@ class _BudgetPageState extends State<_BudgetPage> {
         // month that's over (#363): a bill further ahead is skipped from
         // its own period's page.
         billState: billState,
+        // The date it waits on, before its name, in the app's MM.DD
+        // (the committee: "1st" can't say a yearly date, nor Mongolian).
+        dueDay: typeIn(c) != CategoryType.bill
+            ? null
+            // Skipped: the date skipped, not the next one, which beside
+            // "Skipped" would read as the one skipped (the words member).
+            : switch (planLine?.noBills.firstOrNull ??
+                  planLine?.due ??
+                  planLine?.plan.due) {
+                final d? => shortDate(d),
+                null => '',
+              },
+        dueQuiet:
+            line?.paidOn != null || (planLine?.noBills.isNotEmpty ?? false),
         assignTotal: planLine == null
             ? null
             : planMoney(planLine.planned, currency),
@@ -896,9 +971,36 @@ class _BudgetPageState extends State<_BudgetPage> {
       constraints: const BoxConstraints(minHeight: 36),
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      child: Text(
-        type == null ? t.planSaved : typeName(type),
-        style: onest(15, weight: 700, color: Mid.ink),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            type == null ? t.planSaved : typeName(type),
+            style: onest(15, weight: 700, color: Mid.ink),
+          ),
+          if (type == CategoryType.bill && stillToSetAside > 0) ...[
+            const SizedBox(width: 14),
+            Flexible(
+              child: Text(
+                period.label == payPeriodLabel
+                    ? t.planRecurringToSetAsidePay(
+                        planMoney(stillToSetAside, budget.currency),
+                        // The next paycheck's own day, from the pay
+                        // schedule (a weekend can move it).
+                        shortDate(nextBudgetPeriod(period, by).start),
+                      )
+                    : t.planRecurringToSetAsideMonth(
+                        planMoney(stillToSetAside, budget.currency),
+                        monthName(t, period.start.month),
+                      ),
+                key: const ValueKey('recurring-to-set-aside'),
+                overflow: TextOverflow.ellipsis,
+                style: onest(13.5, color: Mid.ink2, tabular: true),
+              ),
+            ),
+          ],
+        ],
       ),
     );
 
@@ -981,6 +1083,10 @@ class _BudgetPageState extends State<_BudgetPage> {
         }
         if (groupAt[i] case final g?) {
           body.add(heading(g, 'budget-group-$g', first: body.isEmpty));
+          n = 0;
+        }
+        if (repeatAt[i] case final g?) {
+          body.add(heading(g, 'budget-repeat-$g', first: body.isEmpty));
           n = 0;
         }
         body.add(row(c, striped: n.isOdd));
@@ -2771,6 +2877,8 @@ class _CategoryRow extends StatefulWidget {
     this.onAssignPlanned,
     this.assignTotal,
     this.billState,
+    this.dueDay,
+    this.dueQuiet = false,
     this.billBehind = false,
     this.flags = const [],
     this.moveChoices = const [],
@@ -2830,6 +2938,11 @@ class _CategoryRow extends StatefulWidget {
   /// account put away is a warning, as on any row (#483).
   final String? billState;
   final bool billBehind;
+
+  /// A recurring payment's date, MM.DD, before its name; '' for none yet,
+  /// null on any other row. [dueQuiet]: paid or skipped, in the quieter ink.
+  final String? dueDay;
+  final bool dueQuiet;
 
   /// The plan's note was clicked: Edit, at the plan.
   final VoidCallback onPlan;
@@ -2995,6 +3108,19 @@ class _CategoryRowState extends State<_CategoryRow> {
               ),
               child: Row(
                 children: [
+                  if (widget.dueDay case final day?)
+                    SizedBox(
+                      width: 48,
+                      child: Text(
+                        day,
+                        key: ValueKey('due-${c.id}'),
+                        style: onest(
+                          13.5,
+                          color: widget.dueQuiet ? Mid.ink3 : Mid.ink2,
+                          tabular: true,
+                        ),
+                      ),
+                    ),
                   // Its emoji, chosen here (#486, sketch C): the spot is
                   // kept on every row so names line up, and shows a +
                   // while the pointer is on a row with none.

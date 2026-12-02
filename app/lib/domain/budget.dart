@@ -2695,3 +2695,64 @@ int? hadBeforeOf(LedgerData whole, Currency c, DateTime? began) {
   }
   return int.tryParse(data.prefs[BudgetKeys.hadBefore(c)] ?? '');
 }
+
+/// How often a recurring payment comes, for the groups under Recurring
+/// payments on the Budget page (owner, 2026-12-02: "the bills should be
+/// subcategories … of when they'll next be paid", sketch A of two), in the
+/// order the groups come: every month first, as the owner's note has it.
+enum RepeatGroup { month, twice, days, payday, months, years, dates, once }
+
+/// A payment's group: [n] is how many (weeks or days as days, months,
+/// years, dates a year), [pay] the pay schedule a payday one follows.
+typedef RepeatKey = ({RepeatGroup group, int n, int? pay});
+
+/// [p]'s group, from how its dates repeat.
+RepeatKey repeatOf(CategoryPlan p) {
+  if (p.payScheduleId case final pay?) {
+    return (group: RepeatGroup.payday, n: 1, pay: pay);
+  }
+  if (p.monthDays case final d? when d.length == 2) {
+    return (group: RepeatGroup.twice, n: 2, pay: null);
+  }
+  if (p.monthDays case final d? when d.isNotEmpty) {
+    return (group: RepeatGroup.month, n: 1, pay: null);
+  }
+  if (p.onDates case final d? when d.isNotEmpty) {
+    return (group: RepeatGroup.dates, n: d.length, pay: null);
+  }
+  if (p.everyDays case final d?) {
+    return (group: RepeatGroup.days, n: d, pay: null);
+  }
+  if (p.everyMonths case final m?) {
+    if (m == 1) return (group: RepeatGroup.month, n: 1, pay: null);
+    if (m % 12 == 0) return (group: RepeatGroup.years, n: m ~/ 12, pay: null);
+    return (group: RepeatGroup.months, n: m, pay: null);
+  }
+  return (group: RepeatGroup.once, n: 1, pay: null);
+}
+
+/// The groups' order: by kind, then the shorter repeat first (every week
+/// before every 2 weeks), then by pay.
+int compareRepeat(RepeatKey a, RepeatKey b) {
+  final g = a.group.index.compareTo(b.group.index);
+  if (g != 0) return g;
+  final n = a.n.compareTo(b.n);
+  if (n != 0) return n;
+  return (a.pay ?? 0).compareTo(b.pay ?? 0);
+}
+
+/// Where a payment sits inside its group, which doesn't move as the month
+/// goes on (the committee: rows that stay put while money is assigned down
+/// the list): by the day of the month for every month and twice a month,
+/// else by [due], the date this period waits on, falling back to the
+/// plan's own.
+DateTime repeatPlace(CategoryPlan p, {DateTime? due}) {
+  final k = repeatOf(p);
+  final day = switch (k.group) {
+    RepeatGroup.twice => p.monthDays!.first,
+    RepeatGroup.month => p.monthDays?.firstOrNull ?? p.due?.day,
+    _ => null,
+  };
+  if (day != null) return DateTime(2000, 1, day);
+  return due ?? p.due ?? p.start;
+}

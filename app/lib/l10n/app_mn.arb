@@ -1379,7 +1379,7 @@
   "phoneTransferOwedNow": "{account} · одоо {amount} өртэй",
   "phoneTransferTitle": "{from} → {to}",
   "phoneInCredit": "{amount} илүү төлсөн",
-  "phoneBills": "Төлбөрүүд",
+  "phoneBills": "Тогтмол төлбөрүүд",
   "phoneNewCategory": "+ Шинэ ангилал",
   "phoneNewCategoryTitle": "Шинэ ангилал",
   "phoneChooseCategory": "Ангилал сонгоно уу",
@@ -2054,5 +2054,7 @@
   "spendingEveryoneElse": "{count, plural, =1{Бусад харилцагч: 1} other{Бусад харилцагч: {count}}}",
   "spendingViewTime": "Хугацаагаар",
   "spendingAverageMonth": "Сард дунджаар {amount}",
-  "spendingAverageWeek": "Долоо хоногт дунджаар {amount}"
+  "spendingAverageWeek": "Долоо хоногт дунджаар {amount}",
+  "planRecurringToSetAsidePay": "{date}-ны орлогоос өмнө {amount} хуваарилах үлдсэн",
+  "planRecurringToSetAsideMonth": "{month}: {amount} хуваарилах үлдсэн"
 }

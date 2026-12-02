@@ -12540,6 +12540,18 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} a week on average'**
   String spendingAverageWeek(String amount);
+
+  /// Budget page, beside the Recurring payments heading (owner, 2026-12-02, sketch A with the total): what this pay period's recurring payments still ask to be assigned, before the next paycheck. {date} is the next payday, like 12.10.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} still to set aside before your {date} paycheck'**
+  String planRecurringToSetAsidePay(String amount, String date);
+
+  /// Budget page, beside the Recurring payments heading (owner, 2026-12-02): what this month's recurring payments still ask to be assigned. {month} is like December.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} still to set aside in {month}'**
+  String planRecurringToSetAsideMonth(String amount, String month);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

@@ -8918,3 +8918,35 @@ payment?", "Rent paid. Next due 01.01", "No payment this time", "2 payments · �
 12.20" in the forecast, "No, it's all paid". The Mongolian already said төлбөр and is
 unchanged. The window asking about a part payment is wider, so its three answers fit
 on one line.
+
+## Recurring payments grouped by how often they come (owner, 2026-12-02)
+
+Owner: "The bills should be subcategories in the budget screen of when they'll next be
+paid … something like Section: Recurring Bills – Monthly: 1st Tithing, 1st Fast
+Offering; Semi-Monthly …", and "get a committee together". The committee (layout,
+words, flow, a first-time user, the budget expert) drew two: **A, by how often** (the
+owner's note) and **B, by paycheck** ("Before your 12.10 paycheck", "Later"), which the
+budget expert backed for a household budgeting by paycheck. The first-time user found
+A says how much and B says when, and wanted a total either way. The owner picked **A,
+with the total on the heading**.
+
+- Under **Recurring payments**, a small heading over each group, in the words How often's
+  menu gave it: Every month first (the owner's note), then Twice a month, every so many
+  weeks or days, Every payday, every so many months, Every year, so many dates a year,
+  and **Once** last (a dated payment that doesn't repeat). Group headings only with two
+  groups or more, as sections are.
+- The date the row waits on, **MM.DD**, before its name ("1st" can't say a yearly date,
+  and Mongolian would need a case ending); quieter ink once paid or skipped. A late one
+  keeps its missed date, in ordinary ink, and its spot says Late.
+- **Rows stay put** all month (the flow member): by the day of the month for every
+  month and twice a month, else by the date this period waits on; a payment's state is
+  in its spot (paid 12.01, Late, Assign), not in where it sits. Before, a short one went
+  first and a paid one last, moving the row just assigned.
+- Beside the heading, what this period's recurring payments still ask to be assigned:
+  "₮150,000 still to set aside before your 12.10 paycheck" (by month, "… in
+  December"); nothing when nothing is. The phone's Budget has the same groups and line.
+- Mongolian: the section is «Тогтмол төлбөрүүд», what banks call standing payments
+  (the words member), the type card staying «Төлбөр».
+- The budget expert's questions about how money is counted (Tithing as a share of each
+  paycheck; a credit card's payment asking again for what Groceries set aside; a card
+  whose payment changes each month) are for the owner, asked next.

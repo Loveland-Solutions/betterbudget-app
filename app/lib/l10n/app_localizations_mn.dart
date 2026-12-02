@@ -5772,7 +5772,7 @@ class WordsMn extends Words {
   }
 
   @override
-  String get phoneBills => 'Төлбөрүүд';
+  String get phoneBills => 'Тогтмол төлбөрүүд';
 
   @override
   String get phoneNewCategory => '+ Шинэ ангилал';
@@ -8804,5 +8804,15 @@ class WordsMn extends Words {
   @override
   String spendingAverageWeek(String amount) {
     return 'Долоо хоногт дунджаар $amount';
+  }
+
+  @override
+  String planRecurringToSetAsidePay(String amount, String date) {
+    return '$date-ны орлогоос өмнө $amount хуваарилах үлдсэн';
+  }
+
+  @override
+  String planRecurringToSetAsideMonth(String amount, String month) {
+    return '$month: $amount хуваарилах үлдсэн';
   }
 }
