@@ -1151,7 +1151,7 @@ void main() {
       expect(of(d, sep).lines[xmas]!.plan!.planned, 0);
     });
 
-    test('a bill: what the category held already counts toward it', () {
+    test('a: what the category held already counts toward it', () {
       final d = ledger(
         plans: [
           plan(xmas, PlanKind.byDate, 120000000, due: DateTime(2027, 3, 15)),
@@ -1643,7 +1643,7 @@ void main() {
       expect(of(d, dec).lines[xmas]!.plan!.planned, 15000000);
     });
 
-    test('a bill: what was held beyond one bill counts toward the next', () {
+    test('a: what was held beyond one bill counts toward the next', () {
       final d = ledger(
         plans: [
           plan(
@@ -2221,7 +2221,7 @@ void main() {
       final d = ledger(pay: [pay], plans: [loan]);
       expect(Budget.dueAfter(loan, 0, pay: pay), DateTime(2026, 10, 10));
       expect(Budget.dueAfter(loan, 1, pay: pay), DateTime(2026, 10, 25));
-      // By pay period, each period has one bill: the whole amount.
+      // By pay period, each period has one: the whole amount.
       final period = budgetPeriod(DateTime(2026, 10, 12), pay);
       final l = Budget.of(
         d,
@@ -2834,7 +2834,7 @@ void main() {
       );
       expect(of(late, oct).lines[housing]!.paidOn, isNull);
       expect(of(late, nov).lines[housing]!.paidOn, DateTime(2026, 11, 2));
-      // Two payments of one bill: the later day.
+      // Two payments of one: the later day.
       final twice = ledger(
         plans: [rent],
         rows: [
@@ -3286,7 +3286,7 @@ void main() {
         expect(line(data, month).left, 0);
         expect(line(data, nextMonth).plan!.planned, 100000000);
 
-        // "No bill this time" on a bill: that one isn't asked for.
+        // "No payment this time" on a: that one isn't asked for.
         final ledger = await db.loadLedger();
         expect(Budget.skippedBills(ledger, twice), {
           DateTime(today.year, today.month, 15),
@@ -3326,7 +3326,7 @@ void main() {
         );
         expect(paid.filed, {row: none});
         expect(await categoryOf(), fee);
-        // The bill is gone; the row is tied to the plan in its place.
+        // The payment is gone; the row is tied to the plan in its place.
         expect(await dates(), [due.add(const Duration(days: 4)), next]);
         await db.restoreCategories(paid.filed, bank);
         expect(await categoryOf(), none);
@@ -3532,7 +3532,7 @@ void main() {
       RegisterRow row(LedgerData d) =>
           d.registerFor(bank).posted.singleWhere((r) => r.txnId == bill.id);
       expect(row(await db.loadLedger()).planCategoryId, fee);
-      // It counts as January's bill: the next is April's.
+      // It counts as January's: the next is April's.
       final next = await db.ensurePlanBills(jan8, only: fee);
       expect(next, hasLength(1));
       expect((await coming()).single.date, DateTime(2027, 4, 10));

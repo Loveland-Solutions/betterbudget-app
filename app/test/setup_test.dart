@@ -1069,7 +1069,7 @@ void main() {
     expect(find.byKey(const ValueKey('step-band')), findsNothing);
     expect(
       find.text(
-        'Start with the bills you pay on a set date, such as Rent, СӨХ or '
+        'Start with the payments you make on a set date, such as Rent, СӨХ or '
         'a Storepay instalment.',
       ),
       findsOneWidget,
@@ -1086,7 +1086,7 @@ void main() {
     var data = await ledger(tester, db);
     final tdb = data.openAccounts.singleWhere((a) => a.name == 'TDB Checking');
     final visa = data.openAccounts.singleWhere((a) => a.name == 'Golomt Visa');
-    // Add a bill opens New category on its Bill card.
+    // Add a recurring payment opens New category on its Bill card.
     await press(tester, 'walk-add-bill');
     expect(find.byKey(const ValueKey('plan-date')), findsOneWidget);
     await addCategory(
@@ -1097,17 +1097,19 @@ void main() {
       paidFrom: tdb.id,
     );
     expect(
-      find.text('You have 1 bill. Add each one you pay on a set date.'),
+      find.text(
+        'You have 1 recurring payment. Add each one you make on a set date.',
+      ),
       findsOneWidget,
     );
-    expect(find.text('That’s all my bills'), findsOneWidget);
+    expect(find.text('That’s all my recurring payments'), findsOneWidget);
     await press(tester, 'walk-pass');
-    // The credit card's bill: made, and the card's payments come out of
+    // The credit card's: made, and the card's payments come out of
     // it, in one undo.
     expect(
       find.text(
-        'Golomt Visa owes ₮300,000. Add the bill that pays it, so your '
-        'budget plans for the payment.',
+        'Golomt Visa owes ₮300,000. Add the payment that pays it off, so your '
+        'budget plans for it.',
       ),
       findsOneWidget,
     );

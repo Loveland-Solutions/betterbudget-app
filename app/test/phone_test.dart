@@ -1604,13 +1604,13 @@ void main() {
       find.byKey(ValueKey('register-row-${bill.txnId}-${bill.entryId}')),
     );
     await tester.pumpAndSettle();
-    // Confirm in place of Save; the ⋯ has No bill this time, not Delete.
+    // Confirm in place of Save; the ⋯ has No payment this time, not Delete.
     expect(find.text('Confirm'), findsOneWidget);
     expect(find.byKey(const ValueKey('row-save')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('row-more')));
     await tester.tap(find.byKey(const ValueKey('row-more')));
     await tester.pumpAndSettle();
-    expect(find.text('No bill this time'), findsOneWidget);
+    expect(find.text('No payment this time'), findsOneWidget);
     expect(find.text('Delete'), findsNothing);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -1677,7 +1677,7 @@ void main() {
       );
     };
     // Under the row that may have paid it, on the All tab.
-    expect(find.text('Did this pay the Rent bill?'), findsOneWidget);
+    expect(find.text('Was this the Rent payment?'), findsOneWidget);
     // Under the bill, on the Scheduled tab.
     await tester.tap(find.byKey(const ValueKey('register-tab-scheduled')));
     await tester.pumpAndSettle();
@@ -3726,7 +3726,7 @@ void main() {
     expect(find.byKey(const ValueKey('step-band')), findsNothing);
     expect(
       find.text(
-        'Start with the bills you pay on a set date, such as Rent, СӨХ or '
+        'Start with the payments you make on a set date, such as Rent, СӨХ or '
         'a Storepay instalment.',
       ),
       findsOneWidget,
@@ -3751,11 +3751,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('walk-pass')));
     await settle();
     expect(data.prefs[WalkKeys.passed(WalkStep.bills)], 'yes');
-    expect(find.text('“Bills” skipped for now'), findsOneWidget);
+    expect(find.text('“Recurring payments” skipped for now'), findsOneWidget);
     expect(
       find.text(
-        'Golomt Visa owes ₮300,000. Add the bill that pays it, so your '
-        'budget plans for the payment.',
+        'Golomt Visa owes ₮300,000. Add the payment that pays it off, so your '
+        'budget plans for it.',
       ),
       findsOneWidget,
     );
@@ -3810,7 +3810,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 300)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Add the bill that pays Golomt Visa'), findsOneWidget);
+    expect(find.text('Add the payment for Golomt Visa'), findsOneWidget);
     // Not now's snack bar gone, so it doesn't cover the page's Add.
     await tester.pump(phoneSnackTime + const Duration(seconds: 1));
     await tester.pumpAndSettle();
@@ -4072,7 +4072,7 @@ void main() {
     await tester.pumpAndSettle();
     // Every category with what is left in it, the bills apart.
     expect(find.text('₮148,000.00'), findsOneWidget);
-    expect(find.text('Bills'), findsOneWidget);
+    expect(find.text('Recurring payments'), findsOneWidget);
     expect(find.text('+ New category'), findsOneWidget);
     await expectLater(
       find.byType(PhoneApp),
@@ -4480,7 +4480,7 @@ void main() {
     expect(made.plan!.amount, 4500000);
     expect(made.plan!.everyMonths, 1);
     expect(made.plan!.due, DateTime(2026, 10, 15));
-    // A bill: it shows with the bills, by its date.
+    // A: it shows with the bills, by its date.
     expect(made.due, DateTime(2026, 10, 15));
   });
 
@@ -7107,7 +7107,7 @@ void main() {
     expect(find.byKey(const ValueKey('used-r')), findsNothing);
     final groceries = tester.getTopLeft(find.text('Groceries')).dy;
     final add = tester.getTopLeft(find.text('+ New category')).dy;
-    final heading = tester.getTopLeft(find.text('Bills')).dy;
+    final heading = tester.getTopLeft(find.text('Recurring payments')).dy;
     final rent = tester.getTopLeft(find.text('Rent')).dy;
     expect(groceries, lessThan(add));
     expect(add, lessThan(heading));
@@ -8083,7 +8083,7 @@ void main() {
       expect(
         phonePlanNotes(lookupWords(const Locale('en')), take, data, today),
         [
-          'Gym was here already, so the phone’s ₮1 bill for it wasn’t used',
+          'Gym was here already, so the phone’s ₮1 payment for it wasn’t used',
           'Internet · ₮60,000 due 10.20',
         ],
       );
@@ -10403,7 +10403,7 @@ void main() {
       expect(data().registerFor(bank).posted, isEmpty);
     });
 
-    testWidgets('a row that may have paid a bill: the bar after the import '
+    testWidgets('a row that may have paid a: the bar after the import '
         'has Show, which opens that row where it is, with the question '
         'under it', (tester) async {
       final db = AppDatabase(NativeDatabase.memory());
@@ -10434,7 +10434,7 @@ void main() {
       final (store, data) = await importPhone(tester, db);
       store.registerRequest.value = bank;
       await tester.pumpAndSettle();
-      // Two thirds of the bill: asked about, not taken as paid.
+      // Two thirds of the: asked about, not taken as paid.
       store.sent.value = sentCsv(
         'statement.csv',
         'Огноо;Орлого;Зарлага;Харьцсан данс;Үлдэгдэл;Гүйлгээний утга\n'
@@ -10442,7 +10442,7 @@ void main() {
       );
       await settleImport(tester);
       await settleImport(tester, find.byKey(const ValueKey('import-do')));
-      expect(find.textContaining('1 bill to check'), findsOneWidget);
+      expect(find.textContaining('1 payment to check'), findsOneWidget);
       final row = data().registerFor(bank).posted.single;
       expect(
         find.byKey(ValueKey('register-open-${row.txnId}-${row.entryId}')),

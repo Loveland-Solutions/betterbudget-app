@@ -1116,7 +1116,7 @@ class WordsEn extends Words {
 
   @override
   String get planNotCounted =>
-      'Not counted: it may arrive after the bills go out.';
+      'Not counted: it may arrive after the payments go out.';
 
   @override
   String get planNothingScheduled => 'Nothing scheduled';
@@ -1274,7 +1274,7 @@ class WordsEn extends Words {
 
   @override
   String get planForecastWhatTwo =>
-      'It puts scheduled bills and income on a timeline.';
+      'It puts scheduled payments and income on a timeline.';
 
   @override
   String get planForecastWhatThree => 'It starts with today’s working balance.';
@@ -1307,8 +1307,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count bills −$amount',
-      one: '1 bill −$amount',
+      other: '$count payments −$amount',
+      one: '1 payment −$amount',
     );
     return '$_temp0';
   }
@@ -1370,11 +1370,11 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planNoBillsOrIncome => 'No bills or income in the next 30 days';
+  String get planNoBillsOrIncome => 'No payments or income in the next 30 days';
 
   @override
   String planNoBillsBefore(String date) {
-    return 'No bills through $date';
+    return 'No payments through $date';
   }
 
   @override
@@ -1387,8 +1387,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count bills',
-      one: '1 bill',
+      other: '$count payments',
+      one: '1 payment',
     );
     return '$_temp0 · $amount through $date';
   }
@@ -1403,8 +1403,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count bills',
-      one: '1 bill',
+      other: '$count payments',
+      one: '1 payment',
     );
     return '$_temp0 · $amount through $date · +$inAmount in';
   }
@@ -1830,7 +1830,7 @@ class WordsEn extends Words {
   String get planFunds => 'Funds';
 
   @override
-  String get planBillLeftTip => 'Put aside for this bill’s next payment.';
+  String get planBillLeftTip => 'Put aside for its next payment.';
 
   @override
   String get planKeepReachable =>
@@ -3179,7 +3179,7 @@ class WordsEn extends Words {
 
   @override
   String stopPayBillsMonthly(String names) {
-    return 'Bills that came every payday will come every month, starting on their next payday: $names.';
+    return 'Recurring payments that came every payday will come every month, starting on their next payday: $names.';
   }
 
   @override
@@ -3810,8 +3810,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count more bills waiting for Confirm are paid the same way.',
-      one: '1 more bill waiting for Confirm is paid the same way.',
+      other: '$count more payments waiting for Confirm are paid the same way.',
+      one: '1 more payment waiting for Confirm is paid the same way.',
     );
     return '$_temp0';
   }
@@ -3821,8 +3821,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count bills paid',
-      one: '1 bill paid',
+      other: '$count payments made',
+      one: '1 payment made',
     );
     return '$_temp0';
   }
@@ -4682,7 +4682,7 @@ class WordsEn extends Words {
 
   @override
   String planPaidFromArchived(String account) {
-    return '$account is archived, so this bill isn’t in any forecast';
+    return '$account is archived, so this payment isn’t in any forecast';
   }
 
   @override
@@ -5197,7 +5197,7 @@ class WordsEn extends Words {
 
   @override
   String planPaidFromSaveHint(String account) {
-    return 'It sits in $account until a bill or a row spends it, so the forecast leaves it there.';
+    return 'It sits in $account until a payment or a row spends it, so the forecast leaves it there.';
   }
 
   @override
@@ -5321,16 +5321,16 @@ class WordsEn extends Words {
       count,
       locale: localeName,
       other:
-          '$count bills, $first to $last, are before today, so they show as overdue: $total in all.',
+          '$count payments, $first to $last, are before today, so they show as overdue: $total in all.',
       one:
-          'The bill on $first is before today, so it shows as overdue: $total.',
+          'The payment on $first is before today, so it shows as overdue: $total.',
     );
     return '$_temp0';
   }
 
   @override
   String planFirstBill(String date) {
-    return 'First bill $date';
+    return 'First payment $date';
   }
 
   @override
@@ -5415,12 +5415,12 @@ class WordsEn extends Words {
 
   @override
   String planPaidFromHint(String account, String date) {
-    return 'The bill shows in $account’s forecast on $date. When it’s paid, you confirm it there.';
+    return 'The payment shows in $account’s forecast on $date. When it’s paid, you confirm it there.';
   }
 
   @override
   String planPaidFromHintNone(String account) {
-    return 'Enter the date and the bill shows in $account’s forecast.';
+    return 'Enter the date and the payment shows in $account’s forecast.';
   }
 
   @override
@@ -5951,7 +5951,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String get phoneBills => 'Bills';
+  String get phoneBills => 'Recurring payments';
 
   @override
   String get phoneNewCategory => '+ New category';
@@ -6949,14 +6949,14 @@ class WordsEn extends Words {
   String get rowsBetweenBudgetsNotCategorized => 'Not categorized';
 
   @override
-  String get rowsNotThisBill => 'Not this bill';
+  String get rowsNotThisBill => 'Not this payment';
 
   @override
-  String get rowsNoBillThisTime => 'No bill this time';
+  String get rowsNoBillThisTime => 'No payment this time';
 
   @override
   String billAskTitle(String name) {
-    return 'Did this pay the $name bill?';
+    return 'Was this the $name payment?';
   }
 
   @override
@@ -6976,12 +6976,12 @@ class WordsEn extends Words {
 
   @override
   String billAskBill(String amount, String date) {
-    return 'The bill is $amount, due $date.';
+    return 'The payment is $amount, due $date.';
   }
 
   @override
   String billAskMore(String more, String category) {
-    return 'That\'s $more more than the bill. All of it comes out of $category.';
+    return 'That\'s $more more than the payment. All of it comes out of $category.';
   }
 
   @override
@@ -6997,7 +6997,7 @@ class WordsEn extends Words {
 
   @override
   String billRestPaid(String amount, String bill, String name) {
-    return 'You paid $amount of the $bill $name bill.';
+    return 'You paid $amount of the $bill $name payment.';
   }
 
   @override
@@ -7006,14 +7006,14 @@ class WordsEn extends Words {
   }
 
   @override
-  String get billRestNo => 'No, the bill is paid';
+  String get billRestNo => 'No, it\'s all paid';
 
   @override
   String billSeveralTitle(int count, String name) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Did this pay $count $name bills?',
+      other: 'Did this cover $count $name payments?',
     );
     return '$_temp0';
   }
@@ -7025,7 +7025,7 @@ class WordsEn extends Words {
 
   @override
   String billSeveralBills2(String first, String second, String each) {
-    return 'The bills due $first and $second are $each each.';
+    return 'The payments due $first and $second are $each each.';
   }
 
   @override
@@ -7035,7 +7035,7 @@ class WordsEn extends Words {
     String third,
     String each,
   ) {
-    return 'The bills due $first, $second and $third are $each each.';
+    return 'The payments due $first, $second and $third are $each each.';
   }
 
   @override
@@ -7043,23 +7043,23 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Yes, all $count bills',
-      two: 'Yes, both bills',
+      other: 'Yes, all $count payments',
+      two: 'Yes, both payments',
     );
     return '$_temp0';
   }
 
   @override
-  String get billSeveralOne => 'Only one bill';
+  String get billSeveralOne => 'Only one payment';
 
   @override
   String ledgerBillPaidNext(String name, String date) {
-    return '$name bill paid. Next due $date.';
+    return '$name paid. Next due $date.';
   }
 
   @override
   String ledgerBillPaidOnly(String name) {
-    return '$name bill paid.';
+    return '$name paid.';
   }
 
   @override
@@ -7067,44 +7067,44 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count $name bills paid. Next due $date.',
+      other: '$count $name payments made. Next due $date.',
     );
     return '$_temp0';
   }
 
   @override
   String ledgerBillRest(String name, String rest, String date) {
-    return '$name bill: $rest still to pay, due $date.';
+    return '$name: $rest still to pay, due $date.';
   }
 
   @override
   String ledgerNotTheBill(String name, String date) {
-    return 'Not the $name bill. It\'s still due $date.';
+    return 'Not the $name payment. It\'s still due $date.';
   }
 
   @override
   String ledgerNoBill(String name, String date, String amount, String next) {
-    return 'No $name bill on $date. Its $amount stays for the one due $next.';
+    return 'No $name payment on $date. Its $amount stays for the one due $next.';
   }
 
   @override
   String ledgerNoBillLast(String name, String date) {
-    return 'No $name bill on $date.';
+    return 'No $name payment on $date.';
   }
 
   @override
   String ledgerNoBillNext(String name, String date, String next) {
-    return 'No $name bill on $date. The next one is due $next.';
+    return 'No $name payment on $date. The next one is due $next.';
   }
 
   @override
   String ledgerBillBack(String name, String date) {
-    return 'The $name bill on $date is back.';
+    return 'The $name payment on $date is back.';
   }
 
   @override
   String planNoBillOn(String date) {
-    return 'No bill on $date';
+    return 'No payment on $date';
   }
 
   @override
@@ -7129,14 +7129,14 @@ class WordsEn extends Words {
   String get planBillSkipped => 'Skipped';
 
   @override
-  String get planBillsHere => 'Bills in this period';
+  String get planBillsHere => 'Payments in this period';
 
   @override
   String get planPaymentsHere => 'Payments in this period';
 
   @override
   String planBillComes(String date) {
-    return 'Bill on $date';
+    return 'Payment on $date';
   }
 
   @override
@@ -7149,8 +7149,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count bills paid.',
-      one: '1 bill paid.',
+      other: '$count payments made.',
+      one: '1 payment made.',
     );
     return '$_temp0';
   }
@@ -7160,8 +7160,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count bills to check.',
-      one: '1 bill to check.',
+      other: '$count payments to check.',
+      one: '1 payment to check.',
     );
     return '$_temp0';
   }
@@ -7172,8 +7172,8 @@ class WordsEn extends Words {
       count,
       locale: localeName,
       other:
-          '$count bills may already be paid. They\'re counted until you say yes.',
-      one: 'A bill may already be paid. It\'s counted until you say yes.',
+          '$count payments may already be made. They\'re counted until you say yes.',
+      one: 'A payment may already be made. It\'s counted until you say yes.',
     );
     return '$_temp0';
   }
@@ -7427,7 +7427,8 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planClearBills => 'These bills lose what was set aside for them:';
+  String get planClearBills =>
+      'These recurring payments lose what was set aside for them:';
 
   @override
   String planClearSafetyNet(String amount) {
@@ -7861,7 +7862,7 @@ class WordsEn extends Words {
   String get planTypeFundFor => 'Car repairs, the doctor';
 
   @override
-  String get planTypeBill => 'Bill';
+  String get planTypeBill => 'Recurring payment';
 
   @override
   String get planTypeBillMeans =>
@@ -7952,7 +7953,7 @@ class WordsEn extends Words {
 
   @override
   String ledgerPhoneBillPayGone(String name, String amount) {
-    return '$name came in without its $amount bill: the payday it was set on was deleted on this computer';
+    return '$name came in without its $amount payment: the payday it was set on was deleted on this computer';
   }
 
   @override
@@ -7962,7 +7963,7 @@ class WordsEn extends Words {
 
   @override
   String ledgerPhoneBillKept(String name, String amount) {
-    return '$name was here already, so the phone’s $amount bill for it wasn’t used';
+    return '$name was here already, so the phone’s $amount payment for it wasn’t used';
   }
 
   @override
@@ -8393,7 +8394,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String get walkStepBills => 'Bills';
+  String get walkStepBills => 'Recurring payments';
 
   @override
   String get walkStepDebts => 'Credit cards and loans';
@@ -8403,7 +8404,7 @@ class WordsEn extends Words {
 
   @override
   String get walkBills =>
-      'Start with the bills you pay on a set date, such as Rent, СӨХ or a Storepay instalment.';
+      'Start with the payments you make on a set date, such as Rent, СӨХ or a Storepay instalment.';
 
   @override
   String get walkBillsWhy =>
@@ -8418,29 +8419,30 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'You have $count bills. Add each one you pay on a set date.',
-      one: 'You have 1 bill. Add each one you pay on a set date.',
+      other:
+          'You have $count recurring payments. Add each one you make on a set date.',
+      one: 'You have 1 recurring payment. Add each one you make on a set date.',
     );
     return '$_temp0';
   }
 
   @override
-  String get walkAddBill => 'Add a bill';
+  String get walkAddBill => 'Add a recurring payment';
 
   @override
-  String get walkAllBills => 'That’s all my bills';
+  String get walkAllBills => 'That’s all my recurring payments';
 
   @override
   String get walkNotNow => 'Not now';
 
   @override
   String walkDebt(String account, String amount) {
-    return '$account owes $amount. Add the bill that pays it, so your budget plans for the payment.';
+    return '$account owes $amount. Add the payment that pays it off, so your budget plans for it.';
   }
 
   @override
   String walkAddDebtBill(String account) {
-    return 'Add the bill that pays $account';
+    return 'Add the payment for $account';
   }
 
   @override

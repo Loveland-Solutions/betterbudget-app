@@ -8907,3 +8907,14 @@ and phone; the page first opens on Bars.
   is in counted as far as it has gone. A category opens on its own columns, as from
   Bars. Sketch C's row of category chips was left out: a click on a category in the
   list shows its columns already.
+
+## Bills are Recurring payments (owner, 2026-12-02)
+
+Owner: "Let's change 'Bills' to 'Recurring Payments'", and asked whether only the names
+or every sentence: **everywhere**. The type card is **Recurring payment**, the Budget
+section and the first steps say **Recurring payments** (the app's sentence case), and
+every sentence about one payment coming due says payment: "Was this the Rent
+payment?", "Rent paid. Next due 01.01", "No payment this time", "2 payments · ₮… through
+12.20" in the forecast, "No, it's all paid". The Mongolian already said төлбөр and is
+unchanged. The window asking about a part payment is wider, so its three answers fit
+on one line.

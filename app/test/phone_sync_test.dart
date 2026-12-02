@@ -1469,7 +1469,7 @@ void main() {
     );
   });
 
-  test('No bill this time skips a bill, keeps the next, and Undo brings it '
+  test('No payment this time skips a bill, keeps the next, and Undo brings it '
       'back (#527)', () async {
     final rent = await rentBill();
     await mac.check(monday);
@@ -1537,7 +1537,7 @@ void main() {
   });
 
   test(
-    'Not this bill puts the bill back, and Undo ties it again (#527)',
+    'Not this payment puts the bill back, and Undo ties it again (#527)',
     () async {
       final (:rent, :p) = await paidRent();
       await phone.actOnRow(PhoneBillPaid(p.bill, p.row), tuesday);

@@ -1605,7 +1605,7 @@ abstract class Words {
   /// Account header, forecast bill list: above the money due on the last day that the forecast leaves out, under a rule
   ///
   /// In en, this message translates to:
-  /// **'Not counted: it may arrive after the bills go out.'**
+  /// **'Not counted: it may arrive after the payments go out.'**
   String get planNotCounted;
 
   /// Account header, forecast panel: headline when no bills or income are scheduled
@@ -1791,7 +1791,7 @@ abstract class Words {
   /// Forecast tooltip, second sentence, after the first in the same paragraph. The owner's own wording (2026-11-08).
   ///
   /// In en, this message translates to:
-  /// **'It puts scheduled bills and income on a timeline.'**
+  /// **'It puts scheduled payments and income on a timeline.'**
   String get planForecastWhatTwo;
 
   /// Forecast tooltip, second paragraph, first sentence. The owner's own wording (2026-11-08). 'working balance' is the Working line in the balances beside this card.
@@ -1833,7 +1833,7 @@ abstract class Words {
   /// Forecast, the line under the chart: how many bills are on the rail and what they come to. Money out keeps its minus. Set beside the income label with a · between; each is a whole message of its own.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 bill −{amount}} other{{count} bills −{amount}}}'**
+  /// **'{count, plural, =1{1 payment −{amount}} other{{count} payments −{amount}}}'**
   String planRailBills(int count, String amount);
 
   /// Forecast chart: the label inside the shaded band, at the point where it is widest, naming what the budget plans to spend. Without it a dashed line over a shaded band reads as a second scenario — a balance the household might have — rather than as their own money leaving (#398).
@@ -1917,13 +1917,13 @@ abstract class Words {
   /// Account header, forecast panel: line under the headline when nothing is scheduled
   ///
   /// In en, this message translates to:
-  /// **'No bills or income in the next 30 days'**
+  /// **'No payments or income in the next 30 days'**
   String get planNoBillsOrIncome;
 
   /// Account header, forecast panel: line under the headline when no bills come before the next income
   ///
   /// In en, this message translates to:
-  /// **'No bills through {date}'**
+  /// **'No payments through {date}'**
   String planNoBillsBefore(String date);
 
   /// Account header, forecast panel: line under the headline, money coming in (transfers, refunds) and no bills
@@ -1935,13 +1935,13 @@ abstract class Words {
   /// Account header, forecast panel: clickable line under the headline, the bills before the end date and their total
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 bill} other{{count} bills}} · {amount} through {date}'**
+  /// **'{count, plural, =1{1 payment} other{{count} payments}} · {amount} through {date}'**
   String planBillsBefore(int count, String amount, String date);
 
   /// Account header, forecast panel: clickable line under the headline, bills and their total, plus money coming in
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 bill} other{{count} bills}} · {amount} through {date} · +{inAmount} in'**
+  /// **'{count, plural, =1{1 payment} other{{count} payments}} · {amount} through {date} · +{inAmount} in'**
   String planBillsBeforeIn(
     int count,
     String amount,
@@ -2510,7 +2510,7 @@ abstract class Words {
   /// Budget page, Spending tab: the first line of the tooltip on a bill's Left while it holds money, above the Move money tip (#482). It replaces the line that sat under the Bills heading.
   ///
   /// In en, this message translates to:
-  /// **'Put aside for this bill’s next payment.'**
+  /// **'Put aside for its next payment.'**
   String get planBillLeftTip;
 
   /// Savings page, step 1: guidance
@@ -4434,7 +4434,7 @@ abstract class Words {
   /// Stop-pay dialog, under Every month when some of the categories are bills every payday of this pay. names is a comma list.
   ///
   /// In en, this message translates to:
-  /// **'Bills that came every payday will come every month, starting on their next payday: {names}.'**
+  /// **'Recurring payments that came every payday will come every month, starting on their next payday: {names}.'**
   String stopPayBillsMonthly(String names);
 
   /// Pay setup, main button.
@@ -5319,13 +5319,13 @@ abstract class Words {
   /// Import window: after three named bills, how many more the file's rows pay (#597).
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 more bill waiting for Confirm is paid the same way.} other{{count} more bills waiting for Confirm are paid the same way.}}'**
+  /// **'{count, plural, =1{1 more payment waiting for Confirm is paid the same way.} other{{count} more payments waiting for Confirm are paid the same way.}}'**
   String importBillsPaidMore(int count);
 
   /// What an import that only paid bills waiting for Confirm did, as the name of the action Undo takes back (#597).
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 bill paid} other{{count} bills paid}}'**
+  /// **'{count, plural, =1{1 payment made} other{{count} payments made}}'**
   String importBillsPaidLabel(int count);
 
   /// Import button when the file brings nothing new and clears rows, a bill waiting for Confirm among them (#597).
@@ -6584,7 +6584,7 @@ abstract class Words {
   /// Budget page, a category's plan (On a date): gold line in Edit when the Paid from account has been archived
   ///
   /// In en, this message translates to:
-  /// **'{account} is archived, so this bill isn’t in any forecast'**
+  /// **'{account} is archived, so this payment isn’t in any forecast'**
   String planPaidFromArchived(String account);
 
   /// Budget page: note under a category's name, a set amount per one of several pays' periods, named by the pay
@@ -7321,7 +7321,7 @@ abstract class Words {
   /// Budget page, Edit under a category's row: beside Paid from, what Built up for something later means for that account's forecast
   ///
   /// In en, this message translates to:
-  /// **'It sits in {account} until a bill or a row spends it, so the forecast leaves it there.'**
+  /// **'It sits in {account} until a payment or a row spends it, so the forecast leaves it there.'**
   String planPaidFromSaveHint(String account);
 
   /// Budget page, Edit under a category's row: label of the optional cap on a category that carries over: what a fund holds at most
@@ -7501,7 +7501,7 @@ abstract class Words {
   /// Beside Starts for a bill twice a month (#356), when its first bills fall before today: how many will show as overdue, from which date to which, and what they come to. A warning, not a block.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{The bill on {first} is before today, so it shows as overdue: {total}.} other{{count} bills, {first} to {last}, are before today, so they show as overdue: {total} in all.}}'**
+  /// **'{count, plural, =1{The payment on {first} is before today, so it shows as overdue: {total}.} other{{count} payments, {first} to {last}, are before today, so they show as overdue: {total} in all.}}'**
   String planBillsBeforeToday(
     int count,
     String first,
@@ -7512,7 +7512,7 @@ abstract class Words {
   /// Beside Starts for a bill twice a month, when the date typed falls between its two days: the bill the plan starts with.
   ///
   /// In en, this message translates to:
-  /// **'First bill {date}'**
+  /// **'First payment {date}'**
   String planFirstBill(String date);
 
   /// Budget page, Edit, the Custom block: label of the row saying when the repeating plan stops
@@ -7656,13 +7656,13 @@ abstract class Words {
   /// Budget page, Edit under a category's row (Yes): note beside Paid from once an account is chosen
   ///
   /// In en, this message translates to:
-  /// **'The bill shows in {account}’s forecast on {date}. When it’s paid, you confirm it there.'**
+  /// **'The payment shows in {account}’s forecast on {date}. When it’s paid, you confirm it there.'**
   String planPaidFromHint(String account, String date);
 
   /// Budget page, Edit under a category's row (Yes): note beside Paid from while more than one account, or none, is checked (the bill is scheduled only in a single account)
   ///
   /// In en, this message translates to:
-  /// **'Enter the date and the bill shows in {account}’s forecast.'**
+  /// **'Enter the date and the payment shows in {account}’s forecast.'**
   String planPaidFromHintNone(String account);
 
   /// Category Edit, a bill twice a month: what Set aside each month says until the amount and both days are typed
@@ -8454,7 +8454,7 @@ abstract class Words {
   /// Phone app, the first screen: heading over the categories whose money is waiting for a bill (rent, with “Due 10.20” under its name), listed after the categories with money to spend.
   ///
   /// In en, this message translates to:
-  /// **'Bills'**
+  /// **'Recurring payments'**
   String get phoneBills;
 
   /// Phone app: the row that makes a new category, in the category list with nothing typed and at the end of the Budget screen’s list. Same words as the computer’s entry row.
@@ -9700,19 +9700,19 @@ abstract class Words {
   /// On a row that was taken as a bill paid: it wasn't; the bill comes back as still to pay.
   ///
   /// In en, this message translates to:
-  /// **'Not this bill'**
+  /// **'Not this payment'**
   String get rowsNotThisBill;
 
   /// On a scheduled bill from the Budget page, in place of Delete: this one won't come, and its money stays for the next.
   ///
   /// In en, this message translates to:
-  /// **'No bill this time'**
+  /// **'No payment this time'**
   String get rowsNoBillThisTime;
 
   /// Window title when a row in a bill's category might be that bill: name like Mobicom.
   ///
   /// In en, this message translates to:
-  /// **'Did this pay the {name} bill?'**
+  /// **'Was this the {name} payment?'**
   String billAskTitle(String name);
 
   /// In the window: the row, like Mobicom ₮40,000 from Golomt on 10.13.
@@ -9735,13 +9735,13 @@ abstract class Words {
   /// In the window: the bill, like ₮41,500 due 10.15.
   ///
   /// In en, this message translates to:
-  /// **'The bill is {amount}, due {date}.'**
+  /// **'The payment is {amount}, due {date}.'**
   String billAskBill(String amount, String date);
 
   /// In the window, when the row is for much more than the bill.
   ///
   /// In en, this message translates to:
-  /// **'That\'s {more} more than the bill. All of it comes out of {category}.'**
+  /// **'That\'s {more} more than the payment. All of it comes out of {category}.'**
   String billAskMore(String more, String category);
 
   /// Window button: the row paid the bill.
@@ -9765,7 +9765,7 @@ abstract class Words {
   /// In the part-paid window: amount like ₮20,000, bill like ₮41,500, name like Mobicom.
   ///
   /// In en, this message translates to:
-  /// **'You paid {amount} of the {bill} {name} bill.'**
+  /// **'You paid {amount} of the {bill} {name} payment.'**
   String billRestPaid(String amount, String bill, String name);
 
   /// Part-paid window: the rest stays scheduled on the bill's date.
@@ -9777,13 +9777,13 @@ abstract class Words {
   /// Part-paid window: it came in lower; nothing more is owed.
   ///
   /// In en, this message translates to:
-  /// **'No, the bill is paid'**
+  /// **'No, it\'s all paid'**
   String get billRestNo;
 
   /// Window title when one row is two or three bills' worth.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, other{Did this pay {count} {name} bills?}}'**
+  /// **'{count, plural, other{Did this cover {count} {name} payments?}}'**
   String billSeveralTitle(int count, String name);
 
   /// In the several-bills window: the row.
@@ -9795,13 +9795,13 @@ abstract class Words {
   /// In the several-bills window, for two bills.
   ///
   /// In en, this message translates to:
-  /// **'The bills due {first} and {second} are {each} each.'**
+  /// **'The payments due {first} and {second} are {each} each.'**
   String billSeveralBills2(String first, String second, String each);
 
   /// In the several-bills window, for three bills.
   ///
   /// In en, this message translates to:
-  /// **'The bills due {first}, {second} and {third} are {each} each.'**
+  /// **'The payments due {first}, {second} and {third} are {each} each.'**
   String billSeveralBills3(
     String first,
     String second,
@@ -9812,73 +9812,73 @@ abstract class Words {
   /// Several-bills window: the row paid them all.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =2{Yes, both bills} other{Yes, all {count} bills}}'**
+  /// **'{count, plural, =2{Yes, both payments} other{Yes, all {count} payments}}'**
   String billSeveralYes(int count);
 
   /// Several-bills window: it paid only this bill.
   ///
   /// In en, this message translates to:
-  /// **'Only one bill'**
+  /// **'Only one payment'**
   String get billSeveralOne;
 
   /// Toast: a bill was paid by a row already in; date of the next one.
   ///
   /// In en, this message translates to:
-  /// **'{name} bill paid. Next due {date}.'**
+  /// **'{name} paid. Next due {date}.'**
   String ledgerBillPaidNext(String name, String date);
 
   /// Toast: a bill was paid by a row already in, with nothing after it.
   ///
   /// In en, this message translates to:
-  /// **'{name} bill paid.'**
+  /// **'{name} paid.'**
   String ledgerBillPaidOnly(String name);
 
   /// Toast: one row paid two or three bills.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, other{{count} {name} bills paid. Next due {date}.}}'**
+  /// **'{count, plural, other{{count} {name} payments made. Next due {date}.}}'**
   String ledgerBillsPaidNext(int count, String name, String date);
 
   /// Toast: part of a bill was paid; the rest stays scheduled.
   ///
   /// In en, this message translates to:
-  /// **'{name} bill: {rest} still to pay, due {date}.'**
+  /// **'{name}: {rest} still to pay, due {date}.'**
   String ledgerBillRest(String name, String rest, String date);
 
   /// Toast after No or Not this bill: the bill stays to pay.
   ///
   /// In en, this message translates to:
-  /// **'Not the {name} bill. It\'s still due {date}.'**
+  /// **'Not the {name} payment. It\'s still due {date}.'**
   String ledgerNotTheBill(String name, String date);
 
   /// Toast after No bill this time.
   ///
   /// In en, this message translates to:
-  /// **'No {name} bill on {date}. Its {amount} stays for the one due {next}.'**
+  /// **'No {name} payment on {date}. Its {amount} stays for the one due {next}.'**
   String ledgerNoBill(String name, String date, String amount, String next);
 
   /// As ledgerNoBill, when no bill comes after it.
   ///
   /// In en, this message translates to:
-  /// **'No {name} bill on {date}.'**
+  /// **'No {name} payment on {date}.'**
   String ledgerNoBillLast(String name, String date);
 
   /// Toast after a bill is skipped when no money was set aside for it.
   ///
   /// In en, this message translates to:
-  /// **'No {name} bill on {date}. The next one is due {next}.'**
+  /// **'No {name} payment on {date}. The next one is due {next}.'**
   String ledgerNoBillNext(String name, String date, String next);
 
   /// Toast after Bring it back on a skipped bill.
   ///
   /// In en, this message translates to:
-  /// **'The {name} bill on {date} is back.'**
+  /// **'The {name} payment on {date} is back.'**
   String ledgerBillBack(String name, String date);
 
   /// On a bill's Budget line: a skipped bill in this period.
   ///
   /// In en, this message translates to:
-  /// **'No bill on {date}'**
+  /// **'No payment on {date}'**
   String planNoBillOn(String date);
 
   /// On a card's or loan's Budget line: a skipped payment in this period. The balance stays owing.
@@ -9914,7 +9914,7 @@ abstract class Words {
   /// In a bill's Edit (#365): the label of a switch for each of this period's bills.
   ///
   /// In en, this message translates to:
-  /// **'Bills in this period'**
+  /// **'Payments in this period'**
   String get planBillsHere;
 
   /// In a loan's or card's Edit (#365): the label of a switch for each of this period's payments.
@@ -9926,7 +9926,7 @@ abstract class Words {
   /// In a bill's Edit: a switch, on while that bill is expected, off to skip it.
   ///
   /// In en, this message translates to:
-  /// **'Bill on {date}'**
+  /// **'Payment on {date}'**
   String planBillComes(String date);
 
   /// In a loan's or card's Edit: a switch, on while that payment is expected, off to skip it.
@@ -9938,19 +9938,19 @@ abstract class Words {
   /// Popup after the phone's rows or a bank file: that many bills they paid.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 bill paid.} other{{count} bills paid.}}'**
+  /// **'{count, plural, =1{1 payment made.} other{{count} payments made.}}'**
   String ledgerBillsPaidCount(int count);
 
   /// Popup after the phone's rows or a bank file: rows that may pay a bill but need an answer. Show opens the first.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 bill to check.} other{{count} bills to check.}}'**
+  /// **'{count, plural, =1{1 payment to check.} other{{count} payments to check.}}'**
   String ledgerBillsToCheck(int count);
 
   /// Under the forecast: bills a row may have paid, still counted. Show opens the first.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{A bill may already be paid. It\'s counted until you say yes.} other{{count} bills may already be paid. They\'re counted until you say yes.}}'**
+  /// **'{count, plural, =1{A payment may already be made. It\'s counted until you say yes.} other{{count} payments may already be made. They\'re counted until you say yes.}}'**
   String forecastMaybePaid(int count);
 
   /// Budget page, the box that moves money between categories: label of the side the money comes from
@@ -10298,7 +10298,7 @@ abstract class Words {
   /// Window before clearing: over the bills due this period, not paid yet, whose money goes.
   ///
   /// In en, this message translates to:
-  /// **'These bills lose what was set aside for them:'**
+  /// **'These recurring payments lose what was set aside for them:'**
   String get planClearBills;
 
   /// Window before clearing: the Safety net's Assigned this period isn't cleared.
@@ -10886,7 +10886,7 @@ abstract class Words {
   /// Type card: an amount paid to someone else, all at once, on a set date (rent)
   ///
   /// In en, this message translates to:
-  /// **'Bill'**
+  /// **'Recurring payment'**
   String get planTypeBill;
 
   /// Bill card, under its name
@@ -11030,7 +11030,7 @@ abstract class Words {
   /// Line under the computer's popup when it takes in a category made on a phone (#244). The bill was on a payday deleted on the computer meanwhile, so the category came with no bill. {name} like Mobicom, {amount} like ₮45,000.
   ///
   /// In en, this message translates to:
-  /// **'{name} came in without its {amount} bill: the payday it was set on was deleted on this computer'**
+  /// **'{name} came in without its {amount} payment: the payday it was set on was deleted on this computer'**
   String ledgerPhoneBillPayGone(String name, String amount);
 
   /// Line under the computer's popup when it takes in a category made on a phone (#244). As ledgerPhoneBillPayGone, for an amount set each pay period rather than a bill.
@@ -11042,7 +11042,7 @@ abstract class Words {
   /// Line under the computer's popup when it takes in a category made on a phone (#244). The computer already had a category of that name (with its own plan, or in another currency), so the phone's bill was left out. {name} like Mobicom, {amount} like ₮45,000.
   ///
   /// In en, this message translates to:
-  /// **'{name} was here already, so the phone’s {amount} bill for it wasn’t used'**
+  /// **'{name} was here already, so the phone’s {amount} payment for it wasn’t used'**
   String ledgerPhoneBillKept(String name, String amount);
 
   /// Line under the computer's popup when it takes in a category made on a phone (#244). As ledgerPhoneBillKept, for an amount with no due date.
@@ -11573,7 +11573,7 @@ abstract class Words {
   /// The walkthrough band's step names, across its top: bills paid on a set date.
   ///
   /// In en, this message translates to:
-  /// **'Bills'**
+  /// **'Recurring payments'**
   String get walkStepBills;
 
   /// The walkthrough band's step name: a payment for each credit card or loan.
@@ -11591,7 +11591,7 @@ abstract class Words {
   /// Walkthrough band, the bills step.
   ///
   /// In en, this message translates to:
-  /// **'Start with the bills you pay on a set date, such as Rent, СӨХ or a Storepay instalment.'**
+  /// **'Start with the payments you make on a set date, such as Rent, СӨХ or a Storepay instalment.'**
   String get walkBills;
 
   /// Walkthrough band, under the bills step's sentence.
@@ -11609,19 +11609,19 @@ abstract class Words {
   /// Walkthrough band, the bills step once some are added.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{You have 1 bill. Add each one you pay on a set date.} other{You have {count} bills. Add each one you pay on a set date.}}'**
+  /// **'{count, plural, =1{You have 1 recurring payment. Add each one you make on a set date.} other{You have {count} recurring payments. Add each one you make on a set date.}}'**
   String walkBillsSome(int count);
 
   /// Walkthrough band button: opens New category on its Bill card.
   ///
   /// In en, this message translates to:
-  /// **'Add a bill'**
+  /// **'Add a recurring payment'**
   String get walkAddBill;
 
   /// Walkthrough band button: the bills step is done.
   ///
   /// In en, this message translates to:
-  /// **'That’s all my bills'**
+  /// **'That’s all my recurring payments'**
   String get walkAllBills;
 
   /// Walkthrough band button: go past this step for now.
@@ -11633,13 +11633,13 @@ abstract class Words {
   /// Walkthrough band, the credit cards and loans step, one account at a time.
   ///
   /// In en, this message translates to:
-  /// **'{account} owes {amount}. Add the bill that pays it, so your budget plans for the payment.'**
+  /// **'{account} owes {amount}. Add the payment that pays it off, so your budget plans for it.'**
   String walkDebt(String account, String amount);
 
   /// Walkthrough band button: New category on its Bill card; once added, the account's payments come out of it.
   ///
   /// In en, this message translates to:
-  /// **'Add the bill that pays {account}'**
+  /// **'Add the payment for {account}'**
   String walkAddDebtBill(String account);
 
   /// Walkthrough band, the day-to-day step.

@@ -29,7 +29,7 @@ void main() {
                   children: [
                     section('Day-to-day', 400),
                     const SizedBox(height: 33),
-                    section('Bills', 400),
+                    section('Recurring payments', 400),
                   ],
                 ),
               ],
@@ -55,7 +55,7 @@ void main() {
       top + const Offset(0, 40),
     );
     expect(of('Day-to-day').nameShift, 0);
-    expect(of('Bills').nameShift, 0);
+    expect(of('Recurring payments').nameShift, 0);
 
     // Scrolled into the first section: its name has come down as far,
     // and is drawn at the top of the list.
@@ -66,19 +66,19 @@ void main() {
       tester.getTopLeft(find.byKey(const ValueKey('n-Day-to-day'))).dy,
       top.dy,
     );
-    expect(of('Bills').nameShift, 0);
+    expect(of('Recurring payments').nameShift, 0);
 
     // Its last row leaving: the name stops at the section's end and goes
     // with it, so two are never stuck at once.
     scroll.jumpTo(430);
     await tester.pump();
     expect(of('Day-to-day').nameShift, 400);
-    expect(of('Bills').nameShift, 0);
+    expect(of('Recurring payments').nameShift, 0);
 
     // Into the second: its name is the one at the top.
     scroll.jumpTo(550);
     await tester.pump();
-    expect(of('Bills').nameShift, 550 - 473);
+    expect(of('Recurring payments').nameShift, 550 - 473);
 
     // Back at the top, both are where they began.
     scroll.jumpTo(0);

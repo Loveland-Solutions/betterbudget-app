@@ -932,7 +932,7 @@ void main() {
           ledger.categories.firstWhere((c) => c.name == name).id;
       final food = category('Groceries'), rent = category('Housing');
       // Budget by this pay's periods (as v16 had it), a set amount, and a
-      // bill: only the set amount meant "each pay period".
+      //: only the set amount meant "each pay period".
       final pay = await db.savePaySchedule(
         accountId: checking,
         amount: 210000000,

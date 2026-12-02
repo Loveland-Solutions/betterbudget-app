@@ -1595,7 +1595,7 @@
   "@planLateNotCounted": {
     "description": "Account header, forecast panel: after the late-income note; the late money is left out of the forecast"
   },
-  "planNotCounted": "Not counted: it may arrive after the bills go out.",
+  "planNotCounted": "Not counted: it may arrive after the payments go out.",
   "@planNotCounted": {
     "description": "Account header, forecast bill list: above the money due on the last day that the forecast leaves out, under a rule"
   },
@@ -1854,7 +1854,7 @@
   "@planForecastWhatOne": {
     "description": "Forecast tooltip, first sentence. The owner's own wording (2026-11-08). 'if the budget is followed' is what covers the money the budget plans to spend and the bills it expects before they are entered."
   },
-  "planForecastWhatTwo": "It puts scheduled bills and income on a timeline.",
+  "planForecastWhatTwo": "It puts scheduled payments and income on a timeline.",
   "@planForecastWhatTwo": {
     "description": "Forecast tooltip, second sentence, after the first in the same paragraph. The owner's own wording (2026-11-08)."
   },
@@ -1897,7 +1897,7 @@
       }
     }
   },
-  "planRailBills": "{count, plural, =1{1 bill −{amount}} other{{count} bills −{amount}}}",
+  "planRailBills": "{count, plural, =1{1 payment −{amount}} other{{count} payments −{amount}}}",
   "@planRailBills": {
     "description": "Forecast, the line under the chart: how many bills are on the rail and what they come to. Money out keeps its minus. Set beside the income label with a · between; each is a whole message of its own.",
     "placeholders": {
@@ -1999,11 +1999,11 @@
       }
     }
   },
-  "planNoBillsOrIncome": "No bills or income in the next 30 days",
+  "planNoBillsOrIncome": "No payments or income in the next 30 days",
   "@planNoBillsOrIncome": {
     "description": "Account header, forecast panel: line under the headline when nothing is scheduled"
   },
-  "planNoBillsBefore": "No bills through {date}",
+  "planNoBillsBefore": "No payments through {date}",
   "@planNoBillsBefore": {
     "description": "Account header, forecast panel: line under the headline when no bills come before the next income",
     "placeholders": {
@@ -2024,7 +2024,7 @@
       }
     }
   },
-  "planBillsBefore": "{count, plural, =1{1 bill} other{{count} bills}} · {amount} through {date}",
+  "planBillsBefore": "{count, plural, =1{1 payment} other{{count} payments}} · {amount} through {date}",
   "@planBillsBefore": {
     "description": "Account header, forecast panel: clickable line under the headline, the bills before the end date and their total",
     "placeholders": {
@@ -2039,7 +2039,7 @@
       }
     }
   },
-  "planBillsBeforeIn": "{count, plural, =1{1 bill} other{{count} bills}} · {amount} through {date} · +{inAmount} in",
+  "planBillsBeforeIn": "{count, plural, =1{1 payment} other{{count} payments}} · {amount} through {date} · +{inAmount} in",
   "@planBillsBeforeIn": {
     "description": "Account header, forecast panel: clickable line under the headline, bills and their total, plus money coming in",
     "placeholders": {
@@ -2720,7 +2720,7 @@
   "@planFunds": {
     "description": "Budget page, Spending tab: heading over the Fund categories (#469); the plural of planTypeFund"
   },
-  "planBillLeftTip": "Put aside for this bill’s next payment.",
+  "planBillLeftTip": "Put aside for its next payment.",
   "@planBillLeftTip": {
     "description": "Budget page, Spending tab: the first line of the tooltip on a bill's Left while it holds money, above the Move money tip (#482). It replaces the line that sat under the Bills heading."
   },
@@ -4692,7 +4692,7 @@
   "@stopPayFromNow": {
     "description": "Stop-pay dialog, label over the choices: Every month, or another pay's periods."
   },
-  "stopPayBillsMonthly": "Bills that came every payday will come every month, starting on their next payday: {names}.",
+  "stopPayBillsMonthly": "Recurring payments that came every payday will come every month, starting on their next payday: {names}.",
   "@stopPayBillsMonthly": {
     "description": "Stop-pay dialog, under Every month when some of the categories are bills every payday of this pay. names is a comma list.",
     "placeholders": {
@@ -5582,14 +5582,14 @@
       "bank": {"type": "String"}
     }
   },
-  "importBillsPaidMore": "{count, plural, =1{1 more bill waiting for Confirm is paid the same way.} other{{count} more bills waiting for Confirm are paid the same way.}}",
+  "importBillsPaidMore": "{count, plural, =1{1 more payment waiting for Confirm is paid the same way.} other{{count} more payments waiting for Confirm are paid the same way.}}",
   "@importBillsPaidMore": {
     "description": "Import window: after three named bills, how many more the file's rows pay (#597).",
     "placeholders": {
       "count": {"type": "int"}
     }
   },
-  "importBillsPaidLabel": "{count, plural, =1{1 bill paid} other{{count} bills paid}}",
+  "importBillsPaidLabel": "{count, plural, =1{1 payment made} other{{count} payments made}}",
   "@importBillsPaidLabel": {
     "description": "What an import that only paid bills waiting for Confirm did, as the name of the action Undo takes back (#597).",
     "placeholders": {
@@ -6813,7 +6813,7 @@
       }
     }
   },
-  "planPaidFromArchived": "{account} is archived, so this bill isn’t in any forecast",
+  "planPaidFromArchived": "{account} is archived, so this payment isn’t in any forecast",
   "@planPaidFromArchived": {
     "description": "Budget page, a category's plan (On a date): gold line in Edit when the Paid from account has been archived",
     "placeholders": {
@@ -7687,7 +7687,7 @@
   "@planPaidFromNoneSpend": {
     "description": "Budget page, Edit under a category's row: beside Paid from with no account chosen, for a set amount spent each period. Without an account the forecast has nowhere to take the money from, so the category changes no chart at all (#404)."
   },
-  "planPaidFromSaveHint": "It sits in {account} until a bill or a row spends it, so the forecast leaves it there.",
+  "planPaidFromSaveHint": "It sits in {account} until a payment or a row spends it, so the forecast leaves it there.",
   "@planPaidFromSaveHint": {
     "description": "Budget page, Edit under a category's row: beside Paid from, what Built up for something later means for that account's forecast",
     "placeholders": { "account": { "type": "String" } }
@@ -7825,12 +7825,12 @@
   "@planStartsThisMonth": {
     "description": "In an empty Starts field for a bill twice a month (and on the phone, as that row's value): left empty, it starts this month, from the first of its two days."
   },
-  "planBillsBeforeToday": "{count, plural, =1{The bill on {first} is before today, so it shows as overdue: {total}.} other{{count} bills, {first} to {last}, are before today, so they show as overdue: {total} in all.}}",
+  "planBillsBeforeToday": "{count, plural, =1{The payment on {first} is before today, so it shows as overdue: {total}.} other{{count} payments, {first} to {last}, are before today, so they show as overdue: {total} in all.}}",
   "@planBillsBeforeToday": {
     "description": "Beside Starts for a bill twice a month (#356), when its first bills fall before today: how many will show as overdue, from which date to which, and what they come to. A warning, not a block.",
     "placeholders": {"count": {"type": "int"}, "first": {"type": "String"}, "last": {"type": "String"}, "total": {"type": "String"}}
   },
-  "planFirstBill": "First bill {date}",
+  "planFirstBill": "First payment {date}",
   "@planFirstBill": {
     "description": "Beside Starts for a bill twice a month, when the date typed falls between its two days: the bill the plan starts with.",
     "placeholders": {"date": {"type": "String"}}
@@ -7943,7 +7943,7 @@
   "@planOnce": {
     "description": "Budget page, Edit under a category's row (Yes): the first choice of how often, the amount is wanted one time"
   },
-  "planPaidFromHint": "The bill shows in {account}’s forecast on {date}. When it’s paid, you confirm it there.",
+  "planPaidFromHint": "The payment shows in {account}’s forecast on {date}. When it’s paid, you confirm it there.",
   "@planPaidFromHint": {
     "description": "Budget page, Edit under a category's row (Yes): note beside Paid from once an account is chosen",
     "placeholders": {
@@ -7955,7 +7955,7 @@
       }
     }
   },
-  "planPaidFromHintNone": "Enter the date and the bill shows in {account}’s forecast.",
+  "planPaidFromHintNone": "Enter the date and the payment shows in {account}’s forecast.",
   "@planPaidFromHintNone": {
     "description": "Budget page, Edit under a category's row (Yes): note beside Paid from while more than one account, or none, is checked (the bill is scheduled only in a single account)",
     "placeholders": {
@@ -8683,7 +8683,7 @@
       }
     }
   },
-  "phoneBills": "Bills",
+  "phoneBills": "Recurring payments",
   "@phoneBills": {
     "description": "Phone app, the first screen: heading over the categories whose money is waiting for a bill (rent, with “Due 10.20” under its name), listed after the categories with money to spend."
   },
@@ -10074,15 +10074,15 @@
   "@rowsBetweenBudgetsNotCategorized": {
     "description": "Category chip of a transfer into another budget's account, seen from the account it left, before a category is picked: it is spent in this budget with no category yet. A click picks one."
   },
-  "rowsNotThisBill": "Not this bill",
+  "rowsNotThisBill": "Not this payment",
   "@rowsNotThisBill": {
     "description": "On a row that was taken as a bill paid: it wasn't; the bill comes back as still to pay."
   },
-  "rowsNoBillThisTime": "No bill this time",
+  "rowsNoBillThisTime": "No payment this time",
   "@rowsNoBillThisTime": {
     "description": "On a scheduled bill from the Budget page, in place of Delete: this one won't come, and its money stays for the next."
   },
-  "billAskTitle": "Did this pay the {name} bill?",
+  "billAskTitle": "Was this the {name} payment?",
   "@billAskTitle": {
     "description": "Window title when a row in a bill's category might be that bill: name like Mobicom.",
     "placeholders": {
@@ -10124,7 +10124,7 @@
       }
     }
   },
-  "billAskBill": "The bill is {amount}, due {date}.",
+  "billAskBill": "The payment is {amount}, due {date}.",
   "@billAskBill": {
     "description": "In the window: the bill, like ₮41,500 due 10.15.",
     "placeholders": {
@@ -10136,7 +10136,7 @@
       }
     }
   },
-  "billAskMore": "That's {more} more than the bill. All of it comes out of {category}.",
+  "billAskMore": "That's {more} more than the payment. All of it comes out of {category}.",
   "@billAskMore": {
     "description": "In the window, when the row is for much more than the bill.",
     "placeholders": {
@@ -10165,7 +10165,7 @@
       }
     }
   },
-  "billRestPaid": "You paid {amount} of the {bill} {name} bill.",
+  "billRestPaid": "You paid {amount} of the {bill} {name} payment.",
   "@billRestPaid": {
     "description": "In the part-paid window: amount like ₮20,000, bill like ₮41,500, name like Mobicom.",
     "placeholders": {
@@ -10189,11 +10189,11 @@
       }
     }
   },
-  "billRestNo": "No, the bill is paid",
+  "billRestNo": "No, it's all paid",
   "@billRestNo": {
     "description": "Part-paid window: it came in lower; nothing more is owed."
   },
-  "billSeveralTitle": "{count, plural, other{Did this pay {count} {name} bills?}}",
+  "billSeveralTitle": "{count, plural, other{Did this cover {count} {name} payments?}}",
   "@billSeveralTitle": {
     "description": "Window title when one row is two or three bills' worth.",
     "placeholders": {
@@ -10217,7 +10217,7 @@
       }
     }
   },
-  "billSeveralBills2": "The bills due {first} and {second} are {each} each.",
+  "billSeveralBills2": "The payments due {first} and {second} are {each} each.",
   "@billSeveralBills2": {
     "description": "In the several-bills window, for two bills.",
     "placeholders": {
@@ -10232,7 +10232,7 @@
       }
     }
   },
-  "billSeveralBills3": "The bills due {first}, {second} and {third} are {each} each.",
+  "billSeveralBills3": "The payments due {first}, {second} and {third} are {each} each.",
   "@billSeveralBills3": {
     "description": "In the several-bills window, for three bills.",
     "placeholders": {
@@ -10250,7 +10250,7 @@
       }
     }
   },
-  "billSeveralYes": "{count, plural, =2{Yes, both bills} other{Yes, all {count} bills}}",
+  "billSeveralYes": "{count, plural, =2{Yes, both payments} other{Yes, all {count} payments}}",
   "@billSeveralYes": {
     "description": "Several-bills window: the row paid them all.",
     "placeholders": {
@@ -10259,11 +10259,11 @@
       }
     }
   },
-  "billSeveralOne": "Only one bill",
+  "billSeveralOne": "Only one payment",
   "@billSeveralOne": {
     "description": "Several-bills window: it paid only this bill."
   },
-  "ledgerBillPaidNext": "{name} bill paid. Next due {date}.",
+  "ledgerBillPaidNext": "{name} paid. Next due {date}.",
   "@ledgerBillPaidNext": {
     "description": "Toast: a bill was paid by a row already in; date of the next one.",
     "placeholders": {
@@ -10275,7 +10275,7 @@
       }
     }
   },
-  "ledgerBillPaidOnly": "{name} bill paid.",
+  "ledgerBillPaidOnly": "{name} paid.",
   "@ledgerBillPaidOnly": {
     "description": "Toast: a bill was paid by a row already in, with nothing after it.",
     "placeholders": {
@@ -10284,7 +10284,7 @@
       }
     }
   },
-  "ledgerBillsPaidNext": "{count, plural, other{{count} {name} bills paid. Next due {date}.}}",
+  "ledgerBillsPaidNext": "{count, plural, other{{count} {name} payments made. Next due {date}.}}",
   "@ledgerBillsPaidNext": {
     "description": "Toast: one row paid two or three bills.",
     "placeholders": {
@@ -10299,7 +10299,7 @@
       }
     }
   },
-  "ledgerBillRest": "{name} bill: {rest} still to pay, due {date}.",
+  "ledgerBillRest": "{name}: {rest} still to pay, due {date}.",
   "@ledgerBillRest": {
     "description": "Toast: part of a bill was paid; the rest stays scheduled.",
     "placeholders": {
@@ -10314,7 +10314,7 @@
       }
     }
   },
-  "ledgerNotTheBill": "Not the {name} bill. It's still due {date}.",
+  "ledgerNotTheBill": "Not the {name} payment. It's still due {date}.",
   "@ledgerNotTheBill": {
     "description": "Toast after No or Not this bill: the bill stays to pay.",
     "placeholders": {
@@ -10326,7 +10326,7 @@
       }
     }
   },
-  "ledgerNoBill": "No {name} bill on {date}. Its {amount} stays for the one due {next}.",
+  "ledgerNoBill": "No {name} payment on {date}. Its {amount} stays for the one due {next}.",
   "@ledgerNoBill": {
     "description": "Toast after No bill this time.",
     "placeholders": {
@@ -10344,7 +10344,7 @@
       }
     }
   },
-  "ledgerNoBillLast": "No {name} bill on {date}.",
+  "ledgerNoBillLast": "No {name} payment on {date}.",
   "@ledgerNoBillLast": {
     "description": "As ledgerNoBill, when no bill comes after it.",
     "placeholders": {
@@ -10356,7 +10356,7 @@
       }
     }
   },
-  "ledgerNoBillNext": "No {name} bill on {date}. The next one is due {next}.",
+  "ledgerNoBillNext": "No {name} payment on {date}. The next one is due {next}.",
   "@ledgerNoBillNext": {
     "description": "Toast after a bill is skipped when no money was set aside for it.",
     "placeholders": {
@@ -10371,7 +10371,7 @@
       }
     }
   },
-  "ledgerBillBack": "The {name} bill on {date} is back.",
+  "ledgerBillBack": "The {name} payment on {date} is back.",
   "@ledgerBillBack": {
     "description": "Toast after Bring it back on a skipped bill.",
     "placeholders": {
@@ -10383,7 +10383,7 @@
       }
     }
   },
-  "planNoBillOn": "No bill on {date}",
+  "planNoBillOn": "No payment on {date}",
   "@planNoBillOn": {
     "description": "On a bill's Budget line: a skipped bill in this period.",
     "placeholders": {
@@ -10436,7 +10436,7 @@
   "@planBillSkipped": {
     "description": "The one spot on a bill's Budget row (#365): this period's bill won't come."
   },
-  "planBillsHere": "Bills in this period",
+  "planBillsHere": "Payments in this period",
   "@planBillsHere": {
     "description": "In a bill's Edit (#365): the label of a switch for each of this period's bills."
   },
@@ -10444,7 +10444,7 @@
   "@planPaymentsHere": {
     "description": "In a loan's or card's Edit (#365): the label of a switch for each of this period's payments."
   },
-  "planBillComes": "Bill on {date}",
+  "planBillComes": "Payment on {date}",
   "@planBillComes": {
     "description": "In a bill's Edit: a switch, on while that bill is expected, off to skip it.",
     "placeholders": {
@@ -10462,7 +10462,7 @@
       }
     }
   },
-  "ledgerBillsPaidCount": "{count, plural, =1{1 bill paid.} other{{count} bills paid.}}",
+  "ledgerBillsPaidCount": "{count, plural, =1{1 payment made.} other{{count} payments made.}}",
   "@ledgerBillsPaidCount": {
     "description": "Popup after the phone's rows or a bank file: that many bills they paid.",
     "placeholders": {
@@ -10471,7 +10471,7 @@
       }
     }
   },
-  "ledgerBillsToCheck": "{count, plural, =1{1 bill to check.} other{{count} bills to check.}}",
+  "ledgerBillsToCheck": "{count, plural, =1{1 payment to check.} other{{count} payments to check.}}",
   "@ledgerBillsToCheck": {
     "description": "Popup after the phone's rows or a bank file: rows that may pay a bill but need an answer. Show opens the first.",
     "placeholders": {
@@ -10480,7 +10480,7 @@
       }
     }
   },
-  "forecastMaybePaid": "{count, plural, =1{A bill may already be paid. It's counted until you say yes.} other{{count} bills may already be paid. They're counted until you say yes.}}",
+  "forecastMaybePaid": "{count, plural, =1{A payment may already be made. It's counted until you say yes.} other{{count} payments may already be made. They're counted until you say yes.}}",
   "@forecastMaybePaid": {
     "description": "Under the forecast: bills a row may have paid, still counted. Show opens the first.",
     "placeholders": {
@@ -10979,7 +10979,7 @@
       }
     }
   },
-  "planClearBills": "These bills lose what was set aside for them:",
+  "planClearBills": "These recurring payments lose what was set aside for them:",
   "@planClearBills": {
     "description": "Window before clearing: over the bills due this period, not paid yet, whose money goes."
   },
@@ -11676,7 +11676,7 @@
   "@planTypeFundFor": {
     "description": "Fund card: examples"
   },
-  "planTypeBill": "Bill",
+  "planTypeBill": "Recurring payment",
   "@planTypeBill": {
     "description": "Type card: an amount paid to someone else, all at once, on a set date (rent)"
   },
@@ -11830,7 +11830,7 @@
       }
     }
   },
-  "ledgerPhoneBillPayGone": "{name} came in without its {amount} bill: the payday it was set on was deleted on this computer",
+  "ledgerPhoneBillPayGone": "{name} came in without its {amount} payment: the payday it was set on was deleted on this computer",
   "@ledgerPhoneBillPayGone": {
     "description": "Line under the computer's popup when it takes in a category made on a phone (#244). The bill was on a payday deleted on the computer meanwhile, so the category came with no bill. {name} like Mobicom, {amount} like ₮45,000.",
     "placeholders": {
@@ -11854,7 +11854,7 @@
       }
     }
   },
-  "ledgerPhoneBillKept": "{name} was here already, so the phone’s {amount} bill for it wasn’t used",
+  "ledgerPhoneBillKept": "{name} was here already, so the phone’s {amount} payment for it wasn’t used",
   "@ledgerPhoneBillKept": {
     "description": "Line under the computer's popup when it takes in a category made on a phone (#244). The computer already had a category of that name (with its own plan, or in another currency), so the phone's bill was left out. {name} like Mobicom, {amount} like ₮45,000.",
     "placeholders": {
@@ -12459,29 +12459,29 @@
   "@setupEmergencyMore": {"description": "Warning when the emergency amount is more than the budget uses. amount is the shortfall.", "placeholders": {"amount": {"type": "String"}}},
   "setupFinishAssign": "Assign {amount} to {name} and finish setup",
   "@setupFinishAssign": {"description": "Setup's last button when money goes into the Safety net. name is that category's name.", "placeholders": {"amount": {"type": "String"}, "name": {"type": "String"}}},
-  "walkStepBills": "Bills",
+  "walkStepBills": "Recurring payments",
   "@walkStepBills": {"description": "The walkthrough band's step names, across its top: bills paid on a set date."},
   "walkStepDebts": "Credit cards and loans",
   "@walkStepDebts": {"description": "The walkthrough band's step name: a payment for each credit card or loan."},
   "walkStepAssign": "Assign",
   "@walkStepAssign": {"description": "The walkthrough band's step name: giving each category its money."},
-  "walkBills": "Start with the bills you pay on a set date, such as Rent, СӨХ or a Storepay instalment.",
+  "walkBills": "Start with the payments you make on a set date, such as Rent, СӨХ or a Storepay instalment.",
   "@walkBills": {"description": "Walkthrough band, the bills step."},
   "walkBillsWhy": "Each one is a category with its date, so the forecast plans for it.",
   "@walkBillsWhy": {"description": "Walkthrough band, under the bills step's sentence."},
   "walkBillsWhyCards": "Each one is a category with its date, so the forecast plans for it. Credit card and loan payments come next.",
   "@walkBillsWhyCards": {"description": "Walkthrough band, under the bills step's sentence, when a credit card or loan step follows."},
-  "walkBillsSome": "{count, plural, =1{You have 1 bill. Add each one you pay on a set date.} other{You have {count} bills. Add each one you pay on a set date.}}",
+  "walkBillsSome": "{count, plural, =1{You have 1 recurring payment. Add each one you make on a set date.} other{You have {count} recurring payments. Add each one you make on a set date.}}",
   "@walkBillsSome": {"description": "Walkthrough band, the bills step once some are added.", "placeholders": {"count": {"type": "int"}}},
-  "walkAddBill": "Add a bill",
+  "walkAddBill": "Add a recurring payment",
   "@walkAddBill": {"description": "Walkthrough band button: opens New category on its Bill card."},
-  "walkAllBills": "That’s all my bills",
+  "walkAllBills": "That’s all my recurring payments",
   "@walkAllBills": {"description": "Walkthrough band button: the bills step is done."},
   "walkNotNow": "Not now",
   "@walkNotNow": {"description": "Walkthrough band button: go past this step for now."},
-  "walkDebt": "{account} owes {amount}. Add the bill that pays it, so your budget plans for the payment.",
+  "walkDebt": "{account} owes {amount}. Add the payment that pays it off, so your budget plans for it.",
   "@walkDebt": {"description": "Walkthrough band, the credit cards and loans step, one account at a time.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}}},
-  "walkAddDebtBill": "Add the bill that pays {account}",
+  "walkAddDebtBill": "Add the payment for {account}",
   "@walkAddDebtBill": {"description": "Walkthrough band button: New category on its Bill card; once added, the account's payments come out of it.", "placeholders": {"account": {"type": "String"}}},
   "walkDay": "Then everyday spending, such as groceries and bus fare.",
   "@walkDay": {"description": "Walkthrough band, the day-to-day step."},
