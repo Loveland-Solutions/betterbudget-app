@@ -10078,6 +10078,15 @@
   "@rowsNotThisBill": {
     "description": "On a row that was taken as a bill paid: it wasn't; the bill comes back as still to pay."
   },
+  "rowsNotThePayment": "Not the {name} payment",
+  "@rowsNotThePayment": {
+    "description": "On a split row taken to have paid a recurring payment in this category: it hadn't. One button for each.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "rowsNoBillThisTime": "No payment this time",
   "@rowsNoBillThisTime": {
     "description": "On a scheduled bill from the Budget page, in place of Delete: this one won't come, and its money stays for the next."
@@ -10295,6 +10304,18 @@
         "type": "String"
       },
       "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerTwoBillsPaid": "{first} and {second} payments made.",
+  "@ledgerTwoBillsPaid": {
+    "description": "Toast: one split row, or one save, paid two recurring payments, named.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
         "type": "String"
       }
     }

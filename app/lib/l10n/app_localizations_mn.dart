@@ -6738,6 +6738,11 @@ class WordsMn extends Words {
   String get rowsNotThisBill => 'Энэ төлбөр биш';
 
   @override
+  String rowsNotThePayment(String name) {
+    return '$name төлбөр биш';
+  }
+
+  @override
   String get rowsNoBillThisTime => 'Энэ удаа төлбөр ирээгүй';
 
   @override
@@ -6850,6 +6855,11 @@ class WordsMn extends Words {
       other: '$name: $count төлбөр төлөгдлөө. Дараагийн төлөх өдөр: $date.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String ledgerTwoBillsPaid(String first, String second) {
+    return '$first, $second: төлбөр төлөгдлөө.';
   }
 
   @override

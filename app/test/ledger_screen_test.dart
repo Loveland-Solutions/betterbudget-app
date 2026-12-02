@@ -6641,6 +6641,97 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('a split saved over two categories pays both their payments, '
+      'with one Undo (#714)', (tester) async {
+    final db = await pumpLedger(tester);
+    final due = DateTime(2026, 9, 12);
+    final fee = await billPlan(tester, db, 'СӨХ', 9000000, due);
+    final water = await billPlan(tester, db, 'Water', 1000000, due);
+    late int paid;
+    await tester.runAsync(() async {
+      paid = await db.postSplit(
+        accountId: fee.checking,
+        date: DateTime(2026, 9, 16),
+        today: DateTime(2026, 9, 16),
+        payee: 'IB TRANSFER 0412',
+        splits: [
+          (categoryId: fee.category, amount: -9000000),
+          (categoryId: water.category, amount: -1000000),
+        ],
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    // Each bill's row asks, with its own part of the row.
+    expect(
+      find.text('Paid on 09.16? IB TRANSFER 0412, −₮90,000.00'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Paid on 09.16? IB TRANSFER 0412, −₮10,000.00'),
+      findsOneWidget,
+    );
+    Future<List<(int?, DateTime)>> coming() async => [
+      for (final x in (await tester.runAsync(db.loadLedger))!.txns)
+        if (x.scheduled &&
+            (x.planCategoryId == fee.category ||
+                x.planCategoryId == water.category))
+          (x.planCategoryId, x.date),
+    ];
+    final before = (await coming()).toSet();
+
+    // Saved from its editor: both are paid, without asking.
+    await tapAndWait(tester, find.text('IB TRANSFER 0412'));
+    await tapAndWait(tester, find.text('Edit'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'IB TRANSFER 0412'),
+      'Church',
+    );
+    await tester.runAsync(() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+      }
+    });
+    await settle(tester);
+    expect(find.text('СӨХ and Water payments made.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('looks-paid')), findsNothing);
+    expect((await coming()).toSet(), {
+      (fee.category, DateTime(2026, 10, 12)),
+      (water.category, DateTime(2026, 10, 12)),
+    });
+
+    await tapAndWait(tester, find.text('Undo'));
+    expect((await coming()).toSet(), before);
+    await redo(tester);
+    expect(await coming(), hasLength(2));
+
+    // The row's bar, still open on it, names each, and taking one back
+    // leaves the other.
+    expect(find.text('Not the СӨХ payment'), findsOneWidget);
+    expect(find.text('Not the Water payment'), findsOneWidget);
+    await expectLater(
+      find.byType(LedgerScreen),
+      matchesGoldenFile('goldens/split_pays_two.png'),
+    );
+    await tapAndWrite(
+      tester,
+      find.byKey(ValueKey('not-this-bill-${water.category}')),
+    );
+    expect((await coming()).toSet(), {
+      (fee.category, DateTime(2026, 10, 12)),
+      (water.category, due),
+      (water.category, DateTime(2026, 10, 12)),
+    });
+    final ledger = (await tester.runAsync(db.loadLedger))!;
+    expect(
+      ledger.txns.singleWhere((x) => x.id == paid).planCategoryId,
+      fee.category,
+    );
+    await tidy(tester, db);
+  });
+
   testWidgets('a payment from another account names that account', (
     tester,
   ) async {

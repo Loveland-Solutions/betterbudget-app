@@ -796,6 +796,25 @@ void main() {
       expect(prefs['bill.skipped.day.52.2027-01-15'], '52;2027-01-15');
     });
 
+    test('a split’s second payment, for a category the other made one with '
+        'its own, follows it (#714)', () {
+      base['accounts']!.add(account(51, 'Coffee', type: 'expense'));
+      mine = copy(base);
+      theirs = copy(base);
+      theirs['accounts']!
+        ..removeWhere((a) => a['id'] == 51)
+        ..add(account(52, 'Coffee', type: 'expense'));
+      mine['preferences']!.add(pref('bill.paid.71.51', '70;;;2026-12-15'));
+      final found = run();
+      expect(found.conflict, isNull);
+      final prefs = {
+        for (final p in after(mine, found.ops)['preferences']!)
+          p['key']: p['value'],
+      };
+      expect(prefs['bill.paid.71.52'], '70;;;2026-12-15');
+      expect(prefs.keys, isNot(contains('bill.paid.71.51')));
+    });
+
     test('a bill skipped here before it had a row, scheduled there: the skip '
         'stands and the row is put away (#363)', () {
       base['accounts']!.add(account(51, 'Rent', type: 'expense'));

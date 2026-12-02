@@ -3493,6 +3493,98 @@ void main() {
       },
     );
 
+    test('one split row pays the bill of each category it is split over, '
+        'and each can be taken back alone (#714)', () async {
+      final tithing = await db.createCategory('Tithing');
+      final offering = await db.createCategory('Fast offering');
+      final bank = await db.addAccount(name: 'Bank', type: AccountType.asset);
+      final due = DateTime(2027, 1, 10);
+      for (final (id, amount) in [(tithing, 90000000), (offering, 10000000)]) {
+        await db.setCategoryPlan(
+          id,
+          CategoryPlan(
+            categoryId: id,
+            kind: PlanKind.byDate,
+            amount: amount,
+            start: today,
+            due: due,
+            everyMonths: 1,
+            paidFrom: bank,
+          ),
+        );
+      }
+      await db.ensurePlanBills(today);
+      final paid = await db.postSplit(
+        accountId: bank,
+        date: due,
+        today: due,
+        payee: 'Church',
+        splits: [
+          (categoryId: tithing, amount: -90000000),
+          (categoryId: offering, amount: -10000000),
+        ],
+      );
+      var d = await db.loadLedger();
+      final asked = billPayments(d, due).values.toList();
+      expect(asked.map((p) => (p.row.txnId, p.fit, billPaidPart(p))).toSet(), {
+        (paid, BillFit.paid, -90000000),
+        (paid, BillFit.paid, -10000000),
+      });
+      // Tied one at a time, from the same first look, as a save does.
+      final onRow = <bool>[];
+      for (final p in asked) {
+        final done = await db.payBill(
+          billId: p.bill.txnId,
+          billAccountId: bank,
+          foundId: paid,
+          today: due,
+          planCategoryId: p.bill.planCategoryId,
+        );
+        onRow.add(done.onRow);
+      }
+      expect(onRow, [true, false]);
+      RegisterRow row(LedgerData d) =>
+          d.registerFor(bank).posted.singleWhere((r) => r.txnId == paid);
+      Future<List<(int?, DateTime)>> coming() async => [
+        for (final x in (await db.loadLedger()).txns)
+          if (x.scheduled) (x.planCategoryId, x.date),
+      ];
+      d = await db.loadLedger();
+      expect(billPayments(d, due), isEmpty);
+      final feb = DateTime(2027, 2, 10);
+      expect((await coming()).toSet(), {(tithing, feb), (offering, feb)});
+      final ties = billTies(d.prefs, row(d));
+      expect(ties.map((t) => (t.category, t.part)).toSet(), {
+        (asked.first.bill.planCategoryId, false),
+        (asked.last.bill.planCategoryId, true),
+      });
+      // Both categories say January's was paid.
+      final budget = Budget.of(
+        d,
+        start: DateTime(2027, 1, 1),
+        end: DateTime(2027, 1, 31),
+        today: due,
+      );
+      expect(budget.lines[tithing]!.paidOn, due);
+      expect(budget.lines[offering]!.paidOn, due);
+
+      // "Not the … payment" on one leaves the other paid.
+      final second = ties.singleWhere((t) => t.part);
+      await db.notTheBill(
+        rowId: paid,
+        planCategoryId: second.category,
+        record: second.record,
+        today: due,
+        part: true,
+      );
+      d = await db.loadLedger();
+      expect(billTies(d.prefs, row(d)).single.part, isFalse);
+      expect(row(d).planCategoryId, asked.first.bill.planCategoryId);
+      expect((await coming()), contains((second.category, due)));
+      // And it isn't asked about that row again.
+      expect(billPayments(d, due), isEmpty);
+    });
+
     test('a bill confirmed as a split is that bill while a line is in its category', () async {
       final fee = await db.createCategory('СӨХ');
       final repairs = await db.createCategory('Repairs');

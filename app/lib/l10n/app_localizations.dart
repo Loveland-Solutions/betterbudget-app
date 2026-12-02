@@ -9703,6 +9703,12 @@ abstract class Words {
   /// **'Not this payment'**
   String get rowsNotThisBill;
 
+  /// On a split row taken to have paid a recurring payment in this category: it hadn't. One button for each.
+  ///
+  /// In en, this message translates to:
+  /// **'Not the {name} payment'**
+  String rowsNotThePayment(String name);
+
   /// On a scheduled bill from the Budget page, in place of Delete: this one won't come, and its money stays for the next.
   ///
   /// In en, this message translates to:
@@ -9838,6 +9844,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{count, plural, other{{count} {name} payments made. Next due {date}.}}'**
   String ledgerBillsPaidNext(int count, String name, String date);
+
+  /// Toast: one split row, or one save, paid two recurring payments, named.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {second} payments made.'**
+  String ledgerTwoBillsPaid(String first, String second);
 
   /// Toast: part of a bill was paid; the rest stays scheduled.
   ///

@@ -35,7 +35,7 @@ class _RegisterState extends State<_RegisterScreen>
 
   /// The rows that may have paid a bill, by the row's transaction, and the
   /// bills they may have paid, by the bill's.
-  final _paidBy = <int, BillPayment>{};
+  final _paidBy = <int, List<BillPayment>>{};
   Map<int, BillPayment> _paymentOf = const {};
 
   /// The row opened in place, by its entry.
@@ -937,9 +937,10 @@ class _RegisterState extends State<_RegisterScreen>
       today,
       uncategorizedId: _uncategorizedId,
     );
-    _paidBy
-      ..clear()
-      ..addAll({for (final p in payments.values) p.row.txnId: p});
+    _paidBy.clear();
+    for (final p in payments.values) {
+      (_paidBy[p.row.txnId] ??= []).add(p);
+    }
     _paymentOf = payments;
     DateTime? day;
     int? openAt;
@@ -1171,7 +1172,7 @@ class _RegisterState extends State<_RegisterScreen>
               more: _more(t, r),
             ),
           // A bill isn't asked about in the middle of a reconcile.
-          if (!reconciling) ?_paidLine(t, r),
+          if (!reconciling) ..._paidLines(t, r),
         ],
       ),
     );
@@ -1193,16 +1194,28 @@ class _RegisterState extends State<_RegisterScreen>
 
   /// Under a scheduled bill a row already in may have paid, or under that
   /// row: asked, Yes or No (#527).
-  Widget? _paidLine(Words t, RegisterRow r) {
+  /// A split can have a line for each of the bills it may have paid.
+  List<Widget> _paidLines(Words t, RegisterRow r) => r.scheduled
+      ? [
+          if (_paymentOf[r.txnId] case final p?)
+            _paidLine(t, r, p, asBill: true),
+        ]
+      : [
+          for (final p in _paidBy[r.txnId] ?? const <BillPayment>[])
+            _paidLine(t, r, p, asBill: false),
+        ];
+
+  Widget _paidLine(
+    Words t,
+    RegisterRow r,
+    BillPayment p, {
+    required bool asBill,
+  }) {
     final data = _data;
-    final asBill = r.scheduled ? _paymentOf[r.txnId] : null;
-    final asRow = r.scheduled ? null : _paidBy[r.txnId];
-    final p = asBill ?? asRow;
-    if (p == null) return null;
     final found = p.row;
     final String text;
-    if (asBill != null) {
-      final amount = formatMoney(found.amount, currency: found.currency);
+    if (asBill) {
+      final amount = formatMoney(billPaidPart(p), currency: found.currency);
       text = found.accountId == r.accountId
           ? t.rowsPaidOnAsk(sayDate(t, found.date), rowPayee(t, found), amount)
           : t.rowsPaidOnAskFrom(
@@ -1262,7 +1275,7 @@ class _RegisterState extends State<_RegisterScreen>
     final bill = p.bill;
     final name = rowPayee(t, bill);
     final rest = keepRest && bill.kind == RowKind.simple
-        ? (bill.amount - p.row.amount).abs()
+        ? bill.amount.abs() - billPaidPart(p).abs()
         : null;
     return _act(
       p.row,
@@ -1315,19 +1328,19 @@ class _RegisterState extends State<_RegisterScreen>
   }
 
   /// "Not this bill" on a row that was taken as a bill paid.
-  Future<void> _notThisBill(RegisterRow r) {
+  Future<void> _notThisBill(RegisterRow r, BillTie tie) {
     final t = context.t;
-    final record = decodeBillPaid(_data.prefs[billPaidKey(r.txnId)]);
-    final name = switch (r.planCategoryId) {
+    final record = tie.record;
+    final name = switch (tie.category) {
       final id? => _data.accounts[id]?.name,
       null => null,
     };
     return _act(
       r,
-      PhoneNotTheBill(r),
+      PhoneNotTheBill(r, tie),
       t.ledgerNotTheBill(
         name ?? rowPayee(t, r),
-        sayDate(t, record?.date ?? r.date),
+        sayDate(t, record.date ?? r.date),
       ),
       said: (_) => t.ledgerCouldntSave,
     );
@@ -1349,10 +1362,13 @@ class _RegisterState extends State<_RegisterScreen>
             unawaited(_move(r));
           case 'nobill':
             unawaited(_noBill(r));
-          case 'notthis':
-            unawaited(_notThisBill(r));
           case 'delete':
             unawaited(_delete(r));
+          default:
+            final ties = billTies(_data.prefs, r);
+            for (final (i, tie) in ties.indexed) {
+              if (what == 'notthis$i') unawaited(_notThisBill(r, tie));
+            }
         }
       },
       itemBuilder: (_) => [
@@ -1369,11 +1385,17 @@ class _RegisterState extends State<_RegisterScreen>
           child: Text(t.rowsMoveTo, style: onest(16, color: Mid.ink)),
         ),
         // Taken as a bill paid: it may not have been.
-        if (!r.scheduled && _data.prefs.containsKey(billPaidKey(r.txnId)))
-          PopupMenuItem<String>(
-            value: 'notthis',
-            child: Text(t.rowsNotThisBill, style: onest(16, color: Mid.ink)),
-          ),
+        if (!r.scheduled)
+          for (final (i, tie) in billTies(_data.prefs, r).indexed)
+            PopupMenuItem<String>(
+              value: 'notthis$i',
+              child: Text(switch (r.splitLines
+                  .where((l) => l.accountId == tie.category)
+                  .firstOrNull) {
+                final line? => t.rowsNotThePayment(line.name),
+                null => t.rowsNotThisBill,
+              }, style: onest(16, color: Mid.ink)),
+            ),
         // A category's bill: deleting it was always skipping it, so the
         // item says so (as on the computer).
         if (r.scheduled && r.planCategoryId != null && r.amount < 0)

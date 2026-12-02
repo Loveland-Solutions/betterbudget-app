@@ -21,6 +21,8 @@ import 'ledger.dart'
     show
         alreadyInDays,
         billNotItPrefix,
+        billPaidPrefix,
+        billPartKey,
         billPrefsPrefix,
         billSkippedPrefix,
         billSkippedValue,
@@ -388,16 +390,24 @@ bool _valueIsId(String key) =>
     // The category a transfer between budgets is spent under (#675).
     key.startsWith('transfer.spentAs.');
 
-/// A skipped bill's setting (#357) after the category it names, [from],
-/// has become [to]: its value holds the category, and one for a bill with
-/// no row yet holds it in its key too. Any other setting comes back as it
-/// was.
-(String, String) _skipNames(
+/// A bill's setting that names a category, after [from] has become [to].
+/// A skipped bill (#357) holds the category in its value, and one for a
+/// bill with no row yet in its key too; a split's further payment (#714,
+/// [billPartKey]) holds it at the end of its key. Any other setting comes
+/// back as it was.
+(String, String) _billNames(
   String key,
   String value,
   Object? from,
   Object? to,
 ) {
+  if (key.startsWith(billPaidPrefix)) {
+    final parts = key.substring(billPaidPrefix.length).split('.');
+    final row = int.tryParse(parts.first), toId = int.tryParse('$to');
+    if (parts.length != 2 || parts[1] != '$from') return (key, value);
+    if (row == null || toId == null) return (key, value);
+    return (billPartKey(row, toId), value);
+  }
   if (!key.startsWith(billSkippedPrefix)) return (key, value);
   final skip = decodeBillSkipped(value);
   if (skip == null || '${skip.category}' != '$from') return (key, value);
@@ -1021,13 +1031,13 @@ class _Combine {
     // one with its own.
     for (final e in (_replaced['accounts'] ?? const {}).entries) {
       for (final r in result['preferences']!.values.toList()) {
-        final (key, value) = _skipNames(
+        final (key, value) = _billNames(
           r['key'] as String,
           r['value'] as String,
           e.key,
           e.value,
         );
-        if (value == r['value']) continue;
+        if (key == r['key'] && value == r['value']) continue;
         if (key == r['key']) {
           _update('preferences', {...r, 'value': value});
         } else {
@@ -1189,7 +1199,7 @@ class _Combine {
         if (key == '$prefix$from') key = '$prefix$to';
       }
       if (_valueIsId(key) && value == '$from') value = '$to';
-      (key, value) = _skipNames(key, value, from, to);
+      (key, value) = _billNames(key, value, from, to);
       if (key == phoneTakenKey) {
         final taken = PhoneTaken.decode(value);
         value = PhoneTaken.encode({

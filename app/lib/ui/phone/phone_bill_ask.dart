@@ -105,14 +105,15 @@ class _BillAskPage extends StatelessWidget {
     final name = rowPayee(t, bill);
     final payee = rowPayee(t, row);
     final when = sayDate(t, row.date);
-    final short = bill.amount.abs() - row.amount.abs();
+    final amount = billPaidPart(p);
+    final short = bill.amount.abs() - amount.abs();
     final String title;
     final List<String> lines;
     final List<({String label, _BillAnswer answer, String key})> answers;
     switch (p.fit) {
       case BillFit.part:
         title = t.billRestTitle(money(short));
-        lines = [t.billRestPaid(money(row.amount), money(bill.amount), name)];
+        lines = [t.billRestPaid(money(amount), money(bill.amount), name)];
         answers = [
           (
             label: t.billRestYes(sayDate(t, bill.date)),
@@ -126,7 +127,7 @@ class _BillAskPage extends StatelessWidget {
         final each = money(bill.amount);
         title = t.billSeveralTitle(dues.length, name);
         lines = [
-          t.billSeveralPaid(money(row.amount), when),
+          t.billSeveralPaid(money(amount), when),
           dues.length == 2
               ? t.billSeveralBills2(
                   sayDate(t, dues[0]),
@@ -152,8 +153,8 @@ class _BillAskPage extends StatelessWidget {
         title = t.billAskTitle(name);
         lines = [
           account == null
-              ? t.billAskPaid(payee, money(row.amount), when)
-              : t.billAskPaidFrom(payee, money(row.amount), account!, when),
+              ? t.billAskPaid(payee, money(amount), when)
+              : t.billAskPaidFrom(payee, money(amount), account!, when),
           t.billAskBill(money(bill.amount), sayDate(t, bill.date)),
           if (short < 0 && category != null)
             t.billAskMore(money(-short), category!),

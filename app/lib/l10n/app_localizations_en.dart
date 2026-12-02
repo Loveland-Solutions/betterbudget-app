@@ -6952,6 +6952,11 @@ class WordsEn extends Words {
   String get rowsNotThisBill => 'Not this payment';
 
   @override
+  String rowsNotThePayment(String name) {
+    return 'Not the $name payment';
+  }
+
+  @override
   String get rowsNoBillThisTime => 'No payment this time';
 
   @override
@@ -7070,6 +7075,11 @@ class WordsEn extends Words {
       other: '$count $name payments made. Next due $date.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String ledgerTwoBillsPaid(String first, String second) {
+    return '$first and $second payments made.';
   }
 
   @override

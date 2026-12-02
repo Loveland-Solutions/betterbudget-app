@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../domain/budget.dart'
     show
+        billPaidPart,
         BillFit,
         Budget,
         BudgetKeys,
@@ -43,6 +44,9 @@ import '../domain/ledger.dart'
         RowKind,
         billNotIt,
         billNotItKey,
+        BillTie,
+        billPartKey,
+        billTies,
         billPaidKey,
         billSkippedDayKey,
         billSkippedKey,
@@ -223,8 +227,11 @@ class PhoneNotIt extends PhoneRowAct {
 /// "Not this bill" on a row taken as a bill paid: it wasn't, and what the
 /// tie did is put back.
 class PhoneNotTheBill extends PhoneRowAct {
-  const PhoneNotTheBill(this.row);
+  const PhoneNotTheBill(this.row, [this.tie]);
   final RegisterRow row;
+
+  /// Which of the row's payments; the first when not said.
+  final BillTie? tie;
 }
 
 /// A category's Assigned for this period set to [amount] on Budget
@@ -1735,8 +1742,8 @@ class PhoneSync implements PhoneLedgerSource {
             return again();
           },
         );
-      case PhoneNotTheBill(:final row):
-        return _notTheBill(db, row, now);
+      case PhoneNotTheBill(:final row, :final tie):
+        return _notTheBill(db, row, tie, now);
       case PhoneAssign(:final category, :final amount):
         final data = await db.loadLedger();
         // The budget open on this phone (#675).
@@ -2120,14 +2127,19 @@ class PhoneSync implements PhoneLedgerSource {
   Future<PhoneActed> _notTheBill(
     AppDatabase db,
     RegisterRow r,
+    BillTie? which,
     DateTime now,
   ) async {
     final data = await db.loadLedger();
-    final paidKey = billPaidKey(r.txnId);
+    final tie = which ?? billTies(data.prefs, r).firstOrNull;
+    if (tie == null) throw NotFoundException(DbProblem.notSingleCategory);
+    final planned = tie.category;
+    final paidKey = tie.part
+        ? billPartKey(r.txnId, planned!)
+        : billPaidKey(r.txnId);
     final recordValue = data.prefs[paidKey];
     final record = decodeBillPaid(recordValue);
     if (record == null) throw NotFoundException(DbProblem.notSingleCategory);
-    final planned = r.planCategoryId;
     final notItKey = billNotItKey(record.bill);
     final notItBefore = data.prefs[notItKey];
     final skippedBefore = {
@@ -2140,6 +2152,7 @@ class PhoneSync implements PhoneLedgerSource {
       planCategoryId: planned,
       record: record,
       today: now,
+      part: tie.part,
     );
     final billAfter = await db.snapshot(record.bill);
     final notItAfter = await db.preference(notItKey);
@@ -2157,13 +2170,17 @@ class PhoneSync implements PhoneLedgerSource {
           }
           await db.setPreference(notItKey, notItBefore);
           await db.setPreference(paidKey, recordValue);
-          if (planned != null) await db.setPlanBill(r.txnId, planned);
+          if (planned != null && !tie.part) {
+            await db.setPlanBill(r.txnId, planned);
+          }
         });
         return asItStands(now);
       },
       redo: () async {
         await db.transaction(() async {
-          if (planned != null) await db.setPlanBill(r.txnId, null);
+          if (planned != null && !tie.part) {
+            await db.setPlanBill(r.txnId, null);
+          }
           await db.restoreSnapshot(billAfter);
           if (record.skipped.isNotEmpty) await db.restoreMany(record.skipped);
           for (final k in skippedBefore.keys) {
@@ -2698,9 +2715,15 @@ Future<({Future<void> Function() undo, Future<void> Function() redo})> tieBill(
       planned != null &&
       (found.kind == RowKind.simple ||
           found.splitLines.any((l) => l.accountId == planned));
-  final short = bill.amount.abs() - found.amount.abs();
+  final paidPart = billPaidPart((
+    bill: bill,
+    row: found,
+    fit: BillFit.paid,
+    bills: 1,
+  ));
+  final short = bill.amount.abs() - paidPart.abs();
   final rest = act.keepRest && short > 0 && bill.kind == RowKind.simple
-      ? bill.amount - found.amount
+      ? bill.amount + paidPart.abs()
       : null;
   final notItKey = billNotItKey(bill.txnId);
   final prefs = (await db.loadLedger()).prefs;
@@ -2739,7 +2762,7 @@ Future<({Future<void> Function() undo, Future<void> Function() redo})> tieBill(
         await db.dropPlanBills(done.made);
         if (hadSkipped.isNotEmpty) await db.restoreMany(hadSkipped);
         // Only its tie: whatever was done to the row since stays.
-        if (tie) await db.setPlanBill(found.txnId, tiedBefore);
+        if (done.onRow) await db.setPlanBill(found.txnId, tiedBefore);
         if (done.filed.isNotEmpty) {
           await db.restoreCategories(done.filed, found.accountId);
         }
@@ -2753,7 +2776,7 @@ Future<({Future<void> Function() undo, Future<void> Function() redo})> tieBill(
     redo: () async {
       await db.transaction(() async {
         await db.restoreSnapshot(billAfter);
-        if (tie) await db.setPlanBill(found.txnId, planned);
+        if (done.onRow) await db.setPlanBill(found.txnId, planned);
         if (done.filed.isNotEmpty && planned != null) {
           await db.setCategoryMany(
             transactionIds: done.filed.keys,

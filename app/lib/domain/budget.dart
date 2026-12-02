@@ -1101,6 +1101,8 @@ class Budget {
           var planned = t.planCategoryId == a.id
               ? billDateOf(t, a.id, d)
               : null;
+          // Or one part of a split taken as this category's (#714).
+          planned ??= decodeBillPaid(data.prefs[billPartKey(t.id, a.id)])?.date;
           if (planned == null && t.planCategoryId == null && x.amount > 0) {
             if (skippedPaid(a.id, d) case final bill?) {
               planned = bill;
@@ -2321,6 +2323,15 @@ bool billFoundByAmount(BillPayment p) =>
     p.row.kind == RowKind.simple &&
     p.row.categoryId != p.bill.planCategoryId;
 
+/// What [p]'s row paid toward its bill: a split's line in the bill's
+/// category, else the whole row.
+int billPaidPart(BillPayment p) {
+  final planned = p.bill.planCategoryId;
+  if (p.row.kind != RowKind.split || planned == null) return p.row.amount;
+  final part = _amountIn(p.row, planned);
+  return part == 0 ? p.row.amount : part;
+}
+
 /// What part of [r] is in [categoryId]: the row, or its line there.
 int _amountIn(RegisterRow r, int categoryId) {
   if (r.categoryId == categoryId) return r.amount;
@@ -2353,9 +2364,10 @@ final _billPaymentsMemo =
 /// line in it), in any account in its currency, whose date is that bill's
 /// ([Budget.billDate], the nearest of the plan's dates), or, the bill
 /// being late, any day from the bill's date up to the next bill's. For a
-/// bill scheduled by hand, the row [alreadyIn] finds. Soonest bill first,
-/// each row once; never a row already tied to a bill, one the person said
-/// isn't it ([billNotIt]), a transfer or a payday.
+/// bill scheduled by hand, the row [alreadyIn] finds. Soonest bill first.
+/// A row pays one bill, but a split pays one in each of its categories
+/// (#714). Never a row already tied to that category's bill, one the
+/// person said isn't it ([billNotIt]), a transfer or a payday.
 Map<int, BillPayment> billPayments(
   LedgerData data,
   DateTime today, {
@@ -2396,7 +2408,22 @@ Map<int, BillPayment> billPayments(
       if (c != null) loanOf[c] = a.id;
     }
     final start = dateOnly(today);
-    final taken = <int>{};
+    // The rows that have paid a bill here, with the categories they did it
+    // under (null for a bill typed by hand).
+    final taken = <int, Set<int?>>{};
+    bool free(RegisterRow r, int category) {
+      final here = taken[r.txnId];
+      if (here != null &&
+          (r.kind != RowKind.split ||
+              here.contains(null) ||
+              here.contains(category))) {
+        return false;
+      }
+      if (data.prefs.containsKey(billPartKey(r.txnId, category))) return false;
+      return r.planCategoryId == null ||
+          (r.kind == RowKind.split && r.planCategoryId != category);
+    }
+
     final out = <int, BillPayment>{};
     for (final b in bills) {
       final notIt = billNotIt(data.prefs, b.txnId);
@@ -2445,12 +2472,11 @@ Map<int, BillPayment> billPayments(
               r.kind == RowKind.transfer &&
               r.accountId == loan &&
               r.amount > 0;
-          if (taken.contains(r.txnId) ||
+          if (!free(r, plan.categoryId) ||
               r.projected ||
               r.currency != b.currency ||
               (r.kind == RowKind.transfer && !toLoan) ||
               r.kind == RowKind.opening ||
-              r.planCategoryId != null ||
               r.payScheduleId != null ||
               notIt.contains(r.txnId)) {
             continue;
@@ -2483,9 +2509,8 @@ Map<int, BillPayment> billPayments(
                 r.kind != RowKind.simple ||
                 r.accountId != b.accountId ||
                 r.amount != b.amount ||
-                taken.contains(r.txnId) ||
+                !free(r, plan.categoryId) ||
                 r.projected ||
-                r.planCategoryId != null ||
                 r.payScheduleId != null ||
                 notIt.contains(r.txnId)) {
               continue;
@@ -2500,7 +2525,11 @@ Map<int, BillPayment> billPayments(
       } else {
         found = alreadyIn(
           b,
-          posted.where((p) => !taken.contains(p.txnId)),
+          posted.where(
+            (p) =>
+                !taken.containsKey(p.txnId) &&
+                !billTies(data.prefs, p).any((t) => t.part),
+          ),
           today,
           uncategorizedId: uncategorizedId,
           notIt: notIt,
@@ -2514,7 +2543,7 @@ Map<int, BillPayment> billPayments(
         fit = (fit: BillFit.more, bills: 1);
       }
       out[b.txnId] = (bill: b, row: found, fit: fit.fit, bills: fit.bills);
-      taken.add(found.txnId);
+      (taken[found.txnId] ??= {}).add(plan?.categoryId);
     }
     return out;
   }();
