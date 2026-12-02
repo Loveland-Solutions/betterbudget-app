@@ -1209,6 +1209,25 @@ class TransferJoin {
   final Cleared cleared;
 }
 
+/// What [AppDatabase.keepBankSide] did (#659): a transfer whose side in
+/// another account held that account's bank row was moved off it (to a
+/// category, or to a third account), so the bank's row stayed there as a
+/// row of its own, [transactionId], in Not categorized: [entryId] took
+/// [key] and the cleared state from [fromEntryId]. [madeCategory] is a Not
+/// categorized made for it, which undo takes away again.
+class BankSideKept {
+  const BankSideKept({
+    required this.transactionId,
+    required this.entryId,
+    required this.fromEntryId,
+    required this.key,
+    this.madeCategory,
+  });
+  final int transactionId, entryId, fromEntryId;
+  final String key;
+  final int? madeCategory;
+}
+
 /// A row of this account, [transactionId], whose Not categorized side
 /// ([entryId], in [holdingId]) became the other account's side: it took
 /// that account's bank row's [key] and cleared state from [bankEntryId],
@@ -3489,6 +3508,203 @@ class AppDatabase extends _$AppDatabase {
       TransactionsCompanion(deletedAt: Value(_now), updatedAt: Value(_now)),
     );
     await _assertBalanced(j.transactionId);
+  });
+
+  /// Before an edit moves [transactionId]'s other side off the account it
+  /// is in, to [counterAccountId] (a category, or a third account): when
+  /// that side carries its account's bank row (a joined transfer, #655),
+  /// the bank's row stays in its account as a row of its own, cleared as it
+  /// was and with the bank's key, so the account keeps the money its bank
+  /// shows and its file isn't taken as already in (#659). The row the join
+  /// put away comes back as it was (its words, its category); one not found
+  /// (a typed row the bank matched) is made again in that account's
+  /// budget's Not categorized, under an id from the key, so two computers
+  /// that do this make one row. The side the edit moves is left with no
+  /// key, uncleared. Null when there's nothing to keep.
+  Future<BankSideKept?> keepBankSide({
+    required int transactionId,
+    required int accountId,
+    required int counterAccountId,
+  }) => transaction(() async {
+    final header = await (select(
+      transactions,
+    )..where((t) => t.id.equals(transactionId))).getSingleOrNull();
+    if (header == null || header.scheduled) return null;
+    final rows = await (select(
+      entries,
+    )..where((e) => e.transactionId.equals(transactionId))).get();
+    final mine = rows.where((e) => e.accountId == accountId).toList();
+    final others = rows.where((e) => e.accountId != accountId).toList();
+    if (rows.length != 2 || mine.length != 1 || others.length != 1) {
+      return null;
+    }
+    final side = others.single;
+    final key = side.importKey;
+    if (key == null || side.accountId == counterAccountId) return null;
+    final bank = await (select(
+      accounts,
+    )..where((a) => a.id.equals(side.accountId))).getSingleOrNull();
+    if (bank == null ||
+        bank.deletedAt != null ||
+        !_reconcilable.contains(bank.type)) {
+      return null;
+    }
+    // A statement holds it: the edit itself refuses to move it.
+    if (side.cleared == Cleared.reconciled) return null;
+
+    // The key off the moved side first: one bank row, one key.
+    await (update(entries)..where((e) => e.id.equals(side.id))).write(
+      const EntriesCompanion(
+        importKey: Value(null),
+        cleared: Value(Cleared.uncleared),
+      ),
+    );
+
+    // The bank's own row, as the import made it and the join put it away.
+    final put =
+        await (select(transactions)..where(
+              (t) =>
+                  t.id.equals(sharedRowId('bank', key)) &
+                  t.deletedAt.isNotNull(),
+            ))
+            .getSingleOrNull();
+    final putRows = put == null
+        ? const <EntryRow>[]
+        : await (select(
+            entries,
+          )..where((e) => e.transactionId.equals(put.id))).get();
+    final putSide = putRows
+        .where(
+          (e) =>
+              e.accountId == side.accountId &&
+              e.amountMinor == side.amountMinor &&
+              e.importKey == null &&
+              e.cleared != Cleared.reconciled,
+        )
+        .toList();
+    if (put != null && putRows.length == 2 && putSide.length == 1) {
+      await restoreMany([put.id]);
+      await (update(
+        entries,
+      )..where((e) => e.id.equals(putSide.single.id))).write(
+        EntriesCompanion(cleared: Value(side.cleared), importKey: Value(key)),
+      );
+      await _touch(put.id);
+      return BankSideKept(
+        transactionId: put.id,
+        entryId: putSide.single.id,
+        fromEntryId: side.id,
+        key: key,
+      );
+    }
+
+    final holding =
+        await (select(accounts)..where(
+              (a) =>
+                  a.name.isIn(uncategorizedNames) &
+                  a.type.equalsValue(AccountType.expense) &
+                  a.deletedAt.isNull() &
+                  a.archivedAt.isNull() &
+                  (bank.budgetId == null
+                      ? a.budgetId.isNull()
+                      : a.budgetId.equals(bank.budgetId!)),
+            ))
+            .get();
+    // As an import makes it.
+    final made = holding.isEmpty
+        ? await createCategory(uncategorizedNames.first, budget: bank.budgetId)
+        : null;
+    final kept = await postTransaction(
+      date: parseDateKey(header.date),
+      how: MadeHow.imported,
+      shared: SharedKey('kept bank', key),
+      lines: [
+        (
+          accountId: side.accountId,
+          amount: side.amountMinor,
+          cleared: side.cleared,
+        ),
+        (
+          accountId: made ?? holding.first.id,
+          amount: -side.amountMinor,
+          cleared: Cleared.uncleared,
+        ),
+      ],
+    );
+    final entry =
+        await (select(entries)..where(
+              (e) =>
+                  e.transactionId.equals(kept) &
+                  e.accountId.equals(side.accountId),
+            ))
+            .getSingle();
+    await (update(entries)..where((e) => e.id.equals(entry.id))).write(
+      EntriesCompanion(importKey: Value(key)),
+    );
+    return BankSideKept(
+      transactionId: kept,
+      entryId: entry.id,
+      fromEntryId: side.id,
+      key: key,
+      madeCategory: made,
+    );
+  });
+
+  /// Undo for [keepBankSide], before the edit's own undo: the kept row
+  /// goes again and its key comes back to the transfer's side, which the
+  /// edit's undo then puts back in its account, cleared as it was. Only
+  /// the row as it was left: reconciled or changed since, it stays.
+  Future<void> undoKeepBankSide(BankSideKept k) => transaction(() async {
+    if ((await _reconciledAmong([k.transactionId])).isNotEmpty) {
+      throw LockedException(DbProblem.reconciled);
+    }
+    final entry = await (select(
+      entries,
+    )..where((e) => e.id.equals(k.entryId))).getSingleOrNull();
+    final txn = await (select(
+      transactions,
+    )..where((t) => t.id.equals(k.transactionId))).getSingleOrNull();
+    if (entry == null ||
+        entry.importKey != k.key ||
+        txn == null ||
+        txn.deletedAt != null) {
+      throw LockedException(DbProblem.changedSince);
+    }
+    await (update(entries)..where((e) => e.id.equals(k.entryId))).write(
+      const EntriesCompanion(importKey: Value(null)),
+    );
+    await (update(
+      transactions,
+    )..where((t) => t.id.equals(k.transactionId))).write(
+      TransactionsCompanion(deletedAt: Value(_now), updatedAt: Value(_now)),
+    );
+    await (update(entries)..where((e) => e.id.equals(k.fromEntryId))).write(
+      EntriesCompanion(importKey: Value(k.key)),
+    );
+  });
+
+  /// Redo for [keepBankSide], after the edit's own redo: the key back on
+  /// the kept row, which comes back. Only while the transfer's side still
+  /// holds the key, as the undo left it.
+  Future<void> redoKeepBankSide(BankSideKept k) => transaction(() async {
+    final from = await (select(
+      entries,
+    )..where((e) => e.id.equals(k.fromEntryId))).getSingleOrNull();
+    if (from == null || from.importKey != k.key) {
+      throw LockedException(DbProblem.changedSince);
+    }
+    await (update(entries)..where((e) => e.id.equals(k.fromEntryId))).write(
+      const EntriesCompanion(
+        importKey: Value(null),
+        cleared: Value(Cleared.uncleared),
+      ),
+    );
+    await (update(transactions)..where((t) => t.id.equals(k.transactionId)))
+        .write(const TransactionsCompanion(deletedAt: Value(null)));
+    await _touch(k.transactionId);
+    await (update(entries)..where((e) => e.id.equals(k.entryId))).write(
+      EntriesCompanion(importKey: Value(k.key)),
+    );
   });
 
   /// Undo for [joinTransferSide], before the edit's own undo: the other

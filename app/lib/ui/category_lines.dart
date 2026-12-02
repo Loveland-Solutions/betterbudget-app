@@ -6,6 +6,23 @@ import '../domain/money.dart';
 /// Income, [payId] its pay), or an account money moves to ("→ Savings").
 typedef CategoryLine = ({String label, AccountInfo account, int? payId});
 
+/// How a row's Category list names money moved to [a]: "→ Savings", and
+/// with its currency's code after it while another of [among] has its name
+/// ("→ Cash · USD" beside "→ Cash · MNT", #656), so the two can be told
+/// apart in the list and in the box.
+String transferLabel(AccountInfo a, Iterable<AccountInfo> among) {
+  final name = a.name.toLowerCase();
+  final twin = among.any(
+    (o) =>
+        o.id != a.id &&
+        o.isBalanceSheet &&
+        !o.archived &&
+        !o.deleted &&
+        o.name.toLowerCase() == name,
+  );
+  return twin ? '→ ${a.name} · ${a.currency.code}' : '→ ${a.name}';
+}
+
 /// What a row's Category list offers, in its order, wherever it opens: in
 /// the row's editor and in the quick list on its category (owner,
 /// 2026-11-25: "Those two lists should be the same!"). New category and
@@ -49,6 +66,6 @@ List<CategoryLine> categoryLines({
     ],
     for (final a in transfers)
       if (!a.archived && a.isBalanceSheet && a.id != fromAccountId)
-        (label: '→ ${a.name}', account: a, payId: null),
+        (label: transferLabel(a, transfers), account: a, payId: null),
   ];
 }

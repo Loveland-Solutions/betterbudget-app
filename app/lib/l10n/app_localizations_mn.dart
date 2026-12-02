@@ -6348,6 +6348,11 @@ class WordsMn extends Words {
   }
 
   @override
+  String ledgerKeptBankRow(String account) {
+    return '$account дансны банкны файлаас ирсэн мөр тэндээ, Ангилаагүй-д үлдлээ';
+  }
+
+  @override
   String ledgerJoinedSide(String account) {
     return '$account дансанд аль хэдийн байсан мөрийн нөгөө тал боллоо';
   }

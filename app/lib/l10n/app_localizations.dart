@@ -9213,6 +9213,12 @@ abstract class Words {
   /// **'{account} counted'**
   String phoneCountedTitle(String account);
 
+  /// Clause of the popup after a transfer was edited to a category (or to another account), after " · ": the transfer's other side was that account's row from its bank file, so it stays in that account as a row of its own, filed under Not categorized (#659).
+  ///
+  /// In en, this message translates to:
+  /// **'{account}’s row from its bank file stays there, in Not categorized'**
+  String ledgerKeptBankRow(String account);
+
   /// Clause of the popup after a row was made a transfer in its editor, after " · ": the other account's own bank file had brought the same money in, still in Not categorized, and that row became this transfer's other side instead of a second copy (#655).
   ///
   /// In en, this message translates to:

@@ -438,7 +438,12 @@ class RegisterRow {
     this.bankAmount,
     this.betweenBudgets = false,
     this.spentAs,
+    this.otherAccountId,
   });
+
+  /// A transfer's other account, by id: two accounts can share a name
+  /// ("Cash" in tugrik and in dollars, #656). Null on other rows.
+  final int? otherAccountId;
 
   /// A transfer from one budget's account into another's (#675, piece 4):
   /// spent in the budget it leaves, Income in the one it goes into.
@@ -585,6 +590,7 @@ class RegisterRow {
     kind: kind,
     categoryLabel: categoryLabel,
     categoryId: categoryId,
+    otherAccountId: otherAccountId,
     splitLines: splitLines,
     txnPayee: txnPayee,
     lockedIn: lockedIn,
@@ -630,6 +636,7 @@ class RegisterRow {
         kind: kind,
         categoryLabel: categoryLabel,
         categoryId: categoryId,
+        otherAccountId: otherAccountId,
         splitLines: splitLines,
         txnPayee: txnPayee,
         lockedIn: lockedIn,
@@ -673,6 +680,7 @@ class RegisterRow {
     kind: kind,
     categoryLabel: categoryLabel,
     categoryId: categoryId,
+    otherAccountId: otherAccountId,
     splitLines: splitLines,
     txnPayee: txnPayee,
     lockedIn: lockedIn,
@@ -2355,6 +2363,7 @@ class LedgerData {
     var incomeCategory = false;
     var otherClosed = false;
     int? categoryId;
+    int? otherAccountId;
     String? deletedOther;
     AppEquity? equity;
     var lines = <SplitLine>[];
@@ -2373,6 +2382,7 @@ class LedgerData {
       } else if (other.isBalanceSheet) {
         kind = RowKind.transfer;
         payee = other.label;
+        otherAccountId = other.id;
         label = 'Transfer';
         if (other.deleted) deletedOther = other.name;
         // Not in the account lists, so the editor can't name it again.
@@ -2430,6 +2440,7 @@ class LedgerData {
       kind: kind,
       categoryLabel: label,
       categoryId: categoryId,
+      otherAccountId: otherAccountId,
       splitLines: lines,
       txnPayee: t.payee,
       incomeCategory: incomeCategory,

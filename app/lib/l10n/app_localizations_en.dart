@@ -6550,6 +6550,11 @@ class WordsEn extends Words {
   }
 
   @override
+  String ledgerKeptBankRow(String account) {
+    return '$account’s row from its bank file stays there, in Not categorized';
+  }
+
+  @override
   String ledgerJoinedSide(String account) {
     return 'It’s the other side of the row $account already had';
   }
