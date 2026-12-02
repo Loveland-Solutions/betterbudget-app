@@ -8766,6 +8766,29 @@ owner picked **one ledger**.
   budget's categories only. A loan or a pay-back between budgets is not set apart from
   paying yourself ("No, just leave it", #687): money moved between budgets is spent in
   one and Income in the other, whatever it is for.
+- **Move an account to another budget** (owner, 2026-12-03, #685: "All of them move",
+  the recommended one of three): **Move to budget…** in an account's ⋯, from two
+  budgets on, opens a window that says first what it will do: how many rows go with
+  it, which of their categories the other budget has already ("In Business they go
+  under its own Fuel") and which it gets made for them, and which of the budget it
+  leaves' categories the account paid and which account pays them from now on (one
+  sentence per account, scrolling when long). Every row, past months too, moves:
+  each line in the old budget's category goes under the other budget's of the same
+  name in the same currency, made when it has none, Not categorized under its own
+  Not categorized; Income stays. What was assigned stays where it was, so the old
+  budget's past months show more left. Its transfers with the old budget's accounts
+  become money between budgets (spent in one, Income in the other). One Undo puts
+  it all back; redo brings back the very categories it made. With three budgets or
+  more the window asks which, the next one picked. Rejected: only rows from today on
+  (the account would read as two budgets' at once) and every row waiting in Not
+  categorized to be filed again.
+- **The Budget page names the open budget** (#692): while there are two budgets or
+  more its heading is **Budget: Business**, in the words of the sidebar's switcher and
+  Settings' Budget card; with one it is **Budget**.
+- **The phone makes and names budgets too** (owner, 2026-12-03, #691: "Yes, like the
+  computer"): the phone's Settings get the Budgets card, and a transfer between
+  budgets is given its category on the phone's row. This replaces "a phone doesn't
+  make budgets" above.
 
 ## A bank file that ends before the opening balance's day (owner, 2026-12-01, #700)
 

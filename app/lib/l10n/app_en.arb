@@ -13338,5 +13338,120 @@
         "type": "String"
       }
     }
+  },
+  "accountMoveMenu": "Move to budget…",
+  "@accountMoveMenu": {
+    "description": "An account's ⋯: opens Move to budget's window; shown while there are two budgets or more (#685)."
+  },
+  "accountMoveTitle": "Move {account} to {budget}?",
+  "@accountMoveTitle": {
+    "description": "Move to budget's window: its title (#685).",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveRows": "{rows, plural, =0{It has no rows yet. From now on it is {budget}'s, and its spending counts there.} =1{Its 1 row goes with it: from now on it counts in {budget}'s Budget, in the month it was spent, and no longer in {from}'s.} other{Its {rows} rows go with it: from now on they count in {budget}'s Budget, each in the month it was spent, and no longer in {from}'s.}}",
+  "@accountMoveRows": {
+    "description": "Move to budget's window: what happens to the account's rows, past months included (#685, owner's pick: all of them move).",
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "budget": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveFiled": "In {budget} they go under its own {names}.",
+  "@accountMoveFiled": {
+    "description": "Move to budget's window: categories the other budget already has, which the rows go under.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveMade": "{budget} gets new categories for them: {names}. What {from} assigned to its own stays there.",
+  "@accountMoveMade": {
+    "description": "Move to budget's window: categories the other budget doesn't have, made for the rows; the assigned money stays in the budget it leaves.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "names": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveRepaid": "{count, plural, =1{{names} is paid from {account}. From now on {payer} pays it.} other{{names} are paid from {account}. From now on {payer} pays them.}}",
+  "@accountMoveRepaid": {
+    "description": "Move to budget's window: the budget it leaves' categories that this account paid, and the account that pays them now (one sentence per account).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      },
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveRepaidNone": "{count, plural, =1{{names} is paid from {account}. {from} has no other account in its currency, so it is paid from none until you pick one in its Edit.} other{{names} are paid from {account}. {from} has no other account in their currency, so they are paid from none until you pick one in their Edit.}}",
+  "@accountMoveRepaidNone": {
+    "description": "Move to budget's window: categories this account paid, with no other account in their budget and currency to pay them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveAction": "Move to {budget}",
+  "@accountMoveAction": {
+    "description": "Move to budget's window: the button that moves it.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoved": "{account} moved to {budget}",
+  "@accountMoved": {
+    "description": "The toast after Move to budget, with Undo.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -2058,5 +2058,14 @@
   "spendingAverageMonth": "Сард дунджаар {amount}",
   "spendingAverageWeek": "Долоо хоногт дунджаар {amount}",
   "planRecurringToSetAsidePay": "{date}-ны орлогоос өмнө {amount} хуваарилах үлдсэн",
-  "planRecurringToSetAsideMonth": "{month}: {amount} хуваарилах үлдсэн"
+  "planRecurringToSetAsideMonth": "{month}: {amount} хуваарилах үлдсэн",
+  "accountMoveMenu": "Өөр төсөвт шилжүүлэх…",
+  "accountMoveTitle": "{account}-г {budget} руу шилжүүлэх үү?",
+  "accountMoveRows": "{rows, plural, =0{Одоогоор гүйлгээгүй. Цаашид {budget}-н данс болж, зарлага нь тэнд тооцогдоно.} other{{rows} гүйлгээ нь хамт шилжинэ: цаашид {from}-д биш, {budget}-н Төсөвт, тус бүр зарцуулсан сардаа тооцогдоно.}}",
+  "accountMoveFiled": "{budget}-д өөрийн {names} ангилалд орно.",
+  "accountMoveMade": "{budget}-д тэдгээрт зориулсан шинэ ангилал нэмэгдэнэ: {names}. {from}-н өөрийн ангилалд хуваарилсан мөнгө тэндээ үлдэнэ.",
+  "accountMoveRepaid": "{count, plural, other{{names}-г {account}-аас төлдөг. Цаашид {payer}-аас төлнө.}}",
+  "accountMoveRepaidNone": "{count, plural, other{{names}-г {account}-аас төлдөг. {from}-д тухайн валютын өөр данс байхгүй тул Засах хэсэгт сонгох хүртэл аль ч данснаас төлөгдөхгүй.}}",
+  "accountMoveAction": "{budget} руу шилжүүлэх",
+  "accountMoved": "{account}-г {budget} руу шилжүүллээ"
 }

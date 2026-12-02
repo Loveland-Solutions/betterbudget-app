@@ -276,6 +276,10 @@ void main() {
     final before = await stored(tester, db);
     final household = before.prefs;
     final homeBefore = september(before);
+    // With one budget the page's heading is just Budget (#692).
+    String heading() =>
+        tester.widget<Text>(find.byKey(const ValueKey('budget-title'))).data!;
+    expect(heading(), 'Budget');
     await makeBudget(tester, 'Business');
     final business = (await stored(tester, db)).budgets.last.id!;
 
@@ -312,6 +316,8 @@ void main() {
     // Its Budget page counts only what it has: the 500,000 it had.
     expect(find.byKey(const ValueKey('budget-switcher')), findsOneWidget);
     expect(find.text('Savings'), findsNothing);
+    // With two, it names the one open (#692).
+    expect(heading(), 'Budget: Business');
     final b = september(data..viewing = (id: business));
     expect(b.notAssigned, 50000000);
     expect(b.lines, isEmpty);
@@ -319,6 +325,7 @@ void main() {
     // The household's sum is what it was before there was a second budget.
     await pick(tester, 'budget-pick-first');
     expect(find.text('Savings'), findsWidgets);
+    expect(heading(), 'Budget: Household');
     data = await stored(tester, db);
     final home = september(data..viewing = (id: null));
     expect(home.notAssigned, homeBefore.notAssigned);
@@ -343,6 +350,62 @@ void main() {
 
     await undo(tester);
     expect((await stored(tester, db)).prefs[BudgetListKeys.firstName], isNull);
+    await tidy(tester, db);
+  });
+
+  testWidgets("Move to budget… is in an account's ⋯ once there are two "
+      'budgets, says what goes with it first, and moves its rows, with '
+      'undo', (tester) async {
+    final db = await pumpLedger(tester);
+    Future<void> openMenu() async {
+      await tester.tap(find.text('TDB Checking').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('account-menu')));
+      await tester.pumpAndSettle();
+    }
+
+    // With one budget there's nowhere to move it.
+    await openMenu();
+    expect(find.byKey(const ValueKey('menu-move-budget')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('account-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('menu-edit')), findsNothing);
+
+    await makeBudget(tester, 'Business');
+    await pick(tester, 'budget-pick-first');
+    await toLedger(tester);
+    var data = await stored(tester, db);
+    final business = data.budgets.last.id!;
+    final checking = data.openAccounts
+        .firstWhere((a) => a.name == 'TDB Checking')
+        .id;
+    final rows = (await stored(tester, db)).txns
+        .where(
+          (t) => !t.scheduled && t.entries.any((e) => e.accountId == checking),
+        )
+        .length;
+    await openMenu();
+    await tester.tap(find.byKey(const ValueKey('menu-move-budget')));
+    await tester.pumpAndSettle();
+    expect(find.text('Move TDB Checking to Business?'), findsOneWidget);
+    expect(find.textContaining('Its $rows rows go with it'), findsOneWidget);
+    expect(find.textContaining('Business gets new categories'), findsOneWidget);
+    await press(tester, 'warning-confirm');
+
+    data = await stored(tester, db);
+    expect(data.accounts[checking]!.budgetId, business);
+    for (final t in data.txns) {
+      if (!t.entries.any((e) => e.accountId == checking)) continue;
+      for (final e in t.entries) {
+        final c = data.accounts[e.accountId]!;
+        if (c.type == AccountType.expense) expect(c.budgetId, business);
+      }
+    }
+    expect(find.text('TDB Checking moved to Business'), findsOneWidget);
+
+    await undo(tester);
+    data = await stored(tester, db);
+    expect(data.accounts[checking]!.budgetId, isNull);
     await tidy(tester, db);
   });
 
