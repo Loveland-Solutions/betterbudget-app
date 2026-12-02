@@ -527,3 +527,23 @@ CategorySpending? _categorySpendingOf(
     payees: payees,
   );
 }
+
+/// [items], most first, as a pie shows them: the first [keep] with money
+/// out, each a slice, and the rest together, unless the rest is one, which
+/// is a slice of its own: at most [keep] + 1 slices. A refund (below zero)
+/// has no slice and is among the rest.
+({List<T> top, List<T> rest}) pieOf<T>(
+  List<T> items,
+  int Function(T) amount, {
+  int keep = 5,
+}) {
+  final top = <T>[], rest = <T>[];
+  for (final x in items) {
+    (top.length < keep && amount(x) > 0 ? top : rest).add(x);
+  }
+  if (rest.length == 1 && amount(rest.single) > 0) {
+    top.add(rest.single);
+    rest.clear();
+  }
+  return (top: top, rest: rest);
+}

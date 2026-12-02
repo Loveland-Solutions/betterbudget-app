@@ -17,7 +17,7 @@ import 'package:betterbudget/domain/phone.dart'
     show computerMachinePrefix, computerNamePrefix;
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/domain/spending.dart';
-import 'package:betterbudget/domain/sync.dart' show MadeHow;
+import 'package:betterbudget/domain/sync.dart' show MadeHow, SyncKeys;
 import 'package:betterbudget/import/mapping.dart' show ImportRow, importKeys;
 import 'package:betterbudget/ui/appearance.dart';
 import 'package:betterbudget/ui/brand.dart';
@@ -16657,6 +16657,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('spending-all')), findsNothing);
       expect(find.text('Spent in September 2026'), findsOneWidget);
+      await tidy(tester, db);
+    });
+
+    testWidgets('Pie: the five biggest a slice each, the rest together '
+        'and opened from their line; a category is a pie of its payees; '
+        'the view is kept (#704)', (tester) async {
+      final db = await pumpLedger(tester);
+      await openSpending(tester);
+      await tester.tap(find.byKey(const ValueKey('spending-view-pie')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('spending-pie-MNT')), findsOneWidget);
+      final data = (await tester.runAsync(db.loadLedger))!;
+      expect(data.prefs[SyncKeys.reportsView], 'pie');
+      final lines = spendingOf(
+        data,
+        start: DateTime(2026, 9, 1),
+        end: DateTime(2026, 9, 30),
+        today: DateTime(2026, 9, 16),
+      ).first.lines;
+      expect(lines.length, greaterThan(6));
+      // The sixth on is in Everything else until its line is clicked.
+      expect(
+        find.byKey(ValueKey('spending-line-${lines[5].id}')),
+        findsNothing,
+      );
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/spending_pie.png'),
+      );
+      await tester.tap(find.byKey(const ValueKey('spending-rest-MNT')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('spending-line-${lines[5].id}')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(ValueKey('spending-line-${lines[0].id}')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('spending-payee-pie')), findsOneWidget);
+      expect(find.text('Where it went'), findsOneWidget);
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/spending_category_pie.png'),
+      );
+
+      // Away and back: still Pie.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-budget')));
+      await tester.pumpAndSettle();
+      await openSpending(tester);
+      expect(find.byKey(const ValueKey('spending-pie-MNT')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('spending-view-bars')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('spending-pie-MNT')), findsNothing);
       await tidy(tester, db);
     });
 

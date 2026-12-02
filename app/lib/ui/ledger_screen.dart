@@ -58,6 +58,7 @@ import 'recovery_key_screen.dart';
 import 'register.dart';
 import 'appearance.dart';
 import 'schemes.dart';
+import 'spending_donut.dart';
 import 'spending_words.dart';
 import 'combined_label.dart';
 import 'language.dart';
@@ -8079,6 +8080,14 @@ class _LedgerScreenState extends State<LedgerScreen>
                                   data: data,
                                   today: today,
                                   keep: _spendingKeep,
+                                  // This computer's own, as its open
+                                  // budget is: nothing to undo.
+                                  onView: (view) => unawaited(
+                                    db.setPreference(
+                                      SyncKeys.reportsView,
+                                      view,
+                                    ),
+                                  ),
                                   // The money with no category: the Not
                                   // categorized tab's rows in the span.
                                   onShowRows: (category, span) => _openAll(

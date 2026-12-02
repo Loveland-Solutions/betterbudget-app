@@ -8764,4 +8764,32 @@ class WordsMn extends Words {
 
   @override
   String get spendingFromSavings => 'Хуримтлалаас зарцуулсан';
+
+  @override
+  String get spendingViewBars => 'Багана';
+
+  @override
+  String get spendingViewPie => 'Дугуй';
+
+  @override
+  String spendingEverythingElse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Бусад: $count',
+      one: 'Бусад: 1',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spendingEveryoneElse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Бусад харилцагч: $count',
+      one: 'Бусад харилцагч: 1',
+    );
+    return '$_temp0';
+  }
 }

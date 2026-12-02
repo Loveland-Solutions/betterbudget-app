@@ -12498,6 +12498,30 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Spent from savings'**
   String get spendingFromSavings;
+
+  /// Reports page (#704): the view switch, every category as a bar, most first.
+  ///
+  /// In en, this message translates to:
+  /// **'Bars'**
+  String get spendingViewBars;
+
+  /// Reports page (#704): the view switch, every category as a slice of a pie (the owner's word: 'pie charts or something').
+  ///
+  /// In en, this message translates to:
+  /// **'Pie'**
+  String get spendingViewPie;
+
+  /// Reports page, Pie (#704): the slice and line for the categories past the five biggest together. A click on the line shows each of them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Everything else: 1 more} other{Everything else: {count} more}}'**
+  String spendingEverythingElse(int count);
+
+  /// Reports page, Pie, one category (#704): the slice and line for the payees past the five biggest together. A click on the line shows each of them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Everyone else: 1 more} other{Everyone else: {count} more}}'**
+  String spendingEveryoneElse(int count);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

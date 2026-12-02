@@ -2047,5 +2047,9 @@
   "spendingNoPayee": "Харилцагчгүй",
   "spendingBeganNote": "Төсөв {date}-нд эхэлсэн. Түүнээс өмнөх зарлагыг энд тооцохгүй.",
   "spendingCardPayments": "Карт, зээлийн төлбөр",
-  "spendingFromSavings": "Хуримтлалаас зарцуулсан"
+  "spendingFromSavings": "Хуримтлалаас зарцуулсан",
+  "spendingViewBars": "Багана",
+  "spendingViewPie": "Дугуй",
+  "spendingEverythingElse": "{count, plural, =1{Бусад: 1} other{Бусад: {count}}}",
+  "spendingEveryoneElse": "{count, plural, =1{Бусад харилцагч: 1} other{Бусад харилцагч: {count}}}"
 }
