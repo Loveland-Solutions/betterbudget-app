@@ -888,47 +888,56 @@ class _MoveAccountWindowState extends State<_MoveAccountWindow> {
   ];
   late BudgetInfo _to = _choices.first;
 
+  /// The recurring payments ticked to go with it.
+  final _plansWith = <int>{};
+
+  /// Start the other budget on the oldest row's day instead.
+  var _earlier = false;
+
+  Widget _tick({
+    required String key,
+    required bool on,
+    required String label,
+    required VoidCallback onTap,
+  }) => InkWell(
+    key: ValueKey(key),
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            on
+                ? Icons.check_box_rounded
+                : Icons.check_box_outline_blank_rounded,
+            size: 18,
+            color: on ? Mid.blue : Mid.ink3,
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: onest(13.5))),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final data = widget.data;
     final a = widget.account;
     final to = budgetNameOf(t, _to);
-    final from = budgetNameOf(
-      t,
-      data.budgets.firstWhere(
-        (b) => b.id == a.budgetId,
-        orElse: () => data.budgets.first,
-      ),
-    );
     final plan = accountMovePlan(data, a.id, _to.id);
-    final lines = [
-      t.accountMoveRows(plan.rows, to, from),
-      if (plan.filedUnder.isNotEmpty)
-        t.accountMoveFiled(to, plan.filedUnder.join(', ')),
-      if (plan.made.isNotEmpty)
-        t.accountMoveMade(to, plan.made.join(', '), from),
-      // One sentence for each account that pays them from now on.
-      for (final payer in {for (final r in plan.repaid) r.paidBy})
-        if ([
-              for (final r in plan.repaid)
-                if (r.paidBy == payer) r.category.name,
-            ]
-            case final names)
-          payer == null
-              ? t.accountMoveRepaidNone(
-                  names.length,
-                  names.join(', '),
-                  a.name,
-                  from,
-                )
-              : t.accountMoveRepaid(
-                  names.length,
-                  names.join(', '),
-                  a.name,
-                  payer.name,
-                ),
-    ];
+    final lines = accountMoveLines(
+      t,
+      data,
+      a,
+      _to,
+      plansWith: _plansWith,
+      plan: plan,
+    );
+    final before = plan.before;
     return Dialog(
       backgroundColor: Mid.panel,
       shape: RoundedRectangleBorder(
@@ -936,7 +945,7 @@ class _MoveAccountWindowState extends State<_MoveAccountWindow> {
         side: BorderSide(color: Mid.rule),
       ),
       child: SizedBox(
-        width: 480,
+        width: 520,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
           child: Column(
@@ -956,7 +965,10 @@ class _MoveAccountWindowState extends State<_MoveAccountWindow> {
                   InkWell(
                     key: ValueKey('move-budget-${b.id ?? 'first'}'),
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () => setState(() => _to = b),
+                    onTap: () => setState(() {
+                      _to = b;
+                      _earlier = false;
+                    }),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 5),
                       child: Row(
@@ -976,8 +988,8 @@ class _MoveAccountWindowState extends State<_MoveAccountWindow> {
                   ),
                 const SizedBox(height: 12),
               ],
-              // Scrolls when a long list of categories won't fit, the
-              // buttons staying in sight.
+              // Scrolls when a long list won't fit, the buttons staying in
+              // sight.
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
@@ -988,6 +1000,32 @@ class _MoveAccountWindowState extends State<_MoveAccountWindow> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: Text(l, style: onest(13.5, color: Mid.ink)),
                         ),
+                      if (before != null)
+                        _tick(
+                          key: 'move-start-earlier',
+                          on: _earlier,
+                          label: t.accountMoveStartEarlier(
+                            to,
+                            sayDate(t, before.first),
+                          ),
+                          onTap: () => setState(() => _earlier = !_earlier),
+                        ),
+                      for (final r in plan.repaid)
+                        if (r.recurring)
+                          _tick(
+                            key: 'move-plan-${r.category.id}',
+                            on: _plansWith.contains(r.category.id),
+                            label: t.accountMoveRecurringWith(
+                              r.category.name,
+                              to,
+                              a.name,
+                            ),
+                            onTap: () => setState(() {
+                              if (!_plansWith.remove(r.category.id)) {
+                                _plansWith.add(r.category.id);
+                              }
+                            }),
+                          ),
                     ],
                   ),
                 ),
@@ -1006,7 +1044,11 @@ class _MoveAccountWindowState extends State<_MoveAccountWindow> {
                     color: Mid.fill,
                     borderRadius: BorderRadius.circular(8),
                     child: InkWell(
-                      onTap: () => Navigator.of(context).pop(_to),
+                      onTap: () => Navigator.of(context).pop((
+                        to: _to,
+                        plansWith: {..._plansWith},
+                        startOn: _earlier ? before?.first : null,
+                      )),
                       borderRadius: BorderRadius.circular(8),
                       hoverColor: Colors.white.withValues(alpha: 0.14),
                       child: Container(

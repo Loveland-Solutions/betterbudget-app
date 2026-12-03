@@ -38,6 +38,9 @@ import '../../data/phone_sync.dart'
     show
         LedgerMove,
         PhoneOpenBudget,
+        PhoneNewBudget,
+        PhoneRenameBudget,
+        PhoneMoveAccountToBudget,
         PhoneActed,
         PhoneBackups,
         PhoneKeptCopy,
@@ -90,6 +93,7 @@ import '../../import/sheet.dart';
 import '../../data/problem_log.dart';
 import '../../data/report_problem.dart';
 import '../../domain/budget_amounts.dart' show billSwitches;
+import '../../domain/account_move.dart';
 import '../../domain/budget.dart';
 import '../../domain/forecast.dart';
 import '../../domain/goals.dart';

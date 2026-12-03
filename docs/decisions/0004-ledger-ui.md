@@ -8782,13 +8782,37 @@ owner picked **one ledger**.
   more the window asks which, the next one picked. Rejected: only rows from today on
   (the account would read as two budgets' at once) and every row waiting in Not
   categorized to be filed again.
+- **After both reviews, the owner's three answers** (2026-12-03):
+  - **A card's payment category stays** ("Stays in Household"): Household keeps
+    "Visa payment", and a payment from its accounts into the card, now another
+    budget's, is spent under it when no other category was picked for that row
+    (`spentAsOf`), past and future alike; Business counts it as money in.
+    Rejected: moving it with the card, leaving each payment in Not categorized.
+  - **Recurring payments: asked in the window** ("Ask in the window"): each one the
+    account pays has a box, **Move Internet's recurring payment to Business too,
+    still paid from Visa**. Ticked, the plan goes to Business's category of the
+    same name (made if missing), its bills with it; unticked, it stays and the
+    budget's first account in its currency pays it (as a new category's Paid
+    from), its coming bills moved there. Rejected: always staying, always moving.
+  - **Rows from before the other budget began** ("Say it, let me choose"): the
+    window says how many and what they moved, which count in neither budget, with
+    a box **Start Business on September 3 instead, so they count there**, the
+    oldest row's day. Rejected: only saying it; keeping them in Household.
+  - What the reviews added, decided along those lines: every category in the window
+    carries what the rows spent there ("Fuel (₮120,000)"); the Income the account
+    received and the money moved between it and the old budget's accounts are said
+    with counts and amounts; a deleted row only goes into a category the other
+    budget has (none is made for it), so the window and the move agree; an archived
+    category of the same name isn't used; a budget deleted meanwhile is refused.
 - **The Budget page names the open budget** (#692): while there are two budgets or
   more its heading is **Budget: Business**, in the words of the sidebar's switcher and
   Settings' Budget card; with one it is **Budget**.
 - **The phone makes and names budgets too** (owner, 2026-12-03, #691: "Yes, like the
-  computer"): the phone's Settings get the Budgets card, and a transfer between
-  budgets is given its category on the phone's row. This replaces "a phone doesn't
-  make budgets" above.
+  computer"): the phone's Settings get the Budgets card (each budget's name typed in
+  place, Open, **New budget…**, which opens the new one on its own setup), the
+  account's ⋯ has **Move to budget…** with the computer's words and boxes, and money
+  leaving for another budget's account has a Category field on the opened row, saved
+  at once with Undo. This replaces "a phone doesn't make budgets" above.
 
 ## A bank file that ends before the opening balance's day (owner, 2026-12-01, #700)
 

@@ -1,38 +1,80 @@
 // What Move to budget… will do, said before it does it (#685, ADR 0004
-// "Move an account to another budget"): how many rows go with the account,
-// which of their categories the other budget has already and which it will
-// make, and which of the budget it leaves were paid from it.
+// "Move an account to another budget"): how many rows go with the account
+// and what they spent under each category, which of those the other budget
+// has already and which it will make, the rows from before the other budget
+// began, the Income and the money moved between the two that changes sides,
+// and which of the budget it leaves' categories were paid from it.
 
-import 'budget.dart' show isUncategorized;
+import 'budget.dart' show BudgetKeys, isUncategorized;
 import 'ledger.dart';
+import 'money.dart';
 
 /// One of the budget it leaves' categories that [AccountMovePlan.account]
 /// paid, and the account that will pay it instead (null: none in its
-/// currency is left there).
-typedef RepaidCategory = ({AccountInfo category, AccountInfo? paidBy});
+/// currency is left there). [recurring]: it has a recurring payment, which
+/// the window offers to move with the account.
+typedef RepaidCategory = ({
+  AccountInfo category,
+  AccountInfo? paidBy,
+  bool recurring,
+});
+
+/// A category the account's rows are in: what they spent there, in its
+/// currency, and whether the other budget gets one made.
+typedef MovedCategory = ({
+  String name,
+  int rows,
+  int amount,
+  Currency currency,
+  bool made,
+});
 
 class AccountMovePlan {
   const AccountMovePlan({
     required this.account,
     required this.rows,
-    required this.filedUnder,
-    required this.made,
+    required this.categories,
     required this.repaid,
+    this.income = 0,
+    this.before,
+    this.paymentsIn = 0,
+    this.paymentsInAmount = 0,
+    this.paymentsCategory,
+    this.between = 0,
+    this.betweenAmount = 0,
   });
 
   final AccountInfo account;
 
-  /// Its rows (scheduled ones aside), every one of which moves with it.
+  /// Its rows (scheduled and deleted ones aside), every one of which moves.
   final int rows;
 
-  /// Names of categories its rows are in that the other budget already has.
-  final List<String> filedUnder;
-
-  /// Names of categories the other budget will have made for its rows.
-  final List<String> made;
+  /// The categories its rows are in, by name.
+  final List<MovedCategory> categories;
 
   /// The budget it leaves' categories it paid.
   final List<RepaidCategory> repaid;
+
+  /// The Income it received, in its currency: it counts in the other
+  /// budget from now on.
+  final int income;
+
+  /// Its rows from before the other budget began, which count in neither
+  /// until that budget starts earlier: how many, what they moved (in its
+  /// currency), the day it began and the oldest row's day.
+  final ({int rows, int amount, DateTime began, DateTime first})? before;
+
+  /// Payments into it from the budget it leaves' accounts: spent there
+  /// under [paymentsCategory] (the card's payment category), or with no
+  /// category yet when it has none.
+  final int paymentsIn;
+  final int paymentsInAmount;
+  final AccountInfo? paymentsCategory;
+
+  /// Money it sends to the budget it leaves' accounts: spent in the other
+  /// budget, with no category yet, and Income in the one it leaves.
+  final int between;
+  final int betweenAmount;
 }
 
 /// What moving [accountId] into budget [to] (null: the first) would do, as
@@ -42,7 +84,7 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
   final from = account.budgetId;
   final theirs = [
     for (final a in data.inBudget(to))
-      if (a.type == AccountType.expense && !a.deleted) a,
+      if (a.type == AccountType.expense && !a.deleted && !a.archived) a,
   ];
   bool hasOwn(AccountInfo c) => theirs.any(
     (a) => isUncategorized(c)
@@ -50,29 +92,98 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
         : a.currency == c.currency &&
               a.name.trim().toLowerCase() == c.name.trim().toLowerCase(),
   );
-  var rows = 0;
-  final used = <int>{};
+  final began = DateTime.tryParse(
+    data.viewOfBudget(to).prefs[BudgetKeys.began] ?? '',
+  );
+  final cardCategory =
+      data.accounts[int.tryParse(
+        data.prefs['${BudgetKeys.loanPrefix}$accountId'] ?? '',
+      )];
+  final paidUnder =
+      account.isOwed &&
+          cardCategory != null &&
+          !cardCategory.deleted &&
+          cardCategory.budgetId == from &&
+          cardCategory.currency == account.currency
+      ? cardCategory
+      : null;
+
+  var rows = 0, income = 0;
+  var older = 0, olderAmount = 0;
+  DateTime? first;
+  var paymentsIn = 0, paymentsInAmount = 0, between = 0, betweenAmount = 0;
+  // Categories whose recurring payment the move reschedules: their coming
+  // bills on it go, rather than move (as the move does it).
+  final rescheduled = {
+    for (final c in data.inBudget(from))
+      if (c.type == AccountType.expense &&
+          !c.deleted &&
+          data.plans[c.id] != null &&
+          (data.paidFrom[c.id] == accountId ||
+              data.plans[c.id]!.paidFrom == accountId))
+        c.id,
+  };
+  final spent = <int, ({int rows, int amount})>{};
   for (final t in data.txns) {
-    if (!t.entries.any((e) => e.accountId == accountId)) continue;
-    if (!t.scheduled) rows++;
+    final own = t.entries.where((e) => e.accountId == accountId).firstOrNull;
+    if (own == null) continue;
+    if (t.scheduled) {
+      // A scheduled row moves, and its category with it, unless it is
+      // a recurring payment's bill the move reschedules.
+      if (rescheduled.contains(t.planCategoryId)) continue;
+      for (final e in t.entries) {
+        final c = data.accounts[e.accountId];
+        if (c == null || c.type != AccountType.expense || c.budgetId != from) {
+          continue;
+        }
+        spent[c.id] ??= (rows: 0, amount: 0);
+      }
+      continue;
+    }
+    rows++;
+    if (began != null && t.date.isBefore(began)) {
+      older++;
+      olderAmount += own.amount.abs();
+      if (first == null || t.date.isBefore(first)) first = t.date;
+    }
     for (final e in t.entries) {
       final c = data.accounts[e.accountId];
-      if (c != null && c.type == AccountType.expense && c.budgetId == from) {
-        used.add(c.id);
+      if (c == null || e.accountId == accountId) continue;
+      if (c.isIncome) {
+        income -= e.amount;
+      } else if (c.type == AccountType.expense && c.budgetId == from) {
+        final was = spent[c.id] ?? (rows: 0, amount: 0);
+        spent[c.id] = (rows: was.rows + 1, amount: was.amount + e.amount);
+      } else if (c.isBalanceSheet && c.budgetId == from && !c.deleted) {
+        if (e.amount < 0) {
+          paymentsIn++;
+          paymentsInAmount += own.amount;
+        } else {
+          between++;
+          betweenAmount -= own.amount;
+        }
       }
     }
   }
-  String name(AccountInfo c) => c.name;
-  final cats = [for (final id in used) data.accounts[id]!]
-    ..sort((a, b) => compareNames(a.name, b.name));
+  final categories = [
+    for (final MapEntry(:key, :value) in spent.entries)
+      (
+        name: data.accounts[key]!.name,
+        rows: value.rows,
+        amount: value.amount,
+        currency: data.accounts[key]!.currency,
+        made: !hasOwn(data.accounts[key]!),
+      ),
+  ]..sort((a, b) => compareNames(a.name, b.name));
+
   // The account that pays them next: the budget's first in the currency,
   // by its order, as the move picks it (the account pay goes into first).
   final repaid = <RepaidCategory>[];
   for (final c in data.inBudget(from)) {
     if (c.type != AccountType.expense || c.deleted) continue;
+    final plan = data.plans[c.id];
     final pays =
-        data.paidFrom[c.id] == accountId ||
-        data.plans[c.id]?.paidFrom == accountId;
+        data.paidFrom[c.id] == accountId || plan?.paidFrom == accountId;
     if (!pays) continue;
     final here =
         data
@@ -92,7 +203,6 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
             final o = a.sortOrder.compareTo(b.sortOrder);
             return o != 0 ? o : a.id.compareTo(b.id);
           });
-    // The account pay goes into first, as a new category's Paid from.
     final pay = [
       for (final p in [
         ...data.paySchedules,
@@ -100,20 +210,31 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
         if (here.any((a) => a.id == p.accountId)) p.accountId,
     ].firstOrNull;
     final next = pay == null ? here.firstOrNull : data.accounts[pay];
-    repaid.add((category: c, paidBy: next));
+    repaid.add((category: c, paidBy: next, recurring: plan != null));
   }
   repaid.sort((a, b) => compareNames(a.category.name, b.category.name));
   return AccountMovePlan(
     account: account,
     rows: rows,
-    filedUnder: [
-      for (final c in cats)
-        if (hasOwn(c)) name(c),
-    ],
-    made: [
-      for (final c in cats)
-        if (!hasOwn(c)) name(c),
-    ],
+    categories: categories,
     repaid: repaid,
+    income: income,
+    before: older == 0 || began == null || first == null
+        ? null
+        : (rows: older, amount: olderAmount, began: began, first: first),
+    paymentsIn: paymentsIn,
+    paymentsInAmount: paymentsInAmount,
+    paymentsCategory: paidUnder,
+    between: between,
+    betweenAmount: betweenAmount,
   );
 }
+
+/// What Move to budget…'s window hands back: the budget, the recurring
+/// payments that go with the account, and the day to start that budget on
+/// instead (null: its own).
+typedef AccountMoveChoice = ({
+  BudgetInfo to,
+  Set<int> plansWith,
+  DateTime? startOn,
+});

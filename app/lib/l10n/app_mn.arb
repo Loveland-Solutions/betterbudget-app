@@ -2067,5 +2067,13 @@
   "accountMoveRepaid": "{count, plural, other{{names}-г {account}-аас төлдөг. Цаашид {payer}-аас төлнө.}}",
   "accountMoveRepaidNone": "{count, plural, other{{names}-г {account}-аас төлдөг. {from}-д тухайн валютын өөр данс байхгүй тул Засах хэсэгт сонгох хүртэл аль ч данснаас төлөгдөхгүй.}}",
   "accountMoveAction": "{budget} руу шилжүүлэх",
-  "accountMoved": "{account}-г {budget} руу шилжүүллээ"
+  "accountMoved": "{account}-г {budget} руу шилжүүллээ",
+  "accountMoveCategoryAmount": "{name} ({amount})",
+  "accountMoveBefore": "{rows, plural, other{{rows} гүйлгээ нь, {amount}, {budget} {date}-нд эхлэхээс өмнөх тул аль ч төсөвт тооцогдохгүй.}}",
+  "accountMoveStartEarlier": "{budget}-г оронд нь {date}-нд эхлүүлж, тэнд тооцох",
+  "accountMoveIncome": "Орлого болгон авсан {amount} нь цаашид {from}-д биш, {budget}-д тооцогдоно.",
+  "accountMovePaymentsUnder": "{count, plural, other{{from}-н данснаас үүн рүү хийсэн {count} төлбөр, {amount}, {from}-д {category}-д зарцуулалт болж, {budget}-д орлого болно.}}",
+  "accountMovePaymentsLoose": "{count, plural, other{{from}-н данснаас үүн рүү хийсэн {count} төлбөр, {amount}, {from}-н зарцуулалт болж, мөр бүр дээр ангилал сонгох хүртэл ангилалгүй байна; {budget}-д орлого болно.}}",
+  "accountMoveBetween": "{count, plural, other{Үүнээс {from}-н данс руу хийсэн {count} шилжүүлэг, {amount}, {budget}-н зарцуулалт болж, ангилал сонгох хүртэл ангилалгүй байна; {from}-д орлого болно.}}",
+  "accountMoveRecurringWith": "{category}-н тогтмол төлбөрийг мөн {budget} руу шилжүүлж, {account}-аас төлсөөр байх"
 }

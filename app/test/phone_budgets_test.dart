@@ -148,4 +148,81 @@ void main() {
     final row = data.txns.singleWhere((t) => t.payee == 'Petrovis');
     expect(row.entries.map((e) => e.accountId), contains(fuel));
   });
+
+  // The phone makes and names budgets, and moves an account (#691).
+  test('New budget… on the phone makes it and opens it; Undo takes it out '
+      'and opens the one before', () async {
+    final act = PhoneNewBudget('Rental flat');
+    final done = await actOnBudgets(db, act, again);
+    var data = await db.loadLedger();
+    expect(data.budgets.last.name, 'Rental flat');
+    expect(data.openHere, act.made);
+    await done.undo();
+    data = await db.loadLedger();
+    expect(data.budgets.map((b) => b.name), isNot(contains('Rental flat')));
+    expect(data.openHere, isNull);
+    await done.redo();
+    data = await db.loadLedger();
+    expect(data.budgets.last.id, act.made);
+    expect(data.openHere, act.made);
+  });
+
+  test(
+    "a budget's name typed on the phone, with undo; the first's too",
+    () async {
+      final done = await actOnBudgets(
+        db,
+        const PhoneRenameBudget(null, 'Home'),
+        again,
+      );
+      expect((await db.loadLedger()).budgets.first.name, 'Home');
+      await done.undo();
+      expect((await db.loadLedger()).budgets.first.name, isNull);
+      await actOnBudgets(db, PhoneRenameBudget(business, 'Shop'), again);
+      expect(
+        (await db.loadLedger()).budgets
+            .singleWhere((b) => b.id == business)
+            .name,
+        'Shop',
+      );
+    },
+  );
+
+  test('Move to budget… on the phone moves the account with its rows, as '
+      "the computer's does, with undo", () async {
+    await db.postTransaction(
+      date: DateTime(2026, 11, 5),
+      lines: [
+        (accountId: home, amount: -4000000, cleared: Cleared.uncleared),
+        (accountId: groceries, amount: 4000000, cleared: Cleared.uncleared),
+      ],
+    );
+    final done = await actOnAccount(
+      db,
+      PhoneMoveAccountToBudget(home, business),
+      today,
+      again,
+    );
+    var data = await db.loadLedger();
+    expect(data.accounts[home]!.budgetId, business);
+    final row = data.txns.singleWhere(
+      (t) => t.entries.any((e) => e.amount == 4000000),
+    );
+    final c =
+        data.accounts[row.entries
+            .firstWhere((e) => e.accountId != home)
+            .accountId]!;
+    expect(c.name, 'Groceries');
+    expect(c.budgetId, business);
+    await done.undo();
+    data = await db.loadLedger();
+    expect(data.accounts[home]!.budgetId, isNull);
+    expect(
+      data.txns
+          .singleWhere((t) => t.id == row.id)
+          .entries
+          .map((e) => e.accountId),
+      contains(groceries),
+    );
+  });
 }

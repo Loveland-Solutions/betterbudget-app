@@ -8897,4 +8897,93 @@ class WordsMn extends Words {
   String accountMoved(String account, String budget) {
     return '$account-г $budget руу шилжүүллээ';
   }
+
+  @override
+  String accountMoveCategoryAmount(String name, String amount) {
+    return '$name ($amount)';
+  }
+
+  @override
+  String accountMoveBefore(
+    int rows,
+    String amount,
+    String budget,
+    String date,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other:
+          '$rows гүйлгээ нь, $amount, $budget $date-нд эхлэхээс өмнөх тул аль ч төсөвт тооцогдохгүй.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMoveStartEarlier(String budget, String date) {
+    return '$budget-г оронд нь $date-нд эхлүүлж, тэнд тооцох';
+  }
+
+  @override
+  String accountMoveIncome(String amount, String budget, String from) {
+    return 'Орлого болгон авсан $amount нь цаашид $from-д биш, $budget-д тооцогдоно.';
+  }
+
+  @override
+  String accountMovePaymentsUnder(
+    int count,
+    String amount,
+    String from,
+    String category,
+    String budget,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$from-н данснаас үүн рүү хийсэн $count төлбөр, $amount, $from-д $category-д зарцуулалт болж, $budget-д орлого болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMovePaymentsLoose(
+    int count,
+    String amount,
+    String from,
+    String budget,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$from-н данснаас үүн рүү хийсэн $count төлбөр, $amount, $from-н зарцуулалт болж, мөр бүр дээр ангилал сонгох хүртэл ангилалгүй байна; $budget-д орлого болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMoveBetween(
+    int count,
+    String amount,
+    String budget,
+    String from,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Үүнээс $from-н данс руу хийсэн $count шилжүүлэг, $amount, $budget-н зарцуулалт болж, ангилал сонгох хүртэл ангилалгүй байна; $from-д орлого болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMoveRecurringWith(
+    String category,
+    String budget,
+    String account,
+  ) {
+    return '$category-н тогтмол төлбөрийг мөн $budget руу шилжүүлж, $account-аас төлсөөр байх';
+  }
 }

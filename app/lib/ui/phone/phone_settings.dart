@@ -487,6 +487,70 @@ class _SettingsPageState extends State<_SettingsPage> {
     );
   }
 
+  /// The ledger's budgets (#691), as a computer's Settings has them: each
+  /// one's name typed in place, Open for another, and New budget…, which
+  /// opens the new one on its own setup.
+  Widget _budgets(BuildContext context, LedgerData data) {
+    final t = context.t;
+    final open = data.openHere;
+    return _SettingsCard(
+      key: const ValueKey('settings-budgets'),
+      title: t.settingsBudgetsTitle,
+      children: [
+        Text(t.settingsBudgetsHint, style: onest(14, color: Mid.ink2)),
+        for (final b in data.budgets) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _PhoneNameField(
+                  fieldKey: ValueKey('phone-budget-name-${b.id ?? 'first'}'),
+                  name: budgetNameOf(t, b),
+                  label: t.budgetsName,
+                  // Saved quietly, as a computer's names are; an emptied
+                  // field leaves the name as it was.
+                  onSave: (name, {required closing}) {
+                    if (name.isEmpty) return;
+                    unawaited(
+                      _act(PhoneRenameBudget(b.id, name), quiet: closing),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (b.id == open)
+                Text(t.budgetsIsOpen, style: onest(14, color: Mid.ink2))
+              else
+                TextButton(
+                  key: ValueKey('phone-budget-open-${b.id ?? 'first'}'),
+                  onPressed: () => _act(PhoneOpenBudget(b.id)),
+                  child: Text(t.budgetsOpen, style: onest(15)),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        OutlinedButton(
+          key: const ValueKey('phone-budget-new'),
+          style: _outlined(Mid.blue),
+          onPressed: () => _newBudget(context),
+          child: Text(t.budgetsNew),
+        ),
+      ],
+    );
+  }
+
+  /// New budget…: a name, then the budget made and opened, and Settings
+  /// closed, so its setup is what shows (as on a computer, no toast).
+  Future<void> _newBudget(BuildContext context) async {
+    final name = await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<String>(builder: (_) => const _NewBudgetPage()));
+    if (name == null || name.trim().isEmpty || !context.mounted) return;
+    final done = await _act(PhoneNewBudget(name.trim()));
+    if (done != null && context.mounted) Navigator.of(context).pop();
+  }
+
   Widget _thisPhone(BuildContext context, LedgerData data) {
     final t = context.t;
     final key = '$phoneNamePrefix${store.device}';
@@ -653,7 +717,8 @@ class _SettingsPageState extends State<_SettingsPage> {
         listenable: store,
         builder: (context, _) {
           // The open budget's own settings (#675).
-          final data = store.snapshot.data?.budgetView();
+          final whole = store.snapshot.data;
+          final data = whole?.budgetView();
           final problems = widget.problems;
           return ListView(
             key: const ValueKey('settings-list'),
@@ -662,6 +727,7 @@ class _SettingsPageState extends State<_SettingsPage> {
               for (final card in [
                 if (appearance != null) _appearance(context, appearance),
                 if (language != null) _language(context, language),
+                if (whole != null) _budgets(context, whole),
                 if (data != null) _budget(context, data),
                 if (data != null) _thisPhone(context, data),
                 _security(context),
@@ -823,8 +889,17 @@ class _PhoneHadBeforeState extends State<_PhoneHadBefore> {
 
 /// This phone's name: saved as it is left or submitted.
 class _PhoneNameField extends StatefulWidget {
-  const _PhoneNameField({required this.name, required this.onSave});
+  const _PhoneNameField({
+    required this.name,
+    required this.onSave,
+    this.fieldKey = const ValueKey('phone-name-field'),
+    this.label,
+  });
   final String name;
+  final Key fieldKey;
+
+  /// The field's label: this phone's name's, with its hint, unless given.
+  final String? label;
 
   /// [closing]: the page is going, so nothing can be said.
   final void Function(String name, {required bool closing}) onSave;
@@ -874,17 +949,89 @@ class _PhoneNameFieldState extends State<_PhoneNameField> {
   Widget build(BuildContext context) {
     final t = context.t;
     return TextField(
-      key: const ValueKey('phone-name-field'),
+      key: widget.fieldKey,
       controller: _controller,
       focusNode: _focus,
       textCapitalization: TextCapitalization.words,
       style: onest(16, color: Mid.ink),
       decoration: InputDecoration(
-        labelText: t.phoneSettingsName,
+        labelText: widget.label ?? t.phoneSettingsName,
         labelStyle: onest(14, color: Mid.ink2),
-        hintText: t.settingsPhoneNameHint,
+        hintText: widget.label == null ? t.settingsPhoneNameHint : null,
       ),
       onSubmitted: (_) => _save(),
+    );
+  }
+}
+
+/// New budget…'s page (#691): its name, and Add. Pops the name.
+class _NewBudgetPage extends StatefulWidget {
+  const _NewBudgetPage();
+
+  @override
+  State<_NewBudgetPage> createState() => _NewBudgetPageState();
+}
+
+class _NewBudgetPageState extends State<_NewBudgetPage> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    if (_name.text.trim().isEmpty) return;
+    Navigator.of(context).pop(_name.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Scaffold(
+      backgroundColor: Mid.ground,
+      appBar: AppBar(
+        backgroundColor: Mid.ground,
+        foregroundColor: Mid.ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(t.budgetsNewTitle, style: onest(20, weight: 600)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          TextField(
+            key: const ValueKey('phone-new-budget-name'),
+            controller: _name,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            style: onest(16, color: Mid.ink),
+            decoration: InputDecoration(
+              labelText: t.budgetsName,
+              labelStyle: onest(14, color: Mid.ink2),
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _add(),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            key: const ValueKey('phone-new-budget-add'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              textStyle: onest(16, weight: 600),
+            ),
+            onPressed: _name.text.trim().isEmpty ? null : _add,
+            child: Text(t.budgetsAdd),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            style: _outlined(Mid.ink2),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(t.budgetsCancel),
+          ),
+        ],
+      ),
     );
   }
 }

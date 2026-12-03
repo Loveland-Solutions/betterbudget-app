@@ -2358,20 +2358,37 @@ class LedgerData {
   /// The category a transfer between budgets is spent under in the budget
   /// the money leaves ([spentAsKey]), while it is still one of that
   /// budget's spending categories in the money's currency; else null.
+  ///
+  /// With none picked, a payment into a card or loan of another budget is
+  /// spent under that card's payment category, when it is the budget's the
+  /// money leaves (owner, 2026-12-03, #685: a card moved to Business keeps
+  /// Household's "Visa payment", and Household's payments into it are
+  /// spent under it, as before the move).
   int? spentAsOf(TxnData t) {
-    final id = int.tryParse(prefs[spentAsKey(t.id)] ?? '');
     final from = t.entries
         .where((e) => e.amount < 0 && e.accountId != _exchangeId)
         .firstOrNull;
-    final c = accounts[id];
     final leaves = accounts[from?.accountId];
-    if (c == null || leaves == null || from == null) return null;
-    final fits =
+    if (leaves == null || from == null) return null;
+    bool fits(AccountInfo? c) =>
+        c != null &&
         c.type == AccountType.expense &&
         !c.deleted &&
         c.budgetId == leaves.budgetId &&
         c.currency == from.currency;
-    return fits ? c.id : null;
+    final picked = accounts[int.tryParse(prefs[spentAsKey(t.id)] ?? '')];
+    if (fits(picked)) return picked!.id;
+    final into = t.entries
+        .where((e) => e.amount > 0 && e.accountId != _exchangeId)
+        .map((e) => accounts[e.accountId])
+        .firstOrNull;
+    if (into == null || !into.isOwed) return null;
+    final card =
+        accounts[int.tryParse(
+          // BudgetKeys.loanPrefix, which imports this file.
+          prefs['budget.loan.${into.id}'] ?? '',
+        )];
+    return fits(card) ? card!.id : null;
   }
 
   RegisterRow _row(TxnData t, EntryData e) {

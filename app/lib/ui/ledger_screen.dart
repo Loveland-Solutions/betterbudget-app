@@ -6735,28 +6735,27 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// it), said first in its window, with undo and redo.
   Future<void> _moveAccount(LedgerData data, AccountInfo account) async {
     final t = context.t;
-    final to = await showDialog<BudgetInfo>(
+    final choice = await showDialog<AccountMoveChoice>(
       context: context,
       builder: (_) => _MoveAccountWindow(data: data, account: account),
     );
-    if (to == null || !mounted) return;
+    if (choice == null || !mounted) return;
     final today = widget.clock();
     late MovedAccount done;
-    if (!await _accountWrite(
-      () async =>
-          done = await db.moveAccountToBudget(account.id, to.id, today: today),
-    )) {
-      return;
-    }
+    Future<MovedAccount> move({List<int> made = const []}) =>
+        db.moveAccountToBudget(
+          account.id,
+          choice.to.id,
+          today: today,
+          made: made,
+          plansWith: choice.plansWith,
+          startOn: choice.startOn,
+        );
+    if (!await _accountWrite(() async => done = await move())) return;
     _did(
-      t.accountMoved(account.name, budgetNameOf(t, to)),
+      t.accountMoved(account.name, budgetNameOf(t, choice.to)),
       undo: () => db.undoAccountMove(done),
-      redo: () async => done = await db.moveAccountToBudget(
-        account.id,
-        to.id,
-        today: today,
-        made: done.made,
-      ),
+      redo: () async => done = await move(made: done.made),
     );
   }
 

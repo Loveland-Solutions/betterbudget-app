@@ -13453,5 +13453,134 @@
         "type": "String"
       }
     }
+  },
+  "accountMoveCategoryAmount": "{name} ({amount})",
+  "@accountMoveCategoryAmount": {
+    "description": "Move to budget's window: one category in a list, with what the account's rows spent there.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveBefore": "{rows, plural, =1{1 of its rows, {amount}, is from before {budget} began on {date}, so it counts in neither budget.} other{{rows} of its rows, {amount}, are from before {budget} began on {date}, so they count in neither budget.}}",
+  "@accountMoveBefore": {
+    "description": "Move to budget's window: rows older than the other budget's first day (owner's pick, #685).",
+    "placeholders": {
+      "rows": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveStartEarlier": "Start {budget} on {date} instead, so they count there",
+  "@accountMoveStartEarlier": {
+    "description": "Move to budget's window: a box that moves the other budget's first day back to the account's oldest row (owner's pick, #685).",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveIncome": "{amount} it received as Income counts in {budget} from now on, not in {from}.",
+  "@accountMoveIncome": {
+    "description": "Move to budget's window: the Income the account received, which moves with it.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMovePaymentsUnder": "{count, plural, =1{1 payment into it from {from}'s accounts, {amount}, is spent under {category} in {from}, and is money in for {budget}.} other{{count} payments into it from {from}'s accounts, {amount}, are spent under {category} in {from}, and are money in for {budget}.}}",
+  "@accountMovePaymentsUnder": {
+    "description": "Move to budget's window: payments into a card from the budget it leaves, counted under the card's payment category there (owner's pick, #685).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMovePaymentsLoose": "{count, plural, =1{1 payment into it from {from}'s accounts, {amount}, becomes money {from} spent, with no category until you pick one on its row, and money in for {budget}.} other{{count} payments into it from {from}'s accounts, {amount}, become money {from} spent, with no category until you pick one on each row, and money in for {budget}.}}",
+  "@accountMovePaymentsLoose": {
+    "description": "Move to budget's window: payments into the account from the budget it leaves, which become money between the budgets.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveBetween": "{count, plural, =1{1 transfer from it into {from}'s accounts, {amount}, becomes money {budget} spent, with no category until you pick one, and Income in {from}.} other{{count} transfers from it into {from}'s accounts, {amount}, become money {budget} spent, with no category until you pick one, and Income in {from}.}}",
+  "@accountMoveBetween": {
+    "description": "Move to budget's window: money the account sent to the budget it leaves, which becomes money between the budgets.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveRecurringWith": "Move {category}'s recurring payment to {budget} too, still paid from {account}",
+  "@accountMoveRecurringWith": {
+    "description": "Move to budget's window: a box for each recurring payment the account pays (owner's pick, #685). Unticked, it stays and another account pays it.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
   }
 }

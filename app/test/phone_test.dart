@@ -521,6 +521,10 @@ class _ActingSource {
         return actOnPrefs(db, act, _after);
       case PhoneOpenBudget():
         return actOnOpenBudget(db, act, _after);
+      case PhoneNewBudget() || PhoneRenameBudget():
+        return actOnBudgets(db, act, _after);
+      case PhoneMoveAccountToBudget():
+        return actOnAccount(db, act, now(), _after);
       case PhoneStartOver():
         // The copy before is `PhoneSync`'s, tested in `phone_sync_test.dart`.
         return actOnStartOver(db, (_) async {}, act, now(), _after);
@@ -880,6 +884,75 @@ void main() {
     await pick(1);
     expect(find.byKey(const ValueKey('to-budget')), findsOneWidget);
     expect(find.byKey(const ValueKey('to-savings')), findsNothing);
+  });
+
+  testWidgets("Settings has the computer's Budgets card: New budget… makes "
+      'one and opens it on its own setup, and a name is typed in place '
+      '(#691)', (tester) async {
+    late AppDatabase db;
+    late PhoneSnapshot first;
+    Future<PhoneSnapshot> again() async {
+      final data = await db.loadLedger();
+      data.viewing = (id: data.openHere);
+      return snapshotOf(data, today: _now, madeAt: _now);
+    }
+
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, _now);
+      first = await again();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await _pump(tester, snapshot: first);
+    store.actRowIn = (act) => switch (act) {
+      PhoneOpenBudget() => actOnOpenBudget(db, act, again),
+      PhoneNewBudget() || PhoneRenameBudget() => actOnBudgets(db, act, again),
+      _ => throw UnsupportedError('$act'),
+    };
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await _toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('to-settings')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings-budgets')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('phone-budget-name-first')),
+      findsOneWidget,
+    );
+
+    // The first budget's name, typed in place and saved on Enter.
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-budget-name-first')),
+      'Home',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle();
+    expect((await tester.runAsync(db.loadLedger))!.budgets.first.name, 'Home');
+
+    final button = find.byKey(const ValueKey('phone-budget-new'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-new-budget-name')),
+      'Business',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('phone-new-budget-add')));
+    await settle();
+    final data = (await tester.runAsync(db.loadLedger))!;
+    expect(data.budgets.last.name, 'Business');
+    expect(data.openHere, data.budgets.last.id);
+    // Settings closed: the new budget's own setup shows.
+    expect(find.byKey(const ValueKey('settings-budgets')), findsNothing);
+    expect(find.byKey(const ValueKey('setup-step-accounts')), findsOneWidget);
   });
 
   group('the amount pad', () {
