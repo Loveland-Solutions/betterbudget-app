@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-03** · version 0.171.0 · schema v29 · 1567 tests pass
+**Last updated: 2026-12-03** · version 0.171.1 · schema v29 · 1569 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -55,7 +55,12 @@ its bank rows come in as transfers, and the other account's row of the same mone
 still in Not categorized, when exactly one fits, becomes that transfer instead of a
 second copy, on import and on File; what the reviews left was done in 0.106.1 (#516). A
 payee's name is required, and one remembered from a row is named what the row calls
-it (0.106.2, #521).
+it (0.106.2, #521). Under each way a payee is written, its card (computer and phone)
+lists the different ways its rows are written, rarest first, says how many more a
+wider way would find, and what each choice looks at; "How it's written" takes how
+the person types it too; the import's same purchase at another amount takes two
+spellings of one payee, or one name in Latin and Cyrillic, as one (0.171.1, #488; only
+the Mongolian for Tanan is left there).
 
 A cash account is counted (0.107.0, schema v28, #119, ADR 0004 "Counting a cash
 account"): Count the cash… where Reconcile is; the difference from the rows is saved
