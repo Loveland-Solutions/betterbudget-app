@@ -8767,7 +8767,9 @@ class AppDatabase extends _$AppDatabase {
       't.id AS txn_id, t.date AS date, t.memo AS memo, p.name AS payee, '
       '(SELECT COUNT(*) FROM entries x WHERE x.transaction_id = t.id) AS sides, '
       '(SELECT a.type FROM entries x JOIN accounts a ON a.id = x.account_id '
-      'WHERE x.transaction_id = t.id AND x.id != e.id LIMIT 1) AS other_type '
+      'WHERE x.transaction_id = t.id AND x.id != e.id LIMIT 1) AS other_type, '
+      '(SELECT x.account_id FROM entries x WHERE x.transaction_id = t.id '
+      'AND x.id != e.id LIMIT 1) AS other_id '
       'FROM entries e JOIN transactions t ON t.id = e.transaction_id '
       'LEFT JOIN payees p ON p.id = t.payee_id '
       'WHERE e.account_id = ? AND t.deleted_at IS NULL AND t.scheduled = 0 '
@@ -9061,12 +9063,25 @@ class AppDatabase extends _$AppDatabase {
     // whose other side is another account's), near in date, the same name
     // or within a tenth of the amount. The same name first, then the
     // nearest amount, then the nearest day. Each typed row offered once.
+    // The same name is also one payee the person keeps both spellings
+    // under, or one name in Latin and Cyrillic ("Nomin", "НОМИН"; #488).
     final offered = <int>{};
+    final nameRules = [
+      for (final r in await allPayeeRules())
+        if (!r.deleted && r.accountIds.contains(accountId)) r,
+    ];
     for (var i = 0; i < plan.length; i++) {
       final p = plan[i];
       if (p.fate != ImportFate.add || p.repeat) continue;
       final bankDay = dateOnly(p.row.date);
       final name = p.row.payee.trim().toLowerCase();
+      final bankPayee = PayeeRuleInfo.pick(
+        nameRules,
+        accountId,
+        p.row.payee,
+        p.row.memo,
+        amount: p.row.amount,
+      );
       QueryRow? best;
       (int, int, int)? bestRank;
       for (final t in typed) {
@@ -9089,9 +9104,26 @@ class AppDatabase extends _$AppDatabase {
             .inDays;
         if (gap < -matchDaysBefore || gap > matchDaysAfter) continue;
         final payee = (t.read<String?>('payee') ?? '').trim().toLowerCase();
+        // One name only by its spelling in the other alphabet, or by a
+        // payee both are written under: for between half and twice the
+        // amount, as a recurring payment's match, and never when the bank
+        // row's payee files it under another category than the typed
+        // row's, so "Nomin" groceries isn't offered as the bank's "НОМИН
+        // ДААТГАЛ" kept as Insurance (budget review, #488). The typed
+        // row's own memo isn't looked in: it is the person's note.
+        final halfToTwice =
+            amount.abs() * 2 >= p.row.amount.abs() &&
+            amount.abs() <= p.row.amount.abs() * 2;
+        final sameCategory =
+            bankPayee == null ||
+            bankPayee.categoryId == t.read<int?>('other_id');
         final sameName =
             payee.length >= 3 && name.isNotEmpty && name.contains(payee) ||
-            name.length >= 3 && payee.contains(name);
+            name.length >= 3 && payee.contains(name) ||
+            halfToTwice &&
+                sameCategory &&
+                (samePayeeName(name, payee) ||
+                    bankPayee != null && bankPayee.fits(payee, null));
         // By amount alone, under another name: only within a few days, or
         // two coffees a week apart would be offered as one.
         final close =

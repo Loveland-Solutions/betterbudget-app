@@ -658,6 +658,42 @@ class _PayeeCardPageState extends State<_PayeeCardPage>
     ),
   );
 
+  /// How many rows way [w] finds, and under it the computer's notes: the
+  /// ways those rows are written, or how many a wider way would find.
+  Widget _wayCount(Words t, _WayDraft w, int i) {
+    if (_accounts.isEmpty) return const SizedBox.shrink();
+    List<RegisterRow> fitting(PayeeSpelling s) => payeeFitting(
+      _data,
+      PayeeRuleInfo(
+        id: -1,
+        spellings: [s],
+        categoryId: 0,
+        accountIds: _accounts,
+      ),
+    );
+    final sp = w.spelling;
+    final rows = fitting(sp);
+    final notes = spellingNotes(t, sp, (x) => x == sp ? rows : fitting(x));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.payeesSpellingRows(rows.length),
+          style: onest(13, color: Mid.ink2),
+        ),
+        for (final (n, note) in notes.indexed)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              note,
+              key: ValueKey('way-note-$i-$n'),
+              style: onest(12.5, color: Mid.ink2),
+            ),
+          ),
+      ],
+    );
+  }
+
   /// The newest row these words fit, drawn as the next one from the bank
   /// will be: what the bank wrote, and what the ledger will show.
   Widget? _example(Words t, PayeeRuleInfo probe, String name) {
@@ -815,27 +851,21 @@ class _PayeeCardPageState extends State<_PayeeCardPage>
                 if (w.text.text.trim().isNotEmpty) ...[
                   _segments(w, i),
                   Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        howSays(t, w.how),
+                        key: ValueKey('way-says-$i'),
+                        style: onest(12.5, color: Mid.ink3),
+                      ),
+                    ),
+                  ),
+                  Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: Text(
-                            _accounts.isEmpty
-                                ? ''
-                                : t.payeesSpellingRows(
-                                    payeeFitting(
-                                      data,
-                                      PayeeRuleInfo(
-                                        id: -1,
-                                        spellings: [w.spelling],
-                                        categoryId: 0,
-                                        accountIds: _accounts,
-                                      ),
-                                    ).length,
-                                  ),
-                            style: onest(13, color: Mid.ink2),
-                          ),
-                        ),
+                        Expanded(child: _wayCount(t, w, i)),
                         TextButton(
                           key: ValueKey('way-remove-$i'),
                           onPressed: () => setState(() {

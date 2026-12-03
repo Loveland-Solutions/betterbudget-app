@@ -910,149 +910,182 @@ class _PayeeEditorState extends State<_PayeeEditor> {
       final sp = s.spelling;
       final empty = sp.words.isEmpty;
       final taken = empty ? null : _takenBy(t, sp);
-      final count = empty || _accounts.isEmpty
-          ? null
-          : _fitting(
-              data,
-              PayeeRuleInfo(
-                id: -1,
-                spellings: [sp],
-                categoryId: 0,
-                accountIds: _accounts,
-              ),
-            ).length;
+      List<RegisterRow> fitting(PayeeSpelling x) => _fitting(
+        data,
+        PayeeRuleInfo(
+          id: -1,
+          spellings: [x],
+          categoryId: 0,
+          accountIds: _accounts,
+        ),
+      );
+      final its = empty || _accounts.isEmpty ? null : fitting(sp);
+      final count = its?.length;
+      final notes = taken != null || its == null
+          ? const <String>[]
+          : spellingNotes(t, sp, (x) => x == sp ? its : fitting(x));
       // The first is "payee-words", as the one field was.
       final suffix = i == 0 ? '' : '-$i';
       return Padding(
         padding: const EdgeInsets.only(top: 6),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FocusTraversalOrder(
-              order: NumericFocusOrder(2 + i * 0.01),
-              child: MenuAnchor(
-                controller: s.menu,
-                style: _menuStyle,
-                onOpen: () => setState(() {}),
-                onClose: () {
-                  if (mounted) setState(() {});
-                },
-                menuChildren: focusFirstOnKeys([
-                  for (final how in PayeeMatch.values)
-                    MenuItemButton(
-                      key: ValueKey('payee-how$suffix-${how.name}'),
-                      onPressed: () {
-                        setState(() => s.how = how);
-                        s.focus.requestFocus();
-                      },
-                      style: ButtonStyle(
-                        minimumSize: const WidgetStatePropertyAll(
-                          Size(150, 34),
-                        ),
-                        overlayColor: WidgetStatePropertyAll(Mid.blueWash),
-                      ),
-                      trailingIcon: s.how == how
-                          ? Icon(Icons.check_rounded, size: 14, color: Mid.blue)
-                          : null,
-                      child: Text(
-                        howLabel(how),
-                        style: onest(
-                          13,
-                          color: s.how == how ? Mid.ink : Mid.ink2,
-                        ),
-                      ),
-                    ),
-                ]),
-                child: SizedBox(
-                  width: 124,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: BarButton(
-                      key: ValueKey('payee-how$suffix'),
-                      label: howLabel(s.how),
-                      color: empty ? Mid.ink3 : null,
-                      trailing: Icons.expand_more_rounded,
-                      active: s.menu.isOpen,
-                      onTap: () =>
-                          s.menu.isOpen ? s.menu.close() : s.menu.open(),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: FocusTraversalOrder(
-                order: NumericFocusOrder(2 + i * 0.01 + 0.001),
-                child: TextField(
-                  key: ValueKey('payee-words$suffix'),
-                  controller: s.text,
-                  focusNode: s.focus,
-                  style: onest(14, weight: 500),
-                  onChanged: (_) => _onTyped(),
-                  onSubmitted: (_) => _save(),
-                  decoration: _fieldDecoration(
-                    hint: i == 0 && _spellings.length == 1
-                        ? t.payeesSpellingFirstHint
-                        : t.payeesSpellingHint,
-                    wrong:
-                        taken != null ||
-                        (_clash && !empty) ||
-                        (_tried && typed.isEmpty && i == 0),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 116,
-              child: taken != null
-                  ? Text(
-                      t.payeesSpellingTaken(taken),
-                      key: ValueKey('payee-taken$suffix'),
-                      style: onest(12.5, color: Mid.coral),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    )
-                  : count == null
-                  ? const SizedBox.shrink()
-                  : Text(
-                      t.payeesSpellingRows(count),
-                      key: ValueKey('payee-rows$suffix'),
-                      style: onest(13, color: Mid.ink2),
-                    ),
-            ),
-            SizedBox(
-              width: 32,
-              // The empty line at the foot is the place for the next one:
-              // nothing to remove.
-              child: empty && i == _spellings.length - 1
-                  ? null
-                  : FocusTraversalOrder(
-                      order: NumericFocusOrder(2 + i * 0.01 + 0.002),
-                      child: Tooltip(
-                        message: t.payeesRemoveSpelling,
-                        child: Hoverable(
-                          key: ValueKey('payee-remove$suffix'),
-                          onTap: () => setState(() {
-                            _clash = false;
-                            _d.remove(s);
-                          }),
-                          builder: (hover) => Container(
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                              color: hover ? Mid.raised : Colors.transparent,
-                              borderRadius: BorderRadius.circular(8),
+            Row(
+              children: [
+                FocusTraversalOrder(
+                  order: NumericFocusOrder(2 + i * 0.01),
+                  child: MenuAnchor(
+                    controller: s.menu,
+                    style: _menuStyle,
+                    onOpen: () => setState(() {}),
+                    onClose: () {
+                      if (mounted) setState(() {});
+                    },
+                    menuChildren: focusFirstOnKeys([
+                      for (final how in PayeeMatch.values)
+                        MenuItemButton(
+                          key: ValueKey('payee-how$suffix-${how.name}'),
+                          onPressed: () {
+                            setState(() => s.how = how);
+                            s.focus.requestFocus();
+                          },
+                          style: ButtonStyle(
+                            minimumSize: const WidgetStatePropertyAll(
+                              Size(150, 34),
                             ),
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 15,
-                              color: Mid.ink3,
+                            overlayColor: WidgetStatePropertyAll(Mid.blueWash),
+                          ),
+                          trailingIcon: s.how == how
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  size: 14,
+                                  color: Mid.blue,
+                                )
+                              : null,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                howLabel(how),
+                                style: onest(
+                                  13,
+                                  color: s.how == how ? Mid.ink : Mid.ink2,
+                                ),
+                              ),
+                              Text(
+                                howSays(t, how),
+                                style: onest(11.5, color: Mid.ink3),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ]),
+                    child: SizedBox(
+                      width: 124,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: BarButton(
+                          key: ValueKey('payee-how$suffix'),
+                          label: howLabel(s.how),
+                          color: empty ? Mid.ink3 : null,
+                          trailing: Icons.expand_more_rounded,
+                          active: s.menu.isOpen,
+                          onTap: () =>
+                              s.menu.isOpen ? s.menu.close() : s.menu.open(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: FocusTraversalOrder(
+                    order: NumericFocusOrder(2 + i * 0.01 + 0.001),
+                    child: TextField(
+                      key: ValueKey('payee-words$suffix'),
+                      controller: s.text,
+                      focusNode: s.focus,
+                      style: onest(14, weight: 500),
+                      onChanged: (_) => _onTyped(),
+                      onSubmitted: (_) => _save(),
+                      decoration: _fieldDecoration(
+                        hint: i == 0 && _spellings.length == 1
+                            ? t.payeesSpellingFirstHint
+                            : t.payeesSpellingHint,
+                        wrong:
+                            taken != null ||
+                            (_clash && !empty) ||
+                            (_tried && typed.isEmpty && i == 0),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 116,
+                  child: taken != null
+                      ? Text(
+                          t.payeesSpellingTaken(taken),
+                          key: ValueKey('payee-taken$suffix'),
+                          style: onest(12.5, color: Mid.coral),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : count == null
+                      ? const SizedBox.shrink()
+                      : Text(
+                          t.payeesSpellingRows(count),
+                          key: ValueKey('payee-rows$suffix'),
+                          style: onest(13, color: Mid.ink2),
+                        ),
+                ),
+                SizedBox(
+                  width: 32,
+                  // The empty line at the foot is the place for the next one:
+                  // nothing to remove.
+                  child: empty && i == _spellings.length - 1
+                      ? null
+                      : FocusTraversalOrder(
+                          order: NumericFocusOrder(2 + i * 0.01 + 0.002),
+                          child: Tooltip(
+                            message: t.payeesRemoveSpelling,
+                            child: Hoverable(
+                              key: ValueKey('payee-remove$suffix'),
+                              onTap: () => setState(() {
+                                _clash = false;
+                                _d.remove(s);
+                              }),
+                              builder: (hover) => Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: hover
+                                      ? Mid.raised
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 15,
+                                  color: Mid.ink3,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                ),
+              ],
             ),
+            for (final (n, note) in notes.indexed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(136, 4, 160, 0),
+                child: Text(
+                  note,
+                  key: ValueKey('payee-note$suffix-$n'),
+                  style: onest(12.5, color: Mid.ink2),
+                ),
+              ),
           ],
         ),
       );

@@ -15696,6 +15696,18 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Two ways of writing it are found: both are said under the spelling,
+      // so a short word that takes in another shop shows it (#488).
+      String note() =>
+          tester.widget<Text>(find.byKey(const ValueKey('payee-note-0'))).data!;
+      expect(note(), startsWith('Its rows are written 2 ways: '));
+      expect(note(), contains('«Unitel»'));
+      expect(note(), contains('«UNI SHOP»'));
+      // Contains would take two more, from the middle and the memo.
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('payee-note-1'))).data,
+        '2 more have «UNI» further in. Contains would take them.',
+      );
       // "contains" finds it in the middle of the bank's words and in the
       // memo; the spelling's own count follows.
       await tester.tap(find.byKey(const ValueKey('payee-how')));
@@ -15713,6 +15725,11 @@ void main() {
         tester.widget<Text>(find.byKey(const ValueKey('payee-rows'))).data,
         '4 rows',
       );
+      // The memo's words stand for a row only the memo has them in, and
+      // a word with a digit (a terminal, a reference) is left out.
+      expect(note(), startsWith('Its rows are written 4 ways: '));
+      expect(note(), contains('«QPAY*UNI MART»'));
+      expect(note(), endsWith(' and 1 more'));
       // "is exactly" finds none: no row's payee is just UNI.
       await tester.tap(find.byKey(const ValueKey('payee-how')));
       await tester.pumpAndSettle();
@@ -15723,6 +15740,21 @@ void main() {
         tester.widget<Text>(find.byKey(const ValueKey('payee-rows'))).data,
         'no row yet',
       );
+      // And why: the rows start with the words, where starts with looks.
+      expect(
+        note(),
+        'No row is just «UNI», but 2 start with it. '
+        'Starts with would take them.',
+      );
+      // Rows written one way only: no line.
+      await tester.enterText(
+        find.byKey(const ValueKey('payee-words')),
+        'Unitel',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('payee-note-0')), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('payee-words')), 'UNI');
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('payee-how')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('payee-how-contains')));

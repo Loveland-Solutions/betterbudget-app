@@ -3192,6 +3192,119 @@ void main() {
       );
     });
 
+    test('same purchase under two spellings: one name in Latin and Cyrillic, '
+        'or two ways one payee is written (#488)', () async {
+      // Typed "Nomin", the bank's "НОМИН", ten days apart and a fifth off:
+      // offered only because the names are one.
+      final latin = await db.postSimple(
+        accountId: bank,
+        date: DateTime(2026, 9, 4),
+        today: DateTime(2026, 9, 30),
+        payee: 'Nomin',
+        counterAccountId: groceries,
+        amount: -1000000,
+      );
+      expect(
+        (await plan([row(14, -800000, 'НОМИН ХОС')]))
+            .single
+            .near
+            ?.transactionId,
+        latin,
+      );
+      // "Sweet" typed, "CAFE AMTAT 0412" from the bank: no letters shared,
+      // but one payee holds both ways it is written.
+      final cafe = await db.postSimple(
+        accountId: bank,
+        date: DateTime(2026, 9, 20),
+        today: DateTime(2026, 9, 30),
+        payee: 'Sweet',
+        counterAccountId: groceries,
+        amount: -500000,
+      );
+      Future<int?> near() async =>
+          (await plan([row(27, -400000, 'CAFE AMTAT 0412')]))
+              .single
+              .near
+              ?.transactionId;
+      expect(await near(), isNull);
+      await db.putPayeeRule(
+        PayeeRuleInfo(
+          id: 9,
+          spellings: const [
+            PayeeSpelling(PayeeMatch.starts, 'CAFE AMTAT'),
+            PayeeSpelling(PayeeMatch.exactly, 'Sweet'),
+          ],
+          shownAs: 'Amtat cafe',
+          categoryId: groceries,
+          accountIds: {bank},
+        ),
+      );
+      expect(await near(), cafe);
+    });
+
+    test(
+      'same purchase under two spellings is never another category\'s, '
+      'twice the amount, a deleted payee\'s or another account\'s (#488)',
+      () async {
+        final insurance = await db.createCategory('Insurance');
+        final other = await db.createAccount(
+          name: 'Khan',
+          type: AccountType.asset,
+        );
+        await db.postSimple(
+          accountId: bank,
+          date: DateTime(2026, 9, 4),
+          today: DateTime(2026, 9, 30),
+          payee: 'Nomin',
+          counterAccountId: groceries,
+          amount: -280000,
+        );
+        Future<bool> offered(String bankPayee, int amount) async =>
+            (await plan([row(14, amount, bankPayee)])).single.near != null;
+        // More than twice the typed amount: two purchases.
+        expect(await offered('НОМИН ХОС', -600000), isFalse);
+        // The bank's words kept as Insurance: not the groceries typed.
+        await db.putPayeeRule(
+          PayeeRuleInfo(
+            id: 11,
+            spellings: const [
+              PayeeSpelling(PayeeMatch.starts, 'НОМИН ДААТГАЛ'),
+            ],
+            categoryId: insurance,
+            accountIds: {bank},
+          ),
+        );
+        expect(await offered('НОМИН ДААТГАЛ', -300000), isFalse);
+        // A payee holding both, deleted, or on another account: no match.
+        for (final (deleted, account) in [(true, bank), (false, other)]) {
+          await db.putPayeeRule(
+            PayeeRuleInfo(
+              id: 12,
+              spellings: const [
+                PayeeSpelling(PayeeMatch.starts, 'SHOP 24'),
+                PayeeSpelling(PayeeMatch.exactly, 'Corner'),
+              ],
+              categoryId: groceries,
+              accountIds: {account},
+              deleted: deleted,
+            ),
+          );
+          await db.postSimple(
+            accountId: bank,
+            date: DateTime(2026, 9, 20),
+            today: DateTime(2026, 9, 30),
+            payee: 'Corner',
+            counterAccountId: groceries,
+            amount: -100000,
+          );
+          expect(
+            (await plan([row(27, -80000, 'SHOP 24 0412')])).single.near,
+            isNull,
+          );
+        }
+      },
+    );
+
     test('a typed row too far from the bank date is not matched', () async {
       await db.postSimple(
         accountId: bank,
