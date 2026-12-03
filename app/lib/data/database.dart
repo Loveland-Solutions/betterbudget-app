@@ -688,6 +688,27 @@ typedef DeletedBudget = ({
   bool wasOpen,
 });
 
+/// What [AppDatabase.moveAccountToBudget] did, for an exact undo: each
+/// refiled line's category before (by entry), the categories it made, what
+/// paid the budget's categories that it had paid, their plans, and the
+/// other budget's first day.
+typedef MovedAccount = ({
+  int accountId,
+  int? from,
+  int? to,
+  Map<int, int> refiled,
+  List<int> made,
+  List<(int, CategoryMoney)> paidFrom,
+
+  /// Each plan changed, in order: the category, the plan written, and
+  /// what the change took away and made.
+  List<(int, CategoryPlan?, PlanChange)> plans,
+
+  /// The other budget's first day before [AppDatabase.moveAccountToBudget]
+  /// moved it back, under its own key.
+  ({String key, String? before})? began,
+});
+
 class DeletedAccount {
   const DeletedAccount(this.accountId, this.transactionIds);
   final int accountId;
@@ -4526,6 +4547,243 @@ class AppDatabase extends _$AppDatabase {
       await undeleteAccount(a);
     }
     if (d.wasOpen) await setPreference(SyncKeys.openBudget, '${d.id}');
+  });
+
+  /// Moves account [accountId] into budget [to] (null: the first) with its
+  /// whole history (#685, the owner's pick of three, ADR 0004 "Move an
+  /// account to another budget"). Each of its rows filed under a category
+  /// of the budget it leaves is filed under [to]'s open category of the
+  /// same name in the same currency, made there when [to] has none, and
+  /// Not categorized under [to]'s own; Income is the one income category,
+  /// and stays. A deleted row only goes into one [to] has already: a
+  /// category is made only for rows the window counted.
+  ///
+  /// A category of the budget it leaves that it paid: its recurring
+  /// payment moves to [to]'s category of the same name when it is in
+  /// [plansWith] (the window's box, owner's pick), still paid from it; else
+  /// the category is paid from that budget's first account in its currency
+  /// instead ([_firstPaidFrom]), or none, its recurring payments with it.
+  /// [startOn] moves [to]'s first day back to that day, so its older rows
+  /// count there (owner's pick). [made] are categories an undone move
+  /// made, to bring back for redo rather than make again.
+  /// [undoAccountMove] puts it all back.
+  Future<MovedAccount> moveAccountToBudget(
+    int accountId,
+    int? to, {
+    DateTime? today,
+    List<int> made = const [],
+    Set<int> plansWith = const {},
+    DateTime? startOn,
+  }) => transaction(() async {
+    final account = await (select(
+      accounts,
+    )..where((a) => a.id.equals(accountId))).getSingle();
+    if (!_reconcilable.contains(account.type)) {
+      throw NotFoundException(DbProblem.notCategory);
+    }
+    // The window was open while another computer's change deleted it.
+    if (to != null) {
+      final live =
+          await (select(budgets)
+                ..where((b) => b.id.equals(to) & b.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (live == null) throw NotFoundException(DbProblem.notCategory);
+    }
+    final from = account.budgetId;
+    if (from == to) {
+      return (
+        accountId: accountId,
+        from: from,
+        to: to,
+        refiled: const <int, int>{},
+        made: const <int>[],
+        paidFrom: const <(int, CategoryMoney)>[],
+        plans: const <(int, CategoryPlan?, PlanChange)>[],
+        began: null,
+      );
+    }
+    for (final id in made) {
+      await (update(accounts)..where((a) => a.id.equals(id))).write(
+        const AccountsCompanion(deletedAt: Value(null)),
+      );
+    }
+    await (update(accounts)..where((a) => a.id.equals(accountId))).write(
+      AccountsCompanion(budgetId: Value(to)),
+    );
+
+    final types = {for (final a in await select(accounts).get()) a.id: a};
+    final into = <int, int>{};
+    final madeNow = <int>[];
+    // [to]'s category for [c]: its open one of the same name, or with
+    // [make] one made.
+    Future<int?> target(Account c, {bool make = true}) async {
+      if (into[c.id] case final id?) return id;
+      final holding = uncategorizedNames.contains(c.name);
+      final same = types.values.where(
+        (a) =>
+            a.type == AccountType.expense &&
+            a.deletedAt == null &&
+            a.archivedAt == null &&
+            a.budgetId == to &&
+            (holding
+                ? uncategorizedNames.contains(a.name)
+                : a.currency == c.currency &&
+                      a.name.trim().toLowerCase() ==
+                          c.name.trim().toLowerCase()),
+      );
+      if (same.isNotEmpty) return into[c.id] = same.first.id;
+      if (!make) return null;
+      final id = await createCategory(
+        holding ? uncategorizedNames.first : c.name,
+        currency: Currency.fromCode(c.currency),
+        budget: to,
+      );
+      if (!made.contains(id)) madeNow.add(id);
+      types[id] = await (select(
+        accounts,
+      )..where((a) => a.id.equals(id))).getSingle();
+      return into[c.id] = id;
+    }
+
+    // Its own budget's categories paid from it: an account pays only its
+    // budget's (#675).
+    final paidFrom = <(int, CategoryMoney)>[];
+    final plans = <(int, CategoryPlan?, PlanChange)>[];
+    final now = today ?? DateTime.now();
+    for (final c in types.values.toList()) {
+      if (c.type != AccountType.expense ||
+          c.deletedAt != null ||
+          c.budgetId != from) {
+        continue;
+      }
+      final row = await (select(
+        categoryPlans,
+      )..where((p) => p.categoryId.equals(c.id))).getSingleOrNull();
+      final p = row == null ? null : _plan(row);
+      final paysHere = await _paidFromOf(c.id) == accountId;
+      if (!paysHere && p?.paidFrom != accountId) continue;
+      final currency = Currency.fromCode(c.currency);
+      if (p != null && plansWith.contains(c.id)) {
+        // Its recurring payment goes with the account: the same plan on
+        // the other budget's category, still paid from it.
+        final t = (await target(c))!;
+        plans.add((c.id, null, await changeCategoryPlan(c.id, null, now)));
+        final moved = p.forCategory(t).withPaidFrom(accountId);
+        plans.add((t, moved, await changeCategoryPlan(t, moved, now)));
+        paidFrom.add((
+          t,
+          await setCategoryMoney(t, currency: currency, paidFrom: accountId),
+        ));
+        continue;
+      }
+      final next = await _firstPaidFrom(currency, budget: from);
+      if (paysHere) {
+        paidFrom.add((
+          c.id,
+          await setCategoryMoney(c.id, currency: currency, paidFrom: next),
+        ));
+      }
+      // Its coming bills go to the new payer: one that names the account,
+      // and a dated one that follows the category's Paid from, whose bills
+      // were scheduled on it (the plan then names the payer, as Edit
+      // saves it).
+      final follows =
+          p != null &&
+          paysHere &&
+          p.paidFrom == null &&
+          p.kind == PlanKind.byDate;
+      if (p != null && (p.paidFrom == accountId || follows)) {
+        final again = p.withPaidFrom(next);
+        plans.add((c.id, again, await changeCategoryPlan(c.id, again, now)));
+      }
+    }
+
+    // Each row's lines in the budget it leaves, to [to]'s of one name.
+    final own = await (select(
+      entries,
+    )..where((e) => e.accountId.equals(accountId))).get();
+    final txns = {
+      for (final t in await (select(
+        transactions,
+      )..where((t) => t.id.isIn(own.map((e) => e.transactionId)))).get())
+        t.id: t,
+    };
+    final lines =
+        await (select(entries)..where(
+              (e) =>
+                  e.transactionId.isIn(txns.keys) &
+                  e.accountId.equals(accountId).not(),
+            ))
+            .get();
+    final refiled = <int, int>{};
+    for (final e in lines) {
+      final c = types[e.accountId];
+      if (c == null || c.type != AccountType.expense || c.budgetId != from) {
+        continue;
+      }
+      // A deleted row only goes into one [to] has; a recurring payment's
+      // bill that moved to another payer was deleted above.
+      final t = txns[e.transactionId]!;
+      final id = await target(c, make: t.deletedAt == null);
+      if (id == null) continue;
+      await (update(entries)..where((x) => x.id.equals(e.id))).write(
+        EntriesCompanion(accountId: Value(id)),
+      );
+      refiled[e.id] = e.accountId;
+      await _touch(e.transactionId);
+    }
+
+    ({String key, String? before})? began;
+    if (startOn != null) {
+      final key = BudgetListKeys.own(BudgetKeys.began, to);
+      began = (key: key, before: await preference(key));
+      await setPreference(key, dateKey(dateOnly(startOn)));
+    }
+    return (
+      accountId: accountId,
+      from: from,
+      to: to,
+      refiled: refiled,
+      made: [...made, ...madeNow],
+      paidFrom: paidFrom,
+      plans: plans,
+      began: began,
+    );
+  });
+
+  /// Puts back what [moveAccountToBudget] did, newest first: the first
+  /// day, the rows' categories, the categories it made (soft-deleted, for
+  /// redo to bring back), the plans and what paid them, and the budget.
+  Future<void> undoAccountMove(MovedAccount m) => transaction(() async {
+    if (m.began case final b?) await setPreference(b.key, b.before);
+    final txns = <int>{};
+    for (final e in m.refiled.entries) {
+      final row = await (select(
+        entries,
+      )..where((x) => x.id.equals(e.key))).getSingleOrNull();
+      if (row == null) continue;
+      await (update(entries)..where((x) => x.id.equals(e.key))).write(
+        EntriesCompanion(accountId: Value(e.value)),
+      );
+      txns.add(row.transactionId);
+    }
+    for (final id in txns) {
+      await _touch(id);
+    }
+    for (final (id, money) in m.paidFrom.reversed) {
+      await restoreCategoryMoney(id, money);
+    }
+    for (final (id, _, change) in m.plans.reversed) {
+      await undoPlanChange(id, change);
+    }
+    for (final id in m.made) {
+      await (update(accounts)..where((a) => a.id.equals(id))).write(
+        AccountsCompanion(deletedAt: Value(_now)),
+      );
+    }
+    await (update(accounts)..where((a) => a.id.equals(m.accountId))).write(
+      AccountsCompanion(budgetId: Value(m.from)),
+    );
   });
 
   /// Names budget [id] (null: the first, whose name is a setting, as it has

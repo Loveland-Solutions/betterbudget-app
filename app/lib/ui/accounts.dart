@@ -562,11 +562,15 @@ class _AccountActions {
     required this.edit,
     required this.archive,
     required this.delete,
+    this.move,
   });
   final VoidCallback rename;
   final VoidCallback edit;
   final VoidCallback archive;
   final VoidCallback delete;
+
+  /// Move to budget… (#685): null while there is one budget.
+  final VoidCallback? move;
 }
 
 MenuStyle get _menuStyle => MenuStyle(
@@ -595,6 +599,8 @@ List<Widget> _accountMenu(AccountInfo a, _AccountActions act) {
       );
   return [
     item((t) => t.accountEditMenu, 'menu-edit', act.edit),
+    if (act.move case final move?)
+      item((t) => t.accountMoveMenu, 'menu-move-budget', move),
     Divider(height: 9, color: Mid.rule),
     item((t) => t.setupArchiveMenu, 'menu-archive', act.archive),
     item((t) => t.setupDeleteMenu, 'menu-delete', act.delete, color: Mid.coral),
@@ -749,6 +755,7 @@ class _AccountTitleState extends State<_AccountTitle> {
                 edit: widget.actions.edit,
                 archive: widget.actions.archive,
                 delete: widget.actions.delete,
+                move: widget.actions.move,
               ),
             ),
           ),
@@ -860,6 +867,209 @@ class _AccountWarning extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Move to budget…'s window (#685): which budget, when there are more than
+/// one to go to (the next one picked), and what the move will do, said
+/// before it does it ([accountMovePlan]). Pops the budget picked, or null.
+class _MoveAccountWindow extends StatefulWidget {
+  const _MoveAccountWindow({required this.data, required this.account});
+  final LedgerData data;
+  final AccountInfo account;
+
+  @override
+  State<_MoveAccountWindow> createState() => _MoveAccountWindowState();
+}
+
+class _MoveAccountWindowState extends State<_MoveAccountWindow> {
+  late final List<BudgetInfo> _choices = [
+    for (final b in widget.data.budgets)
+      if (b.id != widget.account.budgetId) b,
+  ];
+  late BudgetInfo _to = _choices.first;
+
+  /// The recurring payments ticked to go with it.
+  final _plansWith = <int>{};
+
+  /// Start the other budget on the oldest row's day instead.
+  var _earlier = false;
+
+  Widget _tick({
+    required String key,
+    required bool on,
+    required String label,
+    required VoidCallback onTap,
+  }) => InkWell(
+    key: ValueKey(key),
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            on
+                ? Icons.check_box_rounded
+                : Icons.check_box_outline_blank_rounded,
+            size: 18,
+            color: on ? Mid.blue : Mid.ink3,
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: onest(13.5))),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final data = widget.data;
+    final a = widget.account;
+    final to = budgetNameOf(t, _to);
+    final plan = accountMovePlan(data, a.id, _to.id);
+    final lines = accountMoveLines(
+      t,
+      data,
+      a,
+      _to,
+      plansWith: _plansWith,
+      plan: plan,
+    );
+    final before = plan.before;
+    return Dialog(
+      backgroundColor: Mid.panel,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Mid.rule),
+      ),
+      child: SizedBox(
+        width: 520,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.accountMoveTitle(a.name, to),
+                key: const ValueKey('move-budget-title'),
+                style: onest(17, weight: 600, letterSpacing: -0.2),
+              ),
+              const SizedBox(height: 14),
+              // Only with more than one to go to: with one there's nothing
+              // to choose.
+              if (_choices.length > 1) ...[
+                for (final b in _choices)
+                  InkWell(
+                    key: ValueKey('move-budget-${b.id ?? 'first'}'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setState(() {
+                      _to = b;
+                      _earlier = false;
+                    }),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        children: [
+                          Icon(
+                            b.id == _to.id
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            size: 18,
+                            color: b.id == _to.id ? Mid.blue : Mid.ink3,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(budgetNameOf(t, b), style: onest(14)),
+                        ],
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+              ],
+              // Scrolls when a long list won't fit, the buttons staying in
+              // sight.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final l in lines)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Text(l, style: onest(13.5, color: Mid.ink)),
+                        ),
+                      if (before != null)
+                        _tick(
+                          key: 'move-start-earlier',
+                          on: _earlier,
+                          label: t.accountMoveStartEarlier(
+                            to,
+                            sayDate(t, before.first),
+                          ),
+                          onTap: () => setState(() => _earlier = !_earlier),
+                        ),
+                      for (final r in plan.repaid)
+                        if (r.recurring)
+                          _tick(
+                            key: 'move-plan-${r.category.id}',
+                            on: _plansWith.contains(r.category.id),
+                            label: t.accountMoveRecurringWith(
+                              r.category.name,
+                              to,
+                              a.name,
+                            ),
+                            onTap: () => setState(() {
+                              if (!_plansWith.remove(r.category.id)) {
+                                _plansWith.add(r.category.id);
+                              }
+                            }),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  BarButton(
+                    key: const ValueKey('warning-cancel'),
+                    label: t.setupCancel,
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                  Material(
+                    key: const ValueKey('warning-confirm'),
+                    color: Mid.fill,
+                    borderRadius: BorderRadius.circular(8),
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).pop((
+                        to: _to,
+                        plansWith: {..._plansWith},
+                        startOn: _earlier ? before?.first : null,
+                      )),
+                      borderRadius: BorderRadius.circular(8),
+                      hoverColor: Colors.white.withValues(alpha: 0.14),
+                      child: Container(
+                        height: 28,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.center,
+                        child: Text(
+                          t.accountMoveAction(to),
+                          style: onest(13, weight: 600, color: Mid.onFill),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Settings: accounts taken out of the sidebar, to put back.

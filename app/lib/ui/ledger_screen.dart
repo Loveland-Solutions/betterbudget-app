@@ -25,6 +25,7 @@ import '../data/problem_log.dart';
 import '../data/report_problem.dart';
 import '../data/setup_finish.dart';
 import '../domain/budget.dart';
+import '../domain/account_move.dart';
 import '../domain/budget_amounts.dart';
 import '../domain/combine.dart' show Ask, AskKind, AskSide, Pick;
 import '../domain/forecast.dart';
@@ -6725,7 +6726,38 @@ class _LedgerScreenState extends State<LedgerScreen>
         edit: () => _editAccount(data, account),
         archive: () => _archive(data, account),
         delete: () => _deleteAccount(data, account),
+        move: data.budgets.length < 2
+            ? null
+            : () => _moveAccount(data, account),
       );
+
+  /// Move to budget… (#685, the owner's pick: its whole history goes with
+  /// it), said first in its window, with undo and redo.
+  Future<void> _moveAccount(LedgerData data, AccountInfo account) async {
+    final t = context.t;
+    final choice = await showDialog<AccountMoveChoice>(
+      context: context,
+      builder: (_) => _MoveAccountWindow(data: data, account: account),
+    );
+    if (choice == null || !mounted) return;
+    final today = widget.clock();
+    late MovedAccount done;
+    Future<MovedAccount> move({List<int> made = const []}) =>
+        db.moveAccountToBudget(
+          account.id,
+          choice.to.id,
+          today: today,
+          made: made,
+          plansWith: choice.plansWith,
+          startOn: choice.startOn,
+        );
+    if (!await _accountWrite(() async => done = await move())) return;
+    _did(
+      t.accountMoved(account.name, budgetNameOf(t, choice.to)),
+      undo: () => db.undoAccountMove(done),
+      redo: () async => done = await move(made: done.made),
+    );
+  }
 
   /// Stop showing how far [accountId] is from the balance it was given
   /// (#700), with undo.

@@ -5,6 +5,7 @@ import '../data/backup.dart';
 import '../data/database.dart';
 import '../data/encryption.dart';
 import '../data/keys.dart';
+import '../domain/account_move.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import '../domain/pay.dart';
@@ -282,3 +283,90 @@ String budgetNameOf(Words t, BudgetInfo b) => switch (b.name?.trim()) {
   final n? when n.isNotEmpty => n,
   _ => t.budgetsFirstName,
 };
+
+/// What Move to budget…'s window says, before it moves [account] into
+/// [to] (#685): the computer's and the phone's (#691) alike. A recurring
+/// payment in [plansWith] goes with it, so isn't said to be paid by
+/// another account; its box, and the box to start [to] earlier, are the
+/// window's own.
+List<String> accountMoveLines(
+  Words t,
+  LedgerData data,
+  AccountInfo account,
+  BudgetInfo to, {
+  Set<int> plansWith = const {},
+  AccountMovePlan? plan,
+}) {
+  final into = budgetNameOf(t, to);
+  final from = budgetNameOf(
+    t,
+    data.budgets.firstWhere(
+      (b) => b.id == account.budgetId,
+      orElse: () => data.budgets.first,
+    ),
+  );
+  final p = plan ?? accountMovePlan(data, account.id, to.id);
+  String money(int amount) => formatMoney(amount, currency: account.currency);
+  String names(Iterable<MovedCategory> cs) => [
+    // One only its scheduled rows are in has spent nothing yet: its name.
+    for (final c in cs)
+      c.amount == 0
+          ? c.name
+          : t.accountMoveCategoryAmount(
+              c.name,
+              formatMoney(c.amount, currency: c.currency),
+            ),
+  ].join(', ');
+  final filed = p.categories.where((c) => !c.made);
+  final made = p.categories.where((c) => c.made);
+  final stays = [
+    for (final r in p.repaid)
+      if (!plansWith.contains(r.category.id)) r,
+  ];
+  return [
+    t.accountMoveRows(p.rows, into, from),
+    if (filed.isNotEmpty) t.accountMoveFiled(into, names(filed)),
+    if (made.isNotEmpty) t.accountMoveMade(into, names(made), from),
+    if (p.before case final b?)
+      t.accountMoveBefore(b.rows, money(b.amount), into, sayDate(t, b.began)),
+    if (p.income != 0) t.accountMoveIncome(money(p.income), into, from),
+    if (p.paymentsIn > 0)
+      if (p.paymentsCategory case final c?)
+        t.accountMovePaymentsUnder(
+          p.paymentsIn,
+          money(p.paymentsInAmount),
+          from,
+          c.name,
+          into,
+        )
+      else
+        t.accountMovePaymentsLoose(
+          p.paymentsIn,
+          money(p.paymentsInAmount),
+          from,
+          into,
+        ),
+    if (p.between > 0)
+      t.accountMoveBetween(p.between, money(p.betweenAmount), into, from),
+    // One sentence for each account that pays them from now on.
+    for (final payer in {for (final r in stays) r.paidBy})
+      if ([
+            for (final r in stays)
+              if (r.paidBy == payer) r.category.name,
+          ]
+          case final names)
+        payer == null
+            ? t.accountMoveRepaidNone(
+                names.length,
+                names.join(', '),
+                account.name,
+                from,
+              )
+            : t.accountMoveRepaid(
+                names.length,
+                names.join(', '),
+                account.name,
+                payer.name,
+              ),
+  ];
+}

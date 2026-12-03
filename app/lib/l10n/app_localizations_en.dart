@@ -9125,4 +9125,178 @@ class WordsEn extends Words {
   String planRecurringToSetAsideMonth(String amount, String month) {
     return '$amount still to set aside in $month';
   }
+
+  @override
+  String get accountMoveMenu => 'Move to budget…';
+
+  @override
+  String accountMoveTitle(String account, String budget) {
+    return 'Move $account to $budget?';
+  }
+
+  @override
+  String accountMoveRows(int rows, String budget, String from) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other:
+          'Its $rows rows go with it: from now on they count in $budget\'s Budget, each in the month it was spent, and no longer in $from\'s.',
+      one:
+          'Its 1 row goes with it: from now on it counts in $budget\'s Budget, in the month it was spent, and no longer in $from\'s.',
+      zero:
+          'It has no rows yet. From now on it is $budget\'s, and its spending counts there.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMoveFiled(String budget, String names) {
+    return 'In $budget they go under its own $names.';
+  }
+
+  @override
+  String accountMoveMade(String budget, String names, String from) {
+    return '$budget gets new categories for them: $names. What $from assigned to its own stays there.';
+  }
+
+  @override
+  String accountMoveRepaid(
+    int count,
+    String names,
+    String account,
+    String payer,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$names are paid from $account. From now on $payer pays them.',
+      one: '$names is paid from $account. From now on $payer pays it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMoveRepaidNone(
+    int count,
+    String names,
+    String account,
+    String from,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$names are paid from $account. $from has no other account in their currency, so they are paid from none until you pick one in their Edit.',
+      one:
+          '$names is paid from $account. $from has no other account in its currency, so it is paid from none until you pick one in its Edit.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMoveAction(String budget) {
+    return 'Move to $budget';
+  }
+
+  @override
+  String accountMoved(String account, String budget) {
+    return '$account moved to $budget';
+  }
+
+  @override
+  String accountMoveCategoryAmount(String name, String amount) {
+    return '$name ($amount)';
+  }
+
+  @override
+  String accountMoveBefore(
+    int rows,
+    String amount,
+    String budget,
+    String date,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rows,
+      locale: localeName,
+      other:
+          '$rows of its rows, $amount, are from before $budget began on $date, so they count in neither budget.',
+      one:
+          '1 of its rows, $amount, is from before $budget began on $date, so it counts in neither budget.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMoveStartEarlier(String budget, String date) {
+    return 'Start $budget on $date instead, so they count there';
+  }
+
+  @override
+  String accountMoveIncome(String amount, String budget, String from) {
+    return '$amount it received as Income counts in $budget from now on, not in $from.';
+  }
+
+  @override
+  String accountMovePaymentsUnder(
+    int count,
+    String amount,
+    String from,
+    String category,
+    String budget,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count payments into it from $from\'s accounts, $amount, are spent under $category in $from, and are money in for $budget.',
+      one:
+          '1 payment into it from $from\'s accounts, $amount, is spent under $category in $from, and is money in for $budget.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMovePaymentsLoose(
+    int count,
+    String amount,
+    String from,
+    String budget,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count payments into it from $from\'s accounts, $amount, become money $from spent, with no category until you pick one on each row, and money in for $budget.',
+      one:
+          '1 payment into it from $from\'s accounts, $amount, becomes money $from spent, with no category until you pick one on its row, and money in for $budget.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMoveBetween(
+    int count,
+    String amount,
+    String budget,
+    String from,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count transfers from it into $from\'s accounts, $amount, become money $budget spent, with no category until you pick one, and Income in $from.',
+      one:
+          '1 transfer from it into $from\'s accounts, $amount, becomes money $budget spent, with no category until you pick one, and Income in $from.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMoveRecurringWith(
+    String category,
+    String budget,
+    String account,
+  ) {
+    return 'Move $category\'s recurring payment to $budget too, still paid from $account';
+  }
 }

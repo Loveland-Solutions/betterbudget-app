@@ -77,13 +77,20 @@ Future<PhoneActed?> _doAccount(
 }
 
 /// What the ⋯ menu's items are.
-enum _AccountAct { edit, archive, delete }
+enum _AccountAct { edit, move, archive, delete }
 
 /// The ⋯ beside the account chosen.
 class _AccountMenu extends StatelessWidget {
-  const _AccountMenu({required this.account, required this.onPick});
+  const _AccountMenu({
+    required this.account,
+    required this.onPick,
+    this.canMove = false,
+  });
   final AccountInfo account;
   final ValueChanged<_AccountAct> onPick;
+
+  /// Move to budget… is offered: there are two budgets or more (#691).
+  final bool canMove;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +108,7 @@ class _AccountMenu extends StatelessWidget {
         itemBuilder: (_) => [
           for (final (act, label, color) in [
             (_AccountAct.edit, t.accountEditMenu, Mid.ink),
+            if (canMove) (_AccountAct.move, t.accountMoveMenu, Mid.ink),
             (_AccountAct.archive, t.setupArchiveMenu, Mid.ink),
             (_AccountAct.delete, t.setupDeleteMenu, Mid.coral),
           ])
@@ -147,6 +155,31 @@ Future<bool> _runAccountAct(
         );
       }
       return false;
+    case _AccountAct.move:
+      final choice = await showDialog<AccountMoveChoice>(
+        context: context,
+        builder: (_) => _MoveAccountAsk(data: data, account: account),
+      );
+      if (choice == null || !context.mounted) return false;
+      final to = choice.to;
+      final done = await _doAccount(
+        context,
+        store,
+        PhoneMoveAccountToBudget(
+          account.id,
+          to.id,
+          plansWith: choice.plansWith,
+          startOn: choice.startOn,
+        ),
+      );
+      if (done == null || !context.mounted) return false;
+      _accountSaid(
+        context,
+        store,
+        _AccountDone(done, t.accountMoved(account.name, budgetNameOf(t, to))),
+      );
+      // It is the other budget's now, out of this one's Ledger.
+      return true;
     case _AccountAct.archive:
       final lines = archiveWarnings(
         account,
@@ -206,6 +239,148 @@ Future<bool> _runAccountAct(
         _AccountDone(done, t.ledgerDeleted(account.name)),
       );
       return true;
+  }
+}
+
+/// Move to budget… on the phone (#691): which budget, when there are more
+/// than one to go to (the next one picked), and what the move will do, as
+/// the computer's window says it. Pops the budget, or null.
+class _MoveAccountAsk extends StatefulWidget {
+  const _MoveAccountAsk({required this.data, required this.account});
+  final LedgerData data;
+  final AccountInfo account;
+
+  @override
+  State<_MoveAccountAsk> createState() => _MoveAccountAskState();
+}
+
+class _MoveAccountAskState extends State<_MoveAccountAsk> {
+  late final List<BudgetInfo> _choices = [
+    for (final b in widget.data.budgets)
+      if (b.id != widget.account.budgetId) b,
+  ];
+  late BudgetInfo _to = _choices.first;
+  final _plansWith = <int>{};
+  var _earlier = false;
+
+  Widget _tick(String key, bool on, String label, VoidCallback onTap) =>
+      InkWell(
+        key: ValueKey(key),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                on
+                    ? Icons.check_box_rounded
+                    : Icons.check_box_outline_blank_rounded,
+                color: on ? Mid.blue : Mid.ink3,
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: onest(15))),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final a = widget.account;
+    final to = budgetNameOf(t, _to);
+    final plan = accountMovePlan(widget.data, a.id, _to.id);
+    final before = plan.before;
+    return AlertDialog(
+      key: const ValueKey('move-budget-ask'),
+      backgroundColor: Mid.panel,
+      title: Text(
+        t.accountMoveTitle(a.name, to),
+        style: onest(18, weight: 600),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_choices.length > 1) ...[
+              for (final b in _choices)
+                InkWell(
+                  key: ValueKey('move-budget-${b.id ?? 'first'}'),
+                  onTap: () => setState(() {
+                    _to = b;
+                    _earlier = false;
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        Icon(
+                          b.id == _to.id
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          color: b.id == _to.id ? Mid.blue : Mid.ink3,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(budgetNameOf(t, b), style: onest(16)),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
+            for (final line in accountMoveLines(
+              t,
+              widget.data,
+              a,
+              _to,
+              plansWith: _plansWith,
+              plan: plan,
+            ))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(line, style: onest(15)),
+              ),
+            if (before != null)
+              _tick(
+                'move-start-earlier',
+                _earlier,
+                t.accountMoveStartEarlier(to, sayDate(t, before.first)),
+                () => setState(() => _earlier = !_earlier),
+              ),
+            for (final r in plan.repaid)
+              if (r.recurring)
+                _tick(
+                  'move-plan-${r.category.id}',
+                  _plansWith.contains(r.category.id),
+                  t.accountMoveRecurringWith(r.category.name, to, a.name),
+                  () => setState(() {
+                    if (!_plansWith.remove(r.category.id)) {
+                      _plansWith.add(r.category.id);
+                    }
+                  }),
+                ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('account-ask-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.setupCancel),
+        ),
+        TextButton(
+          key: const ValueKey('account-ask-go'),
+          onPressed: () => Navigator.of(context).pop((
+            to: _to,
+            plansWith: {..._plansWith},
+            startOn: _earlier ? before?.first : null,
+          )),
+          child: Text(t.accountMoveAction(to)),
+        ),
+      ],
+    );
   }
 }
 

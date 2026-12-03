@@ -865,6 +865,7 @@ class _RegisterState extends State<_RegisterScreen>
                       when !a.deleted && !a.archived)
                     _AccountMenu(
                       account: a,
+                      canMove: _data.budgets.length > 1,
                       onPick: (act) => _accountAct(a, act),
                     ),
                   IconButton(
@@ -1938,6 +1939,29 @@ class _RowEditState extends State<_RowEdit> {
     }
   }
 
+  /// The category money moved to another budget is spent under here.
+  Future<void> _spendAs(AccountInfo c) async {
+    final t = context.t;
+    final PhoneActed done;
+    try {
+      done = await widget.store.actRow(
+        PhoneSetPrefs({spentAsKey(_r.txnId): '${c.id}'}),
+      );
+    } catch (e) {
+      debugPrint('Filing money between budgets on the phone failed: $e');
+      if (mounted) setState(() => _said = t.ledgerCouldntChangeCategory);
+      return;
+    }
+    if (!mounted) return;
+    _saidWithUndo(
+      context,
+      widget.store,
+      done,
+      t.ledgerFiledUnder(c.name),
+      'spent-as',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -1957,6 +1981,49 @@ class _RowEditState extends State<_RowEdit> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Divider(height: 1, color: Mid.rule),
+          // Money leaving this budget for another's account is spent here,
+          // under the category picked (#675 piece 4, on the phone #691):
+          // picked here, saved at once, with Undo, as the computer's chip.
+          if (_r.betweenBudgets && _r.amount < 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: PopupMenuButton<AccountInfo>(
+                key: const ValueKey('row-spent-as'),
+                color: Mid.raised,
+                onSelected: (c) => unawaited(_spendAs(c)),
+                itemBuilder: (_) => [
+                  for (final c in widget.categories)
+                    if (c.type == AccountType.expense && !isUncategorized(c))
+                      PopupMenuItem<AccountInfo>(
+                        value: c,
+                        child: Text(c.name, style: onest(16, color: Mid.ink)),
+                      ),
+                ],
+                child: InputDecorator(
+                  decoration: box(t.rowsColumnCategory),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.categories
+                                  .where((c) => c.id == _r.spentAs)
+                                  .firstOrNull
+                                  ?.name ??
+                              t.rowsBetweenBudgetsNotCategorized,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: onest(
+                            16,
+                            color: _r.spentAs == null ? Mid.coral : Mid.ink,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.arrow_drop_down_rounded, color: Mid.ink2),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           if (_simple) ...[
             TextField(
               key: const ValueKey('row-payee'),

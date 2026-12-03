@@ -12564,6 +12564,138 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} still to set aside in {month}'**
   String planRecurringToSetAsideMonth(String amount, String month);
+
+  /// An account's ⋯: opens Move to budget's window; shown while there are two budgets or more (#685).
+  ///
+  /// In en, this message translates to:
+  /// **'Move to budget…'**
+  String get accountMoveMenu;
+
+  /// Move to budget's window: its title (#685).
+  ///
+  /// In en, this message translates to:
+  /// **'Move {account} to {budget}?'**
+  String accountMoveTitle(String account, String budget);
+
+  /// Move to budget's window: what happens to the account's rows, past months included (#685, owner's pick: all of them move).
+  ///
+  /// In en, this message translates to:
+  /// **'{rows, plural, =0{It has no rows yet. From now on it is {budget}\'s, and its spending counts there.} =1{Its 1 row goes with it: from now on it counts in {budget}\'s Budget, in the month it was spent, and no longer in {from}\'s.} other{Its {rows} rows go with it: from now on they count in {budget}\'s Budget, each in the month it was spent, and no longer in {from}\'s.}}'**
+  String accountMoveRows(int rows, String budget, String from);
+
+  /// Move to budget's window: categories the other budget already has, which the rows go under.
+  ///
+  /// In en, this message translates to:
+  /// **'In {budget} they go under its own {names}.'**
+  String accountMoveFiled(String budget, String names);
+
+  /// Move to budget's window: categories the other budget doesn't have, made for the rows; the assigned money stays in the budget it leaves.
+  ///
+  /// In en, this message translates to:
+  /// **'{budget} gets new categories for them: {names}. What {from} assigned to its own stays there.'**
+  String accountMoveMade(String budget, String names, String from);
+
+  /// Move to budget's window: the budget it leaves' categories that this account paid, and the account that pays them now (one sentence per account).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{names} is paid from {account}. From now on {payer} pays it.} other{{names} are paid from {account}. From now on {payer} pays them.}}'**
+  String accountMoveRepaid(
+    int count,
+    String names,
+    String account,
+    String payer,
+  );
+
+  /// Move to budget's window: categories this account paid, with no other account in their budget and currency to pay them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{names} is paid from {account}. {from} has no other account in its currency, so it is paid from none until you pick one in its Edit.} other{{names} are paid from {account}. {from} has no other account in their currency, so they are paid from none until you pick one in their Edit.}}'**
+  String accountMoveRepaidNone(
+    int count,
+    String names,
+    String account,
+    String from,
+  );
+
+  /// Move to budget's window: the button that moves it.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to {budget}'**
+  String accountMoveAction(String budget);
+
+  /// The toast after Move to budget, with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} moved to {budget}'**
+  String accountMoved(String account, String budget);
+
+  /// Move to budget's window: one category in a list, with what the account's rows spent there.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({amount})'**
+  String accountMoveCategoryAmount(String name, String amount);
+
+  /// Move to budget's window: rows older than the other budget's first day (owner's pick, #685).
+  ///
+  /// In en, this message translates to:
+  /// **'{rows, plural, =1{1 of its rows, {amount}, is from before {budget} began on {date}, so it counts in neither budget.} other{{rows} of its rows, {amount}, are from before {budget} began on {date}, so they count in neither budget.}}'**
+  String accountMoveBefore(int rows, String amount, String budget, String date);
+
+  /// Move to budget's window: a box that moves the other budget's first day back to the account's oldest row (owner's pick, #685).
+  ///
+  /// In en, this message translates to:
+  /// **'Start {budget} on {date} instead, so they count there'**
+  String accountMoveStartEarlier(String budget, String date);
+
+  /// Move to budget's window: the Income the account received, which moves with it.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} it received as Income counts in {budget} from now on, not in {from}.'**
+  String accountMoveIncome(String amount, String budget, String from);
+
+  /// Move to budget's window: payments into a card from the budget it leaves, counted under the card's payment category there (owner's pick, #685).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment into it from {from}\'s accounts, {amount}, is spent under {category} in {from}, and is money in for {budget}.} other{{count} payments into it from {from}\'s accounts, {amount}, are spent under {category} in {from}, and are money in for {budget}.}}'**
+  String accountMovePaymentsUnder(
+    int count,
+    String amount,
+    String from,
+    String category,
+    String budget,
+  );
+
+  /// Move to budget's window: payments into the account from the budget it leaves, which become money between the budgets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment into it from {from}\'s accounts, {amount}, becomes money {from} spent, with no category until you pick one on its row, and money in for {budget}.} other{{count} payments into it from {from}\'s accounts, {amount}, become money {from} spent, with no category until you pick one on each row, and money in for {budget}.}}'**
+  String accountMovePaymentsLoose(
+    int count,
+    String amount,
+    String from,
+    String budget,
+  );
+
+  /// Move to budget's window: money the account sent to the budget it leaves, which becomes money between the budgets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transfer from it into {from}\'s accounts, {amount}, becomes money {budget} spent, with no category until you pick one, and Income in {from}.} other{{count} transfers from it into {from}\'s accounts, {amount}, become money {budget} spent, with no category until you pick one, and Income in {from}.}}'**
+  String accountMoveBetween(
+    int count,
+    String amount,
+    String budget,
+    String from,
+  );
+
+  /// Move to budget's window: a box for each recurring payment the account pays (owner's pick, #685). Unticked, it stays and another account pays it.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {category}\'s recurring payment to {budget} too, still paid from {account}'**
+  String accountMoveRecurringWith(
+    String category,
+    String budget,
+    String account,
+  );
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

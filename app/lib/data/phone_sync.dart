@@ -77,6 +77,7 @@ import 'database.dart'
         CategoryMoney,
         ChangedSinceException,
         DeletedAccount,
+        MovedAccount,
         PlanChange,
         DbProblem,
         ImportPlan,
@@ -394,6 +395,41 @@ class PhoneSetPrefs extends PhoneRowAct {
 class PhoneOpenBudget extends PhoneRowAct {
   const PhoneOpenBudget(this.id);
   final int? id;
+}
+
+/// Settings' New budget… on the phone (#691): the budget made, after the
+/// others, and opened on this phone, as a computer's New budget… opens it.
+/// [made] is filled in.
+class PhoneNewBudget extends PhoneRowAct {
+  PhoneNewBudget(this.name);
+  final String name;
+  int? made;
+}
+
+/// A budget's name typed in place on Settings' Budgets card (#691); [id]
+/// null is the first.
+class PhoneRenameBudget extends PhoneRowAct {
+  const PhoneRenameBudget(this.id, this.name);
+  final int? id;
+  final String name;
+}
+
+/// An account's Move to budget… (#685, #691): its whole history goes with
+/// it, as the computer's does (`moveAccountToBudget`).
+class PhoneMoveAccountToBudget extends PhoneRowAct {
+  const PhoneMoveAccountToBudget(
+    this.account,
+    this.to, {
+    this.plansWith = const {},
+    this.startOn,
+  });
+  final int account;
+  final int? to;
+
+  /// The window's boxes: recurring payments that go with it, and the day
+  /// to start [to] on instead.
+  final Set<int> plansWith;
+  final DateTime? startOn;
 }
 
 /// Settings' Start over (#534 piece 5): a copy saved in Backups first, then
@@ -2045,6 +2081,10 @@ class PhoneSync implements PhoneLedgerSource {
         return actOnPrefs(db, act, again);
       case PhoneOpenBudget():
         return actOnOpenBudget(db, act, again);
+      case PhoneNewBudget() || PhoneRenameBudget():
+        return actOnBudgets(db, act, again);
+      case PhoneMoveAccountToBudget():
+        return actOnAccount(db, act, now, again);
       case PhoneStartOver():
         return actOnStartOver(
           db,
@@ -2522,6 +2562,59 @@ Future<PhoneActed> actOnOpenBudget(
     undo: () => open(was),
     redo: () => open(act.id),
   );
+}
+
+/// New budget… and a budget's name on the phone (#691), as a computer's
+/// Settings does them: a budget made opens at once, and Undo takes it back
+/// out and opens the one open before.
+Future<PhoneActed> actOnBudgets(
+  AppDatabase db,
+  PhoneRowAct act,
+  Future<PhoneSnapshot> Function() again,
+) async {
+  switch (act) {
+    case PhoneNewBudget(:final name):
+      final was = (await db.loadLedger()).openHere;
+      Future<void> make({int? id}) async {
+        final made = await db.createBudget(name, id: id);
+        act.made = made;
+        await db.setPreference(SyncKeys.openBudget, '$made');
+      }
+
+      await make();
+      final id = act.made!;
+      return (
+        snapshot: await again(),
+        undo: () async {
+          await db.setPreference(SyncKeys.openBudget, was?.toString());
+          await db.removeBudget(id);
+          return again();
+        },
+        redo: () async {
+          await make(id: id);
+          return again();
+        },
+      );
+    case PhoneRenameBudget(:final id, :final name):
+      final data = await db.loadLedger();
+      final before = id == null
+          ? data.prefs[BudgetListKeys.firstName]
+          : data.budgets.firstWhere((b) => b.id == id).name;
+      await db.renameBudget(id, name);
+      return (
+        snapshot: await again(),
+        undo: () async {
+          await db.renameBudget(id, before);
+          return again();
+        },
+        redo: () async {
+          await db.renameBudget(id, name);
+          return again();
+        },
+      );
+    default:
+      throw ArgumentError('Not a budgets act: $act');
+  }
 }
 
 /// Settings' preferences (#534 piece 5), written in one transaction, with
@@ -3180,6 +3273,33 @@ Future<PhoneActed> actOnAccount(
         },
         redo: () async {
           await db.setArchived(account, archived);
+          return again();
+        },
+      );
+    case PhoneMoveAccountToBudget(
+      :final account,
+      :final to,
+      :final plansWith,
+      :final startOn,
+    ):
+      Future<MovedAccount> move({List<int> made = const []}) =>
+          db.moveAccountToBudget(
+            account,
+            to,
+            today: now,
+            made: made,
+            plansWith: plansWith,
+            startOn: startOn,
+          );
+      var moved = await move();
+      return (
+        snapshot: await again(),
+        undo: () async {
+          await db.undoAccountMove(moved);
+          return again();
+        },
+        redo: () async {
+          moved = await move(made: moved.made);
           return again();
         },
       );
