@@ -9675,7 +9675,7 @@
   "@payeesNameHint": {
     "description": "Payees page, Edit: shown in the name field while it is empty. A payee without a name keeps the bank's words on its rows."
   },
-  "payeesSpellingsLabel": "How the bank writes it",
+  "payeesSpellingsLabel": "How it's written",
   "@payeesSpellingsLabel": {
     "description": "Payees page, Edit: label over the lines of spellings, one way of writing the payee per line."
   },
@@ -9683,7 +9683,7 @@
   "@payeesSpellingFirstHint": {
     "description": "Payees page, Edit: shown in the first spelling's field while a new payee has none yet."
   },
-  "payeesSpellingHint": "Another way it's written",
+  "payeesSpellingHint": "Or how you type it",
   "@payeesSpellingHint": {
     "description": "Payees page, Edit: shown in the empty line after the last spelling, where the next one is typed."
   },
@@ -9698,6 +9698,93 @@
   "payeesHowExactly": "is exactly",
   "@payeesHowExactly": {
     "description": "Payees page, Edit: the choice before a spelling's field. The row's payee is the spelling and nothing more."
+  },
+  "payeesHowContainsSays": "anywhere in the payee or memo",
+  "@payeesHowContainsSays": {
+    "description": "Payees page, Edit: in the list of ways a spelling is looked for, the quiet line under 'contains', saying what it does (#488)."
+  },
+  "payeesHowStartsSays": "the payee begins with it, not the memo",
+  "@payeesHowStartsSays": {
+    "description": "Payees page, Edit: the quiet line under 'starts with' in that list."
+  },
+  "payeesHowExactlySays": "the payee is this, nothing more",
+  "@payeesHowExactlySays": {
+    "description": "Payees page, Edit: the quiet line under 'is exactly' in that list."
+  },
+  "payeesSpellingWays": "Its rows are written {count} ways: {ways}",
+  "@payeesSpellingWays": {
+    "description": "Payees page, Edit: under a spelling whose rows are written more than one way, so a short word that also takes in another shop shows it (#488). {ways} is each way in «», joined by ' · '.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "ways": {
+        "type": "String"
+      }
+    }
+  },
+  "payeesSpellingWaysMore": "Its rows are written {count} ways: {ways} and {more} more",
+  "@payeesSpellingWaysMore": {
+    "description": "Payees page, Edit: as payeesSpellingWays, when there are more ways than are listed; {more} is how many are left out.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "ways": {
+        "type": "String"
+      },
+      "more": {
+        "type": "int"
+      }
+    }
+  },
+  "payeesSpellingFurther": "{count, plural, =1{No row is written this way, but 1 has «{words}» further in. Contains would take it.} other{No row is written this way, but {count} have «{words}» further in. Contains would take them.}}",
+  "@payeesSpellingFurther": {
+    "description": "Payees page, Edit: under a spelling looked for with 'starts with' or 'is exactly' that finds no row, when rows have the words later in their payee or in the memo (a TDB card row: 'POS 12345678: НОМИН') (#488).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "payeesSpellingFurtherMore": "{count, plural, =1{1 more has «{words}» further in. Contains would take it.} other{{count} more have «{words}» further in. Contains would take them.}}",
+  "@payeesSpellingFurtherMore": {
+    "description": "Payees page, Edit: under a spelling looked for with 'starts with' or 'is exactly' that finds some rows, when contains would find {count} more (a TDB card row has the shop in its memo) (#488).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "payeesSpellingStartsAll": "{count, plural, =1{No row is just «{words}», but 1 starts with it. Starts with would take it.} other{No row is just «{words}», but {count} start with it. Starts with would take them.}}",
+  "@payeesSpellingStartsAll": {
+    "description": "Payees page, Edit: under a spelling looked for with 'is exactly' that finds no row, when 'starts with' would find {count} (#488).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "payeesSpellingStartsMore": "{count, plural, =1{1 more starts with «{words}». Starts with would take it.} other{{count} more start with «{words}». Starts with would take them.}}",
+  "@payeesSpellingStartsMore": {
+    "description": "Payees page, Edit: under a spelling looked for with 'is exactly' that finds some rows, when 'starts with' would find {count} more (#488).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
   },
   "payeesSpellingRows": "{count, plural, =0{no row yet} =1{1 row} other{{count} rows}}",
   "@payeesSpellingRows": {

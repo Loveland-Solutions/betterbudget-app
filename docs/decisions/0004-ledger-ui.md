@@ -3891,6 +3891,44 @@ into a picture of a row is a new habit, and a new payee has no row to draw).
       which ledger to keep, as for any bank row filed two ways; nothing is
       doubled (a test pins it). Rare enough (both computers bringing in
       different files of the same days) to leave so.
+- **What the reviews left, done when the owner took up #488 again (2026-12-03,
+  "let's do 488")**, on the computer's card and the phone's, from one place
+  (`ui/payee_words.dart`):
+  - **The ways its rows are written.** Under a spelling whose rows are written
+    more than one way, a line lists them: "Its rows are written 3 ways: «Номин
+    Даатгал» · «Номин-Эрдэнэ» · «НОМИН ХОС»", the rarest first (the stray
+    shop is the one to see), three at most and "and 2 more". So a short word
+    that also takes in an insurer or a person shows it before Save, which the
+    bare count didn't. A row whose payee lacks the words (a TDB card row's
+    "POS 12345678") is listed by its memo, without the person's note after
+    " · ". A word with a digit in it (a terminal, a reference, a card number)
+    is left out, and one name in two alphabets is one way, so one supermarket's
+    26 terminals aren't 26 ways (both reviews). No line for one way: it would
+    only repeat the spelling.
+  - **What a wider way would find.** "starts with" and "is exactly" look at
+    the payee only, so on card rows they find nothing, or only some of a
+    shop's rows; when the next wider way finds more, the line says how many:
+    "6 more have «НОМИН» further in. Contains would take them." For "is
+    exactly" the next is "starts with" ("No row is just «UNI», but 2 start
+    with it."), else contains. The choice stays the person's.
+  - **What each choice looks at**, under its name in the list: "anywhere in
+    the payee or memo", "the payee begins with it", "the payee is this,
+    nothing more" ("the payee begins with it, not the memo", since that is why
+    card rows miss it; on the phone, under the three buttons, for the one
+    picked).
+  - **The label is "How it's written"**, not "How the bank writes it", and the
+    empty line's hint is "Or how you type it": a row typed "Nomin" fills no
+    category unless "Nomin" is one of the ways. The longer hint was cut off.
+  - **The same purchase at another amount** (the import's offer) now takes two
+    names as one when one payee holds both ways they're written, or when they
+    are one name in Latin and Cyrillic ("Nomin", "НОМИН ХОС"), as a
+    recurring payment's match already did: only for between half and twice
+    the amount, and never when the bank row's payee files it under another
+    category than the typed row's ("Nomin" groceries isn't the bank's "НОМИН
+    ДААТГАЛ" kept as Insurance; budget review). The typed row's own memo
+    isn't looked in. It is still offered, never assumed, and the Payees
+    list still doesn't join "Nomin" and "Номин" into one line (owner,
+    2026-11-16): this is only the import's offer.
 
 ### Two computers: the one row both changed (2026-10-12)
 

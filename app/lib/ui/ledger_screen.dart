@@ -60,6 +60,7 @@ import 'register.dart';
 import 'appearance.dart';
 import 'schemes.dart';
 import 'spending_donut.dart';
+import 'payee_words.dart';
 import 'spending_words.dart';
 import 'combined_label.dart';
 import 'language.dart';

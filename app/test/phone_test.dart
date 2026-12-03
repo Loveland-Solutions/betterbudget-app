@@ -3034,8 +3034,13 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_payee_card.png'),
     );
+    // Each way says what it looks at, as the computer's list does (#488).
+    String says() =>
+        tester.widget<Text>(find.byKey(const ValueKey('way-says-0'))).data!;
+    expect(says(), 'anywhere in the payee or memo');
     await tester.tap(find.byKey(const ValueKey('way-0-starts')));
     await tester.pumpAndSettle();
+    expect(says(), 'the payee begins with it, not the memo');
     await tester.enterText(
       find.byKey(const ValueKey('payee-name')),
       'Nomin Hyper',

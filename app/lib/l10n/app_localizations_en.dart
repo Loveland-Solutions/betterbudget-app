@@ -6667,13 +6667,13 @@ class WordsEn extends Words {
   String get payeesNameHint => 'Give it a name';
 
   @override
-  String get payeesSpellingsLabel => 'How the bank writes it';
+  String get payeesSpellingsLabel => 'How it\'s written';
 
   @override
   String get payeesSpellingFirstHint => 'What the bank writes, or a word in it';
 
   @override
-  String get payeesSpellingHint => 'Another way it\'s written';
+  String get payeesSpellingHint => 'Or how you type it';
 
   @override
   String get payeesHowContains => 'contains';
@@ -6683,6 +6683,73 @@ class WordsEn extends Words {
 
   @override
   String get payeesHowExactly => 'is exactly';
+
+  @override
+  String get payeesHowContainsSays => 'anywhere in the payee or memo';
+
+  @override
+  String get payeesHowStartsSays => 'the payee begins with it, not the memo';
+
+  @override
+  String get payeesHowExactlySays => 'the payee is this, nothing more';
+
+  @override
+  String payeesSpellingWays(int count, String ways) {
+    return 'Its rows are written $count ways: $ways';
+  }
+
+  @override
+  String payeesSpellingWaysMore(int count, String ways, int more) {
+    return 'Its rows are written $count ways: $ways and $more more';
+  }
+
+  @override
+  String payeesSpellingFurther(int count, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'No row is written this way, but $count have «$words» further in. Contains would take them.',
+      one:
+          'No row is written this way, but 1 has «$words» further in. Contains would take it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payeesSpellingFurtherMore(int count, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more have «$words» further in. Contains would take them.',
+      one: '1 more has «$words» further in. Contains would take it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payeesSpellingStartsAll(int count, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'No row is just «$words», but $count start with it. Starts with would take them.',
+      one:
+          'No row is just «$words», but 1 starts with it. Starts with would take it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payeesSpellingStartsMore(int count, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more start with «$words». Starts with would take them.',
+      one: '1 more starts with «$words». Starts with would take it.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String payeesSpellingRows(int count) {

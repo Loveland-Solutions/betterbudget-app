@@ -9323,7 +9323,7 @@ abstract class Words {
   /// Payees page, Edit: label over the lines of spellings, one way of writing the payee per line.
   ///
   /// In en, this message translates to:
-  /// **'How the bank writes it'**
+  /// **'How it\'s written'**
   String get payeesSpellingsLabel;
 
   /// Payees page, Edit: shown in the first spelling's field while a new payee has none yet.
@@ -9335,7 +9335,7 @@ abstract class Words {
   /// Payees page, Edit: shown in the empty line after the last spelling, where the next one is typed.
   ///
   /// In en, this message translates to:
-  /// **'Another way it\'s written'**
+  /// **'Or how you type it'**
   String get payeesSpellingHint;
 
   /// Payees page, Edit: the choice before a spelling's field. The row's payee or memo has the spelling anywhere in it. The owner's word.
@@ -9355,6 +9355,60 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'is exactly'**
   String get payeesHowExactly;
+
+  /// Payees page, Edit: in the list of ways a spelling is looked for, the quiet line under 'contains', saying what it does (#488).
+  ///
+  /// In en, this message translates to:
+  /// **'anywhere in the payee or memo'**
+  String get payeesHowContainsSays;
+
+  /// Payees page, Edit: the quiet line under 'starts with' in that list.
+  ///
+  /// In en, this message translates to:
+  /// **'the payee begins with it, not the memo'**
+  String get payeesHowStartsSays;
+
+  /// Payees page, Edit: the quiet line under 'is exactly' in that list.
+  ///
+  /// In en, this message translates to:
+  /// **'the payee is this, nothing more'**
+  String get payeesHowExactlySays;
+
+  /// Payees page, Edit: under a spelling whose rows are written more than one way, so a short word that also takes in another shop shows it (#488). {ways} is each way in «», joined by ' · '.
+  ///
+  /// In en, this message translates to:
+  /// **'Its rows are written {count} ways: {ways}'**
+  String payeesSpellingWays(int count, String ways);
+
+  /// Payees page, Edit: as payeesSpellingWays, when there are more ways than are listed; {more} is how many are left out.
+  ///
+  /// In en, this message translates to:
+  /// **'Its rows are written {count} ways: {ways} and {more} more'**
+  String payeesSpellingWaysMore(int count, String ways, int more);
+
+  /// Payees page, Edit: under a spelling looked for with 'starts with' or 'is exactly' that finds no row, when rows have the words later in their payee or in the memo (a TDB card row: 'POS 12345678: НОМИН') (#488).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{No row is written this way, but 1 has «{words}» further in. Contains would take it.} other{No row is written this way, but {count} have «{words}» further in. Contains would take them.}}'**
+  String payeesSpellingFurther(int count, String words);
+
+  /// Payees page, Edit: under a spelling looked for with 'starts with' or 'is exactly' that finds some rows, when contains would find {count} more (a TDB card row has the shop in its memo) (#488).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more has «{words}» further in. Contains would take it.} other{{count} more have «{words}» further in. Contains would take them.}}'**
+  String payeesSpellingFurtherMore(int count, String words);
+
+  /// Payees page, Edit: under a spelling looked for with 'is exactly' that finds no row, when 'starts with' would find {count} (#488).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{No row is just «{words}», but 1 starts with it. Starts with would take it.} other{No row is just «{words}», but {count} start with it. Starts with would take them.}}'**
+  String payeesSpellingStartsAll(int count, String words);
+
+  /// Payees page, Edit: under a spelling looked for with 'is exactly' that finds some rows, when 'starts with' would find {count} more (#488).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more starts with «{words}». Starts with would take it.} other{{count} more start with «{words}». Starts with would take them.}}'**
+  String payeesSpellingStartsMore(int count, String words);
 
   /// Payees page, Edit: after a spelling's field, how many rows of the chosen accounts it finds, as it is typed.
   ///

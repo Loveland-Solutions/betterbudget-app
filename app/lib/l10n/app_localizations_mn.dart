@@ -6460,13 +6460,13 @@ class WordsMn extends Words {
   String get payeesNameHint => 'Нэр өгөөрэй';
 
   @override
-  String get payeesSpellingsLabel => 'Банк ингэж бичдэг';
+  String get payeesSpellingsLabel => 'Ингэж бичигддэг';
 
   @override
   String get payeesSpellingFirstHint => 'Банкны бичдэг үг, эсвэл түүний хэсэг';
 
   @override
-  String get payeesSpellingHint => 'Өөрөөр бичдэг хэлбэр';
+  String get payeesSpellingHint => 'Эсвэл таны бичдэгээр';
 
   @override
   String get payeesHowContains => 'орсон';
@@ -6476,6 +6476,70 @@ class WordsMn extends Words {
 
   @override
   String get payeesHowExactly => 'яг ижил';
+
+  @override
+  String get payeesHowContainsSays =>
+      'хүлээн авагч эсвэл тайлбарын аль ч хэсэгт';
+
+  @override
+  String get payeesHowStartsSays => 'хүлээн авагч үүгээр эхэлнэ, тайлбар биш';
+
+  @override
+  String get payeesHowExactlySays => 'хүлээн авагч яг үүнтэй ижил';
+
+  @override
+  String payeesSpellingWays(int count, String ways) {
+    return 'Мөрүүд нь $count янзаар бичигдсэн: $ways';
+  }
+
+  @override
+  String payeesSpellingWaysMore(int count, String ways, int more) {
+    return 'Мөрүүд нь $count янзаар бичигдсэн: $ways, бас $more янз';
+  }
+
+  @override
+  String payeesSpellingFurther(int count, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Ингэж бичигдсэн мөр алга, гэхдээ $count мөрийн дунд нь «$words» бий. «орсон» гэвэл тэдгээрийг авна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payeesSpellingFurtherMore(int count, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Бас $count мөрийн дунд нь «$words» бий. «орсон» гэвэл тэдгээрийг авна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payeesSpellingStartsAll(int count, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Яг «$words» гэсэн мөр алга, гэхдээ $count мөр үүгээр эхэлдэг. «эхэлсэн» гэвэл тэдгээрийг авна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payeesSpellingStartsMore(int count, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Бас $count мөр «$words»-ээр эхэлдэг. «эхэлсэн» гэвэл тэдгээрийг авна.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String payeesSpellingRows(int count) {
