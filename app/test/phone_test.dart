@@ -10963,6 +10963,7 @@ void main() {
       final order = [
         'settings-appearance',
         'settings-language',
+        'settings-budgets',
         'settings-budget',
         'settings-this-phone',
         'settings-security',
