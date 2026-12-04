@@ -1032,6 +1032,47 @@ void main() {
       );
     });
 
+    test('a row typed on an account another computer moved to another '
+        'budget meanwhile is filed under that budget’s category of the same '
+        'name on both, and nobody is asked (#719)', () async {
+      final business = await mac.db.createBudget('Business');
+      await mac.db.createCategory('Groceries', budget: business);
+      await agree();
+      final checking = await mac.account('TDB Checking');
+      await mac.db.moveAccountToBudget(checking, business, today: tuesday);
+      await mac.cloud.check(tuesday, fresh: true);
+      // The laptop hasn't heard: the household's Groceries.
+      final household = (await laptop.db.loadLedger()).accounts.values
+          .singleWhere(
+            (a) => a.isCategory && a.name == 'Groceries' && a.budgetId == null,
+          );
+      await laptop.db.postSimple(
+        accountId: checking,
+        date: tuesday,
+        today: tuesday,
+        payee: 'Nomin',
+        counterAccountId: household.id,
+        amount: -1250000,
+      );
+
+      await bringIn(laptop);
+      await bringIn(mac);
+      for (final c in [mac, laptop]) {
+        final data = await c.db.loadLedger();
+        final theirs = data
+            .inBudget(business)
+            .singleWhere((a) => a.isCategory && a.name == 'Groceries');
+        expect(
+          (await bought(c, 'Nomin')).entries.map((e) => e.accountId),
+          unorderedEquals([checking, theirs.id]),
+        );
+      }
+      expect(
+        (await mac.db.sealState()).digest,
+        (await laptop.db.sealState()).digest,
+      );
+    });
+
     test('a phone’s entries both took in are in once, and nobody is asked, '
         'nor told', () async {
       await agree();

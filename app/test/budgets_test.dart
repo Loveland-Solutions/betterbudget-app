@@ -893,5 +893,37 @@ void main() {
       final data = await db.loadLedger();
       expect(data.accounts[card]!.budgetId, isNull);
     });
+
+    test('a row typed elsewhere before the move was heard of, on the card '
+        "under the household's categories, is filed under the business's "
+        'Groceries, or its Not categorized where it has none, as a change the '
+        'others take (#719)', () async {
+      await db.moveAccountToBudget(card, business, today: today);
+      // As a phone that still showed Visa in the household sends them.
+      final late = await post([(card, -700000), (groceries, 700000)]);
+      final noTwin = await post([(card, -400000), (internet, 400000)]);
+      final mine = await post([(home, -100000), (groceries, 100000)]);
+      final paid = await post([(home, -50000), (card, 50000)]);
+      final seq = await db.lastChangeSeq();
+
+      expect(await db.refileAcrossBudgets(), 2);
+      expect(await db.lastChangeSeq(), greaterThan(seq));
+      final data = await db.loadLedger();
+      final theirs = data.inBudget(business).where((a) => a.isCategory);
+      final theirGroceries = theirs.singleWhere((a) => a.name == 'Groceries');
+      final theirHolding = theirs.singleWhere(isUncategorized);
+      List<int> sides(int id) => data.txns
+          .singleWhere((t) => t.id == id)
+          .entries
+          .map((e) => e.accountId)
+          .toList();
+      expect(sides(late), unorderedEquals([card, theirGroceries.id]));
+      expect(sides(noTwin), unorderedEquals([card, theirHolding.id]));
+      // The household's own row, and money between the two, stay.
+      expect(sides(mine), unorderedEquals([home, groceries]));
+      expect(sides(paid), unorderedEquals([home, card]));
+      // Nothing left to file.
+      expect(await db.refileAcrossBudgets(), 0);
+    });
   });
 }
