@@ -8994,6 +8994,33 @@ class WordsMn extends Words {
   }
 
   @override
+  String accountMovePay(int count, String account, String budget, String from) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$account руу орохоор тохируулсан цалин түүнтэй хамт шилжинэ: цаашид $from-н биш, $budget-н орлого болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMovePayNoneLeft(String from) {
+    return '$from-д төсөв гаргах цалин үлдэхгүй.';
+  }
+
+  @override
+  String accountMovePayFollowers(int count, String names, String budget) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$names тэр цалингийн өдөр төлөгдөхөөр тохируулагдсан бөгөөд тэр өдөр $budget-н болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String accountMoveHadDown(String budget, String amount) {
     return '$budget-н «Төсөв эхлэхэд байсан мөнгө» $amount-аар буурна: $budget эхлэхэд энэ дансанд тэр мөнгө байсан.';
   }

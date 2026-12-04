@@ -1034,6 +1034,51 @@ void main() {
       expect(accountMovePlan(data, card, business).had, isEmpty);
     });
 
+    test(
+      "the window says the household's only paycheck goes with its bank, "
+      'and which recurring payments come on its payday (owner, #719)',
+      () async {
+        final pay = await db.savePaySchedule(
+          accountId: home,
+          amount: 300000000,
+          rule: PayRule.monthly,
+          day1: 25,
+          today: today,
+        );
+        await db.setCategoryPlan(
+          internet,
+          CategoryPlan(
+            categoryId: internet,
+            kind: PlanKind.byDate,
+            amount: 6000000,
+            start: DateTime(2026, 11, 1),
+            payScheduleId: pay.after.id,
+          ),
+        );
+        final data = await db.loadLedger();
+        final plan = accountMovePlan(data, home, business);
+        expect(plan.pays, 1);
+        expect(plan.noPayLeft, isTrue);
+        expect(plan.onPayday.map((c) => c.id), [internet]);
+        final lines = accountMoveLines(
+          lookupWords(const Locale('en')),
+          data,
+          data.accounts[home]!,
+          data.budgets.singleWhere((b) => b.id == business),
+        );
+        expect(lines.where((l) => l.contains('paycheck')), hasLength(2));
+        expect(
+          lines.where((l) => l.startsWith('Internet is set to come')),
+          hasLength(1),
+        );
+        // The card gets no paycheck: nothing said.
+        final ofCard = accountMovePlan(data, card, business);
+        expect(ofCard.pays, 0);
+        expect(ofCard.noPayLeft, isFalse);
+        expect(ofCard.onPayday, isEmpty);
+      },
+    );
+
     test('a budget deleted meanwhile is refused, and nothing moves', () async {
       await db.deleteBudget(business, keep: true);
       await expectLater(

@@ -12707,6 +12707,24 @@ abstract class Words {
   /// **'{amount} it received as Income counts in {budget} from now on, not in {from}.'**
   String accountMoveIncome(String amount, String budget, String from);
 
+  /// Move to budget's window: the pay schedules paid into the account, which count in the other budget from now on (owner's pick, 2026-12-04, #719).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The paycheck set up to come into {account} goes with it: from now on it is {budget}\'s income, not {from}\'s.} other{The {count} paychecks set up to come into {account} go with it: from now on they are {budget}\'s income, not {from}\'s.}}'**
+  String accountMovePay(int count, String account, String budget, String from);
+
+  /// Move to budget's window: every paycheck of the budget it leaves goes with the account.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} will have no paychecks left to budget by.'**
+  String accountMovePayNoneLeft(String from);
+
+  /// Move to budget's window: the budget it leaves' recurring payments that come on a payday that goes with the account.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{names} is set to come on that payday, which will be {budget}\'s.} other{{names} are set to come on that payday, which will be {budget}\'s.}}'**
+  String accountMovePayFollowers(int count, String names, String budget);
+
   /// Move to budget's window: the budget it leaves follows its accounts for Had before the budget, so loses what the account held on its first day.
   ///
   /// In en, this message translates to:

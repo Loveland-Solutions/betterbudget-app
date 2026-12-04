@@ -8842,6 +8842,23 @@ owner picked **one ledger**.
     with counts and amounts; a deleted row only goes into a category the other
     budget has (none is made for it), so the window and the move agree; an archived
     category of the same name isn't used; a budget deleted meanwhile is refused.
+  - **Paychecks into the account: the window warns** (owner, 2026-12-04, #719,
+    the recommended one of three): a paycheck counts in its account's budget, so
+    one set up to come into the account goes with it. The window says so ("The
+    paycheck set up to come into TDB Checking goes with it: from now on it is
+    Business's income, not Household's"), that the budget it leaves has no
+    paychecks left to budget by when that is so, and which of its recurring
+    payments are set to come on that payday; the move goes ahead as before, with
+    Undo, and the person changes the pay themselves. Rejected: a box to keep the
+    paychecks counting in the old budget; paychecks always staying where they were
+    set up.
+  - The rest of the reviews' leftovers, decided along these lines (0.171.2–0.171.3):
+    a row typed on a phone or another computer before it heard of a move is filed
+    under the account's budget's category of the same name, else its Not
+    categorized, when it comes in; a category the move makes takes its original's
+    group, note, fund pick and a plan without a due date; money sent to a third
+    budget keeps its category, the other budget's of the same name; the window says
+    what Had before the budget does in each budget; redo brings back the very bills.
 - **The Budget page names the open budget** (#692): while there are two budgets or
   more its heading is **Budget: Business**, in the words of the sidebar's switcher and
   Settings' Budget card; with one it is **Budget**.
