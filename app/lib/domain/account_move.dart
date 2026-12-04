@@ -21,6 +21,12 @@ typedef RepaidCategory = ({
 
 /// A category the account's rows are in: what they spent there, in its
 /// currency, and whether the other budget gets one made.
+/// What a budget had before it began, as the move changes it (#719):
+/// [held] is what the account held on [budget]'s first day. [typed] null:
+/// the budget follows its accounts, so the figure moves by [held]; else
+/// it is the figure typed in Settings, which stays.
+typedef HadBeforeMove = ({int? budget, int held, int? typed});
+
 typedef MovedCategory = ({
   String name,
   int rows,
@@ -42,7 +48,12 @@ class AccountMovePlan {
     this.paymentsCategory,
     this.between = 0,
     this.betweenAmount = 0,
+    this.had = const [],
   });
+
+  /// The budget it leaves, then the one it goes into, where the money it
+  /// held changes Had before the budget, or would if it weren't typed.
+  final List<HadBeforeMove> had;
 
   final AccountInfo account;
 
@@ -154,6 +165,23 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
       } else if (c.type == AccountType.expense && c.budgetId == from) {
         final was = spent[c.id] ?? (rows: 0, amount: 0);
         spent[c.id] = (rows: was.rows + 1, amount: was.amount + e.amount);
+      } else if (c.isBalanceSheet &&
+          c.budgetId != from &&
+          c.budgetId != to &&
+          own.amount < 0) {
+        // Sent to a third budget: the category picked on the row goes
+        // with it (#719).
+        final picked =
+            data.accounts[int.tryParse(data.prefs[spentAsKey(t.id)] ?? '')];
+        if (picked != null &&
+            picked.type == AccountType.expense &&
+            picked.budgetId == from) {
+          final was = spent[picked.id] ?? (rows: 0, amount: 0);
+          spent[picked.id] = (
+            rows: was.rows + 1,
+            amount: was.amount - own.amount,
+          );
+        }
       } else if (c.isBalanceSheet && c.budgetId == from && !c.deleted) {
         if (e.amount < 0) {
           paymentsIn++;
@@ -227,7 +255,44 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
     paymentsCategory: paidUnder,
     between: between,
     betweenAmount: betweenAmount,
+    had: [
+      for (final b in [from, to]) ?_hadBefore(data, account, b),
+    ],
   );
+}
+
+/// What [account] held when budget [budget] began, as Had before the
+/// budget counts it (`hadBeforeOf`): a bank or cash account only, on the
+/// later of setup's balances' day and the day before the budget began
+/// when it follows the accounts, else the day before. Null when it held
+/// nothing then, or the budget has no such figure.
+HadBeforeMove? _hadBefore(LedgerData data, AccountInfo account, int? budget) {
+  if (account.type != AccountType.asset) return null;
+  final prefs = data.viewOfBudget(budget).prefs;
+  final c = account.currency;
+  final began = DateTime.tryParse(prefs[BudgetKeys.began] ?? '');
+  final eve = began == null
+      ? null
+      : DateTime(began.year, began.month, began.day - 1);
+  final from = prefs[BudgetKeys.hadFrom(c)];
+  final typed = int.tryParse(prefs[BudgetKeys.hadBefore(c)] ?? '');
+  DateTime? day;
+  if (from != null) {
+    final asOf = parseDateKey(from);
+    day = eve != null && eve.isAfter(asOf) ? eve : asOf;
+  } else if (typed != null) {
+    day = eve;
+  }
+  if (day == null) return null;
+  var held = 0;
+  for (final t in data.txns) {
+    if (t.scheduled || dateOnly(t.date).isAfter(day)) continue;
+    for (final e in t.entries) {
+      if (e.accountId == account.id) held += e.amount;
+    }
+  }
+  if (held == 0) return null;
+  return (budget: budget, held: held, typed: from != null ? null : typed);
 }
 
 /// What Move to budget…'s window hands back: the budget, the recurring

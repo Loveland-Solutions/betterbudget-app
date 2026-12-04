@@ -9304,6 +9304,21 @@ class WordsEn extends Words {
   }
 
   @override
+  String accountMoveHadDown(String budget, String amount) {
+    return '$budget\'s Had before the budget goes down by $amount, which this account held when $budget began.';
+  }
+
+  @override
+  String accountMoveHadUp(String budget, String amount) {
+    return '$budget\'s Had before the budget goes up by $amount, which this account held when $budget began.';
+  }
+
+  @override
+  String accountMoveHadTyped(String budget, String had, String amount) {
+    return '$budget\'s Had before the budget stays $had, as typed in Settings, though this account held $amount when $budget began. Change it in Settings, under Budget, if it should.';
+  }
+
+  @override
   String accountMovePaymentsUnder(
     int count,
     String amount,

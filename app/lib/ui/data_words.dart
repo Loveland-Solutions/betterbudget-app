@@ -330,6 +330,15 @@ List<String> accountMoveLines(
     if (p.before case final b?)
       t.accountMoveBefore(b.rows, money(b.amount), into, sayDate(t, b.began)),
     if (p.income != 0) t.accountMoveIncome(money(p.income), into, from),
+    for (final h in p.had)
+      if (h.budget == account.budgetId)
+        h.typed == null
+            ? t.accountMoveHadDown(from, money(h.held))
+            : t.accountMoveHadTyped(from, money(h.typed!), money(h.held))
+      else
+        h.typed == null
+            ? t.accountMoveHadUp(into, money(h.held))
+            : t.accountMoveHadTyped(into, money(h.typed!), money(h.held)),
     if (p.paymentsIn > 0)
       if (p.paymentsCategory case final c?)
         t.accountMovePaymentsUnder(

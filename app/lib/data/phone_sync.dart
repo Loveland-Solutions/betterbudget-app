@@ -3282,12 +3282,12 @@ Future<PhoneActed> actOnAccount(
       :final plansWith,
       :final startOn,
     ):
-      Future<MovedAccount> move({List<int> made = const []}) =>
+      Future<MovedAccount> move({MovedAccount? redoOf}) =>
           db.moveAccountToBudget(
             account,
             to,
             today: now,
-            made: made,
+            redoOf: redoOf,
             plansWith: plansWith,
             startOn: startOn,
           );
@@ -3299,7 +3299,7 @@ Future<PhoneActed> actOnAccount(
           return again();
         },
         redo: () async {
-          moved = await move(made: moved.made);
+          moved = await move(redoOf: moved);
           return again();
         },
       );
