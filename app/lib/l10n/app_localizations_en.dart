@@ -9304,6 +9304,35 @@ class WordsEn extends Words {
   }
 
   @override
+  String accountMovePay(int count, String account, String budget, String from) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The $count paychecks set up to come into $account go with it: from now on they are $budget\'s income, not $from\'s.',
+      one:
+          'The paycheck set up to come into $account goes with it: from now on it is $budget\'s income, not $from\'s.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountMovePayNoneLeft(String from) {
+    return '$from will have no paychecks left to budget by.';
+  }
+
+  @override
+  String accountMovePayFollowers(int count, String names, String budget) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$names are set to come on that payday, which will be $budget\'s.',
+      one: '$names is set to come on that payday, which will be $budget\'s.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String accountMoveHadDown(String budget, String amount) {
     return '$budget\'s Had before the budget goes down by $amount, which this account held when $budget began.';
   }

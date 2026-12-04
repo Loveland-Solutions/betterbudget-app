@@ -330,6 +330,14 @@ List<String> accountMoveLines(
     if (p.before case final b?)
       t.accountMoveBefore(b.rows, money(b.amount), into, sayDate(t, b.began)),
     if (p.income != 0) t.accountMoveIncome(money(p.income), into, from),
+    if (p.pays > 0) t.accountMovePay(p.pays, account.name, into, from),
+    if (p.noPayLeft) t.accountMovePayNoneLeft(from),
+    if (p.onPayday.isNotEmpty)
+      t.accountMovePayFollowers(
+        p.onPayday.length,
+        p.onPayday.map((c) => c.name).join(', '),
+        into,
+      ),
     for (final h in p.had)
       if (h.budget == account.budgetId)
         h.typed == null

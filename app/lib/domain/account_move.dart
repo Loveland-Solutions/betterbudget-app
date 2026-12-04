@@ -49,7 +49,18 @@ class AccountMovePlan {
     this.between = 0,
     this.betweenAmount = 0,
     this.had = const [],
+    this.pays = 0,
+    this.noPayLeft = false,
+    this.onPayday = const [],
   });
+
+  /// The paychecks set up to come into it, which count in the other budget
+  /// from now on (owner's pick, 2026-12-04, #719: said, then moved);
+  /// [noPayLeft]: the budget it leaves has no other. [onPayday]: that
+  /// budget's recurring payments that come on one of those paydays.
+  final int pays;
+  final bool noPayLeft;
+  final List<AccountInfo> onPayday;
 
   /// The budget it leaves, then the one it goes into, where the money it
   /// held changes Had before the budget, or would if it weren't typed.
@@ -241,6 +252,10 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
     repaid.add((category: c, paidBy: next, recurring: plan != null));
   }
   repaid.sort((a, b) => compareNames(a.category.name, b.category.name));
+  final pays = [
+    for (final p in data.paySchedules)
+      if (p.accountId == accountId) p,
+  ];
   return AccountMovePlan(
     account: account,
     rows: rows,
@@ -258,6 +273,21 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
     had: [
       for (final b in [from, to]) ?_hadBefore(data, account, b),
     ],
+    pays: pays.length,
+    noPayLeft:
+        pays.isNotEmpty &&
+        !data.paySchedules.any(
+          (p) =>
+              p.accountId != accountId &&
+              data.accounts[p.accountId]?.budgetId == from,
+        ),
+    onPayday: [
+      for (final c in data.inBudget(from))
+        if (c.type == AccountType.expense &&
+            !c.deleted &&
+            pays.any((p) => p.id == data.plans[c.id]?.payScheduleId))
+          c,
+    ]..sort((a, b) => compareNames(a.name, b.name)),
   );
 }
 
