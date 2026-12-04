@@ -2342,6 +2342,9 @@ class AppDatabase extends _$AppDatabase {
             ),
           );
         }
+        // A row typed before its maker heard its account was moved to
+        // another budget (#719).
+        if (rowsCame) await refileAcrossBudgets();
       });
     } on ChangedSinceException {
       rethrow;
@@ -4749,6 +4752,88 @@ class AppDatabase extends _$AppDatabase {
       plans: plans,
       began: began,
     );
+  });
+
+  /// Files a row whose category is another budget's than its account's
+  /// under its account's own budget (#719): a row typed on a phone or
+  /// another computer before it heard the account was moved (Visa moved to
+  /// Business; a receipt on Visa under Household's Groceries) comes in
+  /// that way, and would count in Household with no account and in
+  /// Business with no category. It goes under the account's budget's open
+  /// category of the same name in the same currency, as
+  /// [moveAccountToBudget] files it, else under that budget's Not
+  /// categorized (found, or made under the one id every computer gives
+  /// it), where the person files it.
+  ///
+  /// A row between two budgets' accounts is left: its category there is
+  /// a setting, not a line. Written as this computer's own change, so the
+  /// others take it; two that both do it write the very same thing.
+  /// Returns how many lines were refiled.
+  Future<int> refileAcrossBudgets() => transaction(() async {
+    final all = {for (final a in await select(accounts).get()) a.id: a};
+    final lines = await (select(entries).join([
+      innerJoin(transactions, transactions.id.equalsExp(entries.transactionId)),
+    ])..where(transactions.deletedAt.isNull())).get();
+    final byTxn = <int, List<EntryRow>>{};
+    for (final r in lines) {
+      final e = r.readTable(entries);
+      (byTxn[e.transactionId] ??= []).add(e);
+    }
+    final into = <String, int>{};
+    Future<int> target(Account c, int? budget) async {
+      final key = '${c.id}|$budget';
+      if (into[key] case final id?) return id;
+      final holding = uncategorizedNames.contains(c.name);
+      bool open(Account a) =>
+          a.type == AccountType.expense &&
+          a.deletedAt == null &&
+          a.archivedAt == null &&
+          a.budgetId == budget;
+      final same = all.values.where(
+        (a) =>
+            open(a) &&
+            !holding &&
+            a.currency == c.currency &&
+            a.name.trim().toLowerCase() == c.name.trim().toLowerCase(),
+      );
+      if (same.isNotEmpty) return into[key] = same.first.id;
+      final loose = all.values.where(
+        (a) => open(a) && uncategorizedNames.contains(a.name),
+      );
+      if (loose.isNotEmpty) return into[key] = loose.first.id;
+      final id = await createCategory(uncategorizedNames.first, budget: budget);
+      all[id] = await (select(
+        accounts,
+      )..where((a) => a.id.equals(id))).getSingle();
+      return into[key] = id;
+    }
+
+    var refiled = 0;
+    for (final es in byTxn.values) {
+      final budgetsOf = {
+        for (final e in es)
+          if (all[e.accountId] case final a?
+              when _reconcilable.contains(a.type))
+            a.budgetId,
+      };
+      // No account, or money between two budgets.
+      if (budgetsOf.length != 1) continue;
+      final budget = budgetsOf.single;
+      for (final e in es) {
+        final c = all[e.accountId];
+        if (c == null ||
+            c.type != AccountType.expense ||
+            c.budgetId == budget) {
+          continue;
+        }
+        final id = await target(c, budget);
+        await (update(entries)..where((x) => x.id.equals(e.id))).write(
+          EntriesCompanion(accountId: Value(id)),
+        );
+        refiled++;
+      }
+    }
+    return refiled;
   });
 
   /// Puts back what [moveAccountToBudget] did, newest first: the first
