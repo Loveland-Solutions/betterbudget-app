@@ -15,6 +15,9 @@ import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/domain/setup.dart';
 import 'package:betterbudget/domain/sync.dart' show SyncKeys;
+import 'package:betterbudget/ui/data_words.dart' show accountMoveLines;
+import 'package:betterbudget/ui/language.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -724,7 +727,7 @@ void main() {
         card,
         business,
         today: today,
-        made: m.made,
+        redoOf: m,
       );
       expect(m2.made, unorderedEquals(m.made));
       data = await db.loadLedger();
@@ -823,6 +826,7 @@ void main() {
       for (final t in coming) {
         expect(t.planCategoryId, theirs.id);
       }
+      final bills = {for (final t in coming) t.id};
 
       await db.undoAccountMove(m);
       data = await db.loadLedger();
@@ -833,6 +837,22 @@ void main() {
       for (final t in data.txns.where((t) => t.scheduled)) {
         expect(t.planCategoryId, isNot(theirs.id));
       }
+
+      // Redo brings back the very bills it made, not new ones (#719).
+      final rows = data.txns.length;
+      await db.moveAccountToBudget(
+        card,
+        business,
+        today: today,
+        plansWith: {internet},
+        redoOf: m,
+      );
+      data = await db.loadLedger();
+      expect(data.txns, hasLength(rows));
+      expect({
+        for (final t in data.txns)
+          if (t.scheduled && t.planCategoryId == theirs.id) t.id,
+      }, bills);
     });
 
     test("rows from before the other budget began are said, and its first "
@@ -883,6 +903,136 @@ void main() {
         expect(m.made, isNot(contains(old)));
       },
     );
+
+    test("money it sent to a third budget keeps the category picked for it, "
+        "the business's of the same name, made there and said in the window; "
+        'Undo puts the pick back (#719)', () async {
+      final rental = await db.createBudget('Rental');
+      final flat = await db.createAccount(
+        name: 'Rental savings',
+        type: AccountType.asset,
+        budget: rental,
+      );
+      final transfers = await db.createCategory('Transfers', paidFrom: home);
+      final sent = await post([(card, -1500000), (flat, 1500000)]);
+      await db.setPreference(spentAsKey(sent), '$transfers');
+      var data = await db.loadLedger();
+      expect(
+        data.spentAsOf(data.txns.singleWhere((t) => t.id == sent)),
+        transfers,
+      );
+
+      final plan = accountMovePlan(data, card, business);
+      final said = plan.categories.singleWhere((c) => c.name == 'Transfers');
+      expect(said.made, isTrue);
+      expect(said.amount, 1500000);
+
+      final m = await db.moveAccountToBudget(card, business, today: today);
+      data = await db.loadLedger();
+      final theirs = data
+          .inBudget(business)
+          .singleWhere((a) => a.isCategory && a.name == 'Transfers');
+      expect(m.made, contains(theirs.id));
+      expect(
+        data.spentAsOf(data.txns.singleWhere((t) => t.id == sent)),
+        theirs.id,
+      );
+
+      await db.undoAccountMove(m);
+      data = await db.loadLedger();
+      expect(data.prefs[spentAsKey(sent)], '$transfers');
+      expect(
+        data.spentAsOf(data.txns.singleWhere((t) => t.id == sent)),
+        transfers,
+      );
+    });
+
+    test("a category it makes in the business takes the household's group, "
+        'note, fund pick and each-period plan, not one with a due date '
+        '(#719)', () async {
+      await db.setCategoryDetails(groceries, group: 'Food', note: 'Weekly');
+      await db.setCategoryPlan(
+        groceries,
+        CategoryPlan(
+          categoryId: groceries,
+          kind: PlanKind.each,
+          amount: 9000000,
+          start: DateTime(2026, 11),
+          rollover: false,
+        ),
+      );
+      await db.setPreference(BudgetKeys.fund(holding), 'yes');
+      await db.changeCategoryPlan(
+        internet,
+        CategoryPlan(
+          categoryId: internet,
+          kind: PlanKind.byDate,
+          amount: 6000000,
+          start: DateTime(2026, 11, 1),
+          due: DateTime(2026, 11, 20),
+          everyMonths: 1,
+          paidFrom: card,
+        ),
+        today,
+      );
+      await post([(card, -6000000), (internet, 6000000)]);
+      await db.moveAccountToBudget(card, business, today: today);
+      final data = await db.loadLedger();
+      AccountInfo theirs(String name) => data
+          .inBudget(business)
+          .singleWhere((a) => a.isCategory && a.name == name);
+      final g = theirs('Groceries');
+      expect(g.budgetGroup, 'Food');
+      expect(g.note, 'Weekly');
+      expect(data.plans[g.id]!.amount, 9000000);
+      expect(data.plans[g.id]!.rollover, isFalse);
+      expect(data.plans[g.id]!.categoryId, g.id);
+      // Not categorized is the business's own, nothing copied.
+      expect(data.prefs[BudgetKeys.fund(theirs('Not categorized').id)], isNull);
+      // Internet's payment stays the household's: no second one.
+      expect(data.plans[theirs('Internet').id], isNull);
+    });
+
+    test('the window says what Had before the budget does: down in the '
+        'household, which follows its accounts, and kept as typed in the '
+        'business (#719)', () async {
+      await db.setPreference(BudgetKeys.began, '2026-11-01');
+      await db.setPreference(BudgetKeys.hadFrom(Currency.mnt), '2026-10-31');
+      await db.setPreference(
+        BudgetListKeys.own(BudgetKeys.began, business),
+        '2026-11-01',
+      );
+      await db.setPreference(
+        BudgetListKeys.own(BudgetKeys.hadBefore(Currency.mnt), business),
+        '2000000',
+      );
+      await db.postTransaction(
+        date: DateTime(2026, 10, 20),
+        lines: [
+          (accountId: home, amount: 8000000, cleared: Cleared.uncleared),
+          (accountId: groceries, amount: -8000000, cleared: Cleared.uncleared),
+        ],
+      );
+      final data = await db.loadLedger();
+      final plan = accountMovePlan(data, home, business);
+      expect(plan.had, [
+        (budget: null, held: 8000000, typed: null),
+        (budget: business, held: 8000000, typed: 2000000),
+      ]);
+      final t = lookupWords(const Locale('en'));
+      final lines = accountMoveLines(
+        t,
+        data,
+        data.accounts[home]!,
+        data.budgets.singleWhere((b) => b.id == business),
+      );
+      expect(
+        lines.where((l) => l.contains('Had before the budget')),
+        hasLength(2),
+      );
+      // A card owes, and held nothing the figure counts.
+      expect(accountMovePlan(data, card, business).had, isEmpty);
+    });
 
     test('a budget deleted meanwhile is refused, and nothing moves', () async {
       await db.deleteBudget(business, keep: true);

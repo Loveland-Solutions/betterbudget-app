@@ -43,6 +43,7 @@ import 'package:betterbudget/domain/ledger.dart'
         dateOnly,
         PlanKind,
         RegisterRow,
+        spentAsKey,
         RowKind;
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart'
@@ -1349,6 +1350,77 @@ void main() {
     expect(find.ancestor(of: rowOf(theirs), matching: _litGlow), findsNothing);
     await tester.pumpAndSettle();
     expect(_litGlow, findsNothing);
+  });
+
+  testWidgets('money moved to another budget\'s account is filed on the '
+      'phone with its Category, saved into the ledger (#691, #719)', (
+    tester,
+  ) async {
+    late AppDatabase db;
+    late int txn, groceries;
+    Future<PhoneSnapshot> again() async {
+      final data = await db.loadLedger();
+      data.viewing = (id: data.openHere);
+      return snapshotOf(data, today: _now, madeAt: _now);
+    }
+
+    late PhoneSnapshot first;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, _now);
+      final business = await db.createBudget('Business');
+      final theirs = await db.createAccount(
+        name: 'Business bank',
+        type: AccountType.asset,
+        budget: business,
+      );
+      final data = await db.loadLedger();
+      final checking = data.accounts.values
+          .singleWhere((a) => a.name == 'TDB Checking')
+          .id;
+      groceries = data.accounts.values
+          .singleWhere((a) => a.name == 'Groceries')
+          .id;
+      txn = await db.postTransaction(
+        date: _now,
+        lines: [
+          (accountId: checking, amount: -500000, cleared: Cleared.uncleared),
+          (accountId: theirs, amount: 500000, cleared: Cleared.uncleared),
+        ],
+      );
+      first = await again();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await _pump(tester, snapshot: first);
+    store.actRowIn = (act) => switch (act) {
+      PhoneSetPrefs() => actOnPrefs(db, act, again),
+      _ => throw UnsupportedError('$act'),
+    };
+    final row = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('register-row-$txn-'),
+    );
+    await tester.ensureVisible(row.first);
+    await tester.tap(row.first);
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const ValueKey('row-spent-as'));
+    expect(chip, findsOneWidget);
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries').last);
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    final kept = await tester.runAsync(() => db.preference(spentAsKey(txn)));
+    expect(kept, '$groceries');
+    expect(
+      find.descendant(of: chip, matching: find.text('Groceries')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a row opened in the register is saved into the ledger and '

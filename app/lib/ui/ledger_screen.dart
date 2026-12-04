@@ -6743,20 +6743,19 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (choice == null || !mounted) return;
     final today = widget.clock();
     late MovedAccount done;
-    Future<MovedAccount> move({List<int> made = const []}) =>
-        db.moveAccountToBudget(
-          account.id,
-          choice.to.id,
-          today: today,
-          made: made,
-          plansWith: choice.plansWith,
-          startOn: choice.startOn,
-        );
+    Future<MovedAccount> move({MovedAccount? redoOf}) => db.moveAccountToBudget(
+      account.id,
+      choice.to.id,
+      today: today,
+      redoOf: redoOf,
+      plansWith: choice.plansWith,
+      startOn: choice.startOn,
+    );
     if (!await _accountWrite(() async => done = await move())) return;
     _did(
       t.accountMoved(account.name, budgetNameOf(t, choice.to)),
       undo: () => db.undoAccountMove(done),
-      redo: () async => done = await move(made: done.made),
+      redo: () async => done = await move(redoOf: done),
     );
   }
 

@@ -13598,6 +13598,45 @@
       }
     }
   },
+  "accountMoveHadDown": "{budget}'s Had before the budget goes down by {amount}, which this account held when {budget} began.",
+  "@accountMoveHadDown": {
+    "description": "Move to budget's window: the budget it leaves follows its accounts for Had before the budget, so loses what the account held on its first day.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveHadUp": "{budget}'s Had before the budget goes up by {amount}, which this account held when {budget} began.",
+  "@accountMoveHadUp": {
+    "description": "Move to budget's window: the budget it goes into follows its accounts for Had before the budget, so gains what the account held on its first day.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountMoveHadTyped": "{budget}'s Had before the budget stays {had}, as typed in Settings, though this account held {amount} when {budget} began. Change it in Settings, under Budget, if it should.",
+  "@accountMoveHadTyped": {
+    "description": "Move to budget's window: a budget whose Had before the budget was typed in Settings doesn't follow the move.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "had": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "accountMovePaymentsUnder": "{count, plural, =1{1 payment into it from {from}'s accounts, {amount}, is spent under {category} in {from}, and is money in for {budget}.} other{{count} payments into it from {from}'s accounts, {amount}, are spent under {category} in {from}, and are money in for {budget}.}}",
   "@accountMovePaymentsUnder": {
     "description": "Move to budget's window: payments into a card from the budget it leaves, counted under the card's payment category there (owner's pick, #685).",

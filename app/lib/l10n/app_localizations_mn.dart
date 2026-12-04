@@ -8994,6 +8994,21 @@ class WordsMn extends Words {
   }
 
   @override
+  String accountMoveHadDown(String budget, String amount) {
+    return '$budget-н «Төсөв эхлэхэд байсан мөнгө» $amount-аар буурна: $budget эхлэхэд энэ дансанд тэр мөнгө байсан.';
+  }
+
+  @override
+  String accountMoveHadUp(String budget, String amount) {
+    return '$budget-н «Төсөв эхлэхэд байсан мөнгө» $amount-аар нэмэгдэнэ: $budget эхлэхэд энэ дансанд тэр мөнгө байсан.';
+  }
+
+  @override
+  String accountMoveHadTyped(String budget, String had, String amount) {
+    return '$budget-н «Төсөв эхлэхэд байсан мөнгө» Тохиргоонд бичсэнээр $had хэвээр үлдэнэ, гэвч $budget эхлэхэд энэ дансанд $amount байсан. Хэрэв өөрчлөх бол Тохиргооны Төсөв хэсэгт өөрчилнө үү.';
+  }
+
+  @override
   String accountMovePaymentsUnder(
     int count,
     String amount,

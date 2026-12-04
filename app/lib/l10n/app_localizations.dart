@@ -12707,6 +12707,24 @@ abstract class Words {
   /// **'{amount} it received as Income counts in {budget} from now on, not in {from}.'**
   String accountMoveIncome(String amount, String budget, String from);
 
+  /// Move to budget's window: the budget it leaves follows its accounts for Had before the budget, so loses what the account held on its first day.
+  ///
+  /// In en, this message translates to:
+  /// **'{budget}\'s Had before the budget goes down by {amount}, which this account held when {budget} began.'**
+  String accountMoveHadDown(String budget, String amount);
+
+  /// Move to budget's window: the budget it goes into follows its accounts for Had before the budget, so gains what the account held on its first day.
+  ///
+  /// In en, this message translates to:
+  /// **'{budget}\'s Had before the budget goes up by {amount}, which this account held when {budget} began.'**
+  String accountMoveHadUp(String budget, String amount);
+
+  /// Move to budget's window: a budget whose Had before the budget was typed in Settings doesn't follow the move.
+  ///
+  /// In en, this message translates to:
+  /// **'{budget}\'s Had before the budget stays {had}, as typed in Settings, though this account held {amount} when {budget} began. Change it in Settings, under Budget, if it should.'**
+  String accountMoveHadTyped(String budget, String had, String amount);
+
   /// Move to budget's window: payments into a card from the budget it leaves, counted under the card's payment category there (owner's pick, #685).
   ///
   /// In en, this message translates to:

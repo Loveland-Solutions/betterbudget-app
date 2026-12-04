@@ -707,6 +707,10 @@ typedef MovedAccount = ({
   /// The other budget's first day before [AppDatabase.moveAccountToBudget]
   /// moved it back, under its own key.
   ({String key, String? before})? began,
+
+  /// What each row it sends to a third budget was spent under before
+  /// (#719), by [spentAsKey].
+  Map<String, String?> spentAs,
 });
 
 class DeletedAccount {
@@ -4567,17 +4571,19 @@ class AppDatabase extends _$AppDatabase {
   /// the category is paid from that budget's first account in its currency
   /// instead ([_firstPaidFrom]), or none, its recurring payments with it.
   /// [startOn] moves [to]'s first day back to that day, so its older rows
-  /// count there (owner's pick). [made] are categories an undone move
-  /// made, to bring back for redo rather than make again.
+  /// count there (owner's pick). [redoOf] is the move undone, for redo:
+  /// the categories it made are brought back rather than made again, and
+  /// its recurring payments' very bills rather than new ones (#719).
   /// [undoAccountMove] puts it all back.
   Future<MovedAccount> moveAccountToBudget(
     int accountId,
     int? to, {
     DateTime? today,
-    List<int> made = const [],
+    MovedAccount? redoOf,
     Set<int> plansWith = const {},
     DateTime? startOn,
   }) => transaction(() async {
+    final made = redoOf?.made ?? const <int>[];
     final account = await (select(
       accounts,
     )..where((a) => a.id.equals(accountId))).getSingle();
@@ -4603,6 +4609,7 @@ class AppDatabase extends _$AppDatabase {
         paidFrom: const <(int, CategoryMoney)>[],
         plans: const <(int, CategoryPlan?, PlanChange)>[],
         began: null,
+        spentAs: const <String, String?>{},
       );
     }
     for (final id in made) {
@@ -4641,7 +4648,10 @@ class AppDatabase extends _$AppDatabase {
         currency: Currency.fromCode(c.currency),
         budget: to,
       );
-      if (!made.contains(id)) madeNow.add(id);
+      if (!made.contains(id)) {
+        madeNow.add(id);
+        if (!holding) await _copyCategory(c, id);
+      }
       types[id] = await (select(
         accounts,
       )..where((a) => a.id.equals(id))).getSingle();
@@ -4653,6 +4663,19 @@ class AppDatabase extends _$AppDatabase {
     final paidFrom = <(int, CategoryMoney)>[];
     final plans = <(int, CategoryPlan?, PlanChange)>[];
     final now = today ?? DateTime.now();
+    // A plan written, or on redo written again with the bills it made the
+    // first time, in the order the first time wrote them.
+    final again = [...?redoOf?.plans];
+    Future<PlanChange> writePlan(int id, CategoryPlan? plan) async {
+      if (again.isNotEmpty && again.first.$1 == id) {
+        final (_, _, change) = again.removeAt(0);
+        await redoPlanChange(id, plan, change);
+        return change;
+      }
+      again.clear();
+      return changeCategoryPlan(id, plan, now);
+    }
+
     for (final c in types.values.toList()) {
       if (c.type != AccountType.expense ||
           c.deletedAt != null ||
@@ -4670,9 +4693,9 @@ class AppDatabase extends _$AppDatabase {
         // Its recurring payment goes with the account: the same plan on
         // the other budget's category, still paid from it.
         final t = (await target(c))!;
-        plans.add((c.id, null, await changeCategoryPlan(c.id, null, now)));
+        plans.add((c.id, null, await writePlan(c.id, null)));
         final moved = p.forCategory(t).withPaidFrom(accountId);
-        plans.add((t, moved, await changeCategoryPlan(t, moved, now)));
+        plans.add((t, moved, await writePlan(t, moved)));
         paidFrom.add((
           t,
           await setCategoryMoney(t, currency: currency, paidFrom: accountId),
@@ -4696,8 +4719,8 @@ class AppDatabase extends _$AppDatabase {
           p.paidFrom == null &&
           p.kind == PlanKind.byDate;
       if (p != null && (p.paidFrom == accountId || follows)) {
-        final again = p.withPaidFrom(next);
-        plans.add((c.id, again, await changeCategoryPlan(c.id, again, now)));
+        final then = p.withPaidFrom(next);
+        plans.add((c.id, then, await writePlan(c.id, then)));
       }
     }
 
@@ -4736,6 +4759,34 @@ class AppDatabase extends _$AppDatabase {
       await _touch(e.transactionId);
     }
 
+    // Money it sends to a third budget's account is spent in the budget it
+    // is in, under the category picked on the row (#675 piece 4): that
+    // category goes with it as a row's line does.
+    final spentAs = <String, String?>{};
+    final mine = {for (final e in own) e.transactionId: e};
+    for (final e in lines) {
+      final o = mine[e.transactionId]!;
+      final other = types[e.accountId];
+      if (o.amountMinor >= 0 ||
+          other == null ||
+          !_reconcilable.contains(other.type) ||
+          other.budgetId == from ||
+          other.budgetId == to) {
+        continue;
+      }
+      final key = spentAsKey(e.transactionId);
+      final was = await preference(key);
+      final c = types[int.tryParse(was ?? '')];
+      if (c == null || c.type != AccountType.expense || c.budgetId != from) {
+        continue;
+      }
+      final t = txns[e.transactionId]!;
+      final id = await target(c, make: t.deletedAt == null);
+      if (id == null) continue;
+      spentAs[key] = was;
+      await setPreference(key, '$id');
+    }
+
     ({String key, String? before})? began;
     if (startOn != null) {
       final key = BudgetListKeys.own(BudgetKeys.began, to);
@@ -4751,6 +4802,7 @@ class AppDatabase extends _$AppDatabase {
       paidFrom: paidFrom,
       plans: plans,
       began: began,
+      spentAs: spentAs,
     );
   });
 
@@ -4836,11 +4888,33 @@ class AppDatabase extends _$AppDatabase {
     return refiled;
   });
 
+  /// What a category [moveAccountToBudget] makes takes from the one it
+  /// stands for (#719): its group and note, whether it was picked as a
+  /// fund, and a plan without a due date, which says its type and whether
+  /// it carries over. A plan with a due date makes payments, and goes only
+  /// when the window's box says so.
+  Future<void> _copyCategory(Account from, int to) async {
+    await setCategoryDetails(to, group: from.budgetGroup, note: from.note);
+    final row = await (select(
+      categoryPlans,
+    )..where((p) => p.categoryId.equals(from.id))).getSingleOrNull();
+    final plan = row == null ? null : _plan(row);
+    if (plan != null && plan.kind != PlanKind.byDate) {
+      await setCategoryPlan(to, plan.forCategory(to));
+    }
+    if (await preference(BudgetKeys.fund(from.id)) case final fund?) {
+      await setPreference(BudgetKeys.fund(to), fund);
+    }
+  }
+
   /// Puts back what [moveAccountToBudget] did, newest first: the first
   /// day, the rows' categories, the categories it made (soft-deleted, for
   /// redo to bring back), the plans and what paid them, and the budget.
   Future<void> undoAccountMove(MovedAccount m) => transaction(() async {
     if (m.began case final b?) await setPreference(b.key, b.before);
+    for (final e in m.spentAs.entries) {
+      await setPreference(e.key, e.value);
+    }
     final txns = <int>{};
     for (final e in m.refiled.entries) {
       final row = await (select(
