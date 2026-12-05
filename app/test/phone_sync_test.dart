@@ -1097,6 +1097,80 @@ void main() {
     expect(await there(macDb), isEmpty);
   });
 
+  test('one bank file imported on the computer and on the phone before they '
+      'meet, the phone matching a receipt typed there: one row on both, the '
+      'receipt with the bank\'s key, nothing asked (#594)', () async {
+    await mac.check(monday);
+    await phone.look(drive.path, monday);
+    final ledger = await phone.db!.loadLedger();
+    int id(String name) =>
+        ledger.accounts.values.singleWhere((a) => a.name == name).id;
+    final bank = id('TDB Checking');
+    final opened = openBankFile(
+      Uint8List.fromList(
+        utf8.encode(
+          'Огноо;Орлого;Зарлага;Харьцсан данс;Гүйлгээний утга\n'
+          '2026.10.06;0,00;41 700,00;Туршилтын дэлгүүр;Худалдан авалт\n',
+        ),
+      ),
+      'statement.csv',
+      null,
+    );
+    final read = readRows(opened.sheet, opened.mapping);
+    final keys = importKeys(bank, read.rows);
+
+    // The computer reads the file: the row comes in as its own.
+    await macDb.applyImport(
+      accountId: bank,
+      plan: (await macDb.planImport(bank, read.rows, keys)).rows,
+      uncategorizedNames: ['Not categorized'],
+      today: tuesday,
+    );
+    await mac.check(tuesday);
+
+    // The phone, not having looked, has the receipt typed, and the same
+    // file finds it.
+    await phone.take(
+      PhoneInbox(
+        device: 'bbbb',
+        entries: [
+          PhoneEntry(
+            id: 'e1',
+            categoryId: '${id('Groceries')}',
+            accountId: '$bank',
+            payee: 'Nomin',
+            amountMinor: -4170000,
+            date: tuesday,
+            madeAt: tuesday,
+          ),
+        ],
+      ),
+      tuesday,
+    );
+    final plan = await phone.planImport(bank, read.rows, keys);
+    expect(plan.rows.single.fate, ImportFate.match);
+    await phone.actOnRow(
+      PhoneImport(bank, plan: plan.rows, uncategorized: 'Not categorized'),
+      tuesday,
+    );
+
+    Future<List<String?>> rows(AppDatabase db) async => [
+      for (final r in (await db.loadLedger()).registerFor(bank).posted)
+        if (r.amount == -4170000) r.payee,
+    ];
+    await phone.look(drive.path, tuesday);
+    expect(phone.asking, isNull);
+    expect(await rows(phone.db!), ['Nomin']);
+    expect(await mac.check(tuesday), FolderStanding.combine);
+    await mac.bringIn(tuesday);
+    expect(await rows(macDb), ['Nomin']);
+    // The file on either now has nothing new in it.
+    for (final db in [macDb, phone.db!]) {
+      final again = await db.planImport(bank, read.rows, keys);
+      expect(again.rows.single.fate, ImportFate.already);
+    }
+  });
+
   test('a category edited on the phone gets its name, plan and type as the '
       'computer\'s Edit writes them, reaches the computer, and Undo takes it '
       'back (#528)', () async {

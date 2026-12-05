@@ -5,6 +5,7 @@ import 'package:betterbudget/domain/combine.dart';
 import 'package:betterbudget/domain/forecast.dart';
 import 'package:betterbudget/domain/ledger.dart' show billNotItKey;
 import 'package:betterbudget/domain/phone.dart';
+import 'package:betterbudget/domain/sync.dart' show MadeHow;
 import 'package:flutter_test/flutter_test.dart';
 
 Row account(int id, String name, {String type = 'asset', int? deletedAt}) => {
@@ -1199,6 +1200,154 @@ void main() {
       theirs['accounts']!.add(account(7, 'Eating out', type: 'expense'));
       row(theirs, 'entries', 601)['account_id'] = 7;
       expect(run().conflict, contains('one bank row in both'));
+    });
+
+    group('one bank file read on both before they met (#594)', () {
+      const key = 'a1|2026-10-06|-48000';
+
+      /// The receipt typed on the phone: Nomin, 48,000 from Checking.
+      void typed(LedgerRows on, {bool matched = false}) {
+        on['transactions']!.add(
+          txn(50, '2026-10-05', payee: 1)..['made_how'] = MadeHow.phone,
+        );
+        on['entries']!
+          ..add(
+            entry(
+              500,
+              50,
+              1,
+              -48000,
+              cleared: matched ? 1 : 0,
+              importKey: matched ? key : null,
+            ),
+          )
+          ..add(entry(501, 50, 3, 48000));
+      }
+
+      /// The same purchase brought in as a row of its own.
+      void imported(LedgerRows on, {int? reconciliation}) {
+        on['transactions']!.add(
+          txn(60, '2026-10-06')..['made_how'] = MadeHow.imported,
+        );
+        on['entries']!
+          ..add(
+            entry(
+              600,
+              60,
+              1,
+              -48000,
+              cleared: 1,
+              importKey: key,
+              reconciliation: reconciliation,
+            ),
+          )
+          ..add(entry(601, 60, 3, 48000));
+      }
+
+      void keepsTheTypedRow(LedgerRows result) {
+        expect(result['transactions']!.map((t) => t['id']), [10, 50]);
+        expect(row(result, 'entries', 500)['import_key'], key);
+        expect(row(result, 'entries', 500)['cleared'], 1);
+      }
+
+      test('the typed row matched here, the twin imported there: one row, '
+          'the typed one with the bank\'s key', () {
+        typed(mine, matched: true);
+        imported(theirs);
+        keepsTheTypedRow(combined());
+      });
+
+      test('the typed row matched there, the twin imported here: the twin '
+          'goes, and isn\'t offered as alike', () {
+        imported(mine);
+        typed(theirs, matched: true);
+        final found = run();
+        expect(found.conflict, isNull);
+        expect(found.alike, isEmpty);
+        keepsTheTypedRow(combined());
+      });
+
+      test('the twin in the agreed ledger, and the other device brings the '
+          'typed row that took its key: the twin goes here too', () {
+        // This computer's import reached the folder; the phone matched
+        // the file to its receipt and left that import out, saying nothing.
+        imported(base);
+        imported(mine);
+        imported(theirs);
+        typed(theirs, matched: true);
+        final found = run();
+        expect(found.conflict, isNull);
+        keepsTheTypedRow(after(mine, found.ops));
+      });
+
+      test('the typed row on both already, matched on one only', () {
+        typed(base);
+        typed(mine);
+        typed(theirs, matched: true);
+        imported(mine);
+        keepsTheTypedRow(combined());
+        // And from the other side.
+        final other = combine(base: base, mine: theirs, theirs: mine);
+        expect(other.conflict, isNull);
+        keepsTheTypedRow(after(theirs, other.ops));
+      });
+
+      test('reconciled there with the typed row in it, the twin imported '
+          'here inside the statement: combined, not asked', () {
+        typed(theirs, matched: true);
+        theirs['reconciliations']!.add({
+          'id': 1,
+          'account_id': 1,
+          'statement_date': '2026-10-31',
+        });
+        row(theirs, 'entries', 500)['reconciliation_id'] = 1;
+        imported(mine);
+        // One pass: run again, the statement brought in would read as
+        // reconciled on both against the same agreed ledger.
+        final found = run();
+        expect(found.conflict, isNull);
+        keepsTheTypedRow(after(mine, found.ops));
+      });
+
+      test('a twin that holds more than the bank row is asked about, never '
+          'dropped: joined to a second bank row, or made a transfer', () {
+        // Joined: Cash's file's row is the twin's other side, its key too.
+        typed(mine, matched: true);
+        imported(theirs);
+        row(theirs, 'entries', 601)
+          ..['account_id'] = 2
+          ..['import_key'] = 'a2|2026-10-06|48000';
+        expect(run().conflict, contains('one bank row in both'));
+        // Made a transfer to Cash there, with no key of its own.
+        theirs = copy(base);
+        imported(theirs);
+        row(theirs, 'entries', 601)['account_id'] = 2;
+        expect(run().conflict, contains('one bank row in both'));
+        // Split there into two categories.
+        theirs = copy(base);
+        imported(theirs);
+        row(theirs, 'entries', 601)['amount_minor'] = 40000;
+        theirs['entries']!.add(entry(602, 60, 4, 8000));
+        expect(run().conflict, contains('one bank row in both'));
+        // The same, this device's twin.
+        mine = copy(base);
+        theirs = copy(base);
+        typed(theirs, matched: true);
+        imported(mine);
+        row(mine, 'entries', 601)['account_id'] = 2;
+        expect(run().conflict, isNotNull);
+      });
+
+      test('the twin locked in a statement there is still asked about', () {
+        typed(mine, matched: true);
+        theirs['reconciliations']!.add({
+          'id': 1,
+          'account_id': 1,
+          'statement_date': '2026-10-31',
+        });
+        imported(theirs, reconciliation: 1);
+        expect(run().conflict, isNotNull);
+      });
     });
 
     test('a bank row joined to the other account\'s row here, and brought '

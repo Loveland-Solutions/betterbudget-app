@@ -400,7 +400,14 @@ ledger are combined without a question whenever what they did can both stand.
   day it was confirmed on; two still waiting that differ are asked about; and one
   scheduled here from a pay or plan the other has changed goes, for scheduling to
   make again); a bank row both imported, when both filed
-  it the same; a phone's entry both took in, found by what it says, since nothing
+  it the same; a bank row one device matched to a typed row (typed there or on a
+  phone) while the other brought it in as its own row, before they met: the typed
+  row kept, with the bank's key, and the imported copy gone, as one device reading
+  the file would have left it, while that copy is still plain (its bank line and
+  one category's; one joined to another bank row, made a transfer or split, or
+  locked in a statement is asked about as before) (#594;
+  the device that matched writes nothing about the copy, so each other device lets
+  its own go when the typed row reaches it); a phone's entry both took in, found by what it says, since nothing
   on the row names the phone's entry.
 - **Asked about instead, with nothing combined** (the whole-ledger question of step
   1): one column of one row changed two ways; a transaction deleted on one and
