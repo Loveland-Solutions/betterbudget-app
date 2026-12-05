@@ -4291,6 +4291,40 @@ void main() {
       expect(ids, containsAll([allowance, samePayer]));
     });
 
+    // Code review, #497: an exchange spent from the merged category is
+    // spent from the one it merged into, not counted as Exchanged again.
+    test(
+      'a merge carries an exchange picked under it; undo puts it back',
+      () async {
+        final trip = await db.createCategory('Trip');
+        final holiday = await db.createCategory('Holiday');
+        final usd = await db.createAccount(
+          name: 'Dollar account',
+          type: AccountType.asset,
+          currency: Currency.usd,
+        );
+        final txn = await db.postExchange(
+          fromAccountId: checking,
+          toAccountId: usd,
+          date: today,
+          today: today,
+          sent: 35000000,
+          received: 100000,
+        );
+        await db.setPreference(spentAsKey(txn), '$trip');
+        final d = await db.deleteCategory(trip, into: holiday);
+        expect(await db.preference(spentAsKey(txn)), '$holiday');
+        final data = await db.loadLedger();
+        expect(
+          data.exchangeSpends(data.txns.firstWhere((t) => t.id == txn)),
+          isTrue,
+        );
+        expect(data.categoryTotals(holiday)[Currency.mnt], 35000000);
+        await db.undeleteCategory(d);
+        expect(await db.preference(spentAsKey(txn)), '$trip');
+      },
+    );
+
     test('merging a category into Income sends its money back', () async {
       final income = await db.incomeCategory();
       final food = await categoryId('Groceries');

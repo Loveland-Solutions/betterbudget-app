@@ -163,8 +163,10 @@ class RegisterActions {
   });
 
   /// The category a transfer into another budget's account is spent under
-  /// in the budget it leaves (#675, piece 4), picked on its chip.
-  final void Function(RegisterRow row, AccountInfo category)? onSpentAs;
+  /// in the budget it leaves (#675, piece 4), picked on its chip; or the
+  /// one money exchanged into another currency is spent from, null for
+  /// none (#497).
+  final void Function(RegisterRow row, AccountInfo? category)? onSpentAs;
 
   /// Split, or an account ("→ Savings"), picked in a row's quick Category
   /// list (#654): the row opens in its editor with it chosen there, since
@@ -472,8 +474,17 @@ class RegisterPanel extends StatelessWidget {
 
   /// Money moved into another budget's account, on the side it leaves:
   /// its chip picks what it's spent under in this budget (#675, piece 4).
+  /// Money exchanged into another currency, on the side it leaves, too:
+  /// its chip picks the category it's spent from, or none (#497).
   bool spends(RegisterRow r) =>
-      r.betweenBudgets && r.amount < 0 && actions.onSpentAs != null;
+      (r.betweenBudgets || r.exchangeOut) &&
+      r.amount < 0 &&
+      actions.onSpentAs != null;
+
+  /// Spent here with no category yet: money into another budget only. An
+  /// exchange with none is Exchanged, not waiting.
+  bool _spendsWithNone(RegisterRow r) =>
+      spends(r) && r.betweenBudgets && r.spentAs == null;
 
   /// The spending categories of the budget [r]'s money leaves, in its
   /// currency.
@@ -556,7 +567,7 @@ class RegisterPanel extends StatelessWidget {
     // (#675, piece 4): it's spent here with none.
     bool waiting(RegisterRow r) =>
         ((uncategorizedId != null && r.categoryId == uncategorizedId) ||
-            (spends(r) && r.spentAs == null)) &&
+            _spendsWithNone(r)) &&
         !(uncategorizedFrom?.isAfter(r.date) ?? false) &&
         !(uncategorizedTo?.isBefore(r.date) ?? false);
     final uncategorized = posted.where(waiting).length;
@@ -718,7 +729,7 @@ class RegisterPanel extends StatelessWidget {
       row: r,
       notCategorized:
           (uncategorizedId != null && r.categoryId == uncategorizedId) ||
-          (spends(r) && r.spentAs == null),
+          _spendsWithNone(r),
       today: today,
       check: unclearedCheck(r.accountId),
       owed: owed,
@@ -734,6 +745,13 @@ class RegisterPanel extends StatelessWidget {
           ? CategoryMenu(
               categories: _spentAsChoices(r),
               current: r.spentAs == null ? null : r.categoryLabel,
+              leading: [
+                if (r.exchangeOut && r.spentAs != null)
+                  (
+                    label: t.rowsExchangeNoCategory,
+                    onTap: () => actions.onSpentAs!(r, null),
+                  ),
+              ],
               onPicked: (c) => actions.onSpentAs!(r, c),
               typeToFind: true,
               builder: builder,

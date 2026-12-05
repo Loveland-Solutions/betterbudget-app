@@ -6799,6 +6799,12 @@ class WordsMn extends Words {
   String get rowsBetweenBudgetsNotCategorized => 'Ангилаагүй';
 
   @override
+  String get rowsExchangeNoCategory => 'Ангиллаас биш';
+
+  @override
+  String get ledgerExchangedNoCategory => 'Валют сольсон гэж тооцлоо';
+
+  @override
   String get rowsNotThisBill => 'Энэ төлбөр биш';
 
   @override

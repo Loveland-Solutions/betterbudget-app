@@ -9063,3 +9063,30 @@ with the total on the heading**.
 - The budget expert's questions about how money is counted (Tithing as a share of each
   paycheck; a credit card's payment asking again for what Groceries set aside; a card
   whose payment changes each month) are for the owner, asked next.
+
+## Money set aside in a category and then exchanged (owner, 2026-12-05, #497)
+
+Since #461 an exchange counts as gone from one currency (**Exchanged** in the sum) and
+come into the other. The budget review found that money given to a "Trip" or "Dollars"
+category and then changed into dollars counted twice: Exchanged took it off Not assigned
+while the category still held it, so the sum read "Assigned too much" by that amount.
+
+Two ways were offered: **A**, the exchange row names the category the money came out
+of, as money moved into another budget's account already does (#675); **B**, nothing on
+the row, and a line beside Exchanged offering to take the amount from a category's
+Assigned, with Undo. The owner picked **A**. B was rejected: it guesses the category and
+asks again for each exchange.
+
+- On the side the money leaves, the exchange row's Category is a chip, **Transfer**
+  until a category is picked, listing that budget's spending categories in the money's
+  currency. Picked, the chip shows the category and the toast says "Filed under Trip",
+  with Undo; the list then starts with **Not from a category**, which puts it back
+  ("Counted as Exchanged"). An exchange with none isn't waiting for a category: it
+  isn't in Not categorized's count and its chip isn't coral.
+- Picked, that side counts as spent from the category, not as Exchanged: Trip's Left
+  goes down and the sum adds up. The other currency still counts what came in as
+  Exchanged. The category's rows and totals list the exchange, and **Reports shows it
+  as spent from Trip** (the trade drawn with A).
+- The same setting as money between budgets (`transfer.spentAs.<row>`), so it reaches
+  the other computers and phones as one already does. The phone's open row has the
+  same choice.

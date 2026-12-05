@@ -1939,13 +1939,15 @@ class _RowEditState extends State<_RowEdit> {
     }
   }
 
-  /// The category money moved to another budget is spent under here.
-  Future<void> _spendAs(AccountInfo c) async {
+  /// The category money moved to another budget is spent under here, or
+  /// the one money exchanged into another currency is spent from, null
+  /// for none (#497).
+  Future<void> _spendAs(AccountInfo? c) async {
     final t = context.t;
     final PhoneActed done;
     try {
       done = await widget.store.actRow(
-        PhoneSetPrefs({spentAsKey(_r.txnId): '${c.id}'}),
+        PhoneSetPrefs({spentAsKey(_r.txnId): c == null ? null : '${c.id}'}),
       );
     } catch (e) {
       debugPrint('Filing money between budgets on the phone failed: $e');
@@ -1957,7 +1959,7 @@ class _RowEditState extends State<_RowEdit> {
       context,
       widget.store,
       done,
-      t.ledgerFiledUnder(c.name),
+      c == null ? t.ledgerExchangedNoCategory : t.ledgerFiledUnder(c.name),
       'spent-as',
     );
   }
@@ -1984,18 +1986,35 @@ class _RowEditState extends State<_RowEdit> {
           // Money leaving this budget for another's account is spent here,
           // under the category picked (#675 piece 4, on the phone #691):
           // picked here, saved at once, with Undo, as the computer's chip.
-          if (_r.betweenBudgets && _r.amount < 0)
+          // Money exchanged into another currency, on the side it leaves,
+          // can be spent from a category the same way, or none (#497).
+          if ((_r.betweenBudgets || _r.exchangeOut) && _r.amount < 0)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: PopupMenuButton<AccountInfo>(
+              // By id: 0 is "Not from a category".
+              child: PopupMenuButton<int>(
                 key: const ValueKey('row-spent-as'),
                 color: Mid.raised,
-                onSelected: (c) => unawaited(_spendAs(c)),
+                onSelected: (id) => unawaited(
+                  _spendAs(
+                    widget.categories.where((c) => c.id == id).firstOrNull,
+                  ),
+                ),
                 itemBuilder: (_) => [
+                  if (_r.exchangeOut && _r.spentAs != null)
+                    PopupMenuItem<int>(
+                      value: 0,
+                      child: Text(
+                        t.rowsExchangeNoCategory,
+                        style: onest(16, color: Mid.ink),
+                      ),
+                    ),
                   for (final c in widget.categories)
-                    if (c.type == AccountType.expense && !isUncategorized(c))
-                      PopupMenuItem<AccountInfo>(
-                        value: c,
+                    if (c.type == AccountType.expense &&
+                        !isUncategorized(c) &&
+                        (!_r.exchangeOut || c.currency == _r.currency))
+                      PopupMenuItem<int>(
+                        value: c.id,
                         child: Text(c.name, style: onest(16, color: Mid.ink)),
                       ),
                 ],
@@ -2009,12 +2028,16 @@ class _RowEditState extends State<_RowEdit> {
                                   .where((c) => c.id == _r.spentAs)
                                   .firstOrNull
                                   ?.name ??
-                              t.rowsBetweenBudgetsNotCategorized,
+                              (_r.exchangeOut
+                                  ? t.startTransfer
+                                  : t.rowsBetweenBudgetsNotCategorized),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: onest(
                             16,
-                            color: _r.spentAs == null ? Mid.coral : Mid.ink,
+                            color: _r.spentAs == null && !_r.exchangeOut
+                                ? Mid.coral
+                                : Mid.ink,
                           ),
                         ),
                       ),

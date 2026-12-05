@@ -538,6 +538,90 @@ void main() {
     expect(n.pools[1].fromBefore, 10000);
   });
 
+  // Money set aside in a category and then exchanged is spent from that
+  // category when its row names it (owner's pick, #497): not Exchanged
+  // too, which had read "Assigned too much".
+  test('money exchanged from a category is spent there, not twice', () {
+    const exchange = 60, dollarFood = 61;
+    final txn = nextId++;
+    TxnData row() => TxnData(
+      id: txn,
+      date: DateTime(2026, 10, 10),
+      entries: [
+        EntryData(id: 901, accountId: checking, amount: -34000000),
+        EntryData(id: 902, accountId: exchange, amount: 34000000),
+        EntryData(
+          id: 903,
+          accountId: exchange,
+          amount: -10000,
+          currency: Currency.usd,
+        ),
+        EntryData(
+          id: 904,
+          accountId: dollars,
+          amount: 10000,
+          currency: Currency.usd,
+        ),
+      ],
+    );
+    LedgerData withPick(String? pick) => ledger(
+      more: [
+        acct(exchange, currencyExchangeName, AccountType.equity),
+        acct(
+          dollarFood,
+          'Food abroad',
+          AccountType.expense,
+          currency: Currency.usd,
+        ),
+      ],
+      amounts: [put(food, oct.start, 34000000)],
+      rows: [move(DateTime(2026, 10, 1), salary, checking, 200000000), row()],
+      prefs: {
+        BudgetKeys.beganIn(Currency.usd): '2026-10-01',
+        spentAsKey(txn): ?pick,
+      },
+    );
+
+    // None picked: Exchanged, and the category still holds its money.
+    final before = of(withPick(null), oct);
+    expect(before.pools.first.exchanged, -34000000);
+    expect(before.lines[food]!.left, 34000000);
+    expect(before.pools.first.notAssigned, 200000000 - 34000000 * 2);
+
+    final d = withPick('$food');
+    final o = of(d, oct);
+    final mnt = o.pools.first, usd = o.pools[1];
+    expect(mnt.exchanged, 0);
+    expect(o.lines[food]!.spent, 34000000);
+    expect(o.lines[food]!.left, 0);
+    expect(mnt.notAssigned, 200000000 - 34000000);
+    // The dollars still came in by the exchange.
+    expect(usd.exchanged, 10000);
+    expect(usd.notAssigned, 10000);
+    // The category's own rows and total list it.
+    expect(d.categoryTotals(food)[Currency.mnt], 34000000);
+    final listed = d.registerAll(categoryId: food).posted;
+    expect(listed.map((r) => r.txnId), [txn]);
+    expect(listed.single.amount, -34000000);
+    // The row, on the side the money leaves, names it.
+    final out = d
+        .registerFor(checking)
+        .posted
+        .firstWhere((r) => r.txnId == txn);
+    expect(out.exchangeOut, isTrue);
+    expect(out.spentAs, food);
+    final into = d
+        .registerFor(dollars)
+        .posted
+        .firstWhere((r) => r.txnId == txn);
+    expect(into.exchangeOut, isFalse);
+    expect(into.spentAs, isNull);
+
+    // A category in another currency can't be picked: Exchanged again.
+    final wrong = of(withPick('$dollarFood'), oct);
+    expect(wrong.pools.first.exchanged, -34000000);
+  });
+
   // Money the household had when the budget began is counted as income
   // that day, once it's typed in (owner, 2026-11-17, #461).
   test('what they had when the budget began counts from that day', () {

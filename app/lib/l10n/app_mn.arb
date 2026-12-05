@@ -1594,6 +1594,8 @@
   "rowsPaidNo": "Үгүй",
   "rowsBetweenBudgetsIncome": "Орлого",
   "rowsBetweenBudgetsNotCategorized": "Ангилаагүй",
+  "rowsExchangeNoCategory": "Ангиллаас биш",
+  "ledgerExchangedNoCategory": "Валют сольсон гэж тооцлоо",
   "rowsNotThisBill": "Энэ төлбөр биш",
   "rowsNotThePayment": "{name} төлбөр биш",
   "rowsNoBillThisTime": "Энэ удаа төлбөр ирээгүй",

@@ -1423,6 +1423,88 @@ void main() {
     );
   });
 
+  testWidgets('money exchanged into dollars is spent from a category picked '
+      'in the open row on the phone, and Not from a category puts it back '
+      '(#497)', (tester) async {
+    late AppDatabase db;
+    late int txn, groceries;
+    Future<PhoneSnapshot> again() async {
+      final data = await db.loadLedger();
+      return snapshotOf(data, today: _now, madeAt: _now);
+    }
+
+    late PhoneSnapshot first;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, _now);
+      final usd = await db.createAccount(
+        name: 'Dollar account',
+        type: AccountType.asset,
+        currency: Currency.usd,
+      );
+      final data = await db.loadLedger();
+      final checking = data.accounts.values
+          .singleWhere((a) => a.name == 'TDB Checking')
+          .id;
+      groceries = data.accounts.values
+          .singleWhere((a) => a.name == 'Groceries')
+          .id;
+      txn = await db.postExchange(
+        fromAccountId: checking,
+        toAccountId: usd,
+        date: _now,
+        today: _now,
+        sent: 35000000,
+        received: 100000,
+      );
+      first = await again();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await _pump(tester, snapshot: first);
+    store.actRowIn = (act) => switch (act) {
+      PhoneSetPrefs() => actOnPrefs(db, act, again),
+      _ => throw UnsupportedError('$act'),
+    };
+    // The tugrik side: the row's key ends in its entry, the side shown.
+    final row = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('register-row-$txn-'),
+    );
+    await tester.ensureVisible(row.first);
+    await tester.tap(row.first);
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const ValueKey('row-spent-as'));
+    expect(chip, findsOneWidget);
+    expect(
+      find.descendant(of: chip, matching: find.text('Transfer')),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries').last);
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      await tester.runAsync(() => db.preference(spentAsKey(txn))),
+      '$groceries',
+    );
+
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Not from a category').last);
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(await tester.runAsync(() => db.preference(spentAsKey(txn))), isNull);
+  });
+
   testWidgets('a row opened in the register is saved into the ledger and '
       'taken back by Undo (#527)', (tester) async {
     late AppDatabase db;

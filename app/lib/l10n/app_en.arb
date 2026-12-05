@@ -10161,6 +10161,14 @@
   "@rowsBetweenBudgetsNotCategorized": {
     "description": "Category chip of a transfer into another budget's account, seen from the account it left, before a category is picked: it is spent in this budget with no category yet. A click picks one."
   },
+  "rowsExchangeNoCategory": "Not from a category",
+  "@rowsExchangeNoCategory": {
+    "description": "In the Category list of money exchanged into another currency, on the side it left, once a category is picked (#497): picking this counts the money as Exchanged on Budget again, not as spent from a category."
+  },
+  "ledgerExchangedNoCategory": "Counted as Exchanged",
+  "@ledgerExchangedNoCategory": {
+    "description": "Toast after 'Not from a category' is picked on an exchange row (#497): Budget counts the money as Exchanged again. 'Exchanged' is the Budget sum's own word (planSumExchanged)."
+  },
   "rowsNotThisBill": "Not this payment",
   "@rowsNotThisBill": {
     "description": "On a row that was taken as a bill paid: it wasn't; the bill comes back as still to pay."

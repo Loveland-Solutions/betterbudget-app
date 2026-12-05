@@ -304,7 +304,7 @@ class MonthOfSpending {
     }
 
     DateTime? first;
-    for (final t in data.txns) {
+    for (final t in data.countedTxns) {
       if (t.scheduled) continue;
       if (!t.entries.any((e) => spending(e) || loanPayment(t, e))) continue;
       if (first == null || t.date.isBefore(first)) first = t.date;
@@ -318,7 +318,7 @@ class MonthOfSpending {
                   .inDays +
               1;
     var spent = 0, loans = 0;
-    for (final t in data.txns) {
+    for (final t in data.countedTxns) {
       if (t.scheduled || t.date.isBefore(start) || t.date.isAfter(end)) {
         continue;
       }

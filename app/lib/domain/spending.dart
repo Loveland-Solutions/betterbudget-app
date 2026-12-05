@@ -138,7 +138,7 @@ List<SpendingPool> _spendingOf(
   // counts it into [BudgetPool.loose].
   final waiting = <Currency, int>{};
   final began = Budget.beganOf(view);
-  for (final t in view.txns) {
+  for (final t in view.countedTxns) {
     if (t.scheduled) continue;
     final d = dateOnly(t.date);
     if (d.isBefore(from) || d.isAfter(e)) continue;
@@ -155,7 +155,7 @@ List<SpendingPool> _spendingOf(
   // the category and leaves them in money with no category. Here they are
   // the category's, in the currency they left the bank in.
   final other = <Currency, Map<int, int>>{};
-  for (final t in view.txns) {
+  for (final t in view.countedTxns) {
     if (t.scheduled) continue;
     final d = dateOnly(t.date);
     if (d.isBefore(from) || d.isAfter(e)) continue;
@@ -372,7 +372,7 @@ CategorySpending? categorySpendingOf(
   var rows = 0, sum = 0;
   final byPayee = <String, int>{};
   final shown = <String, String?>{};
-  for (final t in view.txns) {
+  for (final t in view.countedTxns) {
     if (t.scheduled) continue;
     final d = dateOnly(t.date);
     if (d.isBefore(s) || d.isAfter(e)) continue;
@@ -421,7 +421,7 @@ CategorySpending? _foreignSpendingOf(
   final e = dateOnly(end);
   final cuts = spendingCuts(s, e);
   final amounts = List.filled(cuts.length, 0);
-  for (final t in view.txns) {
+  for (final t in view.countedTxns) {
     if (t.scheduled) continue;
     final d = dateOnly(t.date);
     if (d.isBefore(s) || d.isAfter(e)) continue;

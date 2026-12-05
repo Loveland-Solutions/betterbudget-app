@@ -75,6 +75,8 @@ String rowCategory(Words t, RegisterRow r) => switch (r.kind) {
         : r.spentAs == null
         ? t.rowsBetweenBudgetsNotCategorized
         : r.categoryLabel,
+  // Exchanged money spent from a category (#497).
+  RowKind.transfer when r.exchangeOut && r.spentAs != null => r.categoryLabel,
   RowKind.transfer => t.startTransfer,
   RowKind.split => t.startSplitCategories(r.splitLines.length),
   _ => switch (r.equity) {
