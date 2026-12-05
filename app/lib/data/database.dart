@@ -660,10 +660,16 @@ class DeletedCategory {
     this.budgetIds = const [],
     this.combined = const [],
     this.amountsBefore = const {},
+    this.spentAsMoved = const [],
   ]);
   final int categoryId;
   final int? into;
   final List<int> entryIds;
+
+  /// The keys of rows spent under it by a pick on their chip (money into
+  /// another budget, #675; money exchanged, #497) that a merge moved to
+  /// [into].
+  final List<String> spentAsMoved;
 
   /// Budget amounts that moved with a merge.
   final List<int> budgetIds;
@@ -7156,6 +7162,7 @@ class AppDatabase extends _$AppDatabase {
     final budgetMoved = <int>[];
     final combined = <EntryRow>[];
     final amountsBefore = <int, int>{};
+    final spentAsMoved = <String>[];
     if (into != null) {
       if (into == categoryId) {
         throw NotFoundException(DbProblem.sameCategory);
@@ -7247,6 +7254,23 @@ class AppDatabase extends _$AppDatabase {
       await (update(budgetAmounts)..where((b) => b.id.isIn(budgetMoved))).write(
         BudgetAmountsCompanion(categoryId: Value(into)),
       );
+      // A row spent under it by a pick on its chip is spent under [into]
+      // too, in the same currency (code review, #497): left naming a
+      // deleted category it would count as Exchanged again, beside the
+      // money that moved into [into].
+      if (currencies.toSet().length == 1 && !intoIncome) {
+        final picked =
+            await (select(preferences)..where(
+                  (p) =>
+                      p.key.like('$spentAsPrefix%') &
+                      p.value.equals('$categoryId'),
+                ))
+                .get();
+        for (final p in picked) {
+          await setPreference(p.key, '$into');
+          spentAsMoved.add(p.key);
+        }
+      }
     } else if (await categoryEntryCount(categoryId) > 0) {
       throw LockedException(DbProblem.stillHasRows);
     }
@@ -7260,6 +7284,7 @@ class AppDatabase extends _$AppDatabase {
       budgetMoved,
       combined,
       amountsBefore,
+      spentAsMoved,
     );
   });
 
@@ -7289,6 +7314,11 @@ class AppDatabase extends _$AppDatabase {
     await (update(budgetAmounts)
           ..where((b) => b.id.isIn(d.budgetIds) & b.categoryId.equals(into)))
         .write(BudgetAmountsCompanion(categoryId: Value(d.categoryId)));
+    for (final key in d.spentAsMoved) {
+      if (await preference(key) == '$into') {
+        await setPreference(key, '${d.categoryId}');
+      }
+    }
   });
 
   /// Undo for adding an account: deletes it only while nothing is in it.

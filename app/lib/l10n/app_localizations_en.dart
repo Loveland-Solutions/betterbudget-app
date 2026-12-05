@@ -7016,6 +7016,12 @@ class WordsEn extends Words {
   String get rowsBetweenBudgetsNotCategorized => 'Not categorized';
 
   @override
+  String get rowsExchangeNoCategory => 'Not from a category';
+
+  @override
+  String get ledgerExchangedNoCategory => 'Counted as Exchanged';
+
+  @override
   String get rowsNotThisBill => 'Not this payment';
 
   @override

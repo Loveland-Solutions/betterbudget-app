@@ -4845,10 +4845,12 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// payee is remembered for [c] as well, in the same undo.
   /// What a transfer into another budget's account is spent under in the
   /// budget it leaves (#675, piece 4): a setting on the row, with Undo.
-  Future<void> _spentAs(RegisterRow r, AccountInfo c) => _setPref(
+  Future<void> _spentAs(RegisterRow r, AccountInfo? c) => _setPref(
     spentAsKey(r.txnId),
-    '${c.id}',
-    context.t.ledgerFiledUnder(c.name),
+    c == null ? null : '${c.id}',
+    c == null
+        ? context.t.ledgerExchangedNoCategory
+        : context.t.ledgerFiledUnder(c.name),
     toast: true,
   );
 

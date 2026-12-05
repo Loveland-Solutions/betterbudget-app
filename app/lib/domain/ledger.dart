@@ -437,6 +437,7 @@ class RegisterRow {
     this.bankDay,
     this.bankAmount,
     this.betweenBudgets = false,
+    this.exchangeOut = false,
     this.spentAs,
     this.otherAccountId,
   });
@@ -448,6 +449,10 @@ class RegisterRow {
   /// A transfer from one budget's account into another's (#675, piece 4):
   /// spent in the budget it leaves, Income in the one it goes into.
   final bool betweenBudgets;
+
+  /// The side of an exchange between currencies within one budget the
+  /// money leaves: its chip can pick a category it's spent from (#497).
+  final bool exchangeOut;
 
   /// On the side of [betweenBudgets] the money leaves: the category it is
   /// spent under there ([LedgerData.spentAsOf]); null while none is.
@@ -618,6 +623,7 @@ class RegisterRow {
     bankDay: bankDay,
     bankAmount: bankAmount,
     betweenBudgets: betweenBudgets,
+    exchangeOut: exchangeOut,
     spentAs: spentAs,
   );
 
@@ -665,6 +671,7 @@ class RegisterRow {
         bankDay: bankDay,
         bankAmount: bankAmount,
         betweenBudgets: betweenBudgets,
+        exchangeOut: exchangeOut,
         spentAs: spentAs,
       );
 
@@ -707,6 +714,7 @@ class RegisterRow {
     bankDay: bankDay,
     bankAmount: bankAmount,
     betweenBudgets: betweenBudgets,
+    exchangeOut: exchangeOut,
     spentAs: spentAs,
   );
 }
@@ -862,7 +870,8 @@ List<BillTie> billTies(Map<String, String> prefs, RegisterRow r) => [
 /// (#675, piece 4): the category, in the budget the money leaves, it is
 /// spent under there. With none it is spent with no category yet; in the
 /// budget it goes into, it is Income either way.
-String spentAsKey(int txnId) => 'transfer.spentAs.$txnId';
+const spentAsPrefix = 'transfer.spentAs.';
+String spentAsKey(int txnId) => '$spentAsPrefix$txnId';
 
 /// The account a budget's view files a transfer to another budget under
 /// while no category is picked: deleted, so it is spent with nothing
@@ -2237,8 +2246,13 @@ class LedgerData {
       var sign = 0;
       if (categoryId != null &&
           !t.entries.any((e) => e.accountId == categoryId)) {
-        if (category == null || !betweenBudgets(t)) continue;
+        // An exchange spent from a category is listed there, from the side
+        // the money leaves (#497).
+        if (category == null || !(betweenBudgets(t) || exchangeSpends(t))) {
+          continue;
+        }
         if (category.isIncome) {
+          if (!betweenBudgets(t)) continue;
           sign = 1;
         } else if (spentAsOf(t) == categoryId) {
           sign = -1;
@@ -2300,7 +2314,7 @@ class LedgerData {
     DateTime? to,
   }) {
     final sums = <Currency, int>{};
-    for (final t in txns) {
+    for (final t in countedTxns) {
       if (t.scheduled) continue;
       if (from != null && t.date.isBefore(from)) continue;
       if (to != null && t.date.isAfter(to)) continue;
@@ -2355,9 +2369,47 @@ class LedgerData {
         sides[0]!.budgetId != sides[1]!.budgetId;
   }
 
+  /// Money exchanged into another currency within one budget, with a
+  /// category picked for it on its row ([spentAsKey], #497, owner's pick):
+  /// money set aside in "Trip" and then changed into dollars is spent from
+  /// Trip, not Exchanged, so Trip's Left goes down and the sum still adds
+  /// up. Only the side the money leaves changes; the other currency still
+  /// counts it as Exchanged in.
+  bool exchangeSpends(TxnData t) =>
+      isExchange(t) && !betweenBudgets(t) && spentAsOf(t) != null;
+
+  /// [txns] as the budget, Reports and a category's totals count them: an
+  /// exchange that [exchangeSpends] has its side through the exchange, in
+  /// the currency the money leaves, under the category picked instead.
+  late final List<TxnData> countedTxns = [
+    for (final t in txns)
+      if (exchangeSpends(t)) _spentExchange(t) else t,
+  ];
+
+  TxnData _spentExchange(TxnData t) {
+    final category = spentAsOf(t)!;
+    final c = accounts[category]!.currency;
+    return t.withEntries([
+      for (final e in t.entries)
+        if (e.accountId == _exchangeId && e.amount > 0 && e.currency == c)
+          EntryData(
+            id: e.id,
+            accountId: category,
+            amount: e.amount,
+            cleared: e.cleared,
+            reconciliationId: e.reconciliationId,
+            currency: e.currency,
+          )
+        else
+          e,
+    ]);
+  }
+
   /// The category a transfer between budgets is spent under in the budget
   /// the money leaves ([spentAsKey]), while it is still one of that
-  /// budget's spending categories in the money's currency; else null.
+  /// budget's spending categories in the money's currency; else null. An
+  /// exchange within one budget has one only when picked
+  /// ([exchangeSpends]).
   ///
   /// With none picked, a payment into a card or loan of another budget is
   /// spent under that card's payment category, when it is the budget's the
@@ -2378,6 +2430,9 @@ class LedgerData {
         c.currency == from.currency;
     final picked = accounts[int.tryParse(prefs[spentAsKey(t.id)] ?? '')];
     if (fits(picked)) return picked!.id;
+    // Money exchanged within one budget is spent only under the category
+    // picked for it (#497); with none, it is Exchanged.
+    if (!betweenBudgets(t)) return null;
     final into = t.entries
         .where((e) => e.amount > 0 && e.accountId != _exchangeId)
         .map((e) => accounts[e.accountId])
@@ -2458,7 +2513,16 @@ class LedgerData {
 
     final rec = _reconciliationsById[e.reconciliationId];
     final between = kind == RowKind.transfer && betweenBudgets(t);
-    final spentAs = between && e.amount < 0 ? spentAsOf(t) : null;
+    // Money exchanged within one budget can be spent from a category on
+    // the side it leaves (#497).
+    final exchangeOut =
+        kind == RowKind.transfer &&
+        !between &&
+        exchanged != null &&
+        e.amount < 0;
+    final spentAs = (between || exchangeOut) && e.amount < 0
+        ? spentAsOf(t)
+        : null;
     if (spentAs != null) label = accounts[spentAs]!.label;
     return RegisterRow(
       currency: accounts[e.accountId]!.isBalanceSheet
@@ -2505,6 +2569,7 @@ class LedgerData {
       bankDay: e.bankDay,
       bankAmount: e.bankAmount,
       betweenBudgets: between,
+      exchangeOut: exchangeOut,
       spentAs: spentAs,
       estimate: switch (_schedulesById[t.payScheduleId]) {
         final p? when p.varies => p.amountOn(t.date),

@@ -9751,6 +9751,18 @@ abstract class Words {
   /// **'Not categorized'**
   String get rowsBetweenBudgetsNotCategorized;
 
+  /// In the Category list of money exchanged into another currency, on the side it left, once a category is picked (#497): picking this counts the money as Exchanged on Budget again, not as spent from a category.
+  ///
+  /// In en, this message translates to:
+  /// **'Not from a category'**
+  String get rowsExchangeNoCategory;
+
+  /// Toast after 'Not from a category' is picked on an exchange row (#497): Budget counts the money as Exchanged again. 'Exchanged' is the Budget sum's own word (planSumExchanged).
+  ///
+  /// In en, this message translates to:
+  /// **'Counted as Exchanged'**
+  String get ledgerExchangedNoCategory;
+
   /// On a row that was taken as a bill paid: it wasn't; the bill comes back as still to pay.
   ///
   /// In en, this message translates to:

@@ -1011,7 +1011,7 @@ class Budget {
       m[c] = (m[c] ?? 0) + v;
     }
 
-    for (final t in data.txns) {
+    for (final t in data.countedTxns) {
       if (t.scheduled) continue;
       final d = dateOnly(t.date);
       // Paid out of money that counts, in this currency.

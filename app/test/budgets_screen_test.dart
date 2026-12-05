@@ -464,6 +464,67 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('money exchanged into dollars is spent from the category '
+      'picked on its row, with undo, and Not from a category puts it back '
+      '(#497)', (tester) async {
+    final db = await pumpLedger(tester);
+    late int trip, txn;
+    await tester.runAsync(() async {
+      final data = await db.loadLedger();
+      final home = data.openAccounts.firstWhere(
+        (a) => a.name == 'TDB Checking',
+      );
+      final usd = await db.createAccount(
+        name: 'Dollar account',
+        type: AccountType.asset,
+        currency: Currency.usd,
+      );
+      trip = await db.createCategory('Trip');
+      txn = await db.postExchange(
+        fromAccountId: home.id,
+        toAccountId: usd,
+        date: DateTime(2026, 9, 15),
+        today: DateTime(2026, 9, 20),
+        sent: 35000000,
+        received: 100000,
+      );
+    });
+    await settle(tester);
+    await tester.tap(find.text('TDB Checking').first);
+    await tester.pumpAndSettle();
+    // With none picked it is a transfer, and nothing waits for a category.
+    await tester.tap(find.widgetWithText(CategoryChip, 'Transfer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not from a category'), findsNothing);
+    // Typed into the list's box, and Enter takes the line left.
+    await tester.enterText(find.byType(TextField).last, 'Trip');
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    expect((await stored(tester, db)).prefs[spentAsKey(txn)], '$trip');
+    expect(find.widgetWithText(CategoryChip, 'Trip'), findsOneWidget);
+
+    await undo(tester);
+    expect((await stored(tester, db)).prefs[spentAsKey(txn)], isNull);
+
+    await tester.runAsync(() => db.setPreference(spentAsKey(txn), '$trip'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(CategoryChip, 'Trip'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Not from a category').last);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    expect((await stored(tester, db)).prefs[spentAsKey(txn)], isNull);
+    expect(find.text('Counted as Exchanged'), findsWidgets);
+    await tidy(tester, db);
+  });
+
   testWidgets("Delete… on a budget's row says what it holds and moves its "
       'accounts into Household by default; Undo brings it back', (
     tester,
