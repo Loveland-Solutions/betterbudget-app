@@ -36,7 +36,7 @@ import 'phone.dart'
         phoneNamePrefix,
         phoneTakenKey,
         showSourceKey;
-import 'sync.dart' show SyncKeys, isSharedRowId;
+import 'sync.dart' show MadeHow, SyncKeys, isSharedRowId;
 
 typedef Row = Map<String, Object?>;
 
@@ -724,6 +724,7 @@ class _Combine {
             (t) => since.contains(t['id']),
           );
     for (final t in fresh.where(counts)) {
+      if (_gone.contains(t['id'])) continue;
       final on = day(t);
       if (on == null) continue;
       for (final e in _entriesOf(mine, t['id'])) {
@@ -1387,6 +1388,9 @@ class _Combine {
     final baseById = {
       for (final e in [...?base['entries']]) e['id']: e,
     };
+    final mineTxns = {
+      for (final t in mine['transactions'] ?? const <Row>[]) t['id']: t,
+    };
     final dropped = <Object?>{};
     for (final e in [...?theirs['entries']]) {
       final same = here[e['import_key']];
@@ -1414,6 +1418,28 @@ class _Combine {
       }
       // Gone with an earlier entry of the same transaction.
       if (dropped.contains(e['transaction_id'])) continue;
+      // The file read on both before they met: on one a typed row (here or
+      // on a phone) took the bank row, on the other it came in as a row of
+      // its own. One purchase: the typed row is kept with the bank's key,
+      // as one device reading the file would have left it, and the
+      // imported twin goes (#594).
+      final twinThere = _importedTwin(theirs, theirsOnly, e);
+      // Here it may be in the agreed ledger already: the device that took
+      // the bank row onto a typed row leaves it out without a word, so each
+      // other device lets its own copy go when the typed row reaches it.
+      final twinHere = _importedTwin(mine, mineTxns, same);
+      if (twinThere != null && _tookKey(mine, same)) {
+        _dropTheirs(twinThere);
+        dropped.add(twinThere['id']);
+        continue;
+      }
+      if (twinHere != null && _tookKey(theirs, e)) {
+        if (!_gone.contains(twinHere['id'])) {
+          _mineGoes(twinHere);
+          _gone.add(twinHere['id']);
+        }
+        continue;
+      }
       final t = theirsOnly[e['transaction_id']];
       final m = mineOnly[same['transaction_id']];
       if (t == null || m == null) {
@@ -1426,6 +1452,48 @@ class _Combine {
       _dropTheirs(t);
       dropped.add(t['id']);
     }
+  }
+
+  /// This computer's transactions [_sameBankRows] took out as the twin of
+  /// a typed row the other matched to the same bank row.
+  final _gone = <Object?>{};
+
+  /// The transaction of [entry] in [of], among [txns], when it is still a
+  /// plain row brought in from a bank's file: this bank line and one
+  /// category's, nothing else of the person's in it. One joined to another
+  /// bank row, made a transfer or split, or locked in a statement holds
+  /// more than this bank row, and is asked about as before.
+  Row? _importedTwin(LedgerRows of, Map<Object?, Row> txns, Row entry) {
+    final t = txns[entry['transaction_id']];
+    if (t == null || t['made_how'] != MadeHow.imported) return null;
+    if (t['deleted_at'] != null) return null;
+    final lines = _entriesOf(of, t['id']);
+    if (lines.length != 2) return null;
+    if (lines.any((x) => x['reconciliation_id'] != null)) return null;
+    final other = lines.where((x) => x['id'] != entry['id']).singleOrNull;
+    if (other == null || other['import_key'] != null) return null;
+    final account = _index(
+      'accounts',
+      of['accounts'],
+    )['${other['account_id']}'];
+    final type = account?['type'];
+    return type == null || type == 'asset' || type == 'liability' ? null : t;
+  }
+
+  /// Whether [entry], in [of], is a typed row's that took the bank's key
+  /// on that side: its transaction typed (on a computer or a phone), and
+  /// the entry new there or without the key before.
+  bool _tookKey(LedgerRows of, Row entry) {
+    final t = _index(
+      'transactions',
+      of['transactions'],
+    )['${entry['transaction_id']}'];
+    if (t == null || t['deleted_at'] != null) return false;
+    if (t['made_how'] != MadeHow.typed && t['made_how'] != MadeHow.phone) {
+      return false;
+    }
+    final was = _index('entries', base['entries'])['${entry['id']}'];
+    return was == null || was['import_key'] != entry['import_key'];
   }
 
   /// Whether [of] has transaction [id] live where [base] had it deleted.
@@ -1992,6 +2060,8 @@ class _Combine {
         if (until is! String) continue;
         for (final e in other['entries'] ?? const <Row>[]) {
           final date = dates[e['transaction_id']];
+          // The twin of the reconciled side's own typed row: gone.
+          if (_gone.contains(e['transaction_id'])) continue;
           if (e['account_id'] != r['account_id'] ||
               e['cleared'] == 0 ||
               date == null ||
