@@ -80,8 +80,8 @@ Tanan checks it (#90).
 | --- | --- | --- |
 | Google Play (`mn.lls.betterbudget`) | 0.170.1 (951) on Internal testing, 2026-12-02: Reports, Recurring payments, a split paying each of its payments; production 0.170.1 (951), sent to Google's review 2026-12-02; alpha keeps 0.157.5 (890) | Google's review of production |
 | Microsoft Store (`9NH3HJNFJN4G`) | 0.159.1 | 0.170.1 in certification since 2026-12-02, set to publish by itself when it passes |
-| Mac App Store, "The BetterBudget" | 0.159.1 (900), live; free in every country but France, the EU since the trader details were verified 2026-11-25 (#375) | 0.170.1 (953) in Apple's review since 2026-12-02. Not sold in France (owner, 2026-11-25; ROADMAP) |
-| iPhone App Store, same record | Nothing yet; TestFlight has 0.157.5 (890) | 0.157.5 (890) in Apple's review since 2026-11-26, replacing 0.157.0 (taken out of review, the same version renamed); the Review Notes and recording kept. A check with Google Drive on a real iPhone is on #114 |
+| Mac App Store, "The BetterBudget" | 0.170.1 (953), live (passed review by 2026-12-05); free in every country but France, the EU since the trader details were verified 2026-11-25 (#375) | Nothing. Not sold in France (owner, 2026-11-25; ROADMAP) |
+| iPhone App Store, same record | Nothing yet; TestFlight has 0.157.5 (890) | 0.157.5 (890) waiting for Apple's review since 2026-11-26 (still not started 2026-12-05), replacing 0.157.0 (taken out of review, the same version renamed); the Review Notes and recording kept. A check with Google Drive on a real iPhone is on #114 |
 
 Listings lead with building wealth (ADR 0004); Play's and the Microsoft Store's follow
 when next changed (#377). Every store lists it free. No downloads from GitHub (owner, 2026-10-20,
