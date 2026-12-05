@@ -9090,3 +9090,26 @@ asks again for each exchange.
 - The same setting as money between budgets (`transfer.spentAs.<row>`), so it reaches
   the other computers and phones as one already does. The phone's open row has the
   same choice.
+
+## A memo on the phone's entry screen (owner, 2026-12-05, #386)
+
+Owner, 2026-11-07: "there's no memo field on the mobile app. That's bad." A receipt's
+detail ("АИ-92", "QPay") is written down where the spending happens.
+
+- **Memo is a row on the entry screen's card**, tapped to type in a box as Payee is
+  (the owner's pick of two). An entry saves it as its row's memo on every computer; a
+  split's too, a transfer's too; opened again to fix, it is there; Clear empties it.
+  A memo typed and then emptied is none. Rejected: Memo as a second line in the box
+  Payee opens (no new row, but out of sight until Payee is tapped, and a transfer,
+  which has no Payee row, could have none).
+- **Date and Memo share the row**, Date on the left half and Memo on the right (the
+  owner's pick, once told what a full row costs). A full Memo row made the rows above
+  the pad scroll on her Galaxy (2 points at ordinary text, 20 with her text turned up),
+  where nothing scrolls today, and about 43 points on an iPhone SE or small Android.
+  Rejected: the full row, scrolling. On its half a long memo is cut short (the whole
+  of it is in the box), and a date this year shows as `12.04`, another year's in full.
+- A computer on a build from before takes such an entry in without its memo, and
+  the row is then the same on every computer, so the memo is gone for that entry;
+  the phone and computers are updated together, so this is only while one lags.
+- The waiting list's line under an entry ends with its memo, after the date: it is
+  what tells two alike apart (from the budget review).

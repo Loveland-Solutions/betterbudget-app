@@ -432,7 +432,12 @@ class PhoneEntry {
     required this.madeAt,
     this.lines = const [],
     this.remember = false,
+    this.memo,
   });
+
+  /// What she wrote under Memo (#386): the row's memo once taken in. Null
+  /// when nothing was.
+  final String? memo;
 
   /// The box under the category was ticked: the ledger remembers the
   /// category for the payee when it takes the entry in (#403).
@@ -459,6 +464,7 @@ class PhoneEntry {
     madeAt: madeAt,
     lines: lines,
     remember: remember,
+    memo: memo,
   );
 
   /// The same entry with a category made on the phone named by the
@@ -472,6 +478,7 @@ class PhoneEntry {
     date: date,
     madeAt: madeAt,
     remember: remember,
+    memo: memo,
     lines: [
       for (final l in lines)
         (
@@ -1294,6 +1301,7 @@ List<PhoneEntry> ownEntriesOf(LedgerData data, Set<int> ids, String device) {
         amountMinor: account.amount,
         date: t.date,
         madeAt: t.date,
+        memo: t.memo,
         lines: split
             ? [
                 for (final e in others)
