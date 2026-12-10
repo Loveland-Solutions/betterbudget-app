@@ -1162,7 +1162,30 @@ computer"). No schema change; the change file's form is the same.
   finished arriving (the small change file came first): it is waited for, never
   taken (from the budget review). Until 0.157.1 a computer back with changes of
   its own waited for another computer to bring them in, for good if none came
-  back.
+  back. From the catch-up's review (0.174.1, #451): at the catch-up, a folder's
+  ledger that lacks what this one has (of another computer's, of its own from
+  before its cut, or of another's up to its cut) is waited for while another
+  member wrote its file in the last 45 days, since that member writes a newer
+  one; with none, once it has stood unchanged ten minutes of looks (it isn't
+  still coming down), it was put back older, and it is the whole-ledger
+  question rather than a wait for good. Only a cut the folder's ledger lacks
+  holds the catch-up back; a file resting on a third computer's changes comes
+  in on the next look. Outside the catch-up, a folder's ledger put back older
+  than another computer's cut is written afresh by this one, which waits for
+  that computer, the only one holding what came before its cut: nothing is
+  lost, and the two end the same once it is back (pinned by a test). The folder's side of a question asked at the catch-up
+  says when it was changed where a change file still holds that change and the
+  folder's ledger holds it too; one from before its writer's cut is in no file,
+  and says no time. A look while that question is open doesn't read both whole
+  ledgers again. An answer the other computer gave over this computer's very
+  version, knowing everything this one did up to its cut and the change that
+  made the row so, settles the row (`answeredThis` in `fold.dart`; a row
+  changed here since and changed back is still asked); before, the rule for a row changed before the
+  cut came first, and "Keep mine" at a catch-up was asked again on the other
+  computer. "Keep this computer's ledger" chosen while behind another's cut
+  holds on both: by then the other was away 45 days too, so this computer's
+  log is cut past it, and the other, back, catches up from the folder's ledger
+  that holds the choice (pinned by a test, no code needed).
 - **Weighed and left:** waiting for every computer the folder's vector names (an
   id met there may be a computer long gone, which would hold every file back
   for ever); a computer away longer than 45 days costs one download of the

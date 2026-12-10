@@ -318,4 +318,47 @@ void main() {
     expect(r.before!['amount_minor'], -7000);
     expect(r.after!['amount_minor'], -6000);
   });
+
+  group('an answer given over this row after this computer’s cut (#451)', () {
+    FoldChange at(String op, Row before, Row after, int seq, {int? knew}) =>
+        FoldChange(
+          tbl: 'transactions',
+          pk: {'id': 1},
+          op: op,
+          before: before,
+          after: after,
+          seq: seq,
+          knew: knew,
+        );
+    // The other changed it while away (knowing this computer up to 50),
+    // then at its catch-up answered "Keep mine" over this computer's
+    // version (knowing it up to the cut, 100).
+    final theirs = [
+      at('update', txn(1, 'o'), txn(1, 'b'), 7, knew: 50),
+      at('resolve', txn(1, 'a'), txn(1, 'b'), 8, knew: 100),
+    ];
+    final mine = {
+      'transactions': [txn(1, 'a')],
+    };
+
+    test('settles the row: the other’s answer is taken', () {
+      final out = foldChanges(mine, theirs, cut: 100);
+      expect(find(out.base, 1)!['memo'], 'a');
+      expect(find(out.theirs, 1)!['memo'], 'b');
+    });
+
+    test('unless the row was changed here since and changed back: no '
+        'common ground, so both changes are seen', () {
+      final out = foldChanges(
+        mine,
+        theirs,
+        mineAll: [
+          at('update', txn(1, 'a'), txn(1, 'x'), 101),
+          at('update', txn(1, 'x'), txn(1, 'a'), 102),
+        ],
+        cut: 100,
+      );
+      expect(find(out.base, 1)!['memo'], 'o');
+    });
+  });
 }
