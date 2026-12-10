@@ -5,7 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../domain/sync.dart' show SyncKeys;
+import '../domain/sync.dart' show SyncKeys, actErase, actRestore;
 import 'database.dart';
 import 'encryption.dart';
 import 'keys.dart';
@@ -385,6 +385,8 @@ class Backups {
       'before-new-ledger-',
       fromFolderPrefix,
       splitPrefix,
+      othersErasePrefix,
+      othersRestorePrefix,
     ]) {
       final pattern = RegExp('^$kind\\d{8}-\\d{6}\\.(?:sqlite|betterbudget)\$');
       for (final old in (await _files(pattern)).skip(_restoreKeep)) {
@@ -603,6 +605,7 @@ class Backups {
         sourceKeyBind: c.sourceKeyBind,
         fromFolder: fromFolder,
         onlyIfDigest: onlyIfDigest,
+        madeAt: c.madeAt,
       );
     } on ChangedSinceException {
       if (before.existsSync()) await before.delete();
@@ -617,14 +620,25 @@ class Backups {
 
   /// Saves what's here as `before-restore-….betterbudget`, before another
   /// computer's changes are brought into it (ADR 0005, "Combine"): Restore
-  /// from… opens it.
-  Future<File> keepBefore(DateTime now) async {
+  /// from… opens it. Before another computer's erase or restore comes in,
+  /// [act] names the copy for it and keeps it apart from the everyday ones,
+  /// each kind its own five (#451).
+  Future<File> keepBefore(DateTime now, {String? act}) async {
     final dir = (await folder())!;
     await dir.create(recursive: true);
-    final file = _unused(dir, 'before-restore-', now);
+    final file = _unused(dir, switch (act) {
+      actErase => othersErasePrefix,
+      actRestore => othersRestorePrefix,
+      _ => 'before-restore-',
+    }, now);
     await db.copyTo(file.path);
     return file;
   }
+
+  /// What a copy kept before another computer's erase came in is named
+  /// with, and before its restore.
+  static const othersErasePrefix = 'before-others-erase-';
+  static const othersRestorePrefix = 'before-others-restore-';
 
   /// What a file kept by [keepFromFolder] is named with.
   static const fromFolderPrefix = 'from-folder-';

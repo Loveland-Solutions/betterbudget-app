@@ -8619,6 +8619,96 @@ abstract class Words {
   /// **'Changes from another computer'**
   String get ledgerCombinedOther;
 
+  /// Popup title when another computer that shares this ledger chose Erase everything, and this computer has now erased it too. {computer} is what the other computer is called, like “Tom’s MacBook Air”. Its second line is ledgerOthersBeforeKept. It has no Undo: it isn’t what the person at this computer did.
+  ///
+  /// In en, this message translates to:
+  /// **'{computer} erased everything'**
+  String ledgerOthersErased(String computer);
+
+  /// As ledgerOthersErased, when the other computer’s name isn’t known.
+  ///
+  /// In en, this message translates to:
+  /// **'Another computer erased everything'**
+  String get ledgerOthersErasedUnnamed;
+
+  /// Popup title when another computer that shares this ledger restored one of its backups, and this ledger now matches that backup too. {date} is the day the copy was made, said as in ledgerRestoredFrom. Its second line is ledgerOthersBeforeKept. No Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'{computer} restored the copy from {date}'**
+  String ledgerOthersRestored(String computer, String date);
+
+  /// As ledgerOthersRestored, when the other computer’s name isn’t known.
+  ///
+  /// In en, this message translates to:
+  /// **'Another computer restored the copy from {date}'**
+  String ledgerOthersRestoredUnnamed(String date);
+
+  /// Popup title when another computer undid its Erase everything, so what it had erased came back here too.
+  ///
+  /// In en, this message translates to:
+  /// **'{computer} undid Erase everything'**
+  String ledgerOthersUndidErase(String computer);
+
+  /// As ledgerOthersUndidErase, when the other computer’s name isn’t known.
+  ///
+  /// In en, this message translates to:
+  /// **'Another computer undid Erase everything'**
+  String get ledgerOthersUndidEraseUnnamed;
+
+  /// Popup title when another computer undid its restore of a backup, so this ledger is back as it was before that restore.
+  ///
+  /// In en, this message translates to:
+  /// **'{computer} undid restoring the copy from {date}'**
+  String ledgerOthersUndidRestore(String computer, String date);
+
+  /// As ledgerOthersUndidRestore, when the other computer’s name isn’t known.
+  ///
+  /// In en, this message translates to:
+  /// **'Another computer undid restoring the copy from {date}'**
+  String ledgerOthersUndidRestoreUnnamed(String date);
+
+  /// Second line of ledgerOthersErased and ledgerOthersRestored: a copy of this computer’s ledger from just before was kept, and Restore from… opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer’s ledger from before is saved in Backups'**
+  String get ledgerOthersBeforeKept;
+
+  /// Line under ledgerOthersErased or ledgerOthersRestored, when an account or category that the other computer’s erase or restore took out stays on this computer, because transactions were added to it here before the erase or restore arrived. {account} is its name.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} stays, holding only what was added to it here before this came in.'**
+  String ledgerStayed(String account);
+
+  /// As ledgerStayed, when two or more stay. {count} is how many.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} accounts and categories stay, holding only what was added to them here before this came in.'**
+  String ledgerStayedMany(int count);
+
+  /// Line in the popup that says changes came from another computer, when an account or category deleted on this computer (by Erase everything, a restore or Delete) came back because a person on the other computer added transactions to it. {account} is its name.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} is back: {computer} added to it, though it had been deleted here.'**
+  String ledgerCameBack(String account, String computer);
+
+  /// As ledgerCameBack, when the other computer’s name isn’t known.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} is back: another computer added to it, though it had been deleted here.'**
+  String ledgerCameBackUnnamed(String account);
+
+  /// As ledgerCameBack, when two or more came back. {count} is how many.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} accounts and categories are back: {computer} added to them, though they had been deleted here.'**
+  String ledgerCameBackMany(int count, String computer);
+
+  /// As ledgerCameBackMany, when the other computer’s name isn’t known.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} accounts and categories are back: another computer added to them, though they had been deleted here.'**
+  String ledgerCameBackManyUnnamed(int count);
+
   /// Second line of the popup that says transactions came from another computer (ledgerCombinedFrom), when some of them have the same account and amount, within a few days, as a transaction entered on this computer: a purchase one person typed and the other imported from the bank. Both are in the ledger; the popup’s Show button opens the row. {count} is how many.
   ///
   /// In en, this message translates to:

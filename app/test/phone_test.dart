@@ -53,7 +53,7 @@ import 'package:betterbudget/domain/payee_rules.dart'
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/domain/readiness.dart' show ReadyKeys, isGoal;
 import 'package:betterbudget/domain/spending.dart';
-import 'package:betterbudget/domain/sync.dart' show MadeHow;
+import 'package:betterbudget/domain/sync.dart' show MadeHow, actErase;
 import 'package:betterbudget/import/mapping.dart' show ImportRow, importKeys;
 import 'package:betterbudget/phone_preview.dart';
 import 'package:betterbudget/ui/appearance.dart';
@@ -5882,12 +5882,37 @@ void main() {
       'computer says it, with no Undo', (tester) async {
     final store = await _pump(tester);
     store.news.value = [
-      (transactions: 4, others: 0, payee: null, from: 'Tom’s MacBook Air'),
+      (
+        transactions: 4,
+        others: 0,
+        payee: null,
+        from: 'Tom’s MacBook Air',
+        act: null,
+      ),
     ];
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('brought-in')), findsOneWidget);
     expect(find.textContaining('Tom’s MacBook Air'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('another computer’s erase is said in its own words (#451)', (
+    tester,
+  ) async {
+    final store = await _pump(tester);
+    store.news.value = [
+      (
+        transactions: 40,
+        others: 12,
+        payee: null,
+        from: 'Tom’s MacBook Air',
+        act: (act: actErase, undone: false, made: null),
+      ),
+    ];
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Tom’s MacBook Air erased everything'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
   });
 

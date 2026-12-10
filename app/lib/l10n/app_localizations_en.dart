@@ -6131,6 +6131,77 @@ class WordsEn extends Words {
   String get ledgerCombinedOther => 'Changes from another computer';
 
   @override
+  String ledgerOthersErased(String computer) {
+    return '$computer erased everything';
+  }
+
+  @override
+  String get ledgerOthersErasedUnnamed => 'Another computer erased everything';
+
+  @override
+  String ledgerOthersRestored(String computer, String date) {
+    return '$computer restored the copy from $date';
+  }
+
+  @override
+  String ledgerOthersRestoredUnnamed(String date) {
+    return 'Another computer restored the copy from $date';
+  }
+
+  @override
+  String ledgerOthersUndidErase(String computer) {
+    return '$computer undid Erase everything';
+  }
+
+  @override
+  String get ledgerOthersUndidEraseUnnamed =>
+      'Another computer undid Erase everything';
+
+  @override
+  String ledgerOthersUndidRestore(String computer, String date) {
+    return '$computer undid restoring the copy from $date';
+  }
+
+  @override
+  String ledgerOthersUndidRestoreUnnamed(String date) {
+    return 'Another computer undid restoring the copy from $date';
+  }
+
+  @override
+  String get ledgerOthersBeforeKept =>
+      'This computer’s ledger from before is saved in Backups';
+
+  @override
+  String ledgerStayed(String account) {
+    return '$account stays, holding only what was added to it here before this came in.';
+  }
+
+  @override
+  String ledgerStayedMany(int count) {
+    return '$count accounts and categories stay, holding only what was added to them here before this came in.';
+  }
+
+  @override
+  String ledgerCameBack(String account, String computer) {
+    return '$account is back: $computer added to it, though it had been deleted here.';
+  }
+
+  @override
+  String ledgerCameBackUnnamed(String account) {
+    return '$account is back: another computer added to it, though it had been deleted here.';
+  }
+
+  @override
+  String ledgerCameBackMany(int count, String computer) {
+    return '$count accounts and categories are back: $computer added to them, though they had been deleted here.';
+  }
+
+  @override
+  String ledgerCameBackManyUnnamed(int count) {
+    return '$count accounts and categories are back: another computer added to them, though they had been deleted here.';
+  }
+
+  @override
   String ledgerCombinedAlike(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

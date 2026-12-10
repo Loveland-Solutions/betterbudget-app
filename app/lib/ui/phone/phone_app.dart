@@ -1307,13 +1307,17 @@ class _PhoneHomeState extends State<PhoneHome> {
     final news = widget.store.news.value;
     if (news.isEmpty || !mounted) return;
     final one = news.length == 1 ? news.single : null;
-    final label = combinedLabel(
-      context.t,
-      transactions: news.fold(0, (s, n) => s + n.transactions),
-      others: news.fold(0, (s, n) => s + n.others),
-      payee: one?.payee,
-      from: one?.from,
-    );
+    // An erase or a restore among them is what is said (#451).
+    final acted = news.lastWhere((n) => n.act != null, orElse: () => news.last);
+    final label =
+        actLabel(context.t, acted.act, from: acted.from) ??
+        combinedLabel(
+          context.t,
+          transactions: news.fold(0, (s, n) => s + n.transactions),
+          others: news.fold(0, (s, n) => s + n.others),
+          payee: one?.payee,
+          from: one?.from,
+        );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(

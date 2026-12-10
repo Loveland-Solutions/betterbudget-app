@@ -69,6 +69,48 @@ const changeLogTable = 'changes';
 const appliedMarkerOp = 'applied';
 const appliedMarkerTable = 'sync';
 
+/// A row of the change log that says what the person did in the changes
+/// before it (#451): an erase, or a restore of this ledger, or the undo of
+/// one. No row's change: its `tbl` is [actTable], which no ledger table is
+/// called, so the fold and `combine` pass over it, as every build since
+/// change files does. Its `after` is the act ([actKey]), whether it was
+/// undone ([actUndoneKey]) and, for a restore, the backup's day
+/// ([actMadeKey]).
+const actOp = 'act';
+const actTable = '';
+const actKey = 'act';
+const actUndoneKey = 'undone';
+const actMadeKey = 'made';
+const actErase = 'erase';
+const actRestore = 'restore';
+
+/// What the person did, from an act note's `after`; null when it is none.
+typedef PersonAct = ({String act, bool undone, DateTime? made});
+
+PersonAct? actOfNote(String op, Map<String, Object?>? after) {
+  if (op != actOp || after == null) return null;
+  final act = after[actKey];
+  if (act is! String) return null;
+  final made = after[actMadeKey];
+  return (
+    act: act,
+    undone: after[actUndoneKey] == true,
+    made: made is String ? DateTime.tryParse(made) : null,
+  );
+}
+
+/// What the person did, over [acts] in the order they were made: an act
+/// and its undo cancel, and a redo after them is the act again. Null when
+/// nothing is left to say: an erase undone before anyone looked is no
+/// erase (#451).
+PersonAct? netAct(List<PersonAct> acts) {
+  PersonAct? out;
+  for (final a in acts) {
+    out = a.undone && out != null && !out.undone && out.act == a.act ? null : a;
+  }
+  return out;
+}
+
 /// Where a log was cut (ADR 0005 step 5, compaction): the key in the
 /// `before` of the note left at the cut, whose `seq` is the cut. Every
 /// change up to it was dropped, being in every reader's ledger and the

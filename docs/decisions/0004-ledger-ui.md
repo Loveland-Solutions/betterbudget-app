@@ -3450,7 +3450,24 @@ Built as step 2 of "More than one computer on one ledger"
   when it also changed something that isn't a new transaction (one changed or
   deleted counts here, so the number is only ever of rows that arrived); "Changes
   from …" when no transaction is new. Its second line is the folder and the time,
-  unless there is something to look at.
+  unless there is something to look at. Another computer's erase or restore is said
+  as what that person did (0.174.2, #451, from the review of step 5's second part,
+  decided along the owner's lines): "The laptop erased everything", "The laptop
+  restored the copy from 20 November 2026" (the words of this computer's own
+  "Restored the copy from …"), or "… undid Erase everything" / "… undid restoring
+  the copy from …", with "This computer’s ledger from before is saved in Backups"
+  under an erase or a restore. An erase undone before this computer looked is no
+  erase: only what is left is said. Still no Undo. The copy is kept as
+  `before-others-erase-…` or `before-others-restore-…`, five of each, apart from the
+  everyday `before-restore-…` copies, which turn over within a day. The phone's
+  notice says the same title. On the computer that erased, an account or category
+  that comes back because a person on another computer added to it says so: "Cash
+  wallet is back: The laptop added to it, though it had been deleted here" (not for
+  a payday or payment the app scheduled by itself). On the other side, one the erase
+  took out that stays, because something was added to it here before the erase
+  came: "TDB Checking stays, holding only what was added to it here before this
+  came in." Rejected: counting the rows ("412 transactions and other changes
+  from …"), which said nothing of what happened.
 - **Undo is only for what the person at this computer did or decided** (owner,
   2026-10-10, asked whether Undo on that popup should say first that it takes Tom's
   four transactions out of the ledger on both computers, or give way to Show: "Only
