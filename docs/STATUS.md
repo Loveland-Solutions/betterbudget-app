@@ -78,9 +78,9 @@ Tanan checks it (#90).
 
 | Store | Has | Waiting |
 | --- | --- | --- |
-| Google Play (`mn.lls.betterbudget`) | 0.174.0 (984) on Internal testing, 2026-12-10: the phone's memo, Move to budget…, money exchanged out of a category, one bank file on two devices; production 0.174.0 (984), sent to Google's review 2026-12-10; alpha keeps 0.157.5 (890) | Google's review of production |
-| Microsoft Store (`9NH3HJNFJN4G`) | 0.159.1 | 0.170.1 in certification since 2026-12-02, set to publish by itself when it passes |
-| Mac App Store, "The BetterBudget" | 0.170.1 (953), live (passed review by 2026-12-05); free in every country but France, the EU since the trader details were verified 2026-11-25 (#375) | Nothing. Not sold in France (owner, 2026-11-25; ROADMAP) |
+| Google Play (`mn.lls.betterbudget`) | 0.174.0 (984) on Internal testing, 2026-12-10: the phone's memo, Move to budget…, money exchanged out of a category, one bank file on two devices; production 0.174.0 (984), sent to Google's review 2026-12-10; alpha 0.174.0 (984), the same day | Google's review of production |
+| Microsoft Store (`9NH3HJNFJN4G`) | 0.170.1 | 0.174.0 in certification since 2026-12-10 (tag v0.174.0), set to publish by itself when it passes |
+| Mac App Store, "The BetterBudget" | 0.170.1 (953), live (passed review by 2026-12-05); free in every country but France, the EU since the trader details were verified 2026-11-25 (#375) | 0.174.0 (984) waiting for Apple's review since 2026-12-10, released on approval. Not sold in France (owner, 2026-11-25; ROADMAP) |
 | iPhone App Store, same record | 0.157.5 (890), live (passed review 2026-12-09, the iPhone's first), released on approval. It can't read a folder's ledger a computer on 0.160.0 or later has saved: it says the ledger may be from a newer BetterBudget | 0.174.0 (984) waiting for Apple's review since 2026-12-10, released on approval, with the same Review Notes and recording. A check with Google Drive on a real iPhone is on #114 |
 
 Listings lead with building wealth (ADR 0004); Play's and the Microsoft Store's follow
