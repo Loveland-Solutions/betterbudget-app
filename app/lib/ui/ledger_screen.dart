@@ -619,19 +619,28 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (!mounted) return;
     final t = context.t;
     final n = done.transactions;
-    final label = combinedLabel(
-      t,
-      transactions: n,
-      others: done.others,
-      payee: done.payee,
-      from: done.from.savedByName,
-    );
+    final from = done.from.savedByName;
+    final said = actLabel(t, done.act, from: from);
+    final label =
+        said ??
+        combinedLabel(
+          t,
+          transactions: n,
+          others: done.others,
+          payee: done.payee,
+          from: from,
+        );
     // Below zero, where it wasn't or was less before, said by what made
     // it, as the Budget page names it (#470).
     final short = overNow.entries
         .where((e) => e.value.total > (overBefore[e.key]?.total ?? 0))
         .firstOrNull;
     final extra = [
+      // An erase or a restore that came: this computer's ledger from before
+      // it is in Backups, under a name of its own (#451).
+      if (said != null && done.act?.undone == false) t.ledgerOthersBeforeKept,
+      ?cameBackLine(t, done.cameBack, from: from),
+      ?stayedLine(t, done.stayed),
       if (done.alike.isNotEmpty) t.ledgerCombinedAlike(done.alike.length),
       if (short != null)
         switch ((

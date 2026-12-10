@@ -268,6 +268,19 @@ typedef CombinedIn = ({
 
   /// When one transaction came: its payee, for the popup's title.
   String? payee,
+
+  /// What the other computer did, when its changes were an erase, a
+  /// restore or the undo of one: said in its own words (#451).
+  PersonAct? act,
+
+  /// Accounts and categories deleted here that came back because the other
+  /// added to them since, by name (#451).
+  List<String> cameBack,
+
+  /// Accounts and categories the other's erase or restore took out that
+  /// stay here, holding what was added to them here before it came, by
+  /// name (#451).
+  List<String> stayed,
 });
 
 /// The folder no longer holds what [CloudFolder.keepMine] wrote: another
@@ -1158,118 +1171,129 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// What both changed two ways is asked first ([FolderStanding.rows]);
   /// with [picks], the person's choice for each of [asks], it is worked out
   /// again with them and made with the rest.
-  Future<CombinedIn?> bringIn(DateTime now, {Map<String, Pick>? picks}) =>
-      _queued(() async {
-        final path = value.path;
-        var plan = _plan;
-        final seen = _seen;
-        if (path == null ||
-            plan == null ||
-            seen == null ||
-            (plan.file == null && plan.theirs != seen.theirs.look.digest)) {
-          return null;
-        }
-        if (picks != null) {
-          final file = plan.file;
-          if ((file == null && plan.catchUp == null) ||
-              plan.found.asks.any((a) => !picks.containsKey(a.id))) {
-            return null;
-          }
-          _picks[plan.theirs] = {...picks};
-          final again = file != null
-              ? await _planFor(file, plan.mine)
-              : await _catchUpPlan(
-                  seen.theirs,
-                  await _computerId(),
-                  await backups.db.syncState(),
-                  plan.mine,
-                );
-          if (again == null ||
-              again.found.asking ||
-              again.found.conflict != null) {
-            _picks.remove(plan.theirs);
-            return null;
-          }
-          plan = again;
-          _plan = plan;
-        }
-        if (plan.found.conflict != null ||
-            plan.found.asking ||
-            (plan.found.ops.isEmpty &&
-                plan.found.resolutions.isEmpty &&
-                plan.taken.isEmpty &&
-                plan.file == null &&
-                plan.catchUp == null)) {
-          return null;
-        }
-        final dir = (await backups.folder())!;
-        await dir.create(recursive: true);
-        final before = await backups.keepBefore(now);
-        try {
-          if (plan.found.ops.isNotEmpty ||
-              plan.found.resolutions.isNotEmpty ||
-              plan.file != null ||
-              plan.catchUp != null) {
-            await backups.db.applyCombined(
-              plan.found.ops,
-              onlyIfDigest: plan.mine,
-              resolutions: [...plan.found.resolutions, ...plan.taken],
-              applied: plan.file == null
-                  ? null
-                  : (computer: plan.computer!, seq: plan.upTo!),
-              vector: plan.catchUp ?? const {},
-              rowsCame: plan.file?.changes.any((c) => !c.isApplied) ?? true,
+  Future<CombinedIn?> bringIn(
+    DateTime now, {
+    Map<String, Pick>? picks,
+  }) => _queued(() async {
+    final path = value.path;
+    var plan = _plan;
+    final seen = _seen;
+    if (path == null ||
+        plan == null ||
+        seen == null ||
+        (plan.file == null && plan.theirs != seen.theirs.look.digest)) {
+      return null;
+    }
+    if (picks != null) {
+      final file = plan.file;
+      if ((file == null && plan.catchUp == null) ||
+          plan.found.asks.any((a) => !picks.containsKey(a.id))) {
+        return null;
+      }
+      _picks[plan.theirs] = {...picks};
+      final again = file != null
+          ? await _planFor(file, plan.mine)
+          : await _catchUpPlan(
+              seen.theirs,
+              await _computerId(),
+              await backups.db.syncState(),
+              plan.mine,
             );
-          }
-        } on ChangedSinceException {
-          if (before.existsSync()) await before.delete();
-          // The choices were for a ledger that is no longer this one: not
-          // kept to be made by the next look without asking.
-          if (picks != null) _picks.remove(plan.theirs);
-          return null;
-        } on CantCombineException {
-          if (before.existsSync()) await before.delete();
-          _cantCombine = '${plan.mine}|${plan.theirs}';
-          _plan = null;
-          value = CloudFolderState(
-            path: path,
-            copiedAt: value.copiedAt,
-            standing: FolderStanding.apart,
-          );
-          return null;
-        }
-        _mine = null;
-        _plan = null;
-        if (plan.file == null && plan.catchUp == null) {
-          _broughtIn = plan.theirs;
-        }
-        if (plan.catchUp != null) _picks.remove(plan.theirs);
-        final header = plan.file?.header;
-        return (
-          before: before,
-          transactions: plan.found.transactions,
-          others: plan.found.others,
-          alike: plan.found.alike,
-          from: header == null
-              ? seen.theirs.look
-              : LedgerLook(
-                  schemaVersion: header.schema,
-                  digest: '',
-                  seal: null,
-                  computers: SyncComputers(const {}, {
-                    header.computer: ?header.name,
-                  }),
-                  savedBy: header.computer,
-                  savedAt: header.writtenAt,
-                ),
-          modified: header?.writtenAt ?? seen.theirs.modified,
-          quiet:
-              plan.found.transactions == 0 &&
-              plan.found.others == 0 &&
-              plan.found.alike.isEmpty,
-          payee: plan.found.payee,
+      if (again == null || again.found.asking || again.found.conflict != null) {
+        _picks.remove(plan.theirs);
+        return null;
+      }
+      plan = again;
+      _plan = plan;
+    }
+    if (plan.found.conflict != null ||
+        plan.found.asking ||
+        (plan.found.ops.isEmpty &&
+            plan.found.resolutions.isEmpty &&
+            plan.taken.isEmpty &&
+            plan.file == null &&
+            plan.catchUp == null)) {
+      return null;
+    }
+    final dir = (await backups.folder())!;
+    await dir.create(recursive: true);
+    final act = netAct([
+      for (final c in plan.file?.changes ?? const <ChangeRecord>[]) ?c.act,
+    ]);
+    final before = await backups.keepBefore(
+      now,
+      act: act == null || act.undone ? null : act.act,
+    );
+    try {
+      if (plan.found.ops.isNotEmpty ||
+          plan.found.resolutions.isNotEmpty ||
+          plan.file != null ||
+          plan.catchUp != null) {
+        await backups.db.applyCombined(
+          plan.found.ops,
+          onlyIfDigest: plan.mine,
+          resolutions: [...plan.found.resolutions, ...plan.taken],
+          applied: plan.file == null
+              ? null
+              : (computer: plan.computer!, seq: plan.upTo!),
+          vector: plan.catchUp ?? const {},
+          rowsCame: plan.file?.changes.any((c) => !c.isApplied) ?? true,
         );
-      });
+      }
+    } on ChangedSinceException {
+      if (before.existsSync()) await before.delete();
+      // The choices were for a ledger that is no longer this one: not
+      // kept to be made by the next look without asking.
+      if (picks != null) _picks.remove(plan.theirs);
+      return null;
+    } on CantCombineException {
+      if (before.existsSync()) await before.delete();
+      _cantCombine = '${plan.mine}|${plan.theirs}';
+      _plan = null;
+      value = CloudFolderState(
+        path: path,
+        copiedAt: value.copiedAt,
+        standing: FolderStanding.apart,
+      );
+      return null;
+    }
+    _mine = null;
+    _plan = null;
+    if (plan.file == null && plan.catchUp == null) {
+      _broughtIn = plan.theirs;
+    }
+    if (plan.catchUp != null) _picks.remove(plan.theirs);
+    final header = plan.file?.header;
+    return (
+      before: before,
+      transactions: plan.found.transactions,
+      others: plan.found.others,
+      alike: plan.found.alike,
+      from: header == null
+          ? seen.theirs.look
+          : LedgerLook(
+              schemaVersion: header.schema,
+              digest: '',
+              seal: null,
+              computers: SyncComputers(const {}, {
+                header.computer: ?header.name,
+              }),
+              savedBy: header.computer,
+              savedAt: header.writtenAt,
+            ),
+      modified: header?.writtenAt ?? seen.theirs.modified,
+      quiet:
+          plan.found.transactions == 0 &&
+          plan.found.others == 0 &&
+          plan.found.alike.isEmpty &&
+          plan.found.cameBack.isEmpty &&
+          act == null,
+      payee: plan.found.payee,
+      act: act,
+      cameBack: plan.found.cameBack,
+      stayed: act == null || act.undone ? const <String>[] : plan.found.stayed,
+    );
+  });
 
   // ---------- change files (step 3) ----------
 
@@ -1879,8 +1903,9 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       mineDigest,
       theirs.digest,
       found.modified.microsecondsSinceEpoch,
-      for (final e in state.applied.entries.toList()
-        ..sort((a, b) => a.key.compareTo(b.key)))
+      for (final e
+          in state.applied.entries.toList()
+            ..sort((a, b) => a.key.compareTo(b.key)))
         '${e.key}=${e.value}',
     ].join('|');
     final cached = _catchUpCache;

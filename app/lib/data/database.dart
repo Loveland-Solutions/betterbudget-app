@@ -1841,6 +1841,27 @@ class AppDatabase extends _$AppDatabase {
     ),
   );
 
+  /// Says in the log what the person did in the changes just written (an
+  /// erase, a restore of this ledger, or the undo of one), so another
+  /// computer can say it in its own words rather than count rows (#451).
+  Future<void> _logAct(String act, {bool undone = false, DateTime? made}) =>
+      into(changes).insert(
+        ChangesCompanion.insert(
+          tbl: actTable,
+          pk: '{}',
+          op: actOp,
+          after: Value(
+            jsonEncode({
+              actKey: act,
+              if (undone) actUndoneKey: true,
+              if (made != null) actMadeKey: dateKey(dateOnly(made)),
+            }),
+          ),
+          atMs: _now,
+          withSchema: schemaVersion,
+        ),
+      );
+
   /// This computer's changes after [seq], oldest first.
   Future<List<ChangeRow>> changesSince(int seq) =>
       (select(changes)
@@ -2472,6 +2493,7 @@ class AppDatabase extends _$AppDatabase {
     bool fromFolder = false,
     String? onlyIfDigest,
     bool whole = false,
+    DateTime? madeAt,
   }) async {
     const parentsFirst = [
       // An account names its budget (#675).
@@ -2535,6 +2557,9 @@ class AppDatabase extends _$AppDatabase {
               0,
             );
           }
+          // Said to the others by its backup's day; a whole restore put
+          // back by its undo has none, and is said as its rows.
+          if (madeAt != null) await _logAct(actRestore, made: madeAt);
           return changesSince(from - 1);
         }
         // A whole ledger put in isn't row-by-row changes of this
@@ -2697,6 +2722,18 @@ class AppDatabase extends _$AppDatabase {
             unbalanced.first.read<int>('transaction_id'),
             0,
           );
+        }
+        // The undo of an erase or a restore says so, and its redo says the
+        // act again, so another computer never says an act that was taken
+        // back (#451).
+        for (final c in done.reversed) {
+          final act = actOfNote(
+            c.op,
+            c.after == null ? null : (jsonDecode(c.after!) as Map).cast(),
+          );
+          if (act == null) continue;
+          await _logAct(act.act, undone: !act.undone, made: act.made);
+          break;
         }
         return changesSince(start - 1);
       });
@@ -6213,6 +6250,7 @@ class AppDatabase extends _$AppDatabase {
     // Starting clean was the choice: a backup isn't offered at the next
     // launch.
     await setPreference(SetupKeys.backupOffer, SetupKeys.backupOfferNo);
+    await _logAct(actErase);
     return changesSince(from - 1);
   });
 

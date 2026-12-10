@@ -1290,6 +1290,26 @@ changes." No schema change; every row in a ledger file stays as it is.
   `cloud_folder_test.dart` through the real screen (both dialogs' lines,
   golden `erase_shared.png`).
 
+- **From its review, built 2026-12-10 (0.174.2, #451).** An erase, a restore of
+  this ledger and the undo or redo of either write an act note into the log
+  (`actOp`, `tbl` empty, its `after` the act, whether undone, and a restore's
+  backup day; `_logAct` in `database.dart`, written again flipped by
+  `revertChanges`). Naming no table, it is passed over by the fold and `combine`
+  in every build since change files. The other computer works out what is left of the acts in
+  what it brings in (`netAct`: an act and its undo cancel, a redo is the act again;
+  `CombinedIn.act`): the popup and the phone's notice say it
+  ("The laptop erased everything"), and the copy kept before is named for it,
+  kept apart from the everyday ones. An account or category this computer deleted
+  that another's rows bring back (`_keepNamedParents`) is listed
+  (`Combined.cameBack`, only for a row a person made, not a scheduled one) and said
+  on the popup; on the receiving side, one the act took out that stays because
+  something here still names it is listed too (`Combined.stayed`). A restore with
+  no backup day (a whole restore put back by its undo) writes no note, and is said
+  as its rows. A phone entry in an account an
+  erase took out no longer waits for good: since the phone keeps its own ledger
+  (0.115), its entry puts the account back like any other computer's, so that
+  leftover needed nothing.
+
 **Left of step 5** (#451): the digest guard at equal vectors; cleanup of `(1)`
 copies; the red line's words for a file waited for; the older look's
 leftovers; settling by the rule with three or more computers; the soak.

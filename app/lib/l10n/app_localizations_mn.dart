@@ -5932,6 +5932,77 @@ class WordsMn extends Words {
   String get ledgerCombinedOther => 'Өөр компьютерээс орсон өөрчлөлт';
 
   @override
+  String ledgerOthersErased(String computer) {
+    return '$computer компьютер бүгдийг устгалаа';
+  }
+
+  @override
+  String get ledgerOthersErasedUnnamed => 'Өөр компьютер бүгдийг устгалаа';
+
+  @override
+  String ledgerOthersRestored(String computer, String date) {
+    return '$computer компьютер $date өдрийн хуулбарыг сэргээлээ';
+  }
+
+  @override
+  String ledgerOthersRestoredUnnamed(String date) {
+    return 'Өөр компьютер $date өдрийн хуулбарыг сэргээлээ';
+  }
+
+  @override
+  String ledgerOthersUndidErase(String computer) {
+    return '$computer компьютер бүгдийг устгасныг буцаалаа';
+  }
+
+  @override
+  String get ledgerOthersUndidEraseUnnamed =>
+      'Өөр компьютер бүгдийг устгасныг буцаалаа';
+
+  @override
+  String ledgerOthersUndidRestore(String computer, String date) {
+    return '$computer компьютер $date өдрийн хуулбарыг сэргээснээ буцаалаа';
+  }
+
+  @override
+  String ledgerOthersUndidRestoreUnnamed(String date) {
+    return 'Өөр компьютер $date өдрийн хуулбарыг сэргээснээ буцаалаа';
+  }
+
+  @override
+  String get ledgerOthersBeforeKept =>
+      'Энэ компьютерийн өмнөх дэвтэр Нөөц хуулбарт хадгалагдсан';
+
+  @override
+  String ledgerStayed(String account) {
+    return '$account үлдлээ: үүнийг ирэхээс өмнө энд нэмсэн зүйл л дотор нь байна.';
+  }
+
+  @override
+  String ledgerStayedMany(int count) {
+    return '$count данс, ангилал үлдлээ: үүнийг ирэхээс өмнө энд нэмсэн зүйл л дотор нь байна.';
+  }
+
+  @override
+  String ledgerCameBack(String account, String computer) {
+    return '$account буцаж ирлээ: энд устгагдсан байсан ч $computer компьютер түүнд нэмсэн.';
+  }
+
+  @override
+  String ledgerCameBackUnnamed(String account) {
+    return '$account буцаж ирлээ: энд устгагдсан байсан ч өөр компьютер түүнд нэмсэн.';
+  }
+
+  @override
+  String ledgerCameBackMany(int count, String computer) {
+    return '$count данс, ангилал буцаж ирлээ: энд устгагдсан байсан ч $computer компьютер тэдгээрт нэмсэн.';
+  }
+
+  @override
+  String ledgerCameBackManyUnnamed(int count) {
+    return '$count данс, ангилал буцаж ирлээ: энд устгагдсан байсан ч өөр компьютер тэдгээрт нэмсэн.';
+  }
+
+  @override
   String ledgerCombinedAlike(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

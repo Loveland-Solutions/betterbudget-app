@@ -126,6 +126,10 @@ class ChangeRecord {
   /// change ([appliedMarkerOp]).
   bool get isApplied => op == appliedMarkerOp;
 
+  /// What the person did in the changes before it (an erase, a restore,
+  /// or the undo of one); null for any other change ([actOp]).
+  PersonAct? get act => actOfNote(op, after);
+
   /// For [isApplied]: the vector.
   Map<String, int> get vector => {
     for (final e in (after ?? const {}).entries)

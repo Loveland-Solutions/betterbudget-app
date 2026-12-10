@@ -349,8 +349,11 @@ void main() {
     final mark = await db.lastChangeSeq();
     await db.startNewLedger(today, keepCategories: false);
     final rows = await since(mark);
-    // Rows deleted; the two settings an erase writes added.
-    expect(rows.map((r) => r.op).toSet(), {'delete', 'insert'});
+    // Rows deleted; the two settings an erase writes added; and last, the
+    // note that says it was an erase (#451).
+    expect(rows.map((r) => r.op).toSet(), {'delete', 'insert', actOp});
+    expect(rows.last.op, actOp);
+    expect(rows.last.after, contains(actErase));
     expect(rows.where((r) => r.op == 'insert').map((r) => r.tbl).toSet(), {
       'preferences',
     });

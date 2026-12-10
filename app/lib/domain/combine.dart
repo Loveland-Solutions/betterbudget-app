@@ -223,6 +223,8 @@ class Combined {
     this.asks = const [],
     this.resolutions = const [],
     this.payee,
+    this.cameBack = const [],
+    this.stayed = const [],
   }) : conflict = null,
        asking = false;
   const Combined.conflict(String this.conflict)
@@ -233,6 +235,8 @@ class Combined {
       asks = const [],
       resolutions = const [],
       payee = null,
+      cameBack = const [],
+      stayed = const [],
       asking = false;
 
   /// Things both computers changed that need an answer, with nothing
@@ -244,6 +248,8 @@ class Combined {
       alike = const [],
       resolutions = const [],
       payee = null,
+      cameBack = const [],
+      stayed = const [],
       conflict = null,
       asking = true;
 
@@ -277,6 +283,16 @@ class Combined {
 
   /// When one transaction came: its payee, for the popup's title.
   final String? payee;
+
+  /// The accounts and categories deleted here (an erase among them) that
+  /// come back because the other added to them since, by name: only what
+  /// was added since is in them (#451).
+  final List<String> cameBack;
+
+  /// The accounts and categories the other took out (an erase or a
+  /// restore among them) that stay here because something here still
+  /// names them, by name (#451).
+  final List<String> stayed;
 
   /// Why the two can't be combined without asking; for the log, not the
   /// screen. Null when they can.
@@ -528,6 +544,8 @@ Combined combine({
         asks: asks,
         resolutions: [...run.resolutions, ...found.resolutions],
         payee: found.payee,
+        cameBack: found.cameBack,
+        stayed: found.stayed,
       );
     } on _Ask catch (a) {
       // Asked about twice: left out of the comparison and still in the way.
@@ -695,6 +713,15 @@ class _Combine {
     return Combined(
       ops,
       resolutions: _keptParents,
+      cameBack: [
+        for (final r in _cameBack)
+          if (r['name'] case final String name) name,
+      ],
+      stayed: [
+        for (final r in _keptParents)
+          if (r.table == 'accounts')
+            if (r.after?['name'] case final String name) name,
+      ],
       transactions: _arrived.length,
       others: _others + _touched.difference(_arrived).length,
       alike: _alike(),
@@ -2087,6 +2114,9 @@ class _Combine {
   /// missing: an entry kept may need its transaction, which needs its payee.
   final _keptParents = <Resolution>[];
 
+  /// Accounts and categories deleted here that the other's rows bring back.
+  final _cameBack = <Row>[];
+
   void _keepNamedParents() {
     final full = _theirsFull ?? theirs;
     var again = true;
@@ -2125,11 +2155,24 @@ class _Combine {
             // Deleted here: the other's row comes back, or, where the
             // other never changed it, the row as both had it.
             _insert(parent, back);
+            // Said only when a row the person made names it: a payday or
+            // payment the app scheduled by itself is no one's doing.
+            if (parent == 'accounts' && _madeByPerson(table, r)) {
+              _cameBack.add(back);
+            }
             again = true;
           }
         }
       }
     }
+  }
+
+  /// Whether [r], a row of [table] that names an account, is one a person
+  /// made: an entry of a transaction that isn't scheduled.
+  bool _madeByPerson(String table, Row r) {
+    if (table != 'entries') return false;
+    final t = result['transactions']!['${r['transaction_id']}'];
+    return t != null && t['scheduled'] != 1;
   }
 
   void _checkReferences() {

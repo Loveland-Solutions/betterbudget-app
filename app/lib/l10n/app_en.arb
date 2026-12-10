@@ -8907,6 +8907,138 @@
   "@ledgerCombinedOther": {
     "description": "As ledgerCombinedOtherFrom, when the other computer’s name isn’t known."
   },
+  "ledgerOthersErased": "{computer} erased everything",
+  "@ledgerOthersErased": {
+    "description": "Popup title when another computer that shares this ledger chose Erase everything, and this computer has now erased it too. {computer} is what the other computer is called, like “Tom’s MacBook Air”. Its second line is ledgerOthersBeforeKept. It has no Undo: it isn’t what the person at this computer did.",
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOthersErasedUnnamed": "Another computer erased everything",
+  "@ledgerOthersErasedUnnamed": {
+    "description": "As ledgerOthersErased, when the other computer’s name isn’t known."
+  },
+  "ledgerOthersRestored": "{computer} restored the copy from {date}",
+  "@ledgerOthersRestored": {
+    "description": "Popup title when another computer that shares this ledger restored one of its backups, and this ledger now matches that backup too. {date} is the day the copy was made, said as in ledgerRestoredFrom. Its second line is ledgerOthersBeforeKept. No Undo.",
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOthersRestoredUnnamed": "Another computer restored the copy from {date}",
+  "@ledgerOthersRestoredUnnamed": {
+    "description": "As ledgerOthersRestored, when the other computer’s name isn’t known.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOthersUndidErase": "{computer} undid Erase everything",
+  "@ledgerOthersUndidErase": {
+    "description": "Popup title when another computer undid its Erase everything, so what it had erased came back here too.",
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOthersUndidEraseUnnamed": "Another computer undid Erase everything",
+  "@ledgerOthersUndidEraseUnnamed": {
+    "description": "As ledgerOthersUndidErase, when the other computer’s name isn’t known."
+  },
+  "ledgerOthersUndidRestore": "{computer} undid restoring the copy from {date}",
+  "@ledgerOthersUndidRestore": {
+    "description": "Popup title when another computer undid its restore of a backup, so this ledger is back as it was before that restore.",
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOthersUndidRestoreUnnamed": "Another computer undid restoring the copy from {date}",
+  "@ledgerOthersUndidRestoreUnnamed": {
+    "description": "As ledgerOthersUndidRestore, when the other computer’s name isn’t known.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOthersBeforeKept": "This computer’s ledger from before is saved in Backups",
+  "@ledgerOthersBeforeKept": {
+    "description": "Second line of ledgerOthersErased and ledgerOthersRestored: a copy of this computer’s ledger from just before was kept, and Restore from… opens it."
+  },
+  "ledgerStayed": "{account} stays, holding only what was added to it here before this came in.",
+  "@ledgerStayed": {
+    "description": "Line under ledgerOthersErased or ledgerOthersRestored, when an account or category that the other computer’s erase or restore took out stays on this computer, because transactions were added to it here before the erase or restore arrived. {account} is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerStayedMany": "{count} accounts and categories stay, holding only what was added to them here before this came in.",
+  "@ledgerStayedMany": {
+    "description": "As ledgerStayed, when two or more stay. {count} is how many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerCameBack": "{account} is back: {computer} added to it, though it had been deleted here.",
+  "@ledgerCameBack": {
+    "description": "Line in the popup that says changes came from another computer, when an account or category deleted on this computer (by Erase everything, a restore or Delete) came back because a person on the other computer added transactions to it. {account} is its name.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerCameBackUnnamed": "{account} is back: another computer added to it, though it had been deleted here.",
+  "@ledgerCameBackUnnamed": {
+    "description": "As ledgerCameBack, when the other computer’s name isn’t known.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerCameBackMany": "{count} accounts and categories are back: {computer} added to them, though they had been deleted here.",
+  "@ledgerCameBackMany": {
+    "description": "As ledgerCameBack, when two or more came back. {count} is how many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerCameBackManyUnnamed": "{count} accounts and categories are back: another computer added to them, though they had been deleted here.",
+  "@ledgerCameBackManyUnnamed": {
+    "description": "As ledgerCameBackMany, when the other computer’s name isn’t known.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ledgerCombinedAlike": "{count, plural, =1{1 looks the same as one already here} other{{count} look the same as ones already here}}",
   "@ledgerCombinedAlike": {
     "description": "Second line of the popup that says transactions came from another computer (ledgerCombinedFrom), when some of them have the same account and amount, within a few days, as a transaction entered on this computer: a purchase one person typed and the other imported from the bank. Both are in the ledger; the popup’s Show button opens the row. {count} is how many.",

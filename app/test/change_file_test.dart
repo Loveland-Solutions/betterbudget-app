@@ -6,6 +6,8 @@ import 'package:betterbudget/data/change_file.dart';
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/folder_io.dart';
+import 'package:betterbudget/domain/fold.dart';
+import 'package:betterbudget/domain/sync.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -320,5 +322,37 @@ void main() {
       ),
       50,
     );
+  });
+
+  group('what the person did, from the act notes (#451)', () {
+    const erase = (act: actErase, undone: false, made: null);
+    const unerase = (act: actErase, undone: true, made: null);
+
+    test('an act and its undo cancel; a redo is the act again', () {
+      expect(netAct([erase]), erase);
+      expect(netAct([erase, unerase]), isNull);
+      expect(netAct([erase, unerase, erase]), erase);
+      expect(netAct([unerase]), unerase);
+      expect(netAct(const []), isNull);
+    });
+
+    test('a note names no table, so folding passes over it', () {
+      final mine = {
+        'transactions': [
+          {'id': 1, 'memo': 'a'},
+        ],
+      };
+      final out = foldChanges(mine, [
+        FoldChange(
+          tbl: actTable,
+          pk: const {},
+          op: actOp,
+          before: null,
+          after: const {actKey: actErase},
+        ),
+      ]);
+      expect(out.theirs, mine);
+      expect(out.base, mine);
+    });
   });
 }

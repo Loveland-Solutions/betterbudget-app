@@ -67,7 +67,8 @@ import '../domain/phone.dart';
 import '../domain/money.dart' show Currency;
 import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
 import '../domain/setup.dart' show SetupKeys;
-import '../domain/sync.dart' show SyncKeys, appliedMarkerOp, sharedRowId;
+import '../domain/sync.dart'
+    show PersonAct, SyncKeys, actOp, appliedMarkerOp, sharedRowId;
 import 'account_edit.dart';
 import 'backup.dart';
 import 'cloud_folder.dart';
@@ -115,6 +116,10 @@ typedef PhoneNews = ({
   int others,
   String? payee,
   String? from,
+
+  /// When the changes were another computer's erase, restore or the undo
+  /// of one (#451).
+  PersonAct? act,
 });
 
 /// What waits for an answer on the phone: [asks] are things changed on this
@@ -1370,6 +1375,7 @@ class PhoneSync implements PhoneLedgerSource {
               others: done.others,
               payee: done.payee,
               from: done.from.savedByName,
+              act: done.act,
             ));
           }
           continue;
@@ -1450,7 +1456,7 @@ class PhoneSync implements PhoneLedgerSource {
     final ids = <int>{};
     var others = 0;
     for (final c in await db.changesSince(seen)) {
-      if (c.op == appliedMarkerOp) continue;
+      if (c.op == appliedMarkerOp || c.op == actOp) continue;
       if (c.tbl == 'entries') continue;
       if (c.tbl != 'transactions') {
         others++;
@@ -1480,6 +1486,7 @@ class PhoneSync implements PhoneLedgerSource {
         others: done.others,
         payee: done.payee,
         from: done.from.savedByName,
+        act: done.act,
       ));
     }
     _asking = null;
