@@ -54,6 +54,13 @@ void writePhoneInbox(File file, Uint8List? key, PhoneInbox inbox) {
         'CREATE TABLE entry_lines (entry_id TEXT NOT NULL, '
         'category_id TEXT NOT NULL, amount_minor INTEGER NOT NULL)',
       );
+      // What was written under Memo (#386), only where something was. A
+      // file from before has no such table, and a build from before reads
+      // the entry without it.
+      db.execute(
+        'CREATE TABLE entry_memos (entry_id TEXT PRIMARY KEY, '
+        'memo TEXT NOT NULL)',
+      );
       // A category's plan and the accounts it isn't paid from, as its New
       // category page set them. A computer from before reads neither and
       // makes the category bare.
@@ -133,6 +140,9 @@ void writePhoneInbox(File file, Uint8List? key, PhoneInbox inbox) {
           e.date.toIso8601String(),
           e.madeAt.toIso8601String(),
         ]);
+        if (e.memo case final memo?) {
+          db.execute('INSERT INTO entry_memos VALUES (?, ?)', [e.id, memo]);
+        }
         for (final l in e.lines) {
           db.execute('INSERT INTO entry_lines VALUES (?, ?, ?)', [
             e.id,
@@ -174,6 +184,8 @@ String phoneInboxSaying(PhoneInbox inbox) => jsonEncode([
       e.date.toIso8601String(),
       e.madeAt.toIso8601String(),
       for (final l in e.lines) [l.categoryId, l.amountMinor],
+      // Only when there is one: an entry from before says the same.
+      if (e.memo case final memo?) ['memo', memo],
     ],
   for (final c in inbox.counts)
     [
@@ -205,6 +217,11 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
         [table],
       ).isNotEmpty;
+      final memos = <String, String>{
+        if (has('entry_memos'))
+          for (final r in db.select('SELECT * FROM entry_memos'))
+            r['entry_id'] as String: r['memo'] as String,
+      };
       final plans = <String, CategoryPlan>{};
       if (has('category_plans')) {
         for (final r in db.select('SELECT * FROM category_plans')) {
@@ -277,6 +294,7 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
               date: DateTime.parse(r['date'] as String),
               madeAt: DateTime.parse(r['made_at'] as String),
               lines: lines[r['id']] ?? const [],
+              memo: memos[r['id']],
             ),
         ],
         counts: [

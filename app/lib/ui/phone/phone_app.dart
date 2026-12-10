@@ -880,6 +880,9 @@ class _Draft extends ChangeNotifier {
   /// until ticked.
   bool remember = false;
 
+  /// What's written under Memo (#386); null while nothing is.
+  String? memo;
+
   bool get isSplit => lines.isNotEmpty;
 
   void change(VoidCallback make) {
@@ -955,6 +958,7 @@ class _Draft extends ChangeNotifier {
     lines = [];
     editing = null;
     remember = false;
+    memo = null;
   });
 }
 
@@ -3321,6 +3325,7 @@ class _EntryState extends State<_EntryScreen> {
       date: date ?? _day(widget.now()),
       madeAt: widget.now(),
       remember: to == null && _draft.remember && _canRemember,
+      memo: _draft.memo,
     );
     final put = await _put(entry);
     if (put == null) {
@@ -3384,6 +3389,8 @@ class _EntryState extends State<_EntryScreen> {
             ..categoryId = category.id
             ..accountId = account.id
             ..date = date
+            // What she wrote under Memo comes back with the rest (#386).
+            ..memo = entry.memo
             ..editing = put.editing;
         });
       };
@@ -3536,6 +3543,7 @@ class _EntryState extends State<_EntryScreen> {
       amountMinor: moneyIn ? amount : -amount,
       date: date ?? _day(widget.now()),
       madeAt: widget.now(),
+      memo: _draft.memo,
       lines: [
         for (final (i, l) in lines.indexed)
           (
@@ -3582,6 +3590,8 @@ class _EntryState extends State<_EntryScreen> {
             ..lines = lines
             ..accountId = account.id
             ..date = date
+            // What she wrote under Memo comes back with the rest (#386).
+            ..memo = entry.memo
             ..editing = put.editing;
         });
       };
@@ -3682,7 +3692,8 @@ class _EntryState extends State<_EntryScreen> {
       _draft.typed.isNotEmpty ||
       _draft.payee != null ||
       _draft.categoryId != null ||
-      _draft.date != null;
+      _draft.date != null ||
+      _draft.memo != null;
 
   /// Fills the entry screen with waiting entry [e], a split with its lines.
   void _fix(PhoneEntry e) {
@@ -3698,6 +3709,7 @@ class _EntryState extends State<_EntryScreen> {
         ..typed = typedOfMinor(e.amountMinor, currency)
         ..moneyIn = e.amountMinor > 0
         ..payee = e.payee.isEmpty ? null : e.payee
+        ..memo = e.memo
         // A pay stopped on the computer since: Income, as the waiting
         // list says and the computer would take it.
         ..categoryId =
@@ -3771,6 +3783,22 @@ class _EntryState extends State<_EntryScreen> {
           }
         }
       });
+    }
+  }
+
+  /// Memo (#386): typed in a box as Payee is; left empty, the entry has
+  /// none.
+  Future<void> _typeMemo() async {
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (context) => _PayeeDialog(
+        start: _draft.memo ?? '',
+        matching: (_) => const [],
+        memo: true,
+      ),
+    );
+    if (typed != null && mounted) {
+      _change(() => _draft.memo = typed.trim().isEmpty ? null : typed.trim());
     }
   }
 
@@ -3919,7 +3947,8 @@ class _EntryState extends State<_EntryScreen> {
           _draft.payee == null &&
           category == null &&
           _draft.accountId == null &&
-          _draft.date == null;
+          _draft.date == null &&
+          _draft.memo == null;
       // The pad and Save sit at the foot, above Ledger and Budget, on every
       // phone. Where there isn't room, the pad's keys get lower first (down
       // to [_AmountPad.lowestKey]); only then does what's above them scroll.
@@ -4184,13 +4213,44 @@ class _EntryState extends State<_EntryScreen> {
                                     thickness: 1,
                                     color: Mid.rule,
                                   ),
-                                  _FieldRow(
-                                    low: low,
-                                    label: t.rowsColumnDate,
-                                    value: date == null
-                                        ? t.today
-                                        : fullDate(date),
-                                    onTap: _pickDate,
+                                  // Date and Memo share a row (owner,
+                                  // 2026-12-05): one more full row would
+                                  // make the rows above the pad scroll on
+                                  // her phone. This year's date is short.
+                                  IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Expanded(
+                                          child: _FieldRow(
+                                            low: low,
+                                            key: const ValueKey('date-row'),
+                                            label: t.rowsColumnDate,
+                                            value: date == null
+                                                ? t.today
+                                                : date.year == widget.now().year
+                                                ? shortDate(date)
+                                                : fullDate(date),
+                                            onTap: _pickDate,
+                                          ),
+                                        ),
+                                        VerticalDivider(
+                                          width: 1,
+                                          thickness: 1,
+                                          color: Mid.rule,
+                                        ),
+                                        Expanded(
+                                          child: _FieldRow(
+                                            low: low,
+                                            key: const ValueKey('memo-row'),
+                                            label: t.rowsHintMemo,
+                                            value: _draft.memo ?? '',
+                                            onTap: _typeMemo,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                   if (_canRemember) ...[
                                     Divider(
@@ -5430,10 +5490,17 @@ class _AmountPad extends StatelessWidget {
 
 /// The payee, typed on the phone's own keyboard. As it is typed, payees
 /// from the ledger's history that fit are offered under it; a tap takes one.
+/// The box Payee opens, with the payees that start that way; or with
+/// [memo], the one Memo opens, with nothing offered.
 class _PayeeDialog extends StatefulWidget {
-  const _PayeeDialog({required this.start, required this.matching});
+  const _PayeeDialog({
+    required this.start,
+    required this.matching,
+    this.memo = false,
+  });
   final String start;
   final List<String> Function(String typed) matching;
+  final bool memo;
 
   @override
   State<_PayeeDialog> createState() => _PayeeDialogState();
@@ -5454,7 +5521,10 @@ class _PayeeDialogState extends State<_PayeeDialog> {
     final offered = widget.matching(_text.text);
     return AlertDialog(
       backgroundColor: Mid.panel,
-      title: Text(t.rowsColumnPayee, style: onest(18, weight: 600)),
+      title: Text(
+        widget.memo ? t.rowsHintMemo : t.rowsColumnPayee,
+        style: onest(18, weight: 600),
+      ),
       contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
       content: SizedBox(
         width: 320,
@@ -5463,10 +5533,12 @@ class _PayeeDialogState extends State<_PayeeDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextField(
-              key: const ValueKey('payee-field'),
+              key: ValueKey(widget.memo ? 'memo-field' : 'payee-field'),
               controller: _text,
               autofocus: true,
-              textCapitalization: TextCapitalization.words,
+              textCapitalization: widget.memo
+                  ? TextCapitalization.sentences
+                  : TextCapitalization.words,
               style: onest(17),
               cursorColor: Mid.blue,
               onChanged: (_) => setState(() {}),
@@ -6231,6 +6303,7 @@ class _WaitingScreen extends StatelessWidget {
                 : moved
                 ? t.startTransfer
                 : category?.name ?? '';
+            final memo = e.memo == null ? '' : ' · ${e.memo}';
             return _row(
               title: to != null
                   ? t.phoneTransferTitle(
@@ -6253,8 +6326,9 @@ class _WaitingScreen extends StatelessWidget {
                 // A line the other way from the receipt (a return) says
                 // its sign.
                 final lines when lines.isNotEmpty =>
-                  '${[for (final l in lines) '${l.categoryId == phoneIncomeId ? t.ledgerIncome : names[l.categoryId]!.name} ${(l.amountMinor > 0) == (e.amountMinor > 0) ? '' : (l.amountMinor > 0 ? '+' : '−')}${formatShort(l.amountMinor.abs(), currency: accounts[e.accountId]?.currency ?? Currency.mnt)}'].join(' · ')} · ${fullDate(e.date)}',
-                _ => '$filed · ${fullDate(e.date)}',
+                  '${[for (final l in lines) '${l.categoryId == phoneIncomeId ? t.ledgerIncome : names[l.categoryId]!.name} ${(l.amountMinor > 0) == (e.amountMinor > 0) ? '' : (l.amountMinor > 0 ? '+' : '−')}${formatShort(l.amountMinor.abs(), currency: accounts[e.accountId]?.currency ?? Currency.mnt)}'].join(' · ')} · ${fullDate(e.date)}$memo',
+                // Its memo last (#386): what tells two alike apart.
+                _ => '$filed · ${fullDate(e.date)}$memo',
               },
               amount: Text(
                 moved

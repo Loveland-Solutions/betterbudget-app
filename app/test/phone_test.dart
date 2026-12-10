@@ -2071,6 +2071,97 @@ void main() {
     expect(find.byKey(const ValueKey('remember-line')), findsNothing);
   });
 
+  testWidgets('Memo on the amount screen is typed in a box, shown on its row, '
+      'saved with the entry, back when it is opened to fix, and gone after '
+      'Clear (#386)', (tester) async {
+    final store = await _pump(tester);
+    expect(find.byKey(const ValueKey('clear')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('memo-row')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('memo-field')), 'АИ-92');
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('memo-row')),
+        matching: find.text('АИ-92'),
+      ),
+      findsOneWidget,
+    );
+    // Something to clear now, a memo alone.
+    expect(find.byKey(const ValueKey('clear')), findsOneWidget);
+    await _payee(tester, 'Nomin');
+    await _category(tester, 'Groceries');
+    await tester.tap(find.byKey(const ValueKey('account-row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('TDB Checking').last);
+    await tester.pumpAndSettle();
+    await _type(tester, '48000');
+    // A long memo is cut short on its half of the row.
+    await tester.tap(find.byKey(const ValueKey('memo-row')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('memo-field')),
+      'АИ-92, 40 литр, QPay-ээр',
+    );
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_memo.png'),
+    );
+    await tester.tap(find.byKey(const ValueKey('memo-row')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('memo-field')), 'АИ-92');
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.waiting.single.memo, 'АИ-92');
+    // Undo on the toast brings the form back with its memo; saved again,
+    // it keeps it.
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.waiting, isEmpty);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('memo-row')),
+        matching: find.text('АИ-92'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.waiting.single.memo, 'АИ-92');
+    // The waiting list says it, after the date: what tells two alike apart.
+    await tester.tap(find.byKey(const ValueKey('waiting-link')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· АИ-92'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // The next entry starts with none.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('memo-row')),
+        matching: find.text('АИ-92'),
+      ),
+      findsNothing,
+    );
+
+    // A memo typed then emptied is none.
+    await tester.tap(find.byKey(const ValueKey('memo-row')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('memo-field')), 'x');
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('memo-row')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('memo-field')), '  ');
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('clear')), findsNothing);
+  });
+
   testWidgets('the sum\'s Income line opens a page of the period\'s paydays by '
       'date, each came, still to come or didn\'t come (#528)', (tester) async {
     final data = (await tester.runAsync(() async {
@@ -7772,6 +7863,104 @@ void main() {
       db.close();
       expect(readPhoneInbox(file, null).entries.first.lines, isEmpty);
     });
+
+    test(
+      'a memo written on the phone is kept in its file and goes on the '
+      'row taken in, a split\'s too; a file from before has none (#386)',
+      () async {
+        final dir = _phoneDir();
+        final file = File('${dir.path}/${phoneInboxName('ab12')}');
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        await seedDemoIfEmpty(db, today);
+        final data = await db.loadLedger();
+        int id(String name) =>
+            data.accounts.values.singleWhere((a) => a.name == name).id;
+        final checking = '${id('TDB Checking')}';
+        final fuel = PhoneEntry(
+          id: 'm1',
+          categoryId: '${id('Groceries')}',
+          accountId: checking,
+          payee: 'Nomin',
+          amountMinor: -4800000,
+          date: today,
+          madeAt: today,
+          memo: 'АИ-92',
+        );
+        final split = PhoneEntry(
+          id: 'm2',
+          categoryId: phoneSplitId,
+          accountId: checking,
+          payee: 'Nomin',
+          amountMinor: -3000000,
+          date: today,
+          madeAt: today,
+          memo: 'QPay',
+          lines: [
+            (categoryId: '${id('Groceries')}', amountMinor: -2000000),
+            (categoryId: '${id('Dining out')}', amountMinor: -1000000),
+          ],
+        );
+        final plain = entry('m3', '${id('Groceries')}', checking, -1000);
+        // Cash from an ATM: a transfer to the wallet.
+        final atm = PhoneEntry(
+          id: 'm4',
+          categoryId: '${id('Cash wallet')}',
+          accountId: checking,
+          payee: '',
+          amountMinor: -10000000,
+          date: today,
+          madeAt: today,
+          memo: 'ATM',
+        );
+        writePhoneInbox(
+          file,
+          null,
+          PhoneInbox(device: 'ab12', entries: [fuel, split, plain, atm]),
+        );
+        final back = readPhoneInbox(file, null);
+        expect(
+          [for (final e in back.entries) e.memo],
+          ['АИ-92', 'QPay', null, 'ATM'],
+        );
+        // A memo changed is a change to write.
+        final other = PhoneEntry(
+          id: 'm1',
+          categoryId: fuel.categoryId,
+          accountId: checking,
+          payee: 'Nomin',
+          amountMinor: -4800000,
+          date: today,
+          madeAt: today,
+          memo: 'АИ-95',
+        );
+        expect(
+          phoneInboxSaying(PhoneInbox(device: 'ab12', entries: [fuel])),
+          isNot(phoneInboxSaying(PhoneInbox(device: 'ab12', entries: [other]))),
+        );
+
+        final take = (await db.takePhoneEntries([back], today: today))!;
+        expect(take.transactionIds, hasLength(4));
+        final memos = {
+          for (final t in (await db.loadLedger()).txns)
+            if (take.transactionIds.contains(t.id)) t.id: t.memo,
+        };
+        expect(memos.values.toSet(), {'QPay', 'АИ-92', null, 'ATM'});
+        // Opened again from the phone's own ledger, it has its memo.
+        final own = ownEntriesOf(
+          await db.loadLedger(),
+          take.transactionIds.toSet(),
+          'ab12',
+        );
+        expect({for (final e in own) e.memo}, {'АИ-92', 'QPay', null, 'ATM'});
+
+        // A file written before memos.
+        final old = sqlite3.open(file.path);
+        old.execute('DROP TABLE entry_memos');
+        old.close();
+        expect(readPhoneInbox(file, null).entries.first.memo, isNull);
+      },
+    );
 
     test('money in filed under a pay on the phone is that pay\'s paycheck: '
         'its payday no longer expected; undo and redo (#187)', () async {

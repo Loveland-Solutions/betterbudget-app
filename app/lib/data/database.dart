@@ -8113,6 +8113,7 @@ class AppDatabase extends _$AppDatabase {
               date: e.date,
               today: e.date.isAfter(today) ? e.date : today,
               payee: e.payee,
+              memo: e.memo,
               splits: parts,
               shared: SharedKey('phone', '${inbox.device}|${e.id}'),
               how: MadeHow.phone,
@@ -8175,6 +8176,7 @@ class AppDatabase extends _$AppDatabase {
             // clock is ahead of this computer's still records spending.
             today: e.date.isAfter(today) ? e.date : today,
             payee: e.payee,
+            memo: e.memo,
             counterAccountId: category!,
             amount: e.amountMinor,
             // The same row on every computer that takes this entry in.
