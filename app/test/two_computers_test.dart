@@ -1585,6 +1585,268 @@ void main() {
       }
     });
 
+    /// Nomin, bought on Monday and agreed on both; then the Mac files it
+    /// under one category and goes on alone past the laptop's six weeks,
+    /// so its log is cut; the laptop, away all along, files it under
+    /// another. Returns the two categories, the Mac's first.
+    Future<(int, int)> filedTwoWaysWhileAway(DateTime later) async {
+      await mac.spend('Nomin', monday);
+      await agree();
+      final checking = await mac.account('TDB Checking');
+      final nomin = await bought(mac, 'Nomin');
+      final others = (await mac.db.loadLedger()).accounts.values
+          .where((a) => a.type == AccountType.expense && a.name != 'Groceries')
+          .toList();
+      await mac.db.setCategory(
+        transactionId: nomin.id,
+        accountId: checking,
+        categoryId: others[0].id,
+      );
+      await mac.cloud.check(later, fresh: true);
+      await mac.cloud.check(later, fresh: true);
+      await laptop.db.setCategory(
+        transactionId: nomin.id,
+        accountId: checking,
+        categoryId: others[1].id,
+      );
+      return (others[0].id, others[1].id);
+    }
+
+    test('at the catch-up, "Keep mine" keeps this computer’s version, and '
+        'the other takes it (#451)', () async {
+      final later = tuesday.add(const Duration(days: 50));
+      final (_, laptops) = await filedTwoWaysWhileAway(later);
+      expect(await laptop.cloud.check(later, fresh: true), FolderStanding.rows);
+      final asks = laptop.cloud.asks;
+      expect(asks, hasLength(1));
+      final done = await laptop.cloud.bringIn(
+        later,
+        picks: {for (final a in asks) a.id: Pick.mine},
+      );
+      expect(done, isNotNull);
+      expect(
+        (await bought(laptop, 'Nomin')).entries.map((e) => e.accountId),
+        contains(laptops),
+      );
+      expect(await laptop.cloud.check(later, fresh: true), FolderStanding.ok);
+      await settle(mac, later);
+      expect(
+        (await bought(mac, 'Nomin')).entries.map((e) => e.accountId),
+        contains(laptops),
+      );
+      expect(
+        (await mac.db.sealState()).digest,
+        (await laptop.db.sealState()).digest,
+      );
+    });
+
+    test('at the catch-up, a purchase deleted on one and changed on the '
+        'other is asked about, and the deletion chosen is kept on both '
+        '(#451)', () async {
+      await mac.spend('Nomin', monday);
+      await agree();
+      final later = tuesday.add(const Duration(days: 50));
+      final checking = await mac.account('TDB Checking');
+      final nomin = await bought(mac, 'Nomin');
+      await mac.db.softDelete(nomin.id);
+      await mac.cloud.check(later, fresh: true);
+      await mac.cloud.check(later, fresh: true);
+      final other = (await laptop.db.loadLedger()).accounts.values.firstWhere(
+        (a) => a.type == AccountType.expense && a.name != 'Groceries',
+      );
+      await laptop.db.setCategory(
+        transactionId: nomin.id,
+        accountId: checking,
+        categoryId: other.id,
+      );
+      expect(await laptop.cloud.check(later, fresh: true), FolderStanding.rows);
+      final asks = laptop.cloud.asks;
+      expect(asks, hasLength(1));
+      expect(asks.single.theirs.deleted, isTrue);
+      expect(asks.single.mine.deleted, isFalse);
+      expect(
+        await laptop.cloud.bringIn(
+          later,
+          picks: {asks.single.id: Pick.theirs},
+        ),
+        isNotNull,
+      );
+      expect(await laptop.payees(), isNot(contains('Nomin')));
+      expect(await laptop.cloud.check(later, fresh: true), FolderStanding.ok);
+      await settle(mac, later);
+      expect(await mac.payees(), isNot(contains('Nomin')));
+      expect(
+        (await mac.db.sealState()).digest,
+        (await laptop.db.sealState()).digest,
+      );
+    });
+
+    test('the folder’s side of a question at the catch-up says when it was '
+        'changed, where a change file still holds that change (#451)', () async {
+      await mac.spend('Nomin', monday);
+      await agree();
+      final later = tuesday.add(const Duration(days: 50));
+      // The Mac goes on alone past the laptop's six weeks: its log is cut.
+      await mac.spend('Shangri-La', later);
+      await mac.cloud.check(later, fresh: true);
+      await mac.cloud.check(later, fresh: true);
+      // Then it files Nomin and looks once: the change is in its file and
+      // in the folder's ledger.
+      final checking = await mac.account('TDB Checking');
+      final nomin = await bought(mac, 'Nomin');
+      final others = (await mac.db.loadLedger()).accounts.values
+          .where((a) => a.type == AccountType.expense && a.name != 'Groceries')
+          .toList();
+      final before = DateTime.now().millisecondsSinceEpoch;
+      await mac.db.setCategory(
+        transactionId: nomin.id,
+        accountId: checking,
+        categoryId: others[0].id,
+      );
+      await mac.cloud.check(later, fresh: true);
+      expect(
+        (await fileOf(mac)).changes.first.before?[cutKey],
+        isA<int>(),
+        reason: 'the laptop is behind the Mac’s cut',
+      );
+      await laptop.db.setCategory(
+        transactionId: nomin.id,
+        accountId: checking,
+        categoryId: others[1].id,
+      );
+      expect(await laptop.cloud.check(later, fresh: true), FolderStanding.rows);
+      final ask = laptop.cloud.asks.single;
+      // A second's slack for the clock's rounding.
+      expect(ask.theirs.changedAtMs, greaterThanOrEqualTo(before - 1000));
+      expect(ask.mine.changedAtMs, greaterThanOrEqualTo(before - 1000));
+      // Asked again on the next look, from what was worked out already.
+      expect(await laptop.cloud.check(later, fresh: true), FolderStanding.rows);
+      expect(laptop.cloud.asks.single.id, ask.id);
+    });
+
+    test('at the catch-up, a reconciled purchase changed meanwhile waits '
+        'while the other computer is about, is the whole-ledger question '
+        'once it isn’t, and "Keep this computer’s ledger" holds on both, '
+        'what the other did before its cut too (#451)', () async {
+      await mac.spend('Nomin', monday);
+      await agree();
+      final later = tuesday.add(const Duration(days: 50));
+      final checking = await mac.account('TDB Checking');
+      final nomin = await bought(mac, 'Nomin');
+      final others = (await mac.db.loadLedger()).accounts.values
+          .where((a) => a.type == AccountType.expense && a.name != 'Groceries')
+          .toList();
+      // The Mac files it, clears and reconciles it, and goes on alone: its
+      // log is cut past what the laptop has.
+      await mac.db.setCategory(
+        transactionId: nomin.id,
+        accountId: checking,
+        categoryId: others[0].id,
+      );
+      await mac.db.toggleCleared(
+        nomin.entries.firstWhere((e) => e.accountId == checking).id,
+      );
+      await mac.db.reconcile(
+        accountId: checking,
+        statementDate: later,
+        today: later,
+        balance: (await mac.db.loadLedger())
+            .clearedThrough(checking, later)
+            .balance,
+      );
+      await mac.spend('Shangri-La', later);
+      await mac.cloud.check(later, fresh: true);
+      await mac.cloud.check(later, fresh: true);
+      // The laptop, away all along, files it elsewhere.
+      final other = others[1];
+      await laptop.db.setCategory(
+        transactionId: nomin.id,
+        accountId: checking,
+        categoryId: other.id,
+      );
+      expect(
+        await laptop.cloud.check(later, fresh: true),
+        FolderStanding.arriving,
+      );
+      // Weeks on, the Mac hasn't been seen: asked, not waited on for good.
+      final muchLater = later.add(const Duration(days: 50));
+      expect(
+        await laptop.cloud.check(muchLater, fresh: true),
+        FolderStanding.apart,
+      );
+      await laptop.cloud.keepMine(muchLater);
+      expect(
+        await laptop.cloud.check(muchLater, fresh: true),
+        FolderStanding.ok,
+      );
+      expect(await laptop.payees(), isNot(contains('Shangri-La')));
+      // The Mac, back, buys something before it looks: the laptop's choice
+      // still holds over what the Mac did before its cut.
+      await mac.spend('Emart', muchLater);
+      await settle(mac, muchLater);
+      await settle(laptop, muchLater);
+      await settle(mac, muchLater);
+      for (final c in [mac, laptop]) {
+        expect(await c.payees(), isNot(contains('Shangri-La')));
+        expect(await c.payees(), contains('Emart'));
+        expect(
+          (await bought(c, 'Nomin')).entries.map((e) => e.accountId),
+          contains(other.id),
+        );
+      }
+      expect(
+        (await mac.db.sealState()).digest,
+        (await laptop.db.sealState()).digest,
+      );
+    });
+
+    test('a folder ledger put back older than the other computer’s cut: the '
+        'one back writes it afresh and waits for the other, nothing is lost, '
+        'and both end the same once it is back (#451)', () async {
+      await agree();
+      // A round on change files, so the folder's ledger is no longer the
+      // one first written whole.
+      await mac.spend('Unitel', tuesday);
+      await settle(mac, tuesday);
+      await settle(laptop, tuesday);
+      await settle(mac, tuesday);
+      final older = File('${root.path}/older.betterbudget');
+      await folderLedger().copy(older.path);
+      expect((await lookAtLedger(older, null)).whole, isNull);
+      // The Mac goes on alone past the laptop's six weeks: its log is cut.
+      final later = tuesday.add(const Duration(days: 50));
+      await mac.spend('Nomin', later);
+      await mac.cloud.check(later, fresh: true);
+      await mac.cloud.check(later, fresh: true);
+      // The folder's ledger is put back to the older one, and the laptop,
+      // back with a purchase of its own, looks: what the Mac did before
+      // its cut is only on the Mac, so it waits for the Mac, and its own
+      // purchase stays.
+      await older.copy(folderLedger().path);
+      await laptop.spend('Shangri-La', later);
+      final muchLater = later.add(const Duration(days: 50));
+      expect(
+        await laptop.cloud.check(muchLater, fresh: true),
+        FolderStanding.arriving,
+      );
+      expect(await laptop.payees(), containsAll(['Unitel', 'Shangri-La']));
+      // The Mac comes back: both end with everything.
+      await settle(mac, muchLater);
+      await settle(laptop, muchLater);
+      await settle(mac, muchLater);
+      for (final c in [mac, laptop]) {
+        expect(
+          await c.payees(),
+          containsAll(['Unitel', 'Nomin', 'Shangri-La']),
+        );
+      }
+      expect(
+        (await mac.db.sealState()).digest,
+        (await laptop.db.sealState()).digest,
+      );
+      expect(await laptop.cloud.check(muchLater, fresh: true), FolderStanding.ok);
+    });
+
     test('a computer that is only idle writes its file weekly and isn’t '
         'counted away', () async {
       await agree();

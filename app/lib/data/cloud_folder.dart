@@ -378,6 +378,11 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// for the two as they were then.
   _Plan? _plan;
 
+  /// The last catch-up worked out, by what it was worked out from: a look
+  /// while its question is open doesn't read both whole ledgers again
+  /// (#451).
+  ({String key, _Plan plan})? _catchUpCache;
+
   /// What the other computers call themselves, by id, from their change
   /// files' headers. Kept in `cloud-folder`.
   final _names = <String, String>{};
@@ -1346,6 +1351,9 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     }
     _seenOfMine = seenOfMine;
     var held = false;
+    // The folder's ledger doesn't hold another's changes up to its cut: the
+    // one kind of [held] the catch-up below can't go past.
+    var cutHeld = false;
     var takeWhole = false;
     var names = false;
     // Another member of this ledger wrote its file lately: one that may yet
@@ -1371,6 +1379,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           when c.isApplied && c.before?[cutKey] is int) {
         if ((theirs.applied[h.computer] ?? 0) < (c.before![cutKey] as int)) {
           held = true;
+          cutHeld = true;
         } else {
           takeWhole = true;
         }
@@ -1429,6 +1438,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       if (f.changes.first case final c
           when c.isApplied && c.before?[cutKey] is int) {
         held = true;
+        cutHeld = true;
         continue;
       }
       // What came before the file's first change was dropped by its writer
@@ -1517,13 +1527,47 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     final covered = (theirs.applied[me] ?? 0) >= latest.lastSeq;
     if (takeWhole) {
       if (covered) return (standing: FolderStanding.newer, replaced: null);
-      if (held || unreadable.isNotEmpty) {
+      if (unreadable.isNotEmpty || (cutHeld && othersLately)) {
         return (standing: FolderStanding.arriving, replaced: null);
+      }
+      // The folder's ledger doesn't hold up to another's cut, and no
+      // member has written lately to put a newer one there: once it has
+      // stood unchanged a while (it isn't still coming down), it was put
+      // back older. Waited for, it would be for good (#451): the
+      // whole-ledger question.
+      if (cutHeld) {
+        return (
+          standing: _folderStood(found, now)
+              ? FolderStanding.apart
+              : FolderStanding.arriving,
+          replaced: null,
+        );
       }
       // Back with changes of its own the folder's ledger lacks: that ledger
       // is taken with them made on it, here, rather than waiting for
       // another computer to bring them in, which may never come back (#451).
-      final plan = await _catchUpPlan(found, me, latest, mine.digest);
+      // When the folder's version of a row was changed is known where a
+      // change file still holds that change and the folder's ledger holds
+      // it too; one from before its writer's cut is in no file, and its
+      // question says no time (#451).
+      final theirsAt = <String, int>{};
+      for (final f in files) {
+        final h = f.header;
+        if (h.ledger != null && ledger != null && h.ledger != ledger) continue;
+        final inFolder = theirs.applied[h.computer] ?? 0;
+        for (final c in f.changes) {
+          if (c.isMarker || c.isApplied || c.seq > inFolder) continue;
+          final k = _rowKey(c);
+          if (c.atMs > (theirsAt[k] ?? 0)) theirsAt[k] = c.atMs;
+        }
+      }
+      final plan = await _catchUpPlan(
+        found,
+        me,
+        latest,
+        mine.digest,
+        theirsAt: theirsAt,
+      );
       if (plan == null) {
         return (standing: FolderStanding.arriving, replaced: null);
       }
@@ -1533,7 +1577,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         // changes in, and the question is put there, as before (from the
         // review): waited for. With no one seen lately, asked here.
         return (
-          standing: othersLately
+          standing:
+              othersLately || (plan.folderBehind && !_folderStood(found, now))
               ? FolderStanding.arriving
               : FolderStanding.apart,
           replaced: null,
@@ -1653,8 +1698,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     // other's stands, its answer found this computer's version and is
     // taken as any answer is, and this computer writes down that it took
     // it, so the other doesn't take this one's earlier answer in turn.
-    String keyOf(ChangeRecord c) =>
-        '${c.tbl}|${(combineKeys[c.tbl] ?? const <String>[]).map((k) => c.pk[k]).join('|')}';
+    const keyOf = _rowKey;
     // When each row was last changed, for what a question says.
     Map<String, int> lastChanged(List<ChangeRecord> changes) {
       final out = <String, int>{};
@@ -1773,31 +1817,52 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// ground both stood on), this ledger, and the folder's. A row only the
   /// folder's changed is taken, one only this computer changed stays, and
   /// one both changed is asked about. Null while it can't be worked out
-  /// yet: the folder's ledger lacks something this one has of another
-  /// computer's, or of this one's from before its own cut, or this ledger
-  /// changed while it was read; the next look tries again.
+  /// yet: this ledger changed while it was read; the next look tries again.
+  ///
+  /// The folder's ledger may lack something this one has of another
+  /// computer's, or of this one's from before its own cut: one still
+  /// arriving, or one put back older than that. Then the plan is the
+  /// whole-ledger question, which the look waits on while another member
+  /// is about (it writes the folder's ledger afresh) and asks when none is,
+  /// rather than waiting for good (#451).
+  ///
+  /// [theirsAt] says when the folder's version of each row was changed,
+  /// where that is known, for the question's "Changed …".
   Future<_Plan?> _catchUpPlan(
     FolderTheirs found,
     String me,
     SyncState state,
-    String mineDigest,
-  ) async {
+    String mineDigest, {
+    Map<String, int> theirsAt = const {},
+  }) async {
     final db = backups.db;
     final theirs = found.look;
     if (theirs.schemaVersion != db.schemaVersion) return null;
+    _Plan whole(String why, {bool folderBehind = false}) => _Plan(
+      mine: mineDigest,
+      theirs: theirs.digest,
+      found: Combined.conflict(why),
+      catchUp: const {},
+      folderBehind: folderBehind,
+    );
     final had = theirs.applied[me] ?? 0;
     if (state.applied.entries.any(
       (e) => e.key != me && (theirs.applied[e.key] ?? 0) < e.value,
     )) {
-      return null;
+      return whole(
+        'the folder’s ledger lacks another computer’s changes',
+        folderBehind: true,
+      );
     }
     final at = _changed;
     final all = await db.changesSince(0);
     if (all.isNotEmpty &&
         (cutOfNote(all.first.op, all.first.before) ?? 0) > had) {
-      return null;
+      return whole(
+        'the folder’s ledger is older than this computer’s cut',
+        folderBehind: true,
+      );
     }
-    final rows = await db.allRows();
     final since = [
       for (final c in await db.changesSince(had)) ChangeRecord.fromRow(c),
     ];
@@ -1805,13 +1870,24 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         since.any((c) => c.isMarker)) {
       // Tried and refused by the ledger, or a whole ledger put in here:
       // the whole-ledger question, not tried again.
-      return _Plan(
-        mine: mineDigest,
-        theirs: theirs.digest,
-        found: const Combined.conflict('refused by the ledger'),
-        catchUp: const {},
-      );
+      return whole('refused by the ledger');
     }
+    final picks = _picks[theirs.digest] ?? const {};
+    // Worked out already from the very same two, with no choices made
+    // since: not read again.
+    final cacheKey = [
+      mineDigest,
+      theirs.digest,
+      found.modified.microsecondsSinceEpoch,
+      for (final e in state.applied.entries.toList()
+        ..sort((a, b) => a.key.compareTo(b.key)))
+        '${e.key}=${e.value}',
+    ].join('|');
+    final cached = _catchUpCache;
+    if (picks.isEmpty && cached != null && cached.key == cacheKey) {
+      return cached.plan;
+    }
+    final rows = await db.allRows();
     final there = await readLedgerRows(found.copy, backups.dataKey);
     if (at != _changed) return null;
     final mineSince = [
@@ -1821,8 +1897,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     final lastChanged = <String, int>{};
     for (final c in since) {
       if (c.isMarker || c.isApplied) continue;
-      final k =
-          '${c.tbl}|${(combineKeys[c.tbl] ?? const <String>[]).map((k) => c.pk[k]).join('|')}';
+      final k = _rowKey(c);
       if (c.atMs > (lastChanged[k] ?? 0)) lastChanged[k] = c.atMs;
     }
     final combined = combine(
@@ -1833,14 +1908,15 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         for (final c in since)
           if (c.tbl == 'transactions' && c.op == 'insert') c.pk['id'],
       },
-      picks: _picks[theirs.digest] ?? const {},
+      picks: picks,
       logged: true,
       mineAt: lastChanged,
+      theirsAt: theirsAt,
     );
     if (combined.conflict case final why?) {
       debugPrint('The folder’s ledger can’t be caught up with: $why');
     }
-    return _Plan(
+    final plan = _Plan(
       mine: mineDigest,
       theirs: theirs.digest,
       found: combined,
@@ -1849,7 +1925,29 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           if (e.key != me) e.key: e.value,
       },
     );
+    _catchUpCache = picks.isEmpty ? (key: cacheKey, plan: plan) : null;
+    return plan;
   }
+
+  /// The folder's ledger, as written then, has stood unchanged for ten
+  /// minutes of looks: one still coming down after a long time away has
+  /// stopped changing by then, so one that lacks what this computer has
+  /// was put back older (#451).
+  bool _folderStood(FolderTheirs found, DateTime now) {
+    final stood = _folderSince;
+    if (stood == null || stood.modified != found.modified) {
+      _folderSince = (modified: found.modified, since: now);
+      return false;
+    }
+    return now.difference(stood.since).abs() >= const Duration(minutes: 10);
+  }
+
+  ({DateTime modified, DateTime since})? _folderSince;
+
+  /// A changed row's key as [combine] writes it: its table, then its key
+  /// columns.
+  static String _rowKey(ChangeRecord c) =>
+      '${c.tbl}|${(combineKeys[c.tbl] ?? const <String>[]).map((k) => c.pk[k]).join('|')}';
 
   static FoldChange _fold(ChangeRecord c, {int? knew}) => FoldChange(
     tbl: c.tbl,
@@ -2023,8 +2121,13 @@ class _Plan {
     this.file,
     this.taken = const [],
     this.catchUp,
+    this.folderBehind = false,
   });
   final String mine;
+
+  /// A catch-up that can't be worked out because the folder's ledger lacks
+  /// what this one has: one still coming down, or one put back older.
+  final bool folderBehind;
 
   /// The folder's whole ledger taken with this computer's own changes made
   /// on it (the catch-up, step 5): what it holds of each other computer's,

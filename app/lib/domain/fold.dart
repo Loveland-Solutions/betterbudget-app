@@ -107,8 +107,25 @@ class FoldChange {
           : (own[table]?[run.key] ?? const <FoldChange>[])
                 .where((c) => c.seq > firstKnew)
                 .firstOrNull;
+      // The other answered a question over this very version, knowing all
+      // this computer had done up to its cut: whatever came before the
+      // answer is settled by it (#451: a "Keep mine" at a catch-up).
+      final answeredThis =
+          cut > 0 &&
+          seq.any(
+            (c) =>
+                c.op == 'resolve' &&
+                _same(c.before, here) &&
+                (c.knew ?? 0) >= cut &&
+                // Knowing this computer's change that made the row so, as
+                // [seen] asks: a row changed and changed back here since is
+                // no common ground.
+                (made == null || c.knew! >= made.seq),
+          );
       final Row? wasBefore;
-      if (cut > 0 && (seq.first.knew ?? 0) < cut) {
+      if (answeredThis) {
+        wasBefore = here;
+      } else if (cut > 0 && (seq.first.knew ?? 0) < cut) {
         // The other changed it before it had this computer's changes up to
         // where this log was cut (it was away, step 5): what this computer
         // did to the row before the cut is no longer in [mineAll], so
