@@ -63,6 +63,7 @@ import 'spending_donut.dart';
 import 'payee_words.dart';
 import 'spending_words.dart';
 import 'combined_label.dart';
+import 'restore_words.dart';
 import 'language.dart';
 import 'headed_section.dart';
 import 'import_words.dart';
@@ -7424,7 +7425,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     // for this computer to be kept on it.
     var ownKey = true;
     try {
-      found = await _backups.inspect(path, now);
+      found = await _backups.inspect(path, now, compare: true);
     } on RestoreNeedsKeyException {
       // Made under another ledger's key: its own recovery key opens it.
       if (!mounted) return false;
@@ -7435,6 +7436,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             path,
             now,
             backupKey: deriveDataKey(key),
+            compare: true,
           );
           return null;
         } on RestoreException catch (e) {
@@ -7510,6 +7512,10 @@ class _LedgerScreenState extends State<LedgerScreen>
           folder: folder == null ? null : _folderName(folder),
           macAsks: _cloud.access.folderMustBePicked,
           sharedIn: sharedIn,
+          sharedWith: sharedIn == null
+              ? const []
+              : _cloud.members.values.toList(),
+          year: widget.clock().year,
         ),
       );
       if (answer == null || !mounted) {
@@ -9824,10 +9830,20 @@ class _RestoreDialog extends StatefulWidget {
     this.folder,
     this.macAsks = false,
     this.sharedIn,
+    this.sharedWith = const [],
+    required this.year,
   });
   final RestoreCandidate candidate;
+
+  /// This year, which the card's dates leave out.
+  final int year;
   final int transactionsNow;
   final int accountsNow;
+
+  /// The other computers and phones that share [sharedIn], by what each
+  /// calls itself (null for one that doesn't say): named in the line that
+  /// says they get the backup too.
+  final List<String?> sharedWith;
 
   /// The folder the file was picked in, as it's named on screen, when it is
   /// the ledger another computer keeps there: the dialog then offers to
@@ -9895,7 +9911,9 @@ class _RestoreDialogState extends State<_RestoreDialog> {
           autofocus: true,
           child: SizedBox(
             width: 460,
-            child: Padding(
+            // A long card (an old backup, several devices) scrolls on a
+            // short window.
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -9920,25 +9938,38 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                     t.ledgerCounts(candidate.transactions, candidate.accounts),
                     strong: true,
                   ),
-                  line(
-                    t.ledgerHereNow,
-                    t.ledgerCounts(transactionsNow, accountsNow),
-                  ),
-                  const SizedBox(height: 6),
+                  // A backup of this ledger says what it takes back, device
+                  // by device (#451 part 3); another's file, what is here.
+                  if (candidate.since case final since?
+                      when widget.folder == null) ...[
+                    const SizedBox(height: 6),
+                    SinceBackupCard(
+                      since: since,
+                      year: widget.year,
+                      shared: widget.sharedIn != null,
+                    ),
+                    const SizedBox(height: 14),
+                  ] else
+                    line(
+                      t.ledgerHereNow,
+                      t.ledgerCounts(transactionsNow, accountsNow),
+                    ),
+                  if (widget.sharedIn case final shared?) ...[
+                    Text(
+                      sharedLine(t, shared, widget.sharedWith) ??
+                          t.ledgerRestoreShared(shared),
+                      key: const ValueKey('restore-shared'),
+                      style: onest(13, color: Mid.ink2, height: 1.4),
+                    ),
+                    const SizedBox(height: 8),
+                  ] else
+                    const SizedBox(height: 6),
                   Text(
                     widget.folder == null
                         ? t.ledgerRestoreNote
                         : t.ledgerBringLedgerNote,
-                    style: onest(13, color: Mid.ink2),
+                    style: onest(13, color: Mid.ink2, height: 1.4),
                   ),
-                  if (widget.sharedIn case final shared?) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      t.ledgerRestoreShared(shared),
-                      key: const ValueKey('restore-shared'),
-                      style: onest(13, color: Mid.ink, height: 1.4),
-                    ),
-                  ],
                   if (widget.folder case final folder?) ...[
                     const SizedBox(height: 16),
                     Hoverable(

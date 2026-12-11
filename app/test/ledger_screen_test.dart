@@ -6018,7 +6018,11 @@ void main() {
       expect(find.text('Restore this backup?'), findsOneWidget);
       expect(find.text('2026.09.16  09:30'), findsOneWidget);
       expect(find.text('19 transactions · 4 accounts'), findsOneWidget);
-      expect(find.text('18 transactions · 4 accounts'), findsOneWidget);
+      // A backup of this ledger says what it takes back, not what is here
+      // now (#451 part 3).
+      expect(find.text('18 transactions · 4 accounts'), findsNothing);
+      expect(find.text('Since this backup was made'), findsOneWidget);
+      expect(find.text('1 transaction deleted since comes back.'), findsOneWidget);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/restore_dialog.png'),

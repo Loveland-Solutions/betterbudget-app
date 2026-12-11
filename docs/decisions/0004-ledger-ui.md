@@ -9130,3 +9130,48 @@ detail ("АИ-92", "QPay") is written down where the spending happens.
   the phone and computers are updated together, so this is only while one lags.
 - The waiting list's line under an entry ends with its memo, after the date: it is
   what tells two alike apart (from the budget review).
+
+## Restore this backup? says what it takes back (owner, 2026-12-10, #451)
+
+The owner picked sketch A of three: **sentences, device by device**. For a backup
+of this ledger, "Here now" gives way to a card, "Since this backup was made", with
+one whole sentence a line, and nothing the restore puts back left unsaid:
+
+- "6 transactions added on Pixel go away." One line for each place rows were
+  added, most first, the device by the name it was given; this computer is "this
+  computer", and on the phone this phone is "this phone". Devices with no name
+  are one line each kind, "a phone" or "another computer". A row typed with a
+  later date counts; a payday or bill the app still expects, an opening balance
+  and a reconcile's adjustment come and go with what made them.
+- "1 transaction changed since goes back to how it was.", "1 payday or bill
+  confirmed since is no longer confirmed.", "The cleared marks of 3 transactions
+  go back to how they were." and "2 transactions deleted since come back."
+  Without a device: the ledger keeps who made a row, not who changed it.
+- "Assigned in 4 categories goes back to how it was."
+- "Holiday fund, added since, goes away." and "Old wallet, deleted since, comes
+  back." (two or more: "3 accounts and categories added since go away.")
+- "Other settings changed since go back too." for a plan, a pay, a payee's
+  settings, a budget, an account's name or Type, or a setting ("Settings changed
+  since go back to how they were." when it is the only line). The devices' names
+  and the app's records of them aren't settings.
+- Beside an open lock, under a rule: "Khan Bank was reconciled on 12.08. The
+  restore takes that reconcile out on every device. Its difference of ₮2,500 goes
+  too. The 40 transactions it locked can be changed again." ("on every device"
+  only while the ledger is shared; the difference only when one was saved.) A
+  transaction the reconcile only marked is said here, not again.
+- Nothing since: "Nothing has changed since this backup was made."
+- The line for a shared ledger names the devices and keeps what the 2026-11-19
+  line promised: "Pixel and Mac mini get this backup too, through My
+  Drive/BetterBudget. What they’ve entered and haven’t sent yet comes in
+  afterwards." (three or more: two named and "and 2 more"). While any of them
+  has no name, or none has been read yet, the line is the one from 2026-11-19.
+- The phone's Restore sheet says the same, larger, with the shared line when its
+  ledger is in a folder. Both scroll when the card is long.
+- Another ledger's file, or one that doesn't say which ledger it is, keeps "Here
+  now", since "since" means nothing for it. A comparison that fails does too; it
+  never refuses a good backup.
+
+Rejected: **B, the rows that go**, listed by device with "Show 3 more" (exact, but
+long after a few busy days, and a list to read before one click); **C, a
+timeline** from the backup to today, a lane a device with a count each day (it
+says when, which matters less here than what goes).

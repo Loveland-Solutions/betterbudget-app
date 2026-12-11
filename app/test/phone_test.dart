@@ -23,6 +23,7 @@ import 'package:betterbudget/data/phone_inbox.dart';
 import 'package:betterbudget/data/phone_ledger.dart';
 import 'package:betterbudget/data/phone_sync.dart';
 import 'package:betterbudget/data/problem_log.dart';
+import 'package:betterbudget/domain/since_backup.dart';
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/setup.dart'
     show SetupKeys, WalkKeys, WalkStep;
@@ -11216,8 +11217,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(fake.discarded, 1);
       expect(fake.restored, 0);
+      // A backup of this ledger says what it takes back, as the computer's
+      // does (#451 part 3), in place of what is here now.
+      fake.since = const SinceBackup(
+        added: [(where: AddedWhere.here, name: null, count: 3)],
+        assigned: 2,
+      );
       await tester.tap(find.byKey(const ValueKey('restore-from')));
       await tester.pumpAndSettle();
+      expect(find.text('Since this backup was made'), findsOneWidget);
+      expect(
+        find.text('3 transactions added on this phone go away.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Assigned in 2 categories goes back to how it was.'),
+        findsOneWidget,
+      );
+      expect(find.text('Here now'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('restore-go')));
       await tester.pumpAndSettle();
       expect(fake.restored, 1);
@@ -11638,6 +11655,9 @@ class _FakeBackups {
   /// Held open until completed, for a second tap while Save to is open.
   Completer<void>? holdSave;
   RestoreProblem? refuse;
+
+  /// What the backup read takes back, for one of this ledger.
+  SinceBackup? since;
   var saves = 0, inspected = 0, discarded = 0, restored = 0, undone = 0;
 
   PhoneBackups get _state => (
@@ -11682,6 +11702,7 @@ class _FakeBackups {
         transactions: 12,
         accounts: 3,
         sourceKeyBind: null,
+        since: since,
       );
     },
     discard: (_) async => discarded++,

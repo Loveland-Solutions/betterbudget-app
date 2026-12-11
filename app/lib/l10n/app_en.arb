@@ -12256,6 +12256,251 @@
       }
     }
   },
+  "ledgerSinceBackup": "Since this backup was made",
+  "@ledgerSinceBackup": {
+    "description": "Restore dialog: heading over what a restore of this ledger's own backup takes back (#451)."
+  },
+  "ledgerSinceAddedOn": "{count, plural, =1{1 transaction added on {device} goes away.} other{{count} transactions added on {device} go away.}}",
+  "@ledgerSinceAddedOn": {
+    "description": "Restore dialog, under ledgerSinceBackup: transactions added since the backup on another computer or a phone, by the name it was given, such as “Pixel”.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerSinceAddedHere": "{count, plural, =1{1 transaction added on this computer goes away.} other{{count} transactions added on this computer go away.}}",
+  "@ledgerSinceAddedHere": {
+    "description": "As ledgerSinceAddedOn, for this computer.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceAddedThisPhone": "{count, plural, =1{1 transaction added on this phone goes away.} other{{count} transactions added on this phone go away.}}",
+  "@ledgerSinceAddedThisPhone": {
+    "description": "As ledgerSinceAddedOn, on the phone, for this phone.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceAddedYourPhone": "{count, plural, =1{1 transaction added on a phone goes away.} other{{count} transactions added on a phone go away.}}",
+  "@ledgerSinceAddedYourPhone": {
+    "description": "As ledgerSinceAddedOn, for phones not given a name.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceAddedElsewhere": "{count, plural, =1{1 transaction added on another computer goes away.} other{{count} transactions added on another computer go away.}}",
+  "@ledgerSinceAddedElsewhere": {
+    "description": "As ledgerSinceAddedOn, for a computer whose name isn't known.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceAdded": "{count, plural, =1{1 transaction added since goes away.} other{{count} transactions added since go away.}}",
+  "@ledgerSinceAdded": {
+    "description": "As ledgerSinceAddedOn, when where they were added isn't known.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceChanged": "{count, plural, =1{1 transaction changed since goes back to how it was.} other{{count} transactions changed since go back to how they were.}}",
+  "@ledgerSinceChanged": {
+    "description": "Restore dialog, under ledgerSinceBackup: transactions changed since the backup.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceDeleted": "{count, plural, =1{1 transaction deleted since comes back.} other{{count} transactions deleted since come back.}}",
+  "@ledgerSinceDeleted": {
+    "description": "Restore dialog, under ledgerSinceBackup: transactions deleted since the backup, which the restore puts back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceAccount": "{account}, added since, goes away.",
+  "@ledgerSinceAccount": {
+    "description": "Restore dialog, under ledgerSinceBackup: one account or category made since the backup.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerSinceAccounts": "{count} accounts and categories added since go away.",
+  "@ledgerSinceAccounts": {
+    "description": "As ledgerSinceAccount, for two or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceReconcile": "{account} was reconciled on {date}. The restore takes that reconcile out.",
+  "@ledgerSinceReconcile": {
+    "description": "Restore dialog, beside a lock: a reconcile made since the backup. date is the statement's day, as in “Reconciled on {date}”.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerSinceReconcileShared": "{account} was reconciled on {date}. The restore takes that reconcile out on every device.",
+  "@ledgerSinceReconcileShared": {
+    "description": "As ledgerSinceReconcile, when the ledger is shared with other computers and phones.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerSinceUnlocks": "{count, plural, =1{The transaction it locked can be changed again.} other{The {count} transactions it locked can be changed again.}}",
+  "@ledgerSinceUnlocks": {
+    "description": "Restore dialog, after ledgerSinceReconcile: transactions that reconcile locked which stay after the restore.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceNothing": "Nothing has changed since this backup was made.",
+  "@ledgerSinceNothing": {
+    "description": "Restore dialog, in place of the lines under ledgerSinceBackup when nothing changed."
+  },
+  "ledgerRestoreSharedOne": "{device} gets this backup too, through {folder}.",
+  "@ledgerRestoreSharedOne": {
+    "description": "Restore dialog, when this ledger is shared: the one other computer or phone that shares it, by name. folder as in ledgerRestoreShared.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerRestoreSharedTwo": "{first} and {second} get this backup too, through {folder}.",
+  "@ledgerRestoreSharedTwo": {
+    "description": "As ledgerRestoreSharedOne, for two.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerRestoreSharedMany": "{count, plural, =1{{first}, {second} and 1 more get this backup too, through {folder}.} other{{first}, {second} and {count} more get this backup too, through {folder}.}}",
+  "@ledgerRestoreSharedMany": {
+    "description": "As ledgerRestoreSharedOne, for three or more: two named, count is how many more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerSinceConfirmed": "{count, plural, =1{1 payday or bill confirmed since is no longer confirmed.} other{{count} paydays and bills confirmed since are no longer confirmed.}}",
+  "@ledgerSinceConfirmed": {
+    "description": "Restore dialog, under ledgerSinceBackup: paydays and bills the app scheduled that were confirmed since the backup.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceCleared": "{count, plural, =1{1 transaction’s cleared mark goes back to how it was.} other{The cleared marks of {count} transactions go back to how they were.}}",
+  "@ledgerSinceCleared": {
+    "description": "Restore dialog, under ledgerSinceBackup: transactions whose only change since is being marked cleared or not.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceAssigned": "{count, plural, =1{Assigned in 1 category goes back to how it was.} other{Assigned in {count} categories goes back to how it was.}}",
+  "@ledgerSinceAssigned": {
+    "description": "Restore dialog, under ledgerSinceBackup: categories whose Assigned (money put in on the Budget page) changed since.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceAccountBack": "{account}, deleted since, comes back.",
+  "@ledgerSinceAccountBack": {
+    "description": "Restore dialog, under ledgerSinceBackup: one account or category deleted since the backup.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerSinceAccountsBack": "{count} accounts and categories deleted since come back.",
+  "@ledgerSinceAccountsBack": {
+    "description": "As ledgerSinceAccountBack, for two or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerSinceSettings": "Other settings changed since go back too.",
+  "@ledgerSinceSettings": {
+    "description": "Restore dialog, the last line under ledgerSinceBackup: plans, pay, payees’ settings, budgets or settings changed since."
+  },
+  "ledgerSinceSettingsOnly": "Settings changed since go back to how they were.",
+  "@ledgerSinceSettingsOnly": {
+    "description": "As ledgerSinceSettings, when it is the only line."
+  },
+  "ledgerSinceDifference": "Its difference of {amount} goes too.",
+  "@ledgerSinceDifference": {
+    "description": "Restore dialog, after ledgerSinceReconcile: the difference that reconcile saved. amount is money, such as “₮2,500”.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerRestoreSharedUnsent": "What they’ve entered and haven’t sent yet comes in afterwards.",
+  "@ledgerRestoreSharedUnsent": {
+    "description": "Restore dialog, after ledgerRestoreSharedOne/Two/Many: what the other devices haven’t sent yet is kept."
+  },
   "phoneAskTitle": "{count, plural, =1{1 thing was changed here and on a computer} other{{count} things were changed here and on a computer}}",
   "@phoneAskTitle": {
     "description": "Phone app, title of the page that asks about things changed on this phone and on another computer both.",

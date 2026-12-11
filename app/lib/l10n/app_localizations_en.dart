@@ -8190,6 +8190,220 @@ class WordsEn extends Words {
   }
 
   @override
+  String get ledgerSinceBackup => 'Since this backup was made';
+
+  @override
+  String ledgerSinceAddedOn(int count, String device) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions added on $device go away.',
+      one: '1 transaction added on $device goes away.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAddedHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions added on this computer go away.',
+      one: '1 transaction added on this computer goes away.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAddedThisPhone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions added on this phone go away.',
+      one: '1 transaction added on this phone goes away.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAddedYourPhone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions added on a phone go away.',
+      one: '1 transaction added on a phone goes away.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAddedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions added on another computer go away.',
+      one: '1 transaction added on another computer goes away.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions added since go away.',
+      one: '1 transaction added since goes away.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceChanged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions changed since go back to how they were.',
+      one: '1 transaction changed since goes back to how it was.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions deleted since come back.',
+      one: '1 transaction deleted since comes back.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAccount(String account) {
+    return '$account, added since, goes away.';
+  }
+
+  @override
+  String ledgerSinceAccounts(int count) {
+    return '$count accounts and categories added since go away.';
+  }
+
+  @override
+  String ledgerSinceReconcile(String account, String date) {
+    return '$account was reconciled on $date. The restore takes that reconcile out.';
+  }
+
+  @override
+  String ledgerSinceReconcileShared(String account, String date) {
+    return '$account was reconciled on $date. The restore takes that reconcile out on every device.';
+  }
+
+  @override
+  String ledgerSinceUnlocks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The $count transactions it locked can be changed again.',
+      one: 'The transaction it locked can be changed again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ledgerSinceNothing =>
+      'Nothing has changed since this backup was made.';
+
+  @override
+  String ledgerRestoreSharedOne(String device, String folder) {
+    return '$device gets this backup too, through $folder.';
+  }
+
+  @override
+  String ledgerRestoreSharedTwo(String first, String second, String folder) {
+    return '$first and $second get this backup too, through $folder.';
+  }
+
+  @override
+  String ledgerRestoreSharedMany(
+    int count,
+    String first,
+    String second,
+    String folder,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$first, $second and $count more get this backup too, through $folder.',
+      one: '$first, $second and 1 more get this backup too, through $folder.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceConfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count paydays and bills confirmed since are no longer confirmed.',
+      one: '1 payday or bill confirmed since is no longer confirmed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceCleared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The cleared marks of $count transactions go back to how they were.',
+      one: '1 transaction’s cleared mark goes back to how it was.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAssigned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Assigned in $count categories goes back to how it was.',
+      one: 'Assigned in 1 category goes back to how it was.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAccountBack(String account) {
+    return '$account, deleted since, comes back.';
+  }
+
+  @override
+  String ledgerSinceAccountsBack(int count) {
+    return '$count accounts and categories deleted since come back.';
+  }
+
+  @override
+  String get ledgerSinceSettings => 'Other settings changed since go back too.';
+
+  @override
+  String get ledgerSinceSettingsOnly =>
+      'Settings changed since go back to how they were.';
+
+  @override
+  String ledgerSinceDifference(String amount) {
+    return 'Its difference of $amount goes too.';
+  }
+
+  @override
+  String get ledgerRestoreSharedUnsent =>
+      'What they’ve entered and haven’t sent yet comes in afterwards.';
+
+  @override
   String phoneAskTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

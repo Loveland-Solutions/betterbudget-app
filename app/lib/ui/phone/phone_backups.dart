@@ -331,6 +331,14 @@ class _BackupsPageState extends State<_BackupsPage> {
           candidate: candidate,
           transactionsNow: data?.txns.length ?? 0,
           accountsNow: data?.balanceSheetAccounts.length ?? 0,
+          year: widget.now().year,
+          // Moved from here to a folder: the others sharing it get the
+          // backup too, said as the computer says it.
+          sharedIn: switch (store.shareActs?.folder()) {
+            null => null,
+            final at => at.name ?? at.address,
+          },
+          sharedWith: store.shareActs?.members() ?? const [],
         ),
       );
       if (go != true) {
@@ -545,17 +553,31 @@ class _BackupsPageState extends State<_BackupsPage> {
 }
 
 /// The computer's "Restore this backup?" in the phone's form: when the
-/// backup is from, what it holds and what is here now, the note, Cancel and
-/// Restore.
+/// backup is from, what it holds and what restoring it takes back (or, for
+/// another ledger's file, what is here now), the note, Cancel and Restore.
 class _RestoreAsk extends StatelessWidget {
   const _RestoreAsk({
     required this.candidate,
     required this.transactionsNow,
     required this.accountsNow,
+    required this.year,
+    this.sharedIn,
+    this.sharedWith = const [],
   });
   final RestoreCandidate candidate;
   final int transactionsNow;
   final int accountsNow;
+
+  /// This year, which the card's dates leave out.
+  final int year;
+
+  /// The folder this phone's ledger is shared in, as it's named on screen:
+  /// the others get the backup too, and the sheet says so.
+  final String? sharedIn;
+
+  /// What the others sharing it call themselves, null for one that
+  /// doesn't say.
+  final List<String?> sharedWith;
 
   @override
   Widget build(BuildContext context) {
@@ -581,7 +603,9 @@ class _RestoreAsk extends StatelessWidget {
       ),
     );
     return SafeArea(
-      child: Padding(
+      // A long card (an old backup, several devices) scrolls on a small
+      // phone.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           key: const ValueKey('restore-ask'),
@@ -600,8 +624,34 @@ class _RestoreAsk extends StatelessWidget {
               t.ledgerCounts(candidate.transactions, candidate.accounts),
               strong: true,
             ),
-            line(t.ledgerHereNow, t.ledgerCounts(transactionsNow, accountsNow)),
-            const SizedBox(height: 4),
+            // A backup of this ledger says what it takes back, device by
+            // device (#451 part 3), as the computer's does.
+            if (candidate.since case final since?) ...[
+              const SizedBox(height: 4),
+              SinceBackupCard(
+                since: since,
+                year: year,
+                phone: true,
+                shared: sharedIn != null,
+                size: 15,
+              ),
+              const SizedBox(height: 14),
+            ] else ...[
+              line(
+                t.ledgerHereNow,
+                t.ledgerCounts(transactionsNow, accountsNow),
+              ),
+              const SizedBox(height: 4),
+            ],
+            if (sharedIn case final shared?) ...[
+              Text(
+                sharedLine(t, shared, sharedWith) ??
+                    t.ledgerRestoreShared(shared),
+                key: const ValueKey('restore-shared'),
+                style: onest(15, color: Mid.ink2, height: 1.4),
+              ),
+              const SizedBox(height: 10),
+            ],
             Text(
               t.ledgerRestoreNote,
               style: onest(15, color: Mid.ink2, height: 1.4),

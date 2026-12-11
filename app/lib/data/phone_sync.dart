@@ -1267,7 +1267,7 @@ class PhoneSync implements PhoneLedgerSource {
     String path,
     DateTime now, {
     Uint8List? backupKey,
-  }) => _ownBackups.inspect(path, now, backupKey: backupKey);
+  }) => _ownBackups.inspect(path, now, backupKey: backupKey, compare: true);
 
   @override
   Future<void> discardBackup(RestoreCandidate candidate) async {

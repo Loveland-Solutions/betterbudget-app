@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../domain/since_backup.dart';
 import '../domain/sync.dart' show SyncKeys, actErase, actRestore;
 import 'database.dart';
 import 'encryption.dart';
@@ -70,6 +71,7 @@ class RestoreCandidate {
     required this.accounts,
     required this.sourceKeyBind,
     this.ledger,
+    this.since,
   });
 
   /// The working copy in `Backups/`. The picked file itself is never changed.
@@ -82,6 +84,11 @@ class RestoreCandidate {
   /// ledger here goes in as ordinary changes, which a computer sharing it
   /// takes too; another ledger's file is put in whole.
   final String? ledger;
+
+  /// For a backup of the ledger here, read to be asked about: what
+  /// restoring it takes back (#451 part 3). Null for another ledger's file,
+  /// one that doesn't say which it is, or one read without asking.
+  final SinceBackup? since;
 
   /// What [AppDatabase.replaceAllFrom] should bind to `ATTACH ... KEY ?`
   /// when this candidate is restored: the raw-key literal when [file] is
@@ -430,11 +437,14 @@ class Backups {
   /// restored. Pass the result to [restore], or to [discard] if the user
   /// cancels.
   /// [backupKey] opens a backup made under another ledger's key, after the
-  /// first try threw [RestoreNeedsKeyException].
+  /// first try threw [RestoreNeedsKeyException]. [compare]: it is to be
+  /// asked about, so a backup of this ledger says what it takes back
+  /// ([RestoreCandidate.since]).
   Future<RestoreCandidate> inspect(
     String path,
     DateTime now, {
     Uint8List? backupKey,
+    bool compare = false,
   }) async {
     final dir = await folder();
     if (dir == null) {
@@ -507,6 +517,27 @@ class Backups {
         if (ledger.balanceSheetAccounts.isEmpty) {
           throw RestoreException(RestoreProblem.noAccounts);
         }
+        // A backup of this ledger, to be asked about: what it takes back is
+        // said in the question, by where it was added.
+        SinceBackup? since;
+        final which = ledger.prefs[SyncKeys.ledger];
+        if (compare && which != null) {
+          // Only words: a comparison that fails leaves the dialog saying
+          // what is here, and never refuses a good backup.
+          try {
+            final here = await db.loadLedger();
+            if (here.prefs[SyncKeys.ledger] == which) {
+              since = sinceBackup(
+                ledger,
+                here,
+                here: db.thisComputer,
+                otherSettings: await _settingsDiffer(copy, db),
+              );
+            }
+          } catch (e) {
+            debugPrint('What the backup takes back couldn’t be worked out: $e');
+          }
+        }
         return RestoreCandidate(
           file: file,
           madeAt: _madeAt(File(path)),
@@ -514,6 +545,7 @@ class Backups {
           accounts: ledger.balanceSheetAccounts.length,
           sourceKeyBind: sourceKeyBind,
           ledger: ledger.prefs[SyncKeys.ledger],
+          since: since,
         );
       } on RestoreException {
         rethrow;
@@ -527,6 +559,45 @@ class Backups {
       await _deleteIncoming(dir, file);
       rethrow;
     }
+  }
+
+  /// The tables a restore puts back that `sinceBackup` doesn't read: any
+  /// row in one and not the other, times of writing aside (#451). Payees
+  /// are left out: a new one comes with a new row, which is said already.
+  static Future<bool> _settingsDiffer(AppDatabase a, AppDatabase b) async {
+    const tables = {
+      'budgets': '',
+      'pay_schedules': '',
+      'category_plans': '',
+      'category_accounts_off': '',
+      'category_paid_from': '',
+      'payee_rules': '',
+      'payee_rule_accounts': '',
+      // This device's own, and the app's record of the devices, stay.
+      'preferences':
+          " WHERE key NOT LIKE '${SyncKeys.prefix}%' "
+          "AND key NOT LIKE 'phone.%' AND key NOT LIKE 'computer.%'",
+    };
+    Future<Set<String>> rows(AppDatabase d, String table, String where) async {
+      final got = await d.customSelect('SELECT * FROM $table$where').get();
+      return {
+        for (final r in got)
+          jsonEncode([
+            for (final e
+                in r.data.entries.toList()
+                  ..sort((x, y) => x.key.compareTo(y.key)))
+              if (e.key != 'created_at' && e.key != 'updated_at')
+                [e.key, e.value],
+          ]),
+      };
+    }
+
+    for (final MapEntry(key: table, value: where) in tables.entries) {
+      final x = await rows(a, table, where);
+      final y = await rows(b, table, where);
+      if (x.length != y.length || !x.containsAll(y)) return true;
+    }
+    return false;
   }
 
   /// The `user_version` pragma stored in a file's (encrypted) header, read
