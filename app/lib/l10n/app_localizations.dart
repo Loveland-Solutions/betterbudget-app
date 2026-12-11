@@ -11291,6 +11291,173 @@ abstract class Words {
   /// **'The other computers and phones that share {folder} are erased too. What they changed and haven’t sent yet comes in afterwards.'**
   String ledgerEraseShared(String folder);
 
+  /// Restore dialog: heading over what a restore of this ledger's own backup takes back (#451).
+  ///
+  /// In en, this message translates to:
+  /// **'Since this backup was made'**
+  String get ledgerSinceBackup;
+
+  /// Restore dialog, under ledgerSinceBackup: transactions added since the backup on another computer or a phone, by the name it was given, such as “Pixel”.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction added on {device} goes away.} other{{count} transactions added on {device} go away.}}'**
+  String ledgerSinceAddedOn(int count, String device);
+
+  /// As ledgerSinceAddedOn, for this computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction added on this computer goes away.} other{{count} transactions added on this computer go away.}}'**
+  String ledgerSinceAddedHere(int count);
+
+  /// As ledgerSinceAddedOn, on the phone, for this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction added on this phone goes away.} other{{count} transactions added on this phone go away.}}'**
+  String ledgerSinceAddedThisPhone(int count);
+
+  /// As ledgerSinceAddedOn, for phones not given a name.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction added on a phone goes away.} other{{count} transactions added on a phone go away.}}'**
+  String ledgerSinceAddedYourPhone(int count);
+
+  /// As ledgerSinceAddedOn, for a computer whose name isn't known.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction added on another computer goes away.} other{{count} transactions added on another computer go away.}}'**
+  String ledgerSinceAddedElsewhere(int count);
+
+  /// As ledgerSinceAddedOn, when where they were added isn't known.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction added since goes away.} other{{count} transactions added since go away.}}'**
+  String ledgerSinceAdded(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: transactions changed since the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction changed since goes back to how it was.} other{{count} transactions changed since go back to how they were.}}'**
+  String ledgerSinceChanged(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: transactions deleted since the backup, which the restore puts back.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction deleted since comes back.} other{{count} transactions deleted since come back.}}'**
+  String ledgerSinceDeleted(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: one account or category made since the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}, added since, goes away.'**
+  String ledgerSinceAccount(String account);
+
+  /// As ledgerSinceAccount, for two or more.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} accounts and categories added since go away.'**
+  String ledgerSinceAccounts(int count);
+
+  /// Restore dialog, beside a lock: a reconcile made since the backup. date is the statement's day, as in “Reconciled on {date}”.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} was reconciled on {date}. The restore takes that reconcile out.'**
+  String ledgerSinceReconcile(String account, String date);
+
+  /// As ledgerSinceReconcile, when the ledger is shared with other computers and phones.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} was reconciled on {date}. The restore takes that reconcile out on every device.'**
+  String ledgerSinceReconcileShared(String account, String date);
+
+  /// Restore dialog, after ledgerSinceReconcile: transactions that reconcile locked which stay after the restore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The transaction it locked can be changed again.} other{The {count} transactions it locked can be changed again.}}'**
+  String ledgerSinceUnlocks(int count);
+
+  /// Restore dialog, in place of the lines under ledgerSinceBackup when nothing changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has changed since this backup was made.'**
+  String get ledgerSinceNothing;
+
+  /// Restore dialog, when this ledger is shared: the one other computer or phone that shares it, by name. folder as in ledgerRestoreShared.
+  ///
+  /// In en, this message translates to:
+  /// **'{device} gets this backup too, through {folder}.'**
+  String ledgerRestoreSharedOne(String device, String folder);
+
+  /// As ledgerRestoreSharedOne, for two.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {second} get this backup too, through {folder}.'**
+  String ledgerRestoreSharedTwo(String first, String second, String folder);
+
+  /// As ledgerRestoreSharedOne, for three or more: two named, count is how many more.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{first}, {second} and 1 more get this backup too, through {folder}.} other{{first}, {second} and {count} more get this backup too, through {folder}.}}'**
+  String ledgerRestoreSharedMany(
+    int count,
+    String first,
+    String second,
+    String folder,
+  );
+
+  /// Restore dialog, under ledgerSinceBackup: paydays and bills the app scheduled that were confirmed since the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payday or bill confirmed since is no longer confirmed.} other{{count} paydays and bills confirmed since are no longer confirmed.}}'**
+  String ledgerSinceConfirmed(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: transactions whose only change since is being marked cleared or not.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction’s cleared mark goes back to how it was.} other{The cleared marks of {count} transactions go back to how they were.}}'**
+  String ledgerSinceCleared(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: categories whose Assigned (money put in on the Budget page) changed since.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Assigned in 1 category goes back to how it was.} other{Assigned in {count} categories goes back to how it was.}}'**
+  String ledgerSinceAssigned(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: one account or category deleted since the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}, deleted since, comes back.'**
+  String ledgerSinceAccountBack(String account);
+
+  /// As ledgerSinceAccountBack, for two or more.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} accounts and categories deleted since come back.'**
+  String ledgerSinceAccountsBack(int count);
+
+  /// Restore dialog, the last line under ledgerSinceBackup: plans, pay, payees’ settings, budgets or settings changed since.
+  ///
+  /// In en, this message translates to:
+  /// **'Other settings changed since go back too.'**
+  String get ledgerSinceSettings;
+
+  /// As ledgerSinceSettings, when it is the only line.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings changed since go back to how they were.'**
+  String get ledgerSinceSettingsOnly;
+
+  /// Restore dialog, after ledgerSinceReconcile: the difference that reconcile saved. amount is money, such as “₮2,500”.
+  ///
+  /// In en, this message translates to:
+  /// **'Its difference of {amount} goes too.'**
+  String ledgerSinceDifference(String amount);
+
+  /// Restore dialog, after ledgerRestoreSharedOne/Two/Many: what the other devices haven’t sent yet is kept.
+  ///
+  /// In en, this message translates to:
+  /// **'What they’ve entered and haven’t sent yet comes in afterwards.'**
+  String get ledgerRestoreSharedUnsent;
+
   /// Phone app, title of the page that asks about things changed on this phone and on another computer both.
   ///
   /// In en, this message translates to:

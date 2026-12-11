@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:betterbudget/data/backup.dart';
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
+import 'package:betterbudget/domain/ledger.dart';
+import 'package:betterbudget/domain/phone.dart' show phoneNamePrefix;
+import 'package:betterbudget/domain/since_backup.dart';
+import 'package:betterbudget/domain/sync.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -316,6 +320,178 @@ void main() {
         await db.customStatement('UPDATE accounts SET sort_order = sort_order');
       },
     );
+
+    test('a backup of this ledger says what restoring it takes back', () async {
+      // #451 part 3: the Restore dialog says it device by device.
+      db.thisComputer = 'mac-here';
+      final ledger = await db.loadLedger();
+      final account = ledger.balanceSheetAccounts.first;
+      final other = ledger.balanceSheetAccounts[1];
+      final category = ledger.categories.first.id;
+      final later = today.add(const Duration(days: 1));
+      // Two rows the backup holds, one to change and one to delete.
+      Future<int> before(String payee) => db.postSimple(
+        accountId: other.id,
+        date: today,
+        today: today,
+        payee: payee,
+        counterAccountId: category,
+        amount: -50000,
+      );
+      final changed = await before('To change');
+      final gone = await before('To delete');
+      // A bill the app scheduled, confirmed after the backup.
+      final bill = await db.postTransaction(
+        date: today,
+        payee: 'Internet bill',
+        scheduled: true,
+        how: MadeHow.scheduled,
+        lines: [
+          (accountId: other.id, amount: -30000, cleared: Cleared.uncleared),
+          (accountId: category, amount: 30000, cleared: Cleared.uncleared),
+        ],
+      );
+      // An account deleted after the backup.
+      final wallet = await db.addAccount(
+        name: 'Old wallet',
+        type: AccountType.asset,
+      );
+      final backups = Backups(db);
+      final saved = File('${dir.path}/saved.sqlite');
+      await backups.saveTo(saved.path, today);
+      Future<int> post(
+        String payee, {
+        String how = MadeHow.typed,
+        String? on,
+      }) => db.postSimple(
+        accountId: account.id,
+        date: today,
+        today: later,
+        payee: payee,
+        counterAccountId: category,
+        amount: -100000,
+        how: how,
+        on: on,
+      );
+      await post('Here one');
+      await post('Here two');
+      for (var i = 0; i < 3; i++) {
+        await post('From the phone', how: MadeHow.phone, on: 'p1');
+      }
+      await db.setPreference('${phoneNamePrefix}p1', 'Pixel');
+      await post('Another computer', on: 'mac-mini');
+      // A scheduled bill the app made is not said.
+      await db.postTransaction(
+        date: later.add(const Duration(days: 10)),
+        payee: 'A bill',
+        scheduled: true,
+        how: MadeHow.scheduled,
+        lines: [
+          (accountId: account.id, amount: -1000, cleared: Cleared.uncleared),
+          (accountId: category, amount: 1000, cleared: Cleared.uncleared),
+        ],
+      );
+      // One of the backup's rows changed, one deleted.
+      await db.editTransaction(
+        transactionId: changed,
+        accountId: other.id,
+        date: today,
+        today: later,
+        payee: 'Changed since',
+      );
+      await db.softDelete(gone);
+      await db.addAccount(name: 'Holiday fund', type: AccountType.asset);
+      expect(await db.deleteEmptyAccount(wallet), isTrue);
+      await db.editTransaction(
+        transactionId: bill,
+        accountId: other.id,
+        date: today,
+        today: later,
+        confirm: true,
+      );
+      // Next month's rent, typed ahead: the person's, though scheduled.
+      await db.postTransaction(
+        date: later.add(const Duration(days: 20)),
+        payee: 'Rent ahead',
+        scheduled: true,
+        lines: [
+          (accountId: account.id, amount: -400000, cleared: Cleared.uncleared),
+          (accountId: category, amount: 400000, cleared: Cleared.uncleared),
+        ],
+      );
+      // Assigned in one category.
+      await db.setBudgetAmount(
+        category,
+        DateTime(2026, 9),
+        DateTime(2026, 9, 30),
+        123400,
+      );
+      // A reconcile of the first account, locking what was cleared there.
+      final cleared = ledger.txns
+          .where(
+            (t) => t.entries.any(
+              (e) => e.accountId == account.id && e.cleared == Cleared.cleared,
+            ),
+          )
+          .length;
+      expect(cleared, greaterThan(0));
+      await db.reconcile(
+        accountId: account.id,
+        statementDate: today,
+        today: later,
+        balance: 0,
+        adjust: true,
+      );
+
+      final candidate = await backups.inspect(saved.path, later, compare: true);
+      final since = candidate.since!;
+      expect(since.added, [
+        (where: AddedWhere.here, name: null, count: 3),
+        (where: AddedWhere.phone, name: 'Pixel', count: 3),
+        (where: AddedWhere.computer, name: null, count: 1),
+      ]);
+      expect(since.changed, 1);
+      expect(since.confirmed, 1);
+      expect(since.deleted, 1);
+      expect(since.assigned, 1);
+      expect(since.accountsAdded, ['Holiday fund']);
+      expect(since.accountsBack, ['Old wallet']);
+      // Nothing else was changed: the phone's name and the app's records
+      // of the devices aren't settings.
+      expect(since.settings, isFalse);
+      final r = since.reconciles.single;
+      expect(r.accountId, account.id);
+      expect(r.account, account.name);
+      expect(r.date, dateOnly(today));
+      // The cleared rows it locked, said once: not again as changed.
+      expect(r.unlocks, cleared);
+      expect(r.difference, greaterThan(0));
+      await backups.discard(candidate);
+
+      // A setting changed since is said too.
+      await db.setPreference('register.source', '0');
+      final again = await backups.inspect(saved.path, later, compare: true);
+      expect(again.since!.settings, isTrue);
+      await backups.discard(again);
+
+      // Read without asking, or another ledger's file: nothing is worked out.
+      final quiet = await backups.inspect(saved.path, later);
+      expect(quiet.since, isNull);
+      await backups.discard(quiet);
+      await db.setPreference(SyncKeys.ledger, 'another-ledger');
+      final foreign = await backups.inspect(saved.path, later, compare: true);
+      expect(foreign.since, isNull);
+      await backups.discard(foreign);
+    });
+
+    test('a backup with nothing changed since says so', () async {
+      final backups = Backups(db);
+      final saved = File('${dir.path}/saved.sqlite');
+      await backups.saveTo(saved.path, today);
+      final candidate = await backups.inspect(saved.path, today, compare: true);
+      expect(candidate.since!.isEmpty, isTrue);
+      await backups.discard(candidate);
+    });
 
     test('undoing a restore saves what is there first', () async {
       final backups = Backups(db);

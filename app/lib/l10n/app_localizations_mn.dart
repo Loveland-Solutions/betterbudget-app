@@ -7917,6 +7917,207 @@ class WordsMn extends Words {
   }
 
   @override
+  String get ledgerSinceBackup => 'Энэ нөөцийг хийснээс хойш';
+
+  @override
+  String ledgerSinceAddedOn(int count, String device) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$device дээр нэмсэн $count гүйлгээ алга болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAddedHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Энэ компьютер дээр нэмсэн $count гүйлгээ алга болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAddedThisPhone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Энэ утсан дээр нэмсэн $count гүйлгээ алга болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAddedYourPhone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Утсан дээр нэмсэн $count гүйлгээ алга болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAddedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Өөр компьютер дээр нэмсэн $count гүйлгээ алга болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Түүнээс хойш нэмсэн $count гүйлгээ алга болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceChanged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Түүнээс хойш өөрчилсөн $count гүйлгээ өмнөх байдалдаа буцна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Түүнээс хойш устгасан $count гүйлгээ буцаж ирнэ.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAccount(String account) {
+    return 'Түүнээс хойш нэмсэн $account алга болно.';
+  }
+
+  @override
+  String ledgerSinceAccounts(int count) {
+    return 'Түүнээс хойш нэмсэн $count данс, ангилал алга болно.';
+  }
+
+  @override
+  String ledgerSinceReconcile(String account, String date) {
+    return '$account: $date өдөр тулгасан. Сэргээвэл тэр тулгалт арилна.';
+  }
+
+  @override
+  String ledgerSinceReconcileShared(String account, String date) {
+    return '$account: $date өдөр тулгасан. Сэргээвэл тэр тулгалт бүх төхөөрөмж дээр арилна.';
+  }
+
+  @override
+  String ledgerSinceUnlocks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Түүний түгжсэн $count гүйлгээг дахин өөрчилж болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ledgerSinceNothing =>
+      'Энэ нөөцийг хийснээс хойш юу ч өөрчлөгдөөгүй.';
+
+  @override
+  String ledgerRestoreSharedOne(String device, String folder) {
+    return '$device дээр ч энэ нөөц $folder-оор очно.';
+  }
+
+  @override
+  String ledgerRestoreSharedTwo(String first, String second, String folder) {
+    return '$first, $second дээр ч энэ нөөц $folder-оор очно.';
+  }
+
+  @override
+  String ledgerRestoreSharedMany(
+    int count,
+    String first,
+    String second,
+    String folder,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$first, $second болон өөр $count төхөөрөмж дээр ч энэ нөөц $folder-оор очно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceConfirmed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Түүнээс хойш баталгаажуулсан $count цалин, төлбөр баталгаажаагүй болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceCleared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count гүйлгээний тэмдэглэгээ өмнөх байдалдаа буцна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAssigned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ангиллын хуваарилсан дүн өмнөх байдалдаа буцна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceAccountBack(String account) {
+    return 'Түүнээс хойш устгасан $account буцаж ирнэ.';
+  }
+
+  @override
+  String ledgerSinceAccountsBack(int count) {
+    return 'Түүнээс хойш устгасан $count данс, ангилал буцаж ирнэ.';
+  }
+
+  @override
+  String get ledgerSinceSettings =>
+      'Түүнээс хойш өөрчилсөн бусад тохиргоо ч буцна.';
+
+  @override
+  String get ledgerSinceSettingsOnly =>
+      'Түүнээс хойш өөрчилсөн тохиргоо өмнөх байдалдаа буцна.';
+
+  @override
+  String ledgerSinceDifference(String amount) {
+    return 'Түүний $amount зөрүү ч арилна.';
+  }
+
+  @override
+  String get ledgerRestoreSharedUnsent =>
+      'Тэдний оруулсан ч хараахан илгээгээгүй зүйл дараа нь орж ирнэ.';
+
+  @override
   String phoneAskTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

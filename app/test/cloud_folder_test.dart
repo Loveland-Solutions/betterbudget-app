@@ -1021,9 +1021,7 @@ void main() {
       }
       expect(find.text('The laptop erased everything'), findsOneWidget);
       expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('toast-detail')))
-            .data,
+        tester.widget<Text>(find.byKey(const ValueKey('toast-detail'))).data,
         'This computer’s ledger from before is saved in Backups',
       );
       expect(find.text('Undo'), findsNothing);
@@ -1553,12 +1551,14 @@ void main() {
       dialogs.openPath = '${dir.path}/Shared copy.betterbudget';
       await press(find.byKey(const ValueKey('restore')));
       expect(find.text('Restore this backup?'), findsOneWidget);
+      // The other computer by its name (#451 part 3), and what it hasn't
+      // sent yet still comes.
       expect(
-        find.text(
-          'The other computers and phones that share My Drive/BetterBudget '
-          'get this backup too. What they changed since it was made, and '
-          'this computer has already brought in, goes back to how the '
-          'backup has it.',
+        find.textContaining(
+          RegExp(
+            r'gets? this backup too, through My Drive/BetterBudget\. '
+            r'What they’ve entered and haven’t sent yet comes in afterwards\.',
+          ),
         ),
         findsOneWidget,
       );
