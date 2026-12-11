@@ -27,6 +27,13 @@ jobs:
           # checkout would make every build number 1.
           fetch-depth: 0
 
+      # Flutter's setup unpacks the SDK with unzip, which the Windows
+      # runner stopped carrying in December 2026 (v0.174.3's build failed
+      # with "unzip: command not found").
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip --no-progress -y
+
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
