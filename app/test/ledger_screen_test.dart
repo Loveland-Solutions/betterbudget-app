@@ -2059,17 +2059,42 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('delete removes the row, but reconciled rows stay locked', (
-    tester,
-  ) async {
+  testWidgets('no key deletes a row; Delete on its bar or its right-click '
+      'menu does, and a reconciled row offers neither (#750)', (tester) async {
     final db = await pumpLedger(tester);
     await tester.tap(find.text('Unitel'));
     await tester.pumpAndSettle();
+    // Backspace and Delete with the row chosen: nothing goes.
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await settle(tester);
+    expect(find.text('Unitel deleted'), findsNothing);
+    expect(find.text('Unitel'), findsOneWidget);
+    expect(find.text('Mark cleared'), findsOneWidget); // still chosen
+
+    // The bar's Delete deletes it.
+    await tester.tap(find.text('Delete'));
     await settle(tester);
     expect(find.text('Unitel deleted'), findsOneWidget);
     expect(find.text('Unitel'), findsNothing);
 
+    // Right-click another row: its menu's Delete deletes it.
+    await tester.tap(
+      find.text('Sakura Coffee'),
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('row-menu-edit')), findsOneWidget);
+    expect(find.byKey(const ValueKey('row-menu-cleared')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('row-menu-delete')));
+    await settle(tester);
+    expect(find.text('Sakura Coffee deleted'), findsOneWidget);
+    // Its menu has closed and the row has gone out.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Sakura Coffee'), findsNothing);
+
+    // A reconciled row: no Delete on its bar or in its menu.
     final salary = find.text('Altan Gadas LLC', skipOffstage: false);
     await reveal(tester, salary);
     await tester.pumpAndSettle();
@@ -2077,12 +2102,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('can still change'), findsOneWidget);
     expect(find.text('Delete'), findsNothing);
-    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-    await settle(tester);
-    expect(
-      find.text('Can’t delete · it matches a bank statement'),
-      findsOneWidget,
-    );
+    await tester.tap(salary, buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('row-menu-edit')), findsOneWidget);
+    expect(find.byKey(const ValueKey('row-menu-delete')), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
     expect(salary, findsOneWidget);
     await tidy(tester, db);
   });
@@ -2266,8 +2291,7 @@ void main() {
     expect(find.text('₮12,620,000.00'), findsWidgets);
     // Still chosen after Save.
     expect(find.text('Delete'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.tap(find.text('Delete'));
     await settle(tester);
     expect(
       find.text('ATM deleted · it was taken out of the opening balance'),
@@ -4753,7 +4777,7 @@ void main() {
       final db = await pumpLedger(tester);
       await tester.tap(find.text('Unitel'));
       await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.tap(find.text('Delete'));
       await settle(tester);
       expect(find.text('Unitel'), findsNothing);
       await chord(tester, LogicalKeyboardKey.keyZ);
@@ -5995,7 +6019,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Unitel'));
       await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.tap(find.text('Delete'));
       await settle(tester);
       expect(await unitel(), isFalse);
       await tester.tap(find.byKey(const ValueKey('settings')));

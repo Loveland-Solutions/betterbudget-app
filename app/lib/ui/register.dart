@@ -725,47 +725,53 @@ class RegisterPanel extends StatelessWidget {
       return sized(r, row);
     }
 
-    Widget postedRow(int i, RegisterRow r, {bool? isPointed}) => _PostedRow(
+    Widget postedRow(int i, RegisterRow r, {bool? isPointed}) => _RowMenu(
       row: r,
-      notCategorized:
-          (uncategorizedId != null && r.categoryId == uncategorizedId) ||
-          _spendsWithNone(r),
-      today: today,
-      check: unclearedCheck(r.accountId),
-      owed: owed,
-      cash: cashIds.contains(r.accountId),
-      accountName: _accountOf(r),
-      striped: i.isOdd,
-      pointed: isPointed ?? r.txnId == pointed,
-      reconciling: through != null,
-      bar: bar(r),
-      onTap: (field) => tap(r.txnId, field),
-      onToggleCleared: () => actions.onToggleCleared(r),
-      categoryMenu: (builder) => spends(r)
-          ? CategoryMenu(
-              categories: _spentAsChoices(r),
-              current: r.spentAs == null ? null : r.categoryLabel,
-              leading: [
-                if (r.exchangeOut && r.spentAs != null)
-                  (
-                    label: t.rowsExchangeNoCategory,
-                    onTap: () => actions.onSpentAs!(r, null),
-                  ),
-              ],
-              onPicked: (c) => actions.onSpentAs!(r, c),
-              typeToFind: true,
-              builder: builder,
-            )
-          : rowCategoryMenu(
-              r: r,
-              categories: categories,
-              transfers: transferTargets,
-              actions: actions,
-              builder: builder,
-            ),
-      categoryShown: spends(r) ? rowCategory(t, r) : categoryShown(r, actions),
-      spends: spends(r),
-      hoveredStatus: hoveredStatus,
+      actions: actions,
+      child: _PostedRow(
+        row: r,
+        notCategorized:
+            (uncategorizedId != null && r.categoryId == uncategorizedId) ||
+            _spendsWithNone(r),
+        today: today,
+        check: unclearedCheck(r.accountId),
+        owed: owed,
+        cash: cashIds.contains(r.accountId),
+        accountName: _accountOf(r),
+        striped: i.isOdd,
+        pointed: isPointed ?? r.txnId == pointed,
+        reconciling: through != null,
+        bar: bar(r),
+        onTap: (field) => tap(r.txnId, field),
+        onToggleCleared: () => actions.onToggleCleared(r),
+        categoryMenu: (builder) => spends(r)
+            ? CategoryMenu(
+                categories: _spentAsChoices(r),
+                current: r.spentAs == null ? null : r.categoryLabel,
+                leading: [
+                  if (r.exchangeOut && r.spentAs != null)
+                    (
+                      label: t.rowsExchangeNoCategory,
+                      onTap: () => actions.onSpentAs!(r, null),
+                    ),
+                ],
+                onPicked: (c) => actions.onSpentAs!(r, c),
+                typeToFind: true,
+                builder: builder,
+              )
+            : rowCategoryMenu(
+                r: r,
+                categories: categories,
+                transfers: transferTargets,
+                actions: actions,
+                builder: builder,
+              ),
+        categoryShown: spends(r)
+            ? rowCategory(t, r)
+            : categoryShown(r, actions),
+        spends: spends(r),
+        hoveredStatus: hoveredStatus,
+      ),
     );
 
     if (showScheduled) {
@@ -1165,6 +1171,81 @@ class _TakesKeys extends StatelessWidget {
 /// row shows: one of Mark cleared / Mark uncleared, no Categorize on splits
 /// and transfers. Reconciled rows keep Edit and Categorize (payee, memo and
 /// category aren't on a statement) but not Move, Delete or clearing.
+/// A posted row's right-click menu (#750): Edit, Mark cleared or uncleared,
+/// and Delete, as its bar has them, where the click was. Deleting is a click
+/// here or on the bar, never a key: Backspace once took a bank row out
+/// unseen. A popup over the page rather than a menu anchored to the row,
+/// which would hold the row's own Category menus inside it.
+class _RowMenu extends StatelessWidget {
+  const _RowMenu({
+    required this.row,
+    required this.actions,
+    required this.child,
+  });
+  final RegisterRow row;
+  final RegisterActions actions;
+  final Widget child;
+
+  Future<void> _open(BuildContext context, Offset at) async {
+    final t = context.t;
+    final r = row;
+    // What the bar offers: a reconciled row only opens; a transfer locked
+    // on its other side can still clear here.
+    final locked = r.cleared == Cleared.reconciled;
+    final lockedIn = r.lockedIn != null;
+    PopupMenuItem<VoidCallback> item(
+      String label,
+      String key,
+      VoidCallback onTap, {
+      Color? color,
+    }) => PopupMenuItem<VoidCallback>(
+      key: ValueKey(key),
+      value: onTap,
+      height: 34,
+      child: SizedBox(
+        width: 180,
+        child: Text(label, style: onest(13, color: color ?? Mid.ink2)),
+      ),
+    );
+    final picked = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+      color: Mid.raised,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(10)),
+      ),
+      menuPadding: const EdgeInsets.symmetric(vertical: 6),
+      items: [
+        item(t.rowsEdit, 'row-menu-edit', () => actions.onEdit(r)),
+        if (!locked)
+          item(
+            r.cleared == Cleared.uncleared
+                ? t.rowsMarkCleared
+                : t.rowsMarkUncleared,
+            'row-menu-cleared',
+            () => actions.onToggleCleared(r),
+          ),
+        if (!locked && !lockedIn) ...[
+          const PopupMenuDivider(height: 9),
+          item(
+            t.rowsDelete,
+            'row-menu-delete',
+            () => actions.onDelete(r),
+            color: Mid.coral,
+          ),
+        ],
+      ],
+    );
+    picked?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onSecondaryTapDown: (d) => _open(context, d.globalPosition),
+    child: child,
+  );
+}
+
 class _RowActions extends StatelessWidget {
   const _RowActions({
     required this.row,
