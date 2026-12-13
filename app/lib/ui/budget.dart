@@ -1205,7 +1205,8 @@ class _BudgetPageState extends State<_BudgetPage> {
                 (budget.lines[x.id]?.assigned ?? 0) > 0)
               x,
         ];
-        if (clears.isEmpty) continue;
+        // Hidden for now (#762): off until it has a better place.
+        if (!_offerClearAssigned || clears.isEmpty) continue;
         final total = clears.fold(
           0,
           (sum, x) => sum + budget.lines[x.id]!.assigned,
@@ -4490,6 +4491,13 @@ _ClearSums _clearSums(
     safetyNet: safetyNet,
   );
 }
+
+/// Clear September's Assigned on the Budget page's top is hidden (owner,
+/// 2026-12-13: "The \"Clear September's\" button takes up a ton of space
+/// and is in the wrong space anyway … for now, mark it as a todo, and
+/// remove it"). Its window and write stay, for when #762 gives it a better
+/// place.
+const _offerClearAssigned = false;
 
 /// "Clear October's Assigned?" (#100): what comes out, where it goes, and
 /// what that leaves short, in real amounts, before it's done. It has undo.

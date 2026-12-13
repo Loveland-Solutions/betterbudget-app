@@ -9238,3 +9238,16 @@ bring up a quick-edit menu with things like Edit... and delete."
   went and, when its pay periods were what Budget ran by, "The budget now goes by
   month." (budget review: two salaries in a household, and a page that switched to
   months unsaid).
+
+## Clear September's Assigned is hidden for now (owner, 2026-12-13, #762)
+
+Looking at the Budget page's top (#753): "The \"Clear September's\" button takes up a
+ton of space and is in the wrong space anyway. We need to put it in a better space,
+but for now, mark it as a todo, and remove it."
+
+- The button at the right end of the sum's row (and, for a currency with no sum, the
+  end of the Assign what's planned row) is gone (`_offerClearAssigned` off).
+- Its window, the write with its undo and redo, and its test (skipped) stay, so it
+  comes back by turning the switch on once #762 gives it a place, decided with the
+  rest of the page's top (#753). Until then a month's Assigned is cleared category by
+  category.
