@@ -10149,19 +10149,12 @@ void main() {
       expect(find.text('In categories'), findsNothing);
       expect(find.textContaining('16,868,950'), findsNothing);
       // Under the sum: Assign what's planned. Clear September's Assigned
-      // is apart from it, at the right end of the boxes' own row (#464).
+      // is hidden for now (#762).
       final assignAll = tester.getRect(
         find.byKey(const ValueKey('assign-planned')),
       );
-      final clearAll = tester.getRect(
-        find.byKey(const ValueKey('clear-assigned')),
-      );
-      final card = tester.getRect(find.byKey(const ValueKey('budget-key')));
-      expect(clearAll.left, greaterThan(assignAll.right + 100));
-      expect(card.right - clearAll.right, lessThan(40));
+      expect(find.byKey(const ValueKey('clear-assigned')), findsNothing);
       final boxes = tester.getRect(find.byKey(const ValueKey('budget-sum')));
-      expect(clearAll.top, greaterThanOrEqualTo(boxes.top));
-      expect(clearAll.bottom, lessThanOrEqualTo(boxes.bottom));
       expect(assignAll.top, greaterThanOrEqualTo(boxes.bottom));
       // What the month's recurring payments still ask, beside their
       // heading (owner, 2026-12-02).
@@ -10844,77 +10837,105 @@ void main() {
       await reload();
       expect(data.plans[gifts]!.once, {sep: 8000000});
 
-      // Clear September's Assigned: the window says how much and which
-      // end short; Cancel leaves it, Clear takes it, ⌘Z puts it back.
-      await tester.runAsync(() async {
-        await db.setBudgetAmount(gifts, sep, DateTime(2026, 9, 30), 3000000);
-        await db.setBudgetAmount(clothing, sep, DateTime(2026, 9, 30), 2000000);
-        // As the first amount typed on the page records it.
-        await db.setPreference(BudgetKeys.began, '2026-09-01');
-        // Groceries spent more than this: cleared, it ends September short.
-        await db.setBudgetAmount(
-          id('Groceries'),
-          sep,
-          DateTime(2026, 9, 30),
-          10000000,
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await tester.pumpAndSettle();
-      await reload();
-      int assigned() => data.budgetAmounts
-          .where((b) => !b.date.isBefore(sep) && b.date.month == 9)
-          .fold(0, (sum, b) => sum + b.amount);
-      final before = assigned();
-      expect(before, greaterThan(0));
-      final clear = find.byKey(const ValueKey('clear-assigned'));
-      expect(clear, findsOneWidget);
-      await tester.tap(clear);
-      await tester.pumpAndSettle();
-      expect(find.text('Clear September’s Assigned?'), findsOneWidget);
-      // Groceries had spent more than its ₮100,000: that much was
-      // covering its spending, and only ₮50,000 comes back (budget
-      // review).
-      expect(
-        find.text('₮150,000.00 comes out of 3 categories.'),
-        findsOneWidget,
-      );
-      expect(
-        find.text(
-          'Not assigned goes up ₮50,000.00; ₮100,000.00 was covering what '
-          'was already spent.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('176,650.50 → '), findsOneWidget);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/budget_clear_window.png'),
-      );
-      await tester.tap(find.byKey(const ValueKey('clear-assigned-cancel')));
-      await tester.pumpAndSettle();
-      await reload();
-      expect(assigned(), before);
-      await tester.tap(clear);
-      await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('clear-assigned-confirm')));
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await settle(tester);
-      await reload();
-      expect(assigned(), 0);
-      expect(clear, findsNothing);
-      await chord(tester, LogicalKeyboardKey.keyZ);
-      await settle(tester);
-      await reload();
-      expect(assigned(), before);
-      await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
-      await settle(tester);
-      await reload();
-      expect(assigned(), 0);
+      // Clear September's Assigned is hidden for now (#762); its own
+      // test, skipped, is the next one.
+      expect(find.byKey(const ValueKey('clear-assigned')), findsNothing);
       await tidy(tester, db);
     });
+
+    testWidgets(
+      'clearing a month, undone with ⌘Z (#100)',
+      // Hidden for now (#762): unskip with `_offerClearAssigned`.
+      skip: true,
+      (tester) async {
+        final db = await pumpLedger(tester);
+        await openBudget(tester);
+        var data = (await tester.runAsync(db.loadLedger))!;
+        int id(String name) =>
+            data.categories.firstWhere((c) => c.name == name).id;
+        final gifts = id('Gifts'), clothing = id('Clothing');
+        final sep = DateTime(2026, 9);
+        Future<void> reload() async =>
+            data = (await tester.runAsync(db.loadLedger))!;
+        // Clear September's Assigned: the window says how much and which
+        // end short; Cancel leaves it, Clear takes it, ⌘Z puts it back.
+        await tester.runAsync(() async {
+          await db.setBudgetAmount(gifts, sep, DateTime(2026, 9, 30), 3000000);
+          await db.setBudgetAmount(
+            clothing,
+            sep,
+            DateTime(2026, 9, 30),
+            2000000,
+          );
+          // As the first amount typed on the page records it.
+          await db.setPreference(BudgetKeys.began, '2026-09-01');
+          // Groceries spent more than this: cleared, it ends September short.
+          await db.setBudgetAmount(
+            id('Groceries'),
+            sep,
+            DateTime(2026, 9, 30),
+            10000000,
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await tester.pumpAndSettle();
+        await reload();
+        int assigned() => data.budgetAmounts
+            .where((b) => !b.date.isBefore(sep) && b.date.month == 9)
+            .fold(0, (sum, b) => sum + b.amount);
+        final before = assigned();
+        expect(before, greaterThan(0));
+        final clear = find.byKey(const ValueKey('clear-assigned'));
+        expect(clear, findsOneWidget);
+        await tester.tap(clear);
+        await tester.pumpAndSettle();
+        expect(find.text('Clear September’s Assigned?'), findsOneWidget);
+        // Groceries had spent more than its ₮100,000: that much was
+        // covering its spending, and only ₮50,000 comes back (budget
+        // review).
+        expect(
+          find.text('₮150,000.00 comes out of 3 categories.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Not assigned goes up ₮50,000.00; ₮100,000.00 was covering what '
+            'was already spent.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('176,650.50 → '), findsOneWidget);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/budget_clear_window.png'),
+        );
+        await tester.tap(find.byKey(const ValueKey('clear-assigned-cancel')));
+        await tester.pumpAndSettle();
+        await reload();
+        expect(assigned(), before);
+        await tester.tap(clear);
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await tester.tap(
+            find.byKey(const ValueKey('clear-assigned-confirm')),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await settle(tester);
+        await reload();
+        expect(assigned(), 0);
+        expect(clear, findsNothing);
+        await chord(tester, LogicalKeyboardKey.keyZ);
+        await settle(tester);
+        await reload();
+        expect(assigned(), before);
+        await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
+        await settle(tester);
+        await reload();
+        expect(assigned(), 0);
+        await tidy(tester, db);
+      },
+    );
 
     testWidgets('Assign what’s planned says inside the button when the plans '
         'are more than is not assigned', (tester) async {
