@@ -4413,6 +4413,48 @@ abstract class Words {
   /// **'Stop counting on this income'**
   String get setupStopPay;
 
+  /// Budget's Income tab, a regular income's right-click menu: opens its form (#339).
+  ///
+  /// In en, this message translates to:
+  /// **'Edit…'**
+  String get payMenuEdit;
+
+  /// Budget's Income tab, a regular income's right-click menu, coral: stops counting on it at once, with Undo; past paydays stay (#339).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get payMenuDelete;
+
+  /// The same Delete when categories are budgeted per this income: it first asks where they go (#339).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete…'**
+  String get payMenuDeleteAsks;
+
+  /// Toast after a regular income is stopped (its form's Stop, or Delete in its right-click menu, #339), when a payday was still to come. {amount} is like ₮1,050,000 and {date} like 11.25.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} stopped. {amount} still to come on {date} won’t be expected. Paydays that came stay.'**
+  String ledgerPayStoppedNext(String name, String amount, String date);
+
+  /// Toast after a regular income is stopped, when no payday was still to come (#339).
+  ///
+  /// In en, this message translates to:
+  /// **'{name} stopped. Paydays that came stay.'**
+  String ledgerPayStoppedNoNext(String name);
+
+  /// Toast's second line after a regular income is stopped: the categories that were budgeted per it, moved where its popup said. {how} is like "Every month" or "Every pay period · Jenny" (#339).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 category is now {how}.} other{{count} categories are now {how}.}}'**
+  String ledgerPayStoppedMovedNow(int count, String how);
+
+  /// Toast's second line when the stopped income's pay periods were what the Budget page ran by: it runs by month now (#339).
+  ///
+  /// In en, this message translates to:
+  /// **'The budget now goes by month.'**
+  String get ledgerPayStoppedByMonth;
+
   /// Dialog title when stopping a pay that categories are budgeted per. Coral.
   ///
   /// In en, this message translates to:

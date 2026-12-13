@@ -2967,7 +2967,8 @@ class _HoverableState extends State<Hoverable> {
 
 /// A menu's items, the first taking focus when the menu was opened from
 /// the keyboard, so ↑ ↓, Enter and Esc work in it (#163). Opened with the
-/// mouse, focus stays where it was.
+/// mouse, focus stays where it was, and Esc still closes it (#339: a
+/// right-click menu otherwise stayed open until a click away).
 List<Widget> focusFirstOnKeys(List<Widget> items) => [
   if (items.isNotEmpty) _FocusFirstOnKeys(child: items.first),
   ...items.skip(1),
@@ -2982,9 +2983,28 @@ class _FocusFirstOnKeys extends StatefulWidget {
 }
 
 class _FocusFirstOnKeysState extends State<_FocusFirstOnKeys> {
+  /// Esc while the menu is open closes it, wherever focus is; taken, so
+  /// it doesn't also cancel what's under the menu.
+  bool _esc(KeyEvent e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) {
+      return false;
+    }
+    final menu = mounted ? MenuController.maybeOf(context) : null;
+    if (menu == null || !menu.isOpen) return false;
+    menu.close();
+    return true;
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_esc);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_esc);
     if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) {
       return;
     }

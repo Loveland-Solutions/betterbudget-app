@@ -6046,7 +6046,10 @@ void main() {
       // now (#451 part 3).
       expect(find.text('18 transactions · 4 accounts'), findsNothing);
       expect(find.text('Since this backup was made'), findsOneWidget);
-      expect(find.text('1 transaction deleted since comes back.'), findsOneWidget);
+      expect(
+        find.text('1 transaction deleted since comes back.'),
+        findsOneWidget,
+      );
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/restore_dialog.png'),
@@ -9280,9 +9283,11 @@ void main() {
         });
         await settle(tester);
         expect(
-          find.text(
-            'Not counting on this income any more · 2 categories now Every pay period · Jenny',
-          ),
+          find.textContaining(RegExp(r'^Jeff stopped\. .* won’t be expected')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('2 categories are now Every pay period · Jenny.'),
           findsOneWidget,
         );
         var data = (await tester.runAsync(db.loadLedger))!;
@@ -9297,6 +9302,154 @@ void main() {
         expect(data.paySchedules.map((p) => p.name), ['Jeff', 'Jenny']);
         expect(data.plans[groceries]!.payScheduleId, jeff);
         expect(data.plans[housing]!.payScheduleId, jeff);
+        await tidy(tester, db);
+      },
+    );
+
+    testWidgets(
+      'right-clicking a regular income opens Edit… and Delete, with ⌘Z (#339)',
+      (tester) async {
+        final db = await pumpLedger(tester);
+        late int jeff, jenny, groceries;
+        await tester.runAsync(() async {
+          final data = await db.loadLedger();
+          int account(String name) =>
+              data.balanceSheetAccounts.firstWhere((a) => a.name == name).id;
+          groceries = data.categories
+              .firstWhere((c) => c.name == 'Groceries')
+              .id;
+          final today = DateTime(2026, 9, 16);
+          jeff = (await db.savePaySchedule(
+            accountId: account('TDB Checking'),
+            name: 'Jeff',
+            amount: 250000000,
+            rule: PayRule.monthly,
+            day1: 25,
+            today: today,
+          )).after.id;
+          jenny = (await db.savePaySchedule(
+            accountId: account('Khan Savings'),
+            name: 'Jenny',
+            amount: 120000000,
+            rule: PayRule.monthly,
+            day1: 10,
+            // The Budget page runs by Jenny's pay periods.
+            definesPeriod: true,
+            today: today,
+          )).after.id;
+          await db.changeCategoryPlan(
+            groceries,
+            CategoryPlan(
+              categoryId: groceries,
+              kind: PlanKind.each,
+              amount: 60000000,
+              start: today,
+              payScheduleId: jeff,
+            ),
+            today,
+          );
+        });
+        await settle(tester);
+        await openBudget(tester);
+        await tester.tap(find.byKey(const ValueKey('budget-tab-income')));
+        await tester.pumpAndSettle();
+        Future<void> rightClick(int id) async {
+          await tester.tap(
+            find.byKey(ValueKey('pay-row-$id')),
+            buttons: kSecondaryButton,
+          );
+          await tester.pumpAndSettle();
+        }
+
+        // Edit… opens its form, as the row's Edit does.
+        await rightClick(jenny);
+        expect(find.text('Edit…'), findsOneWidget);
+        // Nothing is budgeted per Jenny: Delete goes ahead with no popup.
+        expect(find.text('Delete'), findsOneWidget);
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(ValueKey('pay-menu-edit-$jenny')));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('pay-stop')), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('pay-stop')), findsNothing);
+
+        await rightClick(jenny);
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(ValueKey('pay-menu-delete-$jenny')));
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await settle(tester);
+        // The toast names it, and the money no longer expected.
+        expect(
+          find.textContaining(
+            RegExp(
+              r'^Jenny stopped\. ₮1,200,000 still to come on .* won’t be expected\. Paydays that came stay\.$',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('The budget now goes by month.'), findsOneWidget);
+        var data = (await tester.runAsync(db.loadLedger))!;
+        expect(data.paySchedules.map((p) => p.name), ['Jeff']);
+        await chord(tester, LogicalKeyboardKey.keyZ);
+        await settle(tester);
+        data = (await tester.runAsync(db.loadLedger))!;
+        expect(data.paySchedules.map((p) => p.name), ['Jeff', 'Jenny']);
+
+        // Groceries is per Jeff: Delete… asks where it goes first, and
+        // Cancel leaves everything as it was.
+        await rightClick(jeff);
+        expect(find.text('Delete…'), findsOneWidget);
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(ValueKey('pay-menu-delete-$jeff')));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            '1 category is set by this income’s pay periods: Groceries',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('stop-pay-cancel')));
+        await tester.pumpAndSettle();
+        data = (await tester.runAsync(db.loadLedger))!;
+        expect(data.paySchedules.map((p) => p.name), ['Jeff', 'Jenny']);
+
+        await rightClick(jeff);
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(ValueKey('pay-menu-delete-$jeff')));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('stop-pay-confirm')));
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await settle(tester);
+        data = (await tester.runAsync(db.loadLedger))!;
+        expect(data.paySchedules.map((p) => p.name), ['Jenny']);
+        expect(data.plans[groceries]!.payScheduleId, jenny);
+        await chord(tester, LogicalKeyboardKey.keyZ);
+        await settle(tester);
+        data = (await tester.runAsync(db.loadLedger))!;
+        expect(data.paySchedules.map((p) => p.name), ['Jeff', 'Jenny']);
+        expect(data.plans[groceries]!.payScheduleId, jeff);
+        // ⇧⌘Z stops it again, Groceries with it.
+        await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
+        await settle(tester);
+        data = (await tester.runAsync(db.loadLedger))!;
+        expect(data.paySchedules.map((p) => p.name), ['Jenny']);
+        expect(data.plans[groceries]!.payScheduleId, jenny);
+        // Esc closes the menu a right-click opened.
+        await rightClick(jenny);
+        expect(find.text('Edit…'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Edit…'), findsNothing);
         await tidy(tester, db);
       },
     );

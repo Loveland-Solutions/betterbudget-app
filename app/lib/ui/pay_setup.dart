@@ -363,26 +363,14 @@ class _PayFormState extends State<_PayForm> {
   /// Stop this pay. With categories budgeted per it, first say so and
   /// ask where they go: another pay, or the month (warn, don't block).
   Future<void> _stop() async {
-    if (widget.perPay.isEmpty) {
-      widget.onResult(const PayStop());
-      return;
-    }
-    final others = [
-      for (final p in widget.data.paySchedules)
-        if (p.id != widget.existing!.id) p,
-    ];
-    final picked = await showDialog<_StopPayChoice>(
-      context: context,
-      builder: (_) => _StopPayDialog(
-        data: widget.data,
-        categories: widget.perPay,
-        others: others,
-        // One other pay: the likely answer. More, or none: the month.
-        initial: others.length == 1 ? others.single.id : null,
-      ),
+    final stop = await askStopPay(
+      context,
+      widget.data,
+      widget.existing!,
+      widget.perPay,
     );
-    if (picked == null || !mounted) return;
-    widget.onResult(PayStop(movePlans: true, moveTo: picked.payId));
+    if (stop == null || !mounted) return;
+    widget.onResult(stop);
   }
 
   void _save() {
@@ -946,6 +934,35 @@ class _PayCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What stopping [existing] does to [perPay], the categories budgeted per
+/// it: none, a plain stop; else the popup asks where they go. Null when
+/// the popup was cancelled. The pay form's Stop and the Income tab's
+/// right-click Delete (#339) both ask it.
+Future<PayStop?> askStopPay(
+  BuildContext context,
+  LedgerData data,
+  PaySchedule existing,
+  List<AccountInfo> perPay,
+) async {
+  if (perPay.isEmpty) return const PayStop();
+  final others = [
+    for (final p in data.paySchedules)
+      if (p.id != existing.id) p,
+  ];
+  final picked = await showDialog<_StopPayChoice>(
+    context: context,
+    builder: (_) => _StopPayDialog(
+      data: data,
+      categories: perPay,
+      others: others,
+      // One other pay: the likely answer. More, or none: the month.
+      initial: others.length == 1 ? others.single.id : null,
+    ),
+  );
+  if (picked == null) return null;
+  return PayStop(movePlans: true, moveTo: picked.payId);
 }
 
 /// The answer to "where do the categories per this pay go": a pay's id,

@@ -35,6 +35,7 @@ class _BudgetPage extends StatefulWidget {
     required this.onDelete,
     required this.onEmoji,
     required this.onPay,
+    required this.onDeletePay,
     required this.onAskAgain,
     required this.onAdd,
     required this.nameNote,
@@ -109,6 +110,9 @@ class _BudgetPage extends StatefulWidget {
 
   /// Income tab: a pay's Edit, or Add pay (null).
   final ValueChanged<PaySchedule?> onPay;
+
+  /// Income tab: a pay's right-click Delete, its form's stop (#339).
+  final ValueChanged<PaySchedule> onDeletePay;
 
   /// Income tab: "Ask me again" after "I don't have regular pay".
   final VoidCallback onAskAgain;
@@ -1812,6 +1816,7 @@ class _BudgetPageState extends State<_BudgetPage> {
                                             null => null,
                                           },
                                           onPay: widget.onPay,
+                                          onDeletePay: widget.onDeletePay,
                                           onAskAgain: widget.onAskAgain,
                                         ),
                                       Offstage(
@@ -2308,7 +2313,8 @@ class _PageTab extends StatelessWidget {
 /// "in a highly visible place like the budget income tab, not the
 /// settings menu"): this period's income, each currency on its own, with
 /// how much of it came from pay; then one line per pay, as Settings used
-/// to list them, each with Edit. Add pay is the page's top-right button.
+/// to list them, each with Edit and a right-click menu of Edit… and
+/// Delete (#339). Add regular income is under them.
 class _IncomeTab extends StatelessWidget {
   const _IncomeTab({
     required this.data,
@@ -2318,6 +2324,7 @@ class _IncomeTab extends StatelessWidget {
     required this.payToCome,
     required this.onShowRows,
     required this.onPay,
+    required this.onDeletePay,
     required this.onAskAgain,
     this.waiting = const [],
     this.onShowWaiting,
@@ -2340,6 +2347,7 @@ class _IncomeTab extends StatelessWidget {
   final Map<Currency, int> payToCome;
   final VoidCallback? onShowRows;
   final ValueChanged<PaySchedule?> onPay;
+  final ValueChanged<PaySchedule> onDeletePay;
   final VoidCallback onAskAgain;
 
   @override
@@ -2481,16 +2489,15 @@ class _IncomeTab extends StatelessWidget {
                   .firstOrNull
                   ?.date;
               final note = _payNoteOf(t, data, p, '');
-              return Container(
+              return _PayRowMenu(
                 key: ValueKey('pay-row-${p.id}'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: i.isOdd ? Mid.stripe : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                id: p.id,
+                striped: i.isOdd,
+                // Delete asks first only when categories are budgeted per
+                // it: then the label says so with its "…".
+                asks: data.plans.values.any((c) => c.payScheduleId == p.id),
+                onEdit: () => onPay(p),
+                onDelete: () => onDeletePay(p),
                 child: Row(
                   children: [
                     Expanded(
@@ -2582,6 +2589,77 @@ class _IncomeTab extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A regular income's line on the Income tab, with its right-click menu
+/// (owner, 2026-11-02, #339: "right-click things in this list to bring up
+/// a quick-edit menu with things like Edit... and delete"). It looks and
+/// works as a category's does: lit while the menu is open, opened where
+/// the click was. Delete is the form's Stop counting on this income, the
+/// owner's word for it in the menu; past paydays stay, and Undo puts it
+/// back.
+class _PayRowMenu extends StatefulWidget {
+  const _PayRowMenu({
+    super.key,
+    required this.id,
+    required this.striped,
+    required this.asks,
+    required this.onEdit,
+    required this.onDelete,
+    required this.child,
+  });
+  final int id;
+  final bool striped;
+
+  /// Delete opens a popup first (categories budgeted per it).
+  final bool asks;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final Widget child;
+
+  @override
+  State<_PayRowMenu> createState() => _PayRowMenuState();
+}
+
+class _PayRowMenuState extends State<_PayRowMenu> {
+  final _menu = MenuController();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return MenuAnchor(
+      controller: _menu,
+      style: _menuStyle,
+      onOpen: () => setState(() {}),
+      onClose: () {
+        if (mounted) setState(() {});
+      },
+      menuChildren: focusFirstOnKeys([
+        _menuItem(t.payMenuEdit, 'pay-menu-edit-${widget.id}', widget.onEdit),
+        _menuItem(
+          widget.asks ? t.payMenuDeleteAsks : t.payMenuDelete,
+          'pay-menu-delete-${widget.id}',
+          widget.onDelete,
+          color: Mid.coral,
+        ),
+      ]),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onSecondaryTapDown: (d) => _menu.open(position: d.localPosition),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(
+              _menu.isOpen ? Mid.rowHover : Colors.transparent,
+              widget.striped ? Mid.stripe : Colors.transparent,
+            ),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }
@@ -4150,22 +4228,34 @@ List<Widget> _categoryMenu(
   required VoidCallback onEdit,
   required VoidCallback? onDelete,
 }) {
-  Widget item(String label, String key, VoidCallback onTap, {Color? color}) =>
-      MenuItemButton(
-        key: ValueKey(key),
-        onPressed: onTap,
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(160, 34)),
-          overlayColor: WidgetStatePropertyAll(Mid.blueWash),
-        ),
-        child: Text(label, style: onest(13, color: color ?? Mid.ink2)),
-      );
   return [
-    item(t.planEdit, 'category-edit', onEdit),
+    _menuItem(t.planEdit, 'category-edit', onEdit),
     if (onDelete != null)
-      item(t.planDeleteMenu, 'category-delete', onDelete, color: Mid.coral),
+      _menuItem(
+        t.planDeleteMenu,
+        'category-delete',
+        onDelete,
+        color: Mid.coral,
+      ),
   ];
 }
+
+/// One item of a Budget row's right-click menu: a category's or a
+/// regular income's.
+Widget _menuItem(
+  String label,
+  String key,
+  VoidCallback onTap, {
+  Color? color,
+}) => MenuItemButton(
+  key: ValueKey(key),
+  onPressed: onTap,
+  style: ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(160, 34)),
+    overlayColor: WidgetStatePropertyAll(Mid.blueWash),
+  ),
+  child: Text(label, style: onest(13, color: color ?? Mid.ink2)),
+);
 
 /// What Add did in the New category window: made the category, opened
 /// the one already called that, or nothing (the window stays as it was).

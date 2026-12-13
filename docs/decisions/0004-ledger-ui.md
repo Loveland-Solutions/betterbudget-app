@@ -9218,3 +9218,23 @@ the delete buttton, but not backspace."
 Rejected: asking in the row on the first press (still a key that deletes), leaving
 a deleted row struck through (a stray key still deletes), and the key opening the
 bar (a key that leads to deleting).
+
+## Right-click a regular income for Edit… and Delete (owner, 2026-11-02, #339)
+
+On Budget's Income tab: "I want to be able to right-click things in this list to
+bring up a quick-edit menu with things like Edit... and delete."
+
+- A regular income's line opens a menu where it was right-clicked, lit while it is
+  open, as a category's does: **Edit…** opens its form, **Delete** (coral) is the
+  form's Stop counting on this income, in the owner's word. Esc or a click away
+  closes it; Esc now closes every right-click menu (a category's, an account's,
+  a row's), which before stayed open after a right-click until a click away.
+- When categories are budgeted per that income, the label is **Delete…** and the
+  form's popup asks first where they go; with none, it goes ahead at once. Paydays
+  that came stay, and Undo or ⌘Z puts it all back.
+- The toast after a stop, from the menu or the form, names the income and the money
+  no longer expected ("Jenny stopped. ₮1,200,000 still to come on 10.10 won't be
+  expected. Paydays that came stay."), and on its second line where its categories
+  went and, when its pay periods were what Budget ran by, "The budget now goes by
+  month." (budget review: two salaries in a household, and a page that switched to
+  months unsaid).

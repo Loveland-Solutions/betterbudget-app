@@ -4330,6 +4330,20 @@ class _LedgerScreenState extends State<LedgerScreen>
     await _applyPay(result, existing: existing);
   }
 
+  /// Delete in a regular income's right-click menu on Budget's Income tab
+  /// (#339): what its form's Stop counting on this income does, with the
+  /// same popup when categories are budgeted per it, and the same undo.
+  Future<void> _deletePay(PaySchedule shown) async {
+    final data = _data;
+    // As it is now: another computer may have changed or stopped it since
+    // the menu opened.
+    final p = data?.payScheduleById(shown.id);
+    if (data == null || p == null) return;
+    final stop = await askStopPay(context, data, p, _perPay(data, p));
+    if (stop == null || !mounted) return;
+    await _applyPay(stop, existing: p);
+  }
+
   /// Categories whose plan is per [existing]; stopping it asks where they go.
   static List<AccountInfo> _perPay(LedgerData data, PaySchedule? existing) => [
     if (existing != null)
@@ -4386,12 +4400,30 @@ class _LedgerScreenState extends State<LedgerScreen>
             : t.planEveryPayPeriodOf(
                 payTitle(t, data, data.payScheduleById(moveTo)!),
               );
+        // Which income, and the money no longer expected, so a shortfall
+        // the forecast now shows can be tied to it, or a wrong row undone
+        // (budget review, #339); and when its pay periods were what the
+        // Budget page ran by, that it goes by month now.
+        final title = payTitle(t, data, existing!);
+        final next = existing.nextAfter(today);
+        final currency =
+            data.accounts[existing.accountId]?.currency ?? Currency.mnt;
+        final then = [
+          if (movedTo != null)
+            t.ledgerPayStoppedMovedNow(moved.length, movedTo),
+          if (existing.definesPeriod) t.ledgerPayStoppedByMonth,
+        ];
         _did(
           t.ledgerPayStopped,
           toast: toast,
-          message: movedTo == null
-              ? t.ledgerPayStoppedToast
-              : t.ledgerPayStoppedMoved(moved.length, movedTo),
+          message: next == payNever
+              ? t.ledgerPayStoppedNoNext(title)
+              : t.ledgerPayStoppedNext(
+                  title,
+                  formatShort(existing.amountOn(next), currency: currency),
+                  shortDate(next),
+                ),
+          detail: then.isEmpty ? null : then.join(' '),
           undo: () async {
             for (final e in planChanges.entries) {
               await db.undoPlanChange(e.key, e.value);
@@ -8170,6 +8202,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                     withEmoji(e, splitEmoji(c.name).rest),
                                   ),
                                   onPay: (p) => _openPaySetup(existing: p),
+                                  onDeletePay: _deletePay,
                                   onAdd: _addCategory,
                                   nameNote: _categoryNameNote,
                                   onEditOpens: _closeToast,

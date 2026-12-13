@@ -4672,6 +4672,58 @@
   "@setupStopPay": {
     "description": "Pay setup (editing), red button that removes the pay schedule."
   },
+  "payMenuEdit": "Edit…",
+  "@payMenuEdit": {
+    "description": "Budget's Income tab, a regular income's right-click menu: opens its form (#339)."
+  },
+  "payMenuDelete": "Delete",
+  "@payMenuDelete": {
+    "description": "Budget's Income tab, a regular income's right-click menu, coral: stops counting on it at once, with Undo; past paydays stay (#339)."
+  },
+  "payMenuDeleteAsks": "Delete…",
+  "@payMenuDeleteAsks": {
+    "description": "The same Delete when categories are budgeted per this income: it first asks where they go (#339)."
+  },
+  "ledgerPayStoppedNext": "{name} stopped. {amount} still to come on {date} won’t be expected. Paydays that came stay.",
+  "@ledgerPayStoppedNext": {
+    "description": "Toast after a regular income is stopped (its form's Stop, or Delete in its right-click menu, #339), when a payday was still to come. {amount} is like ₮1,050,000 and {date} like 11.25.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerPayStoppedNoNext": "{name} stopped. Paydays that came stay.",
+  "@ledgerPayStoppedNoNext": {
+    "description": "Toast after a regular income is stopped, when no payday was still to come (#339).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerPayStoppedMovedNow": "{count, plural, =1{1 category is now {how}.} other{{count} categories are now {how}.}}",
+  "@ledgerPayStoppedMovedNow": {
+    "description": "Toast's second line after a regular income is stopped: the categories that were budgeted per it, moved where its popup said. {how} is like \"Every month\" or \"Every pay period · Jenny\" (#339).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "how": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerPayStoppedByMonth": "The budget now goes by month.",
+  "@ledgerPayStoppedByMonth": {
+    "description": "Toast's second line when the stopped income's pay periods were what the Budget page ran by: it runs by month now (#339)."
+  },
   "stopPayTitle": "Stop counting on this income?",
   "@stopPayTitle": {
     "description": "Dialog title when stopping a pay that categories are budgeted per. Coral."

@@ -3068,6 +3068,39 @@ class WordsMn extends Words {
   String get setupStopPay => 'Энэ орлогыг тооцохоо болих';
 
   @override
+  String get payMenuEdit => 'Засах…';
+
+  @override
+  String get payMenuDelete => 'Устгах';
+
+  @override
+  String get payMenuDeleteAsks => 'Устгах…';
+
+  @override
+  String ledgerPayStoppedNext(String name, String amount, String date) {
+    return '$name зогслоо. $date-нд орох $amount цаашид тооцогдохгүй. Орсон орлого хэвээр үлдэнэ.';
+  }
+
+  @override
+  String ledgerPayStoppedNoNext(String name) {
+    return '$name зогслоо. Орсон орлого хэвээр үлдэнэ.';
+  }
+
+  @override
+  String ledgerPayStoppedMovedNow(int count, String how) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ангилал одоо $how.',
+      one: '1 ангилал одоо $how.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ledgerPayStoppedByMonth => 'Төсөв одооноос сараар явна.';
+
+  @override
   String get stopPayTitle => 'Энэ орлогыг тооцохоо болих уу?';
 
   @override

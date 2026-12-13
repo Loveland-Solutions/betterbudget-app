@@ -3161,6 +3161,39 @@ class WordsEn extends Words {
   String get setupStopPay => 'Stop counting on this income';
 
   @override
+  String get payMenuEdit => 'Edit…';
+
+  @override
+  String get payMenuDelete => 'Delete';
+
+  @override
+  String get payMenuDeleteAsks => 'Delete…';
+
+  @override
+  String ledgerPayStoppedNext(String name, String amount, String date) {
+    return '$name stopped. $amount still to come on $date won’t be expected. Paydays that came stay.';
+  }
+
+  @override
+  String ledgerPayStoppedNoNext(String name) {
+    return '$name stopped. Paydays that came stay.';
+  }
+
+  @override
+  String ledgerPayStoppedMovedNow(int count, String how) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count categories are now $how.',
+      one: '1 category is now $how.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ledgerPayStoppedByMonth => 'The budget now goes by month.';
+
+  @override
   String get stopPayTitle => 'Stop counting on this income?';
 
   @override
