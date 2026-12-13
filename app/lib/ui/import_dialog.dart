@@ -13,7 +13,7 @@ typedef ImportPick = ({
   bool proven,
   ({DateTime date, int amount})? moveOpening,
   bool keepStated,
-  ({DateTime date, int amount})? start,
+  ({DateTime date, int amount, DateTime? asOf})? start,
 });
 
 class _ImportDialog extends StatefulWidget {
@@ -127,6 +127,7 @@ class _ImportDialogState extends State<_ImportDialog> {
           cut: _cut,
           owed: widget.owed,
           typed: parseAmount(_today.text, widget.currency),
+          today: widget.today,
         )
       : null;
 
@@ -225,7 +226,9 @@ class _ImportDialogState extends State<_ImportDialog> {
       proven: check == null || check.ok,
       moveOpening: _openingMove,
       keepStated: _endsEarly != null && _startAsFile,
-      start: start == null ? null : (date: start.date, amount: start.amount),
+      start: start == null
+          ? null
+          : (date: start.date, amount: start.amount, asOf: start.asOf),
     ));
   }
 
@@ -668,9 +671,11 @@ class _ImportDialogState extends State<_ImportDialog> {
             _note(
               Icons.warning_amber_rounded,
               Mid.coral,
+              // The balance as given for its day, not as it stands now
+              // that rows it counted are in the ledger (#751).
               t.importBeforeOpening(
                 before.rows.length,
-                _money(_shown(opening.amount)),
+                _money(_shown(opening.given)),
                 sayFullDate(t, opening.asOf),
               ),
               big: true,

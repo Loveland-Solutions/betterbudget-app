@@ -225,8 +225,17 @@ List<UnmatchedTyped> typedNotInFile(ImportPlan plan) {
 
 /// A new account's start, from its bank file (owner, 2026-10-06): the day
 /// before the first row coming in and what the account held then, with the
-/// balance the file ends at, and its day, when the file gives one.
-typedef ImportStart = ({DateTime date, int amount, int? end, DateTime? endDay});
+/// balance the file ends at, and its day, when the file gives one. [asOf]
+/// is the day a typed balance was for (today), when that's after [date]:
+/// rows the bank had counted by then but the file doesn't hold yet are in
+/// the opening balance, so a later file's copy of one is known to be (#751).
+typedef ImportStart = ({
+  DateTime date,
+  int amount,
+  int? end,
+  DateTime? endDay,
+  DateTime? asOf,
+});
 
 /// The first and last days of the rows [read], or null with none.
 (DateTime, DateTime)? fileSpan(ReadResult? read) {
@@ -261,13 +270,15 @@ DateTime? startCut((DateTime, DateTime)? span, DateTime? from) =>
 /// last rows; an OFX file's one balance is worked back through every row;
 /// with neither, [typed] (what's in it today, as typed: what's owed,
 /// positive, on a card) is worked back through the rows [plan] adds, and
-/// with nothing typed it starts at zero. [cut] is [startCut]'s day.
+/// with nothing typed it starts at zero. [cut] is [startCut]'s day;
+/// [today] is the day a typed balance is for.
 ImportStart? importStart({
   required ReadResult? read,
   required ImportPlan? plan,
   required DateTime? cut,
   required bool owed,
   int? typed,
+  DateTime? today,
 }) {
   final span = fileSpan(read);
   if (read == null || span == null) return null;
@@ -285,6 +296,7 @@ ImportStart? importStart({
       amount: c.opening + earlier,
       end: c.closing,
       endDay: last,
+      asOf: null,
     );
   }
   if (read.closing case final c?) {
@@ -295,14 +307,25 @@ ImportStart? importStart({
       amount: end - read.rows.fold<int>(0, (s, r) => s + r.amount) + earlier,
       end: end,
       endDay: read.closingDay ?? last,
+      asOf: null,
     );
   }
-  if (typed == null) return (date: date, amount: 0, end: null, endDay: null);
+  if (typed == null) {
+    return (date: date, amount: 0, end: null, endDay: null, asOf: null);
+  }
   var before = owed ? -typed : typed;
   for (final p in plan?.rows ?? const <ImportPlanRow>[]) {
     if (p.fate == ImportFate.add) before -= p.row.amount;
   }
-  return (date: date, amount: before, end: null, endDay: null);
+  return (
+    date: date,
+    amount: before,
+    end: null,
+    endDay: null,
+    // The bank's balance today can hold rows after the file's last day
+    // (#751): the opening balance holds them until a file brings them in.
+    asOf: today != null && dateOnly(today).isAfter(date) ? dateOnly(today) : null,
+  );
 }
 
 /// How many of [read]'s rows fall before [cut], left out of a new account.
