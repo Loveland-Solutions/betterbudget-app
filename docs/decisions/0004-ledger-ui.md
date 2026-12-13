@@ -9336,3 +9336,26 @@ Code review, fixed before merging: the columns are measured over the page's own 
 style (a bare style leaves out its spacing, and a name wrapped); the left side is no
 wider than the sum, so a long Spent sentence wraps under it; the Total row's Clear
 link and the Savings step's button give way with an ellipsis before they overflow.
+
+## The phone says when it's behind (owner, 2026-12-14, #765)
+
+The owner's Pixel took nothing in from the other phone and the Mac for two weeks.
+All the while the phone's Budget and Accounts said "From your computer 2026.11.28
+09:16" in small gold type, and the Ledger page, where they look, said nothing.
+The owner asked for a line saying the phone is behind.
+
+- When the phone hasn't finished a look at the folder for more than a day (a look
+  with nothing new still finishes, so a quiet household never sees it), the line
+  says: "This phone hasn't been able to bring in changes from your other phones and
+  computers since 11.28. Its amounts may leave some out." In ordinary ink at 14
+  points, semi-bold: gold is for what is done and safe. On Budget and Accounts it
+  takes the date line's place; on Ledger it stands above the rows, whichever
+  account is open, and only while it lasts.
+- Under a day, the date line stays as it was ("From your computer today 08:10"),
+  in gray instead of gold.
+- Rejected: the first draft, "Nothing has come in from your other phones and
+  computers since 11.28" (the budget-app review: it reads as "nobody entered
+  anything", and says nothing of what it does to the amounts). Rejected too: a
+  shorter wait than a day, for now. A look that fails for an hour may only be no
+  signal.
+

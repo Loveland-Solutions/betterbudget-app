@@ -1427,9 +1427,11 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     // applied of its writer so far, and only as far as it rests on what is
     // here.
     final heldBefore = held;
+    _Plan? askLater;
     for (var moved = true; moved;) {
       moved = false;
       held = heldBefore;
+      askLater = null;
       for (final whole in files) {
         final h = whole.header;
         final f = whole.after(applied[h.computer] ?? 0);
@@ -1453,18 +1455,27 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           if ((applied[h.computer] ?? 0) < h.lastSeq) {
             await db.markApplied(h.computer, h.lastSeq);
             applied[h.computer] = h.lastSeq;
+            moved = true;
           }
           continue;
         }
-        // Its changes may rest on another computer's that aren't here yet:
-        // only those that don't are taken, so a change never names a row that
-        // hasn't come; the rest wait.
         // Compacted past what is here, and the folder's ledger doesn't hold
         // up to the cut yet (looked for above): waited for.
         if (f.changes.first case final c
             when c.isApplied && c.before?[cutKey] is int) {
           held = true;
           cutHeld = true;
+          continue;
+        }
+        // Its changes may rest on another computer's that aren't here yet:
+        // only those that don't are taken, so a change never names a row that
+        // hasn't come; the rest wait. Worked out before anything is passed
+        // over (code review): a file held here may be waiting for the
+        // folder's ledger that holds what its writer dropped, and passing
+        // those over now would lose them.
+        final ready = f.readyFor(me, applied);
+        if (ready == 0) {
+          held = true;
           continue;
         }
         // What came before the file's first change was dropped by its writer
@@ -1477,15 +1488,11 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           if ((theirs.applied[h.computer] ?? 0) < h.firstSeq) {
             await db.markApplied(h.computer, h.firstSeq - 1);
             applied[h.computer] = h.firstSeq - 1;
+            moved = true;
           } else {
             takeWhole = true;
             continue;
           }
-        }
-        final ready = f.readyFor(me, applied);
-        if (ready == 0) {
-          held = true;
-          continue;
         }
         if (ready < f.changes.length) held = true;
         final part = f.part(ready);
@@ -1505,6 +1512,15 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           return (standing: FolderStanding.apart, replaced: null);
         }
         if (plan.found.asking) {
+          // Only a part of the file, and it would ask: the rest of it may
+          // hold the writer's own answer, once what it rests on comes from
+          // another file (code review). Asked only when a round moves
+          // nothing else.
+          if (part.partial) {
+            askLater = plan;
+            held = true;
+            continue;
+          }
           _plan = plan;
           return (standing: FolderStanding.rows, replaced: null);
         }
@@ -1539,6 +1555,12 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         _plan = plan;
         return (standing: FolderStanding.combine, replaced: null);
       }
+    }
+    // Nothing else moved: the part's question is asked after all.
+    if (askLater != null) {
+      if (names) await _save();
+      _plan = askLater;
+      return (standing: FolderStanding.rows, replaced: null);
     }
     if (names) await _save();
     if (unreadable.isEmpty) {
