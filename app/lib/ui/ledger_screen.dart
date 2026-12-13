@@ -2284,8 +2284,9 @@ class _LedgerScreenState extends State<LedgerScreen>
       return KeyEventResult.ignored;
     }
     switch (event.logicalKey) {
-      case LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace:
-        _delete(row);
+      // No key deletes a row (owner, 2026-12-13, #750: "backspace should not
+      // delete a row. that's terrible"): Delete on its bar or its right-click
+      // menu does.
       // C: cleared ⇄ uncleared, as clicking the row's symbol does.
       case LogicalKeyboardKey.keyC:
         if (event is KeyRepeatEvent || row.scheduled) {

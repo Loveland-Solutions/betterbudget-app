@@ -592,8 +592,9 @@ What's known so far:
     the whole transaction. Clicking another row with unsaved changes doesn't discard
     them; it says how to save or cancel. Reconciled rows don't open, and a message says
     why.
-13. **Plain-key shortcuts never steal typing.** Delete, C, Enter and Esc act on the
-    selected row only while no text field has focus. Clicking a row takes focus out
+13. **Plain-key shortcuts never steal typing.** C, Enter and Esc act on the
+    selected row only while no text field has focus. **No key deletes a row**
+    (owner, 2026-12-13; see "No key deletes a row" below). Clicking a row takes focus out
     of any field.
 14. **The sidebar is organized by section (option A of three considered).** Ledger,
     Budget and Savings are section headers in one sidebar. The section you're in
@@ -9175,3 +9176,26 @@ Rejected: **B, the rows that go**, listed by device with "Show 3 more" (exact, b
 long after a few busy days, and a list to read before one click); **C, a
 timeline** from the backup to today, a lane a device with a count each day (it
 says when, which matters less here than what goes).
+
+## No key deletes a row (owner, 2026-12-13, #750)
+
+Delete and Backspace with a row chosen deleted it at once, with the gold popup and
+Undo. Right after an import a stray Backspace took a bank row out unseen, and the
+next import treated it as deleted on purpose, so the account stayed one row off and
+the cause took a look at the ledger's history to find. Offered three ways (ask in
+the row on the first press, delete but leave the row struck through with Undo, or
+the key only opening the bar), the owner chose none of them: "backspace should not
+delete a row. that's terrible. they should be able to right-click delete or click
+the delete buttton, but not backspace."
+
+- Neither key does anything to a row, on the computer (Delete on Windows too).
+- A row is deleted with **Delete** on its bar, as before, or from a new
+  **right-click menu** on the row: **Edit**, **Mark cleared** or **Mark uncleared**,
+  and **Delete** (coral, under a rule), the bar's own words, opened where the click
+  was. A reconciled row's menu has Edit only; a transfer locked on its other side
+  has Edit and the cleared mark, as its bar does. Esc or a click away closes it.
+- Deleting from either still shows the popup with Undo, and ⌘Z undoes it.
+
+Rejected: asking in the row on the first press (still a key that deletes), leaving
+a deleted row struck through (a stray key still deletes), and the key opening the
+bar (a key that leads to deleting).
