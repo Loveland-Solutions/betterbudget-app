@@ -145,15 +145,10 @@ class _WalkBand extends StatelessWidget {
       );
     }
 
-    return Container(
+    // No frame of its own: it sits in the card beside the sum, whose edge
+    // is blue while it holds this (#753).
+    return KeyedSubtree(
       key: const ValueKey('walk-band'),
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.fromLTRB(18, 12, 16, 14),
-      decoration: BoxDecoration(
-        color: Mid.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Mid.blue.withValues(alpha: 0.45)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

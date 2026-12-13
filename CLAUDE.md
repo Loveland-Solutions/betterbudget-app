@@ -122,11 +122,33 @@ recommendation (the Design artifact type draws them): `ui-designer` (layout),
 `budget-expert` is for how money is counted, not presentation. Don't bring back the same
 row of controls with better words (owner, 2026-10-04).
 
-## Checks before handing work back
+## Checks: the app first, tests by name, the whole suite once
 
-```sh
-cd app && flutter analyze && flutter test
-```
+The owner does not wait on tests (2026-12-02: "I can't wait 20 minutes every time I
+need to change something"; 2026-12-14: "Testing is making development for this app
+untenable", after one feature cost about 70 minutes of test runs). The rule:
+
+1. **Show first.** When the change compiles (`cd app && flutter analyze`) and the few
+   tests for it pass, rebuild and relaunch the macOS app. No test run stands between
+   the owner and the app.
+2. **Tests by name while working**, never a whole long file:
+   `flutter test test/<file>_test.dart --plain-name "<part of the test's name>"`.
+   Domain files (`budget_test.dart` and the like) are quick and can run whole.
+   `test/ledger_screen_test.dart` and `test/phone_test.dart` cannot: the first alone is
+   about 9 of the suite's 9.5 minutes, because one file's tests run one after another
+   (splitting it is #767).
+3. **Pictures by name too.** A visual change:
+   `flutter test test/<file>_test.dart --plain-name "<name>" --update-goldens` redraws
+   only that test's goldens; look at the PNGs you changed in `test/goldens/`. A change
+   that moves every page's picture (the top of a page, a font, a color) is the one case
+   for `--update-goldens` over a whole file, once.
+4. **The whole suite once per pull request**, plain (`cd app && flutter test`, into a
+   log, in the background), after the owner has the app in hand, and not again for a
+   follow-up fix unless it touched something the named tests don't cover. Don't build
+   the app while it runs: the two together took 20 minutes. On "ship it", merge on
+   that one local pass; GitHub runs the suite again on four Macs.
+
+Also before a PR:
 
 - Every PR names its issue on the board with `Closes #N` in its description (or
   `Part of #N` when it finishes only some of it). No issue yet: make one first, with
@@ -134,8 +156,6 @@ cd app && flutter analyze && flutter test
   it and to Done when it closes; dragging an item to Done closes the issue.
 - Bump `version:` in `app/pubspec.yaml` in each feature PR (minor) or fix PR (patch);
   the build number comes from git ([ADR 0006](docs/decisions/0006-version-numbers.md)).
-- Visual changes: `flutter test --update-goldens`, then look at the PNGs you changed in
-  `test/goldens/`, then rebuild and relaunch the macOS app.
 - Before writing a widget test, a golden, or changing a font, read the gotchas in
   [docs/MAP.md](docs/MAP.md): a button can look right in every golden and sit wrong on
   a Mac.

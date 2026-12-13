@@ -7289,11 +7289,11 @@ class WordsMn extends Words {
 
   @override
   String planClearMonth(String month) {
-    return '$monthын хуваарилсныг цэвэрлэх';
+    return '$monthын хуваарилсныг цэвэрлэх…';
   }
 
   @override
-  String get planClearPay => 'Энэ орлогын үеийн хуваарилсныг цэвэрлэх';
+  String get planClearPay => 'Энэ орлогын үеийн хуваарилсныг цэвэрлэх…';
 
   @override
   String planClearMonthTitle(String month) {
@@ -7384,16 +7384,6 @@ class WordsMn extends Words {
   @override
   String planClearSafetyNet(String amount) {
     return 'Аюулгүйн сан $amount-өө хэвээр үлдээнэ.';
-  }
-
-  @override
-  String planClearMonthIn(String month, String code) {
-    return '$monthын $code хуваарилсныг цэвэрлэх';
-  }
-
-  @override
-  String planClearPayIn(String code) {
-    return 'Энэ орлогын үеийн $code хуваарилсныг цэвэрлэх';
   }
 
   @override
@@ -9482,4 +9472,23 @@ class WordsMn extends Words {
   ) {
     return '$category-н тогтмол төлбөрийг мөн $budget руу шилжүүлж, $account-аас төлсөөр байх';
   }
+
+  @override
+  String planSpentInMonth(String month) {
+    return '$monthын зарлага';
+  }
+
+  @override
+  String get planSpentInThisPay => 'Энэ орлогын үеийн зарлага';
+
+  @override
+  String get planSpentInPay => 'Тэр орлогын үеийн зарлага';
+
+  @override
+  String planSpentLooseOf(String loose) {
+    return 'Үүнээс $loose нь ангилалгүй';
+  }
+
+  @override
+  String get planSpentShow => 'Эдгээр гүйлгээг харуулах';
 }

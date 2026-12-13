@@ -11117,18 +11117,18 @@
   "@planNote": {
     "description": "Category Edit: label of the field for what the person wants to remember about the category; shown under its name on Budget."
   },
-  "planClearMonth": "Clear {month}’s Assigned",
+  "planClearMonth": "Clear {month}’s Assigned…",
   "@planClearMonth": {
-    "description": "Budget page, key card, on the In categories row: button; takes every amount assigned this month back to Not assigned, after a window.",
+    "description": "Budget page, the Total row under the categories, beside the Assigned total (#762): a link; takes every amount assigned this month back to Not assigned, after a window that says what it does.",
     "placeholders": {
       "month": {
         "type": "String"
       }
     }
   },
-  "planClearPay": "Clear this pay period’s Assigned",
+  "planClearPay": "Clear this pay period’s Assigned…",
   "@planClearPay": {
-    "description": "Budget page, key card: the same button by pay period."
+    "description": "Budget page, the Total row: the same link by pay period."
   },
   "planClearMonthTitle": "Clear {month}’s Assigned?",
   "@planClearMonthTitle": {
@@ -11296,27 +11296,6 @@
     "description": "Window before clearing: the Safety net's Assigned this period isn't cleared.",
     "placeholders": {
       "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "planClearMonthIn": "Clear {month}’s Assigned in {code}",
-  "@planClearMonthIn": {
-    "description": "Budget page, key card, with accounts in two currencies: the button for one currency's categories. code is its code, like USD.",
-    "placeholders": {
-      "month": {
-        "type": "String"
-      },
-      "code": {
-        "type": "String"
-      }
-    }
-  },
-  "planClearPayIn": "Clear this pay period’s Assigned in {code}",
-  "@planClearPayIn": {
-    "description": "The same by pay period.",
-    "placeholders": {
-      "code": {
         "type": "String"
       }
     }
@@ -14253,5 +14232,35 @@
         "type": "String"
       }
     }
+  },
+  "planSpentInMonth": "Spent in {month}",
+  "@planSpentInMonth": {
+    "description": "Budget page, the card beside the top's sum when it has nothing to offer, such as a month that is over (#753): the small label over the large figure of what went out in the period. {month} is the month's name, like November.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "planSpentInThisPay": "Spent this pay period",
+  "@planSpentInThisPay": {
+    "description": "As planSpentInMonth, when the Budget page is by pay period and the one shown is today's."
+  },
+  "planSpentInPay": "Spent in that pay period",
+  "@planSpentInPay": {
+    "description": "As planSpentInThisPay, for a pay period that isn't today's."
+  },
+  "planSpentLooseOf": "{loose} of it not yet in a category",
+  "@planSpentLooseOf": {
+    "description": "Budget page, the same card, under the large figure of what was spent: the part of it still in Not categorized. {loose} is an amount.",
+    "placeholders": {
+      "loose": {
+        "type": "String"
+      }
+    }
+  },
+  "planSpentShow": "Show these transactions",
+  "@planSpentShow": {
+    "description": "Budget page, the same card: the link under the figure, which opens the period's transactions in the ledger."
   }
 }

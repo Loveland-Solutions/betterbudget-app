@@ -9251,3 +9251,88 @@ but for now, mark it as a todo, and remove it."
   comes back by turning the switch on once #762 gives it a place, decided with the
   rest of the page's top (#753). Until then a month's Assigned is cleared category by
   category.
+
+## The Budget page's top: the sum on end, beside where the money can go (owner, 2026-12-13, #753, #762)
+
+Of the top as it was, a row of boxes per currency, a Spent line, Assign what's planned
+and a band, each under the one before: "this is an ugly, incomprehensible mess, and a
+huge waste of real estate." Then: "The real estate there is important … I want to
+understand what is happening at a glance. So, throw out what's there, and I want to
+hear some ideas." The design committee and the budget expert agreed what the top is
+for: to say, before a category is read, whether the period's income is all given out,
+and if not, how much is waiting or how far short it is and why; then to offer where
+that money can go.
+
+Three sketches that differ in kind, live, each shown as five months (money to give
+out, all assigned, short, two currencies, a finished month):
+
+- **A, one reading.** One box, its name changing with the month, the reason beside it,
+  the sum behind "Show the sum". The shortest. Not picked.
+- **B, the sum on end, beside where the money can go.** The owner's pick: "Let's go
+  with B".
+- **C, no top.** The reading in the title's row, and buttons on the tabs' row that
+  narrow the list to the rows that need a hand. Not picked.
+
+Two lines the budget expert asked for, days left beside day-to-day money left and what
+a short month does to the next, were offered and refused: "no, I don't want either of
+those lines. This is a 'show, don't tell' section of the page." **The top of Budget
+shows figures and offers buttons; it doesn't explain or advise in sentences.**
+
+What B is:
+
+- **The sum stands on end**, as a receipt does: each term a line, its name on the left
+  and its figure on the right in the term's color (Income green, Assigned gold,
+  Overspent coral), its sign in quiet ink before it, a rule, then the result in its
+  edged box, named as before (Not assigned, Assigned too much, Over budget, Still
+  short from November, Short). It can't wrap, whatever the terms. The boxes round the
+  terms (2026-11-14) are gone; the result keeps its.
+- **A second currency is a second column of figures** under the same names, blank
+  where it has no such term, and its own result box beside the first.
+- **No line of parts under a short result**: the lines above it are the parts.
+- **"still to come" stays, as a quiet note under Income's name**
+  ("₮2,100,000 still to come"), one per currency that has any: that much of the
+  figure isn't in an account yet, and the sum would mislead without it. It is a
+  fact about a figure, not one of the refused lines of advice.
+- **The card beside the sum** takes the rest of the width and holds the places Not
+  assigned can go: Assign what's planned (its warning still inside it), then, under a
+  line, the one question or step of the moment: the first period's "Start the budget
+  on … instead", else the walkthrough's step (the card's edge blue), else the Savings
+  step, its picture and marks, how far it is, its bar and its one Assign.
+- **What was spent**: the sentence "Spent in December: …" under the sum while the card
+  has something to offer. When it has nothing (a period that's over; every plan filled
+  and no step), the card holds it instead: "Spent in December" with "Show these
+  transactions" beside that heading, and the figure under them, smaller than the
+  result's (the answer is the box beside it; budget review). The link is beside the
+  heading because under "₮… of it not yet in a category" it read as opening only
+  those rows. Nothing spent and nothing to offer: no card.
+- **Cents all the way down a column, or not at all** (budget review): when one line
+  of a currency has cents, every line of it shows them, so the digits line up and the
+  column adds by eye. The result's box shows cents only when it has them, as before.
+- **Side by side**, so the top is as tall as the taller of the two; the card goes
+  under the sum only where it would be left narrower than 380 points.
+- **Clear December's Assigned…** is back (#762), on each currency's Total row at the
+  list's foot, beside the Assigned total it empties, as a link. The row says which
+  currency, so the words name none. With one category there is no Total row and no
+  Clear: its Assigned is the field on its row.
+
+Raised and dropped: a strip as long as the month's income with the amounts written on
+its pieces (in a short month the pieces are longer than the strip, where the bar of
+2026-11-14 failed).
+
+The phone's sum was already lines with their signs (#528) and is unchanged.
+
+**Other income into the pay's account isn't the pay (owner, 2026-12-14, #766).** The
+owner, on the new top: "Why is the 'still to come' value so high?" It was too low. A
+regular income of ₮1,500,000 on the 1st and the 16th; the 1st's pay came; on the 2nd
+₮900,000 from someone else went into the same account under Income ("it was
+separate"). The app took any Income into the pay's
+own account for the pay arriving, so on the 14th it said "₮600,000 still to come" where
+₮1,500,000 was. Now such a row counts as the pay only when it is tied to it, or its
+payee (the bank's words for it, or its memo) names the pay's own payer. A row with no
+payee, and a pay with no payer set, can't be told apart and count as before
+(`_fromItsPayer` in `domain/budget.dart`).
+
+Code review, fixed before merging: the columns are measured over the page's own text
+style (a bare style leaves out its spacing, and a name wrapped); the left side is no
+wider than the sum, so a long Spent sentence wraps under it; the Total row's Clear
+link and the Savings step's button give way with an ellipsis before they overflow.

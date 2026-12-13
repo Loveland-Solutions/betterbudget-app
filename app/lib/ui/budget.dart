@@ -1020,6 +1020,60 @@ class _BudgetPageState extends State<_BudgetPage> {
         final (a, s, n) = sums[c.currency] ?? (0, 0, 0);
         sums[c.currency] = (a + l.assigned, s + l.spent, n + 1);
       }
+      // Start the period over (#100): on the Total row, beside the Assigned
+      // total it empties (owner, 2026-12-13, #762, of its place at the end
+      // of the sum's row: "takes up a ton of space and is in the wrong
+      // space anyway"), offered while anything in the period is assigned.
+      // Not the Safety net's, which is kept apart. The row is its
+      // currency's, so the words name none.
+      VoidCallback? clearFor(Currency c) {
+        // What was put in: a category Move money took from this period
+        // (its Assigned below zero) is left as it is, or clearing would
+        // quietly undo the move (code review).
+        final clears = [
+          for (final x in spending)
+            if (x.currency == c &&
+                !saved.contains(x.id) &&
+                (budget.lines[x.id]?.assigned ?? 0) > 0)
+              x,
+        ];
+        if (clears.isEmpty) return null;
+        final byPay = period.label == payPeriodLabel;
+        final month = monthName(t, period.start.month);
+        final total = clears.fold(
+          0,
+          (sum, x) => sum + budget.lines[x.id]!.assigned,
+        );
+        return () async {
+          setState(() => _editing = null);
+          final go = await showDialog<bool>(
+            context: context,
+            builder: (_) => _ClearAssignedWindow(
+              sums: _clearSums(
+                t,
+                data,
+                period,
+                clears,
+                c,
+                saved,
+                today: widget.today,
+              ),
+              month: byPay ? null : month,
+              currency: c,
+            ),
+          );
+          if (go != true) return;
+          final amount = formatShort(total, currency: c);
+          widget.onClearAssigned(
+            period,
+            clears,
+            byPay
+                ? t.planClearedPay(amount)
+                : t.planClearedMonth(month, amount),
+          );
+        };
+      }
+
       return [
         for (final MapEntry(key: c, value: (a, s, n)) in sums.entries)
           if (n >= 2)
@@ -1030,6 +1084,15 @@ class _BudgetPageState extends State<_BudgetPage> {
               currency: c,
               showFrom: showFrom,
               onShowRows: () => widget.onShowPeriodRows(period),
+              clearKey: ValueKey(
+                c == budget.currency
+                    ? 'clear-assigned'
+                    : 'clear-assigned-${c.code}',
+              ),
+              clearLabel: period.label == payPeriodLabel
+                  ? t.planClearPay
+                  : t.planClearMonth(monthName(t, period.start.month)),
+              onClear: clearFor(c),
             ),
       ];
     }
@@ -1112,19 +1175,16 @@ class _BudgetPageState extends State<_BudgetPage> {
         widget.today.isAfter(period.start) &&
         budget.unassignedSpent.count > 0;
 
-    // The top card (owner, 2026-11-14, #461): one sum for each currency,
-    // every figure in its own box. Income, and what the periods before
-    // left or left short, less what was Assigned, Saved and Overspent, is
-    // Not assigned, or Assigned too much. No bank figure has a part in it
-    // ("a budget shouldn't care how much they have in the bank"): what
-    // will happen to an account is the Ledger's to say. It took the place
-    // of two cards that measured against two things, the bank and the
-    // income. No pane round it (owner's pick C of three, 2026-11-16, #464,
-    // of the pane: "looks like it's missing a label or something"): a
-    // frame round framed boxes read as a titled group with its title left
-    // off, so the boxes sit on the page under "Budget ‹ November 2026 ›",
-    // which names them. The first-period offer, a question, is a pane of
-    // its own under them.
+    // The page's top (owner's pick B of three, 2026-12-13, #753): the
+    // period's sum standing on end, a line for each term, beside a card of
+    // where the money can go. Income, and what the periods before left or
+    // left short, less what was Assigned, Saved and Overspent, is Not
+    // assigned, or Short: the one figure in a box. No bank figure has a
+    // part in it ("a budget shouldn't care how much they have in the
+    // bank", #461): what will happen to an account is the Ledger's to
+    // say. No pane round the sum (#464): it sits on the page under
+    // "Budget ‹ November 2026 ›", which names it. Figures and pictures
+    // only, no lines of advice ("a 'show, don't tell' section").
     Widget keyCard() {
       final pools = budget.pools;
       String tagOf(Currency c) => c == budget.currency ? '' : '-${c.code}';
@@ -1138,11 +1198,6 @@ class _BudgetPageState extends State<_BudgetPage> {
       // Notes on "Assigned": one click for everything planned, and what
       // that would overdraw, said before it's done.
       final assignedNotes = <Widget>[];
-      // Clear, which starts the period over: at the right end of its
-      // currency's sum, on the boxes' own row (owner, 2026-11-14, #464:
-      // "the button on the right creates a space that looks weird. It
-      // should be on the same row as the others").
-      final clearOf = <Currency, Widget>{};
       for (final p in pools) {
         final c = p.currency, tag = tagOf(c);
         final planned = {
@@ -1191,244 +1246,6 @@ class _BudgetPageState extends State<_BudgetPage> {
           ),
         );
       }
-      // Start the period over (#100): offered while anything in it is
-      // assigned. Not the Safety net's, which is kept apart.
-      for (final p in pools) {
-        final c = p.currency, tag = tagOf(c);
-        // What was put in: a category Move money took from this period
-        // (its Assigned below zero) is left as it is, or clearing would
-        // quietly undo the move (code review).
-        final clears = [
-          for (final x in spending)
-            if (x.currency == c &&
-                !saved.contains(x.id) &&
-                (budget.lines[x.id]?.assigned ?? 0) > 0)
-              x,
-        ];
-        // Hidden for now (#762): off until it has a better place.
-        if (!_offerClearAssigned || clears.isEmpty) continue;
-        final total = clears.fold(
-          0,
-          (sum, x) => sum + budget.lines[x.id]!.assigned,
-        );
-        clearOf[c] = BarButton(
-          key: ValueKey('clear-assigned$tag'),
-          // The amount is in the window; with two currencies the code
-          // tells the buttons apart, at the end.
-          label: switch ((byPay, pools.length > 1)) {
-            (false, false) => t.planClearMonth(month),
-            (false, true) => t.planClearMonthIn(month, c.code),
-            (true, false) => t.planClearPay,
-            (true, true) => t.planClearPayIn(c.code),
-          },
-          onTap: () async {
-            setState(() => _editing = null);
-            final go = await showDialog<bool>(
-              context: context,
-              builder: (_) => _ClearAssignedWindow(
-                sums: _clearSums(
-                  t,
-                  data,
-                  period,
-                  clears,
-                  c,
-                  saved,
-                  today: widget.today,
-                ),
-                month: byPay ? null : month,
-                currency: c,
-              ),
-            );
-            if (go != true) return;
-            final amount = formatShort(total, currency: c);
-            widget.onClearAssigned(
-              period,
-              clears,
-              byPay
-                  ? t.planClearedPay(amount)
-                  : t.planClearedMonth(month, amount),
-            );
-          },
-        );
-      }
-      // One currency's sum. A figure at zero is left out, but for Income
-      // and the result.
-      Widget sum(BudgetPool p) {
-        final c = p.currency, tag = tagOf(c);
-        String short(int v) => formatShort(v, currency: c);
-        final terms = BudgetSum.of(
-          p,
-          budget: budget,
-          spending: spending,
-          saved: saved,
-          aheadBy: aheadBy,
-        );
-        final aside = terms.aside;
-        final given = terms.given;
-        final overspent = terms.overspent;
-        final over = terms.over;
-        // Below zero, the result is named by what made it (#470): giving
-        // out more than there is, spending past it, or both.
-        final cause = terms.cause;
-        final (label: overLabel, parts: overParts) = overWords(
-          t,
-          cause,
-          byPay: byPay,
-          beforeMonth: beforeMonth,
-          short: short,
-        );
-        Widget after(String sign, Widget child) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(sign, style: onest(18, color: Mid.ink3)),
-            const SizedBox(width: 12),
-            child,
-          ],
-        );
-        return Wrap(
-          key: ValueKey('budget-sum$tag'),
-          spacing: 12,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _SumBox(
-              label: t.planFitIncome,
-              figure: short(p.income + p.toCome),
-              note: p.toCome > 0 ? t.planFitToCome(short(p.toCome)) : null,
-              // Green once some has come in, as on the Income tab.
-              hue: p.income > 0 ? Mid.green : null,
-            ),
-            // What the periods before left to give out; or left short,
-            // which has to be made up (owner, 2026-11-14).
-            if (p.fromBefore > 0)
-              after(
-                '+',
-                _SumBox(
-                  key: ValueKey('sum-from$tag'),
-                  label: byPay
-                      ? t.planSumFromPay
-                      : t.planSumFromMonth(beforeMonth),
-                  figure: short(p.fromBefore),
-                  hue: Mid.green,
-                ),
-              ),
-            if (p.fromBefore < 0)
-              after(
-                '−',
-                _SumBox(
-                  key: ValueKey('sum-from$tag'),
-                  label: byPay
-                      ? t.planSumShortFromPay
-                      : t.planSumShortFromMonth(beforeMonth),
-                  figure: short(-p.fromBefore),
-                  hue: Mid.coral,
-                ),
-              ),
-            // What they had when the budget began, in the period it began
-            // in (#461); later it is part of From October.
-            if (p.hadBefore > 0)
-              after(
-                '+',
-                _SumBox(
-                  key: ValueKey('sum-had$tag'),
-                  label: t.planSumHadBefore,
-                  figure: short(p.hadBefore),
-                  hue: Mid.green,
-                ),
-              ),
-            // Overdrawn when it began (#617): it starts that much short.
-            if (p.hadBefore < 0)
-              after(
-                '−',
-                _SumBox(
-                  key: ValueKey('sum-had$tag'),
-                  label: t.planSumOverdrawn,
-                  figure: short(-p.hadBefore),
-                  hue: Mid.coral,
-                ),
-              ),
-            // Changed into this currency, or out of it (#461).
-            if (p.exchanged != 0)
-              after(
-                p.exchanged > 0 ? '+' : '−',
-                _SumBox(
-                  key: ValueKey('sum-exchanged$tag'),
-                  label: t.planSumExchanged,
-                  figure: short(p.exchanged.abs()),
-                  hue: p.exchanged > 0 ? Mid.green : null,
-                ),
-              ),
-            // Given out and not gone yet: gold, as Still to spend was
-            // (owner, 2026-11-14: "Green is income, red is expense",
-            // "Let's make still to spend yellow").
-            if (given != 0)
-              after(
-                '−',
-                _SumBox(
-                  key: ValueKey('sum-assigned$tag'),
-                  label: t.planAssigned,
-                  figure: short(given),
-                  hue: Mid.gold,
-                ),
-              ),
-            if (aside > 0)
-              after(
-                '−',
-                _SumBox(
-                  key: ValueKey('sum-saved$tag'),
-                  label: t.planFitAside,
-                  figure: short(aside),
-                ),
-              ),
-            if (overspent > 0)
-              after(
-                '−',
-                _SumBox(
-                  key: ValueKey('sum-overspent$tag'),
-                  label: t.planKeyOverspent,
-                  figure: short(overspent),
-                  hue: Mid.coral,
-                ),
-              ),
-            // Money out with no category yet: a term of its own, so
-            // Overspent is the list's coral amounts and nothing else.
-            if (p.loose > 0)
-              after(
-                '−',
-                _SumBox(
-                  key: ValueKey('sum-loose$tag'),
-                  label: t.rowsTabUncategorized,
-                  figure: short(p.loose),
-                  hue: Mid.coral,
-                ),
-              ),
-            // Not assigned; or, with more given out than came in, Assigned
-            // too much in its place, never a minus (owner, 2026-10-06) and
-            // never a ₮0 beside it (2026-11-14).
-            after(
-              '=',
-              _SumBox(
-                label: over ? overLabel : t.planKeyNotAssigned,
-                figure: short(p.notAssigned.abs()),
-                // More than one cause: the parts, which the boxes beside
-                // it can't split.
-                below: overParts,
-                belowKey: ValueKey('over-parts$tag'),
-                figureKey: ValueKey(
-                  over ? 'assigned-over$tag' : 'not-assigned$tag',
-                ),
-                hue: over
-                    ? Mid.coral
-                    : p.notAssigned > 0
-                    ? Mid.green
-                    : null,
-                big: true,
-              ),
-            ),
-          ],
-        );
-      }
-
       // A currency with nothing in its sum is left out, but for the
       // budget's own.
       final shown = [
@@ -1444,25 +1261,326 @@ class _BudgetPageState extends State<_BudgetPage> {
               p.loose != 0)
             p,
       ];
-      final clearNotes = [
-        for (final MapEntry(:key, :value) in clearOf.entries)
-          if (!shown.any((p) => p.currency == key)) value,
+      final sums = {
+        for (final p in shown)
+          p.currency: BudgetSum.of(
+            p,
+            budget: budget,
+            spending: spending,
+            saved: saved,
+            aheadBy: aheadBy,
+          ),
+      };
+      // The sum stands on end, as a receipt does (owner's pick B of three,
+      // 2026-12-13, #753): each term a line, its name on the left and its
+      // figure on the right in the term's color, a rule, then the result in
+      // its edged box. It can't wrap, whatever the terms, and a second
+      // currency is a second column of figures under the same names, blank
+      // where it has no such term, so the two read against each other. A
+      // term at zero has no line, but for Income.
+      // Each column is as wide as its widest figure, so a ledger in the
+      // billions doesn't run its figures together and an ordinary one
+      // keeps them near their names.
+      final nameStyle = onest(13.5, color: Mid.ink2);
+      final signStyle = onest(13.5, color: Mid.ink3);
+      TextStyle figureStyle(Color? hue) =>
+          onest(14.5, weight: 600, color: hue, tabular: true);
+      final scaler = MediaQuery.textScalerOf(context);
+      // Measured as a Text draws it: over the page's own text style, whose
+      // spacing a bare style would leave out.
+      final base = DefaultTextStyle.of(context).style;
+      double widthOf(String text, TextStyle style) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: base.merge(style)),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final width = painter.width.ceilToDouble();
+        painter.dispose();
+        return width;
+      }
+
+      final noteStyle = onest(12.5, color: Mid.ink3, tabular: true);
+      final lines =
+          <
+            (
+              String,
+              List<String>,
+              List<({String sign, int amount, Color? hue, Key key})?>,
+            )
+          >[];
+      void term(
+        String label,
+        String key,
+        ({String sign, int amount, Color? hue})? Function(
+          BudgetPool p,
+          BudgetSum s,
+        )
+        of, {
+        List<String> notes = const [],
+      }) {
+        final cells = [
+          for (final p in shown)
+            switch (of(p, sums[p.currency]!)) {
+              null => null,
+              final x => (
+                sign: x.sign,
+                amount: x.amount,
+                hue: x.hue,
+                key: ValueKey('$key${tagOf(p.currency)}') as Key,
+              ),
+            },
+        ];
+        if (cells.any((c) => c != null)) lines.add((label, notes, cells));
+      }
+
+      // Green once some has come in, as on the Income tab. Beside its
+      // name, what the schedules still expect in the period: that much of
+      // the figure isn't here yet.
+      term(
+        t.planFitIncome,
+        'sum-income',
+        (p, _) => (
+          sign: '',
+          amount: p.income + p.toCome,
+          hue: p.income > 0 ? Mid.green : null,
+        ),
+        notes: [
+          for (final p in shown)
+            if (p.toCome > 0)
+              t.planFitToCome(formatShort(p.toCome, currency: p.currency)),
+        ],
+      );
+      // What the periods before left to give out; or left short, which
+      // has to be made up (owner, 2026-11-14).
+      term(
+        byPay ? t.planSumFromPay : t.planSumFromMonth(beforeMonth),
+        'sum-from',
+        (p, _) => p.fromBefore > 0
+            ? (sign: '+', amount: p.fromBefore, hue: Mid.green)
+            : null,
+      );
+      term(
+        byPay ? t.planSumShortFromPay : t.planSumShortFromMonth(beforeMonth),
+        'sum-from',
+        (p, _) => p.fromBefore < 0
+            ? (sign: '−', amount: -p.fromBefore, hue: Mid.coral)
+            : null,
+      );
+      // What they had when the budget began, in the period it began in
+      // (#461); later it is part of From October.
+      term(
+        t.planSumHadBefore,
+        'sum-had',
+        (p, _) => p.hadBefore > 0
+            ? (sign: '+', amount: p.hadBefore, hue: Mid.green)
+            : null,
+      );
+      // Overdrawn when it began (#617): it starts that much short.
+      term(
+        t.planSumOverdrawn,
+        'sum-had',
+        (p, _) => p.hadBefore < 0
+            ? (sign: '−', amount: -p.hadBefore, hue: Mid.coral)
+            : null,
+      );
+      // Changed into this currency, or out of it (#461).
+      term(
+        t.planSumExchanged,
+        'sum-exchanged',
+        (p, _) => p.exchanged == 0
+            ? null
+            : (
+                sign: p.exchanged > 0 ? '+' : '−',
+                amount: p.exchanged.abs(),
+                hue: p.exchanged > 0 ? Mid.green : null,
+              ),
+      );
+      // Given out and not gone yet: gold, as Still to spend was (owner,
+      // 2026-11-14: "Green is income, red is expense", "Let's make still
+      // to spend yellow").
+      term(
+        t.planAssigned,
+        'sum-assigned',
+        (_, s) =>
+            s.given == 0 ? null : (sign: '−', amount: s.given, hue: Mid.gold),
+      );
+      term(
+        t.planFitAside,
+        'sum-saved',
+        (_, s) => s.aside > 0 ? (sign: '−', amount: s.aside, hue: null) : null,
+      );
+      term(
+        t.planKeyOverspent,
+        'sum-overspent',
+        (_, s) => s.overspent > 0
+            ? (sign: '−', amount: s.overspent, hue: Mid.coral)
+            : null,
+      );
+      // Money out with no category yet: a term of its own, so Overspent
+      // is the list's coral amounts and nothing else.
+      term(
+        t.rowsTabUncategorized,
+        'sum-loose',
+        (p, _) =>
+            p.loose > 0 ? (sign: '−', amount: p.loose, hue: Mid.coral) : null,
+      );
+      // A column of figures reads down its digits, so one with cents
+      // anywhere shows them on every line (budget review, #753): ₮2,500,000
+      // over ₮295,090.50 can't be added by eye.
+      final cents = [
+        for (final (i, p) in shown.indexed)
+          lines.any((line) {
+            final x = line.$3[i];
+            return x != null && p.currency.hasCents(x.amount);
+          }),
       ];
-      // Under a currency's sum: what went out in the period (owner's pick,
-      // 2026-11-26, #668). It is not a term of the sum, so it is a
-      // sentence and not a box, and it isn't set against Assigned: a fund
-      // spent this month would read as overspent. Every category counts,
-      // Saved's too, and money with no category yet, which the sentence
-      // names. Nothing spent, no line.
+      String figureOf(int i, int amount) =>
+          formatMoney(amount, showCents: cents[i], currency: shown[i].currency);
+      const figureGap = 18.0, leastFigure = 96.0, mostName = 210.0;
+      final figureWidths = [
+        for (final i in Iterable<int>.generate(shown.length))
+          lines.fold(leastFigure, (widest, line) {
+            final x = line.$3[i];
+            if (x == null) return widest;
+            final w =
+                widthOf(figureOf(i, x.amount), figureStyle(x.hue)) +
+                (x.sign.isEmpty ? 0 : widthOf(x.sign, signStyle) + 2) +
+                figureGap;
+            return w > widest ? w : widest;
+          }),
+      ];
+      final figuresWidth = figureWidths.fold(0.0, (a, b) => a + b);
+      // A name's note sits under it, on one line where the column can
+      // give it.
+      final namesWidth = [
+        for (final line in lines) ...[
+          widthOf(line.$1, nameStyle),
+          for (final note in line.$2) widthOf(note, noteStyle),
+        ],
+      ].fold(0.0, (widest, w) => w > widest ? w : widest);
+      // At least 300 across, the names taking what the figures leave; a
+      // name longer than its column wraps.
+      final statementWidth = (namesWidth.clamp(0.0, mostName) + figuresWidth)
+          .clamp(300.0, double.infinity);
+      final nameWidth = statementWidth - figuresWidth;
+      Widget statement() {
+        return SizedBox(
+          key: const ValueKey('budget-sum'),
+          width: statementWidth,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (label, notes, cells) in lines)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      SizedBox(
+                        width: nameWidth,
+                        child: notes.isEmpty
+                            ? Text(label, style: nameStyle)
+                            // The note under the name, so the sum stays
+                            // narrow (#489) and the figure stays on the
+                            // name's line.
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(label, style: nameStyle),
+                                  for (final note in notes)
+                                    Text(note, style: noteStyle),
+                                ],
+                              ),
+                      ),
+                      for (final (i, x) in cells.indexed)
+                        SizedBox(
+                          width: figureWidths[i],
+                          child: x == null
+                              ? null
+                              : Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    if (x.sign.isNotEmpty) ...[
+                                      Text(x.sign, style: signStyle),
+                                      const SizedBox(width: 2),
+                                    ],
+                                    // The figure alone can be highlighted
+                                    // and copied (owner, 2026-12-01),
+                                    // without its sign.
+                                    _Highlightable(
+                                      child: Text(
+                                        figureOf(i, x.amount),
+                                        key: x.key,
+                                        style: figureStyle(x.hue),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                    ],
+                  ),
+                ),
+              Container(
+                margin: const EdgeInsets.only(top: 5, bottom: 9),
+                height: 1,
+                color: Mid.ink3.withValues(alpha: 0.55),
+              ),
+              // Not assigned; or, with more given out than came in, what
+              // made it short in its place, never a minus (owner,
+              // 2026-10-06) and never a ₮0 beside it (2026-11-14). No line
+              // of its parts under it: the lines above are the parts.
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  for (final p in shown)
+                    () {
+                      final c = p.currency, tag = tagOf(c);
+                      final terms = sums[c]!;
+                      final (label: overLabel, parts: _) = overWords(
+                        t,
+                        terms.cause,
+                        byPay: byPay,
+                        beforeMonth: beforeMonth,
+                        short: (v) => formatShort(v, currency: c),
+                      );
+                      return _SumBox(
+                        label: terms.over ? overLabel : t.planKeyNotAssigned,
+                        figure: formatShort(p.notAssigned.abs(), currency: c),
+                        figureKey: ValueKey(
+                          terms.over ? 'assigned-over$tag' : 'not-assigned$tag',
+                        ),
+                        hue: terms.over
+                            ? Mid.coral
+                            : p.notAssigned > 0
+                            ? Mid.green
+                            : null,
+                      );
+                    }(),
+                ],
+              ),
+            ],
+          ),
+        );
+      }
+
+      // What went out in the period (owner's pick, 2026-11-26, #668). It is
+      // not a term of the sum, so it is a sentence and not a line of it,
+      // and it isn't set against Assigned: a fund spent this month would
+      // read as overspent. Every category counts, Saved's too, and money
+      // with no category yet, which the sentence names. Nothing spent, no
+      // line. Under the sum while the card beside it has something to
+      // offer; otherwise it is what the card holds.
       Widget? spentLine(BudgetPool p) {
         final c = p.currency, tag = tagOf(c);
-        final sum = BudgetSum.of(
-          p,
-          budget: budget,
-          spending: spending,
-          saved: saved,
-          aheadBy: aheadBy,
-        );
+        final sum = sums[c]!;
         if (sum.spent <= 0) return null;
         // No "so far" (owner, 2026-11-26): the month's name says which.
         final words = spentWords(
@@ -1493,59 +1611,247 @@ class _BudgetPageState extends State<_BudgetPage> {
         );
       }
 
+      // The card beside the sum holds the places Not assigned can go:
+      // Assign what's planned, then the question or step of the moment.
+      // One thing is asked at a time: the first period's offer, else the
+      // walkthrough's step, else the Savings step they're on (#487), which
+      // is the first budget's only (#675) and not shown in a period that's
+      // over, which only shows what happened.
+      Widget? band;
+      var bandAsks = false;
+      if (offerStart) {
+        band = _StartOffer(
+          text: t.planStartOffer(
+            money(budget.unassignedSpent.amount),
+            budget.unassignedSpent.count,
+          ),
+          later: t.planStartLater(
+            sayDate(t, nextBudgetPeriod(period, by).start),
+          ),
+          onLater: () {
+            final next = nextBudgetPeriod(period, by);
+            widget.onStartLater(period, next);
+            setState(() {
+              _editing = null;
+              _period = next;
+            });
+          },
+          onKeep: widget.onKeepStart,
+        );
+      } else if (!finished) {
+        if (walk case final w?) {
+          bandAsks = true;
+          band = _WalkBand(
+            walk: w,
+            onAddBill: () => _newCategory(type: CategoryType.bill),
+            onAddDay: () => _newCategory(type: CategoryType.dayToDay),
+            onAddDebtBill: (a) =>
+                _newCategory(type: CategoryType.bill, paying: a),
+            onPass: (label) => widget.onWalkPass(w.passKey, label),
+          );
+        } else if (data.viewing?.id == null) {
+          final r = _readiness;
+          if (r.current case final step?) {
+            band = _StepBand(
+              r: r,
+              step: step,
+              currency: savingsCurrency(data),
+              // Not before the budget has begun: with nothing assigned
+              // yet, no plan has spoken for rent, and the first big button
+              // mustn't be the safety net's.
+              offers: isCurrent && budget.began != null,
+              onAssign: (category, total, undo, full) {
+                setState(() => _editing = null);
+                widget.onAssignStep(category, total, undo, full);
+              },
+              onOpen: widget.onShowSavings,
+            );
+          }
+        }
+      }
+      final offers = <Widget>[
+        if (assignedNotes.isNotEmpty)
+          Wrap(
+            spacing: 4,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: assignedNotes,
+          ),
+        ?band,
+      ];
+      final spentPools = [
+        for (final p in shown)
+          if (sums[p.currency]!.spent > 0) p,
+      ];
+      BoxDecoration pane({bool asks = false}) => BoxDecoration(
+        color: Mid.card,
+        borderRadius: BorderRadius.circular(14),
+        // The walkthrough's step is the one thing to do next: its edge is
+        // the color of what you click.
+        border: Border.all(
+          color: asks ? Mid.blue.withValues(alpha: 0.45) : Mid.rule,
+        ),
+      );
+      Widget? side;
+      if (offers.isNotEmpty) {
+        side = Container(
+          key: const ValueKey('budget-next'),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+          decoration: pane(asks: bandAsks),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, o) in offers.indexed) ...[
+                if (i > 0)
+                  Container(
+                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    height: 1,
+                    color: Mid.rule,
+                  ),
+                o,
+              ],
+            ],
+          ),
+        );
+      } else if (spentPools.isNotEmpty) {
+        // Nothing to offer (a period that's over, or one with every plan
+        // filled and no step): the card holds what was spent, which is
+        // otherwise the sentence under the sum.
+        side = Container(
+          key: const ValueKey('budget-spent'),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          decoration: pane(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Beside the heading, whose rows it opens (as the Total
+              // row's Spent does): under the uncategorized line it read
+              // as opening only those (budget review).
+              Wrap(
+                spacing: 14,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    byPay
+                        ? (isCurrent ? t.planSpentInThisPay : t.planSpentInPay)
+                        : t.planSpentInMonth(month),
+                    style: onest(13, color: Mid.ink2),
+                  ),
+                  Hoverable(
+                    key: const ValueKey('sum-spent'),
+                    onTap: () => widget.onShowPeriodRows(period),
+                    builder: (hover) => Text(
+                      t.planSpentShow,
+                      style: onest(13, color: hover ? Mid.ink : Mid.blue),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 28,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: [
+                  for (final p in spentPools)
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _Highlightable(
+                          child: Text(
+                            formatShort(
+                              sums[p.currency]!.spent,
+                              currency: p.currency,
+                            ),
+                            key: ValueKey('spent-figure${tagOf(p.currency)}'),
+                            // Under the result's size: the answer is
+                            // the box beside it.
+                            style: onest(
+                              19,
+                              weight: 600,
+                              letterSpacing: -0.2,
+                              tabular: true,
+                            ),
+                          ),
+                        ),
+                        if (p.loose > 0)
+                          Text(
+                            t.planSpentLooseOf(
+                              formatShort(p.loose, currency: p.currency),
+                            ),
+                            style: onest(13, color: Mid.ink2, tabular: true),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      }
+      // No wider than the sum: a long Spent sentence wraps under it and
+      // doesn't take the card's room.
+      final left = SizedBox(
+        width: statementWidth,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            statement(),
+            if (offers.isNotEmpty)
+              for (final p in shown) ?spentLine(p),
+          ],
+        ),
+      );
+
       return Padding(
         key: const ValueKey('budget-key'),
         padding: const EdgeInsets.only(bottom: 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, p) in shown.indexed) ...[
-              if (i > 0) const SizedBox(height: 12),
-              // The sum, and its Clear at the row's right end: apart from
-              // the figures (owner, 2026-11-14: "It looks out of place
-              // there"), and on their row (#464).
-              if (clearOf[p.currency] case final clear?)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(child: sum(p)),
-                    const SizedBox(width: 12),
-                    clear,
-                  ],
-                )
-              else
-                sum(p),
-              ?spentLine(p),
-            ],
-            // Under the sum: Assign what's planned, with its warning inside
-            // it. A Clear whose currency has no sum on the card ends it.
-            if (assignedNotes.isNotEmpty || clearNotes.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 4,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: assignedNotes,
+            // Side by side, so the top is as tall as the taller of the two
+            // and not their sum (#753); under one another only where the
+            // card would be left too narrow to read.
+            LayoutBuilder(
+              builder: (context, box) {
+                final side_ = side;
+                // More currencies than the page is wide (a case no ledger
+                // is likely to see): the sum scrolls sideways.
+                if (statementWidth > box.maxWidth) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: left,
                       ),
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        for (final (i, note) in clearNotes.indexed) ...[
-                          if (i > 0) const SizedBox(height: 6),
-                          note,
-                        ],
-                      ],
-                    ),
+                      if (side_ != null) ...[const SizedBox(height: 12), side_],
+                    ],
+                  );
+                }
+                if (side_ == null) return left;
+                const gap = 28.0, least = 380.0;
+                if (box.maxWidth - statementWidth - gap < least) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [left, const SizedBox(height: 12), side_],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    left,
+                    const SizedBox(width: gap),
+                    Expanded(child: side_),
                   ],
-                ),
-              ),
+                );
+              },
+            ),
             // Nothing assigned yet: why a row's Left is ₮0 beside what was
             // spent (owner, 2026-10-24). Gone with the first amount.
             if (budget.began == null)
@@ -1569,56 +1875,6 @@ class _BudgetPageState extends State<_BudgetPage> {
                   style: onest(13, color: Mid.ink2),
                 ),
               ),
-            if (offerStart)
-              _StartOffer(
-                text: t.planStartOffer(
-                  money(budget.unassignedSpent.amount),
-                  budget.unassignedSpent.count,
-                ),
-                later: t.planStartLater(
-                  sayDate(t, nextBudgetPeriod(period, by).start),
-                ),
-                onLater: () {
-                  final next = nextBudgetPeriod(period, by);
-                  widget.onStartLater(period, next);
-                  setState(() {
-                    _editing = null;
-                    _period = next;
-                  });
-                },
-                onKeep: widget.onKeepStart,
-              )
-            // The Savings step they're on (#487). Not in a period that's
-            // over, which only shows what happened, nor under the
-            // first-period offer: one thing asked at a time.
-            else if (!finished)
-              if (walk case final w?)
-                _WalkBand(
-                  walk: w,
-                  onAddBill: () => _newCategory(type: CategoryType.bill),
-                  onAddDay: () => _newCategory(type: CategoryType.dayToDay),
-                  onAddDebtBill: (a) =>
-                      _newCategory(type: CategoryType.bill, paying: a),
-                  onPass: (label) => widget.onWalkPass(w.passKey, label),
-                )
-              // Savings is the first budget's only (#675).
-              else if (data.viewing?.id == null)
-                if (_readiness case final r)
-                  if (r.current case final step?)
-                    _StepBand(
-                      r: r,
-                      step: step,
-                      currency: savingsCurrency(data),
-                      // Not before the budget has begun: with nothing
-                      // assigned yet, no plan has spoken for rent, and the
-                      // first big button mustn't be the safety net's.
-                      offers: isCurrent && budget.began != null,
-                      onAssign: (category, total, undo, full) {
-                        setState(() => _editing = null);
-                        widget.onAssignStep(category, total, undo, full);
-                      },
-                      onOpen: widget.onShowSavings,
-                    ),
           ],
         ),
       );
@@ -2107,12 +2363,21 @@ class _TotalsRow extends StatelessWidget {
     required this.spent,
     required this.currency,
     required this.onShowRows,
+    required this.clearLabel,
+    this.clearKey,
+    this.onClear,
     this.showFrom = false,
   });
   final int assigned;
   final int spent;
   final Currency currency;
   final VoidCallback onShowRows;
+
+  /// "Clear September’s Assigned…", beside the Assigned total it empties
+  /// (#762); null while nothing in the period is assigned.
+  final VoidCallback? onClear;
+  final String clearLabel;
+  final Key? clearKey;
 
   /// The From October column is shown; it has no total here, as Left
   /// has none.
@@ -2134,11 +2399,27 @@ class _TotalsRow extends StatelessWidget {
         ),
         child: Row(
           children: [
+            Text(t.planTotal, style: onest(13, weight: 600, color: Mid.ink2)),
+            const SizedBox(width: 12),
+            // Takes what the row has left, and ends in an ellipsis where
+            // a long label (Mongolian, by pay) has less than it needs.
             Expanded(
-              child: Text(
-                t.planTotal,
-                style: onest(13, weight: 600, color: Mid.ink2),
-              ),
+              child: switch (onClear) {
+                null => const SizedBox(),
+                final onClear => Align(
+                  alignment: Alignment.centerRight,
+                  child: Hoverable(
+                    key: clearKey,
+                    onTap: onClear,
+                    builder: (hover) => Text(
+                      clearLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: onest(13, color: hover ? Mid.ink : Mid.blue),
+                    ),
+                  ),
+                ),
+              },
             ),
             if (showFrom) const SizedBox(width: _amountWidth),
             SizedBox(
@@ -2665,81 +2946,45 @@ class _PayRowMenuState extends State<_PayRowMenu> {
   }
 }
 
-/// One figure of the Budget page's sum, in a box tinted with its own
-/// color (owner, 2026-11-14, of the result's: "Love the box on the end.
-/// Let's put a box around each of them"): its name, then the figure. One
-/// with no color of its own is in a faint tint of the ink. [big] is the
-/// result, a size larger. [note] goes beside the name ("₮2,100,000 still
-/// to come").
+/// The result of the Budget page's sum, under its rule (#753): its name
+/// over its figure, in a box with an edge in its own color (owner,
+/// 2026-11-16: "I need it to look slightly different since it's the equals
+/// card"; the terms above it are plain lines now, #753).
 class _SumBox extends StatelessWidget {
   const _SumBox({
-    super.key,
     required this.label,
     required this.figure,
+    required this.figureKey,
     this.hue,
-    this.note,
-    this.below,
-    this.big = false,
-    this.figureKey,
-    this.belowKey,
   });
   final String label, figure;
   final Color? hue;
-  final String? note;
-
-  /// A small line under the figure.
-  final String? below;
-  final bool big;
-  final Key? figureKey, belowKey;
+  final Key figureKey;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: big
-        ? const EdgeInsets.fromLTRB(16, 8, 16, 8)
-        : const EdgeInsets.fromLTRB(14, 7, 14, 7),
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
     decoration: BoxDecoration(
       color: (hue ?? Mid.ink).withValues(alpha: hue == null ? 0.06 : 0.12),
       borderRadius: BorderRadius.circular(10),
-      // The result is told from the terms by an edge in its own color
-      // (owner, 2026-11-16: "I need it to look slightly different since
-      // it's the equals card").
-      border: big
-          ? Border.all(
-              color: (hue ?? Mid.ink2).withValues(alpha: 0.7),
-              width: 1.5,
-            )
-          : null,
+      border: Border.all(
+        color: (hue ?? Mid.ink2).withValues(alpha: 0.7),
+        width: 1.5,
+      ),
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label, style: onest(12.5, color: hue ?? Mid.ink2)),
-            if (note case final note?) ...[
-              const SizedBox(width: 8),
-              Text(note, style: onest(12.5, color: Mid.ink3, tabular: true)),
-            ],
-          ],
-        ),
+        Text(label, style: onest(12.5, color: hue ?? Mid.ink2)),
         const SizedBox(height: 3),
         _Highlightable(
           child: Text(
             figure,
             key: figureKey,
-            style: onest(big ? 21 : 18, weight: 600, color: hue, tabular: true),
+            style: onest(21, weight: 600, color: hue, tabular: true),
           ),
         ),
-        if (below case final below?) ...[
-          const SizedBox(height: 2),
-          Text(
-            below,
-            key: belowKey,
-            style: onest(12.5, color: Mid.ink3, tabular: true),
-          ),
-        ],
       ],
     ),
   );
@@ -4492,13 +4737,6 @@ _ClearSums _clearSums(
   );
 }
 
-/// Clear September's Assigned on the Budget page's top is hidden (owner,
-/// 2026-12-13: "The \"Clear September's\" button takes up a ton of space
-/// and is in the wrong space anyway … for now, mark it as a todo, and
-/// remove it"). Its window and write stay, for when #762 gives it a better
-/// place.
-const _offerClearAssigned = false;
-
 /// "Clear October's Assigned?" (#100): what comes out, where it goes, and
 /// what that leaves short, in real amounts, before it's done. It has undo.
 class _ClearAssignedWindow extends StatelessWidget {
@@ -5026,18 +5264,11 @@ class _StartOffer extends StatelessWidget {
   final VoidCallback onLater;
   final VoidCallback onKeep;
 
-  // A pane of its own under the sum's boxes, which have none (#464): the
-  // one thing here that's a question, gone once answered.
+  // In the card beside the sum (#753): the one thing here that's a
+  // question, gone once answered.
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => KeyedSubtree(
     key: const ValueKey('start-offer'),
-    margin: const EdgeInsets.only(top: 12),
-    padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-    decoration: BoxDecoration(
-      color: Mid.panel,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Mid.rule),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
