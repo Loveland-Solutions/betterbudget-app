@@ -1829,3 +1829,33 @@ about 220 times before the app was quit).
   the other is passed over. One that can't be read holds nothing up while another of
   that computer's can (code review).
 - A copy of this computer's own file is never read as another's.
+
+## A change file is taken change by change (2026-12-14, #765)
+
+The owner's Pixel took nothing in for two weeks and said nothing. A member held
+another's whole file while that file's header named anything of a third member's
+it didn't have yet. With three members in use, that waits for good: while one is
+away, the other two each take in the other's latest, so the away one finds the
+Mac's file resting on the other phone's newest rows, and the other phone's
+resting on the Mac's. Each waited on the other (the owner's folder, 2026-12-14:
+one phone had taken in less than a tenth of the Mac's changes, and none since 11.28).
+
+- A file says, by its applied notes, what its writer had of the others at each
+  change (`ChangeFile.knewAll`). A member takes a file only as far as each change
+  rests on what it has (`readyFor`, `part`), and goes round the files until a
+  round takes nothing more in: one file's older changes let the other's go on.
+  Its header stands in only where the file doesn't say (a build before the notes).
+- A part of a file is planned and brought in as a file is; what its writer had
+  seen of this member is the part's, not the header's (`seenOf`), so a row of
+  this member's the writer hadn't seen yet is still asked about.
+- Whether a file is ready is worked out before anything of its writer's is
+  passed over (`have + 1 < firstSeq`): a held file may be waiting for the
+  folder's ledger that holds what its writer dropped (code review).
+- A part that would ask waits while any other file moves: the rest of it may
+  hold the writer's own answer to the same question. It is asked only once a
+  round moves nothing else (code review).
+- The phone says when it hasn't brought anything in for more than a day
+  (ADR 0004, "The phone says when it's behind").
+- Replayed on a copy of the owner's folder: a phone stopped where the Pixel did
+  takes everything in, in one look, and holds what the folder's ledger holds;
+  the old code took nothing.

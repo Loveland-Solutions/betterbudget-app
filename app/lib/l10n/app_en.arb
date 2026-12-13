@@ -8335,6 +8335,13 @@
       }
     }
   },
+  "phoneBehindSince": "This phone hasn’t been able to bring in changes from your other phones and computers since {date}. Its amounts may leave some out.",
+  "@phoneBehindSince": {
+    "description": "Phone app, under the heading and under the Ledger page's balance card: the phone hasn't been able to take in the other phones' and computers' changes for more than a day (#765). {date} reads 11.28.",
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
   "phoneFromMacToday": "From your computer today {time}",
   "@phoneFromMacToday": {
     "description": "Phone app, under the heading: when the figures were last copied from the Mac, if that was today. {time} reads 08:10.",

@@ -5748,6 +5748,11 @@ class WordsEn extends Words {
   }
 
   @override
+  String phoneBehindSince(String date) {
+    return 'This phone hasn’t been able to bring in changes from your other phones and computers since $date. Its amounts may leave some out.';
+  }
+
+  @override
   String phoneFromMacToday(String time) {
     return 'From your computer today $time';
   }

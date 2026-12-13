@@ -8139,6 +8139,12 @@ abstract class Words {
   /// **'Left in {month}'**
   String phoneLeftIn(String month);
 
+  /// Phone app, under the heading and under the Ledger page's balance card: the phone hasn't been able to take in the other phones' and computers' changes for more than a day (#765). {date} reads 11.28.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone hasn’t been able to bring in changes from your other phones and computers since {date}. Its amounts may leave some out.'**
+  String phoneBehindSince(String date);
+
   /// Phone app, under the heading: when the figures were last copied from the Mac, if that was today. {time} reads 08:10.
   ///
   /// In en, this message translates to:
