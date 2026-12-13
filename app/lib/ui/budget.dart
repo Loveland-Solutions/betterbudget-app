@@ -2629,16 +2629,6 @@ class _PayRowMenuState extends State<_PayRowMenu> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    Widget item(String label, String key, VoidCallback onTap, {Color? color}) =>
-        MenuItemButton(
-          key: ValueKey(key),
-          onPressed: onTap,
-          style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(160, 34)),
-            overlayColor: WidgetStatePropertyAll(Mid.blueWash),
-          ),
-          child: Text(label, style: onest(13, color: color ?? Mid.ink2)),
-        );
     return MenuAnchor(
       controller: _menu,
       style: _menuStyle,
@@ -2647,8 +2637,8 @@ class _PayRowMenuState extends State<_PayRowMenu> {
         if (mounted) setState(() {});
       },
       menuChildren: focusFirstOnKeys([
-        item(t.payMenuEdit, 'pay-menu-edit-${widget.id}', widget.onEdit),
-        item(
+        _menuItem(t.payMenuEdit, 'pay-menu-edit-${widget.id}', widget.onEdit),
+        _menuItem(
           widget.asks ? t.payMenuDeleteAsks : t.payMenuDelete,
           'pay-menu-delete-${widget.id}',
           widget.onDelete,
@@ -4238,22 +4228,34 @@ List<Widget> _categoryMenu(
   required VoidCallback onEdit,
   required VoidCallback? onDelete,
 }) {
-  Widget item(String label, String key, VoidCallback onTap, {Color? color}) =>
-      MenuItemButton(
-        key: ValueKey(key),
-        onPressed: onTap,
-        style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(160, 34)),
-          overlayColor: WidgetStatePropertyAll(Mid.blueWash),
-        ),
-        child: Text(label, style: onest(13, color: color ?? Mid.ink2)),
-      );
   return [
-    item(t.planEdit, 'category-edit', onEdit),
+    _menuItem(t.planEdit, 'category-edit', onEdit),
     if (onDelete != null)
-      item(t.planDeleteMenu, 'category-delete', onDelete, color: Mid.coral),
+      _menuItem(
+        t.planDeleteMenu,
+        'category-delete',
+        onDelete,
+        color: Mid.coral,
+      ),
   ];
 }
+
+/// One item of a Budget row's right-click menu: a category's or a
+/// regular income's.
+Widget _menuItem(
+  String label,
+  String key,
+  VoidCallback onTap, {
+  Color? color,
+}) => MenuItemButton(
+  key: ValueKey(key),
+  onPressed: onTap,
+  style: ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(160, 34)),
+    overlayColor: WidgetStatePropertyAll(Mid.blueWash),
+  ),
+  child: Text(label, style: onest(13, color: color ?? Mid.ink2)),
+);
 
 /// What Add did in the New category window: made the category, opened
 /// the one already called that, or nothing (the window stays as it was).

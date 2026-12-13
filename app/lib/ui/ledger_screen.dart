@@ -4333,9 +4333,12 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// Delete in a regular income's right-click menu on Budget's Income tab
   /// (#339): what its form's Stop counting on this income does, with the
   /// same popup when categories are budgeted per it, and the same undo.
-  Future<void> _deletePay(PaySchedule p) async {
+  Future<void> _deletePay(PaySchedule shown) async {
     final data = _data;
-    if (data == null) return;
+    // As it is now: another computer may have changed or stopped it since
+    // the menu opened.
+    final p = data?.payScheduleById(shown.id);
+    if (data == null || p == null) return;
     final stop = await askStopPay(context, data, p, _perPay(data, p));
     if (stop == null || !mounted) return;
     await _applyPay(stop, existing: p);

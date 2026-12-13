@@ -936,8 +936,6 @@ class _PayCard extends StatelessWidget {
   }
 }
 
-/// The answer to "where do the categories per this pay go": a pay's id,
-/// or null for the month.
 /// What stopping [existing] does to [perPay], the categories budgeted per
 /// it: none, a plain stop; else the popup asks where they go. Null when
 /// the popup was cancelled. The pay form's Stop and the Income tab's
@@ -967,6 +965,8 @@ Future<PayStop?> askStopPay(
   return PayStop(movePlans: true, moveTo: picked.payId);
 }
 
+/// The answer to "where do the categories per this pay go": a pay's id,
+/// or null for the month.
 class _StopPayChoice {
   const _StopPayChoice(this.payId);
   final int? payId;

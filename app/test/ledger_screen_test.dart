@@ -9438,6 +9438,18 @@ void main() {
         data = (await tester.runAsync(db.loadLedger))!;
         expect(data.paySchedules.map((p) => p.name), ['Jeff', 'Jenny']);
         expect(data.plans[groceries]!.payScheduleId, jeff);
+        // ⇧⌘Z stops it again, Groceries with it.
+        await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
+        await settle(tester);
+        data = (await tester.runAsync(db.loadLedger))!;
+        expect(data.paySchedules.map((p) => p.name), ['Jenny']);
+        expect(data.plans[groceries]!.payScheduleId, jenny);
+        // Esc closes the menu a right-click opened.
+        await rightClick(jenny);
+        expect(find.text('Edit…'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Edit…'), findsNothing);
         await tidy(tester, db);
       },
     );

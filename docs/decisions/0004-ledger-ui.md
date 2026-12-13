@@ -9227,7 +9227,8 @@ bring up a quick-edit menu with things like Edit... and delete."
 - A regular income's line opens a menu where it was right-clicked, lit while it is
   open, as a category's does: **Edit…** opens its form, **Delete** (coral) is the
   form's Stop counting on this income, in the owner's word. Esc or a click away
-  closes it.
+  closes it; Esc now closes every right-click menu (a category's, an account's,
+  a row's), which before stayed open after a right-click until a click away.
 - When categories are budgeted per that income, the label is **Delete…** and the
   form's popup asks first where they go; with none, it goes ahead at once. Paydays
   that came stay, and Undo or ⌘Z puts it all back.
