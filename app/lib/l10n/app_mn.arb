@@ -1701,8 +1701,8 @@
   "planNoGroup": "Бүлэггүй",
   "planGroupName": "Бүлгийн нэр",
   "planNote": "Тэмдэглэл",
-  "planClearMonth": "{month}ын хуваарилсныг цэвэрлэх",
-  "planClearPay": "Энэ орлогын үеийн хуваарилсныг цэвэрлэх",
+  "planClearMonth": "{month}ын хуваарилсныг цэвэрлэх…",
+  "planClearPay": "Энэ орлогын үеийн хуваарилсныг цэвэрлэх…",
   "planClearMonthTitle": "{month}ын хуваарилсныг цэвэрлэх үү?",
   "planClearPayTitle": "Энэ орлогын үеийн хуваарилсныг цэвэрлэх үү?",
   "planClearBody": "{count, plural, other{{count} ангиллаас {amount} гарна.}}",
@@ -1722,8 +1722,6 @@
   "planClearFromTo": "{before} → {after}",
   "planClearBills": "Эдгээр төлбөрт хадгалсан мөнгө хасагдана:",
   "planClearSafetyNet": "Аюулгүйн сан {amount}-өө хэвээр үлдээнэ.",
-  "planClearMonthIn": "{month}ын {code} хуваарилсныг цэвэрлэх",
-  "planClearPayIn": "Энэ орлогын үеийн {code} хуваарилсныг цэвэрлэх",
   "phoneDemoNote": "Жишээ тоонууд. Энд юу ч хадгалагдахгүй.",
   "planDebtsPaidOff": "{all} өрөөс {paid}-ийг нь төлж дуусгасан · {left} үлдсэн",
   "planPaidOffOf": "{most}-өөс {paid} төлөгдсөн",
@@ -2152,5 +2150,10 @@
   "accountMovePaymentsUnder": "{count, plural, other{{from}-н данснаас үүн рүү хийсэн {count} төлбөр, {amount}, {from}-д {category}-д зарцуулалт болж, {budget}-д орлого болно.}}",
   "accountMovePaymentsLoose": "{count, plural, other{{from}-н данснаас үүн рүү хийсэн {count} төлбөр, {amount}, {from}-н зарцуулалт болж, мөр бүр дээр ангилал сонгох хүртэл ангилалгүй байна; {budget}-д орлого болно.}}",
   "accountMoveBetween": "{count, plural, other{Үүнээс {from}-н данс руу хийсэн {count} шилжүүлэг, {amount}, {budget}-н зарцуулалт болж, ангилал сонгох хүртэл ангилалгүй байна; {from}-д орлого болно.}}",
-  "accountMoveRecurringWith": "{category}-н тогтмол төлбөрийг мөн {budget} руу шилжүүлж, {account}-аас төлсөөр байх"
+  "accountMoveRecurringWith": "{category}-н тогтмол төлбөрийг мөн {budget} руу шилжүүлж, {account}-аас төлсөөр байх",
+  "planSpentInMonth": "{month}ын зарлага",
+  "planSpentInThisPay": "Энэ орлогын үеийн зарлага",
+  "planSpentInPay": "Тэр орлогын үеийн зарлага",
+  "planSpentLooseOf": "Үүнээс {loose} нь ангилалгүй",
+  "planSpentShow": "Эдгээр гүйлгээг харуулах"
 }

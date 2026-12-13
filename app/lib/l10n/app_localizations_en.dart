@@ -7531,11 +7531,11 @@ class WordsEn extends Words {
 
   @override
   String planClearMonth(String month) {
-    return 'Clear $month’s Assigned';
+    return 'Clear $month’s Assigned…';
   }
 
   @override
-  String get planClearPay => 'Clear this pay period’s Assigned';
+  String get planClearPay => 'Clear this pay period’s Assigned…';
 
   @override
   String planClearMonthTitle(String month) {
@@ -7628,16 +7628,6 @@ class WordsEn extends Words {
   @override
   String planClearSafetyNet(String amount) {
     return 'The Safety net keeps its $amount.';
-  }
-
-  @override
-  String planClearMonthIn(String month, String code) {
-    return 'Clear $month’s Assigned in $code';
-  }
-
-  @override
-  String planClearPayIn(String code) {
-    return 'Clear this pay period’s Assigned in $code';
   }
 
   @override
@@ -9818,4 +9808,23 @@ class WordsEn extends Words {
   ) {
     return 'Move $category\'s recurring payment to $budget too, still paid from $account';
   }
+
+  @override
+  String planSpentInMonth(String month) {
+    return 'Spent in $month';
+  }
+
+  @override
+  String get planSpentInThisPay => 'Spent this pay period';
+
+  @override
+  String get planSpentInPay => 'Spent in that pay period';
+
+  @override
+  String planSpentLooseOf(String loose) {
+    return '$loose of it not yet in a category';
+  }
+
+  @override
+  String get planSpentShow => 'Show these transactions';
 }

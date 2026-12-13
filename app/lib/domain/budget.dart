@@ -3,6 +3,7 @@ import 'dart:math';
 import 'ledger.dart';
 import 'money.dart';
 import 'pay.dart';
+import 'payee_rules.dart' show payeeWords;
 import 'readiness.dart' show ReadyKeys, isGoal, isSafetyNet, mainCurrency;
 
 /// The budget's envelopes (ADR 0004 rule 26). Each spending category keeps
@@ -2656,6 +2657,9 @@ List<Payday> paydaysIn(
 /// category into its own account, as typed or imported pay is. Plain
 /// Income into another account, a gift, takes nothing off the pay still
 /// due: every pay files under the one Income category (budget review).
+/// Nor does Income into its own account from someone other than its payer
+/// (#766: money moved in from elsewhere was taken for half a paycheck, and
+/// "still to come" came out that much too low).
 Map<int, int> _payTied(
   LedgerData data, {
   required DateTime start,
@@ -2687,11 +2691,30 @@ Map<int, int> _payTied(
     if (mine.isEmpty) continue;
     for (final e in x.entries) {
       if (e.amount <= 0 || moneyAt[e.accountId] == null) continue;
-      final p = mine.where((p) => p.accountId == e.accountId).firstOrNull;
+      final p = mine
+          .where((p) => p.accountId == e.accountId && _fromItsPayer(x, p))
+          .firstOrNull;
       if (p != null) tied[p.id] = (tied[p.id] ?? 0) + e.amount;
     }
   }
   return tied;
+}
+
+/// Whether an untied row of Income could be [p]'s pay, by who it is from
+/// (#766). A pay with no payer set, and a row with no payee, can't be told
+/// apart from it, so they count as before; otherwise the row's payee (the
+/// bank's own words for it too, and its memo) has to name the payer, or be
+/// the start of the payer's name typed short.
+bool _fromItsPayer(TxnData x, PaySchedule p) {
+  final payer = payeeWords(p.payee ?? '');
+  if (payer.isEmpty) return true;
+  final from = [
+    for (final w in [x.payee, x.bankPayee])
+      if (payeeWords(w ?? '') case final w when w.isNotEmpty) w,
+  ];
+  if (from.isEmpty) return true;
+  return from.any((w) => w.contains(payer) || payer.startsWith(w)) ||
+      payeeWords(x.memo ?? '').contains(payer);
 }
 
 /// What the household had in [c] when the budget began ([began]), counted

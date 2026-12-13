@@ -10403,16 +10403,16 @@ abstract class Words {
   /// **'Note'**
   String get planNote;
 
-  /// Budget page, key card, on the In categories row: button; takes every amount assigned this month back to Not assigned, after a window.
+  /// Budget page, the Total row under the categories, beside the Assigned total (#762): a link; takes every amount assigned this month back to Not assigned, after a window that says what it does.
   ///
   /// In en, this message translates to:
-  /// **'Clear {month}’s Assigned'**
+  /// **'Clear {month}’s Assigned…'**
   String planClearMonth(String month);
 
-  /// Budget page, key card: the same button by pay period.
+  /// Budget page, the Total row: the same link by pay period.
   ///
   /// In en, this message translates to:
-  /// **'Clear this pay period’s Assigned'**
+  /// **'Clear this pay period’s Assigned…'**
   String get planClearPay;
 
   /// Window title before clearing a month's Assigned.
@@ -10528,18 +10528,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'The Safety net keeps its {amount}.'**
   String planClearSafetyNet(String amount);
-
-  /// Budget page, key card, with accounts in two currencies: the button for one currency's categories. code is its code, like USD.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear {month}’s Assigned in {code}'**
-  String planClearMonthIn(String month, String code);
-
-  /// The same by pay period.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear this pay period’s Assigned in {code}'**
-  String planClearPayIn(String code);
 
   /// Phone, across the top after the demo key: the figures are invented and nothing typed is kept.
   ///
@@ -13163,6 +13151,36 @@ abstract class Words {
     String budget,
     String account,
   );
+
+  /// Budget page, the card beside the top's sum when it has nothing to offer, such as a month that is over (#753): the small label over the large figure of what went out in the period. {month} is the month's name, like November.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent in {month}'**
+  String planSpentInMonth(String month);
+
+  /// As planSpentInMonth, when the Budget page is by pay period and the one shown is today's.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent this pay period'**
+  String get planSpentInThisPay;
+
+  /// As planSpentInThisPay, for a pay period that isn't today's.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent in that pay period'**
+  String get planSpentInPay;
+
+  /// Budget page, the same card, under the large figure of what was spent: the part of it still in Not categorized. {loose} is an amount.
+  ///
+  /// In en, this message translates to:
+  /// **'{loose} of it not yet in a category'**
+  String planSpentLooseOf(String loose);
+
+  /// Budget page, the same card: the link under the figure, which opens the period's transactions in the ledger.
+  ///
+  /// In en, this message translates to:
+  /// **'Show these transactions'**
+  String get planSpentShow;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

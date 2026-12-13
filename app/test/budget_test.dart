@@ -688,6 +688,87 @@ void main() {
     expect((gift.income, gift.toCome), (30000000, 150000000));
   });
 
+  // Money put into the pay's own account by someone else, filed under
+  // Income, was taken for the pay arriving: "still to come" fell by it
+  // (#766).
+  test('income from someone else into the pay\'s account is not the pay', () {
+    PaySchedule payFrom(String? payer) => PaySchedule(
+      id: 1,
+      categoryId: salary,
+      accountId: checking,
+      amount: 150000000,
+      payee: payer,
+      rule: PayRule.twiceMonthly,
+      day1: 16,
+      day2: 1,
+      weekend: PayWeekend.keep,
+    );
+    TxnData income(int day, int amount, {String? payee, String? memo}) =>
+        TxnData(
+          id: nextId++,
+          date: DateTime(2026, 10, day),
+          payee: payee,
+          memo: memo,
+          entries: [
+            EntryData(id: nextId++, accountId: salary, amount: -amount),
+            EntryData(id: nextId++, accountId: checking, amount: amount),
+          ],
+        );
+    LedgerData withRows(List<TxnData> rows, {String? payer = 'Employer'}) =>
+        ledger(
+          pay: [payFrom(payer)],
+          amounts: [put(food, oct.start, 100)],
+          rows: rows,
+        );
+    BudgetPool on14(LedgerData d) => Budget.of(
+      d,
+      start: oct.start,
+      end: oct.end,
+      today: DateTime(2026, 10, 14),
+    ).pools.first;
+    // The 1st's pay came, typed with the payer's name and a word more;
+    // on the 2nd, money from someone else. The 16th is still all ahead.
+    final other = on14(
+      withRows([
+        income(1, 150000000, payee: 'Employer salary'),
+        income(2, 90000000, payee: 'A friend'),
+      ]),
+    );
+    expect((other.income, other.toCome), (240000000, 150000000));
+    // The same money with no payee can't be told from pay: as before.
+    final unnamed = on14(
+      withRows([
+        income(1, 150000000, payee: 'Employer salary'),
+        income(2, 90000000),
+      ]),
+    );
+    expect((unnamed.income, unnamed.toCome), (240000000, 60000000));
+    // A pay with no payer set: as before too.
+    final noPayer = on14(
+      withRows([
+        income(1, 150000000, payee: 'Employer salary'),
+        income(2, 90000000, payee: 'A friend'),
+      ], payer: null),
+    );
+    expect(noPayer.toCome, 60000000);
+    // The payer named only in the bank's words in the memo, or typed
+    // short, is still the pay: ₮500,000 more than the payday's came, and
+    // that much less is still expected.
+    final memo = on14(
+      withRows([
+        income(1, 200000000, payee: 'Transfer in', memo: 'EMPLOYER  LLC 10'),
+      ]),
+    );
+    expect(memo.toCome, 100000000);
+    final short = on14(withRows([income(1, 200000000, payee: 'Emp')]));
+    expect(short.toCome, 100000000);
+    // And with no row from the payer at all, both paydays' worth is not
+    // eaten by the other money: the 1st went by without it (#234), the
+    // 16th is ahead.
+    final none = on14(withRows([income(2, 90000000, payee: 'A friend')]));
+    expect(none.toCome, 150000000);
+  });
+
   test('a card added after the budget began: what it owed still counts', () {
     // Set up on 10.17 with ₮500,000 owed on a new card; the budget began
     // 10.01. Paying it off is its payment category's spending.
