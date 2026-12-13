@@ -5569,6 +5569,11 @@ class WordsMn extends Words {
   }
 
   @override
+  String phoneBehindSince(String date) {
+    return 'Энэ утас $date өдрөөс хойш бусад утас, компьютерын өөрчлөлтийг авч чадаагүй байна. Энд байгаа дүнд зарим нь ороогүй байж магадгүй.';
+  }
+
+  @override
   String phoneFromMacToday(String time) {
     return 'Компьютероос өнөөдөр $time';
   }

@@ -755,16 +755,29 @@ class _FromMac extends StatelessWidget {
   final DateTime made;
   final DateTime today;
 
+  /// Nothing has come in for more than a day (#765): the owner's phone took
+  /// nothing in for two weeks while this line only showed an old date, in
+  /// gold, on Budget. Said in a sentence, in ordinary ink, and on the
+  /// Ledger page too while it lasts.
+  static bool behind(DateTime made, DateTime today) =>
+      today.difference(made) > const Duration(days: 1);
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final fresh = _sameDay(made, today);
+    if (behind(made, today)) {
+      return Text(
+        t.phoneBehindSince(shortDate(made)),
+        key: const ValueKey('from-mac'),
+        style: onest(14, weight: 600),
+      );
+    }
     return Text(
-      fresh
+      _sameDay(made, today)
           ? t.phoneFromMacToday(_clock(made))
           : t.phoneFromMacOn(fullDate(made), _clock(made)),
       key: const ValueKey('from-mac'),
-      style: onest(13, color: fresh ? Mid.ink2 : Mid.gold),
+      style: onest(13, color: Mid.ink2),
     );
   }
 }

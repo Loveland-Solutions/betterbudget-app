@@ -1174,6 +1174,9 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
+    // Up to date: the Ledger page says nothing about it (#765).
+    await _toLedger(tester);
+    expect(find.byKey(const ValueKey('from-mac')), findsNothing);
     await _toBudget(tester);
     expect(find.text('Left in October'), findsOneWidget);
     expect(find.text('From your computer today 08:10'), findsOneWidget);
@@ -1246,6 +1249,46 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_register_bank.png'),
     );
+  });
+
+  testWidgets('Ledger says so, above the rows, when the phone hasn’t brought '
+      'anything in for more than a day, and nothing when it has (#765)', (
+    tester,
+  ) async {
+    final (data, _) = await _stepLedger(tester);
+    const behind =
+        'This phone hasn’t been able to bring in changes from your other '
+        'phones and computers since 10.05. Its amounts may leave some out.';
+    final store = await _pump(
+      tester,
+      snapshot: snapshotOf(
+        data,
+        today: _now,
+        madeAt: _now.subtract(const Duration(days: 2)),
+      ),
+    );
+    expect(find.byKey(const ValueKey('register-list')), findsOneWidget);
+    expect(find.text(behind), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text(behind)).style!.color,
+      isNot(Mid.gold),
+    );
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_register_behind.png'),
+    );
+    // The look goes through: the line goes.
+    store.snapshot = snapshotOf(data, today: _now, madeAt: _now);
+    await tester.pumpAndSettle();
+    expect(find.text(behind), findsNothing);
+    // Under a day: still nothing on Ledger.
+    store.snapshot = snapshotOf(
+      data,
+      today: _now,
+      madeAt: _now.subtract(const Duration(hours: 20)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('from-mac')), findsNothing);
   });
 
   testWidgets('Ledger is the register: rows, an account, a search, and Add '
@@ -7569,14 +7612,19 @@ void main() {
     expect(find.text('Eating out · overspent by ₮48,400.00'), findsOneWidget);
 
     await _toBudget(tester);
+    // More than a day old (#765): said as what it means, in ordinary ink,
+    // not an old date in gold.
+    const behind =
+        'This phone hasn’t been able to bring in changes from your other '
+        'phones and computers since 10.01. Its amounts may leave some out.';
     final line = tester.widget<Text>(find.byKey(const ValueKey('from-mac')));
-    expect(line.data, 'From your computer 2026.10.01 21:40');
-    expect(line.style!.color, isNot(equals(null)));
+    expect(line.data, behind);
+    expect(line.style!.color, isNot(Mid.gold));
     await tester.tap(find.text('Accounts'));
     await tester.pumpAndSettle();
     expect(find.text('₮2,419,300.00'), findsOneWidget);
     expect(find.text('Owed ₮342,000.00'), findsOneWidget);
-    expect(find.text('From your computer 2026.10.01 21:40'), findsOneWidget);
+    expect(find.text(behind), findsOneWidget);
   });
 
   testWidgets('cents a category’s currency can’t hold are cut, and a saved '

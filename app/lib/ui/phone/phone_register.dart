@@ -363,6 +363,20 @@ class _RegisterState extends State<_RegisterScreen>
             Column(
               children: [
                 _top(t),
+                // Behind for more than a day (#765): said where the rows are,
+                // above them, whichever account is open.
+                if (!widget.store.snapshot.onItsOwn &&
+                    _FromMac.behind(widget.store.snapshot.madeAt, widget.now()))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _FromMac(
+                        made: widget.store.snapshot.madeAt,
+                        today: widget.now(),
+                      ),
+                    ),
+                  ),
                 if (lead == null) ?tabs,
                 Expanded(child: _list(t, shown, lead: lead)),
               ],
