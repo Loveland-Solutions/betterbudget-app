@@ -9946,6 +9946,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                     const SizedBox(height: 6),
                     SinceBackupCard(
                       since: since,
+                      watch: candidate.watchSince,
                       year: widget.year,
                       shared: widget.sharedIn != null,
                     ),

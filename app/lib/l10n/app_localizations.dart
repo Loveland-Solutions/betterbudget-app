@@ -11363,10 +11363,10 @@ abstract class Words {
   /// **'{account}, added since, goes away.'**
   String ledgerSinceAccount(String account);
 
-  /// As ledgerSinceAccount, for two or more.
+  /// As ledgerSinceAccount, for two or more accounts (categories are ledgerSinceCategories).
   ///
   /// In en, this message translates to:
-  /// **'{count} accounts and categories added since go away.'**
+  /// **'{count} accounts added since go away.'**
   String ledgerSinceAccounts(int count);
 
   /// Restore dialog, beside a lock: a reconcile made since the backup. date is the statement's day, as in “Reconciled on {date}”.
@@ -11386,6 +11386,48 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{count, plural, =1{The transaction it locked can be changed again.} other{The {count} transactions it locked can be changed again.}}'**
   String ledgerSinceUnlocks(int count);
+
+  /// As ledgerSinceAccounts, for two or more categories added since the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} categories added since go away.'**
+  String ledgerSinceCategories(int count);
+
+  /// As ledgerSinceAccountsBack, for two or more categories deleted since the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} categories deleted since come back.'**
+  String ledgerSinceCategoriesBack(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: transactions brought in from a bank's file since the backup, on any device.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction imported from a bank file since goes away.} other{{count} transactions imported from bank files since go away.}}'**
+  String ledgerSinceImported(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: counts of a cash account (Count the cash) made since the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 cash count since goes away.} other{{count} cash counts since go away.}}'**
+  String ledgerSinceCounts(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: transactions the backup holds as deleted that were brought back since (by Undo, or by an import).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction deleted before this backup and brought back since is deleted again.} other{{count} transactions deleted before this backup and brought back since are deleted again.}}'**
+  String ledgerSinceBroughtBack(int count);
+
+  /// Restore dialog, under ledgerSinceBackup: rows given a payee's name since the backup (the payee's card, Show the name on rows already in). payee is that name, such as “Nomin”.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction shown as {payee} since goes back to its old payee.} other{{count} transactions shown as {payee} since go back to their old payees.}}'**
+  String ledgerSinceRenamed(int count, String payee);
+
+  /// As ledgerSinceRenamed, when three or more payees' names were given to rows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction given a payee’s name since goes back to its old payee.} other{{count} transactions given a payee’s name since go back to their old payees.}}'**
+  String ledgerSinceRenamedMany(int count);
 
   /// Restore dialog, in place of the lines under ledgerSinceBackup when nothing changed.
   ///
@@ -11440,10 +11482,10 @@ abstract class Words {
   /// **'{account}, deleted since, comes back.'**
   String ledgerSinceAccountBack(String account);
 
-  /// As ledgerSinceAccountBack, for two or more.
+  /// As ledgerSinceAccountBack, for two or more accounts (categories are ledgerSinceCategoriesBack).
   ///
   /// In en, this message translates to:
-  /// **'{count} accounts and categories deleted since come back.'**
+  /// **'{count} accounts deleted since come back.'**
   String ledgerSinceAccountsBack(int count);
 
   /// Restore dialog, the last line under ledgerSinceBackup: plans, pay, payees’ settings, budgets or settings changed since.

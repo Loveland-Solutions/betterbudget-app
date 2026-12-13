@@ -630,6 +630,7 @@ class _RestoreAsk extends StatelessWidget {
               const SizedBox(height: 4),
               SinceBackupCard(
                 since: since,
+                watch: candidate.watchSince,
                 year: year,
                 phone: true,
                 shared: sharedIn != null,

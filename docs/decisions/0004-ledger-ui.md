@@ -9172,6 +9172,25 @@ one whole sentence a line, and nothing the restore puts back left unsaid:
   now", since "since" means nothing for it. A comparison that fails does too; it
   never refuses a good backup.
 
+What the reviews left, settled along those lines (0.174.7, #451):
+
+- Rows from a bank's file have a line of their own, on whatever device they came
+  in: "12 transactions imported from bank files since go away." The device lines
+  count what was typed.
+- A cash count is said as one: "1 cash count since goes away."
+- A row the backup holds as deleted and brought back since (an Undo, or an
+  import that revived it) isn't "added": "1 transaction deleted before this
+  backup and brought back since is deleted again."
+- A payee's name given to rows already in (the payee's card) is said by the
+  payee, not as rows changed: "8 transactions shown as Little Steps since go
+  back to their old payees." Three payees or more are one line for all their
+  rows.
+- Accounts and categories are counted apart: "2 accounts added since go away.",
+  "3 categories added since go away." (and "deleted since come back"); one of
+  either is still named.
+- The card follows the ledger while the dialog is open: what another computer or
+  phone sends in meanwhile is in it.
+
 Rejected: **B, the rows that go**, listed by device with "Show 3 more" (exact, but
 long after a few busy days, and a list to read before one click); **C, a
 timeline** from the backup to today, a lane a device with a count each day (it

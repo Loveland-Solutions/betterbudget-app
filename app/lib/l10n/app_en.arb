@@ -12352,9 +12352,9 @@
       }
     }
   },
-  "ledgerSinceAccounts": "{count} accounts and categories added since go away.",
+  "ledgerSinceAccounts": "{count} accounts added since go away.",
   "@ledgerSinceAccounts": {
-    "description": "As ledgerSinceAccount, for two or more.",
+    "description": "As ledgerSinceAccount, for two or more accounts (categories are ledgerSinceCategories).",
     "placeholders": {
       "count": {
         "type": "int"
@@ -12392,6 +12392,56 @@
       "count": {
         "type": "int"
       }
+    }
+  },
+  "ledgerSinceCategories": "{count} categories added since go away.",
+  "@ledgerSinceCategories": {
+    "description": "As ledgerSinceAccounts, for two or more categories added since the backup.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "ledgerSinceCategoriesBack": "{count} categories deleted since come back.",
+  "@ledgerSinceCategoriesBack": {
+    "description": "As ledgerSinceAccountsBack, for two or more categories deleted since the backup.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "ledgerSinceImported": "{count, plural, =1{1 transaction imported from a bank file since goes away.} other{{count} transactions imported from bank files since go away.}}",
+  "@ledgerSinceImported": {
+    "description": "Restore dialog, under ledgerSinceBackup: transactions brought in from a bank's file since the backup, on any device.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "ledgerSinceCounts": "{count, plural, =1{1 cash count since goes away.} other{{count} cash counts since go away.}}",
+  "@ledgerSinceCounts": {
+    "description": "Restore dialog, under ledgerSinceBackup: counts of a cash account (Count the cash) made since the backup.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "ledgerSinceBroughtBack": "{count, plural, =1{1 transaction deleted before this backup and brought back since is deleted again.} other{{count} transactions deleted before this backup and brought back since are deleted again.}}",
+  "@ledgerSinceBroughtBack": {
+    "description": "Restore dialog, under ledgerSinceBackup: transactions the backup holds as deleted that were brought back since (by Undo, or by an import).",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "ledgerSinceRenamed": "{count, plural, =1{1 transaction shown as {payee} since goes back to its old payee.} other{{count} transactions shown as {payee} since go back to their old payees.}}",
+  "@ledgerSinceRenamed": {
+    "description": "Restore dialog, under ledgerSinceBackup: rows given a payee's name since the backup (the payee's card, Show the name on rows already in). payee is that name, such as “Nomin”.",
+    "placeholders": {
+      "count": {"type": "int"},
+      "payee": {"type": "String"}
+    }
+  },
+  "ledgerSinceRenamedMany": "{count, plural, =1{1 transaction given a payee’s name since goes back to its old payee.} other{{count} transactions given a payee’s name since go back to their old payees.}}",
+  "@ledgerSinceRenamedMany": {
+    "description": "As ledgerSinceRenamed, when three or more payees' names were given to rows.",
+    "placeholders": {
+      "count": {"type": "int"}
     }
   },
   "ledgerSinceNothing": "Nothing has changed since this backup was made.",
@@ -12479,9 +12529,9 @@
       }
     }
   },
-  "ledgerSinceAccountsBack": "{count} accounts and categories deleted since come back.",
+  "ledgerSinceAccountsBack": "{count} accounts deleted since come back.",
   "@ledgerSinceAccountsBack": {
-    "description": "As ledgerSinceAccountBack, for two or more.",
+    "description": "As ledgerSinceAccountBack, for two or more accounts (categories are ledgerSinceCategoriesBack).",
     "placeholders": {
       "count": {
         "type": "int"
