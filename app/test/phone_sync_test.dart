@@ -1804,6 +1804,133 @@ void main() {
     expect(await payees(), isNot(contains('Nomin')));
   });
 
+  group('three members: one away while the other two take in each other’s '
+      'latest (#765)', () {
+    late PhoneSync second;
+
+    setUp(() async {
+      second = PhoneSync(
+        dir: await Directory('${root.path}/second').create(),
+        dataKey: key,
+        device: 'cccc',
+        io: const DirectoryFolderIo(),
+      );
+      await second.join(await folderLedger().readAsBytes());
+    });
+
+    tearDown(() => second.close());
+
+    Future<void> enter(PhoneSync on, String device, String payee) async {
+      final ledger = await on.db!.loadLedger();
+      int id(String name) =>
+          ledger.accounts.values.singleWhere((a) => a.name == name).id;
+      await on.take(
+        PhoneInbox(
+          device: device,
+          entries: [
+            PhoneEntry(
+              id: payee,
+              categoryId: '${id('Groceries')}',
+              accountId: '${id('TDB Checking')}',
+              payee: payee,
+              amountMinor: -1250000,
+              date: tuesday,
+              madeAt: tuesday,
+            ),
+          ],
+        ),
+        tuesday,
+      );
+    }
+
+    Future<List<String?>> payeesOf(AppDatabase db) async => [
+      for (final t in (await db.loadLedger()).txns) t.payee,
+    ];
+
+    /// The Mac takes in whatever has come, as the running app does.
+    Future<void> macLooks(DateTime at) async {
+      for (var i = 0; i < 6; i++) {
+        final s = await mac.check(at);
+        if (s != FolderStanding.combine) return;
+        await mac.bringIn(at);
+      }
+    }
+
+    test('the away phone takes in both, each one’s older changes first, '
+        'and doesn’t wait on them for good', () async {
+      await phone.look(drive.path, monday);
+      await second.look(drive.path, monday);
+      // The first phone is put away. The second enters a row, the Mac
+      // takes it in and spends; the second takes that in and enters again,
+      // which the Mac takes in too. Now the Mac's file holds rows resting
+      // on the second phone's latest, and the second phone's on the Mac's.
+      await enter(second, 'cccc', 'Nomin');
+      await second.look(drive.path, tuesday);
+      await macLooks(tuesday);
+      await spend('E-Mart');
+      await macLooks(tuesday);
+      await second.look(drive.path, tuesday);
+      expect(await payeesOf(second.db!), contains('E-Mart'));
+      await enter(second, 'cccc', 'Sansar');
+      await second.look(drive.path, tuesday);
+      await macLooks(tuesday);
+      await spend('Max');
+      await macLooks(tuesday);
+      expect(
+        await payeesOf(macDb),
+        containsAll(['Nomin', 'E-Mart', 'Sansar', 'Max']),
+      );
+
+      // The first phone comes back: it brings in all four.
+      await phone.look(drive.path, tuesday);
+      final mine = await payeesOf(phone.db!);
+      for (final p in ['Nomin', 'E-Mart', 'Sansar', 'Max']) {
+        expect(mine.where((m) => m == p), hasLength(1), reason: p);
+      }
+      // And it stands where the Mac does.
+      expect(
+        (await phone.db!.syncState()).applied['aaaa'],
+        (await macDb.syncState()).lastSeq,
+      );
+    });
+
+    test('a file is taken only as far as what it rests on is here', () async {
+      await phone.look(drive.path, monday);
+      await second.look(drive.path, monday);
+      await enter(second, 'cccc', 'Nomin');
+      await second.look(drive.path, tuesday);
+      await macLooks(tuesday);
+      await spend('E-Mart');
+      await macLooks(tuesday);
+      await second.look(drive.path, tuesday);
+      await enter(second, 'cccc', 'Sansar');
+      await second.look(drive.path, tuesday);
+
+      // Of the second phone's file, read on its own, the first phone can
+      // take Nomin (made before the Mac's E-Mart) but not Sansar, made
+      // after it, while E-Mart isn't here.
+      final state = await phone.db!.syncState();
+      final files = await readChangeFiles(
+        const DirectoryFolderIo(),
+        drive.path,
+        key,
+        scratch: await Directory('${root.path}/scratch').create(),
+        butComputer: 'bbbb',
+        afterSeq: state.applied,
+      );
+      final cccc = files.singleWhere((f) => f.header.computer == 'cccc');
+      final ready = cccc.readyFor('bbbb', state.applied);
+      expect(ready, greaterThan(0));
+      expect(ready, lessThan(cccc.changes.length));
+      final part = cccc.part(ready);
+      expect(part.partial, isTrue);
+      expect(part.seenOf('aaaa'), lessThan(cccc.header.applied['aaaa']!));
+      // Once the Mac's are applied, all of it is ready.
+      final all = {...state.applied, 'aaaa': cccc.header.applied['aaaa']!};
+      expect(cccc.readyFor('bbbb', all), cccc.changes.length);
+    });
+  });
+
   test('giving the ledger up leaves nothing, and nothing reopens it', () async {
     await phone.look(drive.path, monday);
     await phone.leave();

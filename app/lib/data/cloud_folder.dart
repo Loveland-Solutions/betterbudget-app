@@ -1421,112 +1421,124 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     }
     // What is applied, kept up as the look goes.
     final applied = {...state.applied};
-    for (final f in files) {
-      final h = f.header;
-      if (h.name != null && _names[h.computer] != h.name) {
-        _names[h.computer] = h.name!;
-        names = true;
-      }
-      if (h.schema > db.schemaVersion) {
-        return (standing: FolderStanding.newerApp, replaced: null);
-      }
-      // Another ledger's file: nothing of it is this ledger's to take. The
-      // question is the other computer's, whose folder ledger differs.
-      if (h.ledger != null && ledger != null && h.ledger != ledger) continue;
-      _members[h.computer] = h.name;
-      // Taken whole below: nothing of the others' is settled first.
-      if (takeWhole) continue;
-      if (f.changes.isEmpty) {
-        // Nothing to take, but its numbers may have moved on (a log cleared
-        // when it took the folder's ledger whole): this ledger holds all of
-        // it, up to there.
-        if ((applied[h.computer] ?? 0) < h.lastSeq) {
-          await db.markApplied(h.computer, h.lastSeq);
-          applied[h.computer] = h.lastSeq;
+    // Round the files until a round takes nothing more in: a file waiting
+    // on another member's changes may be able to go on once another file
+    // has brought them (#765). Each round reads each file from what is
+    // applied of its writer so far, and only as far as it rests on what is
+    // here.
+    final heldBefore = held;
+    for (var moved = true; moved;) {
+      moved = false;
+      held = heldBefore;
+      for (final whole in files) {
+        final h = whole.header;
+        final f = whole.after(applied[h.computer] ?? 0);
+        if (h.name != null && _names[h.computer] != h.name) {
+          _names[h.computer] = h.name!;
+          names = true;
         }
-        continue;
-      }
-      // Its changes may rest on another computer's that aren't here yet:
-      // waited for, so a change never names a row that hasn't come.
-      if (h.applied.entries.any(
-        (e) =>
-            e.key != me &&
-            e.key != h.computer &&
-            e.value > (applied[e.key] ?? 0),
-      )) {
-        held = true;
-        continue;
-      }
-      // Compacted past what is here, and the folder's ledger doesn't hold
-      // up to the cut yet (looked for above): waited for.
-      if (f.changes.first case final c
-          when c.isApplied && c.before?[cutKey] is int) {
-        held = true;
-        cutHeld = true;
-        continue;
-      }
-      // What came before the file's first change was dropped by its writer
-      // (a ledger taken whole from the folder). When the folder's ledger
-      // doesn't hold those changes either, nobody does, and they are passed
-      // over; when it does, this computer is behind it and takes it whole
-      // below.
-      final have = applied[h.computer] ?? 0;
-      if (have > 0 && have + 1 < h.firstSeq) {
-        if ((theirs.applied[h.computer] ?? 0) < h.firstSeq) {
-          await db.markApplied(h.computer, h.firstSeq - 1);
-          applied[h.computer] = h.firstSeq - 1;
-        } else {
-          takeWhole = true;
+        if (h.schema > db.schemaVersion) {
+          return (standing: FolderStanding.newerApp, replaced: null);
+        }
+        // Another ledger's file: nothing of it is this ledger's to take. The
+        // question is the other computer's, whose folder ledger differs.
+        if (h.ledger != null && ledger != null && h.ledger != ledger) continue;
+        _members[h.computer] = h.name;
+        // Taken whole below: nothing of the others' is settled first.
+        if (takeWhole) continue;
+        if (f.changes.isEmpty) {
+          // Nothing to take, but its numbers may have moved on (a log cleared
+          // when it took the folder's ledger whole): this ledger holds all of
+          // it, up to there.
+          if ((applied[h.computer] ?? 0) < h.lastSeq) {
+            await db.markApplied(h.computer, h.lastSeq);
+            applied[h.computer] = h.lastSeq;
+          }
           continue;
         }
-      }
-      // A whole ledger put in there by a build before 0.110, or another
-      // ledger's file restored (step 5 makes a restore of this ledger and
-      // an erase ordinary changes): the whole-ledger question.
-      if (f.changes.any((c) => c.isMarker)) {
-        return (standing: FolderStanding.apart, replaced: null);
-      }
-      // Null: this ledger changed while it was read; once more, then the
-      // next look.
-      final plan =
-          await _planFor(f, mine.digest) ?? await _planFor(f, mine.digest);
-      if (plan == null) return (standing: FolderStanding.ok, replaced: null);
-      if (plan.found.conflict != null) {
-        return (standing: FolderStanding.apart, replaced: null);
-      }
-      if (plan.found.asking) {
-        _plan = plan;
-        return (standing: FolderStanding.rows, replaced: null);
-      }
-      final found = plan.found;
-      if (found.transactions == 0 &&
-          found.others == 0 &&
-          found.alike.isEmpty &&
-          found.resolutions.isEmpty &&
-          plan.taken.isEmpty) {
-        // Nothing the person would call a change: everything it changed is
-        // here already, or the two made the same rows and only when each
-        // wrote them differs. Settled here, with nothing to say.
-        try {
-          await db.applyCombined(
-            found.ops,
-            onlyIfDigest: mine.digest,
-            applied: (computer: h.computer, seq: plan.upTo!),
-            rowsCame: f.changes.any((c) => !c.isApplied),
-          );
-        } on ChangedSinceException {
-          return (standing: FolderStanding.ok, replaced: null);
-        } on CantCombineException {
-          _cantCombine = '${mine.digest}|${plan.theirs}';
+        // Its changes may rest on another computer's that aren't here yet:
+        // only those that don't are taken, so a change never names a row that
+        // hasn't come; the rest wait.
+        // Compacted past what is here, and the folder's ledger doesn't hold
+        // up to the cut yet (looked for above): waited for.
+        if (f.changes.first case final c
+            when c.isApplied && c.before?[cutKey] is int) {
+          held = true;
+          cutHeld = true;
+          continue;
+        }
+        // What came before the file's first change was dropped by its writer
+        // (a ledger taken whole from the folder). When the folder's ledger
+        // doesn't hold those changes either, nobody does, and they are passed
+        // over; when it does, this computer is behind it and takes it whole
+        // below.
+        final have = applied[h.computer] ?? 0;
+        if (have > 0 && have + 1 < h.firstSeq) {
+          if ((theirs.applied[h.computer] ?? 0) < h.firstSeq) {
+            await db.markApplied(h.computer, h.firstSeq - 1);
+            applied[h.computer] = h.firstSeq - 1;
+          } else {
+            takeWhole = true;
+            continue;
+          }
+        }
+        final ready = f.readyFor(me, applied);
+        if (ready == 0) {
+          held = true;
+          continue;
+        }
+        if (ready < f.changes.length) held = true;
+        final part = f.part(ready);
+        // A whole ledger put in there by a build before 0.110, or another
+        // ledger's file restored (step 5 makes a restore of this ledger and
+        // an erase ordinary changes): the whole-ledger question.
+        if (part.changes.any((c) => c.isMarker)) {
           return (standing: FolderStanding.apart, replaced: null);
         }
-        applied[h.computer] = plan.upTo!;
-        mine = await db.sealState();
-        _mine = mine;
-        continue;
+        // Null: this ledger changed while it was read; once more, then the
+        // next look.
+        final plan =
+            await _planFor(part, mine.digest) ??
+            await _planFor(part, mine.digest);
+        if (plan == null) return (standing: FolderStanding.ok, replaced: null);
+        if (plan.found.conflict != null) {
+          return (standing: FolderStanding.apart, replaced: null);
+        }
+        if (plan.found.asking) {
+          _plan = plan;
+          return (standing: FolderStanding.rows, replaced: null);
+        }
+        final found = plan.found;
+        if (found.transactions == 0 &&
+            found.others == 0 &&
+            found.alike.isEmpty &&
+            found.resolutions.isEmpty &&
+            plan.taken.isEmpty) {
+          // Nothing the person would call a change: everything it changed is
+          // here already, or the two made the same rows and only when each
+          // wrote them differs. Settled here, with nothing to say.
+          try {
+            await db.applyCombined(
+              found.ops,
+              onlyIfDigest: mine.digest,
+              applied: (computer: h.computer, seq: plan.upTo!),
+              rowsCame: part.changes.any((c) => !c.isApplied),
+            );
+          } on ChangedSinceException {
+            return (standing: FolderStanding.ok, replaced: null);
+          } on CantCombineException {
+            _cantCombine = '${mine.digest}|${plan.theirs}';
+            return (standing: FolderStanding.apart, replaced: null);
+          }
+          applied[h.computer] = plan.upTo!;
+          mine = await db.sealState();
+          _mine = mine;
+          moved = true;
+          continue;
+        }
+        _plan = plan;
+        return (standing: FolderStanding.combine, replaced: null);
       }
-      _plan = plan;
-      return (standing: FolderStanding.combine, replaced: null);
     }
     if (names) await _save();
     if (unreadable.isEmpty) {
@@ -1710,7 +1722,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     // which the other can't have.
     final me = await _computerId();
     final since = [
-      for (final c in await backups.db.changesSince(f.header.applied[me] ?? 0))
+      for (final c in await backups.db.changesSince(f.seenOf(me)))
         ChangeRecord.fromRow(c),
     ];
     if (at != _changed) return null;

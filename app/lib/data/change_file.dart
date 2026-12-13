@@ -151,11 +151,21 @@ class ChangeRecord {
 }
 
 class ChangeFile {
-  const ChangeFile(this.header, this.changes, {this.knewBefore});
+  const ChangeFile(
+    this.header,
+    this.changes, {
+    this.knewBefore,
+    this.partial = false,
+  });
   final ChangeFileHeader header;
 
   /// Oldest first.
   final List<ChangeRecord> changes;
+
+  /// Only the first of the writer's changes after what is applied here
+  /// ([part]): the rest rest on others' changes this member doesn't have
+  /// yet. Its header still speaks for the whole file.
+  final bool partial;
 
   /// What the writer had applied of the others when it made the first of
   /// [changes], from the last [ChangeRecord.isApplied] before them; null
@@ -172,6 +182,70 @@ class ChangeFile {
       for (final c in changes)
         if (c.isApplied) (knew = c.vector[computer] ?? 0) else knew,
     ];
+  }
+
+  /// For each of [changes], everything the writer had applied of the
+  /// others when it made it; null where the file doesn't say.
+  List<Map<String, int>?> knewAll() {
+    var knew = knewBefore;
+    return [
+      for (final c in changes)
+        if (c.isApplied) (knew = c.vector) else knew,
+    ];
+  }
+
+  /// How many of [changes], from the first, a member [me] that has applied
+  /// [applied] can take in: each rests only on other members' changes it
+  /// has (#765). Where the file doesn't say what a change rested on, its
+  /// header's vector stands in, as before change-by-change notes. Reading
+  /// change by change, not by the header, is what keeps three members from
+  /// waiting on each other for good: an away member finds the other two
+  /// each holding the other's latest, and takes each one's older changes
+  /// first.
+  int readyFor(String me, Map<String, int> applied) {
+    final knew = knewAll();
+    final writer = header.computer;
+    bool has(Map<String, int> vector) => vector.entries.every(
+      (e) => e.key == me || e.key == writer || e.value <= (applied[e.key] ?? 0),
+    );
+    for (var i = 0; i < changes.length; i++) {
+      if (!has(knew[i] ?? header.applied)) return i;
+    }
+    return changes.length;
+  }
+
+  /// The first [count] of [changes], as a file of their own ([partial]),
+  /// knowing what the writer had applied before them.
+  ChangeFile part(int count) => count >= changes.length
+      ? this
+      : ChangeFile(
+          header,
+          changes.sublist(0, count),
+          knewBefore: knewBefore,
+          partial: true,
+        );
+
+  /// The writer's changes after [seq], knowing what it had applied before
+  /// them: what is left to take in once those up to [seq] are applied.
+  ChangeFile after(int seq) {
+    final i = changes.indexWhere((c) => c.seq > seq);
+    if (i == 0) return this;
+    final knew = knewAll();
+    return ChangeFile(
+      header,
+      i < 0 ? const [] : changes.sublist(i),
+      knewBefore: i < 0 ? knew.lastOrNull : knew[i - 1],
+      partial: partial,
+    );
+  }
+
+  /// What the writer had applied of [computer]'s when it made the last of
+  /// [changes]: its header's, unless this is only a [part] of the file
+  /// and the file says.
+  int seenOf(String computer) {
+    final whole = header.applied[computer] ?? 0;
+    if (!partial || changes.isEmpty) return whole;
+    return knewOf(computer).last ?? whole;
   }
 }
 

@@ -355,4 +355,82 @@ void main() {
       expect(out.base, mine);
     });
   });
+
+  group('taken change by change, as far as what each rests on is here '
+      '(#765)', () {
+    ChangeRecord row(int seq) => ChangeRecord(
+      seq: seq,
+      tbl: 'payees',
+      pk: {'id': seq},
+      op: 'insert',
+      before: null,
+      after: {'id': seq, 'name': 'P$seq'},
+      atMs: seq,
+    );
+    ChangeRecord note(int seq, Map<String, int> vector) => ChangeRecord(
+      seq: seq,
+      tbl: appliedMarkerTable,
+      pk: const {},
+      op: appliedMarkerOp,
+      before: null,
+      after: vector,
+      atMs: seq,
+    );
+    // The Mac's file: two rows, then it took in the second phone's 5, two
+    // rows more, then its 9 and one more row.
+    late ChangeFile mac;
+    setUp(
+      () => mac = ChangeFile(
+        header('mac', applied: {'second': 9, 'away': 2}),
+        [
+          row(11),
+          row(12),
+          note(13, {'second': 5, 'away': 2}),
+          row(14),
+          row(15),
+          note(16, {'second': 9, 'away': 2}),
+          row(17),
+        ],
+        knewBefore: const {'second': 3, 'away': 2},
+      ),
+    );
+
+    test('up to the first change resting on something not here', () {
+      expect(mac.readyFor('away', {'second': 3}), 2);
+      expect(mac.readyFor('away', {'second': 5}), 5);
+      expect(mac.readyFor('away', {'second': 9}), 7);
+      expect(mac.readyFor('away', const {}), 0);
+      // What the reader itself wrote, and the writer's own, never hold it.
+      expect(mac.readyFor('away', {'second': 9, 'away': 0}), 7);
+    });
+
+    test('a part says what the writer had seen at its end; the rest goes '
+        'on from there', () {
+      final part = mac.part(5);
+      expect(part.partial, isTrue);
+      expect(part.changes.map((c) => c.seq), [11, 12, 13, 14, 15]);
+      expect(part.seenOf('second'), 5);
+      expect(mac.seenOf('second'), 9);
+      expect(mac.part(7), same(mac));
+
+      final rest = mac.after(15);
+      expect(rest.changes.map((c) => c.seq), [16, 17]);
+      expect(rest.knewBefore, {'second': 5, 'away': 2});
+      expect(rest.readyFor('away', {'second': 5}), 0);
+      expect(rest.readyFor('away', {'second': 9}), 2);
+      expect(mac.after(17).changes, isEmpty);
+      expect(mac.after(0), same(mac));
+    });
+
+    test('a file that doesn\'t say what its first changes rested on is '
+        'judged by its header, as before', () {
+      final old = ChangeFile(header('mac', applied: {'second': 9}), [
+        row(11),
+        note(12, {'second': 4}),
+        row(13),
+      ]);
+      expect(old.readyFor('away', {'second': 4}), 0);
+      expect(old.readyFor('away', {'second': 9}), 3);
+    });
+  });
 }
