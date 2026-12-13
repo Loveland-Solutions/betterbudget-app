@@ -81,7 +81,7 @@ Tanan checks it (#90).
 
 | Store | Has | Waiting |
 | --- | --- | --- |
-| Google Play (`mn.lls.betterbudget`) | 0.174.3 (1004) on Internal testing, alpha and production, 2026-12-11: the Restore dialog's numbers, another device's erase or restore said, the catch-up | Google's review of alpha and production |
+| Google Play (`mn.lls.betterbudget`) | 0.176.1 (1031) on Internal testing, alpha and production, 2026-12-14: three devices keep each other up to date (#765), the phone's behind line, Budget's new top, Restore's numbers | Google's review of alpha and production |
 | Microsoft Store (`9NH3HJNFJN4G`) | 0.174.0 (tag v0.174.0), published 2026-12-10 | 0.174.3 (tag v0.174.3) in certification since 2026-12-11, set to publish by itself when it passes. Its screenshots are uploaded in Partner Center by the owner |
 | Mac App Store, "The BetterBudget" | 0.174.0, live; free in every country but France, the EU since the trader details were verified 2026-11-25 (#375) | 0.174.3 (1004) waiting for Apple's review since 2026-12-11, released on approval, with the 2026-12-10 screenshots. Not sold in France (owner, 2026-11-25; ROADMAP) |
 | iPhone App Store, same record | 0.174.0, live, released on approval | 0.174.3 (1004) waiting for Apple's review since 2026-12-11, released on approval, with the 2026-12-10 screenshots and the same Review Notes and recording. A check with Google Drive on a real iPhone is on #114 |
