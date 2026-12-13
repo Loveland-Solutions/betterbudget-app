@@ -8295,7 +8295,7 @@ class WordsEn extends Words {
 
   @override
   String ledgerSinceAccounts(int count) {
-    return '$count accounts and categories added since go away.';
+    return '$count accounts added since go away.';
   }
 
   @override
@@ -8315,6 +8315,74 @@ class WordsEn extends Words {
       locale: localeName,
       other: 'The $count transactions it locked can be changed again.',
       one: 'The transaction it locked can be changed again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceCategories(int count) {
+    return '$count categories added since go away.';
+  }
+
+  @override
+  String ledgerSinceCategoriesBack(int count) {
+    return '$count categories deleted since come back.';
+  }
+
+  @override
+  String ledgerSinceImported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions imported from bank files since go away.',
+      one: '1 transaction imported from a bank file since goes away.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceCounts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cash counts since go away.',
+      one: '1 cash count since goes away.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceBroughtBack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count transactions deleted before this backup and brought back since are deleted again.',
+      one: '1 transaction deleted before this backup and brought back since is deleted again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceRenamed(int count, String payee) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count transactions shown as $payee since go back to their old payees.',
+      one: '1 transaction shown as $payee since goes back to its old payee.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceRenamedMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count transactions given a payee’s name since go back to their old payees.',
+      one: '1 transaction given a payee’s name since goes back to its old payee.',
     );
     return '$_temp0';
   }
@@ -8392,7 +8460,7 @@ class WordsEn extends Words {
 
   @override
   String ledgerSinceAccountsBack(int count) {
-    return '$count accounts and categories deleted since come back.';
+    return '$count accounts deleted since come back.';
   }
 
   @override

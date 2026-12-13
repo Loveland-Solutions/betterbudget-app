@@ -8014,7 +8014,7 @@ class WordsMn extends Words {
 
   @override
   String ledgerSinceAccounts(int count) {
-    return 'Түүнээс хойш нэмсэн $count данс, ангилал алга болно.';
+    return 'Түүнээс хойш нэмсэн $count данс алга болно.';
   }
 
   @override
@@ -8033,6 +8033,69 @@ class WordsMn extends Words {
       count,
       locale: localeName,
       other: 'Түүний түгжсэн $count гүйлгээг дахин өөрчилж болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceCategories(int count) {
+    return 'Түүнээс хойш нэмсэн $count ангилал алга болно.';
+  }
+
+  @override
+  String ledgerSinceCategoriesBack(int count) {
+    return 'Түүнээс хойш устгасан $count ангилал буцаж ирнэ.';
+  }
+
+  @override
+  String ledgerSinceImported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Түүнээс хойш банкны файлаас оруулсан $count гүйлгээ алга болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceCounts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Түүнээс хойш хийсэн $count бэлэн мөнгөний тоолт алга болно.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceBroughtBack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Энэ нөөцөөс өмнө устгаад, түүнээс хойш буцааж авчирсан $count гүйлгээ дахин устгагдана.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceRenamed(int count, String payee) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Түүнээс хойш $payee гэж харагдах болсон $count гүйлгээ хуучин харилцагч руугаа буцна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerSinceRenamedMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Түүнээс хойш харилцагчийн нэр өгсөн $count гүйлгээ хуучин харилцагч руугаа буцна.',
     );
     return '$_temp0';
   }
@@ -8105,7 +8168,7 @@ class WordsMn extends Words {
 
   @override
   String ledgerSinceAccountsBack(int count) {
-    return 'Түүнээс хойш устгасан $count данс, ангилал буцаж ирнэ.';
+    return 'Түүнээс хойш устгасан $count данс буцаж ирнэ.';
   }
 
   @override

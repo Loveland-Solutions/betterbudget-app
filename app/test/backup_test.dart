@@ -484,6 +484,79 @@ void main() {
       await backups.discard(foreign);
     });
 
+    test(
+      'imports, cash counts, rows brought back, payees renamed, and '
+      'accounts apart from categories are each said on their own (#451)',
+      () async {
+        db.thisComputer = 'mac-here';
+        final ledger = await db.loadLedger();
+        final account = ledger.balanceSheetAccounts.first.id;
+        final category = ledger.categories.first.id;
+        final later = today.add(const Duration(days: 1));
+        Future<int> post(String payee, {String how = MadeHow.typed}) =>
+            db.postSimple(
+              accountId: account,
+              date: today,
+              today: later,
+              payee: payee,
+              counterAccountId: category,
+              amount: -20000,
+              how: how,
+              on: 'mac-here',
+            );
+        // Before the backup: two rows of one shop, and one deleted.
+        final shop = [await post('KIDS SHOP 01'), await post('KIDS SHOP 01')];
+        final gone = await post('Deleted before');
+        await db.softDelete(gone);
+        final backups = Backups(db);
+        final saved = File('${dir.path}/saved.sqlite');
+        await backups.saveTo(saved.path, today);
+
+        // Since: one typed, two from a bank file, a cash count, the deleted
+        // row brought back, the shop's name given to its rows, and two
+        // accounts and two categories.
+        await post('Typed');
+        await post('From the bank', how: MadeHow.imported);
+        await post('From the bank too', how: MadeHow.imported);
+        await db.postCount(
+          accountId: account,
+          date: later,
+          counted: 100,
+          categoryId: category,
+        );
+        await db.restore(gone);
+        await db.renamePayeeMany(transactionIds: shop, name: 'Little Steps');
+        await db.addAccount(name: 'Savings A', type: AccountType.asset);
+        await db.addAccount(name: 'Savings B', type: AccountType.asset);
+        await db.addAccount(name: 'Gifts', type: AccountType.expense);
+        await db.addAccount(name: 'Pets', type: AccountType.expense);
+
+        final candidate = await backups.inspect(
+          saved.path,
+          later,
+          compare: true,
+        );
+        final since = candidate.since!;
+        expect(since.added, [(where: AddedWhere.here, name: null, count: 1)]);
+        expect(since.imported, 2);
+        expect(since.counts, 1);
+        expect(since.broughtBack, 1);
+        expect(since.renamed, [(payee: 'Little Steps', count: 2)]);
+        expect(since.changed, 0);
+        expect(
+          since.accountsAdded,
+          unorderedEquals(['Savings A', 'Savings B']),
+        );
+        expect(since.categoriesAdded, unorderedEquals(['Gifts', 'Pets']));
+
+        // While the dialog is open, a change here is in the card.
+        final next = candidate.watchSince!().first;
+        await post('Typed while open');
+        expect((await next).added.single.count, 2);
+        await backups.discard(candidate);
+      },
+    );
+
     test('a backup with nothing changed since says so', () async {
       final backups = Backups(db);
       final saved = File('${dir.path}/saved.sqlite');

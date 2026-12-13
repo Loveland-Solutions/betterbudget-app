@@ -2,6 +2,8 @@
 // dialog's words: device by device, then the reconciles it takes out
 // (#451 part 3, sketch A, owner 2026-12-10). The computer's dialog and the
 // phone's say it the same way.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../domain/money.dart';
@@ -9,8 +11,9 @@ import '../domain/since_backup.dart';
 import 'language.dart';
 import 'theme.dart';
 
-/// One sentence for each place transactions were added since, then the
-/// ones changed, confirmed, cleared and deleted, Assigned, the accounts,
+/// One sentence for each place transactions were typed since, then those
+/// imported from bank files, cash counts, rows brought back, payees' names
+/// given to rows, the ones changed, confirmed, cleared and deleted, Assigned, the accounts,
 /// and other settings; the reconciles are [reconcileLines]. [phone]: said
 /// on a phone, where "here" is this phone.
 List<String> sinceLines(Words t, SinceBackup s, {bool phone = false}) {
@@ -27,6 +30,14 @@ List<String> sinceLines(Words t, SinceBackup s, {bool phone = false}) {
         (AddedWhere.phone, null) => t.ledgerSinceAddedYourPhone(a.count),
         (AddedWhere.unknown, _) => t.ledgerSinceAdded(a.count),
       },
+    if (s.imported > 0) t.ledgerSinceImported(s.imported),
+    if (s.counts > 0) t.ledgerSinceCounts(s.counts),
+    if (s.broughtBack > 0) t.ledgerSinceBroughtBack(s.broughtBack),
+    // Up to two payees by name; more, one line for all their rows.
+    if (s.renamed.length > 2)
+      t.ledgerSinceRenamedMany(s.renamed.fold(0, (n, r) => n + r.count))
+    else
+      for (final r in s.renamed) t.ledgerSinceRenamed(r.count, r.payee),
     if (s.changed > 0) t.ledgerSinceChanged(s.changed),
     if (s.confirmed > 0) t.ledgerSinceConfirmed(s.confirmed),
     if (s.cleared > 0) t.ledgerSinceCleared(s.cleared),
@@ -36,10 +47,18 @@ List<String> sinceLines(Words t, SinceBackup s, {bool phone = false}) {
       t.ledgerSinceAccount(s.accountsAdded.single)
     else if (s.accountsAdded.length > 1)
       t.ledgerSinceAccounts(s.accountsAdded.length),
+    if (s.categoriesAdded.length == 1)
+      t.ledgerSinceAccount(s.categoriesAdded.single)
+    else if (s.categoriesAdded.length > 1)
+      t.ledgerSinceCategories(s.categoriesAdded.length),
     if (s.accountsBack.length == 1)
       t.ledgerSinceAccountBack(s.accountsBack.single)
     else if (s.accountsBack.length > 1)
       t.ledgerSinceAccountsBack(s.accountsBack.length),
+    if (s.categoriesBack.length == 1)
+      t.ledgerSinceAccountBack(s.categoriesBack.single)
+    else if (s.categoriesBack.length > 1)
+      t.ledgerSinceCategoriesBack(s.categoriesBack.length),
   ];
   if (s.settings) {
     lines.add(
@@ -99,26 +118,53 @@ String? sharedLine(Words t, String folder, List<String?> others) {
 
 /// The card under "It holds": what restoring takes back, a sentence a line,
 /// the reconciles beside a lock. [size]: the sentences' size (the phone's
-/// is larger).
-class SinceBackupCard extends StatelessWidget {
+/// is larger). [watch]: [since] again at each change to the ledger, so
+/// what another device sends in while the dialog is open is in it.
+class SinceBackupCard extends StatefulWidget {
   const SinceBackupCard({
     super.key,
     required this.since,
     required this.year,
+    this.watch,
     this.shared = false,
     this.phone = false,
     this.size = 13.5,
   });
 
   final SinceBackup since;
+  final Stream<SinceBackup> Function()? watch;
   final int year;
   final bool shared;
   final bool phone;
   final double size;
 
   @override
+  State<SinceBackupCard> createState() => _SinceBackupCardState();
+}
+
+class _SinceBackupCardState extends State<SinceBackupCard> {
+  late SinceBackup _since = widget.since;
+  StreamSubscription<SinceBackup>? _watching;
+
+  @override
+  void initState() {
+    super.initState();
+    _watching = widget.watch?.call().listen((s) {
+      if (mounted) setState(() => _since = s);
+    });
+  }
+
+  @override
+  void dispose() {
+    _watching?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final since = _since;
+    final SinceBackupCard(:year, :shared, :phone, :size) = widget;
     final lines = sinceLines(t, since, phone: phone);
     final reconciles = reconcileLines(t, since, shared: shared, year: year);
     final style = onest(size, color: Mid.ink, height: 1.4);

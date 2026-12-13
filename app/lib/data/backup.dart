@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../domain/ledger.dart' show LedgerData;
 import '../domain/since_backup.dart';
 import '../domain/sync.dart' show SyncKeys, actErase, actRestore;
 import 'database.dart';
@@ -72,6 +73,7 @@ class RestoreCandidate {
     required this.sourceKeyBind,
     this.ledger,
     this.since,
+    this.watchSince,
   });
 
   /// The working copy in `Backups/`. The picked file itself is never changed.
@@ -89,6 +91,11 @@ class RestoreCandidate {
   /// restoring it takes back (#451 part 3). Null for another ledger's file,
   /// one that doesn't say which it is, or one read without asking.
   final SinceBackup? since;
+
+  /// [since] worked out again each time the ledger here changes, while the
+  /// dialog is open: what another computer or phone sends in meanwhile is
+  /// in it. Null when [since] is.
+  final Stream<SinceBackup> Function()? watchSince;
 
   /// What [AppDatabase.replaceAllFrom] should bind to `ATTACH ... KEY ?`
   /// when this candidate is restored: the raw-key literal when [file] is
@@ -520,20 +527,15 @@ class Backups {
         // A backup of this ledger, to be asked about: what it takes back is
         // said in the question, by where it was added.
         SinceBackup? since;
+        Stream<SinceBackup> Function()? watchSince;
         final which = ledger.prefs[SyncKeys.ledger];
         if (compare && which != null) {
           // Only words: a comparison that fails leaves the dialog saying
           // what is here, and never refuses a good backup.
           try {
-            final here = await db.loadLedger();
-            if (here.prefs[SyncKeys.ledger] == which) {
-              since = sinceBackup(
-                ledger,
-                here,
-                here: db.thisComputer,
-                otherSettings: await _settingsDiffer(copy, db),
-              );
-            }
+            // Apart, so nothing here that holds the open ledger is caught
+            // by the setup closure the copy's isolate is sent.
+            (since, watchSince) = await _sinceOf(copy, ledger, which);
           } catch (e) {
             debugPrint('What the backup takes back couldn’t be worked out: $e');
           }
@@ -546,6 +548,7 @@ class Backups {
           sourceKeyBind: sourceKeyBind,
           ledger: ledger.prefs[SyncKeys.ledger],
           since: since,
+          watchSince: watchSince,
         );
       } on RestoreException {
         rethrow;
@@ -561,10 +564,70 @@ class Backups {
     }
   }
 
-  /// The tables a restore puts back that `sinceBackup` doesn't read: any
-  /// row in one and not the other, times of writing aside (#451). Payees
-  /// are left out: a new one comes with a new row, which is said already.
-  static Future<bool> _settingsDiffer(AppDatabase a, AppDatabase b) async {
+  /// What restoring [ledger] (read from [copy], a backup of ledger [which])
+  /// takes back, and the same worked out again at each change here.
+  Future<(SinceBackup?, Stream<SinceBackup> Function()?)> _sinceOf(
+    AppDatabase copy,
+    LedgerData ledger,
+    String which,
+  ) async {
+    // What the backup holds, read once while it is open; the ledger here
+    // is read again at each change.
+    final settingsThen = await _settingsRows(copy);
+    final deletedThen = {
+      for (final r
+          in await copy
+              .customSelect(
+                'SELECT id FROM transactions WHERE deleted_at IS NOT NULL',
+              )
+              .get())
+        r.read<int>('id'),
+    };
+    Future<SinceBackup?> work() async {
+      final here = await db.loadLedger();
+      if (here.prefs[SyncKeys.ledger] != which) return null;
+      return sinceBackup(
+        ledger,
+        here,
+        here: db.thisComputer,
+        deletedThen: deletedThen,
+        otherSettings: !_sameRows(settingsThen, await _settingsRows(db)),
+      );
+    }
+
+    final since = await work();
+    if (since == null) return (null, null);
+    return (
+      since,
+      () => db
+          .tableUpdates()
+          .asyncMap((_) async {
+            try {
+              return await work();
+            } catch (e) {
+              debugPrint('What the backup takes back: $e');
+              return null;
+            }
+          })
+          .where((s) => s != null)
+          .cast<SinceBackup>(),
+    );
+  }
+
+  /// Whether [a] and [b] from [_settingsRows] hold the same rows.
+  static bool _sameRows(
+    Map<String, Set<String>> a,
+    Map<String, Set<String>> b,
+  ) => a.entries.every((e) {
+    final other = b[e.key] ?? const <String>{};
+    return e.value.length == other.length && e.value.containsAll(other);
+  });
+
+  /// The tables a restore puts back that `sinceBackup` doesn't read, each
+  /// row as text, times of writing aside (#451), to be compared by
+  /// [_sameRows]. Payees are left out: a new one comes with a new row,
+  /// which is said already.
+  static Future<Map<String, Set<String>>> _settingsRows(AppDatabase d) async {
     const tables = {
       'budgets': '',
       'pay_schedules': '',
@@ -592,12 +655,10 @@ class Backups {
       };
     }
 
-    for (final MapEntry(key: table, value: where) in tables.entries) {
-      final x = await rows(a, table, where);
-      final y = await rows(b, table, where);
-      if (x.length != y.length || !x.containsAll(y)) return true;
-    }
-    return false;
+    return {
+      for (final MapEntry(key: table, value: where) in tables.entries)
+        table: await rows(d, table, where),
+    };
   }
 
   /// The `user_version` pragma stored in a file's (encrypted) header, read

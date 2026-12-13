@@ -324,7 +324,9 @@ ImportStart? importStart({
     endDay: null,
     // The bank's balance today can hold rows after the file's last day
     // (#751): the opening balance holds them until a file brings them in.
-    asOf: today != null && dateOnly(today).isAfter(date) ? dateOnly(today) : null,
+    asOf: today != null && dateOnly(today).isAfter(date)
+        ? dateOnly(today)
+        : null,
   );
 }
 

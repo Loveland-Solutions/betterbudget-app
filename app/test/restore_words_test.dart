@@ -85,7 +85,51 @@ void main() {
         '2 transactions added on a phone go away.',
         '1 transaction added on another computer goes away.',
         '1 transaction added since goes away.',
-        '2 accounts and categories added since go away.',
+        '2 accounts added since go away.',
+      ],
+    );
+    // Imports, cash counts, rows brought back and payees' names each on a
+    // line of their own; accounts apart from categories.
+    expect(
+      sinceLines(
+        en,
+        const SinceBackup(
+          imported: 12,
+          counts: 1,
+          broughtBack: 1,
+          renamed: [(payee: 'Little Steps', count: 8)],
+          categoriesAdded: ['Gifts', 'Pets'],
+          accountsBack: ['Old wallet', 'Old card'],
+          categoriesBack: ['Taxi'],
+        ),
+      ),
+      [
+        '12 transactions imported from bank files since go away.',
+        '1 cash count since goes away.',
+        '1 transaction deleted before this backup and brought back since is '
+            'deleted again.',
+        '8 transactions shown as Little Steps since go back to their old '
+            'payees.',
+        '2 categories added since go away.',
+        '2 accounts deleted since come back.',
+        'Taxi, deleted since, comes back.',
+      ],
+    );
+    // Three payees or more: one line for all their rows.
+    expect(
+      sinceLines(
+        en,
+        const SinceBackup(
+          renamed: [
+            (payee: 'A', count: 3),
+            (payee: 'B', count: 2),
+            (payee: 'C', count: 1),
+          ],
+        ),
+      ),
+      [
+        '6 transactions given a payee’s name since go back to their old '
+            'payees.',
       ],
     );
   });
