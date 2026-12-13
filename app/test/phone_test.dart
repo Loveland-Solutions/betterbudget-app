@@ -705,6 +705,7 @@ class _FakeSource implements PhoneLedgerSource {
     this.opens,
     this.taken,
     this.fails,
+    this.failure,
     required this.joins,
     required this.looks,
   });
@@ -715,6 +716,9 @@ class _FakeSource implements PhoneLedgerSource {
   final Uint8List? opens;
   final Map<String, PhoneTaken> Function()? taken;
   final bool Function()? fails;
+
+  /// What a failure throws, when not the plain one.
+  final Object? failure;
   final List<Uint8List> joins;
   final List<DateTime> looks;
 
@@ -767,7 +771,9 @@ class _FakeSource implements PhoneLedgerSource {
   @override
   Future<PhoneSnapshot> asItStands(DateTime now) async {
     // A phone on its own whose ledger can't be opened.
-    if (onItsOwn && (fails?.call() ?? false)) throw StateError('cannot open');
+    if (onItsOwn && (fails?.call() ?? false)) {
+      throw failure ?? StateError('cannot open');
+    }
     return _asItStands(now);
   }
 
@@ -783,7 +789,7 @@ class _FakeSource implements PhoneLedgerSource {
   Future<PhoneSnapshot> look(String at, DateTime now) async {
     looks.add(now);
     // Half-arrived, or another ledger's: what the phone has can't be opened.
-    if (fails?.call() ?? false) throw StateError('cannot open');
+    if (fails?.call() ?? false) throw failure ?? StateError('cannot open');
     try {
       final found = await folder.read(at, ledgerFileName);
       if (found != null) {
@@ -9187,6 +9193,7 @@ void main() {
       Map<String, PhoneTaken> Function()? taken,
       ProblemLog? problems,
       bool Function()? fails,
+      Object? failure,
       Random? random,
     }) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -9218,6 +9225,7 @@ void main() {
                   opens: opens,
                   taken: taken,
                   fails: fails,
+                  failure: failure,
                   joins: read,
                   looks: looks,
                 ),
@@ -9692,6 +9700,46 @@ void main() {
         expect(find.byKey(const ValueKey('report-problem')), findsOneWidget);
       });
 
+      testWidgets('a phone on its own whose ledger a newer BetterBudget saved '
+          'says so, with nothing to try again (#749)', (tester) async {
+        final dir = _phoneDir();
+        mark(dir);
+        File('${dir.path}/fake-joined').writeAsStringSync('1');
+        final keys = _FakeKeys()..kept = deriveDataKey(RecoveryKey.generate());
+        await start(
+          tester,
+          keys: keys,
+          dir: dir,
+          fails: () => true,
+          failure: NewerLedgerException(30),
+          problems: ProblemLog(
+            File('${dir.path}/problems'),
+            now: () => _now,
+            version: () async => '0.56.0',
+          ),
+        );
+        expect(
+          find.text('This ledger was saved by a newer BetterBudget'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Nothing in it was changed. Update BetterBudget on this phone to '
+            'open it.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Try again'), findsNothing);
+        expect(find.text('Choose another folder'), findsNothing);
+        expect(find.byKey(const ValueKey('report-problem')), findsOneWidget);
+        final kept = ProblemLog(
+          File('${dir.path}/problems'),
+          now: () => _now,
+        ).recent.single;
+        expect(kept.message, 'This ledger was saved by a newer BetterBudget');
+        expect(kept.reason, 'NewerLedgerException: saved as version 30');
+      });
+
       testWidgets('a problem under Open ledger has the way back to the first '
           'screen, and forgets the folder picked', (tester) async {
         final folder = _FakeFolder()..ledger = null;
@@ -9792,6 +9840,30 @@ void main() {
       ).recent.single;
       expect(kept.reason, 'WrongKeyException');
       expect(kept.version, '0.56.0');
+    });
+
+    testWidgets('a folder whose ledger a newer BetterBudget saved says so, '
+        'and another folder can be picked (#749)', (tester) async {
+      final keys = _FakeKeys()..kept = deriveDataKey(RecoveryKey.generate());
+      final folder = _FakeFolder()..picked = 'drive:BetterBudget';
+      var newer = true;
+      await start(
+        tester,
+        keys: keys,
+        folder: folder,
+        fails: () => newer,
+        failure: NewerLedgerException(30),
+      );
+      expect(
+        find.text('This ledger was saved by a newer BetterBudget'),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsNothing);
+      newer = false;
+      folder.willPick = 'drive:Other';
+      await tester.tap(find.text('Choose another folder'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('to-budget')), findsOneWidget);
     });
 
     testWidgets('a folder with no ledger says so, and another can be picked', (

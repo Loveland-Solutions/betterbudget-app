@@ -3370,6 +3370,14 @@ class WordsEn extends Words {
   String get startLedgerNotTouched => 'Your ledger hasn’t been touched.';
 
   @override
+  String get startNewerLedger =>
+      'Your ledger was saved by a newer BetterBudget';
+
+  @override
+  String get startNewerLedgerNote =>
+      'Nothing in it was changed. Update BetterBudget on this computer, or open the newer copy you already have.';
+
+  @override
   String get startTryAgain => 'Try again';
 
   @override
@@ -8899,6 +8907,14 @@ class WordsEn extends Words {
 
   @override
   String get phoneOwnCantOpen => 'The ledger on this phone couldn’t be opened';
+
+  @override
+  String get phoneNewerLedger =>
+      'This ledger was saved by a newer BetterBudget';
+
+  @override
+  String get phoneNewerLedgerBody =>
+      'Nothing in it was changed. Update BetterBudget on this phone to open it.';
 
   @override
   String get phoneOtherWays => 'Other ways to start';

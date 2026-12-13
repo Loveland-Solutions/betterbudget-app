@@ -80,8 +80,14 @@ class _Running extends _Step {
 }
 
 /// Which step of a launch couldn't finish: the key kept here couldn't be
-/// read, a new key couldn't be stored (nothing encrypted), or opening failed.
-enum _FailedAt { keyNotRead, keyNotKept, open }
+/// read, a new key couldn't be stored (nothing encrypted), opening failed, or
+/// the ledger was saved by a newer BetterBudget (#749), which no Try again
+/// can open.
+enum _FailedAt { keyNotRead, keyNotKept, open, newer }
+
+/// Opening failed: [newer] when the ledger is a newer build's.
+_FailedAt _openFailed(Object e) =>
+    newerLedgerIn(e) == null ? _FailedAt.open : _FailedAt.newer;
 
 /// A launch that couldn't finish, with what went wrong and the step to do
 /// again.
@@ -167,7 +173,7 @@ class _BetterBudgetStartupState extends State<BetterBudgetStartup> {
       _go(_Failed(k.error, _FailedAt.keyNotRead, retry: _start));
     } catch (e) {
       debugPrint('Starting failed: ${_safe(e)}');
-      _go(_Failed(e, _FailedAt.open, retry: _start));
+      _go(_Failed(e, _openFailed(e), retry: _start));
     }
   }
 
@@ -401,7 +407,7 @@ class _BetterBudgetStartupState extends State<BetterBudgetStartup> {
       _go(
         _Failed(
           e,
-          _FailedAt.open,
+          _openFailed(e),
           retry: () => _open(key, newDevice: newDevice, newKey: newKey),
         ),
       );
@@ -435,6 +441,7 @@ class _BetterBudgetStartupState extends State<BetterBudgetStartup> {
     _FailedAt.keyNotRead => t.startCouldntReadKey,
     _FailedAt.keyNotKept => t.startCouldntKeepKeyNothingEncrypted,
     _FailedAt.open => t.startCouldntOpen,
+    _FailedAt.newer => t.startNewerLedger,
   };
 
   /// What a failure means for the ledger, where that is known.
@@ -442,6 +449,7 @@ class _BetterBudgetStartupState extends State<BetterBudgetStartup> {
     _FailedAt.keyNotRead => t.startLedgerNotTouched,
     _FailedAt.keyNotKept => t.startNothingEncrypted,
     _FailedAt.open => null,
+    _FailedAt.newer => t.startNewerLedgerNote,
   };
 
   /// The error itself, shown only when asked for. Storing a key names only
@@ -449,6 +457,7 @@ class _BetterBudgetStartupState extends State<BetterBudgetStartup> {
   static String _failureDetails(Words t, _Failed f) {
     final e = f.error;
     if (f.at == _FailedAt.keyNotKept) return '${e.runtimeType}';
+    if (newerLedgerIn(e) case final newer?) return '$newer';
     return e is CipherException ? cipherProblem(t, e) : _safe(e);
   }
 
@@ -504,18 +513,22 @@ class _BetterBudgetStartupState extends State<BetterBudgetStartup> {
                 const SizedBox(height: 24),
                 Row(
                   children: [
-                    FilledButton(
-                      key: const ValueKey('startup-try-again'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Mid.fill,
-                        foregroundColor: Mid.onFill,
-                        visualDensity: VisualDensity.standard,
+                    // A newer build's ledger never opens here, however
+                    // often it's tried.
+                    if (f.at != _FailedAt.newer) ...[
+                      FilledButton(
+                        key: const ValueKey('startup-try-again'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Mid.fill,
+                          foregroundColor: Mid.onFill,
+                          visualDensity: VisualDensity.standard,
+                        ),
+                        onPressed: () => _retry(f),
+                        child: Text(t.startTryAgain),
                       ),
-                      onPressed: () => _retry(f),
-                      child: Text(t.startTryAgain),
-                    ),
-                    if (!_details) ...[
                       const SizedBox(width: 12),
+                    ],
+                    if (!_details) ...[
                       TextButton(
                         key: const ValueKey('startup-show-details'),
                         style: TextButton.styleFrom(

@@ -14,6 +14,7 @@ import 'package:file_selector/file_selector.dart' show XFile, openFile;
 import 'package:flutter/material.dart';
 
 import '../../data/backup.dart' show Backups, RestoreException, RestoreProblem;
+import '../../data/database.dart' show newerLedgerIn;
 import '../../data/incoming_file.dart';
 import '../../data/keys.dart';
 import '../../data/ledger_file.dart';
@@ -66,6 +67,8 @@ enum _Step {
   noLedger,
   wrongKey,
   cantRead,
+  // The ledger was saved by a newer BetterBudget (#749): no Try again.
+  newer,
   ready,
 }
 
@@ -292,10 +295,7 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
           own = await source.asItStands(widget.now());
         } catch (e) {
           debugPrint('Opening the ledger on the phone failed: $e');
-          if (_step != _Step.ready) {
-            _record((t) => t.phoneOwnCantOpen, e);
-            _go(_Step.ownCantOpen);
-          }
+          if (_step != _Step.ready) _failed(e, _Step.ownCantOpen);
           return;
         }
         _show(own, key, null);
@@ -375,11 +375,24 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
       debugPrint('Reading the ledger from the folder failed: $e');
       // A look that fails once the figures are up leaves them up: they say
       // how old they are. Only what was shown goes in the record.
-      if (_step != _Step.ready) {
-        _record((t) => t.phoneCantRead, e);
-        _go(_Step.cantRead);
-      }
+      if (_step != _Step.ready) _failed(e, _Step.cantRead);
     }
+  }
+
+  /// A ledger that couldn't be opened: [otherwise]'s screen, or, when a
+  /// newer BetterBudget saved it, the screen that says so (#749).
+  void _failed(Object e, _Step otherwise) {
+    final newer = newerLedgerIn(e) != null;
+    final step = newer ? _Step.newer : otherwise;
+    _record(
+      (t) => switch (step) {
+        _Step.newer => t.phoneNewerLedger,
+        _Step.ownCantOpen => t.phoneOwnCantOpen,
+        _ => t.phoneCantRead,
+      },
+      e,
+    );
+    _go(step);
   }
 
   /// The person's answer to what waits: the choices made and the rest
@@ -1109,6 +1122,15 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
         onOther: _pickFolder,
         report: true,
       ),
+      // Trying again can't open it; another folder may hold another ledger.
+      _Step.newer => _Ask(
+        onBack: back,
+        title: t.phoneNewerLedger,
+        body: t.phoneNewerLedgerBody,
+        action: _onItsOwn ? null : t.phoneChooseAnother,
+        onAction: _onItsOwn ? null : _pickFolder,
+        report: true,
+      ),
     };
   }
 }
@@ -1505,8 +1527,8 @@ class _Ask extends StatelessWidget {
     required this.title,
     this.body,
     this.field,
-    required this.action,
-    required this.onAction,
+    this.action,
+    this.onAction,
     this.other,
     this.onOther,
     this.report = false,
@@ -1518,8 +1540,10 @@ class _Ask extends StatelessWidget {
   final String title;
   final String? body;
   final Widget? field;
-  final String action;
-  final VoidCallback onAction;
+
+  /// The button; none where nothing on the screen can help.
+  final String? action;
+  final VoidCallback? onAction;
   final String? other;
   final VoidCallback? onOther;
   final bool report;
@@ -1539,20 +1563,22 @@ class _Ask extends StatelessWidget {
               Text(body!, style: onest(16, color: Mid.ink2, height: 1.4)),
             ],
             if (field != null) ...[const SizedBox(height: 24), field!],
-            const SizedBox(height: 28),
-            FilledButton(
-              onPressed: onAction,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                backgroundColor: Mid.fill,
-                foregroundColor: Mid.onFill,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+            if (action != null) ...[
+              const SizedBox(height: 28),
+              FilledButton(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  backgroundColor: Mid.fill,
+                  foregroundColor: Mid.onFill,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: onest(17, weight: 600),
                 ),
-                textStyle: onest(17, weight: 600),
+                child: Text(action!),
               ),
-              child: Text(action),
-            ),
+            ],
             if (other != null) ...[
               const SizedBox(height: 8),
               TextButton(

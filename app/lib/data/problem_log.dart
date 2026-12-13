@@ -7,7 +7,7 @@ import 'package:flutter/services.dart'
     show MissingPluginException, PlatformException;
 import 'package:sqlite3/common.dart' show SqliteException;
 
-import 'database.dart' show DbException;
+import 'database.dart' show DbException, newerLedgerIn;
 import 'encryption.dart' show CipherException;
 import 'report_problem.dart';
 
@@ -59,6 +59,8 @@ String keptReason(Object error) {
   // The ledger's database runs apart from the screen and hands its errors
   // back wrapped.
   if (error is DriftRemoteException) return keptReason(error.remoteCause);
+  // A newer build's ledger says only its version number (#749).
+  if (newerLedgerIn(error) case final newer?) return '$newer';
   final text = switch (error) {
     String() ||
     PlatformException() ||

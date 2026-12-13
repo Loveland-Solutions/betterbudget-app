@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path_provider/path_provider.dart';
@@ -1297,6 +1298,24 @@ class NewerLedgerException implements Exception {
   final int version;
   @override
   String toString() => 'NewerLedgerException: saved as version $version';
+}
+
+/// The [NewerLedgerException] behind [error], if that is what it is. A
+/// ledger opened in Drift's background isolate (every launch on a computer)
+/// hands it back inside a [DriftRemoteException], once or twice, and after
+/// crossing the isolate perhaps only as its text (#749).
+NewerLedgerException? newerLedgerIn(Object? error) {
+  for (var e = error, i = 0; e != null && i < 4; i++) {
+    if (e is NewerLedgerException) return e;
+    if (e is DriftRemoteException) {
+      e = e.remoteCause;
+      continue;
+    }
+    final m = RegExp(r'NewerLedgerException: saved as version (\d+)')
+        .firstMatch('$e');
+    return m == null ? null : NewerLedgerException(int.parse(m.group(1)!));
+  }
+  return null;
 }
 
 class NotFoundException extends DbException {
@@ -9690,8 +9709,7 @@ class AppDatabase extends _$AppDatabase {
     // A zero opening still goes in when it holds the day a typed balance
     // was for (#751): without it, a later file's row from between the two
     // days would count twice.
-    final openingId =
-        start == null || (start.amount == 0 && start.asOf == null)
+    final openingId = start == null || (start.amount == 0 && start.asOf == null)
         ? null
         : await postOpeningBalance(
             accountId: accountId,
