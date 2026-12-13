@@ -15,7 +15,7 @@ import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/recovery_key_screen.dart';
 import 'package:betterbudget/ui/start_choice.dart';
 import 'package:betterbudget/ui/startup.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show QueryExecutor, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/material.dart';
@@ -127,6 +127,14 @@ Future<void> _loadFont(String family, String path) async {
     family,
   )..addFont(Future.value(ByteData.view(bytes.buffer)))).load();
 }
+
+/// A ledger opened in a background isolate, as the app opens it. Top-level,
+/// so the setup sent to the isolate holds only the file and the key.
+QueryExecutor _inBackground(File file, Uint8List key) =>
+    NativeDatabase.createInBackground(
+      file,
+      setup: (raw) => applyCipherKey(raw, key),
+    );
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -374,6 +382,72 @@ void main() {
     await until(tester, () => shown(find.byType(LedgerScreen)));
     expect(find.byType(LedgerScreen), findsOne);
     await tidy(tester);
+  });
+
+  testWidgets('a ledger a newer BetterBudget saved says so, offers no Try '
+      'again, and is left as it was (#749)', (tester) async {
+    final recovery = RecoveryKey.generate();
+    final key = deriveDataKey(recovery);
+    await tester.runAsync(() async {
+      await makeLedger(recovery: recovery);
+      final db = AppDatabase(
+        NativeDatabase(file, setup: (raw) => applyCipherKey(raw, key)),
+      );
+      await db.customStatement('PRAGMA user_version = ${db.schemaVersion + 1}');
+      await db.close();
+      await KeyStore().writeDataKey(key);
+    });
+    final before = file.readAsBytesSync();
+    final newer = AppDatabase(NativeDatabase.memory()).schemaVersion + 1;
+    await launch(
+      tester,
+      // As the app opens it: in a background isolate, which hands the
+      // reason back wrapped.
+      opener: (key) async {
+        await prepareLedgerFile(file, key);
+        final db = AppDatabase(_inBackground(file, key));
+        opened.add(db);
+        final backups = Backups(db, dataKey: key);
+        return (
+          db: db,
+          backups: backups,
+          report: await backups.convertPlainBackups(),
+          startDaily: () {},
+        );
+      },
+    );
+    expect(
+      find.text('Your ledger was saved by a newer BetterBudget'),
+      findsOne,
+    );
+    expect(
+      find.text(
+        'Nothing in it was changed. Update BetterBudget on this computer, or '
+        'open the newer copy you already have.',
+      ),
+      findsOne,
+    );
+    expect(find.byKey(const ValueKey('startup-try-again')), findsNothing);
+    expect(find.byKey(const ValueKey('report-problem')), findsOne);
+    await tester.tap(find.byKey(const ValueKey('startup-show-details')));
+    await tester.pump();
+    expect(
+      find.text('NewerLedgerException: saved as version $newer'),
+      findsOne,
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    expect(
+      problems.recent.single.message,
+      'Your ledger was saved by a newer BetterBudget',
+    );
+    expect(
+      problems.recent.single.reason,
+      'NewerLedgerException: saved as version $newer',
+    );
+    await tidy(tester);
+    expect(file.readAsBytesSync(), before);
   });
 
   testWidgets('a ledger that fails to open says so, and Try again opens it', (

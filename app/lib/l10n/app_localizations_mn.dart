@@ -3277,6 +3277,14 @@ class WordsMn extends Words {
   String get startLedgerNotTouched => 'Дэвтэрт тань гар хүрээгүй.';
 
   @override
+  String get startNewerLedger =>
+      'Таны дэвтрийг BetterBudget-ийн шинэ хувилбар хадгалсан байна';
+
+  @override
+  String get startNewerLedgerNote =>
+      'Үүнд юу ч өөрчлөгдөөгүй. Энэ компьютер дээрх BetterBudget-ийг шинэчлэх эсвэл танд байгаа шинэ хувилбарыг нээнэ үү.';
+
+  @override
   String get startTryAgain => 'Дахин оролдох';
 
   @override
@@ -8606,6 +8614,14 @@ class WordsMn extends Words {
 
   @override
   String get phoneOwnCantOpen => 'Энэ утсан дээрх дэвтрийг нээж чадсангүй';
+
+  @override
+  String get phoneNewerLedger =>
+      'Энэ дэвтрийг BetterBudget-ийн шинэ хувилбар хадгалсан байна';
+
+  @override
+  String get phoneNewerLedgerBody =>
+      'Үүнд юу ч өөрчлөгдөөгүй. Нээхийн тулд энэ утсан дээрх BetterBudget-ийг шинэчилнэ үү.';
 
   @override
   String get phoneOtherWays => 'Эхлэх өөр арга';

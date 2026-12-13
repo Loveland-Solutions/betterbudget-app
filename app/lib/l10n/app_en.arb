@@ -4959,6 +4959,14 @@
   "@startLedgerNotTouched": {
     "description": "Full-screen error at launch, the line under 'Couldn’t read the key kept on this computer'."
   },
+  "startNewerLedger": "Your ledger was saved by a newer BetterBudget",
+  "@startNewerLedger": {
+    "description": "Full-screen heading at launch when the ledger was saved by a newer version of the app than this one (an old copy of the app was opened). No Try again: it can't work."
+  },
+  "startNewerLedgerNote": "Nothing in it was changed. Update BetterBudget on this computer, or open the newer copy you already have.",
+  "@startNewerLedgerNote": {
+    "description": "Full-screen error at launch, the line under 'Your ledger was saved by a newer BetterBudget'."
+  },
   "startTryAgain": "Try again",
   "@startTryAgain": {
     "description": "Button on the full-screen error at launch: does the step that failed again."
@@ -13037,6 +13045,14 @@
   "phoneOwnCantOpen": "The ledger on this phone couldn’t be opened",
   "@phoneOwnCantOpen": {
     "description": "Phone app: heading when the ledger kept on the phone (no folder) can't be opened, above Try again."
+  },
+  "phoneNewerLedger": "This ledger was saved by a newer BetterBudget",
+  "@phoneNewerLedger": {
+    "description": "Phone app: heading when the ledger (on the phone or in its folder) was saved by a newer version of the app than the one on this phone. No Try again: it can't work."
+  },
+  "phoneNewerLedgerBody": "Nothing in it was changed. Update BetterBudget on this phone to open it.",
+  "@phoneNewerLedgerBody": {
+    "description": "Phone app: under 'This ledger was saved by a newer BetterBudget'."
   },
   "phoneOtherWays": "Other ways to start",
   "@phoneOtherWays": {

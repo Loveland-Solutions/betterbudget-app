@@ -4749,6 +4749,18 @@ abstract class Words {
   /// **'Your ledger hasn’t been touched.'**
   String get startLedgerNotTouched;
 
+  /// Full-screen heading at launch when the ledger was saved by a newer version of the app than this one (an old copy of the app was opened). No Try again: it can't work.
+  ///
+  /// In en, this message translates to:
+  /// **'Your ledger was saved by a newer BetterBudget'**
+  String get startNewerLedger;
+
+  /// Full-screen error at launch, the line under 'Your ledger was saved by a newer BetterBudget'.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in it was changed. Update BetterBudget on this computer, or open the newer copy you already have.'**
+  String get startNewerLedgerNote;
+
   /// Button on the full-screen error at launch: does the step that failed again.
   ///
   /// In en, this message translates to:
@@ -12108,6 +12120,18 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'The ledger on this phone couldn’t be opened'**
   String get phoneOwnCantOpen;
+
+  /// Phone app: heading when the ledger (on the phone or in its folder) was saved by a newer version of the app than the one on this phone. No Try again: it can't work.
+  ///
+  /// In en, this message translates to:
+  /// **'This ledger was saved by a newer BetterBudget'**
+  String get phoneNewerLedger;
+
+  /// Phone app: under 'This ledger was saved by a newer BetterBudget'.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in it was changed. Update BetterBudget on this phone to open it.'**
+  String get phoneNewerLedgerBody;
 
   /// Phone app, first launch: link under a problem screen reached from Open ledger, back to How do you want to start?
   ///
