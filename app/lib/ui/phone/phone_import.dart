@@ -304,6 +304,7 @@ class _ImportPageState extends State<_ImportPage> {
           cut: _cut,
           owed: _owed,
           typed: _todayTyped,
+          today: widget.today,
         )
       : null;
 
@@ -427,7 +428,9 @@ class _ImportPageState extends State<_ImportPage> {
       uncategorized: t.importUncategorized,
       moveOpening: _openingMove,
       keepStated: _endsEarly != null && _startAsFile,
-      start: start == null ? null : (date: start.date, amount: start.amount),
+      start: start == null
+          ? null
+          : (date: start.date, amount: start.amount, asOf: start.asOf),
       // Remembered for the next file into this account.
       mapping: SavedMapping(
         shape: fileShape(_sheet, _mapping),
@@ -880,9 +883,11 @@ class _ImportPageState extends State<_ImportPage> {
             _note(
               Icons.warning_amber_rounded,
               Mid.coral,
+              // The balance as given for its day, not as it stands now
+              // that rows it counted are in the ledger (#751).
               t.importBeforeOpening(
                 before.rows.length,
-                _money(_shown(opening.amount)),
+                _money(_shown(opening.given)),
                 sayFullDate(t, opening.asOf),
               ),
               big: true,

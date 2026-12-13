@@ -611,7 +611,7 @@ class PhoneImport extends PhoneRowAct {
 
   /// A new account's opening balance, from its file: the day before its
   /// first row coming in and what it held then.
-  final ({DateTime date, int amount})? start;
+  final ({DateTime date, int amount, DateTime? asOf})? start;
 
   /// Not categorized's name in the language showing, for the category the
   /// rows no payee files go to when the ledger has none yet.

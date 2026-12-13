@@ -9646,12 +9646,14 @@ class AppDatabase extends _$AppDatabase {
   /// none. Rows already in or left out are untouched. With [start], a new
   /// account is being answered by its bank file: what it held before the
   /// file's first row goes in as its opening balance, in the same write.
+  /// Its `asOf`, the day a typed balance was for, is kept as the day the
+  /// balance was true for (#751), as a balance typed then moved back is.
   Future<ImportRecord> applyImport({
     required int accountId,
     required List<ImportPlanRow> plan,
     required List<String> uncategorizedNames,
     ({DateTime date, int amount})? moveOpening,
-    ({DateTime date, int amount})? start,
+    ({DateTime date, int amount, DateTime? asOf})? start,
     DateTime? today,
     bool keepStated = false,
   }) => transaction(() async {
@@ -9685,7 +9687,11 @@ class AppDatabase extends _$AppDatabase {
         const EntriesCompanion(importKey: Value(null)),
       );
     }
-    final openingId = start == null || start.amount == 0
+    // A zero opening still goes in when it holds the day a typed balance
+    // was for (#751): without it, a later file's row from between the two
+    // days would count twice.
+    final openingId =
+        start == null || (start.amount == 0 && start.asOf == null)
         ? null
         : await postOpeningBalance(
             accountId: accountId,
@@ -10005,6 +10011,34 @@ class AppDatabase extends _$AppDatabase {
       if (openingKept.statedAfter != statedBefore) {
         await setPreference(statedKey, openingKept.statedAfter);
       }
+    }
+    // A new account's balance typed for today, worked back to before the
+    // file's first row (#751): kept as true for today, the file's rows as
+    // ones it counted, so a later file's row from between the two days
+    // (the bank's balance had it, this file didn't) is known to be in it
+    // and moves it, never counted twice.
+    if (start?.asOf case final asOf?
+        when openingId != null && openingKept == null) {
+      final key = openingAsOfKey(accountId);
+      final takenKey = openingTakenKey(accountId);
+      final statedKey = statedBalanceKey(accountId);
+      final asOfBefore = await preference(key);
+      final takenBefore = await preference(takenKey);
+      final statedBefore = await preference(statedKey);
+      openingKept = (
+        accountId: accountId,
+        asOfBefore: asOfBefore,
+        asOfAfter: openingAsOfValue(openingId, asOf),
+        takenBefore: takenBefore,
+        takenAfter: openingTakenValue(openingId, {
+          for (final MapEntry(:key, :value) in addedOn.entries)
+            if (!value.date.isAfter(asOf)) key: value.amount,
+        }),
+        statedBefore: statedBefore,
+        statedAfter: statedBefore,
+      );
+      await setPreference(key, openingKept.asOfAfter);
+      await setPreference(takenKey, openingKept.takenAfter);
     }
     final record = ImportRecord(
       freed: freed,

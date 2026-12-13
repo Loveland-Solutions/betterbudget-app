@@ -1404,7 +1404,7 @@ void main() {
         accountId: fresh,
         plan: await plan(rows, into: fresh),
         uncategorizedNames: ['Not categorized'],
-        start: (date: DateTime(2026, 9, 2), amount: 50000),
+        start: (date: DateTime(2026, 9, 2), amount: 50000, asOf: null),
       );
       Future<int> balance() async => (await db.loadLedger()).txns
           .expand((t) => t.entries)
@@ -1423,6 +1423,162 @@ void main() {
         (await plan(rows, into: fresh)).map((p) => p.fate),
         everyElement(ImportFate.already),
       );
+    });
+
+    test('a new account started from a balance typed today, from a file that '
+        'ends before today: a later file’s row from between the two days is '
+        'in that balance, never counted twice (#751)', () async {
+      final fresh = await db.createAccount(
+        name: 'Checking',
+        type: AccountType.asset,
+      );
+      Future<int> balance() async => (await db.loadLedger()).txns
+          .expand((t) => t.entries)
+          .where((e) => e.accountId == fresh)
+          .fold<int>(0, (s, e) => s + e.amount);
+      final today = DateTime(2026, 9, 12);
+      // The bank shows 1,000.00 today, after a charge on the 10th that the
+      // first file, downloaded earlier, doesn't hold.
+      final first = [row(3, -1000, 'Kiosk'), row(8, 25000, 'Pay')];
+      final plan1 = await db.planImport(fresh, first, importKeys(fresh, first));
+      final start = importStart(
+        read: ReadResult(rows: first, skipped: const []),
+        plan: plan1,
+        cut: null,
+        owed: false,
+        typed: 100000,
+        today: today,
+      )!;
+      expect(start.date, DateTime(2026, 9, 2));
+      expect(start.asOf, today);
+      final r1 = await db.applyImport(
+        accountId: fresh,
+        plan: plan1.rows,
+        uncategorizedNames: ['Not categorized'],
+        start: (date: start.date, amount: start.amount, asOf: start.asOf),
+        today: today,
+      );
+      expect(await balance(), 100000);
+
+      // The next file holds the charge: it's one the balance typed counted.
+      final second = [...first, row(10, -2000, 'Shop')];
+      final plan2 = await db.planImport(
+        fresh,
+        second,
+        importKeys(fresh, second),
+      );
+      expect(plan2.rows.map((p) => p.fate), [
+        ImportFate.already,
+        ImportFate.already,
+        ImportFate.add,
+      ]);
+      expect(plan2.opening!.asOf, today);
+      expect(plan2.opening!.given, 100000);
+      final held = heldByOpening(plan2)!;
+      expect(held.rows.single.row.payee, 'Shop');
+      final r2 = await db.applyImport(
+        accountId: fresh,
+        plan: plan2.rows,
+        uncategorizedNames: ['Not categorized'],
+        moveOpening: (date: held.date, amount: held.amount),
+        today: today,
+      );
+      expect(await balance(), 100000);
+
+      // Undone, each import takes back what it kept; redone, puts it back.
+      await db.undoImport(r2);
+      expect(await balance(), 100000);
+      await db.undoImport(r1);
+      expect(await balance(), 0);
+      expect(await db.preference(openingAsOfKey(fresh)), isNull);
+      await db.redoImport(r1, fresh);
+      expect(await balance(), 100000);
+      expect(
+        await db.preference(openingAsOfKey(fresh)),
+        openingAsOfValue(r1.openingId!, today),
+      );
+    });
+
+    test('a typed start keeps today as its day, and keeps none with no day '
+        'or nothing typed (#751)', () async {
+      final rows = [row(3, -1000, 'Kiosk')];
+      final read = ReadResult(rows: rows, skipped: const []);
+      final fresh = await db.createAccount(
+        name: 'Checking',
+        type: AccountType.asset,
+      );
+      final plan = await db.planImport(fresh, rows, importKeys(fresh, rows));
+      ImportStart? at(DateTime? today) => importStart(
+        read: read,
+        plan: plan,
+        cut: null,
+        owed: false,
+        typed: 5000,
+        today: today,
+      );
+      // Today is after the day before the first row: kept.
+      expect(at(DateTime(2026, 9, 3))!.asOf, DateTime(2026, 9, 3));
+      // No day given, or nothing typed: nothing kept.
+      expect(at(null)!.asOf, isNull);
+      expect(
+        importStart(
+          read: read,
+          plan: plan,
+          cut: null,
+          owed: false,
+          today: DateTime(2026, 9, 12),
+        )!.asOf,
+        isNull,
+      );
+    });
+
+    test('a typed start that works back to zero still keeps its day, so a '
+        'later file’s row from between counts once (#751)', () async {
+      final fresh = await db.createAccount(
+        name: 'Checking',
+        type: AccountType.asset,
+      );
+      Future<int> balance() async => (await db.loadLedger()).txns
+          .expand((t) => t.entries)
+          .where((e) => e.accountId == fresh)
+          .fold<int>(0, (s, e) => s + e.amount);
+      final today = DateTime(2026, 9, 12);
+      // 20.00 before the file, a deposit of 30.00 in it, and a charge of
+      // 20.00 after it that the bank's 30.00 today already counts.
+      final first = [row(3, 3000, 'Pay')];
+      final plan1 = await db.planImport(fresh, first, importKeys(fresh, first));
+      final start = importStart(
+        read: ReadResult(rows: first, skipped: const []),
+        plan: plan1,
+        cut: null,
+        owed: false,
+        typed: 3000,
+        today: today,
+      )!;
+      expect(start.amount, 0);
+      final r1 = await db.applyImport(
+        accountId: fresh,
+        plan: plan1.rows,
+        uncategorizedNames: ['Not categorized'],
+        start: (date: start.date, amount: start.amount, asOf: start.asOf),
+        today: today,
+      );
+      expect(r1.openingId, isNotNull);
+      final second = [...first, row(10, -2000, 'Shop')];
+      final plan2 = await db.planImport(
+        fresh,
+        second,
+        importKeys(fresh, second),
+      );
+      final held = heldByOpening(plan2)!;
+      await db.applyImport(
+        accountId: fresh,
+        plan: plan2.rows,
+        uncategorizedNames: ['Not categorized'],
+        moveOpening: (date: held.date, amount: held.amount),
+        today: today,
+      );
+      expect(await balance(), 3000);
     });
 
     /// What each row an import added was filed under, by payee.
