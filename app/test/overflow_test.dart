@@ -77,6 +77,9 @@ Future<void> _fillIn(AppDatabase db, DateTime today) async {
     );
     final travel = await db.createCategory('Travel in $code', currency: c);
     await db.setBudgetAmount(travel, month, monthEnd, 123456789);
+    // A second, so each currency has its Total row with Clear on it (#753).
+    final gifts = await db.createCategory('Gifts in $code', currency: c);
+    await db.setBudgetAmount(gifts, month, monthEnd, 98765432);
   }
   var i = 0;
   for (final c in data.accounts.values.where(
