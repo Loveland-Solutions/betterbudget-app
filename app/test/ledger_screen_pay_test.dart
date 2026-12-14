@@ -6,6 +6,7 @@ import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -886,9 +887,10 @@ void main() {
       );
       // "more": September's part is already in this paycheck's Assigned.
       expect(find.text('Assign ₮232,300 more'), findsOneWidget);
-      // The link has the bar's place while the row asks (#483), and says
-      // where the money comes from and what Assigned will be.
-      expect(find.byKey(ValueKey('used-$groceries')), findsNothing);
+      // The link stands after the bar, which is short enough for both
+      // (#764), and says where the money comes from and what Assigned
+      // will be.
+      expect(find.byKey(ValueKey('used-$groceries')), findsOneWidget);
       expect(
         saidOnPoint(
           'Assigns ₮232,300 more from not assigned, which makes Assigned '
@@ -1131,7 +1133,10 @@ void main() {
           ),
           findsWidgets,
         );
+        // Nothing is left to assign and no category has money to give,
+        // so the row doesn't offer to move any here (#764).
         expect(find.text('Assign ₮270,900'), findsOneWidget);
+        expect(find.textContaining('here…'), findsNothing);
         // A period later, Jeff's next (09.25–10.22: the 25th is a Sunday,
         // paid the Friday before) is cut by Jenny's (09.25–10.08): 14 of
         // its 28 days, said as about.
@@ -1482,11 +1487,17 @@ void main() {
         for (final b in data.budgetAmounts) b.categoryId: b.amount,
       };
       Future<void> tapKey(String key) async {
+        await shown(tester, find.byKey(ValueKey(key)));
         await tester.tap(find.byKey(ValueKey(key)));
         await tester.pumpAndSettle();
+        // The list under a row scrolls into view once the row has grown.
+        if (find.byKey(const ValueKey('move-strip')).evaluate().isNotEmpty) {
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pumpAndSettle();
+        }
       }
 
-      // Pointing anywhere on a row says "Move money" beside its Left
+      // Pointing anywhere on a row says "Move money" at the end of its words
       // (owner, 2026-10-23: "it's a hidden feature").
       expect(find.byKey(ValueKey('move-label-$groceries')), findsNothing);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -1505,43 +1516,74 @@ void main() {
       await mouse.removePointer();
       await tester.pumpAndSettle();
 
-      // Groceries has money: the box moves it out, To chosen from a list.
+      // A click on a line that writes to the ledger.
+      // A long list scrolls in its own room.
+      Future<void> showLine(Object id) async {
+        // The last scrollable in it: the amount's field is one too.
+        final list = find
+            .descendant(
+              of: find.byKey(const ValueKey('move-strip')),
+              matching: find.byType(Scrollable),
+            )
+            .last;
+        final line = find.byKey(ValueKey('move-choice-$id'));
+        final position = tester.state<ScrollableState>(list).position;
+        final box = tester.renderObject(line);
+        position.jumpTo(
+          RenderAbstractViewport.of(box)
+              .getOffsetToReveal(box, 0.5)
+              .offset
+              .clamp(position.minScrollExtent, position.maxScrollExtent),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tapLine(Object id) async {
+        await showLine(id);
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(ValueKey('move-choice-$id')));
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await settle(tester);
+      }
+
+      Finder onLine(Object id, String text) => find.descendant(
+        of: find.byKey(ValueKey('move-choice-$id')),
+        matching: find.text(text),
+      );
+      String mnt(int minor) => formatMoney(minor, currency: Currency.mnt);
+
+      // Groceries has money: the list under its row moves it out (#764).
+      // The categories that need money come first, under their own name.
       await tapKey('move-left-$groceries');
-      expect(find.byKey(const ValueKey('move-box')), findsOneWidget);
-      expect(find.text('Choose a category'), findsOneWidget);
-      // Move with nothing chosen and no amount: it stays, and says so.
-      await tapKey('move-go');
-      expect(find.text('Enter an amount'), findsOneWidget);
-      // The missing choice is said as the missing amount is (#163).
-      expect(find.byKey(const ValueKey('move-choose')), findsOneWidget);
-      expect(find.byKey(const ValueKey('move-box')), findsOneWidget);
-      // Esc with the list open closes the list, not the box.
-      await tapKey('move-pick');
-      expect(find.byKey(const ValueKey('move-choice-none')), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('move-choice-none')), findsNothing);
-      expect(find.byKey(const ValueKey('move-box')), findsOneWidget);
-      await tapKey('move-pick');
-      expect(find.byKey(const ValueKey('move-choice-none')), findsOneWidget);
+      expect(find.byKey(const ValueKey('move-strip')), findsOneWidget);
+      expect(find.text('Out of Groceries'), findsOneWidget);
+      expect(find.text('Needs money'), findsOneWidget);
+      // A line that needs nothing, clicked with no amount: nothing moves,
+      // and it says so.
+      await showLine(health);
       await tapKey('move-choice-$health');
+      expect(find.text('Enter an amount'), findsOneWidget);
+      expect(find.byKey(const ValueKey('move-strip')), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('move-amount')),
         '200000',
       );
       await tester.pumpAndSettle();
+      expect(find.text('Enter an amount'), findsNothing);
       expect(find.byKey(const ValueKey('move-warning')), findsNothing);
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('move-go')));
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await settle(tester);
+      // Each line says what its category will have: Health's ₮100,000 and
+      // this ₮200,000.
+      await showLine(health);
+      expect(onLine(health, 'then ${mnt(30000000)} left'), findsOneWidget);
+      // One click on the line moves it.
+      await tapLine(health);
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts(), {groceries: 70000000, health: 30000000});
-      expect(find.byKey(const ValueKey('move-box')), findsNothing);
+      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
       expect(
         find.textContaining(
-          'Moved ${formatMoney(20000000, currency: Currency.mnt)} '
+          'Moved ${mnt(20000000)} '
           'from Groceries to Health',
         ),
         findsOneWidget,
@@ -1559,8 +1601,6 @@ void main() {
           .minor;
       final typed = has ~/ 100 + 10000;
       await tapKey('move-left-$groceries');
-      await tapKey('move-pick');
-      await tapKey('move-choice-$health');
       await tester.enterText(
         find.byKey(const ValueKey('move-amount')),
         '$typed',
@@ -1568,23 +1608,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('move-warning'))).data,
-        'Groceries has ${formatMoney(has, currency: Currency.mnt)} left. '
+        'Groceries has ${mnt(has)} left. '
         'After this, it will be '
-        '${formatMoney(typed * 100 - has, currency: Currency.mnt)} overspent.',
+        '${mnt(typed * 100 - has)} overspent.',
+      );
+      // Back to Not assigned, only what Groceries has arrives: the rest
+      // leaves it overspent, which comes off again (code review).
+      expect(
+        onLine('none', 'then ${mnt(120490950 + has)} not assigned'),
+        findsOneWidget,
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('move-box')), findsNothing);
+      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts(), {groceries: 90000000, health: 10000000});
 
-      // Dining out spent with nothing assigned: the box moves money in,
-      // the shortfall filled in; Not assigned is a choice.
+      // Dining out spent with nothing assigned. There's money not
+      // assigned, so its row offers that in one click; its Left opens the
+      // list with money coming in, the shortfall filled in.
       final short = -tester
           .widget<Money>(find.byKey(ValueKey('left-$dining')))
           .minor;
       expect(short, greaterThan(0));
+      expect(find.byKey(ValueKey('move-here-$dining')), findsNothing);
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: find.byKey(ValueKey('plan-assign-$dining')),
+                matching: find.byType(Text),
+              ),
+            )
+            .data,
+        'Assign ${formatShort(short, currency: Currency.mnt)}',
+      );
+      // One click covers it, and Not assigned stays where it was: the
+      // spending had already come off it. ⌘Z takes it back.
+      String notAssigned() =>
+          tester.widget<Text>(find.byKey(const ValueKey('not-assigned'))).data!;
+      final free = notAssigned();
+      await shown(tester, find.byKey(ValueKey('plan-assign-$dining')));
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(ValueKey('plan-assign-$dining')));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      data = (await tester.runAsync(db.loadLedger))!;
+      expect(amounts()[dining], short);
+      expect(notAssigned(), free);
+      expect(find.byKey(ValueKey('plan-assign-$dining')), findsNothing);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      data = (await tester.runAsync(db.loadLedger))!;
+      expect(amounts()[dining], isNull);
+      expect(find.byKey(ValueKey('plan-assign-$dining')), findsOneWidget);
       await tapKey('move-left-$dining');
+      // With its list open the row's own link steps aside.
+      expect(find.byKey(ValueKey('plan-assign-$dining')), findsNothing);
+      expect(find.text('Into Dining out'), findsOneWidget);
       expect(
         tester
             .widget<TextField>(find.byKey(const ValueKey('move-amount')))
@@ -1592,27 +1674,54 @@ void main() {
             .text,
         typedAmount(short, Currency.mnt),
       );
-      await tapKey('move-pick');
       await expectLater(
-        find.byType(MaterialApp), // the box lives in the app's overlay
+        find.byType(LedgerScreen),
         matchesGoldenFile('goldens/budget_move.png'),
       );
-      // From a category at ₮0: it has nothing left, not "₮0 overspent".
-      final childcare = id('Childcare');
-      await tapKey('move-choice-$childcare');
+      // Only what holds money is offered: Childcare, at ₮0, isn't. Each
+      // line says what it has and what it will have.
       expect(
-        tester.widget<Text>(find.byKey(const ValueKey('move-warning'))).data,
-        startsWith(
-          'Childcare has ${formatMoney(0, currency: Currency.mnt)} left.',
-        ),
+        find.byKey(ValueKey('move-choice-${id('Childcare')}')),
+        findsNothing,
       );
-      await tapKey('move-pick');
-      await tapKey('move-choice-none');
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('move-go')));
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await settle(tester);
+      expect(
+        onLine(groceries, 'then ${mnt(has - short)} left'),
+        findsOneWidget,
+      );
+      // Not assigned stays where it is, and its line says why: what was
+      // overspent came off when it was spent (owner, 2026-12-14).
+      final covered = formatShort(short, currency: Currency.mnt);
+      expect(
+        onLine(
+          'none',
+          'stays ${mnt(120490950)}: this $covered came off when it was spent',
+        ),
+        findsOneWidget,
+      );
+      // Typing more than Health has: its line says so, and still works.
+      await tester.enterText(
+        find.byKey(const ValueKey('move-amount')),
+        '150000',
+      );
+      await tester.pumpAndSettle();
+      // More than was overspent: only the rest comes off Not assigned.
+      expect(
+        onLine(
+          'none',
+          'then ${mnt(120490950 - (15000000 - short))} not assigned: '
+              '$covered of it came off when it was spent',
+        ),
+        findsOneWidget,
+      );
+      await showLine(health);
+      expect(onLine(health, 'then ${mnt(5000000)} overspent'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('move-amount')),
+        typedAmount(short, Currency.mnt),
+      );
+      await tester.pumpAndSettle();
+      // Not assigned is the first line.
+      await tapLine('none');
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts()[dining], short);
       expect(
@@ -1620,17 +1729,23 @@ void main() {
         0,
       );
       expect(find.textContaining('more to Dining out'), findsOneWidget);
+      // It needs nothing now: its row no longer asks.
+      expect(find.byKey(ValueKey('plan-assign-$dining')), findsNothing);
 
       // Health's money back to not assigned: only Health changes; ⌘Z.
       await tapKey('move-left-$health');
-      await tapKey('move-pick');
-      await tapKey('move-choice-none');
       await tester.enterText(
         find.byKey(const ValueKey('move-amount')),
         '30000',
       );
+      await tester.pumpAndSettle();
+      // Enter in the amount goes to the first line, Not assigned, and
+      // Enter there moves the money: no mouse.
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('move-strip')), findsOneWidget);
       await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('move-go')));
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await settle(tester);
@@ -1645,24 +1760,37 @@ void main() {
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts()[health], 10000000);
 
-      // Swap: Groceries has money, and money can still come in to it.
+      // The other way: Groceries has money, and money can still come in
+      // to it (owner, 2026-10-23).
       await tapKey('move-left-$groceries');
-      await tapKey('move-swap');
-      await tapKey('move-pick');
-      await tapKey('move-choice-$health');
+      await tapKey('move-way-in');
+      expect(find.text('From'), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('move-amount')),
         '10000',
       );
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('move-go')));
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await settle(tester);
+      await tester.pumpAndSettle();
+      await tapLine(health);
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts()[groceries], 91000000);
       expect(amounts()[health], 9000000);
       expect(find.textContaining('from Health to Groceries'), findsOneWidget);
+
+      // A second click on Left closes the list; so does a click away, and
+      // Cancel.
+      await tapKey('move-left-$groceries');
+      expect(find.byKey(const ValueKey('move-strip')), findsOneWidget);
+      await tapKey('move-left-$groceries');
+      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
+      await tapKey('move-left-$groceries');
+      await tester.tapAt(tester.getCenter(find.text('September 2026')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
+      await tapKey('move-left-$groceries');
+      await tapKey('move-cancel');
+      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
+      data = (await tester.runAsync(db.loadLedger))!;
+      expect(amounts()[groceries], 91000000);
       await tidy(tester, db);
     });
 
@@ -1704,16 +1832,13 @@ void main() {
       // the one today is in (09.11–09.24), not spread over all three.
       await tester.tap(find.byKey(ValueKey('move-left-$gifts')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('move-pick')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('move-choice-none')));
-      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('move-amount')),
         '50000',
       );
+      await tester.pumpAndSettle();
       await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('move-go')));
+        await tester.tap(find.byKey(const ValueKey('move-choice-none')));
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await settle(tester);
@@ -1725,6 +1850,108 @@ void main() {
         ],
         [('2026-09-11', 5000000)],
       );
+      await tidy(tester, db);
+    });
+
+    testWidgets('a row short of money that Not assigned can’t give asks '
+        'for it: “Move … here…” opens the list, one click moves it (#764)', (
+      tester,
+    ) async {
+      final db = await pumpLedger(tester, size: const Size(1728, 1000));
+      await openBudget(tester);
+      var data = (await tester.runAsync(db.loadLedger))!;
+      int id(String name) =>
+          data.categories.firstWhere((c) => c.name == name).id;
+      final groceries = id('Groceries'), dining = id('Dining out');
+      String mnt(int minor) => formatMoney(minor, currency: Currency.mnt);
+      expect(find.byKey(ValueKey('move-here-$dining')), findsNothing);
+      // Everything, and more, goes to Groceries: nothing is left to assign.
+      await tester.tap(find.byKey(ValueKey('assigned-$groceries')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assign-field')),
+        '2300000',
+      );
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      final short = -tester
+          .widget<Money>(find.byKey(ValueKey('left-$dining')))
+          .minor;
+      expect(short, greaterThan(0));
+      expect(find.byKey(ValueKey('plan-assign-$dining')), findsNothing);
+      final door = find.byKey(ValueKey('move-here-$dining'));
+      expect(
+        find.descendant(
+          of: door,
+          matching: find.text(
+            'Move ${formatShort(short, currency: Currency.mnt)} here…',
+          ),
+        ),
+        findsOneWidget,
+      );
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/budget_move_here.png'),
+      );
+      // The link opens the list under the row, the amount filled in.
+      await shown(tester, door);
+      await tester.tap(door);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('Into Dining out'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('move-amount')))
+            .controller!
+            .text,
+        typedAmount(short, Currency.mnt),
+      );
+      // While the list is open the row doesn't ask twice.
+      expect(door, findsNothing);
+      // Nothing is left to assign, so Not assigned isn't on the list;
+      // Groceries is, with what it will have.
+      expect(find.byKey(const ValueKey('move-choice-none')), findsNothing);
+      final has = tester
+          .widget<Money>(find.byKey(ValueKey('left-$groceries')))
+          .minor;
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('move-choice-$groceries')),
+          matching: find.text('then ${mnt(has - short)} left'),
+        ),
+        findsOneWidget,
+      );
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/budget_move_here_open.png'),
+      );
+      // One click on the line moves it, and the row stops asking.
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(ValueKey('move-choice-$groceries')));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      data = (await tester.runAsync(db.loadLedger))!;
+      Map<int, int> amounts() => {
+        for (final b in data.budgetAmounts) b.categoryId: b.amount,
+      };
+      expect(amounts(), {groceries: 230000000 - short, dining: short});
+      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
+      expect(find.byKey(ValueKey('move-here-$dining')), findsNothing);
+      expect(
+        find.textContaining('Moved ${mnt(short)} from Groceries to Dining out'),
+        findsOneWidget,
+      );
+      // ⌘Z puts it back, and the row asks again.
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      data = (await tester.runAsync(db.loadLedger))!;
+      expect(amounts(), {groceries: 230000000});
+      expect(find.byKey(ValueKey('move-here-$dining')), findsOneWidget);
       await tidy(tester, db);
     });
   });

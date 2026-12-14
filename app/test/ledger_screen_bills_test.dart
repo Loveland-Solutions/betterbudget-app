@@ -942,6 +942,243 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('a payment saved for over three months says how much of it is '
+      'ready, and when this month’s part is in (#764)', (tester) async {
+    // The owner's window: a narrower one keeps the bar and drops words.
+    final db = await pumpLedger(tester, size: const Size(1728, 1000));
+    final (id, groceries) = (await tester.runAsync(() async {
+      final ledger = await db.loadLedger();
+      final checking = ledger.balanceSheetAccounts.first.id;
+      final id = await db.createCategory('Rent');
+      await db.setCategoryPlan(
+        id,
+        CategoryPlan(
+          categoryId: id,
+          kind: PlanKind.byDate,
+          amount: 150000000,
+          start: DateTime(2026, 9, 1),
+          due: DateTime(2026, 11, 20),
+          everyMonths: 3,
+          paidFrom: checking,
+        ),
+      );
+      await db.ensurePlanBills(DateTime(2026, 9, 16), only: id);
+      return (
+        id,
+        ledger.categories.firstWhere((c) => c.name == 'Groceries').id,
+      );
+    }))!;
+    await settle(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
+    await settle(tester);
+
+    String words() => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('plan-note-$id')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+    UsedBar bar() => tester.widget<UsedBar>(find.byKey(ValueKey('used-$id')));
+    // The list builds only the rows in sight.
+    Future<void> show([Finder? f]) async {
+      await tester.scrollUntilVisible(
+        f ?? find.byKey(ValueKey('plan-note-$id')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> assign(int category, String amount) async {
+      await show(find.byKey(ValueKey('assigned-$category')));
+      await reveal(tester, find.byKey(ValueKey('assigned-$category')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('assigned-$category')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assign-field')),
+        amount,
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+    }
+
+    // Nothing in yet: the bare bar, the count, and Assign for September's
+    // third. Nothing says a part is in.
+    await show();
+    expect(words(), '₮0 of ₮1,500,000 ready');
+    expect(bar().left, 0);
+    expect(find.text('Assign ₮500,000'), findsOneWidget);
+    expect(find.byKey(ValueKey('plan-part-in-$id')), findsNothing);
+    expect(find.byKey(ValueKey('ready-tick-$id')), findsNothing);
+
+    // September's part: a third of the bar, in gold, and the row says so.
+    await tapAndWait(tester, find.byKey(ValueKey('plan-assign-$id')));
+    await settle(tester);
+    expect(words(), '₮500,000 of ₮1,500,000 ready');
+    expect(bar().left, closeTo(1 / 3, 0.001));
+    expect(find.text('September’s part is in'), findsOneWidget);
+    expect(find.byKey(ValueKey('plan-assign-$id')), findsNothing);
+
+    // Its bar starts where a day-to-day category's does.
+    await assign(groceries, '900000');
+    await show();
+    expect(
+      tester.getTopLeft(find.byKey(ValueKey('used-$id'))).dx,
+      tester.getTopLeft(find.byKey(ValueKey('used-$groceries'))).dx,
+    );
+    await expectLater(
+      find.byType(LedgerScreen),
+      matchesGoldenFile('goldens/budget_ready.png'),
+    );
+
+    // The whole payment: the bar whole and green, a tick, nothing more to
+    // say about September.
+    await assign(id, '1500000');
+    await show();
+    expect(words(), 'All ₮1,500,000 ready');
+    expect(bar().left, 1);
+    expect(find.byKey(ValueKey('ready-tick-$id')), findsOneWidget);
+    expect(find.byKey(ValueKey('plan-part-in-$id')), findsNothing);
+
+    // Money out of the payment's own row: under the amount, what will
+    // still be ready (budget app review). It isn't stopped.
+    Future<void> openList(int category) async {
+      final left = find.byKey(ValueKey('move-left-$category'));
+      await show(left);
+      await reveal(tester, left);
+      await tester.pumpAndSettle();
+      await tester.tap(left);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+
+    await openList(id);
+    await tester.enterText(find.byKey(const ValueKey('move-amount')), '8000');
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('move-warning'))).data,
+      'After this, Rent will have ₮1,492,000 of ₮1,500,000 ready.',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('move-strip')), findsNothing);
+    // Taken for another row, the payment's line says the same, where a
+    // day-to-day category's says what it will have left.
+    await openList(groceries);
+    await tester.tap(find.byKey(const ValueKey('move-way-in')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('move-amount')), '8000');
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('move-choice-$id')),
+        matching: find.text('then ₮1,492,000 of ₮1,500,000 ready'),
+      ),
+      findsOneWidget,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tidy(tester, db);
+  });
+
+  testWidgets('a payment whose date passed with no row entered: the next '
+      'month’s row stays on it, “not paid yet”, and Assign names the next '
+      '(#764)', (tester) async {
+    final db = await pumpLedger(tester, size: const Size(1728, 1000));
+    // Water, ₮100,000 on the 20th of each month from August; today is
+    // 09.16 and August's was never entered.
+    final plan = await billPlan(
+      tester,
+      db,
+      'Water',
+      10000000,
+      DateTime(2026, 8, 20),
+      scheduledOn: DateTime(2026, 8, 10),
+    );
+    final id = plan.category;
+    await tester.runAsync(
+      () => db.setBudgetAmount(
+        id,
+        DateTime(2026, 8, 1),
+        DateTime(2026, 8, 31),
+        10000000,
+      ),
+    );
+    await settle(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-budget')));
+    await settle(tester);
+    final words = find.byKey(ValueKey('plan-note-$id'));
+    await tester.scrollUntilVisible(
+      words,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    String text(String key) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('$key-$id')),
+            matching: find.byType(Text),
+            matchRoot: true,
+          ),
+        )
+        .data!;
+    // September's row is still August's payment: its date, all of it
+    // ready, no tick beside a date that's past, and what it's waiting on.
+    expect(tester.widget<Text>(find.byKey(ValueKey('due-$id'))).data, '08.20');
+    // With From August's column on the page the row is full: the bar,
+    // whole, says it is all ready, and the count gives way to the amount.
+    expect(tester.widget<UsedBar>(find.byKey(ValueKey('used-$id'))).left, 1);
+    expect(text('plan-note'), '₮100,000');
+    expect(find.byKey(ValueKey('ready-tick-$id')), findsNothing);
+    expect(text('plan-state'), 'not paid yet');
+    // September's own payment is still asked for, by its date.
+    expect(text('plan-assign'), 'Assign ₮100,000 for 09.20');
+    expect(find.byKey(ValueKey('plan-part-in-$id')), findsNothing);
+    await expectLater(
+      find.byType(LedgerScreen),
+      matchesGoldenFile('goldens/budget_not_paid_yet.png'),
+    );
+    // Its row entered: the row moves on to September's.
+    await tester.runAsync(
+      () => db.postTransaction(
+        date: DateTime(2026, 8, 22),
+        planCategoryId: id,
+        lines: [
+          (
+            accountId: plan.checking,
+            amount: -10000000,
+            cleared: Cleared.uncleared,
+          ),
+          (accountId: id, amount: 10000000, cleared: Cleared.uncleared),
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('period-next')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('period-prev')));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      words,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(ValueKey('due-$id'))).data, '09.20');
+    expect(text('plan-note'), '₮0 of ₮100,000 ready');
+    expect(find.byKey(ValueKey('plan-state-$id')), findsNothing);
+    expect(text('plan-assign'), 'Assign ₮100,000');
+    await tidy(tester, db);
+  });
+
   testWidgets('a bill’s switch turned and Edit cancelled skips nothing, and '
       'its Edit shows the bill as skipped once it is (#365)', (tester) async {
     final db = await pumpLedger(tester);

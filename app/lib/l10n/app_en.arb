@@ -7046,6 +7046,40 @@
   "@planOnTrack": {
     "description": "Budget page: end of the note under a category's name, when a dated plan has this period's part in"
   },
+  "planReadyOf": "{ready} of {amount} ready",
+  "@planReadyOf": {
+    "description": "Budget page, a recurring payment's row, after its bar (#764): how much of its next payment is already in the category, of the whole payment, like ₮1,000,000 of ₮1,500,000 ready. It takes the place of the payment's amount alone.",
+    "placeholders": {
+      "ready": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planReadyAll": "All {amount} ready",
+  "@planReadyAll": {
+    "description": "Budget page, a recurring payment's row, after its bar (#764): the whole of its next payment is in the category, like All ₮1,500,000 ready. A green tick follows it.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planPartInMonth": "{month}’s part is in",
+  "@planPartInMonth": {
+    "description": "Budget page, a recurring payment's row, after how much is ready (#764): this month's part of the payment has been assigned, though the whole payment isn't ready yet. {month} is the month on screen, like December.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "planPartInPay": "This pay period’s part is in",
+  "@planPartInPay": {
+    "description": "Budget page seen by pay period, a recurring payment's row, after how much is ready (#764): this pay period's part of the payment has been assigned, though the whole payment isn't ready yet."
+  },
   "planShort": "{amount} short",
   "@planShort": {
     "description": "Budget page: end of the note under a category's name, in gold: what should already have been assigned by now and wasn't",
@@ -7318,10 +7352,6 @@
         "type": "String"
       }
     }
-  },
-  "planMoveChooseCategory": "Choose a category",
-  "@planMoveChooseCategory": {
-    "description": "Move box, under the amount, when Move is pressed with no category chosen to move from or to."
   },
   "planMoveNothingFrom": "No other category in this currency has money to move, and none is unassigned.",
   "@planMoveNothingFrom": {
@@ -10816,10 +10846,6 @@
   "@planMoveAmount": {
     "description": "Budget page, move box: label of the amount field"
   },
-  "planMoveChoose": "Choose a category",
-  "@planMoveChoose": {
-    "description": "Budget page, move box: the From or To field before a category is chosen"
-  },
   "planMoveLeft": "{amount} left",
   "@planMoveLeft": {
     "description": "Budget page, move box: what a category in the list has left",
@@ -10962,17 +10988,186 @@
   "@planMoveInTip": {
     "description": "Budget page: tooltip on a category's Left at zero or below"
   },
+  "planMoveHere": "Move {amount} here…",
+  "@planMoveHere": {
+    "description": "Budget page, Spending tab (#764): a link after a category's name when it needs money that Not assigned can't give (it is overspent, or its plan's part for this period isn't in). A click opens the list under the row that says where the money can come from; nothing moves until a line there is clicked. {amount} is what the row needs, like ₮8,000.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveInto": "Into {category}",
+  "@planMoveInto": {
+    "description": "Budget page, the list under a row that moves money (#764): one of two choices after the heading Move money. Chosen, the list below is where the money comes from. {category} is the row's category, like Rent.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveOutOf": "Out of {category}",
+  "@planMoveOutOf": {
+    "description": "Budget page, the list under a row that moves money (#764): the other of two choices after the heading Move money. Chosen, the list below is where the money goes. {category} is the row's category, like Fun money.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveThenLeft": "then {amount} left",
+  "@planMoveThenLeft": {
+    "description": "Budget page, the list under a row that moves money (#764): at the end of a category's line, what that category will have left once this line is clicked. Lower case: it follows the category's name and what it has now.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveThenOverspent": "then {amount} overspent",
+  "@planMoveThenOverspent": {
+    "description": "Budget page, the list under a row that moves money (#764): at the end of a category's line, when clicking it would take more than the category has, or leave it still short. The move still goes ahead.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveThenNotAssigned": "then {amount} not assigned",
+  "@planMoveThenNotAssigned": {
+    "description": "Budget page, the list under a row that moves money (#764): at the end of the Not assigned line, what will be not assigned once this line is clicked.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveThenTooMuch": "then {amount} assigned too much",
+  "@planMoveThenTooMuch": {
+    "description": "Budget page, the list under a row that moves money (#764): at the end of the Not assigned line, when clicking it would assign more than there is. The move still goes ahead. The words match the page's Assigned too much row.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveNeeds": "needs {amount}",
+  "@planMoveNeeds": {
+    "description": "Budget page, the list under a row that moves money out (#764): after the name of a category whose plan's part for this period isn't assigned yet. Clicking the line moves that much to it.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveNeedsGets": "needs {need}, a click moves {amount}",
+  "@planMoveNeedsGets": {
+    "description": "Budget page, the list under a row that moves money out (#764): like planMoveNeeds, when no amount is typed and the row has less than the category needs, so a click moves only {amount}. A click that moves money says how much first.",
+    "placeholders": {
+      "need": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveThenReady": "then {ready} of {amount} ready",
+  "@planMoveThenReady": {
+    "description": "Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 ready'. Lower case: it follows the line's amount.",
+    "placeholders": {
+      "ready": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveWarnReady": "After this, {category} will have {ready} of {amount} ready.",
+  "@planMoveWarnReady": {
+    "description": "Budget page, the list under a row that moves money out (#764): under the amount, when the row is a payment being saved for and the move leaves less than the whole payment ready. The move still goes through.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "ready": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planAssignOverspentTip": "Assigns {amount} to cover what was spent. Not assigned stays the same: this spending already came off it.",
+  "@planAssignOverspentTip": {
+    "description": "Budget page: the tooltip's last line on the Assign link of a row that is overspent (#764). Overspending is already taken off Not assigned at the top of the page, so the click changes Assigned and Left on the row and nothing at the top.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planNotPaidYet": "not paid yet",
+  "@planNotPaidYet": {
+    "description": "Budget page, on a recurring payment's row (#764): the payment's date has gone by and no row for it is in the ledger. Lower case: it follows the payment's amount on the row, as 'paid 12.05' does."
+  },
+  "planAssignFor": "Assign {amount} for {date}",
+  "@planAssignFor": {
+    "description": "Budget page: the Assign link on a recurring payment's row that stands on an earlier payment not paid yet (#764). The link is for the next payment, named by its date, e.g. 'Assign ₮500,000 for 02.20'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planUnderPlan": "{amount} under plan",
+  "@planUnderPlan": {
+    "description": "Budget page, in gray after a category's bar (#764): Assigned is this much less than the category's plan for the period, with money already in it. Said quietly, with no link, so a category that money was moved out of doesn't ask for it back all month.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveStaysNotAssigned": "stays {amount}: this {covered} came off when it was spent",
+  "@planMoveStaysNotAssigned": {
+    "description": "Budget page, the list under an overspent row that moves money in (#764), on the Not assigned line: what was overspent was already taken off Not assigned when it was spent, so covering it leaves Not assigned at {amount}. {covered} is the amount being moved. Lower case: it follows the line's amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "covered": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveThenNotAssignedPart": "then {amount} not assigned: {covered} of it came off when it was spent",
+  "@planMoveThenNotAssignedPart": {
+    "description": "Like planMoveStaysNotAssigned, when more is moved than the row is overspent: only the rest comes off Not assigned, which will read {amount}. {covered} is what the row was overspent.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "covered": {
+        "type": "String"
+      }
+    }
+  },
+  "planMoveNeedsHeading": "Needs money",
+  "@planMoveNeedsHeading": {
+    "description": "Budget page, the list under a row that moves money out (#764): the small heading over the categories that are overspent or whose plan's part isn't in, listed first."
+  },
   "planMoveMoney": "Move money",
   "@planMoveMoney": {
-    "description": "Budget page: beside a category's Left on the row the pointer is on; clicking opens the box that moves money"
+    "description": "Budget page: at the end of the words on the row the pointer is on, and the heading of the list it opens under the row (#764), which moves money into or out of the category"
   },
   "planMoveSwap": "Swap",
   "@planMoveSwap": {
     "description": "Budget page, move box: turns it around, so From and To change places"
-  },
-  "planMoveSwapTip": "Move money the other way",
-  "@planMoveSwapTip": {
-    "description": "Budget page, move box: tooltip on Swap"
   },
   "planOnceMonth": "Just for {month}",
   "@planOnceMonth": {

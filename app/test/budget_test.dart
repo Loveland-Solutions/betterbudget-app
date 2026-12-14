@@ -2242,6 +2242,53 @@ void main() {
       );
     });
 
+    test('the bill before this period’s, with no payment in, is named '
+        'until it is paid or skipped (#764)', () {
+      final rent = plan(
+        housing,
+        PlanKind.byDate,
+        10000000,
+        due: DateTime(2026, 10, 20),
+        every: 1,
+      );
+      final given = [put(housing, oct.start, 10000000)];
+      // October's page is about October's bill: nothing before it.
+      expect(
+        of(
+          ledger(plans: [rent], amounts: given),
+          oct,
+        ).lines[housing]!.plan!.unpaidBefore,
+        isNull,
+      );
+      // November's saves for 11.20, and October's has no payment in: it's
+      // named, and its money is still in the category.
+      final waiting = of(
+        ledger(plans: [rent], amounts: given),
+        nov,
+      ).lines[housing]!;
+      expect(waiting.plan!.due, DateTime(2026, 11, 20));
+      expect(waiting.plan!.unpaidBefore, DateTime(2026, 10, 20));
+      expect(waiting.left, 10000000);
+      // Its row entered: November's page is about November's alone.
+      final paid = of(
+        ledger(
+          plans: [rent],
+          amounts: given,
+          rows: [
+            move(
+              DateTime(2026, 10, 22),
+              checking,
+              housing,
+              10000000,
+              plan: housing,
+            ),
+          ],
+        ),
+        nov,
+      ).lines[housing]!;
+      expect(paid.plan!.unpaidBefore, isNull);
+    });
+
     test('Custom…: every 2 weeks on Mondays and Thursdays', () {
       // From Wednesday 09.16: that week's Thursday, then the week after
       // next's Monday and Thursday.

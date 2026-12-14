@@ -6737,6 +6737,30 @@ abstract class Words {
   /// **'on track'**
   String get planOnTrack;
 
+  /// Budget page, a recurring payment's row, after its bar (#764): how much of its next payment is already in the category, of the whole payment, like ₮1,000,000 of ₮1,500,000 ready. It takes the place of the payment's amount alone.
+  ///
+  /// In en, this message translates to:
+  /// **'{ready} of {amount} ready'**
+  String planReadyOf(String ready, String amount);
+
+  /// Budget page, a recurring payment's row, after its bar (#764): the whole of its next payment is in the category, like All ₮1,500,000 ready. A green tick follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'All {amount} ready'**
+  String planReadyAll(String amount);
+
+  /// Budget page, a recurring payment's row, after how much is ready (#764): this month's part of the payment has been assigned, though the whole payment isn't ready yet. {month} is the month on screen, like December.
+  ///
+  /// In en, this message translates to:
+  /// **'{month}’s part is in'**
+  String planPartInMonth(String month);
+
+  /// Budget page seen by pay period, a recurring payment's row, after how much is ready (#764): this pay period's part of the payment has been assigned, though the whole payment isn't ready yet.
+  ///
+  /// In en, this message translates to:
+  /// **'This pay period’s part is in'**
+  String get planPartInPay;
+
   /// Budget page: end of the note under a category's name, in gold: what should already have been assigned by now and wasn't
   ///
   /// In en, this message translates to:
@@ -6952,12 +6976,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Income and spending before {date}, when the budget began, aren’t counted.'**
   String planKeyBeganInside(String date);
-
-  /// Move box, under the amount, when Move is pressed with no category chosen to move from or to.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a category'**
-  String get planMoveChooseCategory;
 
   /// Move box's list, when there's nothing to move from: every other category in the currency is at zero or overspent, and Not assigned is zero.
   ///
@@ -10199,12 +10217,6 @@ abstract class Words {
   /// **'Amount'**
   String get planMoveAmount;
 
-  /// Budget page, move box: the From or To field before a category is chosen
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a category'**
-  String get planMoveChoose;
-
   /// Budget page, move box: what a category in the list has left
   ///
   /// In en, this message translates to:
@@ -10289,7 +10301,115 @@ abstract class Words {
   /// **'Click to move money in from another category'**
   String get planMoveInTip;
 
-  /// Budget page: beside a category's Left on the row the pointer is on; clicking opens the box that moves money
+  /// Budget page, Spending tab (#764): a link after a category's name when it needs money that Not assigned can't give (it is overspent, or its plan's part for this period isn't in). A click opens the list under the row that says where the money can come from; nothing moves until a line there is clicked. {amount} is what the row needs, like ₮8,000.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {amount} here…'**
+  String planMoveHere(String amount);
+
+  /// Budget page, the list under a row that moves money (#764): one of two choices after the heading Move money. Chosen, the list below is where the money comes from. {category} is the row's category, like Rent.
+  ///
+  /// In en, this message translates to:
+  /// **'Into {category}'**
+  String planMoveInto(String category);
+
+  /// Budget page, the list under a row that moves money (#764): the other of two choices after the heading Move money. Chosen, the list below is where the money goes. {category} is the row's category, like Fun money.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of {category}'**
+  String planMoveOutOf(String category);
+
+  /// Budget page, the list under a row that moves money (#764): at the end of a category's line, what that category will have left once this line is clicked. Lower case: it follows the category's name and what it has now.
+  ///
+  /// In en, this message translates to:
+  /// **'then {amount} left'**
+  String planMoveThenLeft(String amount);
+
+  /// Budget page, the list under a row that moves money (#764): at the end of a category's line, when clicking it would take more than the category has, or leave it still short. The move still goes ahead.
+  ///
+  /// In en, this message translates to:
+  /// **'then {amount} overspent'**
+  String planMoveThenOverspent(String amount);
+
+  /// Budget page, the list under a row that moves money (#764): at the end of the Not assigned line, what will be not assigned once this line is clicked.
+  ///
+  /// In en, this message translates to:
+  /// **'then {amount} not assigned'**
+  String planMoveThenNotAssigned(String amount);
+
+  /// Budget page, the list under a row that moves money (#764): at the end of the Not assigned line, when clicking it would assign more than there is. The move still goes ahead. The words match the page's Assigned too much row.
+  ///
+  /// In en, this message translates to:
+  /// **'then {amount} assigned too much'**
+  String planMoveThenTooMuch(String amount);
+
+  /// Budget page, the list under a row that moves money out (#764): after the name of a category whose plan's part for this period isn't assigned yet. Clicking the line moves that much to it.
+  ///
+  /// In en, this message translates to:
+  /// **'needs {amount}'**
+  String planMoveNeeds(String amount);
+
+  /// Budget page, the list under a row that moves money out (#764): like planMoveNeeds, when no amount is typed and the row has less than the category needs, so a click moves only {amount}. A click that moves money says how much first.
+  ///
+  /// In en, this message translates to:
+  /// **'needs {need}, a click moves {amount}'**
+  String planMoveNeedsGets(String need, String amount);
+
+  /// Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 ready'. Lower case: it follows the line's amount.
+  ///
+  /// In en, this message translates to:
+  /// **'then {ready} of {amount} ready'**
+  String planMoveThenReady(String ready, String amount);
+
+  /// Budget page, the list under a row that moves money out (#764): under the amount, when the row is a payment being saved for and the move leaves less than the whole payment ready. The move still goes through.
+  ///
+  /// In en, this message translates to:
+  /// **'After this, {category} will have {ready} of {amount} ready.'**
+  String planMoveWarnReady(String category, String ready, String amount);
+
+  /// Budget page: the tooltip's last line on the Assign link of a row that is overspent (#764). Overspending is already taken off Not assigned at the top of the page, so the click changes Assigned and Left on the row and nothing at the top.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigns {amount} to cover what was spent. Not assigned stays the same: this spending already came off it.'**
+  String planAssignOverspentTip(String amount);
+
+  /// Budget page, on a recurring payment's row (#764): the payment's date has gone by and no row for it is in the ledger. Lower case: it follows the payment's amount on the row, as 'paid 12.05' does.
+  ///
+  /// In en, this message translates to:
+  /// **'not paid yet'**
+  String get planNotPaidYet;
+
+  /// Budget page: the Assign link on a recurring payment's row that stands on an earlier payment not paid yet (#764). The link is for the next payment, named by its date, e.g. 'Assign ₮500,000 for 02.20'.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign {amount} for {date}'**
+  String planAssignFor(String amount, String date);
+
+  /// Budget page, in gray after a category's bar (#764): Assigned is this much less than the category's plan for the period, with money already in it. Said quietly, with no link, so a category that money was moved out of doesn't ask for it back all month.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} under plan'**
+  String planUnderPlan(String amount);
+
+  /// Budget page, the list under an overspent row that moves money in (#764), on the Not assigned line: what was overspent was already taken off Not assigned when it was spent, so covering it leaves Not assigned at {amount}. {covered} is the amount being moved. Lower case: it follows the line's amount.
+  ///
+  /// In en, this message translates to:
+  /// **'stays {amount}: this {covered} came off when it was spent'**
+  String planMoveStaysNotAssigned(String amount, String covered);
+
+  /// Like planMoveStaysNotAssigned, when more is moved than the row is overspent: only the rest comes off Not assigned, which will read {amount}. {covered} is what the row was overspent.
+  ///
+  /// In en, this message translates to:
+  /// **'then {amount} not assigned: {covered} of it came off when it was spent'**
+  String planMoveThenNotAssignedPart(String amount, String covered);
+
+  /// Budget page, the list under a row that moves money out (#764): the small heading over the categories that are overspent or whose plan's part isn't in, listed first.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs money'**
+  String get planMoveNeedsHeading;
+
+  /// Budget page: at the end of the words on the row the pointer is on, and the heading of the list it opens under the row (#764), which moves money into or out of the category
   ///
   /// In en, this message translates to:
   /// **'Move money'**
@@ -10300,12 +10420,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Swap'**
   String get planMoveSwap;
-
-  /// Budget page, move box: tooltip on Swap
-  ///
-  /// In en, this message translates to:
-  /// **'Move money the other way'**
-  String get planMoveSwapTip;
 
   /// Category Edit, under Set aside each month: label of the field for one month's own amount. month is a month's name.
   ///
