@@ -4801,6 +4801,24 @@ class WordsEn extends Words {
   String get planOnTrack => 'on track';
 
   @override
+  String planReadyOf(String ready, String amount) {
+    return '$ready of $amount ready';
+  }
+
+  @override
+  String planReadyAll(String amount) {
+    return 'All $amount ready';
+  }
+
+  @override
+  String planPartInMonth(String month) {
+    return '$month’s part is in';
+  }
+
+  @override
+  String get planPartInPay => 'This pay period’s part is in';
+
+  @override
   String planShort(String amount) {
     return '$amount short';
   }
@@ -4957,9 +4975,6 @@ class WordsEn extends Words {
   String planKeyBeganInside(String date) {
     return 'Income and spending before $date, when the budget began, aren’t counted.';
   }
-
-  @override
-  String get planMoveChooseCategory => 'Choose a category';
 
   @override
   String get planMoveNothingFrom =>
@@ -7388,9 +7403,6 @@ class WordsEn extends Words {
   String get planMoveAmount => 'Amount';
 
   @override
-  String get planMoveChoose => 'Choose a category';
-
-  @override
   String planMoveLeft(String amount) {
     return '$amount left';
   }
@@ -7453,13 +7465,96 @@ class WordsEn extends Words {
   String get planMoveInTip => 'Click to move money in from another category';
 
   @override
+  String planMoveHere(String amount) {
+    return 'Move $amount here…';
+  }
+
+  @override
+  String planMoveInto(String category) {
+    return 'Into $category';
+  }
+
+  @override
+  String planMoveOutOf(String category) {
+    return 'Out of $category';
+  }
+
+  @override
+  String planMoveThenLeft(String amount) {
+    return 'then $amount left';
+  }
+
+  @override
+  String planMoveThenOverspent(String amount) {
+    return 'then $amount overspent';
+  }
+
+  @override
+  String planMoveThenNotAssigned(String amount) {
+    return 'then $amount not assigned';
+  }
+
+  @override
+  String planMoveThenTooMuch(String amount) {
+    return 'then $amount assigned too much';
+  }
+
+  @override
+  String planMoveNeeds(String amount) {
+    return 'needs $amount';
+  }
+
+  @override
+  String planMoveNeedsGets(String need, String amount) {
+    return 'needs $need, a click moves $amount';
+  }
+
+  @override
+  String planMoveThenReady(String ready, String amount) {
+    return 'then $ready of $amount ready';
+  }
+
+  @override
+  String planMoveWarnReady(String category, String ready, String amount) {
+    return 'After this, $category will have $ready of $amount ready.';
+  }
+
+  @override
+  String planAssignOverspentTip(String amount) {
+    return 'Assigns $amount to cover what was spent. Not assigned stays the same: this spending already came off it.';
+  }
+
+  @override
+  String get planNotPaidYet => 'not paid yet';
+
+  @override
+  String planAssignFor(String amount, String date) {
+    return 'Assign $amount for $date';
+  }
+
+  @override
+  String planUnderPlan(String amount) {
+    return '$amount under plan';
+  }
+
+  @override
+  String planMoveStaysNotAssigned(String amount, String covered) {
+    return 'stays $amount: this $covered came off when it was spent';
+  }
+
+  @override
+  String planMoveThenNotAssignedPart(String amount, String covered) {
+    return 'then $amount not assigned: $covered of it came off when it was spent';
+  }
+
+  @override
+  String get planMoveNeedsHeading => 'Needs money';
+
+  @override
   String get planMoveMoney => 'Move money';
 
   @override
   String get planMoveSwap => 'Swap';
-
-  @override
-  String get planMoveSwapTip => 'Move money the other way';
 
   @override
   String planOnceMonth(String month) {

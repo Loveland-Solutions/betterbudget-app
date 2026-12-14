@@ -246,7 +246,15 @@ class PlanLine {
     this.finished = false,
     this.noBills = const [],
     this.dueHere = false,
+    this.unpaidBefore,
   });
+
+  /// The bill before the one this period saves for, when there was one
+  /// and no payment has been entered for it: its money is still in the
+  /// category, kept apart from what the next one asks (#357). The row
+  /// stays on it until its row is in (owner, 2026-12-14, #764). Null once
+  /// it's paid, when it was skipped, and before the plan's first bill.
+  final DateTime? unpaidBefore;
 
   final CategoryPlan plan;
 
@@ -2271,6 +2279,9 @@ class Budget {
           : base + before + assigned,
       noBills: noBills,
       dueHere: !counted(due).isAfter(p.end),
+      unpaidBefore: repeats && kept >= n0 && !paidEver.contains(dueOf(kept))
+          ? dueOf(kept)
+          : null,
     );
   }
 }

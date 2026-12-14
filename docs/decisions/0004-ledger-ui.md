@@ -9359,3 +9359,92 @@ The owner asked for a line saying the phone is behind.
   shorter wait than a day, for now. A look that fails for an hour may only be no
   signal.
 
+
+## A Budget row says when its payment is ready, and asks for money on the row (owner, 2026-12-14, #764)
+
+The owner: "The Budget page isn't user friendly. It isn't readily apparent when
+something (like rent spanning three months) is fully funded. Moving the money isn't
+intuitive." The design committee's reports were folded into three sketches. The
+owner picked **A** ("I like A").
+
+- **How much is ready, on the row.** A payment with a date (rent every three
+  months, a monthly bill, an amount by a date) has a bar of the whole payment and
+  the words "₮500,000 of ₮1,500,000 ready"; when it is all there, "All ₮1,500,000
+  ready" with a green tick and a full bar. The word is **ready**, not "fully
+  funded". A recurring payment's ready is never more than the row's Left: money
+  spent from the category isn't there for the payment (the two reviews). A row
+  that is paid, skipped, ended or not begun says that instead, with no bar.
+- **This period's part, in words.** When this month's share is assigned the row
+  says "December's part is in" (by pay: "This pay period's part is in"). Sketch A
+  drew that as a white mark across the bar and the owner asked "What are those
+  little vertical white lines for, though?": a mark that has to be explained is
+  said in words instead, and the bar carries no mark.
+- **Bars line up.** Every row's bar starts at the same place and is short
+  (110 to 180 points), so the words after it have room. Left's column gave up the
+  idle 116 points it kept for the "Move money" label; that label, shown when the
+  pointer is on a row, sits at the end of the row's words.
+- **A row that needs money asks on the row.** While Not assigned covers it:
+  "Assign ₮500,000", one click, as before, now also on a row that is overspent
+  (overspending has already come off Not assigned, so covering it takes nothing
+  more from it). When Not assigned can't cover it: "Move ₮8,000 here…", which
+  opens the list.
+- **Moving money is a list under the row, not a floating box.** It opens from the
+  row's link, from Left, or from "Move money". Two buttons say the way, "Into
+  Dining out" and "Out of Dining out" ("Swap" is gone: the first-time reader took
+  it for trading two categories). An amount, filled in with what the row needs;
+  then one line per place the money can come from or go to, each with what it has
+  and what it will have ("then ₮92,000 left", "then ₮5,000 overspent"). One click
+  on a line moves the money. Going out, the categories that need money come first
+  under "Needs money", and a click on one with no amount typed gives it what it
+  needs. More than the row has is said with the numbers and still goes through
+  (warn, don't block). Esc, Cancel, a click away or a second click on Left closes
+  it. One Undo puts both sides back.
+- **From the two reviews.** Taking money from a payment says what that does to
+  it: its line in the list reads "then ₮1,492,000 of ₮1,500,000 ready", and out of
+  the payment's own row the same is said under the amount ("After this, Rent will
+  have ₮1,492,000 of ₮1,500,000 ready."); the move still goes through. "Move
+  ₮8,000 here…" shows only while some category, or Not assigned, has money to
+  give; with none anywhere the row keeps Assign. What a need takes from Not
+  assigned is the need less what the row is already overspent. The Assign link
+  on an overspent row says, when pointed at, that Not assigned stays the same.
+  Going out with no amount typed, a category that needs more than the row has
+  says how much a click moves ("needs ₮8,000, a click moves ₮5,000"). Enter in
+  the amount goes to the first line, and Enter there moves the money. Pointing
+  at a row never takes away its link to make room for "Move money". A goal's
+  bar starts where every other bar does.
+- **Three answers from the owner** (2026-12-14: "go with your recommendation
+  on all three"), to questions the budget app review raised:
+  - *The Not assigned line when it doesn't change.* Covering an overspent row
+    from Not assigned leaves Not assigned where it was, and "₮1,200,000 … then
+    ₮1,200,000 not assigned" read as broken, or as free money. The line says
+    why: "stays ₮1,200,000: this ₮8,000 came off when it was spent"; with more
+    typed than the row is overspent, "then ₮1,188,000 not assigned: ₮8,000 of
+    it came off when it was spent". Rejected: leaving the two figures.
+  - *A category that money was moved out of.* Entertainment, planned and
+    assigned ₮100,000, gives ₮8,000 to Dining out; it then asked for it back
+    in blue all month and sat under "Needs money" in every list. A category
+    that isn't a payment, with money already in its part, says "₮8,000 under
+    plan" in gray, with no link, and isn't under "Needs money". A part with
+    nothing in it yet (a new month, or the next month's days in a paycheck)
+    still offers Assign. The blue links stay for overspending and for
+    payments. Rejected: remembering each move so the row wouldn't ask (a
+    change to what the file holds, for a quieter row). Assign what's planned
+    at the top still counts it.
+  - *A payment whose date passed with no row entered.* Rent due 11.20, not
+    typed in yet: December's row had moved on to "02.20 Rent · ₮0 of
+    ₮1,500,000 ready" beside a Left of ₮1,500,000. While the earlier payment
+    has no row and its money is still in the category, the row stays on it:
+    its date, how much of it is ready from what the category holds, "not paid
+    yet" once the date is past, and no tick beside a past date. The next
+    payment is still asked for, by its date: "Assign ₮500,000 for 02.20".
+    Entering the row, or "No bill this time", moves the row on. A payment due
+    in the period on screen, past its date and not paid, also says "not paid
+    yet" and has no tick. Rejected: keeping the row on the next payment with
+    the words "11.20's ₮1,500,000 not paid yet". What is counted didn't
+    change: the budget already kept an unpaid payment's money apart (#357).
+- Rejected: **B** (a Payment column at the end of each row for how much of the
+  payment is ready, and a Move money button that turns the page's own rows into
+  the picker: click the Left it comes from, then the Left it goes to) and **C**
+  (a card at the top of the page listing what still needs money, away from the
+  rows). Rejected too: "Put in ₮500,000" on the sketch's button, a slip; the word
+  is **Assign**.

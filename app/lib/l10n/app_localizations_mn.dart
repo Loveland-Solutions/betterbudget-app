@@ -4627,6 +4627,24 @@ class WordsMn extends Words {
   String get planOnTrack => 'хэвийн явж байна';
 
   @override
+  String planReadyOf(String ready, String amount) {
+    return 'Бэлэн: $ready / $amount';
+  }
+
+  @override
+  String planReadyAll(String amount) {
+    return 'Бүгд бэлэн: $amount';
+  }
+
+  @override
+  String planPartInMonth(String month) {
+    return '$monthын хэсгийг хуваарилсан';
+  }
+
+  @override
+  String get planPartInPay => 'Энэ орлогын үеийн хэсгийг хуваарилсан';
+
+  @override
   String planShort(String amount) {
     return '$amount дутуу';
   }
@@ -4783,9 +4801,6 @@ class WordsMn extends Words {
   String planKeyBeganInside(String date) {
     return 'Төсөв эхэлсэн өдөр $date. Түүнээс өмнөх орлого, зарлага тооцогдохгүй.';
   }
-
-  @override
-  String get planMoveChooseCategory => 'Ангилал сонгоно уу';
 
   @override
   String get planMoveNothingFrom =>
@@ -7146,9 +7161,6 @@ class WordsMn extends Words {
   String get planMoveAmount => 'Дүн';
 
   @override
-  String get planMoveChoose => 'Ангилал сонгох';
-
-  @override
   String planMoveLeft(String amount) {
     return '$amount үлдсэн';
   }
@@ -7211,13 +7223,96 @@ class WordsMn extends Words {
   String get planMoveInTip => 'Дарж өөр ангиллаас мөнгө шилжүүлж авах';
 
   @override
+  String planMoveHere(String amount) {
+    return '$amount энд шилжүүлэх…';
+  }
+
+  @override
+  String planMoveInto(String category) {
+    return '$category ангилал руу';
+  }
+
+  @override
+  String planMoveOutOf(String category) {
+    return '$category ангиллаас';
+  }
+
+  @override
+  String planMoveThenLeft(String amount) {
+    return 'дараа нь $amount үлдэнэ';
+  }
+
+  @override
+  String planMoveThenOverspent(String amount) {
+    return 'дараа нь $amount хэтэрнэ';
+  }
+
+  @override
+  String planMoveThenNotAssigned(String amount) {
+    return 'дараа нь хуваарилаагүй $amount үлдэнэ';
+  }
+
+  @override
+  String planMoveThenTooMuch(String amount) {
+    return 'дараа нь $amount илүү хуваарилсан болно';
+  }
+
+  @override
+  String planMoveNeeds(String amount) {
+    return '$amount хэрэгтэй';
+  }
+
+  @override
+  String planMoveNeedsGets(String need, String amount) {
+    return '$need хэрэгтэй, дарвал $amount шилжинэ';
+  }
+
+  @override
+  String planMoveThenReady(String ready, String amount) {
+    return 'дараа нь бэлэн: $ready / $amount';
+  }
+
+  @override
+  String planMoveWarnReady(String category, String ready, String amount) {
+    return 'Үүний дараа $category ангилалд бэлэн нь $ready / $amount болно.';
+  }
+
+  @override
+  String planAssignOverspentTip(String amount) {
+    return 'Зарцуулсныг нөхөхөөр $amount хуваарилна. Хуваарилаагүй мөнгө өөрчлөгдөхгүй: энэ зарлагыг түүнээс аль хэдийн хассан.';
+  }
+
+  @override
+  String get planNotPaidYet => 'төлөөгүй байна';
+
+  @override
+  String planAssignFor(String amount, String date) {
+    return '$date-ны төлбөрт $amount хуваарилах';
+  }
+
+  @override
+  String planUnderPlan(String amount) {
+    return 'төлөвлөснөөс $amount бага';
+  }
+
+  @override
+  String planMoveStaysNotAssigned(String amount, String covered) {
+    return '$amount хэвээр үлдэнэ: энэ $covered-г зарцуулах үед нь хассан';
+  }
+
+  @override
+  String planMoveThenNotAssignedPart(String amount, String covered) {
+    return 'дараа нь хуваарилаагүй $amount үлдэнэ: үүний $covered-г зарцуулах үед нь хассан';
+  }
+
+  @override
+  String get planMoveNeedsHeading => 'Мөнгө хэрэгтэй';
+
+  @override
   String get planMoveMoney => 'Мөнгө шилжүүлэх';
 
   @override
   String get planMoveSwap => 'Эргүүлэх';
-
-  @override
-  String get planMoveSwapTip => 'Мөнгийг эсрэг чиглэлд шилжүүлэх';
 
   @override
   String planOnceMonth(String month) {

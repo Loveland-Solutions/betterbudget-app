@@ -223,6 +223,10 @@ class _BudgetPageState extends State<_BudgetPage> {
   /// The category open in Edit under its row.
   int? _open;
 
+  /// The category whose list for moving money is open under its row
+  /// (#764), and whether the money comes in to it.
+  ({int id, bool inward})? _moving;
+
   /// Edit was opened from the plan's note: the cursor starts in its amount.
   bool _openAtPlan = false;
 
@@ -235,6 +239,7 @@ class _BudgetPageState extends State<_BudgetPage> {
     _tab = _BudgetTab.spending;
     _period = null;
     _editing = null;
+    _moving = null;
     _openAtPlan = false;
     _open = id;
   });
@@ -246,7 +251,10 @@ class _BudgetPageState extends State<_BudgetPage> {
       return;
     }
     // Over an open Edit, which keeps what was typed in it (#163).
-    setState(() => _editing = null);
+    setState(() {
+      _editing = null;
+      _moving = null;
+    });
     _newCategory();
   }
 
@@ -499,7 +507,10 @@ class _BudgetPageState extends State<_BudgetPage> {
     ];
 
     void edit(int? id) {
-      setState(() => _editing = id);
+      setState(() {
+        _editing = id;
+        if (id != null) _moving = null;
+      });
       if (id == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) widget.onKeysBack();
@@ -606,12 +617,35 @@ class _BudgetPageState extends State<_BudgetPage> {
     );
     final expectedPay = pay.expected, fromPay = pay.came;
     final payToCome = pay.toCome;
+
+    /// Opens the list under [id]'s row that moves money into it or out
+    /// of it (#764), closing Edit; a second ask for the one that's open,
+    /// or null, closes it.
+    void moveMoney(int? id, {bool inward = true}) {
+      final same = id != null && _moving == (id: id, inward: inward);
+      setState(() {
+        _moving = id == null || same ? null : (id: id, inward: inward);
+        if (_moving != null) {
+          _open = null;
+          _editing = null;
+        }
+      });
+      if (_moving == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onKeysBack();
+        });
+      }
+    }
+
     void open(int? id, {bool atPlan = false}) {
       final was = _open;
       setState(() {
         _open = id;
         _openAtPlan = atPlan;
-        if (id != null) _editing = null;
+        if (id != null) {
+          _editing = null;
+          _moving = null;
+        }
       });
       if (id != null) widget.onEditOpens();
       if (id == null) {
@@ -714,17 +748,115 @@ class _BudgetPageState extends State<_BudgetPage> {
           ),
         (t.planSaved, others.where((x) => saved.contains(x.id))),
       ];
+      // A payment or goal being saved for now (#764): how much of the
+      // whole of it is ready. Not one paid or skipped this period, ended,
+      // or not begun: those say what they did. A payment's is never more
+      // than its Left: money spent from the category isn't there for it
+      // (the two reviews). A goal's is what was set aside, since buying
+      // early isn't falling behind (owner, 2026-11-13).
+      _Ready? readyOf(AccountInfo x) {
+        final l = budget.lines[x.id];
+        final p = l?.plan;
+        if (l == null || p == null || !isBill(x)) return null;
+        final whole = p.plan.amount;
+        if (p.plan.kind != PlanKind.byDate ||
+            whole <= 0 ||
+            p.ended ||
+            p.waiting ||
+            p.finished ||
+            p.pastDate ||
+            p.noBills.isNotEmpty ||
+            l.paidOn != null) {
+          return null;
+        }
+        final toward = p.toward > 0 ? p.toward : 0;
+        final held = l.left > 0 ? l.left : 0;
+        final recurring = typeIn(x) == CategoryType.bill;
+        // The payment before this one has no row yet and its money is
+        // still here: the row stays on it until it's entered (owner,
+        // 2026-12-14). What the category holds is what's ready for it.
+        if (recurring && p.unpaidBefore != null && held > 0) {
+          return (ready: held, whole: whole, unpaid: p.unpaidBefore);
+        }
+        return (
+          ready: recurring && held < toward ? held : toward,
+          whole: whole,
+          unpaid: null,
+        );
+      }
+
+      // What a plan's part still asks on the row and in the lists. A
+      // category that isn't a payment, with money already in its part,
+      // doesn't ask for the rest in blue: taking some out for another
+      // category would have it ask for that back all month (owner,
+      // 2026-12-14). A part with nothing in it yet still asks.
+      int planNeedOf(AccountInfo x) {
+        final l = budget.lines[x.id];
+        if (l == null || finished || l.toAssign <= 0) return 0;
+        if (!isBill(x)) {
+          final p = l.plan;
+          final parts = p?.shares ?? const [];
+          final begun = parts.isEmpty
+              ? l.assigned > 0
+              : !parts.indexed.any(
+                  (s) =>
+                      s.$2.amount > 0 &&
+                      (s.$1 >= p!.held.length || p.held[s.$1] <= 0),
+                );
+          if (begun) return 0;
+        }
+        return l.toAssign;
+      }
+
       final choices = <_MoveChoice>[
         if (pool.isNotEmpty)
-          (category: null, left: pool.first.notAssigned, heading: null),
+          (
+            category: null,
+            left: pool.first.notAssigned,
+            heading: null,
+            ready: null,
+          ),
         for (final (heading, xs) in groups)
-          for (final (i, x) in xs.indexed)
+          for (final x in xs)
             (
               category: x,
               left: budget.lines[x.id]!.left,
-              heading: i == 0 ? heading : null,
+              heading: heading,
+              ready: readyOf(x),
             ),
       ];
+      // What a category needs now (#764): its plan's part for this period
+      // not assigned yet, or what it's overspent. A finished period asks
+      // nothing (#468), and spent ahead by a paycheck is no shortfall.
+      int needOf(AccountInfo x) {
+        final l = budget.lines[x.id];
+        if (l == null) return 0;
+        final wants = planNeedOf(x);
+        if (wants > 0) return wants;
+        return l.left < 0 && aheadOf(x) == null && !finished ? -l.left : 0;
+      }
+
+      final canMove = line != null && choices.isNotEmpty;
+      final need = needOf(c);
+      // A row that needs money says so (#764). While Not assigned can give
+      // it, Assign does that in one click: a plan's part it covers, or
+      // overspending, which already came off Not assigned, while that
+      // isn't below zero. Otherwise the money has to come from another
+      // category, and the row says "Move ₮8,000 here…", which opens the
+      // list of where from.
+      final notAssigned = pool.isEmpty ? 0 : pool.first.notAssigned;
+      // What the need would take from Not assigned: all of it, less what
+      // the row is overspent, which is off it already.
+      final overspent = line != null && line.left < 0 ? -line.left : 0;
+      final takes = need > overspent ? need - overspent : 0;
+      final covered = takes > 0 ? notAssigned >= takes : notAssigned >= 0;
+      // Offered only while some category, or Not assigned, has money to
+      // give: with none anywhere the list would be empty, and Assign says
+      // what it does to Not assigned.
+      final askHere =
+          canMove && need > 0 && !covered && choices.any((x) => x.left > 0);
+      final assignNeed = need > 0 && !askHere && line != null;
+      final moving = _moving?.id == c.id && canMove ? _moving!.inward : null;
       // How used up it is (#241), which colors its bar; not under Saved,
       // which fills rather than empties (how far along is the Savings
       // page's, #103).
@@ -795,19 +927,84 @@ class _BudgetPageState extends State<_BudgetPage> {
         for (final d in planLine?.noBills ?? const <DateTime>[])
           (date: d, skipped: true),
       ]..sort((a, b) => a.date.compareTo(b.date));
+      // How much of this row's payment is ready, as a bar and in words.
+      final readyNow = billOne ? readyOf(c) : null;
+      final saving = readyNow != null;
+      final whole = readyNow?.whole ?? 0;
+      final allReady = saving && readyNow.ready >= whole;
+      final toward = allReady ? whole : readyNow?.ready ?? 0;
+      // The payment the row stands on, when it isn't this period's: one
+      // before it, not paid yet.
+      final owed = readyNow?.unpaid;
+      // Its date has gone by and no payment is in: no tick beside a date
+      // that's past, which would read as done (budget app review).
+      final stoodOn =
+          owed ?? (planLine?.dueHere ?? false ? planLine!.due : null);
+      final notPaid =
+          saving &&
+          typeIn(c) == CategoryType.bill &&
+          stoodOn != null &&
+          stoodOn.isBefore(dateOnly(widget.today));
+      // Under its plan with money already in: said quietly, no link.
+      final under = line != null && toAssign > 0 && planNeedOf(c) == 0;
       final row = _CategoryRow(
         key: ValueKey('category-${c.id}'),
         category: c,
         menuFocus: _dotsOf(c.id),
         striped: striped,
+        ready: saving
+            ? (share: toward / whole, all: allReady && !notPaid)
+            : null,
+        underPlan: under && need == 0 ? planMoney(toAssign, currency) : null,
+        // The link is for the payment after the one the row stands on.
+        assignFor: owed != null && planLine?.due != null
+            ? shortDate(planLine!.due!)
+            : null,
+        readyWords: !saving
+            ? null
+            : allReady
+            ? t.planReadyAll(formatShort(whole, currency: currency))
+            : t.planReadyOf(
+                formatShort(toward, currency: currency),
+                formatShort(whole, currency: currency),
+              ),
+        // This period asked for a part, and it's in.
+        partIn:
+            saving &&
+                owed == null &&
+                !allReady &&
+                planLine!.planned > 0 &&
+                line!.toAssign == 0
+            ? (period.label == payPeriodLabel
+                  ? t.planPartInPay
+                  : t.planPartInMonth(monthName(t, period.start.month)))
+            : null,
         planNote: note,
-        assignPlanned: toAssign == 0 ? null : planMoney(toAssign, currency),
-        onAssignPlanned: () => widget.onSetAmount(c, period, planLine!.planned),
+        // Not while the row's list is open: the list is the way then.
+        assignPlanned: assignNeed && moving == null
+            ? planMoney(need, currency)
+            : null,
+        // Covering what's overspent takes nothing from Not assigned, and
+        // the link's sentence says so.
+        assignCovers: planNeedOf(c) == 0,
+        moveHere: askHere ? planMoney(need, currency) : null,
+        moving: moving,
+        onMoveOpen: canMove
+            ? (inward) => moveMoney(c.id, inward: inward)
+            : null,
+        // A plan's part brings Assigned to what the plan wants. What's
+        // overspent comes from Not assigned as a move does, which lands
+        // in the right paycheck of a month.
+        onAssignPlanned: () => planNeedOf(c) > 0
+            ? widget.onSetAmount(c, period, line!.assigned + need)
+            : widget.onMove(period, null, c, need),
         // A bill that comes again, due in this period and not paid yet,
         // in a period not over, or one still waiting in the ledger from a
         // month that's over (#363): a bill further ahead is skipped from
         // its own period's page.
-        billState: billState,
+        billState: owed != null && notPaid
+            ? t.planNotPaidYet
+            : billState ?? (notPaid ? t.planNotPaidYet : null),
         // The date it waits on, before its name, in the app's MM.DD
         // (the committee: "1st" can't say a yearly date, nor Mongolian).
         dueDay: typeIn(c) != CategoryType.bill
@@ -815,6 +1012,7 @@ class _BudgetPageState extends State<_BudgetPage> {
             // Skipped: the date skipped, not the next one, which beside
             // "Skipped" would read as the one skipped (the words member).
             : switch (planLine?.noBills.firstOrNull ??
+                  owed ??
                   planLine?.due ??
                   planLine?.plan.due) {
                 final d? => shortDate(d),
@@ -822,9 +1020,9 @@ class _BudgetPageState extends State<_BudgetPage> {
               },
         dueQuiet:
             line?.paidOn != null || (planLine?.noBills.isNotEmpty ?? false),
-        assignTotal: planLine == null
+        assignTotal: line == null
             ? null
-            : planMoney(planLine.planned, currency),
+            : planMoney(line.assigned + need, currency),
         billBehind: (line?.short ?? 0) > 0,
         open: _open == c.id,
         onOpen: () => open(c.id),
@@ -887,8 +1085,6 @@ class _BudgetPageState extends State<_BudgetPage> {
           null => null,
         },
         currency: currency,
-        moveChoices: choices,
-        onMove: (from, to, amount) => widget.onMove(period, from, to, amount),
         editing: _editing == c.id,
         onEdit: () => edit(c.id),
         onAssign: (amount, {required int next}) {
@@ -903,46 +1099,70 @@ class _BudgetPageState extends State<_BudgetPage> {
         key: ValueKey('category-row-${c.id}'),
         duration: grow,
         // The row stays in one place whether Edit is open or not, so it
-        // keeps its state and its ⋯'s focus (#163).
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            row,
-            if (_open == c.id)
-              _CategoryEditor(
-                key: ValueKey('category-editor-${c.id}'),
-                keep: widget.keep.of(c, widget.today),
-                category: c,
-                data: data,
-                period: period,
-                today: widget.today,
-                assigned: line?.assigned ?? 0,
-                holds: isCurrent ? line?.left ?? 0 : null,
-                currencies: currencies,
-                usage: usage == null ? null : _usageText(t, usage),
-                atPlan: _openAtPlan,
-                bills: switches,
-                loan: Budget.loanOfCategory(data, c.id) != null,
-                onBills: (skip, back) async {
-                  for (final d in skip) {
-                    await widget.onSkipBill(c, d, line?.left ?? 0);
-                  }
-                  for (final d in back) {
-                    await widget.onBringBackBill(c, d);
-                  }
-                },
-                onShowAllRows: () => widget.onShowAllRows(c),
-                onArchive: () {
-                  open(null);
-                  widget.onArchive(c);
-                },
-                onCancel: () => open(null),
-                onSave: (e) {
-                  open(null);
-                  widget.onSave(c, e);
-                },
-              ),
-          ],
+        // keeps its state and its ⋯'s focus (#163). A click anywhere but
+        // the row and its list for moving money closes that list.
+        child: TapRegion(
+          enabled: moving != null,
+          onTapOutside: (_) => moveMoney(null),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row,
+              if (moving != null)
+                _MoveStrip(
+                  key: ValueKey('move-strip-${c.id}'),
+                  here: c,
+                  left: line!.left,
+                  inward: moving,
+                  // What the row is short, the figure it already says.
+                  fill: need > 0 ? need : (line.left < 0 ? -line.left : 0),
+                  currency: currency,
+                  choices: choices,
+                  needs: {for (final x in others) x.id: needOf(x)},
+                  ready: readyNow,
+                  onTurn: () => moveMoney(c.id, inward: !moving),
+                  onCancel: () => moveMoney(null),
+                  onMove: (from, to, amount) {
+                    moveMoney(null);
+                    widget.onMove(period, from, to, amount);
+                  },
+                ),
+              if (_open == c.id)
+                _CategoryEditor(
+                  key: ValueKey('category-editor-${c.id}'),
+                  keep: widget.keep.of(c, widget.today),
+                  category: c,
+                  data: data,
+                  period: period,
+                  today: widget.today,
+                  assigned: line?.assigned ?? 0,
+                  holds: isCurrent ? line?.left ?? 0 : null,
+                  currencies: currencies,
+                  usage: usage == null ? null : _usageText(t, usage),
+                  atPlan: _openAtPlan,
+                  bills: switches,
+                  loan: Budget.loanOfCategory(data, c.id) != null,
+                  onBills: (skip, back) async {
+                    for (final d in skip) {
+                      await widget.onSkipBill(c, d, line?.left ?? 0);
+                    }
+                    for (final d in back) {
+                      await widget.onBringBackBill(c, d);
+                    }
+                  },
+                  onShowAllRows: () => widget.onShowAllRows(c),
+                  onArchive: () {
+                    open(null);
+                    widget.onArchive(c);
+                  },
+                  onCancel: () => open(null),
+                  onSave: (e) {
+                    open(null);
+                    widget.onSave(c, e);
+                  },
+                ),
+            ],
+          ),
         ),
       );
     }
@@ -2303,9 +2523,11 @@ const double _tabFeet = 41;
 /// the tabs and a few rows (#234).
 const double _categoriesRoom = 240;
 
-/// Left is wider: on the row the pointer is on, "Move money" goes beside
-/// its amount (owner, 2026-10-23), in both languages.
-const double _leftWidth = _amountWidth + 116;
+/// Left is as wide as the other amounts. It kept 116 points more, blank on
+/// every row, for the "Move money" the pointed-at row shows (owner,
+/// 2026-10-23); that label is now at the end of the row's words, so a
+/// payment's bar and how much of it is ready have the room (#764).
+const double _leftWidth = _amountWidth;
 
 /// Two dotted lines down the list, between Assigned and Spent and between
 /// Spent and Left (owner, 2026-10-07). Each row and the headings draw their
@@ -2348,7 +2570,18 @@ class _ColumnLines extends CustomPainter {
 /// bar starts at the same place down the list.
 const double _barMax = 180;
 
-const double _barNameShare = 0.42;
+/// A window too narrow for [_barMax] and a payment's words draws every
+/// bar shorter, all still one length: [_barShare] of the room before
+/// Assigned, never under [_barMin] (#764).
+const double _barMin = 110;
+const double _barShare = 0.16;
+
+/// The room a recurring payment's date takes before its name. Its name's
+/// column is that much narrower, so its bar starts where every row's does
+/// (#764).
+const double _dueWidth = 48;
+
+const double _barNameShare = 0.3;
 const double _barNameMin = 170;
 const double _barNameMax = 300;
 
@@ -3218,11 +3451,18 @@ class _CategoryRow extends StatefulWidget {
     this.dueQuiet = false,
     this.billBehind = false,
     this.flags = const [],
-    this.moveChoices = const [],
-    this.onMove,
+    this.onMoveOpen,
+    this.moving,
+    this.moveHere,
+    this.assignCovers = false,
+    this.underPlan,
+    this.assignFor,
     this.bar,
     this.usedWords,
     this.bill = false,
+    this.ready,
+    this.readyWords,
+    this.partIn,
   });
   final AccountInfo category;
 
@@ -3237,10 +3477,31 @@ class _CategoryRow extends StatefulWidget {
   /// that money is spoken for (owner, 2026-10-07, on the phone).
   final bool bill;
 
-  /// What the box under Left can move money to or from: Not assigned
-  /// first, then the other categories in its currency.
-  final List<_MoveChoice> moveChoices;
-  final void Function(AccountInfo? from, AccountInfo? to, int amount)? onMove;
+  /// Opens the list under the row that moves money, [inward] or out
+  /// (#764), or closes it when it's open that way; null with nothing to
+  /// trade with.
+  final void Function(bool inward)? onMoveOpen;
+
+  /// That list is open under the row, with money coming in (true) or
+  /// going out; null, it's closed.
+  final bool? moving;
+
+  /// "₮8,000" when the row needs money Not assigned can't give in one
+  /// click (overspent, or its plan's part): the row says "Move ₮8,000
+  /// here…", which opens the list with money coming in.
+  final String? moveHere;
+
+  /// The Assign link covers overspending, which is off Not assigned
+  /// already.
+  final bool assignCovers;
+
+  /// "₮8,000 under plan": Assigned is short of the plan's part by this,
+  /// with money already in it. Said in gray, with no link.
+  final String? underPlan;
+
+  /// The date of the payment the Assign link is for, when the row stands
+  /// on an earlier one not paid yet: "Assign ₮500,000 for 02.20".
+  final String? assignFor;
 
   /// It's open in Edit under the row.
   final bool open;
@@ -3275,6 +3536,26 @@ class _CategoryRow extends StatefulWidget {
   /// account put away is a warning, as on any row (#483).
   final String? billState;
   final bool billBehind;
+
+  /// A recurring payment or goal still being saved for (#764, the owner's
+  /// pick A of three, 2026-12-14: "It isn't readily apparent when something
+  /// (like rent spanning three months) is fully funded"): how much of the
+  /// whole payment is in the category, 0 to 1, drawn as the bar every other
+  /// row has, gold while it fills and whole and green when [all] of it is
+  /// there. Null on a row that isn't saving for one now (paid, skipped,
+  /// ended, not begun), which reads as it did.
+  final ({double share, bool all})? ready;
+
+  /// Beside [ready], in place of the payment's amount alone:
+  /// "₮1,000,000 of ₮1,500,000 ready", or "All ₮1,500,000 ready".
+  final String? readyWords;
+
+  /// "December's part is in": this period's part is assigned and the whole
+  /// payment isn't ready yet, so a row with nothing to do says so rather
+  /// than saying nothing. It was a white mark on the bar in the sketch
+  /// (owner, 2026-12-14: "What are those little vertical white lines for,
+  /// though?": said in words instead).
+  final String? partIn;
 
   /// A recurring payment's date, MM.DD, before its name; '' for none yet,
   /// null on any other row. [dueQuiet]: paid or skipped, in the quieter ink.
@@ -3320,6 +3601,7 @@ class _CategoryRow extends StatefulWidget {
 
 class _CategoryRowState extends State<_CategoryRow> {
   final _menu = MenuController();
+
   bool _hover = false;
   DateTime? _lastTap;
 
@@ -3350,16 +3632,32 @@ class _CategoryRowState extends State<_CategoryRow> {
     final some = (widget.line?.assigned ?? 0) > 0;
     final state = oneLine ? widget.billState : note?.state;
     final said = <_Said>[
-      // A bill's amount: the first to give way.
+      // A bill's amount, or how much of it is ready (#764).
       if (oneLine)
         (
           key: ValueKey('plan-note-${c.id}'),
-          text: note!.amount,
+          text: widget.readyWords ?? note!.amount,
           style: onest(12.5, color: Mid.ink2, tabular: true),
-          tip: '${note.text}\n${t.planEditTip}',
+          tip: '${note!.text}\n${t.planEditTip}',
           onTap: widget.onPlan,
           rank: 4,
+          tick: widget.ready?.all ?? false,
+          // Without room for the count, the payment's amount alone.
+          shorter: widget.readyWords == null ? null : note.amount,
         ),
+      // This period's part is in: the first to give way.
+      if (oneLine)
+        if (widget.partIn case final words?)
+          (
+            key: ValueKey('plan-part-in-${c.id}'),
+            text: words,
+            style: onest(12, color: Mid.ink2),
+            tip: null,
+            onTap: null,
+            rank: 5,
+            tick: false,
+            shorter: null,
+          ),
       for (final (i, f) in widget.flags.indexed)
         (
           key: ValueKey('line-flag-${c.id}-$i'),
@@ -3368,6 +3666,8 @@ class _CategoryRowState extends State<_CategoryRow> {
           tip: f.text,
           onTap: f.onTap,
           rank: 0,
+          tick: false,
+          shorter: null,
         ),
       if (state != null)
         (
@@ -3383,24 +3683,58 @@ class _CategoryRowState extends State<_CategoryRow> {
           tip: planText,
           onTap: null,
           rank: state == t.planBillLate ? 1 : 3,
+          tick: false,
+          shorter: null,
         ),
+      // It needs money from somewhere (#764): where is asked in the list
+      // this opens, and nothing moves until a line there is clicked.
+      if (widget.moveHere case final amount?)
+        if (widget.moving != true)
+          (
+            key: ValueKey('move-here-${c.id}'),
+            text: t.planMoveHere(amount),
+            style: onest(12, weight: 500, color: Mid.blue, tabular: true),
+            tip: [?planText, t.planMoveInTip].join('\n'),
+            onTap: () => widget.onMoveOpen?.call(true),
+            rank: 2,
+            tick: false,
+            shorter: null,
+          ),
       if (widget.assignPlanned case final amount?)
         (
           key: ValueKey('plan-assign-${c.id}'),
           // "more" once some is in, so it can't read as replacing it.
-          text: some ? t.planAssignMore(amount) : t.planAssignThis(amount),
+          text: switch (widget.assignFor) {
+            final date? => t.planAssignFor(amount, date),
+            null => some ? t.planAssignMore(amount) : t.planAssignThis(amount),
+          },
           style: onest(12, weight: 500, color: Mid.blue, tabular: true),
           // The plan it's toward, then where the money comes from and
           // what Assigned will be: two whole sentences, a line each.
           tip: [
             ?planText,
-            if (some && widget.assignTotal != null)
+            if (widget.assignCovers)
+              t.planAssignOverspentTip(amount)
+            else if (some && widget.assignTotal != null)
               t.planAssignMoreLinkTip(amount, widget.assignTotal!)
             else
               t.planAssignLinkTip(amount),
           ].join('\n'),
           onTap: widget.onAssignPlanned,
           rank: 2,
+          tick: false,
+          shorter: null,
+        ),
+      if (widget.underPlan case final amount?)
+        (
+          key: ValueKey('plan-under-${c.id}'),
+          text: t.planUnderPlan(amount),
+          style: onest(12, color: Mid.ink3, tabular: true),
+          tip: planText,
+          onTap: null,
+          rank: 4,
+          tick: false,
+          shorter: null,
         ),
     ];
     return MenuAnchor(
@@ -3447,7 +3781,7 @@ class _CategoryRowState extends State<_CategoryRow> {
                 children: [
                   if (widget.dueDay case final day?)
                     SizedBox(
-                      width: 48,
+                      width: _dueWidth,
                       child: Text(
                         day,
                         key: ValueKey('due-${c.id}'),
@@ -3475,10 +3809,31 @@ class _CategoryRowState extends State<_CategoryRow> {
                     child: _NameAndSpot(
                       category: c,
                       bill: oneLine,
+                      dueWide: widget.dueDay == null ? 0 : _dueWidth,
                       planText: widget.planNote?.text,
-                      bar: oneLine ? null : widget.bar,
-                      usedWords: widget.usedWords,
+                      // A payment's bar is how much of it is ready
+                      // (#764); its words are the plan's sentence.
+                      bar: oneLine
+                          ? switch (widget.ready) {
+                              final r? => (left: r.share, over: false),
+                              null => null,
+                            }
+                          : widget.bar,
+                      usedWords: oneLine ? planText : widget.usedWords,
                       said: said,
+                      // On the row the pointer is on, while there's
+                      // something to trade with.
+                      onMove:
+                          _hover &&
+                              widget.onMoveOpen != null &&
+                              widget.moving == null
+                          ? () => widget.onMoveOpen!(
+                              (widget.line?.left ?? 0) <= 0,
+                            )
+                          : null,
+                      moveTip: (widget.line?.left ?? 0) <= 0
+                          ? t.planMoveInTip
+                          : t.planMoveOutTip,
                     ),
                   ),
                   if (widget.line case final line?) ...[
@@ -3559,11 +3914,16 @@ class _CategoryRowState extends State<_CategoryRow> {
                           _MoveLeft(
                             key: ValueKey('move-${c.id}'),
                             rowHover: _hover,
+                            open: widget.moving != null,
                             category: c,
                             left: line.left,
-                            currency: widget.currency,
-                            choices: widget.moveChoices,
-                            onMove: widget.onMove,
+                            // Open: a click closes it, whichever way.
+                            onOpen: switch (widget.onMoveOpen) {
+                              null => null,
+                              final open => () => open(
+                                widget.moving ?? line.left <= 0,
+                              ),
+                            },
                             // Said first when Left is pointed at: spent
                             // ahead by a paycheck; or, on a bill holding
                             // money, what that money is for (it was a
@@ -3623,9 +3983,21 @@ class _CategoryRowState extends State<_CategoryRow> {
   }
 }
 
-/// One side a move can trade with: a category, or Not assigned (null),
-/// what it has left, and the heading it starts (Bills, Saved), if any.
-typedef _MoveChoice = ({AccountInfo? category, int left, String? heading});
+/// How much of a payment being saved for is ready, of the whole of it.
+/// [unpaid]: the row stands on an earlier payment not paid yet, due then,
+/// and [ready] is what the category holds.
+typedef _Ready = ({int ready, int whole, DateTime? unpaid});
+
+/// One side a move can trade with: Not assigned ([category] null) or a
+/// category, with what it has left, the section it's listed under
+/// (Recurring payments, Saved; none for Not assigned), and, for a
+/// payment being saved for, how much of it is ready.
+typedef _MoveChoice = ({
+  AccountInfo? category,
+  int left,
+  String? heading,
+  _Ready? ready,
+});
 
 /// A category's name and, after it, the one spot that says what its row
 /// needs, on one line (owner, 2026-11-16, of the lines that sat under a
@@ -3635,24 +4007,40 @@ typedef _MoveChoice = ({AccountInfo? category, int left, String? heading});
 /// After the name: the bar, then what [said] holds. When there isn't room
 /// for all of it, the lowest `rank` stays and the bar is the first to go,
 /// so at the window's smallest the spot holds a warning if there is one,
-/// otherwise the Assign link, otherwise the bar. The bar is its full
-/// length or not there. A long name is cut, never wrapped, and the note
-/// the person wrote is a mark after it; each says the whole of itself
-/// when pointed at.
+/// otherwise the Assign link, otherwise the bar. A payment's bar is how
+/// much of it is ready (#764), so it stays ahead of the payment's amount
+/// and anything less needed. A long name is cut, never wrapped, and the
+/// note the person wrote is a mark after it; each says the whole of
+/// itself when pointed at.
 class _NameAndSpot extends StatelessWidget {
   const _NameAndSpot({
     required this.category,
     required this.bill,
+    required this.dueWide,
     required this.planText,
     required this.bar,
     required this.usedWords,
     required this.said,
+    this.onMove,
+    this.moveTip,
   });
+
+  /// "Move money", at the end of the row's words while the pointer is on
+  /// the row (#764): a click opens the list under the row. Null: not shown.
+  final VoidCallback? onMove;
+  final String? moveTip;
 
   final AccountInfo category;
 
-  /// A bill's row: the name as wide as it is, no bar.
+  /// A bill's row: with no bar, the name is as wide as it is; with one
+  /// (it is being saved for, #764), the name's column ends where every
+  /// other row's does, so the bars stand in one line down the page.
   final bool bill;
+
+  /// What the row's date took before the name: [_dueWidth] on a recurring
+  /// payment's row, nothing on a goal's or any other, so every bar starts
+  /// at one place.
+  final double dueWide;
 
   /// The plan's whole sentence.
   final String? planText;
@@ -3661,6 +4049,9 @@ class _NameAndSpot extends StatelessWidget {
   final List<_Said> said;
 
   static const _noteMark = 20.0;
+
+  /// A tick after a row's words, and the gap before it.
+  static const _tickWide = 20.0;
 
   @override
   Widget build(BuildContext context) {
@@ -3679,9 +4070,9 @@ class _NameAndSpot extends StatelessWidget {
     )..layout()).width.ceilToDouble();
     final nameStyle = onest(13.5);
 
-    Widget say(_Said s) {
+    Widget say(_Said s, {bool short = false}) {
       Text text(bool hover) => Text(
-        s.text,
+        short ? s.shorter! : s.text,
         key: s.onTap == null ? s.key : null,
         maxLines: 1,
         softWrap: false,
@@ -3691,9 +4082,25 @@ class _NameAndSpot extends StatelessWidget {
           decorationColor: s.style.color,
         ),
       );
-      final Widget child = s.onTap == null
+      final Widget words = s.onTap == null
           ? text(false)
           : Hoverable(key: s.key, onTap: s.onTap, builder: text);
+      // All of a payment is ready: a green tick after the words (#764).
+      final Widget child = !s.tick
+          ? words
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: words),
+                const SizedBox(width: _tickWide - 15),
+                Icon(
+                  Icons.check_rounded,
+                  key: ValueKey('ready-tick-${c.id}'),
+                  size: 15,
+                  color: Mid.green,
+                ),
+              ],
+            );
       final tip = s.tip;
       return tip == null || tip.isEmpty
           ? child
@@ -3713,13 +4120,17 @@ class _NameAndSpot extends StatelessWidget {
         // The name's column: the same down the list, so every bar and
         // every word after a name starts at one place; a bill's is as
         // wide as its name.
-        final double cell = bill
+        final double cell = bill && bar == null
             ? (nameWide + 1).clamp(0.0, width / 2)
-            : (width * _barNameShare)
-                  .clamp(_barNameMin, _barNameMax)
+            // Less what its date took before the name.
+            : (((width + dueWide) * _barNameShare).clamp(
+                        _barNameMin,
+                        _barNameMax,
+                      ) -
+                      dueWide)
                   .clamp(0.0, width);
         final cut = nameWide > cell + 0.5;
-        final room = (width - cell - 12 - 20).clamp(0.0, width);
+        var room = (width - cell - 12 - 20).clamp(0.0, width);
         // What fits, the most needed first.
         final byRank = [for (final (i, s) in said.indexed) (i, s)]
           ..sort(
@@ -3728,23 +4139,79 @@ class _NameAndSpot extends StatelessWidget {
                 : a.$1.compareTo(b.$1),
           );
         final kept = <int>{};
+        final shorter = <int>{};
         var used = 0.0;
+        // "Move money" on the row the pointer is on: at the end, with what
+        // is least needed giving way to it. Its room is taken once the
+        // warnings and links are in, so pointing at a row never takes
+        // away the link the pointer is going for (code review).
+        final moveStyle = onest(12.5, weight: 500, color: Mid.blue);
+        final moveWide = onMove == null
+            ? 0.0
+            : wide(context.t.planMoveMoney, moveStyle) + 1 + 12;
+        var showMove = false;
+        var moveAsked = false;
+        void fitMove() {
+          if (moveAsked) return;
+          moveAsked = true;
+          showMove = onMove != null && used + moveWide <= room;
+          if (showMove) room -= moveWide;
+        }
+
+        // Every bar on the page is one length (#465), shorter in a
+        // narrower window.
+        final barLong = ((width + dueWide) * _barShare).clamp(_barMin, _barMax);
+        var barWide = 0.0;
+        var showBar = false;
+        // A warning or a link that found no room: it shows cut, below,
+        // and no bar takes its place.
+        var missed = false;
+        void fitBar() {
+          final long = room < barLong ? room : barLong;
+          final need = long + (kept.isEmpty ? 0 : 12);
+          if (bar == null ||
+              showBar ||
+              (missed && kept.isEmpty) ||
+              long < 40 ||
+              used + need > room) {
+            return;
+          }
+          showBar = true;
+          barWide = long;
+          used += need;
+        }
+
         for (final (i, s) in byRank) {
-          final need = wide(s.text, s.style) + 1 + (kept.isEmpty ? 0 : 10);
-          if (used + need <= room) {
+          if (s.rank >= 4) {
+            fitMove();
+            // A payment's bar comes before its amount (#764): how much
+            // is ready is what the row is asked. Any other row's bar is
+            // the first thing to go.
+            if (bill) fitBar();
+          }
+          double need(String text) =>
+              wide(text, s.style) +
+              1 +
+              (s.tick ? _tickWide : 0) +
+              (kept.isEmpty && !showBar ? 0 : 12);
+          if (used + need(s.text) <= room) {
             kept.add(i);
-            used += need;
+            used += need(s.text);
+          } else if (s.shorter case final less?
+              when used + need(less) <= room) {
+            kept.add(i);
+            shorter.add(i);
+            used += need(less);
+          } else if (s.rank < 4) {
+            missed = true;
           }
         }
+        fitMove();
+        fitBar();
         // Not even one fits: the most needed shows anyway, cut, with its
-        // sentence when pointed at.
-        final squeezed = kept.isEmpty && byRank.isNotEmpty;
+        // sentence when pointed at. A payment's bar alone is enough.
+        final squeezed = kept.isEmpty && byRank.isNotEmpty && !showBar;
         if (squeezed) kept.add(byRank.first.$1);
-        final barWide = room < _barMax ? room : _barMax;
-        final showBar =
-            bar != null &&
-            barWide >= 40 &&
-            used + (kept.isEmpty ? 0 : 12) + barWide <= room;
         // Pointed at, the name says what was cut, and the plan when
         // nothing on the row carries it.
         final carried = said.indexed.any(
@@ -3811,7 +4278,29 @@ class _NameAndSpot extends StatelessWidget {
               if (n > 0 || showBar) SizedBox(width: n == 0 ? 12 : 10),
               // Each has the room it was measured for; only one that
               // doesn't fit gives way.
-              squeezed ? Flexible(child: say(said[i])) : say(said[i]),
+              squeezed
+                  ? Flexible(child: say(said[i]))
+                  : say(said[i], short: shorter.contains(i)),
+            ],
+            if (showMove) ...[
+              const Spacer(),
+              Tooltip(
+                message: moveTip ?? '',
+                waitDuration: const Duration(milliseconds: 600),
+                child: Hoverable(
+                  key: ValueKey('move-label-${c.id}'),
+                  onTap: onMove,
+                  builder: (hover) => Text(
+                    context.t.planMoveMoney,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: moveStyle.copyWith(
+                      decoration: hover ? TextDecoration.underline : null,
+                      decorationColor: Mid.blue,
+                    ),
+                  ),
+                ),
+              ),
             ],
             const SizedBox(width: 20),
           ],
@@ -3821,19 +4310,19 @@ class _NameAndSpot extends StatelessWidget {
   }
 }
 
-/// A category's Left, which opens the move box under it (#99; ADR 0004
-/// "Move money between categories", the owner's pick A of three). With
-/// money in it, the box moves it out; at zero or below, it moves money in,
-/// the shortfall filled in. Nothing to trade with: plain, not a button.
-class _MoveLeft extends StatefulWidget {
+/// A category's Left: a click opens the list under its row that moves
+/// money (#764; a box that floated under Left before it, #99; ADR 0004
+/// "Move money between categories"). With money in it, the list moves it
+/// out; at zero or below, it moves money in. Nothing to trade with:
+/// plain, not a button.
+class _MoveLeft extends StatelessWidget {
   const _MoveLeft({
     super.key,
     this.rowHover = false,
+    this.open = false,
     required this.category,
     required this.left,
-    required this.currency,
-    required this.choices,
-    required this.onMove,
+    required this.onOpen,
     required this.child,
     this.says,
   });
@@ -3843,250 +4332,192 @@ class _MoveLeft extends StatefulWidget {
   /// is put aside for (#482).
   final String? says;
 
-  /// The pointer is on its row: outlined, with "Move money" beside it, so
-  /// it's found without hunting (owner, 2026-10-23: "it's a hidden
-  /// feature").
+  /// The pointer is on its row: outlined, so it's found without hunting
+  /// (owner, 2026-10-23: "it's a hidden feature"). "Move money", which
+  /// was beside it, is at the end of the row's words (#764).
   final bool rowHover;
+
+  /// Its list is open under the row.
+  final bool open;
   final AccountInfo category;
   final int left;
-  final Currency currency;
-  final List<_MoveChoice> choices;
-  final void Function(AccountInfo? from, AccountInfo? to, int amount)? onMove;
+
+  /// Opens the list, or closes it; null with nothing to trade with.
+  final VoidCallback? onOpen;
   final Widget child;
-
-  /// The box opens with money coming in (it's at zero or below), rather
-  /// than going out; Swap turns it around either way (owner, 2026-10-23:
-  /// "they should be able to move money in or out regardless").
-  bool get inward => left <= 0;
-
-  /// Anything to trade with: Not assigned can always take money back.
-  bool get offered => choices.isNotEmpty;
-
-  @override
-  State<_MoveLeft> createState() => _MoveLeftState();
-}
-
-class _MoveLeftState extends State<_MoveLeft> {
-  final _portal = OverlayPortalController();
-  final _link = LayerLink();
-
-  /// Where focus was before the box opened, so closing hands it back.
-  FocusNode? _returnFocus;
-
-  /// It opens above the amount when there's more room there than below,
-  /// with that much room for its list.
-  bool _above = false;
-  double _room = 600;
-
-  void _toggle() {
-    if (_portal.isShowing) return _close();
-    _returnFocus = FocusManager.instance.primaryFocus;
-    final box = context.findRenderObject() as RenderBox?;
-    final height = MediaQuery.sizeOf(context).height;
-    if (box != null && box.hasSize) {
-      final top = box.localToGlobal(Offset.zero).dy;
-      final below = height - top - box.size.height;
-      _above = below < 480 && top > below;
-      _room = (_above ? top : below) - 16;
-    }
-    setState(_portal.show);
-  }
-
-  void _close() {
-    if (!_portal.isShowing) return;
-    setState(_portal.hide);
-    _returnFocus?.requestFocus();
-  }
-
-  @override
-  void didUpdateWidget(_MoveLeft old) {
-    super.didUpdateWidget(old);
-    // Nothing left to trade with (another computer's change): it closes,
-    // rather than coming back by itself later.
-    if (!widget.offered && _portal.isShowing) _portal.hide();
-  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final onMove = widget.onMove;
-    if (onMove == null || !widget.offered) {
-      return switch (widget.says) {
+    final onOpen = this.onOpen;
+    if (onOpen == null) {
+      return switch (says) {
         final says? => Tooltip(
-          key: ValueKey('left-says-${widget.category.id}'),
+          key: ValueKey('left-says-${category.id}'),
           message: says,
           waitDuration: const Duration(milliseconds: 400),
-          child: widget.child,
+          child: child,
         ),
-        null => widget.child,
+        null => child,
       };
     }
-    final moveTip = widget.inward ? t.planMoveInTip : t.planMoveOutTip;
-    return TapRegion(
-      groupId: _link,
-      onTapOutside: (_) => _close(),
-      child: CompositedTransformTarget(
-        link: _link,
-        child: OverlayPortal(
-          controller: _portal,
-          overlayChildBuilder: (context) => CompositedTransformFollower(
-            link: _link,
-            targetAnchor: _above ? Alignment.topRight : Alignment.bottomRight,
-            followerAnchor: _above ? Alignment.bottomRight : Alignment.topRight,
-            offset: Offset(8, _above ? -8 : 8),
-            child: Align(
-              alignment: _above ? Alignment.bottomRight : Alignment.topRight,
-              child: TapRegion(
-                groupId: _link,
-                child: _MoveBox(
-                  room: _room,
-                  here: widget.category,
-                  left: widget.left,
-                  currency: widget.currency,
-                  choices: widget.choices,
-                  onCancel: _close,
-                  onMove: (from, to, amount) {
-                    _close();
-                    onMove(from, to, amount);
-                  },
-                ),
+    final moveTip = left <= 0 ? t.planMoveInTip : t.planMoveOutTip;
+    return Tooltip(
+      key: says == null ? null : ValueKey('left-says-${category.id}'),
+      // Two whole sentences, each on its own line.
+      message: switch (says) {
+        final says? => '$says\n$moveTip',
+        null => moveTip,
+      },
+      waitDuration: const Duration(milliseconds: 600),
+      child: Hoverable(
+        key: ValueKey('move-left-${category.id}'),
+        onTap: onOpen,
+        builder: (hover) {
+          final lit = hover || rowHover || open;
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            // Pulled right by its padding and edge, so the amount still
+            // ends where it did.
+            transform: Matrix4.translationValues(9, 0, 0),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              // Outlined, as Assigned is on hover: a click opens it.
+              border: Border.all(
+                color: lit
+                    ? Mid.ink2.withValues(alpha: hover || open ? 0.6 : 0.4)
+                    : Colors.transparent,
               ),
             ),
-          ),
-          child: Tooltip(
-            key: widget.says == null
-                ? null
-                : ValueKey('left-says-${widget.category.id}'),
-            // Two whole sentences, each on its own line.
-            message: switch (widget.says) {
-              final says? => '$says\n$moveTip',
-              null => moveTip,
-            },
-            waitDuration: const Duration(milliseconds: 600),
-            child: Hoverable(
-              key: ValueKey('move-left-${widget.category.id}'),
-              onTap: _toggle,
-              builder: (hover) {
-                final lit = hover || widget.rowHover || _portal.isShowing;
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  // Pulled right by its padding and edge, so the amount
-                  // still ends where it did.
-                  transform: Matrix4.translationValues(9, 0, 0),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(6),
-                    // Outlined, as Assigned is on hover: a click opens it.
-                    border: Border.all(
-                      color: lit
-                          ? Mid.ink2.withValues(alpha: hover ? 0.6 : 0.4)
-                          : Colors.transparent,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (lit) ...[
-                        Flexible(
-                          child: Text(
-                            t.planMoveMoney,
-                            key: ValueKey('move-label-${widget.category.id}'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: onest(12.5, weight: 500, color: Mid.blue),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                      Flexible(child: widget.child),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
+            child: child,
+          );
+        },
       ),
     );
   }
 }
 
-/// The box under a Left: From, To and Amount, one side the category
-/// clicked, the other chosen from a list (empty until chosen), each with
-/// what it has left. More than the side it comes from has is said in plain
-/// words with the real numbers, and still moves (warn, don't block).
-class _MoveBox extends StatefulWidget {
-  const _MoveBox({
-    required this.room,
+/// The list under a row that moves money into its category or out of it
+/// (#764, the owner's pick A of three, 2026-12-14: "Moving the money
+/// isn't intuitive. We need a more intuitive interface"). It took the
+/// place of a box that floated under Left with From, To and Amount, a
+/// closed dropdown and Swap (#99).
+///
+/// One line for each side the money can come from, or go to, with what it
+/// has now and what it will have after; a click on a line moves the money,
+/// with Undo in the popup. Coming in, the amount is what the row is short,
+/// the figure the row already says, and only what holds money is listed.
+/// Going out, the categories that need money come first, and a click on
+/// one with no amount typed gives it what it needs, as far as this row's
+/// money goes. More than a side has is said on its line with the real
+/// figure, and still moves (warn, don't block). Both ways are always
+/// offered (owner, 2026-10-23: "they should be able to move money in or
+/// out regardless"), each named by what it does: "Swap" read as trading
+/// the two amounts. Esc, Cancel or a click away closes it.
+class _MoveStrip extends StatefulWidget {
+  const _MoveStrip({
+    super.key,
     required this.here,
     required this.left,
+    required this.inward,
+    required this.fill,
     required this.currency,
     required this.choices,
+    required this.needs,
+    required this.ready,
+    required this.onTurn,
     required this.onMove,
     required this.onCancel,
   });
 
-  /// How tall it can be in the window; its list takes what's spare.
-  final double room;
+  /// This row's payment, when one is being saved for: how much is ready.
+  final _Ready? ready;
+
   final AccountInfo here;
   final int left;
+
+  /// Money comes into [here]; false, it goes out.
+  final bool inward;
+
+  /// Coming in: the amount it opens with, what the row is short; 0, none.
+  final int fill;
   final Currency currency;
   final List<_MoveChoice> choices;
+
+  /// What each other category needs now, by its id: its plan's part not
+  /// assigned yet, or what it's overspent.
+  final Map<int, int> needs;
+
+  /// The other way round was clicked.
+  final VoidCallback onTurn;
   final void Function(AccountInfo? from, AccountInfo? to, int amount) onMove;
   final VoidCallback onCancel;
 
   @override
-  State<_MoveBox> createState() => _MoveBoxState();
+  State<_MoveStrip> createState() => _MoveStripState();
 }
 
-class _MoveBoxState extends State<_MoveBox> {
-  late bool _inward = widget.left <= 0;
-
-  /// What the list offers this way round: going out, Not assigned and
-  /// every other category; coming in, Not assigned only while it holds
-  /// money.
-  List<_MoveChoice> get _offered => [
-    for (final c in widget.choices)
-      if (!_inward || c.category != null || c.left > 0) c,
-  ];
-
-  /// Swap: From and To change places; a choice that can't be on its new
-  /// side (Not assigned with nothing in it, as From) is let go.
-  void _swap() => setState(() {
-    _inward = !_inward;
-    _listOpen = false;
-    final picked = _picked;
-    if (picked != null && !_offered.contains(picked)) _picked = null;
-  });
-  late final _amount = TextEditingController(
-    // Coming in: what it's short, the one figure the screen already says.
-    text: widget.left < 0 ? typedAmount(-widget.left, widget.currency) : '',
-  );
+class _MoveStripState extends State<_MoveStrip> {
+  late final _amount = TextEditingController(text: _opensWith);
   final _focus = FocusNode(debugLabel: 'move-amount');
-  _MoveChoice? _picked;
-  bool _listOpen = false;
 
-  /// Move was clicked with no category chosen, or no amount.
-  bool _noPick = false;
+  /// A line was clicked with no amount to move.
   bool _noAmount = false;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+  /// Once the row has grown, scroll until the whole list is in view, as
+  /// Edit does: a row near the window's foot would open it out of sight.
+  Timer? _reveal;
+
+  void _revealSoon() {
+    _reveal?.cancel();
+    _reveal = Timer(const Duration(milliseconds: 280), () {
       if (!mounted) return;
-      _focus.requestFocus();
-      _amount.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: _amount.text.length,
+      Scrollable.ensureVisible(
+        context,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       );
     });
   }
 
+  String get _opensWith => widget.inward && widget.fill > 0
+      ? typedAmount(widget.fill, widget.currency)
+      : '';
+
+  void _toField() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    _focus.requestFocus();
+    _amount.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _amount.text.length,
+    );
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _toField();
+    _revealSoon();
+  }
+
+  @override
+  void didUpdateWidget(_MoveStrip old) {
+    super.didUpdateWidget(old);
+    // Turned round: the amount starts over, as it would opened that way.
+    if (old.inward != widget.inward) {
+      _amount.text = _opensWith;
+      _noAmount = false;
+      _toField();
+      _revealSoon();
+    }
+  }
+
   @override
   void dispose() {
+    _reveal?.cancel();
     _amount.dispose();
     _focus.dispose();
     super.dispose();
@@ -4101,304 +4532,319 @@ class _MoveBoxState extends State<_MoveBox> {
     return a == null || a <= 0 ? null : a;
   }
 
-  /// The plain words when more goes than the side it comes from has.
+  int _need(_MoveChoice c) => widget.needs[c.category?.id] ?? 0;
+
+  /// The lines: coming in, only what holds money; going out, Not assigned,
+  /// then the categories that need money, then the rest.
+  List<_MoveChoice> _offered(Words t) => widget.inward
+      ? [
+          for (final c in widget.choices)
+            if (c.left > 0) c,
+        ]
+      : [
+          for (final c in widget.choices)
+            if (c.category == null) c,
+          for (final c in widget.choices)
+            if (c.category != null && _need(c) > 0)
+              (
+                category: c.category,
+                left: c.left,
+                heading: t.planMoveNeedsHeading,
+                ready: c.ready,
+              ),
+          for (final c in widget.choices)
+            if (c.category != null && _need(c) <= 0) c,
+        ];
+
+  /// What a click on [c]'s line moves: the amount typed; with none, going
+  /// out to a category that needs money, what it needs, as far as this
+  /// row's money goes. Null: there's no amount to move yet.
+  int? _amountFor(_MoveChoice c) {
+    final typed = _typed;
+    if (typed != null) return typed;
+    final need = _need(c);
+    if (widget.inward || need <= 0 || widget.left <= 0) return null;
+    return need < widget.left ? need : widget.left;
+  }
+
+  /// What the other side will have once [c]'s line is clicked, and
+  /// whether that is past what it has.
+  ({String text, bool past})? _then(Words t, _MoveChoice c) {
+    final amount = _amountFor(c);
+    if (amount == null) return null;
+    if (c.category == null) {
+      // From Not assigned into a category that is overspent: what covers
+      // the overspending takes nothing, since that already came off.
+      final covers = widget.left < 0 ? -widget.left : 0;
+      // Going out, only what this row has comes back: the rest leaves it
+      // overspent, which comes off again.
+      final has = widget.left > 0 ? widget.left : 0;
+      final after = widget.inward
+          ? c.left - (amount > covers ? amount - covers : 0)
+          : c.left + (amount < has ? amount : has);
+      // An unchanged figure after "then" reads as broken, or as free
+      // money: the line says why it stays (owner, 2026-12-14).
+      if (widget.inward && covers > 0 && after >= 0) {
+        String short(int v) => formatShort(v, currency: widget.currency);
+        return (
+          text: amount <= covers
+              ? t.planMoveStaysNotAssigned(_money(after), short(amount))
+              : t.planMoveThenNotAssignedPart(_money(after), short(covers)),
+          past: false,
+        );
+      }
+      return after >= 0
+          ? (text: t.planMoveThenNotAssigned(_money(after)), past: false)
+          : (text: t.planMoveThenTooMuch(_money(-after)), past: true);
+    }
+    final after = widget.inward ? c.left - amount : c.left + amount;
+    // Taken from a payment being saved for: it says what that does to the
+    // payment, in the stronger ink (budget app review).
+    if (widget.inward && after >= 0) {
+      if (c.ready case final r? when r.ready - amount < r.whole) {
+        final ready = r.ready > amount ? r.ready - amount : 0;
+        return (
+          text: t.planMoveThenReady(
+            formatShort(ready, currency: widget.currency),
+            formatShort(r.whole, currency: widget.currency),
+          ),
+          past: true,
+        );
+      }
+    }
+    return after >= 0
+        ? (text: t.planMoveThenLeft(_money(after)), past: false)
+        // Going out, a category still short is nothing this move did.
+        : (text: t.planMoveThenOverspent(_money(-after)), past: widget.inward);
+  }
+
+  /// Going out, the plain words when more goes than this row has.
   String? _warning(Words t) {
     final amount = _typed;
-    final picked = _picked;
-    if (amount == null || (_inward && picked == null)) return null;
-    final from = _inward ? picked!.category : widget.here;
-    final has = _inward ? picked!.left : widget.left;
-    if (from == null) {
-      // From Not assigned into a category that is overspent: what covers
-      // the overspending takes nothing, since that already came off
-      // (code review).
-      final covers = widget.left < 0 ? -widget.left : 0;
-      final takes = amount > covers ? amount - covers : 0;
-      if (takes <= has) return null;
-      return t.planMoveWarnNotAssigned(_money(has), _money(takes - has));
+    if (widget.inward || amount == null) return null;
+    if (amount <= widget.left) {
+      // Within what it has, out of a payment being saved for: what's
+      // ready after.
+      if (widget.ready case final r? when r.ready - amount < r.whole) {
+        return t.planMoveWarnReady(
+          widget.here.name,
+          formatShort(
+            r.ready > amount ? r.ready - amount : 0,
+            currency: widget.currency,
+          ),
+          formatShort(r.whole, currency: widget.currency),
+        );
+      }
+      return null;
     }
-    if (amount <= has) return null;
-    final short = _money(amount - has);
-    return has >= 0
-        ? t.planMoveWarn(from.name, _money(has), short)
-        : t.planMoveWarnOver(from.name, _money(-has), short);
+    final short = _money(amount - widget.left);
+    return widget.left >= 0
+        ? t.planMoveWarn(widget.here.name, _money(widget.left), short)
+        : t.planMoveWarnOver(widget.here.name, _money(-widget.left), short);
   }
 
-  void _submit() {
-    final amount = _typed;
-    final picked = _picked;
-    if (picked == null || amount == null) {
-      setState(() {
-        _noPick = picked == null;
-        _noAmount = amount == null;
-      });
-      if (amount == null) _focus.requestFocus();
+  void _go(_MoveChoice c) {
+    final amount = _amountFor(c);
+    if (amount == null) {
+      setState(() => _noAmount = true);
+      _focus.requestFocus();
       return;
     }
-    _inward
-        ? widget.onMove(picked.category, widget.here, amount)
-        : widget.onMove(widget.here, picked.category, amount);
+    widget.inward
+        ? widget.onMove(c.category, widget.here, amount)
+        : widget.onMove(widget.here, c.category, amount);
   }
 
+  static const _labelWide = 64.0;
+
   Widget _label(String text) => SizedBox(
-    width: 64,
+    width: _labelWide,
     child: Text(text, style: onest(13, color: Mid.ink2)),
   );
 
-  /// What a choice shows on its right: left, or overspent in coral; Not
-  /// assigned its amount alone, while it has some.
+  /// What a line says its side has now: left, overspent in coral, or what
+  /// its plan still needs; Not assigned its amount alone.
   Widget _has(Words t, _MoveChoice c) {
     if (c.category == null) {
-      return c.left > 0
-          ? Text(_money(c.left), style: onest(13, tabular: true))
-          : const SizedBox.shrink();
+      return Text(_money(c.left), style: onest(13, tabular: true));
     }
-    return c.left < 0
-        ? Text(
-            t.planMoveOverspent(_money(-c.left)),
-            style: onest(13, color: Mid.coral, tabular: true),
-          )
-        : Text(
-            t.planMoveLeft(_money(c.left)),
-            style: onest(
-              13,
-              color: c.left == 0 ? Mid.ink3 : Mid.ink,
-              tabular: true,
-            ),
-          );
-  }
-
-  String _name(Words t, _MoveChoice c) =>
-      c.category?.name ?? t.planKeyNotAssigned;
-
-  Widget _picker(Words t) {
-    final picked = _picked;
-    return Hoverable(
-      key: const ValueKey('move-pick'),
-      onTap: () => setState(() => _listOpen = !_listOpen),
-      builder: (hover) => Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: Mid.ground.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: _noPick && picked == null
-                ? Mid.coral.withValues(alpha: 0.6)
-                : (_listOpen || hover ? Mid.blue : Colors.transparent),
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                picked == null ? t.planMoveChoose : _name(t, picked),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: onest(13.5, color: picked == null ? Mid.ink3 : Mid.ink),
-              ),
-            ),
-            if (picked != null) ...[_has(t, picked), const SizedBox(width: 6)],
-            Icon(
-              _listOpen
-                  ? Icons.keyboard_arrow_up_rounded
-                  : Icons.keyboard_arrow_down_rounded,
-              size: 16,
-              color: Mid.ink3,
-            ),
-          ],
-        ),
+    if (c.left < 0) {
+      return Text(
+        t.planMoveOverspent(_money(-c.left)),
+        style: onest(13, color: Mid.coral, tabular: true),
+      );
+    }
+    final need = widget.inward ? 0 : _need(c);
+    // With no amount typed a click gives it what it needs, as far as this
+    // row's money goes: when that's less, the line says how much.
+    final gets = _typed == null ? _amountFor(c) : null;
+    return Text(
+      need > 0
+          ? gets != null && gets < need
+                ? t.planMoveNeedsGets(_money(need), _money(gets))
+                : t.planMoveNeeds(_money(need))
+          : t.planMoveLeft(_money(c.left)),
+      style: onest(
+        13,
+        color: c.left == 0 && need == 0 ? Mid.ink3 : Mid.ink,
+        tabular: true,
       ),
     );
   }
 
-  Widget _list(Words t) => Container(
-    margin: const EdgeInsets.only(top: 4),
-    padding: const EdgeInsets.all(4),
-    // What's spare once the fields, a warning and the buttons are in.
-    constraints: BoxConstraints(
-      maxHeight: (widget.room - 240).clamp(120.0, 520.0),
-    ),
-    decoration: BoxDecoration(
-      color: Mid.card,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: Mid.rule),
-    ),
-    child: SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Nothing to take from: said, not an empty list (#163).
-          if (_offered.isEmpty)
-            Padding(
-              key: const ValueKey('move-nothing'),
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                t.planMoveNothingFrom,
-                style: onest(13, color: Mid.ink2),
-              ),
-            ),
-          for (final (i, c) in _offered.indexed) ...[
-            if (c.heading case final heading?)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
-                child: Text(heading, style: onest(12, color: Mid.ink3)),
-              ),
-            Hoverable(
-              key: ValueKey('move-choice-${c.category?.id ?? 'none'}'),
-              onTap: () {
-                setState(() {
-                  _picked = c;
-                  _listOpen = false;
-                  _noPick = false;
-                });
-                // Back to the amount, so Enter moves (a click took focus
-                // away from it on a Mac; #163).
-                _focus.requestFocus();
-              },
-              builder: (hover) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                decoration: BoxDecoration(
-                  color: hover || identical(c, _picked)
-                      ? Mid.blueWash
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _name(t, c),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: onest(13),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _has(t, c),
-                  ],
-                ),
-              ),
-            ),
-            // Not assigned stands apart from the categories under it.
-            if (i == 0 && c.category == null && _offered.length > 1)
-              Divider(height: 7, thickness: 1, color: Mid.rule),
-          ],
-        ],
+  /// One of the two ways, after the heading: the one chosen is filled.
+  Widget _way(String label, {required bool inward}) {
+    final chosen = widget.inward == inward;
+    return Hoverable(
+      key: ValueKey(inward ? 'move-way-in' : 'move-way-out'),
+      onTap: chosen ? null : widget.onTurn,
+      builder: (hover) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: chosen ? Mid.blueWash : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: chosen
+                ? Mid.blue.withValues(alpha: 0.6)
+                : Mid.ink2.withValues(alpha: hover ? 0.6 : 0.3),
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: onest(
+            13,
+            weight: chosen ? 600 : 400,
+            color: chosen ? Mid.ink : Mid.ink2,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final here = SizedBox(
-      height: 34,
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              widget.here.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: onest(13.5, weight: 500),
-            ),
+    final offered = _offered(t);
+    final warning = _warning(t);
+    final name = splitEmoji(widget.here.name).rest;
+    final lines = <Widget>[
+      // Nothing to take from: said, not an empty list (#163).
+      if (offered.isEmpty)
+        Padding(
+          key: const ValueKey('move-nothing'),
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Text(t.planMoveNothingFrom, style: onest(13, color: Mid.ink2)),
+        ),
+      for (final (i, c) in offered.indexed) ...[
+        // Each section's name over its first line.
+        if (c.heading != null &&
+            (i == 0 || offered[i - 1].heading != c.heading))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+            child: Text(c.heading!, style: onest(12, color: Mid.ink3)),
           ),
-          Tooltip(
-            message: t.planMoveSwapTip,
-            waitDuration: const Duration(milliseconds: 500),
-            child: Hoverable(
-              key: const ValueKey('move-swap'),
-              onTap: _swap,
-              builder: (hover) => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.swap_vert_rounded, size: 15, color: Mid.blue),
-                    const SizedBox(width: 4),
-                    Text(
-                      t.planMoveSwap,
-                      style: onest(12.5, color: Mid.blue).copyWith(
-                        decoration: hover ? TextDecoration.underline : null,
-                        decorationColor: Mid.blue,
+        Hoverable(
+          key: ValueKey('move-choice-${c.category?.id ?? 'none'}'),
+          onTap: () => _go(c),
+          builder: (hover) {
+            final then = _then(t, c);
+            return Container(
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: hover ? Mid.blueWash : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 220,
+                    child: Text(
+                      c.category == null
+                          ? t.planKeyNotAssigned
+                          : splitEmoji(c.category!.name).rest,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: onest(13, weight: 500),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(width: 190, child: _has(t, c)),
+                  const SizedBox(width: 12),
+                  if (then != null)
+                    Flexible(
+                      child: Text(
+                        then.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: onest(
+                          13,
+                          color: then.past ? Mid.ink : Mid.ink2,
+                          weight: then.past ? 500 : 400,
+                          tabular: true,
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                ],
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-    final picker = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _picker(t),
-        // Opened from the keys, its first choice takes them; ↑ ↓ walk it.
-        if (_listOpen)
-          Shortcuts(
-            shortcuts: const {
-              SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
-              SingleActivator(LogicalKeyboardKey.arrowUp):
-                  PreviousFocusIntent(),
-            },
-            child: focusFirstOnKeys([_list(t)]).single,
-          ),
+            );
+          },
+        ),
       ],
-    );
-    Widget line(String label, Widget field) => Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 34,
-            child: Align(alignment: Alignment.centerLeft, child: _label(label)),
-          ),
-          Expanded(child: field),
-        ],
-      ),
-    );
-    final warning = _warning(t);
-    // Its own focus scope: Tab stays in the box, so Esc still closes it.
+    ];
+    // Its own focus scope: Tab stays in it, so Esc still closes it.
     return CallbackShortcuts(
       bindings: {
-        // The list first, as Edit's dropdowns close first (#163).
-        const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (_listOpen) {
-            setState(() => _listOpen = false);
-            _focus.requestFocus();
-          } else {
-            widget.onCancel();
-          }
-        },
-        // Wherever focus is in the box, as Move does.
-        const SingleActivator(LogicalKeyboardKey.enter): _submit,
+        const SingleActivator(LogicalKeyboardKey.escape): widget.onCancel,
       },
       child: FocusScope(
-        child: Material(
-          key: const ValueKey('move-box'),
-          color: Mid.card,
-          elevation: 6,
-          shadowColor: Colors.black.withValues(alpha: 0.25),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Mid.rule),
+        child: Container(
+          key: const ValueKey('move-strip'),
+          margin: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: Mid.card,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Mid.rule),
           ),
-          child: Container(
-            width: 400,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                line(t.planMoveFrom, _inward ? picker : here),
-                line(t.planMoveTo, _inward ? here : picker),
-                line(
-                  t.planMoveAmount,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(t.planMoveMoney, style: onest(13.5, weight: 600)),
+                  const SizedBox(width: 14),
+                  // The two ways take what's spare, so Cancel stays at
+                  // the end of the line.
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: _way(t.planMoveInto(name), inward: true),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: _way(t.planMoveOutOf(name), inward: false),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  BarButton(
+                    key: const ValueKey('move-cancel'),
+                    label: t.planCancel,
+                    onTap: widget.onCancel,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _label(t.planMoveAmount),
                   SizedBox(
+                    width: 200,
                     height: 34,
                     child: TextField(
                       key: const ValueKey('move-amount'),
@@ -4407,60 +4853,76 @@ class _MoveBoxState extends State<_MoveBox> {
                       focusNode: _focus,
                       style: onest(13.5, tabular: true),
                       onChanged: (_) => setState(() => _noAmount = false),
-                      onSubmitted: (_) => _submit(),
+                      // Enter goes on to the first line, where Enter
+                      // moves the money. The field keeps the focus till
+                      // then, so "next" is counted from it.
+                      onEditingComplete: () => _focus.nextFocus(),
                       decoration: _fieldDecoration(wrong: _noAmount).copyWith(
                         prefixText: widget.currency.prefix,
                         prefixStyle: onest(13.5, color: Mid.ink3),
                       ),
                     ),
                   ),
-                ),
-                if (_noAmount)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 64, bottom: 10),
-                    child: Text(
-                      t.planMoveEnterAmount,
-                      style: onest(12.5, color: Mid.coral),
-                    ),
-                  ),
-                // Said as a missing amount is, not only outlined (#163).
-                if (_noPick && _picked == null)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 64, bottom: 10),
-                    child: Text(
-                      t.planMoveChooseCategory,
-                      key: const ValueKey('move-choose'),
-                      style: onest(12.5, color: Mid.coral),
-                    ),
-                  ),
-                if (warning != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(
-                      warning,
-                      key: const ValueKey('move-warning'),
-                      style: onest(13, color: Mid.ink, tabular: true),
-                    ),
-                  ),
-                Row(
-                  children: [
-                    const Spacer(),
-                    BarButton(
-                      key: const ValueKey('move-cancel'),
-                      label: t.planCancel,
-                      onTap: widget.onCancel,
-                    ),
-                    _PrimaryButton(
-                      key: const ValueKey('move-go'),
-                      label: t.planMoveButton,
-                      icon: Icons.arrow_forward_rounded,
-                      tooltip: 'Enter',
-                      onTap: _submit,
+                  if (_noAmount) ...[
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        t.planMoveEnterAmount,
+                        style: onest(12.5, color: Mid.coral),
+                      ),
                     ),
                   ],
+                ],
+              ),
+              if (warning != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: _labelWide, top: 8),
+                  child: Text(
+                    warning,
+                    key: const ValueKey('move-warning'),
+                    style: onest(13, color: Mid.ink, tabular: true),
+                  ),
                 ),
-              ],
-            ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    height: 32,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _label(
+                        widget.inward ? t.planMoveFrom : t.planMoveTo,
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: ConstrainedBox(
+                      // A long ledger's list scrolls in its own room.
+                      constraints: const BoxConstraints(
+                        maxWidth: 920,
+                        maxHeight: 300,
+                      ),
+                      // ↑ ↓ walk the lines; Enter on one moves the money.
+                      child: Shortcuts(
+                        shortcuts: const {
+                          SingleActivator(LogicalKeyboardKey.arrowDown):
+                              NextFocusIntent(),
+                          SingleActivator(LogicalKeyboardKey.arrowUp):
+                              PreviousFocusIntent(),
+                        },
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: lines,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -5497,6 +5959,8 @@ typedef _Said = ({
   String? tip,
   VoidCallback? onTap,
   int rank,
+  bool tick,
+  String? shorter,
 });
 
 /// What came in under Income: each currency that has any, [main] alone
