@@ -134,9 +134,13 @@ untenable", after one feature cost about 70 minutes of test runs). The rule:
 2. **Tests by name while working**, never a whole long file:
    `flutter test test/<file>_test.dart --plain-name "<part of the test's name>"`.
    Domain files (`budget_test.dart` and the like) are quick and can run whole.
-   `test/ledger_screen_test.dart` and `test/phone_test.dart` cannot: the first alone is
-   about 9 of the suite's 9.5 minutes, because one file's tests run one after another
-   (splitting it is #767).
+   The screen tests are a file per page (`test/ledger_screen_<page>_test.dart`,
+   `test/phone_screen_<page>_test.dart`, helpers in `ledger_harness.dart` and
+   `phone_harness.dart`), because one file's tests run one after another and the
+   files run side by side (#767): all ledger pages together take about 1.5 minutes,
+   the phone's under one. A new screen test goes in its page's file, never back into
+   one long file. Every test starts in the dark colors: one that changes them puts
+   them back.
 3. **Pictures by name too.** A visual change:
    `flutter test test/<file>_test.dart --plain-name "<name>" --update-goldens` redraws
    only that test's goldens; look at the PNGs you changed in `test/goldens/`. A change

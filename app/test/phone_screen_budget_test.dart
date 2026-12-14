@@ -1,0 +1,1122 @@
+// The phone screens (ADR 0005; ADR 0004 "Phone screens"): Ledger, where a
+// transaction is typed and its category picked or made, and Budget, what is
+// left in each category. Drawn on a 390 × 844 phone.
+
+import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/data/demo_seed.dart';
+import 'package:betterbudget/data/phone_sync.dart';
+import 'package:betterbudget/domain/budget_amounts.dart';
+import 'package:betterbudget/domain/ledger.dart'
+    show
+        AccountInfo,
+        AccountType,
+        dateKey,
+        Cleared,
+        CategoryPlan,
+        LedgerData,
+        PlanKind;
+import 'package:betterbudget/domain/money.dart';
+import 'package:betterbudget/domain/pay.dart' show PayRule, noRegularPayKey;
+import 'package:betterbudget/domain/phone.dart';
+import 'package:betterbudget/ui/phone/phone_app.dart';
+import 'package:betterbudget/ui/category_types.dart' show TypeCards;
+import 'package:betterbudget/ui/theme.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'phone_harness.dart';
+
+void main() {
+  setUpPhoneTests();
+
+  testWidgets('the sum\'s Income line opens a page of the period\'s paydays by '
+      'date, each came, still to come or didn\'t come (#528)', (tester) async {
+    final data = (await tester.runAsync(() async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      // New accounts, so the demo's own income rows tie to neither pay.
+      final payroll = await db.addAccount(
+        name: 'Payroll',
+        type: AccountType.asset,
+      );
+      final bank = await db.addAccount(
+        name: 'Support',
+        type: AccountType.asset,
+      );
+      final job = await db.savePaySchedule(
+        accountId: payroll,
+        amount: 105000000,
+        rule: PayRule.twiceMonthly,
+        day1: 25,
+        day2: 10,
+        name: 'Jenny’s job',
+        today: phoneNow,
+      );
+      final support = await db.savePaySchedule(
+        accountId: bank,
+        amount: 40000000,
+        rule: PayRule.monthly,
+        day1: 5,
+        name: 'Child support',
+        today: phoneNow,
+      );
+      final income = await db.incomeCategory();
+      await db.postTransaction(
+        date: DateTime(2026, 10, 5),
+        payScheduleId: support.after.id,
+        lines: [
+          (accountId: bank, amount: 40000000, cleared: Cleared.cleared),
+          (accountId: income, amount: -40000000, cleared: Cleared.cleared),
+        ],
+      );
+      expect(job.after.id, isNot(support.after.id));
+      final data = await db.loadLedger();
+      await db.close();
+      return data;
+    }))!;
+    await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    await toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-income-open')));
+    await tester.pumpAndSettle();
+    expect(find.text('Income in October'), findsOneWidget);
+    expect(find.byKey(const ValueKey('income-page')), findsOneWidget);
+    // Child support came on the 5th; Jenny's job is paid on the 9th (the
+    // 10th is a Saturday) and the 23rd, both still ahead on the 7th.
+    final rows = [
+      for (final k in [
+        '10-5-Child support',
+        '10-9-Jenny’s job',
+        '10-23-Jenny’s job',
+      ])
+        find.byKey(ValueKey('payday-$k')),
+    ];
+    for (final r in rows) {
+      expect(r, findsOneWidget);
+    }
+    expect(
+      find.descendant(of: rows[0], matching: find.text('came')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: rows[1], matching: find.text('still to come')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(rows[0]).dy,
+      lessThan(tester.getTopLeft(rows[1]).dy),
+    );
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_income.png'),
+    );
+    // Back to Budget.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('budget-sum')), findsOneWidget);
+  });
+
+  testWidgets('Add regular income on the Income page saves the pay form into '
+      'the ledger, Edit changes it, Stop asks first, each with Undo (#528)', (
+    tester,
+  ) async {
+    late AppDatabase db;
+    late LedgerData data;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-income-open')));
+    await tester.pumpAndSettle();
+    // None yet: Add your regular income, and the way to say there is none.
+    expect(find.byKey(const ValueKey('income-no-pay')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('income-no-pay')));
+    await settle();
+    expect(data.prefs[noRegularPayKey], '1');
+    expect(find.text('Ask me again'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(data.prefs[noRegularPayKey], isNull);
+    await tester.tap(find.byKey(const ValueKey('income-add-pay')));
+    await tester.pumpAndSettle();
+    // Save with nothing typed: said above Save, and the name takes the cursor.
+    await tester.tap(find.byKey(const ValueKey('pay-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Type a name.'), findsOneWidget);
+    expect(data.paySchedules, isEmpty);
+    await tester.enterText(
+      find.byKey(const ValueKey('pay-name')),
+      'Jenny’s job',
+    );
+    await tester.enterText(find.byKey(const ValueKey('pay-amount')), '1050000');
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const ValueKey('pay-page')),
+      const Offset(0, 800),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_pay.png'),
+    );
+    await tester.tap(find.byKey(const ValueKey('pay-save')));
+    await settle();
+    expect(data.paySchedules, hasLength(1));
+    final pay = data.paySchedules.single;
+    expect(
+      (pay.name, pay.amount, pay.rule),
+      ('Jenny’s job', 105000000, PayRule.monthly),
+    );
+    expect(find.byKey(const ValueKey('pay-done')), findsOneWidget);
+    expect(find.byKey(ValueKey('regular-${pay.id}')), findsOneWidget);
+    // Undo takes it back out.
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(data.paySchedules, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('income-add-pay')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('pay-name')),
+      'Jenny’s job',
+    );
+    await tester.enterText(find.byKey(const ValueKey('pay-amount')), '1050000');
+    await tester.tap(find.byKey(const ValueKey('pay-save')));
+    await settle();
+    final id = data.paySchedules.single.id;
+
+    // Edit: the form opens filled in, and leaving it changed asks first.
+    await tester.tap(find.byKey(ValueKey('edit-pay-$id')));
+    await tester.pumpAndSettle();
+    expect(find.text('1,050,000'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('pay-amount')), '1200000');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pay-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pay-leave-ask')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pay-keep-editing')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pay-page')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pay-save')));
+    await settle();
+    expect(data.paySchedules.single.amount, 120000000);
+
+    // Stop: asked first, with this income's own figures, then goes ahead.
+    await tester.tap(find.byKey(ValueKey('edit-pay-$id')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('pay-stop')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const ValueKey('pay-stop')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('stop-pay-ask')), findsOneWidget);
+    expect(find.textContaining('Jenny’s job stops.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('stop-pay-cancel')));
+    await tester.pumpAndSettle();
+    expect(data.paySchedules, hasLength(1));
+    await tester.tap(find.byKey(const ValueKey('pay-stop')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('stop-pay-confirm')));
+    await settle();
+    expect(data.paySchedules, isEmpty);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(data.paySchedules, hasLength(1));
+  });
+
+  testWidgets('Budget opens with the sum, the computer\'s terms with their '
+      'signs, above the step and the categories (#528)', (tester) async {
+    final (data, _) = await stepLedger(tester);
+    final snapshot = snapshotOf(data, today: phoneNow, madeAt: phoneNow);
+    await pumpPhone(tester, snapshot: snapshot);
+    await toBudget(tester);
+    final sum = find.byKey(const ValueKey('budget-sum'));
+    expect(sum, findsOneWidget);
+    expect(
+      tester.getTopLeft(sum).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('step-band'))).dy),
+    );
+    expect(find.text('Income'), findsWidgets);
+    final pool = snapshot.sums.first.pool;
+    final terms = snapshot.sums.first;
+    expect(
+      pool.income +
+          pool.toCome +
+          pool.fromBefore +
+          pool.hadBefore +
+          pool.exchanged -
+          terms.given -
+          terms.aside -
+          terms.overspent -
+          pool.loose,
+      pool.notAssigned,
+    );
+    expect(
+      find.descendant(
+        of: sum,
+        matching: find.byKey(
+          ValueKey(terms.over ? 'assigned-over' : 'not-assigned'),
+        ),
+      ),
+      findsOneWidget,
+    );
+    // Under the result, the computer's line: what went out this period
+    // (#668).
+    final spent = find.descendant(
+      of: sum,
+      matching: find.byKey(const ValueKey('sum-spent')),
+    );
+    expect(terms.spent, greaterThan(0));
+    const month = 'October';
+    final loose = formatShort(pool.loose);
+    expect(
+      tester.widget<Text>(spent).data,
+      pool.loose > 0
+          ? 'Spent in $month: ${formatShort(terms.spent)}, $loose of it not '
+                'yet in a category'
+          : 'Spent in $month: ${formatShort(terms.spent)}',
+    );
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_budget_sum.png'),
+    );
+  });
+
+  testWidgets('a category on Budget opens where it is, with its figures', (
+    tester,
+  ) async {
+    await pumpPhone(
+      tester,
+      snapshot: PhoneSnapshot(
+        madeAt: DateTime(2026, 10, 7, 8, 10),
+        accounts: const [
+          PhoneAccount(id: 'a', name: 'TDB Checking', balanceMinor: 0),
+        ],
+        categories: const [
+          PhoneCategory(
+            id: 'g',
+            name: 'Groceries',
+            leftMinor: 14800000,
+            hadMinor: 20000000,
+            assignedMinor: 20000000,
+            spentMinor: 5200000,
+          ),
+          PhoneCategory(id: 't', name: 'Transport', leftMinor: 100000),
+        ],
+      ),
+    );
+    await toBudget(tester);
+    expect(find.text('Add a transaction'), findsNothing);
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('open-assigned-g')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('open-assigned-g'))).data,
+      '₮200,000.00',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('open-spent-g'))).data,
+      '₮52,000.00',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('open-left-g'))).data,
+      '₮148,000.00',
+    );
+    // One at a time; a second tap closes it.
+    await tester.tap(find.text('Transport'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('open-row-g')), findsNothing);
+    expect(find.byKey(const ValueKey('open-row-t')), findsOneWidget);
+    await tester.tap(find.text('Transport'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a transaction'), findsNothing);
+  });
+
+  testWidgets('an opened category says what it brought in from the month '
+      'before, over Assigned, so it adds up (#672)', (tester) async {
+    await pumpPhone(
+      tester,
+      snapshot: PhoneSnapshot(
+        madeAt: DateTime(2026, 10, 7, 8, 10),
+        beforeMonth: 9,
+        accounts: const [
+          PhoneAccount(id: 'a', name: 'TDB Checking', balanceMinor: 0),
+        ],
+        categories: const [
+          PhoneCategory(
+            id: 't',
+            name: 'Transport',
+            leftMinor: -3000000,
+            hadMinor: 67000000,
+            assignedMinor: 70000000,
+            spentMinor: 70000000,
+            fromBeforeMinor: -3000000,
+          ),
+          PhoneCategory(
+            id: 'g',
+            name: 'Groceries',
+            leftMinor: 14800000,
+            hadMinor: 20000000,
+            assignedMinor: 20000000,
+            spentMinor: 5200000,
+          ),
+        ],
+      ),
+    );
+    await toBudget(tester);
+    await tester.tap(find.text('Transport'));
+    await tester.pumpAndSettle();
+    final from = find.byKey(const ValueKey('open-from-t'));
+    expect(tester.widget<Text>(from).data, '−₮30,000.00');
+    expect(tester.widget<Text>(from).style!.color, Mid.coral);
+    expect(find.text('From September'), findsOneWidget);
+    // Over Assigned, as the computer's column stands before it.
+    expect(
+      tester.getTopLeft(from).dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const ValueKey('open-assigned-t'))).dy,
+      ),
+    );
+    // A category that brought nothing in has no such line.
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('open-from-g')), findsNothing);
+    expect(find.text('From September'), findsNothing);
+  });
+
+  testWidgets('a category on Budget takes an Assigned amount, Assign what’s '
+      'planned and Clear Assigned, each with Undo (#528)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int groceries;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      groceries = data.accounts.values
+          .firstWhere((a) => a.name == 'Groceries')
+          .id;
+      await db.setCategoryPlan(
+        groceries,
+        CategoryPlan(
+          categoryId: groceries,
+          kind: PlanKind.each,
+          amount: 30000000,
+          start: DateTime(2026, 10),
+        ),
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    int assigned() => snapshotOf(
+      data,
+      today: phoneNow,
+      madeAt: phoneNow,
+    ).categories.firstWhere((c) => c.id == '$groceries').assignedMinor;
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await toBudget(tester);
+    // Below the fold, past the sum and the step band: built once scrolled to.
+    await tester.dragUntilVisible(
+      find.text('Groceries'),
+      find.byKey(const ValueKey('step-band')),
+      const Offset(0, -100),
+    );
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Groceries')),
+      alignment: 0.2,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    final before = assigned();
+    // A typed amount, kept when the keyboard's Done is pressed.
+    await tester.enterText(
+      find.byKey(ValueKey('open-assigned-field-$groceries')),
+      '123456',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle();
+    expect(assigned(), 12345600);
+    expect(find.byKey(const ValueKey('assign-done')), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(assigned(), before);
+    // Assign what's planned sets it to its plan's amount, Undo undoes it.
+    await tester.tap(find.byKey(ValueKey('open-planned-$groceries')));
+    await settle();
+    expect(assigned(), 30000000);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(assigned(), before);
+    // Typed again, then Clear Assigned takes it to nothing; Undo puts it back.
+    await tester.enterText(
+      find.byKey(ValueKey('open-assigned-field-$groceries')),
+      '123456',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle();
+    await tester.tap(find.byKey(ValueKey('open-clear-$groceries')));
+    await settle();
+    expect(assigned(), 0);
+    expect(find.text('Cleared Groceries’s Assigned'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(assigned(), 12345600);
+  });
+
+  testWidgets('Move money on a Budget row moves between two categories or '
+      'back to Not assigned, warns past what is there, and Undo takes it back '
+      '(#528)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int groceries, other;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      final cats = data.accounts.values.where((a) => a.isCategory).toList();
+      groceries = cats.firstWhere((a) => a.name == 'Groceries').id;
+      other = cats.firstWhere((a) => a.id != groceries && !a.isIncome).id;
+      await db.setBudgetAmount(
+        groceries,
+        DateTime(2026, 10),
+        DateTime(2026, 10, 31),
+        30000000,
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    int assigned(int id) => snapshotOf(
+      data,
+      today: phoneNow,
+      madeAt: phoneNow,
+    ).categories.firstWhere((c) => c.id == '$id').assignedMinor;
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await toBudget(tester);
+    await tester.scrollUntilVisible(
+      find.text('Groceries'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-move-$groceries')));
+    await tester.pumpAndSettle();
+    // Out of Groceries into another category.
+    await tester.tap(find.byKey(ValueKey('move-choice-$other')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('move-amount')), '1000');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('move-warning')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('move-go')));
+    await settle();
+    expect(assigned(groceries), 29900000);
+    expect(assigned(other), 100000);
+    expect(find.byKey(const ValueKey('move-done')), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(assigned(groceries), 30000000);
+    expect(assigned(other), 0);
+    // More than it has: said first, and Move still goes ahead.
+    await tester.tap(find.byKey(ValueKey('open-move-$groceries')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('move-choice-none')));
+    await tester.enterText(
+      find.byKey(const ValueKey('move-amount')),
+      '999999999',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('move-warning')), findsOneWidget);
+    // No category picked is said, and nothing moves.
+    await tester.tap(find.byKey(const ValueKey('move-cancel')));
+    await tester.pumpAndSettle();
+    expect(assigned(groceries), 30000000);
+  });
+
+  testWidgets('Edit on a Budget row opens the category on its type cards, '
+      'saves a new name into the ledger, and Undo takes it back (#528)', (
+    tester,
+  ) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int groceries;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      groceries = data.accounts.values
+          .firstWhere((a) => a.isCategory && a.name == 'Groceries')
+          .id;
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    String nameOf() => data.accounts[groceries]!.name;
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await toBudget(tester);
+    await tester.scrollUntilVisible(
+      find.text('Groceries'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-edit-$groceries')));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Groceries'), findsOneWidget);
+    expect(find.byType(TypeCards), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('new-category-name')),
+      'Food',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('new-category-add')));
+    await settle();
+    expect(nameOf(), 'Food');
+    expect(find.byKey(const ValueKey('edit-done')), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(nameOf(), 'Groceries');
+  });
+
+  testWidgets('the Undo bar after an Edit clears by itself, with no swipe', (
+    tester,
+  ) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int groceries;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      groceries = data.accounts.values
+          .firstWhere((a) => a.isCategory && a.name == 'Groceries')
+          .id;
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    await toBudget(tester);
+    await tester.scrollUntilVisible(
+      find.text('Groceries'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-edit-$groceries')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('new-category-name')),
+      'Food',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('new-category-add')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('edit-done')), findsOneWidget);
+    // Flutter keeps a snack bar with an action until it is swiped away,
+    // unless told it may go.
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('edit-done')), findsNothing);
+  });
+
+  testWidgets('Edit has a Note and a Group saved with Save, and Archive and '
+      'Delete…, each with Undo (#528)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int groceries;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      groceries = data.accounts.values
+          .firstWhere((a) => a.isCategory && a.name == 'Groceries')
+          .id;
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    store.categoryRowsIn = db.categoryEntryCount;
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    var onBudget = false;
+    Future<void> openEdit() async {
+      if (!onBudget) await toBudget(tester);
+      onBudget = true;
+      final edit = find.byKey(ValueKey('open-edit-$groceries'));
+      if (edit.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          find.text('Groceries'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Groceries'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> see(String key) async {
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey(key)),
+        200,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axis == Axis.vertical,
+            )
+            .last,
+      );
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await openEdit();
+    await see('category-note');
+    await tester.enterText(
+      find.byKey(const ValueKey('category-note')),
+      'Weekly shop',
+    );
+    // Typed here and not kept by Archive or Delete: said, not stopped.
+    await see('edit-archive');
+    expect(find.byKey(const ValueKey('edit-unsaved')), findsOneWidget);
+    await see('category-group');
+    await tester.tap(find.byKey(const ValueKey('category-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New group…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('category-new-group')),
+      'Home',
+    );
+    await tester.tap(find.byKey(const ValueKey('category-new-group-ok')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('new-category-add')));
+    await settle();
+    expect(data.accounts[groceries]!.note, 'Weekly shop');
+    expect(data.accounts[groceries]!.budgetGroup, 'Home');
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(data.accounts[groceries]!.note, isNull);
+    expect(data.accounts[groceries]!.budgetGroup, isNull);
+
+    // Archive asks nothing.
+    await openEdit();
+    await see('edit-archive');
+    await tester.tap(find.byKey(const ValueKey('edit-archive')));
+    await settle();
+    expect(data.accounts[groceries]!.archived, isTrue);
+    expect(find.textContaining('Groceries archived'), findsOneWidget);
+    // It is brought back from Budget's Show archived, with Undo.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('budget-archived')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const ValueKey('budget-archived')));
+    await tester.pumpAndSettle();
+    expect(find.text('Groceries'), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('unarchive-category-$groceries')));
+    await settle();
+    expect(data.accounts[groceries]!.archived, isFalse);
+    expect(find.text('Groceries'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(data.accounts[groceries]!.archived, isTrue);
+    await tester.tap(find.byKey(ValueKey('unarchive-category-$groceries')));
+    await settle();
+    expect(data.accounts[groceries]!.archived, isFalse);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Delete asks where its rows go (the demo has no Not categorized to
+    // start with, so one is picked).
+    await openEdit();
+    await see('category-delete');
+    await tester.tap(find.byKey(const ValueKey('category-delete')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Groceries?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('delete-category-into')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('warning-cancel')));
+    await tester.pumpAndSettle();
+    expect(data.categories.any((a) => a.id == groceries), isTrue);
+    await tester.tap(find.byKey(const ValueKey('category-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('delete-category-into')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('delete-into-0')));
+    await tester.pumpAndSettle();
+    // Moved into a category of its own currency, its money moves with the
+    // rows: nothing goes back to Not assigned.
+    expect(find.byKey(const ValueKey('delete-money-back')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('warning-confirm')));
+    await settle();
+    expect(data.categories.any((a) => a.id == groceries), isFalse);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(data.categories.any((a) => a.id == groceries), isTrue);
+  });
+
+  testWidgets('Delete says its money going back before it goes, a category '
+      'with nothing in it just goes, and a refusal is said (#528)', (
+    tester,
+  ) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int groceries;
+    late int empty;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      await db.incomeCategory();
+      data = await db.loadLedger();
+      groceries = data.accounts.values
+          .firstWhere((a) => a.isCategory && a.name == 'Groceries')
+          .id;
+      empty = data.accounts.values
+          .firstWhere((a) => a.isCategory && a.name == 'Tuition')
+          .id;
+      // Money assigned to it, which Delete gives back.
+      await ActingSource(
+        db,
+        () => phoneNow,
+        (d) => data = d,
+      ).act(PhoneAssign(groceries, 20000000));
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    var refuse = false;
+    store.actRowIn = (act) =>
+        refuse ? throw StateError('refused') : source.act(act);
+    store.categoryRowsIn = db.categoryEntryCount;
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openEdit(String name, int id) async {
+      final edit = find.byKey(ValueKey('open-edit-$id'));
+      if (edit.evaluate().isEmpty) {
+        // From the top: the list builds its rows as it scrolls.
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 12 && find.text(name).evaluate().isEmpty; i++) {
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -300),
+          );
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(find.text(name));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> see(String key) async {
+      // The page builds its rows as it scrolls.
+      final page = find
+          .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
+          .last;
+      for (
+        var i = 0;
+        i < 12 && find.byKey(ValueKey(key)).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.drag(page, const Offset(0, -300));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await toBudget(tester);
+    // Its rows into Income: its money goes back, and the dialog says so.
+    await openEdit('Groceries', groceries);
+    await see('category-delete');
+    await tester.tap(find.byKey(const ValueKey('category-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('delete-category-into')));
+    await tester.pumpAndSettle();
+    final incomeAt = data.categories
+        .where((a) => a.id != groceries)
+        .toList()
+        .indexWhere((a) => a.isIncome);
+    final income = find.byKey(ValueKey('delete-into-$incomeAt'));
+    // The list builds its rows as it scrolls.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(income);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('delete-money-back')), findsOneWidget);
+    await expectLater(
+      find.byType(AlertDialog),
+      matchesGoldenFile('goldens/phone_delete_money.png'),
+    );
+    await tester.tap(find.byKey(const ValueKey('warning-cancel')));
+    await tester.pumpAndSettle();
+    expect(data.categories.any((a) => a.id == groceries), isTrue);
+
+    // A refusal from the ledger is said, and nothing changes.
+    refuse = true;
+    await tester.tap(find.byKey(const ValueKey('edit-archive')));
+    await settle();
+    expect(find.byKey(const ValueKey('edit-category-refused')), findsOneWidget);
+    expect(data.accounts[groceries]!.archived, isFalse);
+    refuse = false;
+    await tester.tap(find.byKey(const ValueKey('new-category-cancel')));
+    await tester.pumpAndSettle();
+
+    // Nothing filed, nothing assigned: no question, it goes, with Undo.
+    await openEdit('Tuition', empty);
+    await see('category-delete');
+    await tester.tap(find.byKey(const ValueKey('category-delete')));
+    await settle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(data.categories.any((a) => a.id == empty), isFalse);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(data.categories.any((a) => a.id == empty), isTrue);
+  });
+
+  testWidgets('Delete counts the rows when it is tapped: one filed after the '
+      'page was drawn is asked about, never refused (#528)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int empty;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      empty = data.accounts.values
+          .firstWhere((a) => a.isCategory && a.name == 'Tuition')
+          .id;
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    store.categoryRowsIn = db.categoryEntryCount;
+    await toBudget(tester);
+    for (var i = 0; i < 12 && find.text('Tuition').evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(find.text('Tuition'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tuition'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-edit-$empty')));
+    await tester.pumpAndSettle();
+    final page = find
+        .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
+        .last;
+    for (
+      var i = 0;
+      i < 12 &&
+          find.byKey(const ValueKey('category-delete')).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(page, const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(find.byKey(const ValueKey('category-delete')));
+    await tester.pumpAndSettle();
+    // A row another computer filed since the page was drawn.
+    await tester.runAsync(() async {
+      final bank = data.accounts.values
+          .firstWhere((a) => a.isBalanceSheet && !a.archived)
+          .id;
+      await db.postSimple(
+        accountId: bank,
+        date: phoneNow,
+        today: phoneNow,
+        payee: 'School',
+        counterAccountId: empty,
+        amount: -100000,
+      );
+    });
+    await tester.tap(find.byKey(const ValueKey('category-delete')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Tuition?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('delete-category-into')), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-category-refused')), findsNothing);
+  });
+
+  testWidgets('Edit on a bill has a switch for this period\'s bill, and Save '
+      'skips it, with Undo (#365)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late AccountInfo bill;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      final id = await db.createCategory('Gym');
+      await db.changeCategoryPlan(
+        id,
+        CategoryPlan(
+          categoryId: id,
+          kind: PlanKind.byDate,
+          amount: 5000000,
+          start: phoneNow,
+          due: DateTime(phoneNow.year, phoneNow.month, phoneNow.day + 3),
+          everyMonths: 1,
+        ),
+        phoneNow,
+      );
+      data = await db.loadLedger();
+      bill = data.accounts[id]!;
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final day = billSwitches(data, bill.id, phoneNow).first.date;
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    PhoneEditCategory? got;
+    store.actRowIn = (act) {
+      if (act is PhoneEditCategory) got = act;
+      return source.act(act);
+    };
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await toBudget(tester);
+    await tester.scrollUntilVisible(
+      find.text(bill.name),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(bill.name));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-edit-${bill.id}')));
+    await tester.pumpAndSettle();
+    final switchKey = ValueKey('bill-switch-${dateKey(day)}');
+    await tester.scrollUntilVisible(
+      find.byKey(switchKey),
+      200,
+      scrollable: find
+          .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
+          .last,
+    );
+    await tester.ensureVisible(find.byKey(switchKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(switchKey));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('new-category-add')),
+      -200,
+      scrollable: find
+          .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
+          .last,
+    );
+    await tester.tap(find.byKey(const ValueKey('new-category-add')));
+    await settle();
+    // What the skip does, and its Undo, is in phone_sync_test.
+    expect(got?.skip, [day]);
+    expect(got?.back, isEmpty);
+  });
+}

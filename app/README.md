@@ -37,8 +37,9 @@ it will need narrower queries for tens of thousands of transactions.
 - `test/money_test.dart`: formatting and the amount calculator.
 - `test/ledger_test.dart`: in-memory database. Covers zero-sum, balances, register, bulk
   ops, early confirm and the forecast.
-- `test/ledger_screen_test.dart`: the real screen at 1440×900, including golden
-  screenshots in `test/goldens/`.
+- `test/ledger_screen_*_test.dart`: the real screen at 1440×900, one file per page so they run
+  side by side, with their helpers in `test/ledger_harness.dart`; golden screenshots in
+  `test/goldens/`.
 
 Gotchas:
 
