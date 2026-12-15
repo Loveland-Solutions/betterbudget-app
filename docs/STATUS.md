@@ -82,9 +82,9 @@ Tanan checks it (#90).
 | Store | Has | Waiting |
 | --- | --- | --- |
 | Google Play (`mn.lls.betterbudget`) | 0.176.1 (1031) on Internal testing, alpha and production, 2026-12-14: three devices keep each other up to date (#765), the phone's behind line, Budget's new top, Restore's numbers | Google's review of alpha and production |
-| Microsoft Store (`9NH3HJNFJN4G`) | 0.174.0 (tag v0.174.0), published 2026-12-10 | 0.174.3 (tag v0.174.3) in certification since 2026-12-11, set to publish by itself when it passes. Its screenshots are uploaded in Partner Center by the owner |
-| Mac App Store, "The BetterBudget" | 0.174.3, live; free in every country but France, the EU since the trader details were verified 2026-11-25 (#375) | 0.176.1 (1033) waiting for Apple's review since 2026-12-14, released on approval. Not sold in France (owner, 2026-11-25; ROADMAP) |
-| iPhone App Store, same record | 0.174.3, live, released on approval | 0.176.1 (1033) waiting for Apple's review since 2026-12-14, released on approval, with the same Review Notes and recording. A check with Google Drive on a real iPhone is on #114 |
+| Microsoft Store (`9NH3HJNFJN4G`) | 0.174.3 (tag v0.174.3), published by 2026-12-15 | 0.177.0 (tag v0.177.0) in certification since 2026-12-15, set to publish by itself when it passes. Its screenshots are uploaded in Partner Center by the owner |
+| Mac App Store, "The BetterBudget" | 0.176.1, live (approved 2026-12-14); free in every country but France, the EU since the trader details were verified 2026-11-25 (#375) | 0.177.0 (1039) waiting for Apple's review since 2026-12-15, released on approval: Budget's ready bars and the list under a row (#764). Not sold in France (owner, 2026-11-25; ROADMAP) |
+| iPhone App Store, same record | 0.176.1, live (approved 2026-12-14), released on approval | Nothing: 0.177.0 changed only the computer. A check with Google Drive on a real iPhone is on #114 |
 
 Every store's listing leads with building wealth (ADR 0004; sent 2026-12-10, #377).
 Every store lists it free. No downloads from GitHub (owner, 2026-10-20,
