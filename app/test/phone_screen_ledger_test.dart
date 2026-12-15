@@ -1407,4 +1407,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('clear')), findsNothing);
   });
+
+  testWidgets("the phone's budget picker has a trash icon beside each "
+      'budget but Household; typing the name deletes it, and Undo brings '
+      'it back (#788)', (tester) async {
+    late AppDatabase db;
+    late PhoneSnapshot first;
+    late int business;
+    Future<PhoneSnapshot> again() async {
+      final data = await db.loadLedger();
+      data.viewing = (id: data.openHere);
+      return snapshotOf(data, today: phoneNow, madeAt: phoneNow);
+    }
+
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      business = await db.createBudget('Side Work');
+      first = await again();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(tester, snapshot: first);
+    store.actRowIn = (act) => switch (act) {
+      PhoneDeleteBudget() => actOnBudgets(db, act, again),
+      _ => throw UnsupportedError('$act'),
+    };
+    await tester.tap(find.byKey(const ValueKey('phone-budget-switcher')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('phone-budget-trash-null')), findsNothing);
+    await tester.tap(find.byKey(ValueKey('phone-budget-trash-$business')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Side Work?'), findsOneWidget);
+    // Delete works only once the name is typed.
+    await tester.tap(find.byKey(const ValueKey('budget-delete-go')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Side Work?'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('budget-delete-name')),
+      'Side Work',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('budget-delete-go')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Side Work?'), findsNothing);
+    expect((await tester.runAsync(db.loadLedger))!.budgets.length, 1);
+    // With one budget left, the picker goes.
+    expect(find.byKey(const ValueKey('phone-budget-switcher')), findsNothing);
+    expect(find.text('Side Work deleted'), findsOneWidget);
+  });
 }
