@@ -3075,6 +3075,55 @@ void main() {
         expect(f.heldBack.every((r) => r.amount > 0), isTrue);
       });
 
+      test('Two paychecks draws both arriving; Next paycheck stops at the '
+          'first, its pay drawn (owner, 2026-12-15)', () {
+        final rent = row(2, DateTime(2026, 9, 20), -180000000);
+        final phone = row(3, DateTime(2026, 10, 17), -3000000);
+        final two = buildForecast(
+          working: 10000000,
+          today: today,
+          scheduled: [salary, rent, phone],
+          paydayAfter: after,
+          endPayCounts: true,
+        );
+        expect(two.end, DateTime(2026, 10, 17));
+        expect(two.heldBack, isEmpty);
+        // The last day's bill goes out before its pay lands.
+        expect(two.steps.map((s) => s.row.amount), [
+          250000000,
+          -180000000,
+          -3000000,
+          250000000,
+        ]);
+        expect(two.endPay, isNotNull);
+        expect(two.inTotal, 0);
+        expect(two.low, 10000000);
+        expect(two.endBalance, 10000000 + 500000000 - 183000000);
+        // Below zero on the last day before the pay is still short.
+        final dip = buildForecast(
+          working: 10000000,
+          today: today,
+          scheduled: [salary, rent, row(3, DateTime(2026, 10, 17), -90000000)],
+          paydayAfter: after,
+          endPayCounts: true,
+        );
+        expect(dip.firstShort, DateTime(2026, 10, 17));
+
+        final next = buildForecast(
+          working: 10000000,
+          today: today,
+          scheduled: [salary, rent, phone],
+          paydayAfter: after,
+          endPayCounts: true,
+          nextPayOnly: true,
+        );
+        expect(next.end, DateTime(2026, 9, 17));
+        expect(next.throughPeriod, isFalse);
+        expect(next.steps.map((s) => s.row), [salary]);
+        expect(next.endBalance, 260000000);
+        expect(next.heldBack, isEmpty);
+      });
+
       test('bills on payday go out before the paycheck', () {
         final same = row(2, DateTime(2026, 9, 17), -30000000);
         final f = buildForecast(

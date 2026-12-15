@@ -145,7 +145,8 @@ class _AccountHeaderState extends State<_AccountHeader> {
   }
 
   String _spanLabel(Words t, ForecastSpan s) => switch (s) {
-    ForecastSpan.payPeriod => t.planSpanToIncome,
+    ForecastSpan.nextPay => t.planSpanNextPay,
+    ForecastSpan.payPeriod => t.planSpanTwoPays,
     ForecastSpan.days30 => t.planSpanDays(30),
     ForecastSpan.days60 => t.planSpanDays(60),
     ForecastSpan.days90 => t.planSpanDays(90),
@@ -165,7 +166,10 @@ class _AccountHeaderState extends State<_AccountHeader> {
     final chosen = ForecastSpan.parse(data.prefs[ForecastSpan.prefKey]);
     // The pay period is offered only where there is pay to run to.
     final spans = [
-      if (data.paySchedules.isNotEmpty) ForecastSpan.payPeriod,
+      if (data.paySchedules.isNotEmpty) ...[
+        ForecastSpan.nextPay,
+        ForecastSpan.payPeriod,
+      ],
       ForecastSpan.days30,
       ForecastSpan.days90,
       ForecastSpan.year,

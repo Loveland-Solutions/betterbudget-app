@@ -9607,3 +9607,23 @@ recommendations" on the words, the band's name and how the Funds count:
   already cut down); C, both switches always under the chart (two targets every
   visit, a row of height off the register); naming the dashed line instead of the
   band; dropping the dashed line.
+
+## Next paycheck and Two paychecks, in place of To income (owner, 2026-12-15)
+
+"Why am I seeing January 1, when my next pay period is tomorrow." The range button
+said **To income**, but since 2026-09-30 that range had run past the next paycheck to
+the one after it, and left that second paycheck off the chart. The owner: "now we have
+other views that we can use. We can even put in another button for next two paychecks
+or something, but the buttons we have should tell the truth." Option A of two:
+
+- **Next paycheck** (Дараагийн цалин) runs to the next payday and draws its pay
+  arriving. The day before payday, that is one day: true, and the reason a
+  forecast starts on Two paychecks.
+- **Two paychecks** (Хоёр цалин) is the old range, the one a ledger already on To
+  income keeps, and it now draws the second paycheck arriving too, after that day's
+  bills, so the low before it still shows. All at once, the new month's day-to-day
+  money then goes out after it.
+- Not "Two pays" (the owner: it "sounds like it's written by a non-native English
+  speaker"). Rejected: B, one button running only to the next payday.
+- The end figure sits left of a last day's move, on the side away from the line
+  before it: the step up on the last payday ran through it.

@@ -1244,7 +1244,10 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planSpanToIncome => 'To income';
+  String get planSpanNextPay => 'Next paycheck';
+
+  @override
+  String get planSpanTwoPays => 'Two paychecks';
 
   @override
   String planSpanDays(int count) {

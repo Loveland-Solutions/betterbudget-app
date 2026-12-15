@@ -465,7 +465,7 @@ void main() {
         );
       });
       await settle(tester);
-      expect(find.text('To income'), findsOneWidget);
+      expect(find.text('Two paychecks'), findsOneWidget);
       await expectLater(
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/forecast_labeled.png'),

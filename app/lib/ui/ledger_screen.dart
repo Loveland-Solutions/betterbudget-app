@@ -8973,9 +8973,13 @@ class _LedgerScreenState extends State<LedgerScreen>
                   ? null
                   : () => _setSpan(
                       ForecastSpan.values
-                          .skip(1)
-                          // A length, never the day the person picked.
-                          .where((s) => s != ForecastSpan.custom)
+                          // A length, never a payday or the day the person
+                          // picked.
+                          .where(
+                            (s) =>
+                                s.endFrom(today) != null &&
+                                s != ForecastSpan.custom,
+                          )
                           .firstWhere(
                             (s) => !s.endFrom(today)!.isBefore(past.date),
                             orElse: () => ForecastSpan.year,

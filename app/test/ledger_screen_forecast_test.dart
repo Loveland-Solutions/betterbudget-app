@@ -227,7 +227,7 @@ void main() {
     // first dip: what it would take to stay above zero that day. The
     // sidebar says nothing yet: it looks 60 days ahead, and 11.20 is 65
     // days off (owner, 2026-11-14, #461).
-    expect(find.text('To income'), findsOneWidget);
+    expect(find.text('Two paychecks'), findsOneWidget);
     expect(
       find.text('After 11.10: runs out on 11.20 · ₮1,607,750 short'),
       findsOneWidget,
@@ -262,7 +262,7 @@ void main() {
     // Every length is on the card, in one click, with the one you're on
     // filled: no menu to open first, and no sentence naming the end date,
     // which the chart already carries (ADR 0004, 2026-11-08).
-    expect(find.text('To income'), findsOneWidget);
+    expect(find.text('Two paychecks'), findsOneWidget);
     expect(find.text('30 days'), findsOneWidget);
     expect(find.text('90 days'), findsOneWidget);
     expect(find.text('1 year'), findsOneWidget);

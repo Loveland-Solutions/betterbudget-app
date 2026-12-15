@@ -9,7 +9,13 @@ import 'readiness.dart' show isSafetyNet;
 /// the person picked (owner, 2026-11-08, #397: "a custom option with a
 /// date picker"). One choice for every account, kept in the ledger's
 /// preferences.
+///
+/// The two pay spans are named for what they show (owner, 2026-12-15: "the
+/// buttons we have should tell the truth"): [nextPay] runs to the next
+/// paycheck, [payPeriod] on to the one after, and each draws the paycheck it
+/// ends at arriving.
 enum ForecastSpan {
+  nextPay,
   payPeriod,
   days30,
   days60,
@@ -67,7 +73,7 @@ enum ForecastSpan {
   DateTime? endFrom(DateTime start, {DateTime? customEnd}) {
     final d = dateOnly(start);
     return switch (this) {
-      payPeriod => null,
+      nextPay || payPeriod => null,
       days30 => DateTime(d.year, d.month, d.day + 30),
       days60 => DateTime(d.year, d.month, d.day + 60),
       days90 => DateTime(d.year, d.month, d.day + 90),
@@ -491,6 +497,7 @@ class Forecast {
     this.owed = false,
     this.nextPayday,
     this.nextPayAmount,
+    this.endPay,
   });
 
   final DateTime start;
@@ -522,6 +529,10 @@ class Forecast {
   /// What the plan expects on [nextPayday] (not counted: it ends the
   /// forecast).
   final int? nextPayAmount;
+
+  /// The paycheck on [nextPayday], counted as a step (Two paychecks); null
+  /// where the forecast stops short of it.
+  final RegisterRow? endPay;
 
   /// Runs through the pay period [payday] starts, not just up to it.
   bool get throughPeriod => payday != null && nextPayday != null;
@@ -674,6 +685,15 @@ Forecast buildForecast({
   /// that day, so money due on it is treated the way a pay period treats
   /// its last day: not counted as arrived (owner, 2026-11-09, #410).
   bool untilChosen = false,
+
+  /// A pay span: the paycheck the forecast ends at is counted, drawn
+  /// arriving after that day's bills, so "Two paychecks" shows two (owner,
+  /// 2026-12-15: "the buttons we have should tell the truth").
+  bool endPayCounts = false,
+
+  /// Next paycheck: the forecast stops at the next payday, not the one
+  /// after it.
+  bool nextPayOnly = false,
   List<RegisterRow> projected = const [],
   List<({DateTime date, int amount})> spending = const [],
   List<({DateTime date, int amount})> funds = const [],
@@ -719,7 +739,7 @@ Forecast buildForecast({
       (payIsSetUp ? null : coming.firstOrNull);
   // The payday after it, from its pay plan: only the next payday of a plan
   // is ever scheduled.
-  var after = payday == null ? null : paydayAfter?.call(payday);
+  var after = payday == null || nextPayOnly ? null : paydayAfter?.call(payday);
   if (payday != null && after != null && !after.date.isAfter(when(payday))) {
     after = null;
   }
@@ -736,6 +756,15 @@ Forecast buildForecast({
       if (!x.date.isBefore(start) && !x.date.isAfter(end))
         _spendingRow(x.date, x.amount),
   ];
+  // The paycheck after the next one, where Two paychecks ends: only the
+  // next payday is ever scheduled, so it stands in as a projected copy.
+  final endPay = endPayCounts && nextPayday != null && after != null
+      ? payday!.copyWith(
+          date: after.date,
+          amount: after.amount,
+          projected: true,
+        )
+      : null;
   final fromFunds = [
     for (final x in funds)
       if (!x.date.isBefore(start) && !x.date.isAfter(end))
@@ -748,6 +777,7 @@ Forecast buildForecast({
   final rows = [
     ...counted,
     if (until != null) ...projected,
+    ?endPay,
     ...fromFunds,
     ...spent,
   ];
@@ -768,7 +798,8 @@ Forecast buildForecast({
   // nothing is held back at all: owing is never a warning there, so a
   // payment arriving late only ever helps.
   final holdLastDay =
-      !owed && (untilChosen || (until == null && payday != null));
+      !owed &&
+      (untilChosen || (until == null && payday != null && !endPayCounts));
   bool counts(RegisterRow r) {
     if (when(r).isAfter(end)) return false;
     // A new period's money all at once on the day the forecast stops at
@@ -873,7 +904,7 @@ Forecast buildForecast({
       billTotal -= r.amount;
       billCount++;
       if (r.projected) expectedBills++;
-    } else if (!identical(r, payday)) {
+    } else if (!identical(r, payday) && !identical(r, endPay)) {
       inTotal += r.amount;
     }
     final label = r.kind == RowKind.transfer ? r.payee : r.categoryLabel;
@@ -925,6 +956,7 @@ Forecast buildForecast({
     heldBack: heldBack,
     owed: owed,
     nextPayday: nextPayday,
+    endPay: endPay,
     nextPayAmount: until == null ? after?.amount : null,
     fixedEnd: until != null,
   );
@@ -1149,6 +1181,9 @@ Forecast forecastOf(
     payIsSetUp: data.paySchedules.isNotEmpty,
     until: until,
     untilChosen: untilChosen,
+    endPayCounts:
+        chosen == ForecastSpan.nextPay || chosen == ForecastSpan.payPeriod,
+    nextPayOnly: chosen == ForecastSpan.nextPay,
     projected: until == null
         ? const []
         : projectScheduled(

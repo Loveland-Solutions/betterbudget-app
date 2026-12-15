@@ -1391,6 +1391,7 @@ class _SpanChoice extends StatefulWidget {
   /// [ForecastSpan] values and words stay, so a ledger already set to one
   /// still reads and still draws.
   static const _offered = [
+    ForecastSpan.nextPay,
     ForecastSpan.payPeriod,
     ForecastSpan.days30,
     ForecastSpan.days90,
@@ -1399,7 +1400,8 @@ class _SpanChoice extends StatefulWidget {
   ];
 
   static String nameOf(Words t, ForecastSpan s) => switch (s) {
-    ForecastSpan.payPeriod => t.planSpanToIncome,
+    ForecastSpan.nextPay => t.planSpanNextPay,
+    ForecastSpan.payPeriod => t.planSpanTwoPays,
     ForecastSpan.days30 => t.planSpanDays(30),
     ForecastSpan.days60 => t.planSpanDays(60),
     ForecastSpan.days90 => t.planSpanDays(90),
@@ -1447,13 +1449,16 @@ class _SpanChoiceState extends State<_SpanChoice> {
     // which length is drawn instead of showing none chosen. A picked day
     // that has since gone by falls back the same way.
     final chosen =
-        (span == ForecastSpan.payPeriod && payPeriodEnd == null) ||
+        ((span == ForecastSpan.payPeriod || span == ForecastSpan.nextPay) &&
+                payPeriodEnd == null) ||
             (span == ForecastSpan.custom && customEnd == null)
         ? ForecastSpan.days30
         : span;
     final shown = <ForecastSpan>{
       for (final s in _SpanChoice._offered)
-        if (s != ForecastSpan.payPeriod || payPeriodEnd != null) s,
+        if ((s != ForecastSpan.payPeriod && s != ForecastSpan.nextPay) ||
+            payPeriodEnd != null)
+          s,
       chosen,
     }.toList()..sort((a, b) => a.index.compareTo(b.index));
     // An inset track with the chosen one raised out of it. By day the card
@@ -1874,7 +1879,7 @@ class _KnownList extends StatelessWidget {
             plus(s.row.amount),
             row: s.row,
           ),
-        if (f.throughPeriod)
+        if (f.throughPeriod && f.endPay == null)
           line(
             shortDate(f.end),
             t.planExpectedIncome,
@@ -3533,14 +3538,26 @@ class _ForecastPainter extends CustomPainter {
       // label says it: a card paid off to ₮0 printed ₮0 at both ends.
       if ((!bigLow || f.endBalance != f.low) &&
           !(g.showsZero && f.endBalance == 0)) {
+        // A paycheck on the last day (Two paychecks, Next paycheck) moves
+        // the line at its own day, short of the right edge (and all at once,
+        // the new month's money after it): the figure goes left of the
+        // first move that day, on the side the line before it isn't, or
+        // the climb runs through it.
+        final first = f.steps.indexWhere((s) => !s.date.isBefore(f.end));
+        final moves = first >= 0 && g.xs[first] < w - 1;
+        final before = first > 0 ? f.steps[first - 1].balance : f.startBalance;
+        final higher = endY <= y(before);
         tag(
           amount(f.endBalance),
-          Offset(w, endY),
+          Offset(moves ? g.xs[first] : w, endY),
           under && f.endBalance <= 0 ? Mid.coral : Mid.ink,
           15,
           // Under the last flat run first: above it is where the step down
-          // to it comes through, and the line would cross the figure.
-          [(false, false), (false, true)],
+          // to it comes through, and the line would cross the figure. Left
+          // of a last day's move, on the side away from the run before it.
+          moves && higher
+              ? [(false, true), (false, false)]
+              : [(false, false), (false, true)],
           weight: 600,
         );
       }
