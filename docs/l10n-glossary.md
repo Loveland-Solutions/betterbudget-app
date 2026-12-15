@@ -101,6 +101,7 @@ changes here, change it everywhere in `app/lib/l10n/app_mn.arb`.
 | lock / locked | түгжих / түгжээтэй | |
 | move to (another account) | өөр данс руу | not шилжүүлэг, which is a transfer |
 | categorize | ангилах | |
+| bulk actions | бөөнөөр | the button over the register for every ticked row (#776); short, so the filter tabs keep their size |
 | filed under {category} | {category} гэж ангиллаа | the popup after a category is picked; «гэж» takes any name without a case ending |
 | off by / matches | зөрүү / таарч байна | reconcile |
 | runs out | мөнгө дуусна | |

@@ -9591,4 +9591,82 @@ class WordsMn extends Words {
 
   @override
   String get planSpentShow => 'Эдгээр гүйлгээг харуулах';
+
+  @override
+  String get rowsBulkActions => 'Бөөнөөр';
+
+  @override
+  String rowsBulkActionsCount(int count) {
+    return 'Бөөнөөр ($count)';
+  }
+
+  @override
+  String rowsBulkMarkCleared(int count) {
+    return '$count гүйлгээг баталгаажсан болгох';
+  }
+
+  @override
+  String rowsBulkMarkUncleared(int count) {
+    return '$count гүйлгээг хүлээгдэж буй болгох';
+  }
+
+  @override
+  String rowsBulkCategorize(int count) {
+    return '$count гүйлгээг ангилах…';
+  }
+
+  @override
+  String rowsBulkMoveTo(int count) {
+    return '$count гүйлгээг өөр данс руу…';
+  }
+
+  @override
+  String rowsBulkDelete(int count) {
+    return '$count гүйлгээг устгах';
+  }
+
+  @override
+  String ledgerBulkDeleted(int count) {
+    return '$count гүйлгээ устгагдлаа';
+  }
+
+  @override
+  String ledgerBulkCleared(int count) {
+    return '$count гүйлгээг баталгаажсан болголоо';
+  }
+
+  @override
+  String ledgerBulkUncleared(int count) {
+    return '$count гүйлгээг хүлээгдэж буй болголоо';
+  }
+
+  @override
+  String ledgerBulkFiled(int count, String category) {
+    return '$count гүйлгээг $category гэж ангиллаа';
+  }
+
+  @override
+  String ledgerBulkMoved(int count, String account) {
+    return '$count гүйлгээ $account данс руу зөөгдлөө';
+  }
+
+  @override
+  String ledgerBulkKeptReconciled(int count) {
+    return '$count тулгасан гүйлгээ хэвээр үлдлээ';
+  }
+
+  @override
+  String ledgerBulkKeptSplits(int count) {
+    return '$count хуваасан гүйлгээ, шилжүүлэг хэвээр үлдлээ';
+  }
+
+  @override
+  String ledgerBulkCouldntMove(int count) {
+    return '$count гүйлгээг зөөж чадсангүй';
+  }
+
+  @override
+  String ledgerBulkKeptOpening(int count) {
+    return 'Эхний үлдэгдлээс хасагдсан $count гүйлгээ хэвээр: тус бүрийг нь тусад нь устгана уу';
+  }
 }

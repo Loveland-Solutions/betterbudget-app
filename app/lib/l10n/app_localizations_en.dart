@@ -9927,4 +9927,167 @@ class WordsEn extends Words {
 
   @override
   String get planSpentShow => 'Show these transactions';
+
+  @override
+  String get rowsBulkActions => 'Bulk actions';
+
+  @override
+  String rowsBulkActionsCount(int count) {
+    return 'Bulk actions ($count)';
+  }
+
+  @override
+  String rowsBulkMarkCleared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mark $count transactions cleared',
+      one: 'Mark 1 transaction cleared',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rowsBulkMarkUncleared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mark $count transactions uncleared',
+      one: 'Mark 1 transaction uncleared',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rowsBulkCategorize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Categorize $count transactions…',
+      one: 'Categorize 1 transaction…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rowsBulkMoveTo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Move $count transactions to…',
+      one: 'Move 1 transaction to…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rowsBulkDelete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count transactions',
+      one: 'Delete 1 transaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerBulkDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions deleted',
+      one: '1 transaction deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerBulkCleared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions marked cleared',
+      one: '1 transaction marked cleared',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerBulkUncleared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions marked uncleared',
+      one: '1 transaction marked uncleared',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerBulkFiled(int count, String category) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions filed under $category',
+      one: '1 transaction filed under $category',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerBulkMoved(int count, String account) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions moved to $account',
+      one: '1 transaction moved to $account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerBulkKeptReconciled(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reconciled transactions kept',
+      one: '1 reconciled transaction kept',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerBulkKeptSplits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count splits and transfers left as they were',
+      one: '1 split or transfer left as it was',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerBulkCouldntMove(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count couldn’t move',
+      one: '1 couldn’t move',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerBulkKeptOpening(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count taken out of an opening balance kept: delete each on its own',
+      one: '1 taken out of an opening balance kept: delete it on its own',
+    );
+    return '$_temp0';
+  }
 }

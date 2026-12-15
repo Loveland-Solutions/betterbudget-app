@@ -770,7 +770,11 @@ void main() {
     expect(find.text('Delete'), findsOneWidget);
     expect(find.text('Mark uncleared'), findsOneWidget);
 
-    // Clicking it again, or Esc, closes them.
+    // Clicking it again, or Esc, closes them. Past a double-click, which
+    // would open the editor, and its own Delete (#776).
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
     await tester.tap(find.text('Sakura Coffee'));
     await tester.pumpAndSettle();
     expect(find.text('Delete'), findsNothing);
@@ -1564,5 +1568,161 @@ void main() {
         .firstWhere((m) => m.minor > 0 && m.sign == MoneySign.plusForPositive);
     expect(income.color, Mid.green);
     await tidy(tester, db);
+  });
+
+  group('Bulk actions (#776)', () {
+    /// Ticks [payee]'s box: in the header box's column, on the row's line.
+    Future<void> tick(
+      WidgetTester tester,
+      String payee, {
+      bool shift = false,
+    }) async {
+      final x = tester.getCenter(find.byKey(const ValueKey('check-all'))).dx;
+      // The register's, after the sidebar's of the same name.
+      final y = tester.getCenter(find.text(payee).last).dy;
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.tapAt(Offset(x, y));
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> bulk(WidgetTester tester, String item) async {
+      await tester.tap(find.byKey(const ValueKey('bulk-actions')));
+      await tester.pumpAndSettle();
+      await tapAndWait(tester, find.text(item));
+    }
+
+    testWidgets('ticked rows go in one Delete and come back in one undo; a '
+        'reconciled one is kept and said', (tester) async {
+      final db = await pumpLedger(tester);
+      expect(find.text('Bulk actions'), findsOneWidget);
+      await tick(tester, 'Unitel');
+      await tick(tester, 'Sakura Coffee');
+      expect(find.text('Bulk actions (2)'), findsOneWidget);
+      // Ticking isn't choosing: no bar opens.
+      expect(find.text('Mark cleared'), findsNothing);
+
+      await bulk(tester, 'Delete 2 transactions');
+      expect(find.text('2 transactions deleted'), findsOneWidget);
+      expect(find.text('Unitel'), findsNothing);
+      expect(find.text('Sakura Coffee'), findsNothing);
+      expect(find.text('Bulk actions'), findsOneWidget);
+
+      await tester.runAsync(() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(find.text('Unitel'), findsOneWidget);
+      expect(find.text('Sakura Coffee'), findsOneWidget);
+
+      // A reconciled row ticked with another: the other goes, it stays.
+      final salary = find.text('Altan Gadas LLC', skipOffstage: false);
+      await reveal(tester, salary);
+      await tester.pumpAndSettle();
+      await tick(tester, 'Altan Gadas LLC');
+      await reveal(tester, find.text('Unitel', skipOffstage: false));
+      await tester.pumpAndSettle();
+      await tick(tester, 'Unitel');
+      await bulk(tester, 'Delete 1 transaction');
+      expect(
+        find.text('1 transaction deleted · 1 reconciled transaction kept'),
+        findsOneWidget,
+      );
+      expect(find.text('Unitel'), findsNothing);
+      await reveal(tester, salary);
+      expect(salary, findsOneWidget);
+      await tidy(tester, db);
+    });
+
+    testWidgets('Move takes the ticked rows to another account in one undo; '
+        'ticks go with another account', (tester) async {
+      final db = await pumpLedger(tester);
+      await tick(tester, 'TDB');
+      await tick(tester, 'Sakura Coffee');
+      await bulk(tester, 'Move 2 transactions to…');
+      await tapAndWait(
+        tester,
+        find.descendant(
+          of: find.byType(MenuItemButton),
+          matching: find.text('Cash wallet'),
+        ),
+      );
+      expect(
+        find.textContaining('2 transactions moved to Cash wallet'),
+        findsOneWidget,
+      );
+      expect(find.text('Sakura Coffee'), findsNothing);
+      await tester.runAsync(() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(find.text('Sakura Coffee'), findsOneWidget);
+
+      // Ticked here, then another account and back: none ticked.
+      await tick(tester, 'Unitel');
+      expect(find.text('Bulk actions (1)'), findsOneWidget);
+      await tester.tap(find.text('Khan Savings').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('TDB Checking').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Bulk actions'), findsOneWidget);
+      await tidy(tester, db);
+    });
+
+    testWidgets('Shift-click ticks a range, the header box all or none; the '
+        'menu offers what the ticked rows can take', (tester) async {
+      final db = await pumpLedger(tester);
+      await tick(tester, 'Unitel');
+      await tick(tester, 'Sakura Coffee', shift: true);
+      // Unitel, the transfer, TDB and Sakura Coffee.
+      expect(find.text('Bulk actions (4)'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('bulk-actions')));
+      await tester.pumpAndSettle();
+      // Only Unitel is uncleared; the transfer has no one category.
+      expect(find.text('Mark 1 transaction cleared'), findsOneWidget);
+      expect(find.text('Mark 3 transactions uncleared'), findsOneWidget);
+      expect(find.text('Categorize 3 transactions…'), findsOneWidget);
+      expect(find.text('Delete 4 transactions'), findsOneWidget);
+      await tapAndWait(tester, find.text('Mark 1 transaction cleared'));
+      expect(find.text('1 transaction marked cleared'), findsOneWidget);
+      expect(find.text('Bulk actions'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('check-all')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(RegExp(r'^Bulk actions \(\d+\)$')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('check-all')));
+      await tester.pumpAndSettle();
+      expect(find.text('Bulk actions'), findsOneWidget);
+
+      // Categorize: the transfer is left and said.
+      await tick(tester, 'TDB');
+      await tick(tester, 'Sakura Coffee');
+      await tick(tester, 'Khan Savings');
+      await bulk(tester, 'Categorize 2 transactions…');
+      await tapAndWait(
+        tester,
+        find.descendant(
+          of: find.byType(MenuItemButton),
+          matching: find.text('Groceries'),
+        ),
+      );
+      expect(
+        find.text(
+          '2 transactions filed under Groceries · '
+          '1 split or transfer left as it was',
+        ),
+        findsOneWidget,
+      );
+      await tidy(tester, db);
+    });
   });
 }

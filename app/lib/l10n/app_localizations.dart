@@ -13301,6 +13301,102 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Show these transactions'**
   String get planSpentShow;
+
+  /// Button above the register, after the filter tabs: opens what can be done to every ticked row. Dim until a row's box is ticked
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk actions'**
+  String get rowsBulkActions;
+
+  /// The Bulk actions button once rows are ticked: count is how many
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk actions ({count})'**
+  String rowsBulkActionsCount(int count);
+
+  /// Bulk actions menu: count is how many ticked rows are uncleared
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Mark 1 transaction cleared} other{Mark {count} transactions cleared}}'**
+  String rowsBulkMarkCleared(int count);
+
+  /// Bulk actions menu: count is how many ticked rows are cleared
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Mark 1 transaction uncleared} other{Mark {count} transactions uncleared}}'**
+  String rowsBulkMarkUncleared(int count);
+
+  /// Bulk actions menu: opens the category list; splits and transfers aren't counted
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Categorize 1 transaction…} other{Categorize {count} transactions…}}'**
+  String rowsBulkCategorize(int count);
+
+  /// Bulk actions menu: opens a list of accounts to move them to (they were entered in the wrong account). Not a transfer
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Move 1 transaction to…} other{Move {count} transactions to…}}'**
+  String rowsBulkMoveTo(int count);
+
+  /// Bulk actions menu, in coral: reconciled rows aren't counted
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete 1 transaction} other{Delete {count} transactions}}'**
+  String rowsBulkDelete(int count);
+
+  /// Toast after Bulk actions' Delete, with Undo
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction deleted} other{{count} transactions deleted}}'**
+  String ledgerBulkDeleted(int count);
+
+  /// Toast after Bulk actions' Mark cleared, with Undo
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction marked cleared} other{{count} transactions marked cleared}}'**
+  String ledgerBulkCleared(int count);
+
+  /// Toast after Bulk actions' Mark uncleared, with Undo
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction marked uncleared} other{{count} transactions marked uncleared}}'**
+  String ledgerBulkUncleared(int count);
+
+  /// Toast after Bulk actions' Categorize, with Undo
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction filed under {category}} other{{count} transactions filed under {category}}}'**
+  String ledgerBulkFiled(int count, String category);
+
+  /// Toast after Bulk actions' Move to, with Undo
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction moved to {account}} other{{count} transactions moved to {account}}}'**
+  String ledgerBulkMoved(int count, String account);
+
+  /// Part of a Bulk actions toast, after " · ": ticked rows a statement locks, left as they were
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 reconciled transaction kept} other{{count} reconciled transactions kept}}'**
+  String ledgerBulkKeptReconciled(int count);
+
+  /// Part of the Bulk actions Categorize toast, after " · ": they have no one category to change
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 split or transfer left as it was} other{{count} splits and transfers left as they were}}'**
+  String ledgerBulkKeptSplits(int count);
+
+  /// Part of the Bulk actions Move toast, after " · ": reconciled, an opening balance, or already in that account
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 couldn’t move} other{{count} couldn’t move}}'**
+  String ledgerBulkCouldntMove(int count);
+
+  /// Part of the Bulk actions Delete toast, after " · ", or alone when nothing else went: rows taken out of an opening balance are deleted one at a time, where the popup offers to put them back
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 taken out of an opening balance kept: delete it on its own} other{{count} taken out of an opening balance kept: delete each on its own}}'**
+  String ledgerBulkKeptOpening(int count);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

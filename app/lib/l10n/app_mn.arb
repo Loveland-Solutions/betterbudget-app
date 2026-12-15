@@ -2175,5 +2175,21 @@
   "planSpentInThisPay": "Энэ орлогын үеийн зарлага",
   "planSpentInPay": "Тэр орлогын үеийн зарлага",
   "planSpentLooseOf": "Үүнээс {loose} нь ангилалгүй",
-  "planSpentShow": "Эдгээр гүйлгээг харуулах"
+  "planSpentShow": "Эдгээр гүйлгээг харуулах",
+  "rowsBulkActions": "Бөөнөөр",
+  "rowsBulkActionsCount": "Бөөнөөр ({count})",
+  "rowsBulkMarkCleared": "{count} гүйлгээг баталгаажсан болгох",
+  "rowsBulkMarkUncleared": "{count} гүйлгээг хүлээгдэж буй болгох",
+  "rowsBulkCategorize": "{count} гүйлгээг ангилах…",
+  "rowsBulkMoveTo": "{count} гүйлгээг өөр данс руу…",
+  "rowsBulkDelete": "{count} гүйлгээг устгах",
+  "ledgerBulkDeleted": "{count} гүйлгээ устгагдлаа",
+  "ledgerBulkCleared": "{count} гүйлгээг баталгаажсан болголоо",
+  "ledgerBulkUncleared": "{count} гүйлгээг хүлээгдэж буй болголоо",
+  "ledgerBulkFiled": "{count} гүйлгээг {category} гэж ангиллаа",
+  "ledgerBulkMoved": "{count} гүйлгээ {account} данс руу зөөгдлөө",
+  "ledgerBulkKeptReconciled": "{count} тулгасан гүйлгээ хэвээр үлдлээ",
+  "ledgerBulkKeptSplits": "{count} хуваасан гүйлгээ, шилжүүлэг хэвээр үлдлээ",
+  "ledgerBulkCouldntMove": "{count} гүйлгээг зөөж чадсангүй",
+  "ledgerBulkKeptOpening": "Эхний үлдэгдлээс хасагдсан {count} гүйлгээ хэвээр: тус бүрийг нь тусад нь устгана уу"
 }
