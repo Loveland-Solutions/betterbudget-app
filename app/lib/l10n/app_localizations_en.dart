@@ -10123,4 +10123,67 @@ class WordsEn extends Words {
 
   @override
   String get entryMoneyIn => 'Money in';
+
+  @override
+  String planRailSpendAtOnce(String amount) {
+    return 'Day-to-day −$amount, all at once';
+  }
+
+  @override
+  String planRailFunds(String amount) {
+    return 'Funds −$amount, all at once';
+  }
+
+  @override
+  String get planWorstAtOnce => 'Spend what\'s left today';
+
+  @override
+  String planWorstAtOnceMonth(String names, String amount) {
+    return '$names: $amount today, then each month\'s whole amount on its 1st.';
+  }
+
+  @override
+  String planWorstAtOncePay(String names, String amount) {
+    return '$names: $amount today, then each pay period\'s whole amount on its first day.';
+  }
+
+  @override
+  String get planWorstFunds => 'Spend the Funds today too';
+
+  @override
+  String planWorstFundsSay(String names, String amount) {
+    return '$names: $amount.';
+  }
+
+  @override
+  String planNamesMore(String names, int count) {
+    return '$names and $count more';
+  }
+
+  @override
+  String planWorstShort(String amount, String date) {
+    return 'Short $amount on $date if you spend it all today.';
+  }
+
+  @override
+  String planRunsOutIfAllNow(String date, String amount) {
+    return 'Runs out on $date · $amount short, if you spend it all today';
+  }
+
+  @override
+  String planRunsOutZeroIfAllNow(String date) {
+    return 'Runs out on $date, if you spend it all today';
+  }
+
+  @override
+  String get planBandName => 'Day-to-day';
+
+  @override
+  String get planForecastWhatBandAtOnce =>
+      'The shaded band is the budget’s day-to-day spending, all of what\'s left going out at once.';
+
+  @override
+  String planBandCardTitle(String date) {
+    return 'Day-to-day before $date';
+  }
 }
