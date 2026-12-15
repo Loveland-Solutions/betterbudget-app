@@ -1178,7 +1178,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 400));
     });
     await tester.pumpAndSettle();
-    expect(find.textContaining('1 reconcile taken back'), findsOneWidget);
+    expect(find.textContaining('1 reconciliation undone'), findsOneWidget);
     Future<RegisterRow> row(String payee) async => (await tester.runAsync(
       () async =>
           checking(await db.loadLedger()).posted
@@ -1270,8 +1270,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Saving takes back the reconcile of 09.10. Then reconcile that '
-        'statement again.',
+        'Saving undoes the reconciliation of 09.10, and you’ll need to '
+        'reconcile that statement again.',
       ),
       findsOneWidget,
     );
@@ -1285,7 +1285,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 400));
     });
     await tester.pumpAndSettle();
-    expect(find.textContaining('1 reconcile taken back'), findsOneWidget);
+    expect(find.textContaining('1 reconciliation undone'), findsOneWidget);
     Future<RegisterRow> cinema() async => (await tester.runAsync(
       () async =>
           checking(await db.loadLedger()).posted
@@ -1724,5 +1724,59 @@ void main() {
       );
       await tidy(tester, db);
     });
+  });
+
+  testWidgets('Delete… on a reconciled row names the reconciles it takes '
+      'back, deletes in one write and comes back locked in one undo (#778)', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester);
+    final salary = find.text('Altan Gadas LLC', skipOffstage: false);
+    await reveal(tester, salary);
+    await tester.pumpAndSettle();
+    await tester.tap(salary);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('delete-locked')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Altan Gadas LLC?'), findsOneWidget);
+    await expectLater(
+      find.byType(Dialog),
+      matchesGoldenFile('goldens/delete_locked.png'),
+    );
+    expect(
+      find.textContaining(
+        'Altan Gadas LLC is part of the statement you reconciled on 09.10.',
+      ),
+      findsOneWidget,
+    );
+    // Cancel leaves it as it was.
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(salary, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('delete-locked')));
+    await tester.pumpAndSettle();
+    await tapAndWait(tester, find.textContaining('Delete and undo'));
+    expect(
+      find.textContaining(
+        RegExp(r'^Altan Gadas LLC deleted · \d+ reconciliations? undone'),
+      ),
+      findsOneWidget,
+    );
+    expect(salary, findsNothing);
+
+    await tester.runAsync(() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    await reveal(tester, salary);
+    await tester.pumpAndSettle();
+    // Back, chosen as it was, and locked by its statement again.
+    expect(find.textContaining('can still change'), findsOneWidget);
+    await tidy(tester, db);
   });
 }

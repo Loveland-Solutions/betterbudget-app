@@ -136,8 +136,8 @@ void main() {
 
   test('a reconcile taken out, and the rows it frees', () {
     expect(reconcileLines(en, since, shared: true, year: 2026), [
-      'Khan Bank was reconciled on 12.08. The restore takes that reconcile '
-          'out on every device. Its difference of ₮2,500 goes too. The 40 '
+      'Khan Bank was reconciled on 12.08. The restore undoes that '
+          'reconciliation on every device. Its difference of ₮2,500 goes too. The 40 '
           'transactions it locked can be changed again.',
     ]);
     final none = SinceBackup(
@@ -153,7 +153,8 @@ void main() {
       ],
     );
     expect(reconcileLines(en, none, year: 2026), [
-      'Cash was reconciled on 2025.12.30. The restore takes that reconcile out.',
+      'Cash was reconciled on 2025.12.30. The restore undoes that '
+          'reconciliation.',
     ]);
   });
 

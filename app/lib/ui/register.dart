@@ -162,6 +162,8 @@ class RegisterActions {
     this.onNoBill,
     this.onPoint,
     this.onShowRow,
+    this.onDeleteLocked,
+    this.deletesLocked,
     this.onCheck,
     this.onBulkCleared,
     this.onBulkCategory,
@@ -246,6 +248,13 @@ class RegisterActions {
   /// Moves the row's side to another account (entered in the wrong one).
   final void Function(RegisterRow row, AccountInfo account) onMove;
 
+  /// Delete… on a reconciled row (#778): asks, then takes back the
+  /// reconciles that lock it and deletes it. Offered where [deletesLocked]
+  /// says it can be (not an opening balance, nor a row another account's
+  /// statement locks).
+  final ValueChanged<RegisterRow>? onDeleteLocked;
+  final bool Function(RegisterRow row)? deletesLocked;
+
   /// Ticks or unticks rows for Bulk actions (#776); [anchor] is the row
   /// clicked, where a Shift-click's range starts next. Null: no boxes.
   final void Function(List<int> txnIds, bool on, int? anchor)? onCheck;
@@ -258,6 +267,18 @@ class RegisterActions {
   final void Function(List<RegisterRow> rows, AccountInfo to, int left)?
   onBulkMove;
   final void Function(List<RegisterRow> rows, int left)? onBulkDelete;
+}
+
+/// Delete… for a reconciled row, when it can take back its reconciles
+/// (#778); null otherwise.
+VoidCallback? lockedDelete(RegisterRow r, RegisterActions actions) {
+  final go = actions.onDeleteLocked;
+  if (r.cleared != Cleared.reconciled ||
+      go == null ||
+      !(actions.deletesLocked?.call(r) ?? false)) {
+    return null;
+  }
+  return () => go(r);
 }
 
 /// A row's quick Category list, on its category and under Categorize: the
@@ -742,18 +763,28 @@ class RegisterPanel extends StatelessWidget {
         // As the bar offers it: not on a reconciled row, a transfer locked
         // on its other side, a category's bill (skipped, not deleted), or a
         // bill being confirmed.
-        onDelete:
-            r.cleared == Cleared.reconciled ||
-                r.lockedIn != null ||
-                e.confirming ||
-                (r.scheduled &&
-                    r.planCategoryId != null &&
-                    actions.onNoBill != null)
+        onDelete: switch (lockedDelete(r, actions)) {
+          // Reconciled: Delete… asks first which reconciles go (#778).
+          final go? => () {
+            actions.onCancelEdit();
+            go();
+          },
+          _
+              when r.cleared == Cleared.reconciled ||
+                  r.lockedIn != null ||
+                  e.confirming ||
+                  (r.scheduled &&
+                      r.planCategoryId != null &&
+                      actions.onNoBill != null) =>
+            null,
+          _ => () {
+            actions.onCancelEdit();
+            actions.onDelete(r);
+          },
+        },
+        deleteLabel: lockedDelete(r, actions) == null
             ? null
-            : () {
-                actions.onCancelEdit();
-                actions.onDelete(r);
-              },
+            : context.t.rowsDeleteLocked,
       );
     }
 
@@ -1335,6 +1366,14 @@ class _RowMenu extends StatelessWidget {
             () => actions.onDelete(r),
             color: Mid.coral,
           ),
+        ] else if (lockedDelete(r, actions) case final go?) ...[
+          const PopupMenuDivider(height: 9),
+          item(
+            t.rowsDeleteLocked,
+            'row-menu-delete-locked',
+            go,
+            color: Mid.coral,
+          ),
         ],
       ],
     );
@@ -1475,6 +1514,13 @@ class _RowActions extends StatelessWidget {
                   key: const ValueKey('unreconcile'),
                   label: t.rowsUndoThisReconcile,
                   onTap: () => actions.onUnreconcile(r),
+                ),
+              if (lockedDelete(r, actions) case final go?)
+                BarButton(
+                  key: const ValueKey('delete-locked'),
+                  label: t.rowsDeleteLocked,
+                  color: Mid.coral,
+                  onTap: go,
                 ),
             ]
             // This side of a transfer can still clear; the rest is locked.

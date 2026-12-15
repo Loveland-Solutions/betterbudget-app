@@ -9669,4 +9669,38 @@ class WordsMn extends Words {
   String ledgerBulkKeptOpening(int count) {
     return 'Эхний үлдэгдлээс хасагдсан $count гүйлгээ хэвээр: тус бүрийг нь тусад нь устгана уу';
   }
+
+  @override
+  String get rowsDeleteLocked => 'Устгах…';
+
+  @override
+  String ledgerDeleteLockedTitle(String name) {
+    return '$name гүйлгээг устгах уу?';
+  }
+
+  @override
+  String ledgerDeleteTakesBack(
+    int count,
+    String name,
+    String first,
+    String dates,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$name нь $first-нд тулгасан хуулгад багтдаг. Устгахад $dates тулгалт буцаагдах тул эдгээр $count хуулгыг дахин тулгах шаардлагатай.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerDeleteLockedAction(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Устгаж, $count тулгалтыг буцаах',
+    );
+    return '$_temp0';
+  }
 }

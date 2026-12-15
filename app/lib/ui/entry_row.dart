@@ -285,6 +285,7 @@ class EntryRow extends StatefulWidget {
     this.initial,
     this.onCancel,
     this.onDelete,
+    this.deleteLabel,
     this.accountName,
     this.accountChoices,
     this.currency = Currency.mnt,
@@ -321,6 +322,9 @@ class EntryRow extends StatefulWidget {
   /// Editing a row its bar could delete: Delete in the editor's bottom
   /// right corner (owner, 2026-12-15), as on the bar. Its changes go too.
   final VoidCallback? onDelete;
+
+  /// The Delete button's words when it asks first: "Delete…" (#778).
+  final String? deleteLabel;
 
   @override
   State<EntryRow> createState() => _EntryRowState();
@@ -1940,7 +1944,7 @@ class _EntryRowState extends State<EntryRow> {
       ? ExcludeFocus(
           child: BarButton(
             key: const ValueKey('editor-delete'),
-            label: context.t.rowsDelete,
+            label: widget.deleteLabel ?? context.t.rowsDelete,
             color: Mid.coral,
             onTap: widget.onDelete!,
           ),
