@@ -5,6 +5,7 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/phone_sync.dart';
+import 'package:betterbudget/domain/budget.dart' show CategoryType;
 import 'package:betterbudget/domain/budget_amounts.dart';
 import 'package:betterbudget/domain/ledger.dart'
     show
@@ -301,6 +302,103 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_budget_sum.png'),
     );
+  });
+
+  testWidgets('Budget is in the computer\'s sections: Day-to-day, Costs that '
+      'come up, Recurring payments, Savings goals, Saved', (tester) async {
+    await pumpPhone(
+      tester,
+      snapshot: PhoneSnapshot(
+        madeAt: DateTime(2026, 10, 7, 8, 10),
+        accounts: const [
+          PhoneAccount(id: 'a', name: 'TDB Checking', balanceMinor: 0),
+        ],
+        categories: [
+          const PhoneCategory(
+            id: 's',
+            name: 'Safety net',
+            leftMinor: 50000000,
+            type: CategoryType.fund,
+            saved: true,
+          ),
+          PhoneCategory(
+            id: 'x',
+            name: 'Christmas',
+            leftMinor: 45000000,
+            type: CategoryType.goal,
+            goal: true,
+            due: DateTime(2026, 12, 20),
+          ),
+          PhoneCategory(
+            id: 'l',
+            name: 'Laptop',
+            leftMinor: 20000000,
+            type: CategoryType.goal,
+            goal: true,
+            due: DateTime(2026, 11, 20),
+          ),
+          PhoneCategory(
+            id: 'r',
+            name: 'Rent',
+            leftMinor: 90000000,
+            type: CategoryType.bill,
+            due: DateTime(2026, 10, 20),
+          ),
+          const PhoneCategory(
+            id: 'c',
+            name: 'Car repairs',
+            leftMinor: 30000000,
+            type: CategoryType.fund,
+          ),
+          const PhoneCategory(
+            id: 'e',
+            name: 'Eating out',
+            leftMinor: 4000000,
+            group: 'Food',
+          ),
+          const PhoneCategory(id: 'g', name: 'Groceries', leftMinor: 12000000),
+        ],
+      ),
+    );
+    await toBudget(tester);
+    const order = [
+      'Day-to-day',
+      'Groceries',
+      'Food',
+      'Eating out',
+      '+ New category',
+      'Costs that come up',
+      'Car repairs',
+      'Recurring payments',
+      'Rent',
+      'Savings goals',
+      'Laptop',
+      'Christmas',
+      'Saved',
+      'Safety net',
+    ];
+    // Read while scrolling: the list builds only what is near the screen.
+    final seen = <String>[];
+    void look() {
+      final here = [
+        for (final name in order)
+          if (find.text(name).evaluate().isNotEmpty)
+            (tester.getTopLeft(find.text(name).first).dy, name),
+      ]..sort((a, b) => a.$1.compareTo(b.$1));
+      for (final (_, name) in here) {
+        if (!seen.contains(name)) seen.add(name);
+      }
+    }
+
+    look();
+    await expectLater(
+      find.byType(PhoneHome),
+      matchesGoldenFile('goldens/phone_budget_sections.png'),
+    );
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    look();
+    expect(seen, order);
   });
 
   testWidgets('a category on Budget opens where it is, with its figures', (
@@ -967,6 +1065,9 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    // To the list's end, clear of the snack bar over its last lines.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('budget-archived')));
     await tester.pumpAndSettle();
     expect(find.text('Groceries'), findsOneWidget);

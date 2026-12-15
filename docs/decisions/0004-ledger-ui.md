@@ -9698,3 +9698,36 @@ picked **A** ("Go with the bars on each row and the move sheet").
   quick double tap on Assign can't cover a row twice.
 - Rejected: **B**, the list as it was with the ring showing how much is ready, and
   the bar, words and asks only in a row tapped open.
+
+## The kinds are Costs that come up and Savings goal, and the phone has the sections (owner, 2026-12-15, #426)
+
+The owner, shown the computer's four sections for the phone: "phone should be the same,
+but I don't like the four names you've chosen. Let's workshop them." The names were
+Day-to-day, Fund, Recurring payment, Goal.
+
+- **The names now: Day-to-day, Costs that come up, Recurring payment(s), Savings
+  goal(s).** On the second, the owner: "For medical and vehicle maintenance, it's just a
+  guess. It's unexpected, but likely expenses." Three of the committee's four came to
+  "comes up" on their own. The first-time reader had read "Fund" as an investment or a
+  charity, and "Goal" as football or a life's ambition; Day-to-day and Recurring
+  payments they understood best, so those two stay.
+- **The same words everywhere**: the type cards, the computer's Budget, the phone's, the
+  Savings page's heading. Only the phone's small stop on Savings says "Goals": the two
+  words don't fit its 65 points.
+- **The forecast's second worst-case box** covers two kinds (costs that come up and
+  savings goals), so it names neither: "Count the money put aside as spent today", and
+  on the chart's key "Money put aside −₮300,000, all at once". The categories it takes
+  are still named under the box.
+- **The phone's Budget page has the computer's sections**, replacing "The phone stays as
+  it is" (#469): Day-to-day with the person's own groups in it, Costs that come up,
+  Recurring payments with its how-often groups and what's still to set aside, Savings
+  goals by date, then Saved. Section names are larger and in full ink, a group's name
+  inside one smaller and gray. + New category ends Day-to-day. The entry screen's
+  Category list gives dated savings goals their own heading, no longer under Recurring
+  payments.
+- Rejected: **Planned purchases** for the fourth ("doesn't really describe christmas");
+  "Save for when it's needed"; a set of verb phrases (Spend as you go, Save for what
+  comes up, Pay on a set date, Save up for a set date): as headings they read as orders,
+  they don't fit the forecast's chip, and "a date" was read as going out with someone;
+  Everyday spending, Unexpected costs (sounds like the safety net), Regular payments.
+- The Mongolian («Гарч болзошгүй зардал», «Хуримтлалын зорилго») is for Tanan (#90).

@@ -343,7 +343,7 @@ void main() {
       expect(find.textContaining('if spent now'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('forecast-worst-chip')));
       await tester.pumpAndSettle();
-      expect(find.text('Spend the Funds today too'), findsOneWidget);
+      expect(find.text('Count the money put aside as spent today'), findsOneWidget);
       expect(find.textContaining('Car repairs: '), findsOneWidget);
       // The keyboard reaches the boxes: Tab to the first, Space ticks it.
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -366,11 +366,11 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('if the Funds are spent today'),
+        find.textContaining('if the money put aside is spent today'),
         findsOneWidget,
       );
       expect(find.textContaining('if spent now'), findsOneWidget);
-      expect(find.textContaining('Funds −'), findsOneWidget);
+      expect(find.textContaining('Money put aside −'), findsOneWidget);
       // Pointing at the band lists what it holds.
       final chart = find.byKey(const ValueKey('forecast-events'));
       final box = tester.getRect(chart);

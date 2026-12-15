@@ -1830,7 +1830,7 @@ class WordsEn extends Words {
   String get planSaved => 'Saved';
 
   @override
-  String get planFunds => 'Funds';
+  String get planFunds => 'Costs that come up';
 
   @override
   String get planBillLeftTip => 'Put aside for its next payment.';
@@ -7964,7 +7964,10 @@ class WordsEn extends Words {
   }
 
   @override
-  String get goalsTitle => 'Goals';
+  String get goalsShort => 'Goals';
+
+  @override
+  String get goalsTitle => 'Savings goals';
 
   @override
   String get goalsSubtitle =>
@@ -8126,7 +8129,7 @@ class WordsEn extends Words {
   String get planTypeDayFor => 'Groceries, fuel';
 
   @override
-  String get planTypeFund => 'Fund';
+  String get planTypeFund => 'Costs that come up';
 
   @override
   String get planTypeFundMeans =>
@@ -8150,7 +8153,7 @@ class WordsEn extends Words {
   String get planTypeBillFor => 'Rent, insurance, school fees';
 
   @override
-  String get planTypeGoal => 'Goal';
+  String get planTypeGoal => 'Savings goal';
 
   @override
   String get planTypeGoalMeans =>
@@ -10147,7 +10150,7 @@ class WordsEn extends Words {
 
   @override
   String planRailFunds(String amount) {
-    return 'Funds −$amount, all at once';
+    return 'Money put aside −$amount, all at once';
   }
 
   @override
@@ -10164,7 +10167,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planWorstFunds => 'Spend the Funds today too';
+  String get planWorstFunds => 'Count the money put aside as spent today';
 
   @override
   String planWorstFundsSay(String names, String amount) {
@@ -10221,7 +10224,7 @@ class WordsEn extends Words {
 
   @override
   String planWorstShortFunds(String amount, String date) {
-    return 'Short $amount on $date if the Funds are spent today.';
+    return 'Short $amount on $date if the money put aside is spent today.';
   }
 
   @override
