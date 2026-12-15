@@ -161,7 +161,7 @@ screens at https://claude.ai/artifact/45WadFF4LmDnbYxTTNeT8S.
   | side | `#13305A` | `#15335F` | sidebar: the logo's navy, a little lighter at night so its edge shows |
   | blue | `#1B5BA8` | `#6FA8F0` | what you click: links, the chosen row and tab, the forecast line (the navy's own hue, lifted) |
   | fill / onFill | `#4DB594` / `#0F2045` | `#5FC9A3` / `#0F2045` | the main filled buttons: the logo's green, navy letters |
-  | green | `#0E7560` | `#7EDDBB` | money in |
+  | green | `#007F56` (was `#0E7560`) | `#45E6A0` (was `#7EDDBB`) | money in; more vivid since 2026-12-15 (#759) |
   | coral | `#9E3320` | `#EE807B` | money out, below zero, errors |
   | gold | `#866100` | `#F2BD4B` | reconciled, scheduled |
   | sun, toast | `#FEBD35` | `#FEBD35` | sidebar marks and the saved popup: the coins' gold, navy text |
@@ -9651,3 +9651,19 @@ or something, but the buttons we have should tell the truth." Option A of two:
   speaker"). Rejected: B, one button running only to the next payday.
 - The end figure sits left of a last day's move, on the side away from the line
   before it: the step up on the last payday ran through it.
+
+## Income's green is more vivid (owner, 2026-12-13, #759)
+
+"The income needs to be a more noticeable green." At night the green was a pale mint,
+and on the forecast's small marks it read as the gray of money out.
+
+- The app's one green for money in is more vivid everywhere it is used, on the computer
+  and the phone, in every color scheme: `#45E6A0` at night, `#007F56` by day. At night
+  it is as light as the mint was, so it stays as far from coral as before for someone
+  who can't tell red from green; by day a little less far, where the plus and the minus
+  still do the work. The filled buttons keep their deeper green.
+- On the forecast, the mark for money in is wider and taller than a bill's (4 by 11
+  against 2.8 by 8), and the key's Money in carries the same mark.
+- Seven of the phone's buttons (Save, Add account, Add regular income and the like)
+  were white words on this green, hard to read at night and worse once it was more
+  vivid. They are the main buttons' colors now, as on the computer (#632).

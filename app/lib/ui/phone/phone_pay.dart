@@ -1002,8 +1002,8 @@ class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
                             onPressed: _save,
                             style: FilledButton.styleFrom(
                               minimumSize: const Size(0, 48),
-                              backgroundColor: Mid.green,
-                              foregroundColor: Colors.white,
+                              backgroundColor: Mid.fill,
+                              foregroundColor: Mid.onFill,
                               textStyle: onest(16, weight: 600),
                             ),
                             child: Text(t.setupSavePay),

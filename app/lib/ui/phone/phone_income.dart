@@ -129,8 +129,8 @@ class _IncomePage extends StatelessWidget {
         label: Text(pays.isEmpty ? t.setupAddYourPay : t.setupAddOtherPay),
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(48),
-          backgroundColor: Mid.green,
-          foregroundColor: Colors.white,
+          backgroundColor: Mid.fill,
+          foregroundColor: Mid.onFill,
           textStyle: onest(16, weight: 600),
         ),
       ),

@@ -78,7 +78,9 @@ class Palette {
     gold: Color(0xFFF2BD4B),
     // A mint and a soft red that stay apart for someone red-green
     // colorblind (the pair before, 5CCB8E and F08A8A, came out as one color).
-    green: Color(0xFF7EDDBB),
+    // As light as the pale mint it replaced (7EDDBB), with more color in it,
+    // so a small mark of it isn't taken for gray (#759).
+    green: Color(0xFF45E6A0),
     coral: Color(0xFFEE807B),
     onAccent: Color(0xFF0D1522),
     // Deeper than money in's mint, so Add can't be read as income.
@@ -109,7 +111,7 @@ class Palette {
     ink3: Color(0xFF5C6780),
     blue: Color(0xFF1B5BA8),
     gold: Color(0xFF866100),
-    green: Color(0xFF0E7560),
+    green: Color(0xFF007F56),
     // Warm, so a shortfall doesn't read as a stop sign, and deep enough to
     // stay apart from money in and from gold.
     coral: Color(0xFF9E3320),

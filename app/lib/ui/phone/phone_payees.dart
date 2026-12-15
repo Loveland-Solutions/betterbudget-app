@@ -169,8 +169,8 @@ class _PayeesPageState extends State<_PayeesPage> {
           onPressed: onTap,
           style: FilledButton.styleFrom(
             minimumSize: const Size(0, 48),
-            backgroundColor: Mid.green,
-            foregroundColor: Colors.white,
+            backgroundColor: Mid.fill,
+            foregroundColor: Mid.onFill,
             textStyle: onest(15, weight: 600),
           ),
           child: Text(button, textAlign: TextAlign.center),
@@ -1025,8 +1025,8 @@ class _PayeeCardPageState extends State<_PayeeCardPage>
                   onPressed: _save,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 48),
-                    backgroundColor: Mid.green,
-                    foregroundColor: Colors.white,
+                    backgroundColor: Mid.fill,
+                    foregroundColor: Mid.onFill,
                     textStyle: onest(16, weight: 600),
                   ),
                   child: Text(t.rowsSave),
