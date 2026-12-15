@@ -9428,21 +9428,23 @@ class WordsEn extends Words {
   }
 
   @override
-  String budgetsDeleteAccounts(String names, String held) {
-    return 'Its accounts: $names, holding $held.';
+  String budgetsDeleteAccounts(String name, String names, String held) {
+    return '$name accounts: $names, holding $held.';
   }
 
   @override
-  String get budgetsDeleteNoAccounts => 'It has no accounts.';
+  String budgetsDeleteNoAccounts(String name) {
+    return '$name has no accounts.';
+  }
 
   @override
-  String budgetsDeleteCounts(int categories, int rows) {
+  String budgetsDeleteCounts(String name, int categories, int rows) {
     String _temp0 = intl.Intl.pluralLogic(
       categories,
       locale: localeName,
       other: '$categories categories',
       one: '1 category',
-      zero: 'No categories',
+      zero: 'no categories',
     );
     String _temp1 = intl.Intl.pluralLogic(
       rows,
@@ -9451,53 +9453,64 @@ class WordsEn extends Words {
       one: '1 row',
       zero: 'no rows',
     );
-    return '$_temp0, and $_temp1 in its accounts.';
+    return '$name has $_temp0 and $_temp1.';
   }
 
   @override
-  String budgetsDeleteMove(String first) {
-    return 'Move its accounts and categories into $first';
+  String budgetsDeleteMove(String name, String first) {
+    return 'Move $name accounts and categories into $first';
   }
 
   @override
   String budgetsDeleteMoveLine(String first) {
-    return 'Every row stays, and $first\'s Budget page counts them from then on.';
+    return 'Every row stays, counted on the $first Budget page from then on.';
   }
 
   @override
   String budgetsDeleteTwins(String first, String names) {
-    return '$first already has $names: it will have two of each, which you can merge.';
+    return '$first already has $names, so $first will have two of each, which can be merged.';
   }
 
   @override
-  String get budgetsDeleteAll => 'Delete them too';
+  String budgetsDeleteAll(String name) {
+    return 'Delete $name accounts, categories and rows';
+  }
 
   @override
-  String budgetsDeleteAllLine(int rows) {
+  String budgetsDeleteAllLine(String name, int rows) {
     String _temp0 = intl.Intl.pluralLogic(
       rows,
       locale: localeName,
       other:
-          'Its accounts and categories are deleted, with the $rows rows that are only theirs, reconciled ones too.',
-      one: 'Its accounts and categories are deleted, with the 1 row that is only theirs, reconciled or not.',
-      zero: 'Its accounts and categories are deleted. No rows are only theirs.',
+          'All $rows rows in $name accounts are deleted, reconciled ones included.',
+      one: 'The 1 row in $name accounts is deleted, reconciled or not.',
+      zero: '$name accounts have no rows to delete.',
     );
     return '$_temp0';
   }
 
   @override
-  String budgetsDeleteTransfers(int count) {
+  String budgetsDeleteTransfers(String name, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count transfers',
-      one: '1 transfer',
+      other:
+          '$count transfers between $name and another budget stay on the other budget\'s side.',
+      one:
+          '1 transfer between $name and another budget stays on the other budget\'s side.',
     );
-    return '$_temp0 with another budget stay there, on that budget\'s side.';
+    return '$_temp0';
   }
 
   @override
-  String get budgetsDeleteUndo => 'Undo puts it all back.';
+  String budgetsDeleteUndo(String name) {
+    return 'Undo brings $name back with everything in it.';
+  }
+
+  @override
+  String budgetsDeleteTypeName(String name) {
+    return 'To confirm, type “$name” in the box below.';
+  }
 
   @override
   String budgetsDeleteButton(String name) {

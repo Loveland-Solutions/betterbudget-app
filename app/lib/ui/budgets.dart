@@ -7,19 +7,29 @@ part of 'ledger_screen.dart';
 /// The open budget, at the top of the sidebar, a click away from the others
 /// and from New budget…. Shown with one budget too (owner, 2026-12-01: New
 /// budget… was looked for here, not in Settings), outside a new ledger's
-/// setup.
+/// setup. Each budget but the first has a trash icon that opens the Delete
+/// budget window (#788, owner 2026-12-15: they looked for Delete here).
+/// A pick in the budget menu. A null id is the first budget, so the values
+/// are records: a plain null reads as the menu closing with nothing picked,
+/// and New budget… and the trash icons are values of their own for the same
+/// reason (New budget… was null, and its click did nothing, owner
+/// 2026-12-01).
+typedef _BudgetPick = ({int? id, bool make, bool delete});
+
 class _BudgetSwitcher extends StatelessWidget {
   const _BudgetSwitcher({
     required this.budgets,
     required this.open,
     required this.onOpen,
     required this.onNew,
+    required this.onDelete,
   });
 
   final List<BudgetInfo> budgets;
   final int? open;
   final ValueChanged<int?> onOpen;
   final VoidCallback onNew;
+  final ValueChanged<BudgetInfo> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -28,34 +38,63 @@ class _BudgetSwitcher extends StatelessWidget {
       (b) => b.id == open,
       orElse: () => budgets.first,
     );
-    // A null id is the first budget, so the menu's values are records: a
-    // plain null reads as the menu closing with nothing picked, and New
-    // budget… is a value of its own for the same reason (it was null, and
-    // its click did nothing, owner 2026-12-01).
-    return PopupMenuButton<({int? id, bool make})>(
+    return PopupMenuButton<_BudgetPick>(
       key: const ValueKey('budget-switcher'),
       tooltip: '',
       position: PopupMenuPosition.under,
       color: Mid.panel,
-      onSelected: (pick) => pick.make ? onNew() : onOpen(pick.id),
+      onSelected: (pick) {
+        if (pick.make) {
+          onNew();
+        } else if (pick.delete) {
+          onDelete(budgets.firstWhere((b) => b.id == pick.id));
+        } else {
+          onOpen(pick.id);
+        }
+      },
       itemBuilder: (_) => [
         for (final b in budgets)
-          PopupMenuItem<({int? id, bool make})>(
+          PopupMenuItem<_BudgetPick>(
             key: ValueKey('budget-pick-${b.id ?? 'first'}'),
-            value: (id: b.id, make: false),
-            child: Text(
-              budgetNameOf(t, b),
-              style: onest(
-                14,
-                weight: b.id == current.id ? 600 : 400,
-                color: Mid.ink,
-              ),
+            value: (id: b.id, make: false, delete: false),
+            padding: EdgeInsets.fromLTRB(12, 0, b.isFirst ? 12 : 4, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    budgetNameOf(t, b),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: onest(
+                      14,
+                      weight: b.id == current.id ? 600 : 400,
+                      color: Mid.ink,
+                    ),
+                  ),
+                ),
+                // The first budget holds Savings, so it has none (#675).
+                if (!b.isFirst)
+                  Builder(
+                    builder: (menu) => IconButton(
+                      key: ValueKey('budget-trash-${b.id}'),
+                      tooltip: t.budgetsDeleteButton(budgetNameOf(t, b)),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      iconSize: 18,
+                      color: Mid.ink3,
+                      hoverColor: Mid.coral.withValues(alpha: 0.12),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => Navigator.of(
+                        menu,
+                      ).pop<_BudgetPick>((id: b.id, make: false, delete: true)),
+                    ),
+                  ),
+              ],
             ),
           ),
         const PopupMenuDivider(),
-        PopupMenuItem<({int? id, bool make})>(
+        PopupMenuItem<_BudgetPick>(
           key: const ValueKey('budget-new'),
-          value: (id: null, make: true),
+          value: (id: null, make: true, delete: false),
           child: Text(t.budgetsNew, style: onest(14, color: Mid.blue)),
         ),
       ],
@@ -402,8 +441,10 @@ BudgetReach budgetReach(LedgerData data, BudgetInfo b) {
 /// The Delete budget window (#675, piece 6, the owner's pick: ask each
 /// time): what the budget holds, said with its figures, then Move its
 /// accounts and categories into the first budget (the default) or Delete
-/// them too. Pops true to keep them, false to delete them, or nothing on
-/// Cancel, Esc or a click away.
+/// them too. Its Delete button works once the budget's name is typed in
+/// its box, as GitHub asks before a repository goes (#788, owner
+/// 2026-12-15: "a strong verification message"). Pops true to keep them,
+/// false to delete them, or nothing on Cancel, Esc or a click away.
 class _DeleteBudgetWindow extends StatefulWidget {
   const _DeleteBudgetWindow({required this.data, required this.budget});
 
@@ -416,6 +457,16 @@ class _DeleteBudgetWindow extends StatefulWidget {
 
 class _DeleteBudgetWindowState extends State<_DeleteBudgetWindow> {
   var _keep = true;
+  final _typed = TextEditingController();
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  /// The name as typed, spaces at either end aside, letter for letter.
+  bool _confirmed(String name) => _typed.text.trim() == name.trim();
 
   Widget _choice({
     required String key,
@@ -474,11 +525,16 @@ class _DeleteBudgetWindowState extends State<_DeleteBudgetWindow> {
     final first = budgetNameOf(t, data.budgets.first);
     final reach = budgetReach(data, widget.budget);
     final held = data.balancesByCurrency(reach.accounts);
+    final ok = _confirmed(name);
+    void go() {
+      if (_confirmed(name)) Navigator.of(context).pop(_keep);
+    }
+
     return Dialog(
       backgroundColor: Mid.panel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: Mid.rule),
+        side: BorderSide(color: Mid.coral.withValues(alpha: 0.5)),
       ),
       child: SizedBox(
         width: 500,
@@ -490,13 +546,19 @@ class _DeleteBudgetWindowState extends State<_DeleteBudgetWindow> {
             children: [
               Text(
                 t.budgetsDeleteTitle(name),
-                style: onest(17, weight: 600, letterSpacing: -0.2),
+                style: onest(
+                  17,
+                  weight: 600,
+                  letterSpacing: -0.2,
+                  color: Mid.coral,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
                 reach.accounts.isEmpty
-                    ? t.budgetsDeleteNoAccounts
+                    ? t.budgetsDeleteNoAccounts(name)
                     : t.budgetsDeleteAccounts(
+                        name,
                         reach.accounts.map((a) => a.name).join(', '),
                         [
                           for (final e in held.entries)
@@ -508,7 +570,7 @@ class _DeleteBudgetWindowState extends State<_DeleteBudgetWindow> {
               ),
               const SizedBox(height: 4),
               Text(
-                t.budgetsDeleteCounts(reach.categories, reach.rows),
+                t.budgetsDeleteCounts(name, reach.categories, reach.rows),
                 key: const ValueKey('budget-delete-counts'),
                 style: onest(14, height: 1.4),
               ),
@@ -516,7 +578,7 @@ class _DeleteBudgetWindowState extends State<_DeleteBudgetWindow> {
               _choice(
                 key: 'budget-delete-move',
                 value: true,
-                label: t.budgetsDeleteMove(first),
+                label: t.budgetsDeleteMove(name, first),
                 lines: [
                   t.budgetsDeleteMoveLine(first),
                   if (reach.twins.isNotEmpty)
@@ -526,15 +588,52 @@ class _DeleteBudgetWindowState extends State<_DeleteBudgetWindow> {
               _choice(
                 key: 'budget-delete-all',
                 value: false,
-                label: t.budgetsDeleteAll,
+                label: t.budgetsDeleteAll(name),
                 lines: [
-                  t.budgetsDeleteAllLine(reach.onlyTheirs),
+                  t.budgetsDeleteAllLine(name, reach.onlyTheirs),
                   if (reach.transfers > 0)
-                    t.budgetsDeleteTransfers(reach.transfers),
+                    t.budgetsDeleteTransfers(name, reach.transfers),
                 ],
               ),
               const SizedBox(height: 4),
-              Text(t.budgetsDeleteUndo, style: onest(13, color: Mid.ink2)),
+              Text(
+                t.budgetsDeleteUndo(name),
+                style: onest(13, color: Mid.ink2),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                t.budgetsDeleteTypeName(name),
+                style: onest(13.5, weight: 600, color: Mid.ink),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('budget-delete-name'),
+                controller: _typed,
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => go(),
+                // Enter with a name not yet right keeps the box's focus.
+                onEditingComplete: () {},
+                style: onest(14, color: Mid.ink),
+                cursorColor: Mid.ink,
+                decoration: InputDecoration(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: Mid.rule),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: Mid.coral, width: 1.5),
+                  ),
+                ),
+              ),
               const SizedBox(height: 18),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -545,11 +644,40 @@ class _DeleteBudgetWindowState extends State<_DeleteBudgetWindow> {
                     onTap: () => Navigator.of(context).pop(),
                   ),
                   const SizedBox(width: 8),
-                  _PrimaryButton(
+                  // Coral, as the app's other deletes and Erase are; dim
+                  // until the name is typed.
+                  Material(
                     key: const ValueKey('budget-delete-go'),
-                    label: t.budgetsDeleteButton(name),
-                    icon: Icons.delete_outline_rounded,
-                    onTap: () => Navigator.of(context).pop(_keep),
+                    color: ok ? Mid.coral : Mid.coral.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(9),
+                    child: InkWell(
+                      onTap: ok ? go : null,
+                      borderRadius: BorderRadius.circular(9),
+                      hoverColor: Colors.white.withValues(alpha: 0.14),
+                      child: Container(
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.delete_outline_rounded,
+                              size: 16,
+                              color: Mid.onAccent,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              t.budgetsDeleteButton(name),
+                              style: onest(
+                                13,
+                                weight: 600,
+                                color: Mid.onAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),

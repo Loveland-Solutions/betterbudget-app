@@ -559,6 +559,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Delete Business?'), findsOneWidget);
     expect(find.textContaining('Business bank'), findsWidgets);
+    // Its Delete works only once the name is typed (#788).
+    await tester.tap(find.byKey(const ValueKey('budget-delete-go')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Business?'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('budget-delete-name')),
+      'Busines',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('budget-delete-go')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Business?'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('budget-delete-name')),
+      'Business',
+    );
+    await tester.pumpAndSettle();
     await press(tester, 'budget-delete-go');
     var data = await stored(tester, db);
     expect(data.budgets.length, 1);
@@ -569,6 +586,47 @@ void main() {
     data = await stored(tester, db);
     expect(data.budgets.length, 2);
     expect(data.accounts[work]!.budgetId, business);
+    await tidy(tester, db);
+  });
+
+  testWidgets("The budget menu's trash icon opens Delete for that budget; "
+      'typing its name and Enter deletes it (#788)', (tester) async {
+    final db = await pumpLedger(tester);
+    late int business;
+    await tester.runAsync(() async {
+      business = await db.createBudget('Business');
+    });
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('budget-switcher')));
+    await tester.pumpAndSettle();
+    // Household holds Savings, so it has no trash icon.
+    expect(find.byKey(const ValueKey('budget-trash-null')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('budget-pick-first')),
+        matching: find.byIcon(Icons.delete_outline_rounded),
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(ValueKey('budget-trash-$business')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Business?'), findsOneWidget);
+    expect(
+      find.text('To confirm, type “Business” in the box below.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('budget-delete-name')),
+      'Business',
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    expect(find.text('Delete Business?'), findsNothing);
+    expect((await stored(tester, db)).budgets.length, 1);
     await tidy(tester, db);
   });
 }

@@ -2853,6 +2853,7 @@ class AppDatabase extends _$AppDatabase {
   Stream<LedgerData> watchLedger() => customSelect(
     'SELECT 1',
     readsFrom: {
+      budgets,
       accounts,
       paySchedules,
       payees,

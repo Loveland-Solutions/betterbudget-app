@@ -9116,67 +9116,78 @@ class WordsMn extends Words {
   }
 
   @override
-  String budgetsDeleteAccounts(String names, String held) {
-    return 'Түүний данс: $names, нийт $held.';
+  String budgetsDeleteAccounts(String name, String names, String held) {
+    return '$name төсвийн данс: $names, нийт $held.';
   }
 
   @override
-  String get budgetsDeleteNoAccounts => 'Түүнд данс байхгүй.';
+  String budgetsDeleteNoAccounts(String name) {
+    return '$name төсөвт данс байхгүй.';
+  }
 
   @override
-  String budgetsDeleteCounts(int categories, int rows) {
+  String budgetsDeleteCounts(String name, int categories, int rows) {
     String _temp0 = intl.Intl.pluralLogic(
       categories,
       locale: localeName,
       other: '$categories ангилал',
-      zero: 'Ангилалгүй',
+      zero: 'ангилал байхгүй',
     );
     String _temp1 = intl.Intl.pluralLogic(
       rows,
       locale: localeName,
       other: '$rows гүйлгээ',
-      zero: 'гүйлгээгүй',
+      zero: 'гүйлгээ байхгүй',
     );
-    return '$_temp0, дансанд нь $_temp1.';
+    return '$name төсөвт $_temp0, $_temp1.';
   }
 
   @override
-  String budgetsDeleteMove(String first) {
-    return 'Данс, ангиллыг нь $first руу шилжүүлэх';
+  String budgetsDeleteMove(String name, String first) {
+    return '$name төсвийн данс, ангиллыг $first руу шилжүүлэх';
   }
 
   @override
   String budgetsDeleteMoveLine(String first) {
-    return 'Бүх гүйлгээ хэвээр үлдэж, цаашид $first-н Төсөв хуудсанд тооцогдоно.';
+    return 'Бүх гүйлгээ хэвээр үлдэж, цаашид $first төсвийн Төсөв хуудсанд тооцогдоно.';
   }
 
   @override
   String budgetsDeleteTwins(String first, String names) {
-    return '$first-д $names аль хэдийн бий: тус бүр хоёр болно, дараа нь нэгтгэж болно.';
+    return '$first төсөвт $names аль хэдийн бий: $first төсөвт тус бүр хоёр болно, дараа нь нэгтгэж болно.';
   }
 
   @override
-  String get budgetsDeleteAll => 'Тэдгээрийг бас устгах';
+  String budgetsDeleteAll(String name) {
+    return '$name төсвийн данс, ангилал, гүйлгээг устгах';
+  }
 
   @override
-  String budgetsDeleteAllLine(int rows) {
+  String budgetsDeleteAllLine(String name, int rows) {
     String _temp0 = intl.Intl.pluralLogic(
       rows,
       locale: localeName,
       other:
-          'Данс, ангилал нь зөвхөн тэдэнд хамаарах $rows гүйлгээний хамт устгагдана, тулгасан гүйлгээ ч мөн.',
-      zero: 'Данс, ангилал нь устгагдана. Зөвхөн тэдэнд хамаарах гүйлгээ алга.',
+          '$name төсвийн дансан дахь $rows гүйлгээ бүгд устгагдана, тулгасан нь ч мөн.',
+      zero: '$name төсвийн дансанд устгах гүйлгээ алга.',
     );
     return '$_temp0';
   }
 
   @override
-  String budgetsDeleteTransfers(int count) {
-    return 'Өөр төсөвтэй хийсэн $count шилжүүлэг тэр төсвийн талд үлдэнэ.';
+  String budgetsDeleteTransfers(String name, int count) {
+    return '$name төсөв болон өөр төсвийн хооронд хийсэн $count шилжүүлэг нөгөө төсвийн талд үлдэнэ.';
   }
 
   @override
-  String get budgetsDeleteUndo => 'Буцаах нь бүгдийг сэргээнэ.';
+  String budgetsDeleteUndo(String name) {
+    return 'Буцаах нь $name төсвийг доторх бүх зүйлтэй нь сэргээнэ.';
+  }
+
+  @override
+  String budgetsDeleteTypeName(String name) {
+    return 'Баталгаажуулахын тулд доорх нүдэнд “$name” гэж бичнэ үү.';
+  }
 
   @override
   String budgetsDeleteButton(String name) {
