@@ -5926,16 +5926,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String get phoneToMoneyIn => 'Орлого болгох';
-
-  @override
-  String get phoneIncomeNeedsMoneyIn =>
-      'Орлого бүртгэхийн тулд эхлээд дүнгийн хажуугийн +/− товчийг дарна уу.';
-
-  @override
-  String get phoneToMoneyOut => 'Зарлага болгох';
-
-  @override
   String ledgerFolderOpenedFrom(String computer) {
     return '$computer дээр хадгалсан дэвтрийг нээлээ';
   }
@@ -9703,4 +9693,10 @@ class WordsMn extends Words {
     );
     return '$_temp0';
   }
+
+  @override
+  String get entryMoneyOut => 'Гарсан';
+
+  @override
+  String get entryMoneyIn => 'Орсон';
 }

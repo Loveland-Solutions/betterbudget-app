@@ -2068,30 +2068,27 @@ class _RowEditState extends State<_RowEdit> {
               style: onest(16, color: Mid.ink),
               decoration: box(t.rowsHintPayee),
             ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('row-amount'),
-                    controller: _amount,
-                    enabled: !_locked,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [GroupedAmount(_r.currency)],
-                    style: onest(16, color: Mid.ink),
-                    decoration: box(t.rowsColumnAmount),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (!_locked)
-                  _SignButton(
-                    moneyIn: _moneyIn,
-                    onTap: () => setState(() => _moneyIn = !_moneyIn),
-                  ),
-              ],
+            TextField(
+              key: const ValueKey('row-amount'),
+              controller: _amount,
+              enabled: !_locked,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [GroupedAmount(_r.currency)],
+              style: onest(16, color: Mid.ink),
+              decoration: box(t.rowsColumnAmount),
             ),
+            if (!_locked)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: MoneyWaySwitch(
+                  moneyIn: _moneyIn,
+                  height: 36,
+                  fontSize: 15,
+                  onChanged: (v) => setState(() => _moneyIn = v),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: PopupMenuButton<int>(

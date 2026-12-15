@@ -861,13 +861,20 @@ void main() {
     expect(find.textContaining('marked'), findsNothing); // C didn't clear it
 
     // Clicking a row leaves the field; then the keys act on the selection.
-    // The payee suggestions also list "Sakura Coffee"; tap the register row.
-    await tester.tap(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Text && w.data == 'Sakura Coffee' && w.style?.fontSize == 14.5,
-      ),
+    // The payee suggestions also list "Sakura Coffee"; tap the register row,
+    // brought into sight under the open entry row.
+    final sakura = find.byWidgetPredicate(
+      (w) =>
+          w is Text && w.data == 'Sakura Coffee' && w.style?.fontSize == 14.5,
     );
+    await tester.scrollUntilVisible(
+      sakura,
+      100,
+      scrollable: find
+          .ancestor(of: find.text('Unitel'), matching: find.byType(Scrollable))
+          .first,
+    );
+    await tester.tap(sakura);
     await tester.pumpAndSettle();
     expect(find.text('Mark uncleared'), findsOneWidget);
     await tester.runAsync(() async {

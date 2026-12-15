@@ -16,26 +16,26 @@ import 'phone_harness.dart';
 void main() {
   setUpPhoneTests();
 
-  testWidgets('+/− makes a return money in, and Save puts it back in its '
+  testWidgets('Money in makes a return money in, and Save puts it back in its '
       'category', (tester) async {
     final store = await pumpPhone(tester);
     Color? amountColor(String text) =>
         tester.widget<Text>(find.text(text)).style?.color;
 
-    // Money out until the button beside the amount is tapped.
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    // Money out until Money in, above the amount, is tapped.
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await tester.pump();
     expect(find.text('+₮0'), findsOneWidget);
     expect(find.text('Paid into'), findsOneWidget);
     expect(find.text('Paid from'), findsNothing);
     // And back.
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-out')));
     await tester.pump();
     expect(find.text('−₮0'), findsOneWidget);
     expect(find.text('Paid from'), findsOneWidget);
     expect(find.text('Clear'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await tester.pump();
     // Clear takes money in back too.
     expect(find.text('Clear'), findsOneWidget);
@@ -113,7 +113,7 @@ void main() {
 
     // No payee to ask for, no sign to turn, and the account row reads From.
     expect(find.byKey(const ValueKey('payee-row')), findsNothing);
-    expect(find.byKey(const ValueKey('sign')), findsNothing);
+    expect(find.byKey(const ValueKey('money-in')), findsNothing);
     expect(find.text('→ Cash wallet'), findsOneWidget);
     expect(find.text('From'), findsOneWidget);
     expect(find.text('Paid from'), findsNothing);
@@ -198,7 +198,7 @@ void main() {
     expect(inCategoryMenu('→ Cash wallet'), findsNothing);
     expect(inCategoryMenu('→ TDB Checking'), findsOneWidget);
     await closeMenu(tester);
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('category-row')));
     await tester.pumpAndSettle();
@@ -247,7 +247,7 @@ void main() {
     tester,
   ) async {
     await pumpPhone(tester);
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await pickCategory(tester, 'Eating out');
     await typeOnPad(tester, '10000');
     expect(
@@ -273,7 +273,7 @@ void main() {
     await closeMenu(tester);
 
     // Money in: Income is the list's first line, with no figure beside it.
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await tester.tap(find.byKey(const ValueKey('category-row')));
     await tester.pumpAndSettle();
     expect(
@@ -306,10 +306,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Chosen, then the entry is turned back to money out: Income goes.
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await pickCategory(tester, 'Income');
     expect(find.text('Income'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-out')));
     await tester.pump();
     expect(find.text('Income'), findsNothing);
     await tester.tap(find.text('Save'));
@@ -361,7 +361,7 @@ void main() {
     await closeMenu(tester);
 
     // Money in: under Income, above the categories.
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await tester.tap(find.byKey(const ValueKey('category-row')));
     await tester.pumpAndSettle();
     expect(
@@ -394,15 +394,15 @@ void main() {
     await tester.pumpAndSettle();
 
     // Turned to money out, the pay goes, as Income does.
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await pickCategory(tester, named);
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-out')));
     await tester.pump();
     expect(find.text(named), findsNothing);
 
     // Split from a pay: its share is plain Income, since only a whole
     // paycheck stands in for its payday.
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await pickCategory(tester, named);
     await tester.tap(find.byKey(const ValueKey('category-row')));
     await tester.pumpAndSettle();
@@ -443,7 +443,7 @@ void main() {
     expect(find.text('−₮500'), findsOneWidget);
     expect(find.text('Dollar'), findsNothing);
     // And it doesn't come back by itself once Income would allow it.
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await pickCategory(tester, 'Income');
     expect(find.text('+₮500'), findsOneWidget);
     expect(find.text('Dollar'), findsNothing);
@@ -488,7 +488,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     // ₮1,500 of it comes back.
-    await tester.tap(find.byKey(const ValueKey('sign')));
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await pickCategory(tester, 'Coffee');
     await pickPaidFrom(tester, 'Cash wallet');
     await typeOnPad(tester, '1500');

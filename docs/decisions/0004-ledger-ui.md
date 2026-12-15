@@ -9519,3 +9519,36 @@ the owner chose B: "Go with the Delete… that takes back the reconciles."
 - Rejected: A, a line on the bar saying to undo the reconciles first (it
   explains the way out without taking it).
 
+
+## Money out | Money in, in words, on the computer and the phone (owner, 2026-12-15, #781)
+
+Someone in the household couldn't find how to record a refund. On the computer the
+only way was a `+` typed before the amount, with no hint (rule 7); on the phone, the
+small grey **+/−** button beside the amount, while the keypad's own + and − only do
+sums. Offered three ways, the owner took the recommended one, which reverses the
+2026-10-08 choice of the +/− button:
+
+- **A two-part switch, Money out | Money in** (Гарсан | Орсон; not the bank
+  app's Зарлага | Орлого, because Орлого is the Income category's name, first in
+  the list while an entry is money in, so a refund would be filed as income: from
+  the budget-app review). Money out is chosen to begin with, and each new entry starts there again.
+  Money in is green while chosen, as the amount is.
+- **Phone:** where the +/− button was, to the left of the amount, as two stacked
+  buttons, Money out over Money in; the amount scales down to the rest of the
+  line. Not a row of its own as sketched: above the amount, the toast after Save
+  covers it for six seconds, just when a return is often recorded; below it, the
+  rows above the pad scrolled on her Galaxy and an iPhone SE (32 points), which
+  the memo's decision ruled out (#386). Nothing is there on a transfer, which is
+  neither. The phone's Edit page for a waiting row has it, side by side, under
+  Amount.
+- **Computer:** under the Amount box, level with the memo line, while the row is in
+  use. It puts the `+` in or takes it out, and the cursor stays where it was; `+`
+  typed still works. Not on a transfer (its line under the row has Swap) or an
+  amount that is locked. Money out with Income chosen empties Category, as on the
+  phone. A split with Amount empty: the switch and the card's "Change to money
+  in" are one choice, each showing the other (the review found Add could follow
+  the one not shown). It sits under Amount rather than at the start of the row as sketched: the
+  row's columns line up with the register's, and horizontal space is the one kept.
+- Rejected: a labelled ↩ Refund button beside the amount (pay would still be found
+  only through Income); keeping the +/− button with words on it ("− Money out" /
+  "+ Money in") and making the keypad's + start money in.

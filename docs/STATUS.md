@@ -12,7 +12,7 @@ not for reading unless the owner asks.
 
 ## Next step
 
-Deleting rows (#776, 0.178.0; #778, 0.179.0): the padlock, the bar's buttons at the right, Delete in the editor, Bulk actions, and Delete… on a reconciled row, which takes back its reconciles after a warning naming them. The owner tries them.
+Money out | Money in (#781, 0.180.0): recording a refund is a switch in words, under Amount on the computer and stacked beside the amount on the phone (in place of the +/− button); Mongolian Гарсан | Орсон, since Орлого is Income's name. The owner and the phone's user try it; Tanan checks the words (#90). Before it, deleting rows (#776, 0.178.0; #778, 0.179.0).
 
 The Budget page (0.92.1–0.103.0). Budgeting by month or by paycheck is chosen in setup's
 pay step and in Settings' Budget card, and a month's title is "November 2026" (#474). By

@@ -216,6 +216,10 @@ Future<void> closeMenu(WidgetTester tester) async {
 
 /// Picks [name] under Paid from on the entry screen.
 Future<void> pickPaidFrom(WidgetTester tester, String name) async {
+  // On the shortest phones tested (360 × 640) the entry scrolls, and the
+  // row can be below the fold.
+  await tester.ensureVisible(find.byKey(const ValueKey('account-row')));
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('account-row')));
   await tester.pumpAndSettle();
   await tester.tap(find.text(name));

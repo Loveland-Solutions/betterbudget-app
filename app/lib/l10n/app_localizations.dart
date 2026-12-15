@@ -8631,24 +8631,6 @@ abstract class Words {
   /// **'Overspent by {over} · {after} left after this'**
   String phoneOverThenLeft(String over, String after);
 
-  /// Phone app, Ledger: what a screen reader says for the +/− button beside the amount while the entry is money out. Tapping it makes the entry money in (a refund, or income).
-  ///
-  /// In en, this message translates to:
-  /// **'Change to money in'**
-  String get phoneToMoneyIn;
-
-  /// Phone app, the Category list, under the box: shown when Income's name is typed while the entry is money out. Income is offered only for money in, which the +/− button beside the amount on Ledger chooses.
-  ///
-  /// In en, this message translates to:
-  /// **'To record income, tap +/− beside the amount first.'**
-  String get phoneIncomeNeedsMoneyIn;
-
-  /// Phone app, Ledger: what a screen reader says for the +/− button beside the amount while the entry is money in. Tapping it makes the entry money out again.
-  ///
-  /// In en, this message translates to:
-  /// **'Change to money out'**
-  String get phoneToMoneyOut;
-
   /// Popup when the ledger in the folder was newer than this computer's and was taken in, because another computer saved changes there and nothing was changed here. {computer} is what that computer is called, like “Tom’s MacBook Air”. Its second line is ledgerFolderCopied (the folder and when). It has no Undo: what was here is saved in Backups.
   ///
   /// In en, this message translates to:
@@ -13426,6 +13408,18 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Delete and undo the reconciliation} other{Delete and undo {count} reconciliations}}'**
   String ledgerDeleteLockedAction(int count);
+
+  /// Computer's entry row (under Amount) and the phone's Ledger (beside the amount, stacked): one side of a two-part switch, Money out | Money in. Money out is a purchase or a bill. Mongolian: Гарсан (not Зарлага, so the pair doesn't read as a category).
+  ///
+  /// In en, this message translates to:
+  /// **'Money out'**
+  String get entryMoneyOut;
+
+  /// The other side of the Money out | Money in switch: a refund (money back to a spending category) or income. Mongolian: Орсон, not Орлого, which is the Income category's name: someone recording a refund would then pick Income in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Money in'**
+  String get entryMoneyIn;
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

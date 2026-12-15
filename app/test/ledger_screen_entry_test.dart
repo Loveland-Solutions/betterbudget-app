@@ -3,6 +3,7 @@ import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/ui/amount_input.dart';
 import 'package:betterbudget/ui/entry_row.dart' show startsFirst;
 import 'package:betterbudget/ui/ledger_screen.dart';
+import 'package:betterbudget/ui/money_way_switch.dart';
 import 'package:betterbudget/ui/register.dart' show SmoothHeight;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -851,6 +852,43 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('Money in under Amount puts the + in, Money out takes it out, '
+      'and a refund is saved as money in (#781)', (tester) async {
+    final db = await pumpLedger(tester);
+    await openEntry(tester);
+    String amount() => tester
+        .widget<TextField>(find.widgetWithText(TextField, '₮0.00'))
+        .controller!
+        .text;
+    await tester.enterText(
+      find.widgetWithText(TextField, 'New transaction — payee'),
+      'Nomin',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Category'),
+      'groceries',
+    );
+    await tester.enterText(find.widgetWithText(TextField, '₮0.00'), '12500');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('money-in')));
+    await tester.pump();
+    expect(amount(), '+12,500');
+    await tester.tap(find.byKey(const ValueKey('money-out')));
+    await tester.pump();
+    expect(amount(), '12,500');
+    await tester.tap(find.byKey(const ValueKey('money-in')));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('entry-submit')));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    final row = checking((await tester.runAsync(() => db.loadLedger()))!).posted
+        .firstWhere((r) => r.payee == 'Nomin');
+    expect(row.amount, 1250000);
+    await tidy(tester, db);
+  });
+
   testWidgets('money in that comes to below zero is not saved as money in '
       '(#547)', (tester) async {
     final db = await pumpLedger(tester);
@@ -1375,7 +1413,19 @@ void main() {
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/split_card_way.png'),
     );
+    // The switch under Amount and the card's link are one choice (#781):
+    // each follows the other, and Add goes the way both show.
+    bool switchSaysIn() =>
+        tester.widget<MoneyWaySwitch>(find.byType(MoneyWaySwitch)).moneyIn;
+    expect(switchSaysIn(), isFalse);
     await tester.tap(find.byKey(const ValueKey('split-switch-way')));
+    await tester.pumpAndSettle();
+    expect(find.text('The total is money in.'), findsOneWidget);
+    expect(switchSaysIn(), isTrue);
+    await tester.tap(find.byKey(const ValueKey('money-out')));
+    await tester.pumpAndSettle();
+    expect(find.text('The total is money out.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('money-in')));
     await tester.pumpAndSettle();
     expect(find.text('The total is money in.'), findsOneWidget);
     // Add puts the parts' sum in Amount that way, and saves (#545).
