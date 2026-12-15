@@ -15,7 +15,7 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'forecast.dart' show ForecastSpan;
+import 'forecast.dart' show ForecastSpan, ForecastWorst;
 import 'readiness.dart' show ReadyKeys;
 import 'ledger.dart'
     show
@@ -388,6 +388,8 @@ const _references = <(String, String, String)>[
 const _viewOnly = {
   ForecastSpan.prefKey,
   ForecastSpan.customEndKey,
+  ForecastWorst.atOnceKey,
+  ForecastWorst.fundsKey,
   showSourceKey,
 };
 

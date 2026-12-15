@@ -5,7 +5,14 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/domain/ledger.dart'
-    show AccountInfo, AccountType, Cleared, LedgerData, RegisterRow;
+    show
+        AccountInfo,
+        AccountType,
+        CategoryPlan,
+        Cleared,
+        LedgerData,
+        PlanKind,
+        RegisterRow;
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/ui/phone/phone_app.dart';
@@ -87,6 +94,158 @@ void main() {
       expect(data.prefs['forecast.span'], 'days90');
     },
   );
+
+  testWidgets('the Forecast\'s day-to-day line opens the worst case, the '
+      'computer\'s two boxes on a sheet (#760)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int checking;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      checking = data.balanceSheetAccounts
+          .firstWhere((a) => a.name == 'TDB Checking')
+          .id;
+      final food = data.categories.firstWhere((c) => c.name == 'Groceries');
+      await db.setCategoryPlan(
+        food.id,
+        CategoryPlan(
+          categoryId: food.id,
+          kind: PlanKind.each,
+          amount: 120000000,
+          start: DateTime(2026, 9, 1),
+        ),
+      );
+      await db.setCategoryMoney(
+        food.id,
+        currency: Currency.mnt,
+        paidFrom: checking,
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    await toBudget(tester);
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-account-$checking')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-forecast-toggle')));
+    await tester.pumpAndSettle();
+    final line = find.byKey(const ValueKey('forecast-worst-chip'));
+    await tester.ensureVisible(line);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('all at once'), findsNothing);
+    await tester.tap(line);
+    await tester.pumpAndSettle();
+    expect(find.text("Spend what's left today"), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('forecast-worst-at-once')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(data.prefs['forecast.atOnce'], 'yes');
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_worst_case.png'),
+    );
+    await tester.tap(find.byKey(const ValueKey('forecast-worst-done')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('all at once'), findsOneWidget);
+  });
+
+  testWidgets('the phone\'s Funds box spends a Fund today too, and the line '
+      'says so (#760)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int checking;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      checking = data.balanceSheetAccounts
+          .firstWhere((a) => a.name == 'TDB Checking')
+          .id;
+      final food = data.categories.firstWhere((c) => c.name == 'Groceries');
+      await db.setCategoryPlan(
+        food.id,
+        CategoryPlan(
+          categoryId: food.id,
+          kind: PlanKind.each,
+          amount: 120000000,
+          start: DateTime(2026, 9, 1),
+        ),
+      );
+      await db.setCategoryMoney(
+        food.id,
+        currency: Currency.mnt,
+        paidFrom: checking,
+      );
+      final car = await db.createCategory('Car repairs');
+      await db.setCategoryPlan(
+        car,
+        CategoryPlan(
+          categoryId: car,
+          kind: PlanKind.each,
+          amount: 30000000,
+          start: DateTime(2026, 9, 1),
+          spentEach: false,
+        ),
+      );
+      await db.setCategoryMoney(
+        car,
+        currency: Currency.mnt,
+        paidFrom: checking,
+      );
+      await db.setBudgetAmount(
+        car,
+        DateTime(2026, 10, 1),
+        DateTime(2026, 10, 31),
+        30000000,
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    await toBudget(tester);
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-account-$checking')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-forecast-toggle')));
+    await tester.pumpAndSettle();
+    final line = find.byKey(const ValueKey('forecast-worst-chip'));
+    await tester.ensureVisible(line);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Funds −'), findsNothing);
+    await tester.tap(line);
+    await tester.pumpAndSettle();
+    expect(find.text('Spend the Funds today too'), findsOneWidget);
+    expect(find.textContaining('Car repairs'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('forecast-worst-funds')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(data.prefs['forecast.funds'], 'yes');
+    expect(data.prefs['forecast.atOnce'], isNull);
+    await tester.tap(find.byKey(const ValueKey('forecast-worst-done')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Funds −'), findsOneWidget);
+  });
 
   group('reconcile on the phone (#530)', () {
     /// A bank account, Statement, with ₮100,000 in and ₮30,000 out cleared

@@ -2423,6 +2423,223 @@ void main() {
       expect(f.low, lessThan(without.low));
     });
 
+    test('the worst case: what is left goes out at once, and the Funds '
+        'too (#760)', () async {
+      final food = await categoryId('Groceries');
+      final fun = await categoryId('Entertainment');
+      await db.setCategoryPlan(
+        food,
+        CategoryPlan(
+          categoryId: food,
+          kind: PlanKind.each,
+          amount: 60000000,
+          start: DateTime(2026, 9, 1),
+          rollover: false,
+        ),
+      );
+      await db.setCategoryPlan(
+        fun,
+        CategoryPlan(
+          categoryId: fun,
+          kind: PlanKind.each,
+          amount: 10000000,
+          start: DateTime(2026, 9, 1),
+          spentEach: false,
+        ),
+      );
+      for (final c in [food, fun]) {
+        await db.setCategoryMoney(
+          c,
+          currency: Currency.mnt,
+          paidFrom: checking,
+        );
+      }
+      await db.setBudgetAmount(
+        food,
+        DateTime(2026, 9, 1),
+        DateTime(2026, 9, 30),
+        60000000,
+      );
+      await db.setBudgetAmount(
+        fun,
+        DateTime(2026, 9, 1),
+        DateTime(2026, 9, 30),
+        10000000,
+      );
+      var ledger = await db.loadLedger();
+      int leftOf(int id) => Budget.of(
+        ledger,
+        start: DateTime(2026, 9, 1),
+        end: DateTime(2026, 9, 30),
+        today: today,
+      ).lines[id]!.left;
+      final foodLeft = leftOf(food), funLeft = leftOf(fun);
+      expect(funLeft, greaterThan(0));
+      final until = DateTime(2026, 10, 14);
+      List<({DateTime date, int amount})> spend({bool? atOnce}) =>
+          projectSpending(
+            ledger,
+            accountId: checking,
+            today: today,
+            until: until,
+            atOnce: atOnce,
+          );
+
+      // Off, as it starts: a day at a time.
+      expect(spend().length, greaterThan(2));
+      // On: all of what's left today, not the days' share of it, and
+      // October's whole amount on its 1st.
+      final once = spend(atOnce: true);
+      expect(once, [
+        (date: dateOnly(today), amount: -foodLeft),
+        (date: DateTime(2026, 10, 1), amount: -60000000),
+      ]);
+
+      // The ledger's choice is what the forecast reads.
+      await db.setPreference(ForecastWorst.atOnceKey, 'yes');
+      ledger = await db.loadLedger();
+      expect(spend(), once);
+      final account = ledger.accounts[checking]!;
+      final f = forecastOf(
+        ledger,
+        account,
+        today: today,
+        span: ForecastSpan.days30,
+      );
+      expect(f.spendingAtOnce, isTrue);
+      expect(f.fundsTotal, 0);
+      // Without the switch, as given, the pace comes back.
+      final plain = forecastOf(
+        ledger,
+        account,
+        today: today,
+        span: ForecastSpan.days30,
+        atOnce: false,
+        funds: false,
+      );
+      expect(plain.spendingAtOnce, isFalse);
+      expect(plain.low, greaterThan(f.low));
+
+      // The Funds: what's in them now, spent today, once.
+      expect(projectFunds(ledger, accountId: checking, today: today), [
+        (date: dateOnly(today), amount: -funLeft),
+      ]);
+      await db.setPreference(ForecastWorst.fundsKey, 'yes');
+      ledger = await db.loadLedger();
+      final both = forecastOf(
+        ledger,
+        ledger.accounts[checking]!,
+        today: today,
+        span: ForecastSpan.days30,
+      );
+      expect(both.fundsTotal, funLeft);
+      expect(both.spendingTotal, f.spendingTotal);
+      expect(both.steps.where(both.isFunds), hasLength(1));
+      expect(both.endBalance, f.endBalance - funLeft);
+
+      // A late row of a Fund is counted once: on its own date (today, as
+      // the forecast counts it), not again in what the Fund still holds.
+      await db.postTransaction(
+        date: dateOnly(today).subtract(const Duration(days: 2)),
+        scheduled: true,
+        lines: [
+          (accountId: checking, amount: -3000000, cleared: Cleared.uncleared),
+          (accountId: fun, amount: 3000000, cleared: Cleared.uncleared),
+        ],
+      );
+      ledger = await db.loadLedger();
+      expect(
+        projectFunds(ledger, accountId: checking, today: today).single.amount,
+        -(funLeft - 3000000),
+      );
+
+      // The words beside the switches, and what the band holds.
+      final worst = worstCaseToday(ledger, account, today: today);
+      expect(worst.dayToDay, ['Groceries']);
+      expect(worst.dayToDayToday, foodLeft);
+      expect(worst.byPay, isFalse);
+      expect(worst.funds, ['Entertainment']);
+      expect(worst.fundsToday, funLeft - 3000000);
+      final band = forecastBand(ledger, account, today: today, until: both.end);
+      expect(
+        band.map((b) => b.name),
+        containsAll(['Groceries', 'Entertainment']),
+      );
+    });
+
+    test(
+      'the worst case leaves the Safety net out, takes a wallet\'s Fund '
+      'from the bank, and says a shortfall it makes as its own (#760)',
+      () async {
+        final ledger0 = await db.loadLedger();
+        final wallet = ledger0.balanceSheetAccounts
+            .firstWhere((a) => a.name == 'Cash wallet')
+            .id;
+        final september = (DateTime(2026, 9, 1), DateTime(2026, 9, 30));
+        Future<int> fund(String name, int paidFrom, int amount) async {
+          final id = await db.createCategory(name);
+          await db.setCategoryPlan(
+            id,
+            CategoryPlan(
+              categoryId: id,
+              kind: PlanKind.each,
+              amount: amount,
+              start: DateTime(2026, 9, 1),
+              spentEach: false,
+            ),
+          );
+          await db.setCategoryMoney(
+            id,
+            currency: Currency.mnt,
+            paidFrom: paidFrom,
+          );
+          await db.setBudgetAmount(id, september.$1, september.$2, amount);
+          return id;
+        }
+
+        // The Safety net covers a shortfall; it isn't money to be spent.
+        final net = await fund('Safety net', checking, 50000000);
+        await db.setAccountRole(net, AccountRole.emergencyFund);
+        var ledger = await db.loadLedger();
+        expect(
+          projectFunds(ledger, accountId: checking, today: today),
+          isEmpty,
+        );
+
+        // A Fund the wallet pays: with the switch on, the bank fills the
+        // wallet for it, as it does for the wallet's day-to-day spending.
+        await fund('Tsagaan Sar', wallet, 20000000);
+        ledger = await db.loadLedger();
+        int fromBank({required bool funds}) =>
+            projectFunding(
+                  ledger,
+                  accountId: checking,
+                  today: today,
+                  until: DateTime(2026, 10, 14),
+                  funds: funds,
+                )
+                .where((d) => d.date == dateOnly(today))
+                .fold(0, (a, d) => a - d.amount);
+        final wallet0 = ledger.summaryFor(wallet).working;
+        expect(
+          fromBank(funds: true) - fromBank(funds: false),
+          20000000 - wallet0,
+        );
+
+        // A Fund bigger than the account: with the switch off nothing runs
+        // out; on, it does, and says it's the switch's.
+        await fund('Car repairs', checking, 900000000);
+        ledger = await db.loadLedger();
+        final account = ledger.accounts[checking]!;
+        expect(shortSoon(ledger, account, today: today), isNull);
+        await db.setPreference(ForecastWorst.fundsKey, 'yes');
+        ledger = await db.loadLedger();
+        final s = shortSoon(ledger, account, today: today)!;
+        expect(s.ifAllNow, isTrue);
+        expect(s.date, dateOnly(today));
+      },
+    );
+
     test('a set amount whose leftovers stay here is still spent each '
         'month, and money built up for later is not (#404)', () async {
       // The owner's own case: groceries and transport answer "Stays here"
@@ -2834,6 +3051,28 @@ void main() {
         expect(f.billCount, 2);
         expect(f.low, 10000000);
         expect(f.endBalance, 10000000 + 250000000 - 183000000);
+      });
+
+      test('all at once, a new period\'s money goes after its payday\'s '
+          'pay, and none on the day the forecast stops at (#760)', () {
+        final f = buildForecast(
+          working: 10000000,
+          today: today,
+          scheduled: [salary],
+          paydayAfter: after,
+          spendingAtOnce: true,
+          spending: [
+            (date: DateTime(2026, 9, 17), amount: -40000000),
+            (date: DateTime(2026, 10, 17), amount: -40000000),
+          ],
+        );
+        // The pay first, then the period it starts: never short on payday.
+        expect(f.steps.first.row, same(salary));
+        expect(f.isShort, isFalse);
+        // The next period's, on the last day, waits with that day's pay,
+        // and isn't named as money held back.
+        expect(f.spendingTotal, 40000000);
+        expect(f.heldBack.every((r) => r.amount > 0), isTrue);
       });
 
       test('bills on payday go out before the paycheck', () {

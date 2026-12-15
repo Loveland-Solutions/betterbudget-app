@@ -9552,3 +9552,58 @@ sums. Offered three ways, the owner took the recommended one, which reverses the
 - Rejected: a labelled ↩ Refund button beside the amount (pay would still be found
   only through Income); keeping the +/− button with words on it ("− Money out" /
   "+ Money in") and making the keypad's + start money in.
+
+
+## The forecast's worst case, behind the Day-to-day chip (owner, 2026-12-15, #760)
+
+"What if we spent all of our grocery money at once? I want the forecast to show worst
+case scenario." The forecast took the budget's day-to-day spending out a day at a time
+(#179, "you'd pro-rate it"), and only at the even pace, so its lowest point assumed the
+money went slowly, and halfway through an unspent month it expected half the money to
+go. Funds, Goals and the Safety net it left in the account until a row spent them. Asked
+whether to replace the line, add one, or switch, the owner chose a switch, "but how we
+present that switch matters", and a separate switch for the money built up for later.
+The design committee drew three; the owner took A, then "I'll follow your
+recommendations" on the words, the band's name and how the Funds count:
+
+- **The Day-to-day chip in the key is the switch.** A click opens two checkboxes
+  under it (a tune mark on the chip says it opens something); each tick redraws the
+  chart behind them at once; Esc or a click away closes. The rest of the key line
+  still opens the bill list.
+- **Spend what's left today.** Everything left in each day-to-day category goes
+  out today, and each later month's (or pay period's) whole amount on its first
+  day, drawn as a drop, not a slope; not capped at the days' share. Under the box,
+  the categories by name and what goes today.
+- **Spend the Funds today too.** What's in each Fund and Goal paid from the account
+  now goes out today (not the Safety net; see the reviews below). Only what's there now: a later month's
+  set-aside stays in the account, so a year's range doesn't spend the same Fund
+  twelve times. Offered only while one has money in it (or to untick). Its own
+  chip, **Funds −₮…, all at once**, and its own line in the bill list.
+- **"Worst case" is not on the screen.** A first-time reader took it for a disaster
+  (losing a job, a hospital bill), not spending the grocery money early: each box
+  says what happens instead. While the first is on, the chip reads **Day-to-day
+  −₮…, all at once**, so a switch left on can't hide.
+- **Both start off**, one choice for every account, kept in the ledger like the
+  range and shared with the phone, where the open Forecast's day-to-day line opens
+  the same boxes on a sheet. A view: no undo, no toast.
+- **A shortfall only the switches make says so**: in coral above the card, "Short
+  ₮… on … if you spend it all today."; the sidebar's Runs out adds "if spent now"
+  (see the reviews below); the phone's headline the same.
+- **The band is named on the chart, Day-to-day,** in its own ink: inside it where it
+  fits, never across a drop, else just over or under it. A first-time reader could
+  not tell what it was. Pointing at it lights it and the chip, and a card lists what
+  it holds, each category (and wallet or card it fills) with its amount.
+- **From the reviews:** a new period's money all at once goes after its
+  payday's pay, and none on the payday a forecast stops at (on a paycheck budget
+  every payday read as short); a late row is counted once, today; a Fund paid from
+  the wallet or a card reaches the bank, as day-to-day spending does; the Safety
+  net stays out of the Funds box (it is what covers a shortfall); a shortfall that
+  comes anyway is said plainly, and the switches' one only when they alone make
+  it, or make it sooner; the sidebar's and the phone's line says **Runs out on …
+  if spent now** for theirs; with only the Funds ticked the card says **if the
+  Funds are spent today**; the chip shows only on an account that pays day-to-day
+  spending, never "Day-to-day −₮0".
+- Rejected: B, a Worst case button beside the range (one more target on a card
+  already cut down); C, both switches always under the chart (two targets every
+  visit, a row of height off the register); naming the dashed line instead of the
+  band; dropping the dashed line.

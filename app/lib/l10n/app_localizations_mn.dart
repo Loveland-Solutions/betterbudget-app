@@ -1846,8 +1846,8 @@ class WordsMn extends Words {
   String get planPayingExtra => 'Илүү төлж байна';
 
   @override
-  String planNamesAnd(String first, String last) {
-    return '$first болон $last';
+  String planNamesAnd(String names, String last) {
+    return '$names болон $last';
   }
 
   @override
@@ -9761,5 +9761,26 @@ class WordsMn extends Words {
   @override
   String planBandCardTitle(String date) {
     return '$date-с өмнөх өдөр тутмын зардал';
+  }
+
+  @override
+  String get planWorstDone => 'Дуусгах';
+
+  @override
+  String planRunsOutIfSpent(String date) {
+    return 'Одоо зарцуулбал мөнгө дуусах өдөр: $date';
+  }
+
+  @override
+  String get planRunsOutTodayIfSpent => 'Одоо зарцуулбал мөнгө өнөөдөр дуусна';
+
+  @override
+  String planRunsOutTodayIfAllNow(String amount) {
+    return 'Өнөөдөр бүгдийг нь зарцуулбал мөнгө өнөөдөр дуусна · $amount дутна';
+  }
+
+  @override
+  String planWorstShortFunds(String amount, String date) {
+    return 'Сангуудыг өнөөдөр зарцуулбал $date-нд $amount дутна.';
   }
 }

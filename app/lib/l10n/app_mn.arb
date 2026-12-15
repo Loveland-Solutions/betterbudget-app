@@ -2208,5 +2208,11 @@
   "planRunsOutZeroIfAllNow": "Өнөөдөр бүгдийг нь зарцуулбал мөнгө дуусах өдөр: {date}",
   "planBandName": "Өдөр тутмын",
   "planForecastWhatBandAtOnce": "Сүүдэрлэсэн хэсэг нь төсвийн өдөр тутмын зардал бөгөөд үлдсэн бүх нь нэг дор гарна.",
-  "planBandCardTitle": "{date}-с өмнөх өдөр тутмын зардал"
+  "planBandCardTitle": "{date}-с өмнөх өдөр тутмын зардал",
+  "planWorstDone": "Дуусгах",
+  "planRunsOutIfSpent": "Одоо зарцуулбал мөнгө дуусах өдөр: {date}",
+  "planRunsOutTodayIfSpent": "Одоо зарцуулбал мөнгө өнөөдөр дуусна",
+  "planRunsOutTodayIfAllNow": "Өнөөдөр бүгдийг нь зарцуулбал мөнгө өнөөдөр дуусна · {amount} дутна",
+  "planWorstShortFunds": "Сангуудыг өнөөдөр зарцуулбал {date}-нд {amount} дутна.",
+  "planNamesAnd": "{names} болон {last}"
 }

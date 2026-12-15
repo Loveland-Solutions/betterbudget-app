@@ -2663,11 +2663,11 @@ abstract class Words {
   /// **'Paying extra'**
   String get planPayingExtra;
 
-  /// Savings page: the last two names of a list; first may already hold several joined by commas
+  /// A short list of category names: all but the last joined by commas, then the last (Groceries, Gas and Household).
   ///
   /// In en, this message translates to:
-  /// **'{first} and {last}'**
-  String planNamesAnd(String first, String last);
+  /// **'{names} and {last}'**
+  String planNamesAnd(String names, String last);
 
   /// Savings page: toast and undo label after clearing the typed month
   ///
@@ -13504,6 +13504,36 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Day-to-day before {date}'**
   String planBandCardTitle(String date);
+
+  /// The phone's worst-case sheet (#760): closes it. Each tick is already saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get planWorstDone;
+
+  /// Sidebar and the phone's Accounts, under an account, when only the forecast's worst-case switches make it run out (#760): the line itself says so, so a switch left on can't pass for a real warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs out on {date} if spent now'**
+  String planRunsOutIfSpent(String date);
+
+  /// As planRunsOutIfSpent when that day is today.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs out today if spent now'**
+  String get planRunsOutTodayIfSpent;
+
+  /// Sidebar tooltip, as planRunsOutIfAllNow when that day is today.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs out today · {amount} short, if you spend it all today'**
+  String planRunsOutTodayIfAllNow(String amount);
+
+  /// As planWorstShort when only the second switch (the Funds) is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Short {amount} on {date} if the Funds are spent today.'**
+  String planWorstShortFunds(String amount, String date);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

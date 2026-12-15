@@ -102,3 +102,23 @@ import 'language.dart';
   }
   return (headline: headline, detail: detail);
 }
+
+/// Category names as the worst-case switches say them (#760): "Groceries",
+/// "Groceries and Gas", "Groceries, Gas and Household", then the first three
+/// and how many more.
+String namesSaid(Words t, List<String> names) => names.length <= 1
+    ? names.join()
+    : names.length <= 3
+    ? t.planNamesAnd(names.take(names.length - 1).join(', '), names.last)
+    : t.planNamesMore(names.take(3).join(', '), names.length - 3);
+
+/// A shortfall only the worst-case switches make, as the card says it:
+/// by what was ticked, the Funds alone named as such (#760).
+String worstShortSays(
+  Words t, {
+  required bool atOnce,
+  required String amount,
+  required String date,
+}) => atOnce
+    ? t.planWorstShort(amount, date)
+    : t.planWorstShortFunds(amount, date);

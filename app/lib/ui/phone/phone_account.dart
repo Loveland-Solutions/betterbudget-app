@@ -66,11 +66,39 @@ class _AccountHeaderState extends State<_AccountHeader> {
     if (!identical(_for, data)) {
       _for = data;
       _forecasts.clear();
+      _plains.clear();
     }
     return _forecasts.putIfAbsent((
       _a.id,
       span,
     ), () => forecastOf(data, _a, today: widget.today, span: span));
+  }
+
+  /// The forecast without the worst-case switches, and what they'd take
+  /// today, kept while the ledger is the same one (code review, #760).
+  final _plains = <(int, ForecastSpan), Forecast>{};
+  Forecast _plain(ForecastSpan span) {
+    _forecast(span);
+    return _plains.putIfAbsent((_a.id, span), () {
+      return forecastOf(
+        _data,
+        _a,
+        today: widget.today,
+        span: span,
+        atOnce: false,
+        funds: false,
+      );
+    });
+  }
+
+  WorstToday? _worst;
+  LedgerData? _worstFor;
+  WorstToday _worstToday() {
+    if (!identical(_worstFor, _data) || _worst == null) {
+      _worstFor = _data;
+      _worst = worstCaseToday(_data, _a, today: widget.today);
+    }
+    return _worst!;
   }
 
   Future<void> _pickSpan(ForecastSpan span) async {
@@ -148,6 +176,29 @@ class _AccountHeaderState extends State<_AccountHeader> {
     String money(int v) => formatShort(v.abs(), currency: _a.currency);
     final says = forecastSays(t, f, money);
     final coral = !_a.isOwed && (f.isShort || f.shortNow);
+    // A shortfall only the worst-case switches make is said as theirs
+    // (#760), as on the computer.
+    final atOnce = ForecastWorst.atOnce(data),
+        fundsOn = ForecastWorst.funds(data);
+    final plain = !_a.isOwed && (atOnce || fundsOn) && f.isShort && !f.shortNow
+        ? _plain(span)
+        : null;
+    // Theirs when the switches alone make it, or make it come sooner.
+    final onlyIfAllNow =
+        plain != null &&
+        (!plain.isShort || f.firstShort!.isBefore(plain.firstShort!));
+    final headline = onlyIfAllNow
+        ? worstShortSays(
+            t,
+            atOnce: atOnce,
+            amount: money(f.firstShortBalance),
+            date: sayDate(t, f.firstShort!),
+          )
+        : says.headline;
+    final worst = _a.isOwed ? null : _worstToday();
+    // The line that holds the switches is there for an account that pays
+    // day-to-day spending (code review: never "Day-to-day −₮0").
+    final offered = worst != null && worst.dayToDay.isNotEmpty;
     return Container(
       key: ValueKey('account-header-${_a.id}'),
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -303,7 +354,7 @@ class _AccountHeaderState extends State<_AccountHeader> {
                 children: [
                   Expanded(
                     child: Text(
-                      says.headline,
+                      headline,
                       key: const ValueKey('account-says'),
                       style: onest(14, color: coral ? Mid.coral : Mid.ink2),
                     ),
@@ -374,6 +425,33 @@ class _AccountHeaderState extends State<_AccountHeader> {
                 ),
               ],
             ),
+            // The worst-case switches (#760), behind the day-to-day line as
+            // on the computer they are behind its chip.
+            if (offered)
+              InkWell(
+                key: const ValueKey('forecast-worst-chip'),
+                onTap: () => _openWorst(worst, atOnce, fundsOn),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [
+                            atOnce
+                                ? t.planRailSpendAtOnce(money(f.spendingTotal))
+                                : t.planRailSpend(money(f.spendingTotal)),
+                            if (f.fundsTotal > 0)
+                              t.planRailFunds(money(f.fundsTotal)),
+                          ].join('\n'),
+                          style: onest(14, color: Mid.ink),
+                        ),
+                      ),
+                      Icon(Icons.tune_rounded, size: 20, color: Mid.blue),
+                    ],
+                  ),
+                ),
+              ),
             const SizedBox(height: 6),
             Text(says.detail, style: onest(13, color: Mid.ink2)),
             const SizedBox(height: 6),
@@ -414,6 +492,133 @@ class _AccountHeaderState extends State<_AccountHeader> {
         ],
       ),
     );
+  }
+
+  /// The worst-case switches (#760) on a sheet: the computer's two
+  /// checkboxes, the same words, each tick written at once; Done closes.
+  Future<void> _openWorst(WorstToday worst, bool atOnce, bool fundsOn) async {
+    final t = context.t;
+    String money(int v) => formatShort(v, currency: _a.currency);
+    String names(List<String> n) => namesSaid(t, n);
+    var spend = atOnce, funds = fundsOn;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Mid.card,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheet) {
+          Widget box(
+            String key,
+            bool on,
+            String title,
+            String? detail,
+            ValueChanged<bool> onChanged,
+          ) => CheckboxListTile(
+            key: ValueKey(key),
+            value: on,
+            onChanged: (v) => onChanged(v ?? false),
+            controlAffinity: ListTileControlAffinity.leading,
+            activeColor: Mid.blue,
+            checkColor: Mid.onAccent,
+            title: Text(title, style: onest(16, weight: 600)),
+            subtitle: detail == null
+                ? null
+                : Text(detail, style: onest(14, color: Mid.ink2)),
+          );
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (worst.dayToDay.isNotEmpty || spend)
+                    box(
+                      'forecast-worst-at-once',
+                      spend,
+                      t.planWorstAtOnce,
+                      worst.dayToDay.isEmpty
+                          ? null
+                          : worst.byPay
+                          ? t.planWorstAtOncePay(
+                              names(worst.dayToDay),
+                              money(worst.dayToDayToday),
+                            )
+                          : t.planWorstAtOnceMonth(
+                              names(worst.dayToDay),
+                              money(worst.dayToDayToday),
+                            ),
+                      (v) {
+                        setSheet(() => spend = v);
+                        unawaited(
+                          _writePrefs({
+                            ForecastWorst.atOnceKey: v ? 'yes' : null,
+                          }),
+                        );
+                      },
+                    ),
+                  if (worst.funds.isNotEmpty || funds)
+                    box(
+                      'forecast-worst-funds',
+                      funds,
+                      t.planWorstFunds,
+                      worst.funds.isEmpty
+                          ? null
+                          : t.planWorstFundsSay(
+                              names(worst.funds),
+                              money(worst.fundsToday),
+                            ),
+                      (v) {
+                        setSheet(() => funds = v);
+                        unawaited(
+                          _writePrefs({
+                            ForecastWorst.fundsKey: v ? 'yes' : null,
+                          }),
+                        );
+                      },
+                    ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      key: const ValueKey('forecast-worst-done'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(64, 44),
+                      ),
+                      child: Text(t.planWorstDone, style: onest(16)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// A worst-case switch written as the computer writes it: a view, kept
+  /// quietly, no Undo offered (#760).
+  Future<void> _writePrefs(Map<String, String?> prefs) async {
+    try {
+      await widget.store.actRow(PhoneSetPrefs(prefs));
+    } catch (e) {
+      debugPrint('Choosing the forecast\'s worst case on the phone failed: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            persist: false,
+            duration: phoneSnackTime,
+            backgroundColor: Mid.raised,
+            content: Text(
+              context.t.ledgerCouldntSave,
+              style: onest(15, color: Mid.ink),
+            ),
+          ),
+        );
+    }
   }
 
   /// The account as the count page takes it; null when it isn't a cash
