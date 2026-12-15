@@ -9667,3 +9667,34 @@ and on the forecast's small marks it read as the gray of money out.
 - Seven of the phone's buttons (Save, Add account, Add regular income and the like)
   were white words on this green, hard to read at night and worse once it was more
   vivid. They are the main buttons' colors now, as on the computer (#632).
+
+## The phone's Budget rows say what's ready, and money moves from a sheet (owner, 2026-12-15, #774)
+
+The computer's rows (#764) on the phone. Two sketches at phone size: the owner
+picked **A** ("Go with the bars on each row and the move sheet").
+
+- **A payment's row** has the computer's bar and words, "₮500,000 of ₮1,500,000
+  ready" or "All ₮60,000 ready" with a tick, on a line of their own under the name
+  and Left, so the words don't wrap beside the amount; "October's part is in" under
+  them. The figures are worked out by the same code as the computer's
+  (`domain/row_ready.dart`), so the two never disagree.
+- **A row that needs money asks on the row**: "Assign ₮90,000" while Not assigned
+  covers it, one tap (a plan's part sets Assigned; overspending is covered from Not
+  assigned, as the computer's Assign does), or "Move ₮8,000 here…" when it can't,
+  which opens the sheet. A category under its plan with money already in says "₮8,000
+  under plan" in gray.
+- **Move money is a sheet over Budget**, from the row's ask or from Move money in an
+  opened row: Into or Out of the category, the amount filled in with what the row
+  needs, then a line for each place the money can come from or go to, each saying
+  what it will have after ("then ₮32,000 left", "then ₮492,000 of ₮1,500,000 ready").
+  One tap on a line moves the money, with Undo. It replaces the page with Swap and a
+  Move button. No new words: the sheet uses the computer's.
+- **From the two reviews:** a payment past its date with nothing paid says "Due
+  11.20 · not paid yet" with that payment's date, as the computer's row does; Assign
+  says "more" once some is in; the sheet's heading says what a tap does, "Tap where
+  the ₮8,000 comes from" ("a tap", not the computer's "a click"); Not assigned below
+  zero is "assigned too much" in the sheet, never overspent; Not assigned is offered
+  to cover an overspent row even at nothing, since covering costs it nothing; a
+  quick double tap on Assign can't cover a row twice.
+- Rejected: **B**, the list as it was with the ring showing how much is ready, and
+  the bar, words and asks only in a row tapped open.

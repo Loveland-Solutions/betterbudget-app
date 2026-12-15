@@ -2216,5 +2216,8 @@
   "planRunsOutTodayIfSpent": "Одоо зарцуулбал мөнгө өнөөдөр дуусна",
   "planRunsOutTodayIfAllNow": "Өнөөдөр бүгдийг нь зарцуулбал мөнгө өнөөдөр дуусна · {amount} дутна",
   "planWorstShortFunds": "Сангуудыг өнөөдөр зарцуулбал {date}-нд {amount} дутна.",
-  "planNamesAnd": "{names} болон {last}"
+  "planNamesAnd": "{names} болон {last}",
+  "phoneMoveNeedsGets": "{need} хэрэгтэй, дарвал {amount} шилжинэ",
+  "phoneMoveTapFrom": "{amount}-г хаанаас авахыг дарна уу",
+  "phoneMoveTapTo": "{amount}-г хаашаа шилжүүлэхийг дарна уу"
 }

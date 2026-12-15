@@ -14609,5 +14609,27 @@
   "planWorstShortFunds": "Short {amount} on {date} if the Funds are spent today.",
   "@planWorstShortFunds": {"description": "As planWorstShort when only the second switch (the Funds) is on.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
   "planNamesAnd": "{names} and {last}",
-  "@planNamesAnd": {"description": "A short list of category names: all but the last joined by commas, then the last (Groceries, Gas and Household).", "placeholders": {"names": {"type": "String"}, "last": {"type": "String"}}}
+  "@planNamesAnd": {"description": "A short list of category names: all but the last joined by commas, then the last (Groceries, Gas and Household).", "placeholders": {"names": {"type": "String"}, "last": {"type": "String"}}},
+  "phoneMoveNeedsGets": "needs {need}, a tap moves {amount}",
+  "@phoneMoveNeedsGets": {
+    "description": "The phone's Move money sheet, going out: a category that needs more than this one has.",
+    "placeholders": {
+      "need": {"type": "String"},
+      "amount": {"type": "String"}
+    }
+  },
+  "phoneMoveTapFrom": "Tap where the {amount} comes from",
+  "@phoneMoveTapFrom": {
+    "description": "The phone's Move money sheet, over the list, coming in: one tap on a line moves the money.",
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
+  "phoneMoveTapTo": "Tap where the {amount} goes",
+  "@phoneMoveTapTo": {
+    "description": "The phone's Move money sheet, over the list, going out: one tap on a line moves the money.",
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  }
 }

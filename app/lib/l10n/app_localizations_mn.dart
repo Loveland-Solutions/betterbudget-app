@@ -9797,4 +9797,19 @@ class WordsMn extends Words {
   String planWorstShortFunds(String amount, String date) {
     return 'Сангуудыг өнөөдөр зарцуулбал $date-нд $amount дутна.';
   }
+
+  @override
+  String phoneMoveNeedsGets(String need, String amount) {
+    return '$need хэрэгтэй, дарвал $amount шилжинэ';
+  }
+
+  @override
+  String phoneMoveTapFrom(String amount) {
+    return '$amount-г хаанаас авахыг дарна уу';
+  }
+
+  @override
+  String phoneMoveTapTo(String amount) {
+    return '$amount-г хаашаа шилжүүлэхийг дарна уу';
+  }
 }

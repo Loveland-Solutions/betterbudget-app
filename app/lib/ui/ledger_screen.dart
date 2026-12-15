@@ -24,6 +24,7 @@ import '../data/phone_inbox.dart';
 import '../data/problem_log.dart';
 import '../data/report_problem.dart';
 import '../data/setup_finish.dart';
+import '../domain/row_ready.dart' as shared;
 import '../domain/budget.dart';
 import '../domain/account_move.dart';
 import '../domain/budget_amounts.dart';
