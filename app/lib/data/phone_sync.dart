@@ -411,6 +411,15 @@ class PhoneNewBudget extends PhoneRowAct {
   int? made;
 }
 
+/// A budget deleted from the phone's budget picker (#788), as a computer's
+/// Delete does: [keep] moves its accounts and categories into the first
+/// budget, otherwise they go with the rows only theirs. Never the first.
+class PhoneDeleteBudget extends PhoneRowAct {
+  const PhoneDeleteBudget(this.id, {required this.keep});
+  final int id;
+  final bool keep;
+}
+
 /// A budget's name typed in place on Settings' Budgets card (#691); [id]
 /// null is the first.
 class PhoneRenameBudget extends PhoneRowAct {
@@ -2088,7 +2097,7 @@ class PhoneSync implements PhoneLedgerSource {
         return actOnPrefs(db, act, again);
       case PhoneOpenBudget():
         return actOnOpenBudget(db, act, again);
-      case PhoneNewBudget() || PhoneRenameBudget():
+      case PhoneNewBudget() || PhoneRenameBudget() || PhoneDeleteBudget():
         return actOnBudgets(db, act, again);
       case PhoneMoveAccountToBudget():
         return actOnAccount(db, act, now, again);
@@ -2599,6 +2608,19 @@ Future<PhoneActed> actOnBudgets(
         },
         redo: () async {
           await make(id: id);
+          return again();
+        },
+      );
+    case PhoneDeleteBudget(:final id, :final keep):
+      var done = await db.deleteBudget(id, keep: keep);
+      return (
+        snapshot: await again(),
+        undo: () async {
+          await db.restoreBudget(done);
+          return again();
+        },
+        redo: () async {
+          done = await db.deleteBudget(id, keep: keep);
           return again();
         },
       );

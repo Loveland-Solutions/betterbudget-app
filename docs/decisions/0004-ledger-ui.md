@@ -8828,6 +8828,10 @@ owner picked **one ledger**.
   12 rows in Side Work accounts are deleted, reconciled ones included."), "Side Work has
   1 category and no rows.", "Undo brings Side Work back with everything in it." No line
   leans on another with it, its, them or too.
+  The phone too (0.184.0, owner the same day: "Add the trash icon to the phone too"):
+  the budget picker that opens from the switcher has a trash icon beside each budget
+  but Household, and it opens the same window, scrolling on a short screen; Undo is on
+  the bar that says the budget was deleted.
 - **After both reviews** (0.165.0): the phone's Assign and Move money, and the
   computer's Assigned split by paychecks, use the open budget's pay, not the first's;
   two computers' categories of one name are one only within one budget; the category

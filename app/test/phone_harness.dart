@@ -502,7 +502,7 @@ class ActingSource {
         return actOnPrefs(db, act, _after);
       case PhoneOpenBudget():
         return actOnOpenBudget(db, act, _after);
-      case PhoneNewBudget() || PhoneRenameBudget():
+      case PhoneNewBudget() || PhoneRenameBudget() || PhoneDeleteBudget():
         return actOnBudgets(db, act, _after);
       case PhoneMoveAccountToBudget():
         return actOnAccount(db, act, now(), _after);

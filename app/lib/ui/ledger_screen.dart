@@ -55,6 +55,7 @@ import 'emoji_chooser.dart';
 import 'entry_row.dart';
 import 'reconcile.dart';
 import 'count_panel.dart';
+import 'delete_budget_window.dart';
 import 'recovery_key_screen.dart';
 import 'register.dart';
 import 'appearance.dart';
@@ -6171,7 +6172,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (!_mayLeave()) return;
     final keep = await showDialog<bool>(
       context: context,
-      builder: (_) => _DeleteBudgetWindow(data: data, budget: b),
+      builder: (_) => DeleteBudgetWindow(data: data, budget: b),
     );
     if (keep == null || !mounted) return;
     // Leave the open account if it is the budget's, or the budget is open:

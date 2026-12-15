@@ -40,6 +40,7 @@ import '../../data/phone_sync.dart'
         PhoneOpenBudget,
         PhoneNewBudget,
         PhoneRenameBudget,
+        PhoneDeleteBudget,
         PhoneMoveAccountToBudget,
         PhoneActed,
         PhoneBackups,
@@ -133,6 +134,7 @@ import '../forecast_words.dart';
 import '../import_words.dart';
 import '../brand.dart';
 import '../budget_sum_words.dart';
+import '../delete_budget_window.dart';
 import '../category_types.dart';
 import '../emoji_chooser.dart';
 import '../savings_steps.dart';
@@ -6370,7 +6372,8 @@ class _WaitingScreen extends StatelessWidget {
 /// The open budget, at the top of Ledger, Budget, Accounts and a budget's
 /// setup while the ledger has more than one (#675, piece 5): a tap lists
 /// them all, and the one picked opens on this phone only, as on a
-/// computer. Budgets are made and named in a computer's Settings.
+/// computer. Each budget but the first has a trash icon that opens the
+/// Delete budget window, as the computer's menu does (#788).
 class _PhoneBudgetSwitcher extends StatelessWidget {
   const _PhoneBudgetSwitcher({
     required this.store,
@@ -6404,15 +6407,50 @@ class _PhoneBudgetSwitcher extends StatelessWidget {
         (b) => b.id == open,
         orElse: () => data.budgets.first,
       );
-      Future<void> pick() async {
-        final picked = await _pickFrom<({int? id})>(
-          context,
-          t.budgetsSwitcherLabel,
-          [for (final b in data.budgets) ((id: b.id), budgetNameOf(t, b))],
-          chosen: (id: current.id),
-          keyPrefix: 'phone-budget-pick',
+      Future<void> delete(BudgetInfo b) async {
+        final keep = await showDialog<bool>(
+          context: context,
+          builder: (_) => DeleteBudgetWindow(data: data, budget: b),
         );
-        if (picked == null || picked.id == current.id) return;
+        if (keep == null || !context.mounted) return;
+        final name = budgetNameOf(t, b);
+        try {
+          final done = await store.actRow(PhoneDeleteBudget(b.id!, keep: keep));
+          if (!context.mounted) return;
+          _saidWithUndo(
+            context,
+            store,
+            done,
+            t.budgetsDeleted(name),
+            'phone-budget-deleted',
+          );
+        } catch (e) {
+          debugPrint('A budget couldn’t be deleted: $e');
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                persist: false,
+                duration: phoneSnackTime,
+                backgroundColor: Mid.raised,
+                content: Text(
+                  t.ledgerCouldntSave,
+                  style: onest(15, color: Mid.ink),
+                ),
+              ),
+            );
+        }
+      }
+
+      Future<void> pick() async {
+        final picked = await _pickBudget(context, data.budgets, current.id);
+        if (picked == null) return;
+        if (picked.delete) {
+          await delete(data.budgets.firstWhere((b) => b.id == picked.id));
+          return;
+        }
+        if (picked.id == current.id) return;
         try {
           await store.actRow(PhoneOpenBudget(picked.id));
           onOpened?.call(picked.id);
@@ -6457,5 +6495,68 @@ class _PhoneBudgetSwitcher extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// The phone's budget picker (#675, piece 5; #788): each budget, the open
+/// one ticked, and a trash icon beside each but the first, which holds
+/// Savings. Pops the budget picked, or the one whose trash was tapped
+/// with [delete] set, or null.
+Future<({int? id, bool delete})?> _pickBudget(
+  BuildContext context,
+  List<BudgetInfo> budgets,
+  int? open,
+) {
+  final t = context.t;
+  return showModalBottomSheet<({int? id, bool delete})>(
+    context: context,
+    backgroundColor: Mid.panel,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                t.budgetsSwitcherLabel,
+                style: onest(14, color: Mid.ink2),
+              ),
+            ),
+            for (final (i, b) in budgets.indexed)
+              ListTile(
+                key: ValueKey('phone-budget-pick-$i'),
+                title: Text(
+                  budgetNameOf(t, b),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: onest(16, weight: 500),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (b.id == open) Icon(Icons.check, color: Mid.blue),
+                    if (!b.isFirst)
+                      IconButton(
+                        key: ValueKey('phone-budget-trash-${b.id}'),
+                        tooltip: t.budgetsDeleteButton(budgetNameOf(t, b)),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        color: Mid.ink3,
+                        onPressed: () =>
+                            Navigator.of(context).pop((id: b.id, delete: true)),
+                      ),
+                  ],
+                ),
+                onTap: () =>
+                    Navigator.of(context).pop((id: b.id, delete: false)),
+              ),
+          ],
+        ),
+      ),
+    ),
   );
 }
