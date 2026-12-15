@@ -83,7 +83,7 @@ Tanan checks it (#90).
 
 | Store | Has | Waiting |
 | --- | --- | --- |
-| Google Play (`mn.lls.betterbudget`) | 0.180.0 (1047) on Internal testing, 2026-12-15: Money out \| Money in beside the amount (#781). 0.176.1 (1031) on alpha and production, 2026-12-14 | Google's review of 0.176.1 on alpha and production |
+| Google Play (`mn.lls.betterbudget`) | 0.180.0 (1047) on Internal testing, alpha and production, 2026-12-15: Money out \| Money in beside the amount (#781) | Google's review of alpha and production |
 | Microsoft Store (`9NH3HJNFJN4G`) | 0.174.3 (tag v0.174.3), published by 2026-12-15 | 0.177.0 (tag v0.177.0) in certification since 2026-12-15, set to publish by itself when it passes. Its screenshots are uploaded in Partner Center by the owner |
 | Mac App Store, "The BetterBudget" | 0.176.1, live (approved 2026-12-14); free in every country but France, the EU since the trader details were verified 2026-11-25 (#375) | 0.177.0 (1039) waiting for Apple's review since 2026-12-15, released on approval: Budget's ready bars and the list under a row (#764). Not sold in France (owner, 2026-11-25; ROADMAP) |
 | iPhone App Store, same record | 0.176.1, live (approved 2026-12-14), released on approval | Nothing: 0.177.0 changed only the computer. A check with Google Drive on a real iPhone is on #114 |
