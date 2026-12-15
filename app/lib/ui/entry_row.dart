@@ -284,6 +284,7 @@ class EntryRow extends StatefulWidget {
     required this.today,
     this.initial,
     this.onCancel,
+    this.onDelete,
     this.accountName,
     this.accountChoices,
     this.currency = Currency.mnt,
@@ -316,6 +317,10 @@ class EntryRow extends StatefulWidget {
 
   /// Editing: Esc cancels. Adding: Esc, or leaving the row empty, closes it.
   final VoidCallback? onCancel;
+
+  /// Editing a row its bar could delete: Delete in the editor's bottom
+  /// right corner (owner, 2026-12-15), as on the bar. Its changes go too.
+  final VoidCallback? onDelete;
 
   @override
   State<EntryRow> createState() => _EntryRowState();
@@ -1929,6 +1934,35 @@ class _EntryRowState extends State<EntryRow> {
     ),
   );
 
+  /// Delete, coral as on the row's bar, while editing a row that can go.
+  /// Out of Tab order: Tab then Enter, meant for Save, must never delete.
+  Widget? _deleteButton() => _editing && widget.onDelete != null
+      ? ExcludeFocus(
+          child: BarButton(
+            key: const ValueKey('editor-delete'),
+            label: context.t.rowsDelete,
+            color: Mid.coral,
+            onTap: widget.onDelete!,
+          ),
+        )
+      : null;
+
+  Widget _deleteLine() => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: SizedBox(
+      width:
+          Cols.category +
+          Cols.amount +
+          Cols.balance +
+          2 * Cols.gap +
+          (SourceColumn.showing(context) ? Cols.source + Cols.gap : 0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [?_deleteButton()],
+      ),
+    ),
+  );
+
   /// The note (what's missing, the sum) and Add.
   Widget _submitLine(int? preview, bool showsMath) => Row(
     mainAxisAlignment: MainAxisAlignment.end,
@@ -2073,10 +2107,11 @@ class _EntryRowState extends State<EntryRow> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Under the cleared mark, past the bank's place.
-                      const SizedBox(width: Cols.bank),
+                      // Under the cleared mark, past the checkbox's and
+                      // the bank's places.
+                      const SizedBox(width: Cols.check + Cols.bank),
                       SizedBox(
-                        width: Cols.status - Cols.bank,
+                        width: Cols.mark,
                         height: 34,
                         child: Icon(
                           _editing ? Icons.edit_rounded : Icons.add_rounded,
@@ -2382,6 +2417,7 @@ class _EntryRowState extends State<EntryRow> {
                                 on: _remember,
                                 onChanged: (v) => setState(() => _remember = v),
                                 onSubmit: _submit,
+                                trailing: _deleteButton(),
                               ),
                             ),
                           if (transferLine != null)
@@ -2409,6 +2445,10 @@ class _EntryRowState extends State<EntryRow> {
                           // click away.
                           if (!_editing && !_picking && _hasContent)
                             _cancelLine(),
+                          // In the bottom right corner, on a line of its own
+                          // when there's no remember line to share.
+                          if (!_canRemember && _deleteButton() != null)
+                            _deleteLine(),
                         ],
                       ),
                     ],
@@ -2434,49 +2474,66 @@ class _RememberLine extends StatelessWidget {
     required this.on,
     required this.onChanged,
     required this.onSubmit,
+    this.trailing,
   });
   final bool on;
   final ValueChanged<bool> onChanged;
   final VoidCallback onSubmit;
 
+  /// At the line's right end: the editor's Delete.
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) => Container(
-    width: Cols.category + Cols.gap + Cols.amount + Cols.gap + Cols.balance,
+    // The whole width to the row's end, where [trailing] sits.
+    width:
+        Cols.category +
+        Cols.gap +
+        Cols.amount +
+        Cols.gap +
+        Cols.balance +
+        (SourceColumn.showing(context) ? Cols.source + Cols.gap : 0),
     height: 30,
     margin: const EdgeInsets.only(top: 6),
     padding: const EdgeInsets.only(left: 4),
     alignment: Alignment.centerLeft,
-    child: CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.enter): onSubmit,
-        const SingleActivator(LogicalKeyboardKey.numpadEnter): onSubmit,
-      },
-      child: InkWell(
-        key: const ValueKey('remember-line'),
-        onTap: () => onChanged(!on),
-        focusColor: Mid.blueWash,
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                on
-                    ? Icons.check_box_rounded
-                    : Icons.check_box_outline_blank_rounded,
-                size: 16,
-                color: on ? Mid.blue : Mid.ink3,
+    child: Row(
+      children: [
+        CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.enter): onSubmit,
+            const SingleActivator(LogicalKeyboardKey.numpadEnter): onSubmit,
+          },
+          child: InkWell(
+            key: const ValueKey('remember-line'),
+            onTap: () => onChanged(!on),
+            focusColor: Mid.blueWash,
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    on
+                        ? Icons.check_box_rounded
+                        : Icons.check_box_outline_blank_rounded,
+                    size: 16,
+                    color: on ? Mid.blue : Mid.ink3,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    context.t.rowsRemember,
+                    style: onest(12.5, color: on ? Mid.ink : Mid.ink2),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              Text(
-                context.t.rowsRemember,
-                style: onest(12.5, color: on ? Mid.ink : Mid.ink2),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        const Spacer(),
+        ?trailing,
+      ],
     ),
   );
 }

@@ -1543,4 +1543,38 @@ void main() {
     expect(find.byKey(const ValueKey('move-to')), findsNothing);
     await tidy(tester, db);
   });
+
+  testWidgets('the editor has Delete in its bottom right corner, not on a '
+      'reconciled row (#776)', (tester) async {
+    final db = await pumpLedger(tester);
+    await tester.tap(find.text('Unitel'));
+    await tester.tap(find.text('Unitel'));
+    await tester.pumpAndSettle();
+    final delete = find.byKey(const ValueKey('editor-delete'));
+    expect(delete, findsOneWidget);
+    // Right of Save, under it.
+    final save = find.byKey(const ValueKey('entry-submit'));
+    expect(
+      tester.getTopLeft(delete).dy,
+      greaterThan(tester.getBottomLeft(save).dy),
+    );
+    expect(
+      tester.getTopRight(delete).dx,
+      greaterThan(tester.getTopLeft(save).dx),
+    );
+    await tapAndWait(tester, delete);
+    expect(find.text('Unitel deleted'), findsOneWidget);
+    expect(find.text('Unitel'), findsNothing);
+    expect(delete, findsNothing);
+
+    final salary = find.text('Altan Gadas LLC', skipOffstage: false);
+    await reveal(tester, salary);
+    await tester.pumpAndSettle();
+    await tester.tap(salary);
+    await tester.tap(salary);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('entry-submit')), findsOneWidget);
+    expect(delete, findsNothing);
+    await tidy(tester, db);
+  });
 }

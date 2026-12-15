@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-14** · version 0.177.0 · schema v29 · 1636 tests pass
+**Last updated: 2026-12-15** · version 0.178.0 · schema v29 · 1640 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -11,6 +11,8 @@ feature. Keep it under about 20,000 characters. What this file said before is in
 not for reading unless the owner asks.
 
 ## Next step
+
+Deleting rows (#776, 0.178.0): the padlock, the bar's buttons at the right, Delete in the editor and Bulk actions are in; the owner tries them. Their question on a wrong reconciled row is #778.
 
 The Budget page (0.92.1–0.103.0). Budgeting by month or by paycheck is chosen in setup's
 pay step and in Settings' Budget card, and a month's title is "November 2026" (#474). By
@@ -139,7 +141,7 @@ re-ask; bring one up when its screen comes up again.
 | Storage | SQLite (Drift) at schema v26, encrypted (SQLCipher v4), WAL mode. Double-entry ([ADR 0003](decisions/0003-double-entry-schema.md)): a write that doesn't sum to zero is refused. Deletes are soft. Before an upgrade the file is copied beside itself (`Ledger.before-v26-from-v25-<time>.betterbudget`) and the upgrade runs in one transaction. A ledger saved by a newer build is refused, nothing changed |
 | Sidebar | Ledger, Budget, Savings, Payees. Under Ledger: All accounts, then accounts grouped Bank, Cash, Credit, each with its balance and, in coral under it, "Runs out on 12.01" when its forecast goes below zero within 60 days, then **Add account**. Below: the Settings gear (a dot when the folder or daily copy needs attention), **Net worth** per currency, "Last backup 41 days ago" after a month, and **Send feedback…** |
 | Accounts | **Add account**: Name, **Type** (Bank account, Cash, Credit card or loan), Currency (can't change later), **Interest rate** for a card or loan. It starts from a balance on a date, or from a bank file. Its menu: Rename, Change to…, **Payments come out of** (card or loan), Archive…, Delete…. Cash gets neither Reconcile nor Import |
-| Register | One signed amount column (money in green with a plus, money out ordinary ink with a minus) and a running **Balance** (**Owed** on a card). Filter buttons, each in its color: All, Uncleared, Scheduled, and **Not categorized** while this period's rows wait; Cleared and Reconciled come from the header. Then **Import transactions…**, **Manually add a transaction** and search (⌘F: payee, memo, category, account or amount). All accounts opened from Budget is narrowed to a category and period, with its total |
+| Register | One signed amount column (money in green with a plus, money out ordinary ink with a minus) and a running **Balance** (**Owed** on a card). Filter buttons, each in its color: All, Uncleared, Scheduled, and **Not categorized** while this period's rows wait; Cleared and Reconciled come from the header. Then **Import transactions…**, **Manually add a transaction** and search (⌘F: payee, memo, category, account or amount). All accounts opened from Budget is narrowed to a category and period, with its total. A clicked row's bar has its buttons at the right end; Delete is there, in the row's right-click menu and in the editor's bottom right corner, never on a key. A reconciled row's mark is a gold padlock and it has no Delete (#778 asks how to remove a wrong one). A box on each posted row, one in the header and Shift-click tick rows for **Bulk actions**: Mark cleared or uncleared, Categorize, Move to, Delete, each one undo (0.178.0, #776) |
 | Entry | ⌘N or **Manually add a transaction** opens the row. Enter from any field; until it can save, it says what's missing ("2 more to fill in"). An amount takes a sum, and `+` (or Swap) for money in. `→ Account` makes a transfer; to another currency it asks what arrived. **Split** at the top of Category, **New category** beside it. A date after today schedules it. A remembered payee fills its category; otherwise **Remember this category for this payee** sits under the row |
 | Editing | Double-click a row (or Enter) to edit in place, with **Save** and **Cancel** (Esc). A reconciled row's date and amount are locked; its category, payee and memo can change. A split's lines are edited in its card. A memo wraps under the payee, whole |
 | Source | An optional column, on until Settings → Register unticks "Show where each transaction came from": Entered or Imported locally or on a named computer, From a phone, Scheduled. Blank for opening balances, adjustments and rows from before v21 |

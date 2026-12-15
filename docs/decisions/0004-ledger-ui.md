@@ -482,10 +482,11 @@ What's known so far:
    shows the date and amount as plain text. A reconciled transfer can't move to another
    account, and a category can't turn into a transfer. Delete and clearing stay off.
    Rejected: locking everything, category chip included. Clicking the row again, ✕ or Esc closes it;
-   the filter tabs stay put. Tab counts are in parentheses, "Uncleared (2)" (owner's call). No hint text: it should be obvious. **Multi-select was
-   removed** (owner: not wanted now; ⌘-click, Shift-click and the bulk bar that
-   replaced the tabs). It may come back with bank import, where categorizing or
-   clearing a batch could be real work. Delete never removes a reconciled row (owner's
+   the filter tabs stay put. Tab counts are in parentheses, "Uncleared (2)" (owner's call). No hint text: it should be obvious. Multi-select was
+   removed once (⌘-click, Shift-click and a bulk bar that replaced the tabs) and
+   came back as checkboxes and **Bulk actions** (2026-12-15, #776; see "Deleting
+   rows: a lock, buttons at the right, Bulk actions"). The bar's buttons sit at
+   its **right end**, ✕ last (owner, 2026-12-15). Delete never removes a reconciled row (owner's
    correction: it once did), enforced in the database. **A transfer reconciled on one
    side is locked on both.** From the other account the row keeps its own ✓ or clock and
    can still be cleared there, and its payee and memo edited, but its bar reads
@@ -9448,3 +9449,47 @@ owner picked **A** ("I like A").
   (a card at the top of the page listing what still needs money, away from the
   rows). Rejected too: "Put in ₮500,000" on the sketch's button, a slip; the word
   is **Assign**.
+
+## Deleting rows: a lock, buttons at the right, Bulk actions (owner, 2026-12-15, #776)
+
+"I can't delete an entry on the ledger page. We need to make an intuitive way for
+people to do that." Delete was on the row's bar and its right-click menu (#750),
+but not on a reconciled row, and nothing said why: "It wasn't apparent to me why I
+couldn't delete the reconciled rows. I know the gold marker tells me it's
+reconciled, but that isn't very intuitive."
+
+- **A reconciled row's mark is a gold padlock**, in the cleared column and beside
+  "Last reconciled on …". Gold keeps its job (what's done). The lock still holds:
+  a reconciled row has no Delete anywhere, enforced in the database.
+- **The buttons under a clicked row sit at its right end** ("I expect to see
+  buttons on the bottom right corner. They are on the bottom left."): Edit,
+  Categorize, Mark cleared, Move to, Delete, then ✕ a little apart. A locked row
+  says what's locked first, then its buttons.
+- **The editor has Delete**, coral, in its bottom right corner under Save (on the
+  remember line when there is one). It shows exactly when the bar's Delete does:
+  not on a reconciled row, a transfer locked on its other side, a category's
+  bill (which has No bill this time) or a bill being confirmed. Deleting drops
+  the editor's unsaved changes; Undo brings the row back as it was.
+- **Bulk actions, the way other programs do it** ("You often reinvent the wheel.
+  Just do what other applications do. There should be a 'bulk actions' option at
+  the top."). A box at the left of every posted row, one in the column header
+  that ticks every row shown, or with any ticked unticks them (a slip shouldn't
+  tick 200 rows), and Shift-click ticks from the last box clicked. Esc unticks. A ticked row is washed blue; ticking doesn't open its
+  bar. **Bulk actions** follows the filter tabs, dim until a box is ticked, then
+  "Bulk actions (3)". Its menu offers only what a ticked row can take, each with
+  its count: Mark 2 transactions cleared, Mark 1 transaction uncleared,
+  Categorize 3 transactions… (the category list), Move 3 transactions to… (the
+  accounts in their currency), and Delete 3 transactions in coral under a rule.
+  Reconciled rows aren't counted for Delete, clearing or Move, splits and
+  transfers not for Categorize. A row taken out of an opening balance (#260) is
+  kept out of a bulk Delete and said ("taken out of an opening balance kept:
+  delete it on its own"), since its own Delete offers to put it back; a bulk
+  Move says "uncleared there" as one row's does. Each action is one undo, with a toast that says what it left:
+  "3 transactions deleted · 1 reconciled transaction kept". Ticks belong to what
+  was on screen: another account, All accounts, another tab or a change to the
+  search starts with none, and an action acts only on ticked rows on screen. No boxes while reconciling or in
+  the Scheduled tab. Computer only; the phone records and checks.
+- The column costs 26 pixels of width, taken from the payee. Rejected: boxes
+  only on hover, ⌘-click and Shift-click with no boxes (keyboard only), and a
+  Choose rows button that turns the boxes on (one more button on the page).
+

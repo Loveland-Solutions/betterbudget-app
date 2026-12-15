@@ -2271,6 +2271,12 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     final row = _shown.contains(_selected) ? _rows[_selected] : null;
     if (row == null) {
+      // Esc with nothing selected unticks Bulk actions' rows first (#776).
+      if (event.logicalKey == LogicalKeyboardKey.escape &&
+          _checkedHere.isNotEmpty) {
+        _uncheckAll();
+        return KeyEventResult.handled;
+      }
       // Esc with nothing selected takes the category filter off.
       if (event.logicalKey == LogicalKeyboardKey.escape &&
           (_categoryFilter != null || _periodFilter != null) &&
@@ -2649,7 +2655,8 @@ class _LedgerScreenState extends State<LedgerScreen>
   Widget _searchBox() => _SearchField(
     controller: _search,
     focusNode: _searchFocus,
-    onChanged: () => setState(() {}),
+    // Ticks belong to what was on screen when they were made (#776).
+    onChanged: () => setState(_checked.clear),
     onSubmitted: () => _step(1, fromTop: true),
   );
 
@@ -3514,6 +3521,308 @@ class _LedgerScreenState extends State<LedgerScreen>
       redo: () async =>
           _expect((await db.softDeleteMany(deleted)).length == deleted.length),
     );
+  }
+
+  // ---------- bulk actions (#776) ----------
+
+  /// The rows ticked for Bulk actions, by transaction, in the view they
+  /// were ticked in ([_checkedView]): another account or All accounts
+  /// starts with none.
+  final _checked = <int>{};
+  int? _checkedView;
+  int? _checkAnchor;
+
+  int get _view => _all ? -1 : (_accountId ?? -2);
+
+  /// The ticks, dropped once another view is on screen: coming back to an
+  /// account starts with none too.
+  Set<int> get _checkedHere {
+    if (_checkedView != _view) {
+      _checked.clear();
+      _checkAnchor = null;
+      _checkedView = _view;
+    }
+    return _checked;
+  }
+
+  /// An editor open on a ticked row would put back what a bulk action
+  /// changed: it closes first, or with changes says how to save or cancel.
+  bool _bulkMayStart() {
+    final e = _editing;
+    if (e == null) return true;
+    if (e.controller.isDirty()) {
+      _showFailure(context.t.ledgerSaveOrDiscard);
+      return false;
+    }
+    _cancelEdit();
+    return true;
+  }
+
+  void _check(List<int> ids, bool on, int? anchor) => setState(() {
+    _checkedHere;
+    on ? _checked.addAll(ids) : _checked.removeAll(ids);
+    _checkAnchor = anchor ?? _checkAnchor;
+  });
+
+  void _uncheckAll() => setState(() {
+    _checked.clear();
+    _checkAnchor = null;
+  });
+
+  /// "3 transactions deleted · 1 reconciled transaction kept".
+  String _bulkSaid(String done, List<String> also) =>
+      [done, ...also].join(' · ');
+
+  Future<void> _bulkCleared(List<RegisterRow> rows, Cleared to) async {
+    if (!_bulkMayStart()) return;
+    final t = context.t;
+    final next = {
+      for (final r in rows)
+        if (r.cleared != Cleared.reconciled) r.entryId: to,
+    };
+    final previous = await db.setClearedMany(next);
+    if (!mounted || previous.isEmpty) return;
+    _uncheckAll();
+    final label = to == Cleared.cleared
+        ? t.ledgerBulkCleared(previous.length)
+        : t.ledgerBulkUncleared(previous.length);
+    _did(
+      label,
+      // All or none: a row changed since stops the whole undo or redo.
+      undo: () => db.transaction(
+        () async => _expect(
+          (await db.setClearedMany(previous)).length == previous.length,
+        ),
+      ),
+      redo: () => db.transaction(
+        () async => _expect(
+          (await db.setClearedMany({for (final id in previous.keys) id: to}))
+                  .length ==
+              previous.length,
+        ),
+      ),
+    );
+  }
+
+  /// Whether row [r] was taken out of an opening balance, so a bulk Delete
+  /// leaves it for its own Delete and the offer to put it back.
+  bool _deletedAlone(RegisterRow r) {
+    final data = _data;
+    if (data == null) return false;
+    return data.accounts.keys.any((a) => data.openingTook(a, r.txnId) != null);
+  }
+
+  Future<void> _bulkDelete(List<RegisterRow> rows, int left) async {
+    if (!_bulkMayStart()) return;
+    final t = context.t;
+    // One row: as its own Delete, with its offers.
+    if (rows.length == 1 && left == 0) {
+      _uncheckAll();
+      return _delete(rows.single);
+    }
+    // One taken out of an opening balance is deleted on its own, where the
+    // popup offers to put it back (#260); here it would leave the balance
+    // off without a word.
+    final alone = rows.where(_deletedAlone).toList();
+    if (alone.length == rows.length) {
+      _showFailure(t.ledgerBulkKeptOpening(alone.length));
+      return;
+    }
+    final ids = {
+      for (final r in rows)
+        if (!alone.contains(r)) r.txnId,
+    };
+    _deleting.addAll(ids);
+    final List<int> deleted;
+    try {
+      deleted = await db.softDeleteMany(ids);
+    } finally {
+      _deleting.removeAll(ids);
+    }
+    if (!mounted) return;
+    final kept = left + rows.length - alone.length - deleted.length;
+    if (deleted.isEmpty) {
+      _showFailure(t.ledgerCantDeleteReconciled);
+      return;
+    }
+    _uncheckAll();
+    _clearSelection();
+    final label = t.ledgerBulkDeleted(deleted.length);
+    _did(
+      label,
+      message: _bulkSaid(label, [
+        if (kept > 0) t.ledgerBulkKeptReconciled(kept),
+        if (alone.isNotEmpty) t.ledgerBulkKeptOpening(alone.length),
+      ]),
+      undo: () => db.restoreMany(deleted),
+      // All or none: one reconciled since stops the whole redo.
+      redo: () => db.transaction(
+        () async => _expect(
+          (await db.softDeleteMany(deleted)).length == deleted.length,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _bulkCategory(
+    List<RegisterRow> rows,
+    AccountInfo c,
+    int left,
+  ) async {
+    if (!_bulkMayStart()) return;
+    final t = context.t;
+    final over = _loaded;
+    // By account: a category is set on one account's side of each row.
+    final byAccount = <int, List<int>>{};
+    for (final r in rows) {
+      (byAccount[r.accountId] ??= []).add(r.txnId);
+    }
+    final previous = <int, Map<int, int>>{};
+    final leftPay = <PayLeft>[];
+    try {
+      await db.transaction(() async {
+        for (final MapEntry(key: account, value: ids) in byAccount.entries) {
+          previous[account] = await db.setCategoryMany(
+            transactionIds: ids,
+            accountId: account,
+            categoryId: c.id,
+          );
+        }
+        // A paycheck filed elsewhere is no longer that pay's, as for one row.
+        for (final r in rows) {
+          if (r.scheduled ||
+              r.payScheduleId == null ||
+              !(previous[r.accountId]?.containsKey(r.txnId) ?? false)) {
+            continue;
+          }
+          leftPay.add(
+            await db.leavePay(
+              transactionId: r.txnId,
+              accountId: r.accountId,
+              scheduleId: r.payScheduleId!,
+              today: today,
+            ),
+          );
+        }
+      });
+    } catch (e) {
+      debugPrint('Filing rows failed: $e');
+      if (mounted) _showFailure(t.ledgerCouldntChangeCategory, error: e);
+      return;
+    }
+    if (!mounted) return;
+    final changed = previous.values.fold(0, (n, m) => n + m.length);
+    if (changed == 0) {
+      _uncheckAll();
+      return;
+    }
+    _uncheckAll();
+    final label = t.ledgerBulkFiled(changed, c.name);
+    _did(
+      label,
+      message: _bulkSaid(label, [if (left > 0) t.ledgerBulkKeptSplits(left)]),
+      undo: () => db.transaction(() async {
+        for (final MapEntry(key: account, value: before) in previous.entries) {
+          _expect(
+            (await db.restoreCategories(before, account)).length ==
+                before.length,
+          );
+        }
+        for (final gone in leftPay.reversed) {
+          await db.undoLeavePay(gone);
+        }
+      }),
+      redo: () => db.transaction(() async {
+        for (final MapEntry(key: account, value: before) in previous.entries) {
+          _expect(
+            (await db.setCategoryMany(
+                  transactionIds: before.keys,
+                  accountId: account,
+                  categoryId: c.id,
+                )).length ==
+                before.length,
+          );
+        }
+        for (final gone in leftPay) {
+          await db.redoLeavePay(gone);
+        }
+      }),
+    );
+    // Filed under a bill's category: they pay the bill.
+    _settleTyped({
+      for (final r in rows)
+        if (!r.scheduled) r.txnId,
+    }, over);
+  }
+
+  Future<void> _bulkMove(
+    LedgerData data,
+    List<RegisterRow> rows,
+    AccountInfo to,
+    int left,
+  ) async {
+    if (!_bulkMayStart()) return;
+    final t = context.t;
+    final done = <MoveRecord>[];
+    var couldnt = 0;
+    var wasCleared = false;
+    Object? failed;
+    for (final r in rows) {
+      final from = data.accounts[r.accountId];
+      // Already there (All accounts): nothing to move, nothing to say.
+      if (from == null || from.id == to.id) continue;
+      try {
+        done.add(
+          await db.moveToAccount(
+            transactionId: r.txnId,
+            fromAccountId: from.id,
+            toAccountId: to.id,
+          ),
+        );
+        if (r.cleared != Cleared.uncleared) wasCleared = true;
+      } on LockedException {
+        couldnt++;
+      } on NotFoundException {
+        couldnt++;
+      } catch (e) {
+        // A real failure stops the moves; what was done keeps its undo.
+        debugPrint('Move failed: $e');
+        failed = e;
+        break;
+      }
+    }
+    if (!mounted) return;
+    if (done.isEmpty) {
+      _showFailure(t.ledgerCouldntMove, error: failed);
+      return;
+    }
+    _uncheckAll();
+    _clearSelection();
+    final label = t.ledgerBulkMoved(done.length, to.name);
+    _did(
+      label,
+      message: _bulkSaid(label, [
+        // As one row's move says: what was cleared here isn't there.
+        if (wasCleared) t.ledgerUnclearedThere,
+        // Reconciled, an opening balance, or already there.
+        if (couldnt + left > 0) t.ledgerBulkCouldntMove(couldnt + left),
+      ]),
+      undo: () => db.transaction(() async {
+        for (final m in done.reversed) {
+          await db.undoMove(m);
+        }
+      }),
+      redo: () => db.transaction(() async {
+        for (final m in done) {
+          await db.redoMove(m);
+        }
+      }),
+      more: (
+        label: t.ledgerShowMoved,
+        onTap: () => _showIn(to.id, done.first.transactionId),
+      ),
+    );
+    if (failed != null) _showFailure(t.ledgerCouldntMove, error: failed);
   }
 
   /// Outlines [found], the row a bill's "Already in this account" line names,
@@ -4745,6 +5054,8 @@ class _LedgerScreenState extends State<LedgerScreen>
               accountName: null,
               cashIds: _cashIds(data),
               posted: register.posted,
+              checked: _checkedHere,
+              checkAnchor: _checkAnchor,
               everyPosted: () => data.registerAll().posted,
               scheduled: register.scheduled,
               reconcileThrough: null,
@@ -4795,7 +5106,10 @@ class _LedgerScreenState extends State<LedgerScreen>
               ),
               onCloseEntry: _closeEntry,
               actions: RegisterActions(
-                onFilter: (f) => setState(() => _filter = f),
+                onFilter: (f) => setState(() {
+                  _filter = f;
+                  _checked.clear();
+                }),
                 onRowTap: _tapRow,
                 onToggleCleared: _toggleCleared,
                 onConfirm: _startConfirm,
@@ -4818,6 +5132,11 @@ class _LedgerScreenState extends State<LedgerScreen>
                 onCancelEdit: _cancelEdit,
                 onUnreconcile: (r) => _unreconcile(accountOf(r)),
                 onMove: (r, to) => _move(r, accountOf(r), to),
+                onCheck: _check,
+                onBulkCleared: _bulkCleared,
+                onBulkCategory: _bulkCategory,
+                onBulkMove: (rows, to, left) => _bulkMove(data, rows, to, left),
+                onBulkDelete: _bulkDelete,
                 pays: _payChoices(data),
                 onSetPay: _setPay,
               ),
@@ -8526,6 +8845,8 @@ class _LedgerScreenState extends State<LedgerScreen>
                 cash: account.isCash,
                 cashIds: _cashIds(data),
                 posted: register.posted,
+                checked: _checkedHere,
+                checkAnchor: _checkAnchor,
                 everyPosted: () => data.registerAll().posted,
                 scheduled: register.scheduled,
                 reconcileThrough: _reconcile == null
@@ -8603,7 +8924,10 @@ class _LedgerScreenState extends State<LedgerScreen>
                       ),
                 onCloseEntry: _closeEntry,
                 actions: RegisterActions(
-                  onFilter: (f) => setState(() => _filter = f),
+                  onFilter: (f) => setState(() {
+                    _filter = f;
+                    _checked.clear();
+                  }),
                   onRowTap: _tapRow,
                   onToggleCleared: _toggleCleared,
                   onConfirm: _startConfirm,
@@ -8627,6 +8951,12 @@ class _LedgerScreenState extends State<LedgerScreen>
                   onCancelEdit: _cancelEdit,
                   onUnreconcile: (_) => _unreconcile(account),
                   onMove: (r, to) => _move(r, account, to),
+                  onCheck: _check,
+                  onBulkCleared: _bulkCleared,
+                  onBulkCategory: _bulkCategory,
+                  onBulkMove: (rows, to, left) =>
+                      _bulkMove(data, rows, to, left),
+                  onBulkDelete: _bulkDelete,
                   pays: _payChoices(data, into: account.id),
                   onSetPay: _setPay,
                 ),

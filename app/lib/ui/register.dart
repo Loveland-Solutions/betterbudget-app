@@ -5,7 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../domain/budget.dart'
-    show BillFit, BillPayment, billPaidPart, isUncategorized;
+    show BillFit, BillPayment, billPaidPart, categoryTakes, isUncategorized;
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import '../domain/sync.dart' show MadeHow;
@@ -28,9 +28,13 @@ enum RegisterFilter {
 
 /// Column layout shared by the header, entry row and every register row.
 abstract final class Cols {
-  /// The bank mark's place (#557), then the cleared mark's, 24 wide.
+  /// A posted row's checkbox, for Bulk actions (#776), then the bank
+  /// mark's place (#557), then the cleared mark's ([mark] wide). [status]
+  /// is all three: where the date starts.
+  static const check = 26.0;
   static const bank = 20.0;
-  static const status = bank + 24.0;
+  static const mark = 24.0;
+  static const status = check + bank + mark;
   static const date = 114.0;
   // Kept to what they hold, so the payee has room in the smallest window.
   static const category = 190.0;
@@ -158,6 +162,11 @@ class RegisterActions {
     this.onNoBill,
     this.onPoint,
     this.onShowRow,
+    this.onCheck,
+    this.onBulkCleared,
+    this.onBulkCategory,
+    this.onBulkMove,
+    this.onBulkDelete,
     this.onEditWith,
     this.onSpentAs,
   });
@@ -236,6 +245,19 @@ class RegisterActions {
 
   /// Moves the row's side to another account (entered in the wrong one).
   final void Function(RegisterRow row, AccountInfo account) onMove;
+
+  /// Ticks or unticks rows for Bulk actions (#776); [anchor] is the row
+  /// clicked, where a Shift-click's range starts next. Null: no boxes.
+  final void Function(List<int> txnIds, bool on, int? anchor)? onCheck;
+
+  /// Bulk actions on the ticked rows that can take them: each is one undo.
+  /// [left] is how many ticked rows it leaves as they were, for the toast.
+  final void Function(List<RegisterRow> rows, Cleared to)? onBulkCleared;
+  final void Function(List<RegisterRow> rows, AccountInfo category, int left)?
+  onBulkCategory;
+  final void Function(List<RegisterRow> rows, AccountInfo to, int left)?
+  onBulkMove;
+  final void Function(List<RegisterRow> rows, int left)? onBulkDelete;
 }
 
 /// A row's quick Category list, on its category and under Categorize: the
@@ -332,6 +354,8 @@ class RegisterPanel extends StatelessWidget {
   const RegisterPanel({
     super.key,
     required this.posted,
+    this.checked = const {},
+    this.checkAnchor,
     this.everyPosted,
     required this.scheduled,
     required this.filter,
@@ -444,6 +468,11 @@ class RegisterPanel extends StatelessWidget {
 
   final RegisterEditing? editing;
   final List<RegisterRow> posted;
+
+  /// The rows ticked for Bulk actions, by transaction, and the last one
+  /// clicked, where a Shift-click's range starts.
+  final Set<int> checked;
+  final int? checkAnchor;
 
   /// Every account's rows, unfiltered, for the row already in that a bill
   /// being confirmed would put in twice: it may be in another account, or
@@ -603,6 +632,31 @@ class RegisterPanel extends StatelessWidget {
         visibleScheduled.isNotEmpty &&
         search.isEmpty;
 
+    // Boxes for Bulk actions on the posted rows, not while reconciling or
+    // in the Scheduled tab.
+    final onCheck = through == null && !showScheduled ? actions.onCheck : null;
+    final ticked = onCheck == null
+        ? const <RegisterRow>[]
+        : visiblePosted.where((r) => checked.contains(r.txnId)).toList();
+    final shownIds = [for (final r in visiblePosted) r.txnId];
+    void checkRow(RegisterRow r, bool shift) {
+      final on = !checked.contains(r.txnId);
+      final from = shift && checkAnchor != null
+          ? shownIds.indexOf(checkAnchor!)
+          : -1;
+      final to = shownIds.indexOf(r.txnId);
+      onCheck!(
+        from < 0
+            ? [r.txnId]
+            : shownIds.sublist(
+                from < to ? from : to,
+                (from < to ? to : from) + 1,
+              ),
+        on,
+        r.txnId,
+      );
+    }
+
     void tap(int id, [EditField field = EditField.payee]) =>
         actions.onRowTap(id, field);
     Widget? bar(RegisterRow r) => selected == r.txnId
@@ -685,6 +739,21 @@ class RegisterPanel extends StatelessWidget {
         ),
         notice: paidLine(r, open: true),
         onCancel: actions.onCancelEdit,
+        // As the bar offers it: not on a reconciled row, a transfer locked
+        // on its other side, a category's bill (skipped, not deleted), or a
+        // bill being confirmed.
+        onDelete:
+            r.cleared == Cleared.reconciled ||
+                r.lockedIn != null ||
+                e.confirming ||
+                (r.scheduled &&
+                    r.planCategoryId != null &&
+                    actions.onNoBill != null)
+            ? null
+            : () {
+                actions.onCancelEdit();
+                actions.onDelete(r);
+              },
       );
     }
 
@@ -771,6 +840,10 @@ class RegisterPanel extends StatelessWidget {
             : categoryShown(r, actions),
         spends: spends(r),
         hoveredStatus: hoveredStatus,
+        checked: onCheck == null || isPointed == true
+            ? null
+            : checked.contains(r.txnId),
+        onCheck: (shift) => checkRow(r, shift),
       ),
     );
 
@@ -902,18 +975,37 @@ class RegisterPanel extends StatelessWidget {
                             t.rowsNotReconciledThrough(sayFullDate(t, through)),
                             style: onest(13, color: Mid.ink2),
                           )
-                        : Align(
-                            alignment: Alignment.centerLeft,
-                            child: Shrink(
-                              _Tabs(
-                                filter: filter,
-                                uncleared: uncleared,
-                                scheduled: scheduled.length,
-                                uncategorized: uncategorized,
-                                onFilter: actions.onFilter,
-                                cash: cash,
+                        : Row(
+                            children: [
+                              Flexible(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  // Only as wide as the tabs: Bulk actions
+                                  // follows them.
+                                  widthFactor: 1,
+                                  child: Shrink(
+                                    _Tabs(
+                                      filter: filter,
+                                      uncleared: uncleared,
+                                      scheduled: scheduled.length,
+                                      uncategorized: uncategorized,
+                                      onFilter: actions.onFilter,
+                                      cash: cash,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                              if (onCheck != null) ...[
+                                const SizedBox(width: 8),
+                                _BulkActions(
+                                  rows: ticked,
+                                  categories: categories,
+                                  accounts: transferTargets,
+                                  cashIds: cashIds,
+                                  actions: actions,
+                                ),
+                              ],
+                            ],
                           ),
                   ),
                   if (importButton case final button?) ...[
@@ -930,6 +1022,16 @@ class RegisterPanel extends StatelessWidget {
             ),
           ),
           _HeaderRow(
+            all: ticked.isEmpty
+                ? false
+                : ticked.length == visiblePosted.length
+                ? true
+                : null,
+            onCheckAll: onCheck == null || visiblePosted.isEmpty
+                ? null
+                // Some ticked: the first click unticks them, as a slip
+                // shouldn't tick every row; none ticked: all.
+                : () => onCheck(shownIds, ticked.isEmpty, null),
             balance: allAccounts != null
                 ? t.rowsColumnAccount
                 : through != null
@@ -1342,22 +1444,30 @@ class _RowActions extends StatelessWidget {
         ),
         child: Row(
           children: [
+            // In the row's bottom right corner, where buttons are looked
+            // for (owner, 2026-12-15); what a lock leaves is said first,
+            // taking the room to their left.
             if (locked) ...[
-              edit,
-              ?categorize,
-              Padding(
-                padding: const EdgeInsets.only(left: 4, right: 12),
-                child: Text(
-                  // What can still change, not only what can't.
-                  switch (r.reconciledOn) {
-                    null => t.rowsReconciledLocked,
-                    final on when r.kind == RowKind.transfer =>
-                      t.rowsReconciledOnCanChangeTransfer(sayDate(t, on)),
-                    final on => t.rowsReconciledOnCanChange(sayDate(t, on)),
-                  },
-                  style: onest(13, color: Mid.ink3),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Text(
+                    // What can still change, not only what can't.
+                    switch (r.reconciledOn) {
+                      null => t.rowsReconciledLocked,
+                      final on when r.kind == RowKind.transfer =>
+                        t.rowsReconciledOnCanChangeTransfer(sayDate(t, on)),
+                      final on => t.rowsReconciledOnCanChange(sayDate(t, on)),
+                    },
+                    style: onest(13, color: Mid.ink3),
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
+              edit,
+              ?categorize,
               // Only the newest reconcile comes undone, so they unwind in
               // order and every older lock still matches its statement.
               if (r.latestReconcile)
@@ -1369,16 +1479,22 @@ class _RowActions extends StatelessWidget {
             ]
             // This side of a transfer can still clear; the rest is locked.
             else if (r.lockedIn != null) ...[
-              edit,
-              clearButton,
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text(
-                  t.rowsReconciledInLocked(r.lockedIn!),
-                  style: onest(13, color: Mid.ink3),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Text(
+                    t.rowsReconciledInLocked(r.lockedIn!),
+                    style: onest(13, color: Mid.ink3),
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
+              edit,
+              clearButton,
             ] else ...[
+              const Spacer(),
               edit,
               ?categorize,
               if (!r.scheduled) clearButton,
@@ -1418,7 +1534,8 @@ class _RowActions extends StatelessWidget {
                   onTap: () => actions.onDelete(r),
                 ),
             ],
-            const Spacer(),
+            // Apart from Delete, so closing the bar can't land on it.
+            const SizedBox(width: 10),
             Hoverable(
               onTap: actions.onClearSelection,
               builder: (h) => Padding(
@@ -1431,6 +1548,209 @@ class _RowActions extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A box ticked for Bulk actions (#776): the register's rows and, in the
+/// header, every row shown ([value] null when only some are).
+class RowCheckbox extends StatelessWidget {
+  const RowCheckbox({super.key, required this.value, required this.onTap});
+  final bool? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Hoverable(
+    onTap: onTap,
+    focusable: false,
+    builder: (h) => Padding(
+      padding: const EdgeInsets.all(3),
+      child: Icon(
+        switch (value) {
+          true => Icons.check_box_rounded,
+          false => Icons.check_box_outline_blank_rounded,
+          null => Icons.indeterminate_check_box_rounded,
+        },
+        size: 16,
+        color: value ?? true ? Mid.blue : (h ? Mid.ink2 : Mid.ink3),
+      ),
+    ),
+  );
+}
+
+/// Bulk actions (#776): what can be done to every row ticked, after the
+/// filter tabs. Dim until a box is ticked. Each action is offered only
+/// while one of the ticked rows can take it, and says how many it changes;
+/// rows it can't change (reconciled ones, for Delete) are left and the
+/// toast says so.
+class _BulkActions extends StatefulWidget {
+  const _BulkActions({
+    required this.rows,
+    required this.categories,
+    required this.accounts,
+    required this.cashIds,
+    required this.actions,
+  });
+
+  /// The ticked rows the register shows.
+  final List<RegisterRow> rows;
+  final List<AccountInfo> categories;
+  final List<AccountInfo> accounts;
+  final Set<int> cashIds;
+  final RegisterActions actions;
+
+  @override
+  State<_BulkActions> createState() => _BulkActionsState();
+}
+
+class _BulkActionsState extends State<_BulkActions> {
+  final _categorize = MenuController();
+  final _move = MenuController();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final w = widget;
+    final a = w.actions;
+    final rows = w.rows;
+    bool clears(RegisterRow r) =>
+        r.cleared != Cleared.reconciled && !w.cashIds.contains(r.accountId);
+    final toClear = rows
+        .where((r) => clears(r) && r.cleared == Cleared.uncleared)
+        .toList();
+    final toUnclear = rows
+        .where((r) => clears(r) && r.cleared == Cleared.cleared)
+        .toList();
+    // Splits and transfers have no one category to change, as on the bar.
+    final filed = rows.where((r) => r.kind == RowKind.simple).toList();
+    final currencies = {for (final r in rows) r.currency};
+    final lines = filed.isEmpty
+        ? const <CategoryLine>[]
+        : categoryLines(
+            categories: w.categories,
+            transfers: const [],
+            pays: const [],
+            currency: filed.first.currency,
+            moneyIn: filed.every((r) => r.amount > 0),
+          ).where((l) {
+            final c = l.account;
+            return !c.isBalanceSheet &&
+                filed.every((r) => categoryTakes(c, r.currency));
+          }).toList();
+    // An account every row can go to: one currency, not an opening balance,
+    // and not a row a statement locks (on either side of a transfer).
+    final movable = rows
+        .where(
+          (r) =>
+              r.kind != RowKind.opening &&
+              r.cleared != Cleared.reconciled &&
+              r.lockedIn == null &&
+              r.otherAmount == null,
+        )
+        .toList();
+    final targets = currencies.length == 1 && movable.isNotEmpty
+        ? w.accounts
+              .where(
+                (acc) =>
+                    acc.currency == currencies.single &&
+                    movable.any((r) => r.accountId != acc.id),
+              )
+              .toList()
+        : const <AccountInfo>[];
+    final deletable = rows
+        .where((r) => r.cleared != Cleared.reconciled && r.lockedIn == null)
+        .toList();
+
+    Future<void> open(BuildContext anchor) async {
+      final box = anchor.findRenderObject() as RenderBox?;
+      if (box == null) return;
+      final at = box.localToGlobal(Offset(0, box.size.height + 4));
+      PopupMenuItem<VoidCallback> item(
+        String label,
+        String key,
+        VoidCallback onTap, {
+        Color? color,
+      }) => PopupMenuItem<VoidCallback>(
+        key: ValueKey(key),
+        value: onTap,
+        height: 34,
+        child: SizedBox(
+          width: 200,
+          child: Text(label, style: onest(13, color: color ?? Mid.ink2)),
+        ),
+      );
+      final picked = await showMenu<VoidCallback>(
+        context: context,
+        position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+        color: Mid.raised,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(10)),
+        ),
+        menuPadding: const EdgeInsets.symmetric(vertical: 6),
+        items: [
+          if (toClear.isNotEmpty)
+            item(
+              t.rowsBulkMarkCleared(toClear.length),
+              'bulk-cleared',
+              () => a.onBulkCleared!(toClear, Cleared.cleared),
+            ),
+          if (toUnclear.isNotEmpty)
+            item(
+              t.rowsBulkMarkUncleared(toUnclear.length),
+              'bulk-uncleared',
+              () => a.onBulkCleared!(toUnclear, Cleared.uncleared),
+            ),
+          if (lines.isNotEmpty)
+            item(
+              t.rowsBulkCategorize(filed.length),
+              'bulk-categorize',
+              _categorize.open,
+            ),
+          if (targets.isNotEmpty)
+            item(t.rowsBulkMoveTo(movable.length), 'bulk-move', _move.open),
+          if (deletable.isNotEmpty) ...[
+            const PopupMenuDivider(height: 9),
+            item(
+              t.rowsBulkDelete(deletable.length),
+              'bulk-delete',
+              () => a.onBulkDelete!(deletable, rows.length - deletable.length),
+              color: Mid.coral,
+            ),
+          ],
+        ],
+      );
+      picked?.call();
+    }
+
+    // Categorize and Move to open their lists where the menu was.
+    return CategoryMenu(
+      controller: _move,
+      categories: targets,
+      onPicked: (to) =>
+          a.onBulkMove!(movable, to, rows.length - movable.length),
+      builder: (_, _) => CategoryMenu(
+        controller: _categorize,
+        categories: [for (final l in lines) l.account],
+        typeToFind: true,
+        onPicked: (c) =>
+            a.onBulkCategory!(filed, c, rows.length - filed.length),
+        builder: (_, _) => Builder(
+          builder: (anchor) => Opacity(
+            opacity: rows.isEmpty ? 0.45 : 1,
+            child: IgnorePointer(
+              ignoring: rows.isEmpty,
+              child: BarButton(
+                key: const ValueKey('bulk-actions'),
+                label: rows.isEmpty
+                    ? t.rowsBulkActions
+                    : t.rowsBulkActionsCount(rows.length),
+                trailing: Icons.keyboard_arrow_down_rounded,
+                onTap: () => open(anchor),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1509,10 +1829,15 @@ class BarButton extends StatelessWidget {
 }
 
 class _HeaderRow extends StatelessWidget {
-  const _HeaderRow({required this.balance});
+  const _HeaderRow({required this.balance, this.all, this.onCheckAll});
 
   /// The last column's name: it shows cleared rows only while reconciling.
   final String balance;
+
+  /// Whether every row shown is ticked: null when only some are. Drawn only
+  /// with [onCheckAll], which ticks them all or, all ticked, none.
+  final bool? all;
+  final VoidCallback? onCheckAll;
 
   @override
   Widget build(BuildContext context) {
@@ -1525,7 +1850,21 @@ class _HeaderRow extends StatelessWidget {
         padding: Cols.inset,
         child: Row(
           children: [
-            const SizedBox(width: Cols.status),
+            SizedBox(
+              width: Cols.check,
+              child: switch (onCheckAll) {
+                final tap? => Align(
+                  alignment: Alignment.centerLeft,
+                  child: RowCheckbox(
+                    key: const ValueKey('check-all'),
+                    value: all,
+                    onTap: tap,
+                  ),
+                ),
+                null => null,
+              },
+            ),
+            const SizedBox(width: Cols.status - Cols.check),
             const SizedBox(width: Cols.gap),
             SizedBox(
               width: Cols.date,
@@ -1585,6 +1924,8 @@ class _PostedRow extends StatelessWidget {
     this.categoryShown,
     this.spends = false,
     required this.hoveredStatus,
+    this.checked,
+    this.onCheck,
   });
 
   /// Money moved into another budget's account, seen from the side it
@@ -1632,6 +1973,12 @@ class _PostedRow extends StatelessWidget {
   final ValueChanged<EditField> onTap;
   final VoidCallback onToggleCleared;
   final ValueNotifier<Cleared?> hoveredStatus;
+
+  /// Ticked for Bulk actions; null draws no box (while reconciling).
+  final bool? checked;
+
+  /// The box clicked: with Shift held, every row from the last one ticked.
+  final ValueChanged<bool>? onCheck;
 
   @override
   Widget build(BuildContext context) => CurrencyScope(
@@ -1699,7 +2046,7 @@ class _PostedRow extends StatelessWidget {
             padding: Cols.inset,
             decoration: BoxDecoration(
               // Hover lays over the stripe, so it still shows on tinted rows.
-              color: selected
+              color: selected || (checked ?? false)
                   ? Mid.blueWash
                   : Color.alphaBlend(
                       hover ? Mid.rowHover : Colors.transparent,
@@ -1718,6 +2065,22 @@ class _PostedRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: _onFirstLine([
                     SizedBox(
+                      width: Cols.check,
+                      height: 28,
+                      child: switch ((checked, onCheck)) {
+                        (final on?, final tap?) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: RowCheckbox(
+                            key: ValueKey('check-${r.txnId}'),
+                            value: on,
+                            onTap: () =>
+                                tap(HardwareKeyboard.instance.isShiftPressed),
+                          ),
+                        ),
+                        _ => null,
+                      },
+                    ),
+                    SizedBox(
                       width: Cols.bank,
                       height: 28,
                       child: r.inBankFile
@@ -1731,7 +2094,7 @@ class _PostedRow extends StatelessWidget {
                           : null,
                     ),
                     SizedBox(
-                      width: Cols.status - Cols.bank,
+                      width: Cols.mark,
                       child: cash
                           ? null
                           : MouseRegion(
@@ -2173,9 +2536,9 @@ class _ScheduledRow extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 46),
                     child: Row(
                       children: [
-                        const SizedBox(width: Cols.bank),
+                        const SizedBox(width: Cols.check + Cols.bank),
                         SizedBox(
-                          width: Cols.status - Cols.bank,
+                          width: Cols.mark,
                           child: Tooltip(
                             message: t.rowsScheduledTip,
                             child: Icon(

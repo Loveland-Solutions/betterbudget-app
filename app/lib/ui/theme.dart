@@ -922,7 +922,8 @@ class Money extends StatelessWidget {
 enum MoneySign { none, negativeOnly, plusForPositive }
 
 /// Cleared state: clock = uncleared (waiting to clear) · ✓ cleared ·
-/// ◆ reconciled (gold, from the mark). Not an empty circle, which reads as a
+/// a lock = reconciled (gold, from the mark): its date and amount are locked
+/// and it can't be deleted, which a diamond never said (owner, 2026-12-15). Not an empty circle, which reads as a
 /// checkbox, and not a dash, which reads as a minus in the header's sum.
 class StatusGlyph extends StatelessWidget {
   const StatusGlyph(this.status, {super.key, this.color});
@@ -939,8 +940,8 @@ class StatusGlyph extends StatelessWidget {
         painter: _ClockPainter(color ?? Mid.ink3),
       ),
       Cleared.cleared => CustomPaint(painter: _CheckPainter(color ?? Mid.ink2)),
-      Cleared.reconciled => Center(
-        child: Diamond(size: 7, color: color ?? Mid.gold),
+      Cleared.reconciled => CustomPaint(
+        painter: _LockPainter(color ?? Mid.gold),
       ),
     },
   );
@@ -995,6 +996,40 @@ class _BankPainter extends CustomPainter {
   bool shouldRepaint(_BankPainter old) => old.color != color;
 }
 
+/// A padlock in a 12 px square: a filled body under a stroked shackle, the
+/// clock's and the check's line weight.
+class _LockPainter extends CustomPainter {
+  _LockPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 12;
+    canvas.drawPath(
+      Path()
+        ..moveTo(3.6 * k, 5.6 * k)
+        ..lineTo(3.6 * k, 3.9 * k)
+        ..arcToPoint(Offset(8.4 * k, 3.9 * k), radius: Radius.circular(2.4 * k))
+        ..lineTo(8.4 * k, 5.6 * k),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4 * k
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(1.8 * k, 5.4 * k, 10.2 * k, 11.4 * k),
+        Radius.circular(1.6 * k),
+      ),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LockPainter old) => old.color != color;
+}
+
 class _ClockPainter extends CustomPainter {
   _ClockPainter(this.color);
   final Color color;
@@ -1044,17 +1079,6 @@ class _CheckPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CheckPainter old) => old.color != color;
-}
-
-class Diamond extends StatelessWidget {
-  const Diamond({super.key, this.size = 10, this.color});
-  final double size;
-  final Color? color;
-  @override
-  Widget build(BuildContext context) => Transform.rotate(
-    angle: 0.785398,
-    child: Container(width: size, height: size, color: color ?? Mid.gold),
-  );
 }
 
 /// A register row, with [Mid.savedGlow] behind it while it is the one the
