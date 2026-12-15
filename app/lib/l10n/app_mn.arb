@@ -2220,5 +2220,18 @@
   "planNamesAnd": "{names} болон {last}",
   "phoneMoveNeedsGets": "{need} хэрэгтэй, дарвал {amount} шилжинэ",
   "phoneMoveTapFrom": "{amount}-г хаанаас авахыг дарна уу",
-  "phoneMoveTapTo": "{amount}-г хаашаа шилжүүлэхийг дарна уу"
+  "phoneMoveTapTo": "{amount}-г хаашаа шилжүүлэхийг дарна уу",
+  "goalLeftToSpend": "{form, select, year{Энэ жилийн {name}-д зарцуулах {amount} үлдсэн} years{{last} оны {name}-д зарцуулах {amount} үлдсэн} other{{last}-ны {name}-д зарцуулах {amount} үлдсэн}}",
+  "goalReadyFor": "{form, select, year{Ирэх жилийн {name}: {ready} / {amount} бэлэн} years{{next} оны {name}: {ready} / {amount} бэлэн} other{{next}-ны {name}: {ready} / {amount} бэлэн}}",
+  "goalDoneSpending": "{form, select, year{Энэ жилийн {name}-ийн зарлага дууссан} years{{last} оны {name}-ийн зарлага дууссан} other{{last}-ны {name}-ийн зарлага дууссан}}",
+  "goalMoveTitle": "{form, select, year{Энэ жилийн {name}-ээс үлдсэнийг ирэх жилийн {name} рүү шилжүүлэх үү?} years{{last} оны {name}-ээс үлдсэнийг {next} оны {name} рүү шилжүүлэх үү?} other{{last}-ны {name}-ээс үлдсэнийг {next}-ны {name} рүү шилжүүлэх үү?}}",
+  "goalMoveBody": "{form, select, year{Энэ жилийн {name}-ээс үлдсэн {amount} ирэх жилийн {name}-д тооцогдож, {ready} / {whole} бэлэн болно.} years{{last} оны {name}-ээс үлдсэн {amount} {next} оны {name}-д тооцогдож, {ready} / {whole} бэлэн болно.} other{{last}-ны {name}-ээс үлдсэн {amount} {next}-ны {name}-д тооцогдож, {ready} / {whole} бэлэн болно.}}",
+  "goalMoveNeedsMonth": "{form, select, year{Ирэх жилийн {name}-д сард {was}-ийн оронд {now} хэрэгтэй болно.} years{{next} оны {name}-д сард {was}-ийн оронд {now} хэрэгтэй болно.} other{{next}-ны {name}-д сард {was}-ийн оронд {now} хэрэгтэй болно.}}",
+  "goalMoveNeedsPay": "{form, select, year{Ирэх жилийн {name}-д цалин бүрт {was}-ийн оронд {now} хэрэгтэй болно.} years{{next} оны {name}-д цалин бүрт {was}-ийн оронд {now} хэрэгтэй болно.} other{{next}-ны {name}-д цалин бүрт {was}-ийн оронд {now} хэрэгтэй болно.}}",
+  "goalMoveButton": "{form, select, year{{amount}-г ирэх жилийн {name} рүү шилжүүлэх} years{{amount}-г {next} оны {name} рүү шилжүүлэх} other{{amount}-г {next}-ны {name} рүү шилжүүлэх}}",
+  "goalLeftMovedUndo": "{form, select, year{{amount}-г ирэх жилийн {name} рүү шилжүүллээ} years{{amount}-г {next} оны {name} рүү шилжүүллээ} other{{amount}-г {next}-ны {name} рүү шилжүүллээ}}",
+  "goalRanOver": "{form, select, year{Энэ жилийн {name} {amount}-ээр хэтэрсэн тул {amount} ирэх жилийн {name}-ээс гарлаа.} years{{last} оны {name} {amount}-ээр хэтэрсэн тул {amount} {next} оны {name}-ээс гарлаа.} other{{last}-ны {name} {amount}-ээр хэтэрсэн тул {amount} {next}-ны {name}-ээс гарлаа.}}",
+  "goalWasMonth": "Сард {now} · өмнө нь {was}",
+  "goalWasPay": "Цалин бүрт {now} · өмнө нь {was}",
+  "goalReadyNext": "{form, select, year{Ирэх жил: {ready} / {amount} бэлэн} years{{next} он: {ready} / {amount} бэлэн} other{{next}: {ready} / {amount} бэлэн}}"
 }

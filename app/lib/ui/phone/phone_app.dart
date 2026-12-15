@@ -1800,6 +1800,138 @@ class _BudgetScreenState extends State<_BudgetScreen> {
 
   /// Sets [category]'s Assigned and offers Undo in a snack bar, as the
   /// register's actions do; says why when the ledger refuses.
+  /// "I'm done spending on Christmas this year" (#425): a sheet says
+  /// what moves and the new part, then Move or Cancel; a snack bar with
+  /// Undo after, as the computer's toast.
+  Future<void> _goalDone(PhoneCategory category) async {
+    final t = context.t;
+    final a = category.goalAfter;
+    if (a == null || a.left <= 0) return;
+    final today = dateOnly(widget.now());
+    final p = goalPair(t, a.plan, a.goneBy, a.next, today);
+    final name = splitEmoji(category.name).rest.trim();
+    String m(int v) => formatShort(v, currency: category.currency);
+    final whole = category.ready?.whole ?? a.plan.amount;
+    final part = a.ifMoved ?? a.each;
+    final byPay = store.snapshot.periodEnd != null;
+    final go = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Mid.ground,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.goalMoveTitle(p.form, name, p.last, p.next),
+                key: const ValueKey('goal-move-title'),
+                style: onest(19, weight: 600, height: 1.3),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                t.goalMoveBody(
+                  p.form,
+                  m(a.left),
+                  name,
+                  p.last,
+                  p.next,
+                  m(a.toward + a.left),
+                  m(whole),
+                ),
+                key: const ValueKey('goal-move-body'),
+                style: onest(15, height: 1.45),
+              ),
+              if (part != a.each) ...[
+                const SizedBox(height: 10),
+                Text(
+                  byPay
+                      ? t.goalMoveNeedsPay(
+                          p.form,
+                          name,
+                          p.next,
+                          m(part),
+                          m(a.each),
+                        )
+                      : t.goalMoveNeedsMonth(
+                          p.form,
+                          name,
+                          p.next,
+                          m(part),
+                          m(a.each),
+                        ),
+                  key: const ValueKey('goal-move-needs'),
+                  style: onest(15, height: 1.45),
+                ),
+              ],
+              const SizedBox(height: 20),
+              FilledButton(
+                key: const ValueKey('goal-move-confirm'),
+                onPressed: () => Navigator.of(context).pop(true),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  backgroundColor: Mid.fill,
+                  foregroundColor: Mid.onFill,
+                  textStyle: onest(17, weight: 600),
+                ),
+                child: Text(
+                  t.goalMoveButton(
+                    p.form,
+                    formatShort(a.left, currency: category.currency),
+                    name,
+                    p.next,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                key: const ValueKey('goal-move-cancel'),
+                onPressed: () => Navigator.of(context).pop(false),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  foregroundColor: Mid.blue,
+                  side: BorderSide(color: Mid.rule),
+                  textStyle: onest(17),
+                ),
+                child: Text(t.ledgerCancel),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (go != true || !mounted) return;
+    final id = int.parse(category.id);
+    final PhoneActed done;
+    try {
+      done = await store.actRow(
+        PhoneSavingsAnswer({
+          ReadyKeys.goalMoved(id): goalMovedValue(a.goneBy, today, a.left),
+        }),
+      );
+    } catch (e) {
+      debugPrint('Moving a goal\'s leftover on the phone failed: $e');
+      return;
+    }
+    if (!mounted) return;
+    _saidWithUndo(
+      context,
+      store,
+      done,
+      t.goalLeftMovedUndo(
+        p.form,
+        formatShort(a.left, currency: category.currency),
+        name,
+        p.next,
+      ),
+      'goal-moved',
+    );
+  }
+
   Future<void> _assign(
     PhoneCategory category,
     int amount, {
@@ -2090,6 +2222,10 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                       month: monthName(t, today.month),
                       onBudget: true,
                       ask: _askOf(category),
+                      today: today,
+                      onGoalDone: (category.goalAfter?.left ?? 0) > 0
+                          ? () => _goalDone(category)
+                          : null,
                       left: leftNow(category, store.waiting),
                       onTap: () => setState(
                         () => _open = _open == category.id ? null : category.id,
@@ -2912,8 +3048,17 @@ class _CategoryRow extends StatelessWidget {
     this.open,
     this.onBudget = false,
     this.ask,
+    this.onGoalDone,
+    this.today,
   });
+
+  /// Budget's today, for "this year" and "next year" (#425).
+  final DateTime? today;
   final PhoneCategory category;
+
+  /// "I'm done spending on Christmas this year" (#425): opens the sheet
+  /// that counts what's left toward the next date.
+  final VoidCallback? onGoalDone;
   final int left;
   final VoidCallback onTap;
 
@@ -3101,6 +3246,13 @@ extension on _CategoryRow {
     final r = category.ready;
     final all = r != null && r.ready >= r.whole;
     final toward = r == null ? 0 : (all ? r.whole : r.ready);
+    // A repeating goal after a date (#425): the line under its bar.
+    final after = category.goalAfter;
+    final day = dateOnly(today ?? DateTime.now());
+    final goalName = splitEmoji(category.name).rest.trim();
+    final pair = after == null
+        ? null
+        : goalPair(t, after.plan, after.goneBy, after.next, day);
     return [
       if (r != null)
         Padding(
@@ -3117,7 +3269,16 @@ extension on _CategoryRow {
                 child: Text(
                   all
                       ? t.planReadyAll(money(r.whole))
-                      : t.planReadyOf(money(toward), money(r.whole)),
+                      : switch (after) {
+                          final a? => t.goalReadyFor(
+                            goalPair(t, a.plan, a.goneBy, a.next, day).form,
+                            money(toward),
+                            money(r.whole),
+                            goalName,
+                            goalPair(t, a.plan, a.goneBy, a.next, day).next,
+                          ),
+                          null => t.planReadyOf(money(toward), money(r.whole)),
+                        },
                   style: onest(14, color: Mid.ink),
                 ),
               ),
@@ -3161,6 +3322,50 @@ extension on _CategoryRow {
             style: onest(12, color: Mid.ink3),
           ),
         ),
+      if ((after, pair) case (final a?, final p?)) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            a.left > 0
+                ? t.goalLeftToSpend(p.form, money(a.left), goalName, p.last)
+                : t.goalRanOver(
+                    p.form,
+                    goalName,
+                    money(a.over),
+                    p.last,
+                    p.next,
+                  ),
+            key: ValueKey('goal-left-${category.id}'),
+            style: onest(14, color: Mid.ink2, height: 1.4),
+          ),
+        ),
+        if (a.left <= 0)
+          if (a.was case final was?)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                byPay
+                    ? t.goalWasPay(money(a.each), money(was))
+                    : t.goalWasMonth(money(a.each), money(was)),
+                key: ValueKey('goal-was-${category.id}'),
+                style: onest(13, color: Mid.ink3),
+              ),
+            ),
+        if (a.left > 0 && onGoalDone != null)
+          TextButton(
+            key: ValueKey('goal-done-spending-${category.id}'),
+            onPressed: onGoalDone,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 44),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              alignment: Alignment.centerLeft,
+              foregroundColor: Mid.blue,
+              textStyle: onest(15, weight: 500),
+            ),
+            child: Text(t.goalDoneSpending(p.form, goalName, p.last)),
+          ),
+      ],
     ];
   }
 }

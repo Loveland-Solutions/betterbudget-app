@@ -230,3 +230,44 @@ String? otherCurrencySays(Words t, LedgerData data, Currency main) {
       ? null
       : t.savingsOnlyOne(others, currencyName(t, main));
 }
+
+/// How a repeating goal's date gone by and its next date are named in
+/// #425's words: `year` says "this year" and "next year", for a yearly one
+/// while the date gone by is in this calendar year; `years` names the
+/// years (2026, 2027) once New Year has come, when "this year" would mean
+/// the next one; `other` names the dates, for any other repeat (the UX
+/// writer: "Trip for 06.30").
+typedef GoalPair = ({String form, String last, String next});
+
+GoalPair goalPair(
+  Words t,
+  CategoryPlan plan,
+  DateTime goneBy,
+  DateTime next,
+  DateTime today,
+) {
+  if (plan.everyMonths == 12) {
+    return goneBy.year == today.year && next.year == today.year + 1
+        ? (form: 'year', last: '', next: '')
+        : (form: 'years', last: '${goneBy.year}', next: '${next.year}');
+  }
+  // Without the year in this year, as a goal's date is said.
+  String say(DateTime d) =>
+      d.year == today.year ? sayDate(t, d) : sayFullDate(t, d);
+  return (form: 'other', last: say(goneBy), next: say(next));
+}
+
+/// A repeating goal after a date (#425): "₮500,000 left to spend on
+/// Christmas this year", said on its Savings card as on its Budget row.
+/// Null while nothing is left from the date gone by.
+String? goalLeftWords(Words t, Goal g) {
+  final of = g.leftOf;
+  if (of == null || g.leftToSpend <= 0) return null;
+  final pair = goalPair(t, g.plan, of, g.due, g.today);
+  return t.goalLeftToSpend(
+    pair.form,
+    formatShort(g.leftToSpend, currency: g.currency),
+    splitEmoji(g.category.name).rest.trim(),
+    pair.last,
+  );
+}

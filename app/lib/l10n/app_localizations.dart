@@ -13570,6 +13570,121 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Tap where the {amount} goes'**
   String phoneMoveTapTo(String amount);
+
+  /// Budget page and phone Budget, a second line under a repeating savings goal's row after its date (#425): money left in the category from the date that passed, kept apart from what's saved for the next one. form: year (a yearly goal while the passed date is in this calendar year), years (a yearly goal after New Year: last is the year number, 2026), other (any other repeat: last is the passed date, 06.30). Like: ₮500,000 left to spend on Christmas this year.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{{amount} left to spend on {name} this year} years{{amount} left to spend on {name} {last}} other{{amount} left to spend on {name} for {last}}}'**
+  String goalLeftToSpend(String form, String amount, String name, String last);
+
+  /// Budget page and phone Budget, after the bar of a repeating savings goal while money is left from its last date (#425): what's saved toward the next date. form as in goalLeftToSpend; next is the next date's year (2027) or date (12.31). Like: ₮0 of ₮7,000,000 ready for Christmas next year.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{{ready} of {amount} ready for {name} next year} years{{ready} of {amount} ready for {name} {next}} other{{ready} of {amount} ready for {name} for {next}}}'**
+  String goalReadyFor(
+    String form,
+    String ready,
+    String amount,
+    String name,
+    String next,
+  );
+
+  /// Button beside goalLeftToSpend (#425, the owner's own words): opens a message that moves what's left to the next date. form as in goalLeftToSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{I\'m done spending on {name} this year} years{I\'m done spending on {name} {last}} other{I\'m done spending on {name} for {last}}}'**
+  String goalDoneSpending(String form, String name, String last);
+
+  /// Title of the message goalDoneSpending opens (#425). form as in goalLeftToSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{Move what\'s left from {name} this year to {name} next year?} years{Move what\'s left from {name} {last} to {name} {next}?} other{Move what\'s left from {name} for {last} to {name} for {next}?}}'**
+  String goalMoveTitle(String form, String name, String last, String next);
+
+  /// The message's first sentence (#425): what moves and what the next date then has. Nothing moves between categories: it stays in the same one, and counts for the next date.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{The {amount} left from {name} this year will count toward {name} next year, which will then have {ready} of {whole} ready.} years{The {amount} left from {name} {last} will count toward {name} {next}, which will then have {ready} of {whole} ready.} other{The {amount} left from {name} for {last} will count toward {name} for {next}, which will then have {ready} of {whole} ready.}}'**
+  String goalMoveBody(
+    String form,
+    String amount,
+    String name,
+    String last,
+    String next,
+    String ready,
+    String whole,
+  );
+
+  /// The message's second sentence (#425), when Budget is by the month: the next date's new monthly part.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{{name} next year will need {now} a month instead of {was}.} years{{name} {next} will need {now} a month instead of {was}.} other{{name} for {next} will need {now} a month instead of {was}.}}'**
+  String goalMoveNeedsMonth(
+    String form,
+    String name,
+    String next,
+    String now,
+    String was,
+  );
+
+  /// As goalMoveNeedsMonth, when Budget is by pay period.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{{name} next year will need {now} a paycheck instead of {was}.} years{{name} {next} will need {now} a paycheck instead of {was}.} other{{name} for {next} will need {now} a paycheck instead of {was}.}}'**
+  String goalMoveNeedsPay(
+    String form,
+    String name,
+    String next,
+    String now,
+    String was,
+  );
+
+  /// The message's button (#425): says the whole act with the amount and where it goes.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{Move {amount} to {name} next year} years{Move {amount} to {name} {next}} other{Move {amount} to {name} for {next}}}'**
+  String goalMoveButton(String form, String amount, String name, String next);
+
+  /// Toast after the move, with Undo; also what Undo and Redo name (#425).
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{Moved {amount} to {name} next year} years{Moved {amount} to {name} {next}} other{Moved {amount} to {name} for {next}}}'**
+  String goalLeftMovedUndo(
+    String form,
+    String amount,
+    String name,
+    String next,
+  );
+
+  /// Budget page and phone Budget, under a repeating savings goal's row, in the period spending ran past the money from its last date (#425): that much counts against the next one, whose part is worked out again.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{{name} this year ran {amount} over, so {amount} came out of {name} next year.} years{{name} {last} ran {amount} over, so {amount} came out of {name} {next}.} other{{name} for {last} ran {amount} over, so {amount} came out of {name} for {next}.}}'**
+  String goalRanOver(
+    String form,
+    String name,
+    String amount,
+    String last,
+    String next,
+  );
+
+  /// After goalRanOver, in the period the part changed (#425): the new part, then the one it was.
+  ///
+  /// In en, this message translates to:
+  /// **'{now} a month · was {was}'**
+  String goalWasMonth(String now, String was);
+
+  /// As goalWasMonth, when Budget is by pay period.
+  ///
+  /// In en, this message translates to:
+  /// **'{now} a paycheck · was {was}'**
+  String goalWasPay(String now, String was);
+
+  /// Budget row, the shorter form of goalReadyFor when the row has no room for the whole (#425); the goal's name is beside it on the row. form and next as in goalReadyFor. Like: ₮0 of ₮7,000,000 ready for next year.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{{ready} of {amount} ready for next year} years{{ready} of {amount} ready for {next}} other{{ready} of {amount} ready for {next}}}'**
+  String goalReadyNext(String form, String ready, String amount, String next);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

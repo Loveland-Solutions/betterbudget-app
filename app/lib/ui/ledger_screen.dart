@@ -8659,6 +8659,8 @@ class _LedgerScreenState extends State<LedgerScreen>
                                   onShowPeriodRows: (period) =>
                                       _openAll(period: period),
                                   onSetAmount: _setBudgetAmount,
+                                  onGoalMoved: (key, value, label) =>
+                                      _setPref(key, value, label, toast: true),
                                   // In the period today is in, where the
                                   // band read Not assigned and the net.
                                   onAssignStep: (category, total, undo, full) =>

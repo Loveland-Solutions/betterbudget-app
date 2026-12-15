@@ -9816,4 +9816,172 @@ class WordsMn extends Words {
   String phoneMoveTapTo(String amount) {
     return '$amount-г хаашаа шилжүүлэхийг дарна уу';
   }
+
+  @override
+  String goalLeftToSpend(String form, String amount, String name, String last) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': 'Энэ жилийн $name-д зарцуулах $amount үлдсэн',
+      'years': '$last оны $name-д зарцуулах $amount үлдсэн',
+      'other': '$last-ны $name-д зарцуулах $amount үлдсэн',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalReadyFor(
+    String form,
+    String ready,
+    String amount,
+    String name,
+    String next,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': 'Ирэх жилийн $name: $ready / $amount бэлэн',
+      'years': '$next оны $name: $ready / $amount бэлэн',
+      'other': '$next-ны $name: $ready / $amount бэлэн',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalDoneSpending(String form, String name, String last) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': 'Энэ жилийн $name-ийн зарлага дууссан',
+      'years': '$last оны $name-ийн зарлага дууссан',
+      'other': '$last-ны $name-ийн зарлага дууссан',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveTitle(String form, String name, String last, String next) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          'Энэ жилийн $name-ээс үлдсэнийг ирэх жилийн $name рүү шилжүүлэх үү?',
+      'years':
+          '$last оны $name-ээс үлдсэнийг $next оны $name рүү шилжүүлэх үү?',
+      'other': '$last-ны $name-ээс үлдсэнийг $next-ны $name рүү шилжүүлэх үү?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveBody(
+    String form,
+    String amount,
+    String name,
+    String last,
+    String next,
+    String ready,
+    String whole,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          'Энэ жилийн $name-ээс үлдсэн $amount ирэх жилийн $name-д тооцогдож, $ready / $whole бэлэн болно.',
+      'years':
+          '$last оны $name-ээс үлдсэн $amount $next оны $name-д тооцогдож, $ready / $whole бэлэн болно.',
+      'other':
+          '$last-ны $name-ээс үлдсэн $amount $next-ны $name-д тооцогдож, $ready / $whole бэлэн болно.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveNeedsMonth(
+    String form,
+    String name,
+    String next,
+    String now,
+    String was,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': 'Ирэх жилийн $name-д сард $was-ийн оронд $now хэрэгтэй болно.',
+      'years': '$next оны $name-д сард $was-ийн оронд $now хэрэгтэй болно.',
+      'other': '$next-ны $name-д сард $was-ийн оронд $now хэрэгтэй болно.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveNeedsPay(
+    String form,
+    String name,
+    String next,
+    String now,
+    String was,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          'Ирэх жилийн $name-д цалин бүрт $was-ийн оронд $now хэрэгтэй болно.',
+      'years':
+          '$next оны $name-д цалин бүрт $was-ийн оронд $now хэрэгтэй болно.',
+      'other':
+          '$next-ны $name-д цалин бүрт $was-ийн оронд $now хэрэгтэй болно.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveButton(String form, String amount, String name, String next) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': '$amount-г ирэх жилийн $name рүү шилжүүлэх',
+      'years': '$amount-г $next оны $name рүү шилжүүлэх',
+      'other': '$amount-г $next-ны $name рүү шилжүүлэх',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalLeftMovedUndo(
+    String form,
+    String amount,
+    String name,
+    String next,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': '$amount-г ирэх жилийн $name рүү шилжүүллээ',
+      'years': '$amount-г $next оны $name рүү шилжүүллээ',
+      'other': '$amount-г $next-ны $name рүү шилжүүллээ',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalRanOver(
+    String form,
+    String name,
+    String amount,
+    String last,
+    String next,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          'Энэ жилийн $name $amount-ээр хэтэрсэн тул $amount ирэх жилийн $name-ээс гарлаа.',
+      'years':
+          '$last оны $name $amount-ээр хэтэрсэн тул $amount $next оны $name-ээс гарлаа.',
+      'other':
+          '$last-ны $name $amount-ээр хэтэрсэн тул $amount $next-ны $name-ээс гарлаа.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalWasMonth(String now, String was) {
+    return 'Сард $now · өмнө нь $was';
+  }
+
+  @override
+  String goalWasPay(String now, String was) {
+    return 'Цалин бүрт $now · өмнө нь $was';
+  }
+
+  @override
+  String goalReadyNext(String form, String ready, String amount, String next) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': 'Ирэх жил: $ready / $amount бэлэн',
+      'years': '$next он: $ready / $amount бэлэн',
+      'other': '$next: $ready / $amount бэлэн',
+    });
+    return '$_temp0';
+  }
 }

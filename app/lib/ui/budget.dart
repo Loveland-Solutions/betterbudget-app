@@ -44,6 +44,7 @@ class _BudgetPage extends StatefulWidget {
     required this.onShowAllRows,
     required this.onShowPeriodRows,
     required this.onSetAmount,
+    required this.onGoalMoved,
     required this.onKeysBack,
     required this.onStartLater,
     required this.onKeepStart,
@@ -160,6 +161,11 @@ class _BudgetPage extends StatefulWidget {
 
   /// A Put in amount was typed for the period starting on the date.
   final void Function(AccountInfo, BudgetSpan, int) onSetAmount;
+
+  /// "I'm done spending on Christmas this year" (#425): counts what's left
+  /// from a repeating goal's date gone by toward its next date, with a
+  /// toast and undo ([ReadyKeys.goalMoved]).
+  final void Function(String key, String value, String label) onGoalMoved;
 
   @override
   State<_BudgetPage> createState() => _BudgetPageState();
@@ -897,6 +903,15 @@ class _BudgetPageState extends State<_BudgetPage> {
           stoodOn.isBefore(dateOnly(widget.today));
       // Under its plan with money already in: said quietly, no link.
       final under = line != null && toAssign > 0 && planNeedOf(c) == 0;
+      // A repeating goal after a date (#425, sketch A): what's left from
+      // the date gone by, kept apart from what's saved for the next one,
+      // said on a line under the row with the button that moves it.
+      final goneBy = planLine?.goalLeftOf;
+      final nextDue = planLine?.due;
+      final pair = goneBy == null || nextDue == null
+          ? null
+          : goalPair(t, planLine!.plan, goneBy, nextDue, widget.today);
+      final goalName = splitEmoji(c.name).rest.trim();
       final row = _CategoryRow(
         key: ValueKey('category-${c.id}'),
         category: c,
@@ -914,10 +929,26 @@ class _BudgetPageState extends State<_BudgetPage> {
             ? null
             : allReady
             ? t.planReadyAll(formatShort(whole, currency: currency))
+            : pair != null
+            ? t.goalReadyFor(
+                pair.form,
+                formatShort(toward, currency: currency),
+                formatShort(whole, currency: currency),
+                goalName,
+                pair.next,
+              )
             : t.planReadyOf(
                 formatShort(toward, currency: currency),
                 formatShort(whole, currency: currency),
               ),
+        readyShorter: saving && !allReady && pair != null
+            ? t.goalReadyNext(
+                pair.form,
+                formatShort(toward, currency: currency),
+                formatShort(whole, currency: currency),
+                pair.next,
+              )
+            : null,
         // This period asked for a part, and it's in.
         partIn:
             saving &&
@@ -1058,6 +1089,103 @@ class _BudgetPageState extends State<_BudgetPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               row,
+              if (pair != null &&
+                  (planLine!.goalLeft > 0 || planLine.wasEach != null))
+                _GoalLeftLine(
+                  key: ValueKey('goal-left-${c.id}'),
+                  categoryId: c.id,
+                  dueWide: 0,
+                  text: planLine.goalLeft > 0
+                      ? t.goalLeftToSpend(
+                          pair.form,
+                          formatShort(planLine.goalLeft, currency: currency),
+                          goalName,
+                          pair.last,
+                        )
+                      : t.goalRanOver(
+                          pair.form,
+                          goalName,
+                          formatShort(planLine.overrun, currency: currency),
+                          pair.last,
+                          pair.next,
+                        ),
+                  was: switch (planLine.wasEach) {
+                    final was? when planLine.goalLeft <= 0 =>
+                      period.label == payPeriodLabel
+                          ? t.goalWasPay(
+                              formatShort(planLine.each, currency: currency),
+                              formatShort(was, currency: currency),
+                            )
+                          : t.goalWasMonth(
+                              formatShort(planLine.each, currency: currency),
+                              formatShort(was, currency: currency),
+                            ),
+                    _ => null,
+                  },
+                  // Said in today's period, where the move is dated.
+                  button: planLine.goalLeft > 0 && isCurrent
+                      ? t.goalDoneSpending(pair.form, goalName, pair.last)
+                      : null,
+                  onDone: () async {
+                    final left = planLine.goalLeft;
+                    final now = planLine.eachIfMoved ?? planLine.each;
+                    String m(int v) => formatShort(v, currency: currency);
+                    final go = await showDialog<bool>(
+                      context: context,
+                      builder: (_) => _GoalMoveWindow(
+                        title: t.goalMoveTitle(
+                          pair.form,
+                          goalName,
+                          pair.last,
+                          pair.next,
+                        ),
+                        body: t.goalMoveBody(
+                          pair.form,
+                          m(left),
+                          goalName,
+                          pair.last,
+                          pair.next,
+                          m(toward + left),
+                          m(whole),
+                        ),
+                        needs: now == planLine.each
+                            ? null
+                            : period.label == payPeriodLabel
+                            ? t.goalMoveNeedsPay(
+                                pair.form,
+                                goalName,
+                                pair.next,
+                                m(now),
+                                m(planLine.each),
+                              )
+                            : t.goalMoveNeedsMonth(
+                                pair.form,
+                                goalName,
+                                pair.next,
+                                m(now),
+                                m(planLine.each),
+                              ),
+                        button: t.goalMoveButton(
+                          pair.form,
+                          formatShort(left, currency: currency),
+                          goalName,
+                          pair.next,
+                        ),
+                      ),
+                    );
+                    if (go != true) return;
+                    widget.onGoalMoved(
+                      ReadyKeys.goalMoved(c.id),
+                      goalMovedValue(goneBy!, dateOnly(widget.today), left),
+                      t.goalLeftMovedUndo(
+                        pair.form,
+                        formatShort(left, currency: currency),
+                        goalName,
+                        pair.next,
+                      ),
+                    );
+                  },
+                ),
               if (moving != null)
                 _MoveStrip(
                   key: ValueKey('move-strip-${c.id}'),
@@ -3393,6 +3521,7 @@ class _CategoryRow extends StatefulWidget {
     this.showFrom = false,
     this.ahead,
     this.planNote,
+    this.readyShorter,
     this.assignPlanned,
     this.onAssignPlanned,
     this.assignTotal,
@@ -3471,6 +3600,9 @@ class _CategoryRow extends StatefulWidget {
 
   /// With a plan: what it says under the name (rule 27).
   final PlanNote? planNote;
+
+  /// [readyWords] without the goal's name, for a row short of room (#425).
+  final String? readyShorter;
 
   /// "₮200,000" when the plan wants more assigned this period than is;
   /// clicking it assigns that.
@@ -3592,8 +3724,11 @@ class _CategoryRowState extends State<_CategoryRow> {
           onTap: widget.onPlan,
           rank: 4,
           tick: widget.ready?.all ?? false,
-          // Without room for the count, the payment's amount alone.
-          shorter: widget.readyWords == null ? null : note.amount,
+          // Without room for the count, a goal's without its name, then
+          // the payment's amount alone.
+          shorter: widget.readyWords == null
+              ? null
+              : widget.readyShorter ?? note.amount,
         ),
       // This period's part is in: the first to give way.
       if (oneLine)
@@ -7886,5 +8021,145 @@ class _EditKeep {
     if (d == null) return;
     draft = null;
     WidgetsBinding.instance.addPostFrameCallback((_) => d.dispose());
+  }
+}
+
+/// The line under a repeating goal's row after its date (#425, sketch A):
+/// what's left to spend from the date gone by, with the button that counts
+/// it toward the next one; or, in the period spending ran past it, that it
+/// came out of the next one's, and the new part.
+class _GoalLeftLine extends StatelessWidget {
+  const _GoalLeftLine({
+    super.key,
+    required this.categoryId,
+    required this.dueWide,
+    required this.text,
+    required this.was,
+    required this.button,
+    required this.onDone,
+  });
+
+  final int categoryId;
+  final double dueWide;
+  final String text;
+  final String? was;
+  final String? button;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    // Under the name: past the row's padding, its emoji and the gap.
+    padding: EdgeInsets.fromLTRB(12 + dueWide + 26 + 8, 2, 12, 8),
+    child: Wrap(
+      spacing: 14,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          text,
+          key: ValueKey('goal-left-text-$categoryId'),
+          style: onest(13, color: Mid.ink2, tabular: true),
+        ),
+        if (was case final was?)
+          Text(
+            was,
+            key: ValueKey('goal-was-$categoryId'),
+            style: onest(13, color: Mid.ink3, tabular: true),
+          ),
+        if (button case final label?)
+          BarButton(
+            key: ValueKey('goal-done-spending-$categoryId'),
+            label: label,
+            onTap: onDone,
+          ),
+      ],
+    ),
+  );
+}
+
+/// "Move what's left from Christmas this year to Christmas next year?"
+/// (#425): what moves and the new part, then Move or Cancel. Enter moves;
+/// Esc and a click away cancel.
+class _GoalMoveWindow extends StatelessWidget {
+  const _GoalMoveWindow({
+    required this.title,
+    required this.body,
+    required this.needs,
+    required this.button,
+  });
+
+  final String title;
+  final String body;
+  final String? needs;
+  final String button;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    Widget line(String text, {Key? key}) => Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Text(
+        text,
+        key: key,
+        style: onest(13.5, height: 1.45, tabular: true),
+      ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): () =>
+            Navigator.of(context).pop(true),
+      },
+      child: Dialog(
+        backgroundColor: Mid.panel,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: Mid.rule),
+        ),
+        child: SizedBox(
+          width: 500,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+            child: Focus(
+              autofocus: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    key: const ValueKey('goal-move-title'),
+                    style: onest(17, weight: 600, letterSpacing: -0.2),
+                  ),
+                  const SizedBox(height: 4),
+                  line(body, key: const ValueKey('goal-move-body')),
+                  if (needs case final needs?)
+                    line(needs, key: const ValueKey('goal-move-needs')),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      BarButton(
+                        key: const ValueKey('goal-move-cancel'),
+                        label: t.planCancel,
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                      Flexible(
+                        child: _PrimaryButton(
+                          key: const ValueKey('goal-move-confirm'),
+                          label: button,
+                          icon: Icons.check_rounded,
+                          tooltip: 'Enter',
+                          onTap: () => Navigator.of(context).pop(true),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

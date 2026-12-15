@@ -5,7 +5,7 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/phone_sync.dart';
-import 'package:betterbudget/domain/budget.dart' show CategoryType;
+import 'package:betterbudget/domain/budget.dart' show BudgetKeys, CategoryType;
 import 'package:betterbudget/domain/budget_amounts.dart';
 import 'package:betterbudget/domain/ledger.dart'
     show
@@ -19,6 +19,7 @@ import 'package:betterbudget/domain/ledger.dart'
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart' show PayRule, noRegularPayKey;
 import 'package:betterbudget/domain/phone.dart';
+import 'package:betterbudget/domain/readiness.dart' show ReadyKeys;
 import 'package:betterbudget/ui/phone/phone_app.dart';
 import 'package:betterbudget/ui/category_types.dart' show TypeCards;
 import 'package:betterbudget/ui/theme.dart';
@@ -1407,5 +1408,123 @@ void main() {
     // What the skip does, and its Undo, is in phone_sync_test.
     expect(got?.skip, [day]);
     expect(got?.back, isEmpty);
+  });
+
+  testWidgets('a yearly goal after its date: the line under its bar, and '
+      '"I\'m done spending" moves what\'s left, with Undo (#425)', (
+    tester,
+  ) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int xmas;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      final checking = data.balanceSheetAccounts.first.id;
+      xmas = await db.createCategory('Christmas');
+      await db.setPreference(BudgetKeys.began, dateKey(DateTime(2026, 7)));
+      await db.setPreference(ReadyKeys.goal(xmas), 'yes');
+      await db.setCategoryPlan(
+        xmas,
+        CategoryPlan(
+          categoryId: xmas,
+          kind: PlanKind.byDate,
+          amount: 120000000,
+          start: DateTime(2026, 7),
+          due: DateTime(2026, 9, 1),
+          everyMonths: 12,
+          paidFrom: checking,
+        ),
+      );
+      for (final m in [7, 8]) {
+        await db.setBudgetAmount(
+          xmas,
+          DateTime(2026, m),
+          DateTime(2026, m + 1, 0),
+          60000000,
+        );
+      }
+      await db.postTransaction(
+        date: DateTime(2026, 9, 10),
+        payee: 'Presents',
+        lines: [
+          (accountId: checking, amount: -100000000, cleared: Cleared.cleared),
+          (accountId: xmas, amount: 100000000, cleared: Cleared.cleared),
+        ],
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await toBudget(tester);
+    final row = store.categories.firstWhere((c) => c.id == '$xmas');
+    expect(row.goalAfter?.left, 20000000);
+    final left = find.byKey(ValueKey('goal-left-$xmas'));
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey('goal-done-spending-$xmas')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(left).data,
+      '₮200,000 left to spend on Christmas this year',
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('ready-$xmas')),
+        matching: find.text('₮0 of ₮1,200,000 ready for Christmas next year'),
+      ),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_budget_goal_after_date.png'),
+    );
+
+    // The sheet: what moves and the new part; Cancel changes nothing.
+    await tester.tap(find.byKey(ValueKey('goal-done-spending-$xmas')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Move what\'s left from Christmas this year to Christmas next year?',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('goal-move-needs')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('goal-move-cancel')));
+    await tester.pumpAndSettle();
+    expect(left, findsOneWidget);
+
+    await tester.tap(find.byKey(ValueKey('goal-done-spending-$xmas')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('goal-move-confirm')));
+    await settle();
+    expect(find.text('Moved ₮200,000 to Christmas next year'), findsOneWidget);
+    expect(left, findsNothing);
+    expect(
+      store.categories.firstWhere((c) => c.id == '$xmas').goalAfter,
+      isNull,
+    );
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(
+      store.categories.firstWhere((c) => c.id == '$xmas').goalAfter?.left,
+      20000000,
+    );
   });
 }

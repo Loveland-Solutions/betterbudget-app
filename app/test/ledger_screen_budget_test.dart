@@ -2111,4 +2111,141 @@ void main() {
       await tidy(tester, db);
     });
   });
+
+  testWidgets('a yearly goal after its date: what\'s left from this year '
+      'apart from next year\'s, and "I\'m done spending" moves it (#425)', (
+    tester,
+  ) async {
+    final db = await pumpLedger(
+      tester,
+      size: const Size(1728, 1000),
+      today: DateTime(2026, 12, 16, 10),
+    );
+    final id = (await tester.runAsync(() async {
+      final ledger = await db.loadLedger();
+      final checking = ledger.balanceSheetAccounts.first.id;
+      final id = await db.createCategory('Christmas');
+      await db.setPreference(BudgetKeys.began, dateKey(DateTime(2026, 9)));
+      await db.setPreference(ReadyKeys.goal(id), 'yes');
+      await db.setCategoryPlan(
+        id,
+        CategoryPlan(
+          categoryId: id,
+          kind: PlanKind.byDate,
+          amount: 700000000,
+          start: DateTime(2026, 9),
+          due: DateTime(2026, 11, 1),
+          everyMonths: 12,
+          paidFrom: checking,
+        ),
+      );
+      for (final m in [9, 10]) {
+        await db.setBudgetAmount(
+          id,
+          DateTime(2026, m),
+          DateTime(2026, m + 1, 0),
+          350000000,
+        );
+      }
+      await db.postTransaction(
+        date: DateTime(2026, 11, 20),
+        payee: 'Presents',
+        lines: [
+          (accountId: checking, amount: -650000000, cleared: Cleared.cleared),
+          (accountId: id, amount: 650000000, cleared: Cleared.cleared),
+        ],
+      );
+      return id;
+    }))!;
+    await settle(tester);
+    await openBudget(tester);
+    await settle(tester);
+    Future<void> show() async {
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey('plan-note-$id')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    String words() => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('plan-note-$id')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+    final left = find.byKey(ValueKey('goal-left-text-$id'));
+    final done = find.byKey(ValueKey('goal-done-spending-$id'));
+
+    await show();
+    await expectLater(
+      find.byType(LedgerScreen),
+      matchesGoldenFile('goldens/budget_goal_after_date.png'),
+    );
+    expect(words(), '₮0 of ₮7,000,000 ready for next year');
+    expect(
+      tester.widget<Text>(left).data,
+      '₮500,000 left to spend on Christmas this year',
+    );
+    expect(find.text('I\'m done spending on Christmas this year'), findsOne);
+    expect(find.text('Assign ₮583,334'), findsOneWidget);
+
+    // The message: what moves, the new part. Esc changes nothing.
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Move what\'s left from Christmas this year to Christmas next year?',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'The ₮500,000 left from Christmas this year will count toward '
+        'Christmas next year, which will then have ₮500,000 of '
+        '₮7,000,000 ready.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Christmas next year will need ₮541,667 a month instead of '
+        '₮583,334.',
+      ),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(Dialog),
+      matchesGoldenFile('goldens/budget_goal_move.png'),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('goal-move-title')), findsNothing);
+    expect(left, findsOneWidget);
+
+    // Moved: one figure again, the next year's, asking less; a toast.
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+    await tapAndWrite(tester, find.byKey(const ValueKey('goal-move-confirm')));
+    await settle(tester);
+    expect(find.text('Moved ₮500,000 to Christmas next year'), findsWidgets);
+    await show();
+    expect(left, findsNothing);
+    expect(words(), '₮500,000 of ₮7,000,000 ready');
+    expect(find.text('Assign ₮541,667'), findsOneWidget);
+
+    // Undo puts it back; redo moves it again.
+    await chord(tester, LogicalKeyboardKey.keyZ);
+    await settle(tester);
+    await show();
+    expect(left, findsOneWidget);
+    expect(words(), '₮0 of ₮7,000,000 ready for next year');
+    await redo(tester);
+    await show();
+    expect(left, findsNothing);
+    await tidy(tester, db);
+  });
 }

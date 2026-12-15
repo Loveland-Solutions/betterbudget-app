@@ -207,6 +207,8 @@ class _GoalCard extends StatelessWidget {
               ),
             ],
           ),
+          if (goalLeftWords(t, g) case final left?)
+            line(left, key: ValueKey('goal-left-$id')),
           if (g.ready)
             const SizedBox.shrink()
           else if (g.late) ...[

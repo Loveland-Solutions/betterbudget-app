@@ -4,7 +4,14 @@ import 'ledger.dart';
 import 'money.dart';
 import 'pay.dart';
 import 'payee_rules.dart' show payeeWords;
-import 'readiness.dart' show ReadyKeys, isGoal, isSafetyNet, mainCurrency;
+import 'readiness.dart'
+    show
+        GoalMoved,
+        ReadyKeys,
+        isGoal,
+        isSafetyNet,
+        mainCurrency,
+        parseGoalMoved;
 
 /// The budget's envelopes (ADR 0004 rule 26). Each spending category keeps
 /// its own balance from period to period, below zero too: every amount
@@ -247,7 +254,34 @@ class PlanLine {
     this.noBills = const [],
     this.dueHere = false,
     this.unpaidBefore,
+    this.goalLeft = 0,
+    this.goalLeftOf,
+    this.overrun = 0,
+    this.wasEach,
+    this.eachIfMoved,
   });
+
+  /// What [each] would be with [goalLeft] counted toward the next one now
+  /// ("I'm done spending", #425): the message says it before it's done.
+  final int? eachIfMoved;
+
+  /// A repeating goal after a date (#425): what is left to spend from the
+  /// one at [goalLeftOf], kept apart from what's saved for the next
+  /// ([toward]). 0 once it's spent, moved, or counted toward the next one
+  /// ([ReadyKeys.goalMoved]).
+  final int goalLeft;
+
+  /// The date gone by that [goalLeft] or [overrun] is from.
+  final DateTime? goalLeftOf;
+
+  /// A repeating goal: what spending ran past the money of the date gone
+  /// by, in the period it ran out. It comes out of the next one's, so
+  /// [toward] is that much less and the part is worked out again (#425).
+  final int overrun;
+
+  /// The part this period would have asked without the [overrun] that
+  /// came this period: "was ₮583,400". Null when nothing ran over here.
+  final int? wasEach;
 
   /// The bill before the one this period saves for, when there was one
   /// and no payment has been entered for it: its money is still in the
@@ -1218,6 +1252,8 @@ class Budget {
               lateWay: isGoal(data, id)
                   ? data.prefs[ReadyKeys.goalLate(id)] ?? 'keep'
                   : 'all',
+              goal: isGoal(data, id),
+              moved: parseGoalMoved(data.prefs[ReadyKeys.goalMoved(id)]),
               paid: billsPaid[id] ?? const {},
               today: today,
               currency: currency,
@@ -1848,6 +1884,8 @@ class Budget {
     Set<DateTime> paidEver = const {},
     DateTime? today,
     Currency currency = Currency.mnt,
+    bool goal = false,
+    GoalMoved? moved,
   }) {
     // The day a bill is counted in: the last payday on or before it is
     // due, since that pay is what has to cover it (owner, 2026-10-24).
@@ -2180,7 +2218,7 @@ class Budget {
         kept < n0 || held <= 0 || paidEver.contains(dueOf(kept))
         ? held
         : atLeast0(held - bill);
-    final int need;
+    var need = 0;
     if (kept < n0 && since == kept) {
       need = firstNeed;
     } else if (kept < n - 1) {
@@ -2202,7 +2240,82 @@ class Budget {
     // missing. Counted by what was assigned, not what's left: spending
     // the money on the thing itself (a gift bought early) isn't falling
     // behind.
-    final before = assignedIn(from.start, p.start);
+    var before = assignedIn(from.start, p.start);
+    // What this period's own assigning added toward it: [assigned], less
+    // what a repeating goal's move out took from the next one's (#425).
+    var put = assigned;
+    // A repeating goal after a date (#425, owner, 2026-11-11): what the
+    // category held when that date's period ended is that one's, and
+    // spending comes out of it first; what's assigned since is the next
+    // one's. Spending past it, in the period it runs out, comes out of
+    // the next one's; after that, buying early for the next one isn't
+    // falling behind (owner, 2026-11-13). "I'm done spending" counts what
+    // was left toward the next one.
+    var goalLeft = 0, overrun = 0, overrunHere = 0;
+    final walking =
+        goal && repeats && kept >= n0 && kept == n - 1 && since == kept;
+    final goneBy = walking ? dueOf(kept) : null;
+    final carried = heldBefore(from.start);
+    final movedHere = moved != null && moved.due == goneBy ? moved : null;
+    ({int left, int saved, int over, int put}) walk(DateTime until) {
+      var left = carried > 0 ? carried : 0;
+      var saved = 0, over = 0, lastPut = 0;
+      var open = left > 0;
+      var q = from;
+      for (
+        var k = 0;
+        q.start.isBefore(until) && k < _mostPeriods;
+        k++, q = nextBudgetPeriod(q, by)
+      ) {
+        final next = nextBudgetPeriod(q, by).start;
+        final a = assignedIn(q.start, next);
+        final spentQ = heldBefore(q.start) + a - heldBefore(next);
+        var putQ = 0;
+        if (a >= 0) {
+          putQ = a;
+        } else {
+          // Moved out: from what's left of the date gone by first.
+          final take = min(left, -a);
+          left -= take;
+          putQ = -(-a - take);
+        }
+        saved += putQ;
+        lastPut = putQ;
+        if (open) {
+          if (spentQ >= 0) {
+            final take = min(left, spentQ);
+            left -= take;
+            over += spentQ - take;
+          } else {
+            left -= spentQ;
+          }
+          final m = movedHere;
+          if (m != null && !m.on.isBefore(q.start) && m.on.isBefore(next)) {
+            saved += min(m.amount, left);
+            left = 0;
+          }
+          if (left <= 0) open = false;
+        }
+      }
+      return (left: open ? left : 0, saved: saved, over: over, put: lastPut);
+    }
+
+    ({int left, int saved, int over, int put})? walked;
+    if (walking) {
+      final end = nextBudgetPeriod(p, by).start;
+      final w = walk(end);
+      walked = w;
+      final overBefore = walk(p.start).over;
+      overrun = w.over;
+      overrunHere = w.over - overBefore;
+      goalLeft = min(w.left, left > 0 ? left : 0);
+      final extra = base - bill * (n - n0);
+      need = atLeast0(bill + overrun + atLeast0(-carried) - atLeast0(extra));
+      put = w.put;
+      // What was saved toward it before this period's assigning, with an
+      // "I'm done" said this period already in.
+      before = w.saved - w.put;
+    }
     final missing = atLeast0(need - before);
     // What's missing, split over the periods left through the date: a
     // thin period spreads over the rest instead of being asked for all
@@ -2221,10 +2334,22 @@ class Budget {
     var behind = 0;
     final prev = previousBudgetPeriod(p, by);
     if (!prev.start.isBefore(from.start)) {
-      final beforePrev = assignedIn(from.start, prev.start);
-      final asked = partIn(prev, atLeast0(need - beforePrev));
-      behind = atLeast0(beforePrev + asked - before);
+      if (walked != null) {
+        // As last period counted it: what ran over through it, and what
+        // was saved before it.
+        final w = walk(prev.start);
+        final needPrev = need - overrunHere;
+        final asked = partIn(prev, atLeast0(needPrev - w.saved));
+        behind = atLeast0(w.saved + asked - before);
+      } else {
+        final beforePrev = assignedIn(from.start, prev.start);
+        final asked = partIn(prev, atLeast0(need - beforePrev));
+        behind = atLeast0(beforePrev + asked - before);
+      }
     }
+    final wasEach = overrunHere > 0
+        ? partIn(p, atLeast0(need - overrunHere - before))
+        : null;
     // More bills due before this period ends (a monthly bill just before
     // a payday that a weekend moved): each is wanted whole.
     var wanted = each;
@@ -2274,9 +2399,14 @@ class Budget {
       usual: usual,
       // One that repeats: what this date started from (what carried from
       // the last, or less a minus it left), then every amount since.
-      toward: repeats
-          ? bill - need + before + assigned
-          : base + before + assigned,
+      toward: repeats ? bill - need + before + put : base + before + assigned,
+      goalLeft: goalLeft,
+      goalLeftOf: goalLeft > 0 || overrun > 0 ? goneBy : null,
+      overrun: overrun,
+      wasEach: wasEach == null || wasEach == each ? null : wasEach,
+      eachIfMoved: goalLeft > 0
+          ? partIn(p, atLeast0(need - before - goalLeft))
+          : null,
       noBills: noBills,
       dueHere: !counted(due).isAfter(p.end),
       unpaidBefore: repeats && kept >= n0 && !paidEver.contains(dueOf(kept))

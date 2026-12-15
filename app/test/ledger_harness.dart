@@ -94,6 +94,7 @@ Future<AppDatabase> pumpLedger(
   Size size = const Size(1440, 900),
   ProblemLog? problems,
   bool titleArea = false,
+  DateTime? today,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -113,7 +114,7 @@ Future<AppDatabase> pumpLedger(
           child: LedgerScreen(
             demo: true,
             db: db,
-            clock: () => DateTime(2026, 9, 16, 10),
+            clock: () => today ?? DateTime(2026, 9, 16, 10),
             problems: problems,
           ),
         ),
