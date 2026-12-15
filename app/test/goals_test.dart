@@ -3,6 +3,7 @@ import 'package:betterbudget/domain/goals.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/readiness.dart';
+import 'package:betterbudget/domain/row_ready.dart';
 import 'package:betterbudget/ui/language.dart';
 import 'package:betterbudget/ui/plan_form.dart';
 import 'package:flutter/widgets.dart' show Locale;
@@ -888,6 +889,89 @@ void main() {
       expect(early.overrun, 800000);
       expect(early.toward, 650000 * 3 - 800000);
       expect(early.wasEach, isNull);
+    });
+
+    final spent2026 = [
+      (DateTime(2026, 10, 25), 2000000),
+      (DateTime(2026, 11, 20), 4500000),
+    ];
+
+    test('a leftover never moved doesn\'t make next year\'s early presents '
+        'run over (code review)', () {
+      final d = xmas(
+        spends: [...spent2026, (DateTime(2027, 10, 5), 3000000)],
+        more: {
+          for (var m = 12; m <= 21; m++) DateTime(2026, m): 583400,
+        },
+      );
+      final oct = line(d, DateTime(2027, 10, 15));
+      expect(oct.overrun, 0);
+      expect(oct.wasEach, isNull);
+      expect(oct.goalLeft, 0);
+      expect(oct.goalShown, isFalse);
+    });
+
+    test('spending after "I\'m done" doesn\'t take from what moved', () {
+      final d = xmas(
+        spends: [...spent2026, (DateTime(2026, 12, 20), 700000)],
+        moved: goalMovedValue(
+          DateTime(2026, 11, 1),
+          DateTime(2026, 12, 5),
+          500800,
+        ),
+      );
+      final dec = line(d, DateTime(2026, 12, 22));
+      expect(dec.toward, 500800);
+      expect(dec.overrun, 0);
+      // The goal's date edited since: still done.
+      final edited = xmas(
+        spends: spent2026,
+        moved: goalMovedValue(
+          DateTime(2026, 10, 31),
+          DateTime(2026, 12, 5),
+          500800,
+        ),
+      );
+      expect(line(edited, DateTime(2026, 12, 22)).toward, 500800);
+    });
+
+    test('the month after "I\'m done" is behind by the part it asked', () {
+      final d = xmas(
+        spends: spent2026,
+        moved: goalMovedValue(
+          DateTime(2026, 11, 1),
+          DateTime(2026, 12, 16),
+          500800,
+        ),
+      );
+      expect(line(d, DateTime(2027, 1, 10)).overdue, 541600);
+    });
+
+    test('run out in December, more spent in January before anything went '
+        'toward next year: that ran over too', () {
+      final d = xmas(
+        spends: [
+          ...spent2026,
+          (DateTime(2026, 12, 10), 500800),
+          (DateTime(2027, 1, 5), 200000),
+        ],
+      );
+      final jan = line(d, DateTime(2027, 1, 10));
+      expect(jan.overrun, 200000);
+      expect(jan.wasEach, isNotNull);
+      expect(jan.goalShown, isTrue);
+    });
+
+    test('what ran over isn\'t asked for at once: only the new part', () {
+      final d = xmas(
+        spends: [...spent2026, (DateTime(2026, 12, 10), 1300800)],
+      );
+      final day = DateTime(2026, 12, 15);
+      final b = monthBudget(d, day);
+      expect(
+        needOf(d, b, wedding, finished: false, ahead: false),
+        650000,
+      );
     });
 
     test('moving money out takes it from this one\'s first', () {

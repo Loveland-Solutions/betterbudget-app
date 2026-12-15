@@ -1798,8 +1798,6 @@ class _BudgetScreenState extends State<_BudgetScreen> {
       );
   }
 
-  /// Sets [category]'s Assigned and offers Undo in a snack bar, as the
-  /// register's actions do; says why when the ledger refuses.
   /// "I'm done spending on Christmas this year" (#425): a sheet says
   /// what moves and the new part, then Move or Cancel; a snack bar with
   /// Undo after, as the computer's toast.
@@ -1839,7 +1837,7 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                   name,
                   p.last,
                   p.next,
-                  m(a.toward + a.left),
+                  m(min(a.toward + a.left, whole)),
                   m(whole),
                 ),
                 key: const ValueKey('goal-move-body'),
@@ -1932,6 +1930,8 @@ class _BudgetScreenState extends State<_BudgetScreen> {
     );
   }
 
+  /// Sets [category]'s Assigned and offers Undo in a snack bar, as the
+  /// register's actions do; says why when the ledger refuses.
   Future<void> _assign(
     PhoneCategory category,
     int amount, {
@@ -3270,14 +3270,14 @@ extension on _CategoryRow {
                   all
                       ? t.planReadyAll(money(r.whole))
                       : switch (after) {
-                          final a? => t.goalReadyFor(
-                            goalPair(t, a.plan, a.goneBy, a.next, day).form,
+                          final _? when pair != null => t.goalReadyFor(
+                            pair.form,
                             money(toward),
                             money(r.whole),
                             goalName,
-                            goalPair(t, a.plan, a.goneBy, a.next, day).next,
+                            pair.next,
                           ),
-                          null => t.planReadyOf(money(toward), money(r.whole)),
+                          _ => t.planReadyOf(money(toward), money(r.whole)),
                         },
                   style: onest(14, color: Mid.ink),
                 ),

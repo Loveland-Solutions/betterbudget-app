@@ -9731,3 +9731,34 @@ Day-to-day, Fund, Recurring payment, Goal.
   they don't fit the forecast's chip, and "a date" was read as going out with someone;
   Everyday spending, Unexpected costs (sounds like the safety net), Regular payments.
 - The Mongolian («Гарч болзошгүй зардал», «Хуримтлалын зорилго») is for Tanan (#90).
+
+## A repeating goal after its date: what's left from this one, what's saved for the next (owner, 2026-12-16, #425)
+
+How it counts was decided with the owner on 2026-11-11 (#425: Christmas, ₮7,000,000 by
+11.01 every year). How it shows: two sketches, the owner picked **A** ("a").
+
+- **A line under the row** while money is left from the date gone by: "₮500,000 left to
+  spend on Christmas this year", with the button **I'm done spending on Christmas this
+  year** beside it. The bar says what's saved for the next one: "₮0 of ₮7,000,000
+  ready for Christmas next year", or, where the row has no room, "… ready for next
+  year" (the name is beside it). The line goes once that money is spent or moved, or
+  the next date comes. This is the one row that takes a second line; "every row is one
+  height" (#471, #483) holds for every other.
+- **The button opens a message**: "Move what's left from Christmas this year to
+  Christmas next year?", what Christmas next year will then have, and "Christmas next
+  year will need ₮541,667 a month instead of ₮583,334." Buttons: Cancel, **Move ₮500,000
+  to Christmas next year** (Enter). A toast with Undo; ⌘Z and ⌘Y. No money moves between
+  categories: the leftover counts toward the next date.
+- **Spending past this one's money** in the month it runs out comes out of the next
+  one's: "Christmas this year ran ₮800,000 over, so ₮800,000 came out of Christmas next
+  year." and, that month only, "₮650,000 a month · was ₮583,400", in ordinary ink.
+  Spending in later months is buying early for the next one, which isn't falling
+  behind (owner, 2026-11-13).
+- **Names of the two**: "this year" and "next year" while the date gone by is in this
+  calendar year; from New Year the years ("Christmas 2026", "Christmas 2027"); a goal
+  that repeats on another schedule names its dates ("Trip for 06.30").
+- Moved out with Move money, the leftover goes first. Savings' goal card and the phone's
+  Budget card say the same lines; the phone's button opens the message as a sheet.
+- Rejected: **B**, everything on the one row, Left over "to spend this year", and the
+  button in the row's ··· menu: no row taller, but the button out of sight.
+- Words through the UX writer; the Mongolian is for Tanan (#90).

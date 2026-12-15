@@ -184,7 +184,9 @@ class PhoneCategory {
   final int? coverMonth;
 
   /// Whether [left] is really short: past what its month still covers.
-  bool overAt(int left) => left + coverMinor < 0;
+  // A repeating goal's run over is the next one's, worked out again: no
+  // shortfall (#425).
+  bool overAt(int left) => left + coverMinor + (goalAfter?.over ?? 0) < 0;
 
   /// The ledger's type for it (`typeOf`). Made here: the type its New
   /// category page picked (#429), for what its plan can't say: a goal, or
@@ -1274,7 +1276,7 @@ PhoneSnapshot snapshotOf(
                   when typeOf(data, c.id) == CategoryType.goal &&
                       l.goalLeftOf != null &&
                       l.due != null &&
-                      (l.goalLeft > 0 || l.wasEach != null) =>
+                      l.goalShown =>
                 (
                   plan: l.plan,
                   goneBy: l.goalLeftOf!,

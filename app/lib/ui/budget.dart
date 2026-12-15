@@ -908,7 +908,8 @@ class _BudgetPageState extends State<_BudgetPage> {
       // said on a line under the row with the button that moves it.
       final goneBy = planLine?.goalLeftOf;
       final nextDue = planLine?.due;
-      final pair = goneBy == null || nextDue == null
+      final pair =
+          goneBy == null || nextDue == null || !(planLine?.goalShown ?? false)
           ? null
           : goalPair(t, planLine!.plan, goneBy, nextDue, widget.today);
       final goalName = splitEmoji(c.name).rest.trim();
@@ -1089,13 +1090,11 @@ class _BudgetPageState extends State<_BudgetPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               row,
-              if (pair != null &&
-                  (planLine!.goalLeft > 0 || planLine.wasEach != null))
+              if (pair != null)
                 _GoalLeftLine(
                   key: ValueKey('goal-left-${c.id}'),
                   categoryId: c.id,
-                  dueWide: 0,
-                  text: planLine.goalLeft > 0
+                  text: planLine!.goalLeft > 0
                       ? t.goalLeftToSpend(
                           pair.form,
                           formatShort(planLine.goalLeft, currency: currency),
@@ -1145,7 +1144,7 @@ class _BudgetPageState extends State<_BudgetPage> {
                           goalName,
                           pair.last,
                           pair.next,
-                          m(toward + left),
+                          m(toward + left < whole ? toward + left : whole),
                           m(whole),
                         ),
                         needs: now == planLine.each
@@ -4025,8 +4024,14 @@ class _CategoryRowState extends State<_CategoryRow> {
                               // A bill's money is spoken for: quieter.
                               weight: widget.bill ? 400 : 600,
                               currency: widget.currency,
-                              // Green has money, coral is short (#326).
-                              color: line.left < 0 && widget.ahead == null
+                              // Green has money, coral is short (#326). A
+                              // repeating goal's run over is the next
+                              // one's, worked out again: ordinary ink
+                              // (#425).
+                              color:
+                                  line.left < 0 &&
+                                      widget.ahead == null &&
+                                      -line.left > (line.plan?.overrun ?? 0)
                                   ? Mid.coral
                                   : line.left < 0
                                   ? Mid.ink
@@ -8032,7 +8037,6 @@ class _GoalLeftLine extends StatelessWidget {
   const _GoalLeftLine({
     super.key,
     required this.categoryId,
-    required this.dueWide,
     required this.text,
     required this.was,
     required this.button,
@@ -8040,7 +8044,6 @@ class _GoalLeftLine extends StatelessWidget {
   });
 
   final int categoryId;
-  final double dueWide;
   final String text;
   final String? was;
   final String? button;
@@ -8049,7 +8052,7 @@ class _GoalLeftLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     // Under the name: past the row's padding, its emoji and the gap.
-    padding: EdgeInsets.fromLTRB(12 + dueWide + 26 + 8, 2, 12, 8),
+    padding: const EdgeInsets.fromLTRB(12 + 26 + 8, 2, 12, 8),
     child: Wrap(
       spacing: 14,
       runSpacing: 6,

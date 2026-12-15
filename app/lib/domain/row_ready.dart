@@ -95,5 +95,8 @@ int needOf(
   if (l == null) return 0;
   final wants = planNeedOf(data, budget, id, finished: finished);
   if (wants > 0) return wants;
-  return l.left < 0 && !ahead && !finished ? -l.left : 0;
+  // A repeating goal's spending past its date's money came out of the next
+  // one's, whose part is worked out again (#425): not asked for at once.
+  final over = -l.left - (l.plan?.overrun ?? 0);
+  return l.left < 0 && !ahead && !finished && over > 0 ? over : 0;
 }

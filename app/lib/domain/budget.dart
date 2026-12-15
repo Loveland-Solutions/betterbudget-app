@@ -259,7 +259,14 @@ class PlanLine {
     this.overrun = 0,
     this.wasEach,
     this.eachIfMoved,
+    this.goalShown = false,
   });
+
+  /// A repeating goal's row says its two figures apart (#425): something
+  /// is left from [goalLeftOf], it ran over this period, or what ran over
+  /// still has the category below zero. The bar names the next date then,
+  /// on the computer and the phone alike.
+  final bool goalShown;
 
   /// What [each] would be with [goalLeft] counted toward the next one now
   /// ("I'm done spending", #425): the message says it before it's done.
@@ -2247,65 +2254,131 @@ class Budget {
     // A repeating goal after a date (#425, owner, 2026-11-11): what the
     // category held when that date's period ended is that one's, and
     // spending comes out of it first; what's assigned since is the next
-    // one's. Spending past it, in the period it runs out, comes out of
-    // the next one's; after that, buying early for the next one isn't
-    // falling behind (owner, 2026-11-13). "I'm done spending" counts what
-    // was left toward the next one.
+    // one's. Spending past it comes out of the next one's, in the first
+    // period after the date's and until money first goes toward the next
+    // one; after that, buying early for the next one isn't falling behind
+    // (owner, 2026-11-13). "I'm done spending" counts what was left toward
+    // the next one. Walked by date, so what's spent after "I'm done" doesn't
+    // take from what moved (the two reviews).
     var goalLeft = 0, overrun = 0, overrunHere = 0;
     final walking =
         goal && repeats && kept >= n0 && kept == n - 1 && since == kept;
     final goneBy = walking ? dueOf(kept) : null;
     final carried = heldBefore(from.start);
-    final movedHere = moved != null && moved.due == goneBy ? moved : null;
-    ({int left, int saved, int over, int put}) walk(DateTime until) {
-      var left = carried > 0 ? carried : 0;
-      var saved = 0, over = 0, lastPut = 0;
-      var open = left > 0;
-      var q = from;
-      for (
-        var k = 0;
-        q.start.isBefore(until) && k < _mostPeriods;
-        k++, q = nextBudgetPeriod(q, by)
-      ) {
-        final next = nextBudgetPeriod(q, by).start;
-        final a = assignedIn(q.start, next);
-        final spentQ = heldBefore(q.start) + a - heldBefore(next);
-        var putQ = 0;
-        if (a >= 0) {
-          putQ = a;
+    // Said after the date gone by: a date edited since keeps it (review).
+    final movedHere = moved != null && !moved.on.isBefore(from.start)
+        ? moved
+        : null;
+    final firstEnd = nextBudgetPeriod(from, by).start;
+    // The category's own money, by date: what was assigned, dated at its
+    // period's start, and what was spent, which is every other change.
+    final putOn = <({DateTime date, int amount})>[];
+    final spentOn = <({DateTime date, int amount})>[];
+    if (walking) {
+      final pending = <({DateTime date, int amount})>[
+        for (final b in amounts)
+          if (b.categoryId == plan.categoryId &&
+              !dateOnly(b.date).isBefore(from.start))
+            (date: dateOnly(b.date), amount: b.amount),
+      ];
+      putOn.addAll(pending);
+      for (final c in changes) {
+        if (c.date.isBefore(from.start)) continue;
+        final i = pending.indexWhere(
+          (x) => x.date == c.date && x.amount == c.amount,
+        );
+        if (i >= 0) {
+          pending.removeAt(i);
         } else {
-          // Moved out: from what's left of the date gone by first.
-          final take = min(left, -a);
-          left -= take;
-          putQ = -(-a - take);
-        }
-        saved += putQ;
-        lastPut = putQ;
-        if (open) {
-          if (spentQ >= 0) {
-            final take = min(left, spentQ);
-            left -= take;
-            over += spentQ - take;
-          } else {
-            left -= spentQ;
-          }
-          final m = movedHere;
-          if (m != null && !m.on.isBefore(q.start) && m.on.isBefore(next)) {
-            saved += min(m.amount, left);
-            left = 0;
-          }
-          if (left <= 0) open = false;
+          // A change is minus what was spent.
+          spentOn.add((date: c.date, amount: -c.amount));
         }
       }
-      return (left: open ? left : 0, saved: saved, over: over, put: lastPut);
+      putOn.sort((x, y) => x.date.compareTo(y.date));
+      spentOn.sort((x, y) => x.date.compareTo(y.date));
+    }
+    // Up to [until]: what's left of the date gone by, what's saved toward
+    // the next one, what ran over, and what assigning from [putFrom] on
+    // added toward it.
+    ({int left, int saved, int over, int put}) walk(
+      DateTime until,
+      DateTime putFrom,
+    ) {
+      var left = carried > 0 ? carried : 0;
+      var saved = 0, over = 0, put = 0, savedIn = 0;
+      var done = false;
+      final m = movedHere;
+      void count(int amount, DateTime date) {
+        if (amount >= 0) {
+          saved += amount;
+          savedIn += amount;
+          if (!date.isBefore(putFrom)) put += amount;
+          return;
+        }
+        // Moved out: from what's left of the date gone by first.
+        final take = done ? 0 : min(left, -amount);
+        left -= take;
+        final rest = amount + take;
+        saved += rest;
+        if (!date.isBefore(putFrom)) put += rest;
+      }
+
+      void spend(int amount, DateTime date) {
+        if (done) {
+          // A refund after "I'm done" goes where the rest went.
+          if (amount < 0) saved -= amount;
+          return;
+        }
+        if (amount < 0) {
+          left -= amount;
+          return;
+        }
+        final take = min(left, amount);
+        left -= take;
+        final open = date.isBefore(firstEnd) || savedIn <= 0;
+        if (open) over += amount - take;
+      }
+
+      void finish() {
+        saved += left;
+        left = 0;
+        done = true;
+      }
+
+      var i = 0, j = 0;
+      while (true) {
+        final a = i < putOn.length && putOn[i].date.isBefore(until)
+            ? putOn[i]
+            : null;
+        final sp = j < spentOn.length && spentOn[j].date.isBefore(until)
+            ? spentOn[j]
+            : null;
+        final next = a != null && (sp == null || !sp.date.isBefore(a.date))
+            ? a.date
+            : sp?.date;
+        if (m != null &&
+            !done &&
+            m.on.isBefore(until) &&
+            (next == null || next.isAfter(m.on))) {
+          finish();
+          continue;
+        }
+        if (next == null) break;
+        if (a != null && a.date == next) {
+          count(a.amount, a.date);
+          i++;
+        } else {
+          spend(sp!.amount, sp.date);
+          j++;
+        }
+      }
+      return (left: left, saved: saved, over: over, put: put);
     }
 
-    ({int left, int saved, int over, int put})? walked;
     if (walking) {
       final end = nextBudgetPeriod(p, by).start;
-      final w = walk(end);
-      walked = w;
-      final overBefore = walk(p.start).over;
+      final w = walk(end, p.start);
+      final overBefore = walk(p.start, p.start).over;
       overrun = w.over;
       overrunHere = w.over - overBefore;
       goalLeft = min(w.left, left > 0 ? left : 0);
@@ -2334,13 +2407,14 @@ class Budget {
     var behind = 0;
     final prev = previousBudgetPeriod(p, by);
     if (!prev.start.isBefore(from.start)) {
-      if (walked != null) {
+      if (walking) {
         // As last period counted it: what ran over through it, and what
-        // was saved before it.
-        final w = walk(prev.start);
+        // was saved before its own assigning, an "I'm done" in it counted.
+        final w = walk(p.start, prev.start);
+        final prevBefore = w.saved - w.put;
         final needPrev = need - overrunHere;
-        final asked = partIn(prev, atLeast0(needPrev - w.saved));
-        behind = atLeast0(w.saved + asked - before);
+        final asked = partIn(prev, atLeast0(needPrev - prevBefore));
+        behind = atLeast0(prevBefore + asked - before);
       } else {
         final beforePrev = assignedIn(from.start, prev.start);
         final asked = partIn(prev, atLeast0(need - beforePrev));
@@ -2404,6 +2478,10 @@ class Budget {
       goalLeftOf: goalLeft > 0 || overrun > 0 ? goneBy : null,
       overrun: overrun,
       wasEach: wasEach == null || wasEach == each ? null : wasEach,
+      goalShown:
+          goalLeft > 0 ||
+          (wasEach != null && wasEach != each) ||
+          (overrun > 0 && left < 0),
       eachIfMoved: goalLeft > 0
           ? partIn(p, atLeast0(need - before - goalLeft))
           : null,
