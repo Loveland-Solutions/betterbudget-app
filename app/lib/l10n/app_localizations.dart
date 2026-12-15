@@ -1347,7 +1347,7 @@ abstract class Words {
   /// Erase-everything dialog, list of what goes.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 reconcile} other{{count} reconciles}}'**
+  /// **'{count, plural, =1{1 reconciliation} other{{count} reconciliations}}'**
   String ledgerReconciles(int count);
 
   /// Erase-everything dialog, list of what goes.
@@ -3110,7 +3110,7 @@ abstract class Words {
   /// Button in the action bar under a row locked by the account’s latest reconcile
   ///
   /// In en, this message translates to:
-  /// **'Undo this reconcile'**
+  /// **'Undo this reconciliation'**
   String get rowsUndoThisReconcile;
 
   /// Bar under a reconciled row (not a transfer): what can still be changed. date is month.day.
@@ -3134,13 +3134,13 @@ abstract class Words {
   /// Under a reconciled row's amount once Change the amount… is clicked. dates are month.day, joined by commas.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Saving takes back the reconcile of {dates}. Then reconcile that statement again.} other{Saving takes back {count} reconciles: {dates}. Then reconcile each statement again.}}'**
+  /// **'{count, plural, =1{Saving undoes the reconciliation of {dates}, and you’ll need to reconcile that statement again.} other{Saving undoes the reconciliations of {dates}, since each later one builds on the first, and you’ll need to reconcile those {count} statements again.}}'**
   String rowsTakesBackReconciles(int count, String dates);
 
   /// Toast clause after an amount a reconcile locked was changed.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 reconcile taken back} other{{count} reconciles taken back}}'**
+  /// **'{count, plural, =1{1 reconciliation undone} other{{count} reconciliations undone}}'**
   String ledgerReconcilesTakenBack(int count);
 
   /// Action bar under a transfer whose other side was reconciled in another account. account is that account’s name
@@ -11522,13 +11522,13 @@ abstract class Words {
   /// Restore dialog, beside a lock: a reconcile made since the backup. date is the statement's day, as in “Reconciled on {date}”.
   ///
   /// In en, this message translates to:
-  /// **'{account} was reconciled on {date}. The restore takes that reconcile out.'**
+  /// **'{account} was reconciled on {date}. The restore undoes that reconciliation.'**
   String ledgerSinceReconcile(String account, String date);
 
   /// As ledgerSinceReconcile, when the ledger is shared with other computers and phones.
   ///
   /// In en, this message translates to:
-  /// **'{account} was reconciled on {date}. The restore takes that reconcile out on every device.'**
+  /// **'{account} was reconciled on {date}. The restore undoes that reconciliation on every device.'**
   String ledgerSinceReconcileShared(String account, String date);
 
   /// Restore dialog, after ledgerSinceReconcile: transactions that reconcile locked which stay after the restore.
@@ -13397,6 +13397,35 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 taken out of an opening balance kept: delete it on its own} other{{count} taken out of an opening balance kept: delete each on its own}}'**
   String ledgerBulkKeptOpening(int count);
+
+  /// Coral button on a reconciled row's bar, in its right-click menu and in its editor (#778): opens a warning naming the reconciles that deleting takes back
+  ///
+  /// In en, this message translates to:
+  /// **'Delete…'**
+  String get rowsDeleteLocked;
+
+  /// Title of the warning before deleting a reconciled row. name is its payee
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String ledgerDeleteLockedTitle(String name);
+
+  /// The warning's text before deleting a reconciled row (owner, 2026-12-15: plain English, "reconcile" never a noun). name is its payee, first the date of the statement it is part of, dates every reconciliation undone (month.day, oldest first, joined by commas)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{name} is part of the statement you reconciled on {first}. Deleting it undoes that reconciliation, and you’ll need to reconcile the statement again.} other{{name} is part of the statement you reconciled on {first}. Deleting it undoes the reconciliations of {dates}, since each later one builds on it, and you’ll need to reconcile those {count} statements again.}}'**
+  String ledgerDeleteTakesBack(
+    int count,
+    String name,
+    String first,
+    String dates,
+  );
+
+  /// The warning's coral button: deletes the reconciled row and takes back the reconciles, with Undo
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete and undo the reconciliation} other{Delete and undo {count} reconciliations}}'**
+  String ledgerDeleteLockedAction(int count);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

@@ -9493,3 +9493,29 @@ reconciled, but that isn't very intuitive."
   only on hover, ⌘-click and Shift-click with no boxes (keyboard only), and a
   Choose rows button that turns the boxes on (one more button on the page).
 
+## Delete… on a reconciled row takes back its reconciles (owner, 2026-12-15, #778)
+
+A reconciled row had no Delete, and nothing said how to get rid of one that was
+wrong: the reconciles had to be taken back one by one, newest first, from rows of
+the newest. Offered a line saying the way out (A) or a Delete… that does it (B),
+the owner chose B: "Go with the Delete… that takes back the reconciles."
+
+- A reconciled row has a coral **Delete…** on its bar, in its right-click menu
+  and in its editor, wherever Change the amount… could take back its reconciles
+  (not an opening balance, nor a row another account's statement locks, nor a
+  transfer reconciled in both).
+- It opens a warning in plain English (owner's correction: "I know you know
+  basic English"; reconcile is a verb, the thing is a reconciliation): "UB Cab
+  is part of the statement you reconciled on 09.10. Deleting it undoes the
+  reconciliations of 09.10, 10.10, 11.10, since each later one builds on it,
+  and you'll need to reconcile those 3 statements again." Its button says the
+  whole act: **Delete and undo 3 reconciliations**; Cancel or Esc leaves it.
+- The reconciliations are undone and the row deleted in one write and one undo:
+  "UB Cab deleted · 1 reconciliation undone". Undo brings the row back, chosen,
+  and locks every statement again. The bar's button is **Undo this
+  reconciliation**.
+- Bulk actions still leave reconciled rows out and say so: taking back
+  statements is a choice made one row at a time, with its warning.
+- Rejected: A, a line on the bar saying to undo the reconciles first (it
+  explains the way out without taking it).
+

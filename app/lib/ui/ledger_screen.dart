@@ -2773,6 +2773,18 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// it can't be changed that way: an opening balance, a row locked by
   /// another account's statement, or a transfer reconciled in both.
   String? _takesBack(RegisterRow r) {
+    final dates = _reconcilesTaken(r);
+    if (dates == null) return null;
+    final t = context.t;
+    return t.rowsTakesBackReconciles(
+      dates.length,
+      dates.map((d) => sayDate(t, d)).join(', '),
+    );
+  }
+
+  /// The statement dates a change to reconciled row [r] would take back,
+  /// oldest first ([_takesBack]); null when it can't be changed that way.
+  List<DateTime>? _reconcilesTaken(RegisterRow r) {
     final data = _data;
     final on = r.reconciledOn;
     if (data == null ||
@@ -2782,9 +2794,10 @@ class _LedgerScreenState extends State<LedgerScreen>
         r.kind == RowKind.opening) {
       return null;
     }
-    // A transfer also reconciled in the other account stays as it is: one
-    // Change… can't take back two accounts' statements (#262).
-    if (r.kind == RowKind.transfer &&
+    // A transfer (or a split's line) also reconciled in another account
+    // stays as it is: one Change… can't take back two accounts' statements
+    // (#262).
+    if (r.kind != RowKind.simple &&
         data.txns
             .where((x) => x.id == r.txnId)
             .expand((x) => x.entries)
@@ -2799,11 +2812,84 @@ class _LedgerScreenState extends State<LedgerScreen>
         if (x.accountId == r.accountId && !x.statementDate.isBefore(on))
           x.statementDate,
     ]..sort();
-    if (dates.isEmpty) return null;
+    return dates.isEmpty ? null : dates;
+  }
+
+  /// Delete… on a reconciled row (owner, 2026-12-15, #778): says which
+  /// reconciles go, then takes them back and deletes the row in one write
+  /// and one undo, as Change the amount… does for its amount.
+  Future<void> _deleteLocked(RegisterRow r) async {
+    final dates = _reconcilesTaken(r);
+    if (dates == null || !_bulkMayStart()) return;
     final t = context.t;
-    return t.rowsTakesBackReconciles(
-      dates.length,
-      dates.map((d) => sayDate(t, d)).join(', '),
+    final name = rowPayee(t, r);
+    final said = dates.map((d) => sayDate(t, d)).join(', ');
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (_) => _AccountWarning(
+        title: t.ledgerDeleteLockedTitle(name),
+        lines: [
+          (t) => t.ledgerDeleteTakesBack(
+            dates.length,
+            name,
+            sayDate(t, dates.first),
+            said,
+          ),
+        ],
+        action: t.ledgerDeleteLockedAction(dates.length),
+        danger: true,
+      ),
+    );
+    if (go != true || !mounted) return;
+    final TxnSnapshot before;
+    var taken = const <ReconcileRecord>[];
+    try {
+      before = await db.snapshot(r.txnId);
+      await db.transaction(() async {
+        taken = await db.unreconcileThrough(r.accountId, r.entryId);
+        if ((await db.softDeleteMany([r.txnId])).length != 1) {
+          throw LockedException(DbProblem.reconciled);
+        }
+      });
+    } catch (e) {
+      debugPrint('Deleting a reconciled row failed: $e');
+      if (mounted) _showFailure(_lockMessage(r), error: e);
+      return;
+    }
+    if (!mounted) return;
+    _clearSelection();
+    final label = t.ledgerDeleted(name);
+    final back = _putBackOffer(
+      r.txnId,
+      _openingsToPutBack(r.txnId, before, null),
+    );
+    final done = taken;
+    // By statement, as the warning counts them: one record can hold several.
+    final statements = done.fold(0, (n, x) => n + x.statements.length);
+    _did(
+      label,
+      message: [
+        label,
+        t.ledgerReconcilesTakenBack(statements),
+        ...back.said,
+      ].join(' · '),
+      more: back.more,
+      // The row back, then its statements locked again, oldest first.
+      undo: () async {
+        await db.transaction(() async {
+          await db.restoreMany([r.txnId]);
+          for (final x in done.reversed) {
+            await db.relock(x);
+          }
+        });
+        if (mounted) setState(() => _selected = r.txnId);
+      },
+      redo: () => db.transaction(() async {
+        for (final x in done) {
+          await db.unreconcile(x);
+        }
+        _expect((await db.softDeleteMany([r.txnId])).length == 1);
+      }),
     );
   }
 
@@ -3083,7 +3169,10 @@ class _LedgerScreenState extends State<LedgerScreen>
         if (made != null) t.ledgerNewCategory(d.newCategory!),
         for (final m in lineMade) t.ledgerNewCategory(m.name),
         if (kept != null) kept.said,
-        if (taken.isNotEmpty) t.ledgerReconcilesTakenBack(taken.length),
+        if (taken.isNotEmpty)
+          t.ledgerReconcilesTakenBack(
+            taken.fold(0, (n, x) => n + x.statements.length),
+          ),
         if (join != null) t.ledgerJoinedSide(to!.name),
         if (bankKept != null)
           t.ledgerKeptBankRow(
@@ -5131,6 +5220,8 @@ class _LedgerScreenState extends State<LedgerScreen>
                 onSpentAs: _spentAs,
                 onCancelEdit: _cancelEdit,
                 onUnreconcile: (r) => _unreconcile(accountOf(r)),
+                onDeleteLocked: _deleteLocked,
+                deletesLocked: (r) => _reconcilesTaken(r) != null,
                 onMove: (r, to) => _move(r, accountOf(r), to),
                 onCheck: _check,
                 onBulkCleared: _bulkCleared,
@@ -8950,6 +9041,8 @@ class _LedgerScreenState extends State<LedgerScreen>
                   onSpentAs: _spentAs,
                   onCancelEdit: _cancelEdit,
                   onUnreconcile: (_) => _unreconcile(account),
+                  onDeleteLocked: _deleteLocked,
+                  deletesLocked: (r) => _reconcilesTaken(r) != null,
                   onMove: (r, to) => _move(r, account, to),
                   onCheck: _check,
                   onBulkCleared: _bulkCleared,

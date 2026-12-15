@@ -2191,5 +2191,9 @@
   "ledgerBulkKeptReconciled": "{count} тулгасан гүйлгээ хэвээр үлдлээ",
   "ledgerBulkKeptSplits": "{count} хуваасан гүйлгээ, шилжүүлэг хэвээр үлдлээ",
   "ledgerBulkCouldntMove": "{count} гүйлгээг зөөж чадсангүй",
-  "ledgerBulkKeptOpening": "Эхний үлдэгдлээс хасагдсан {count} гүйлгээ хэвээр: тус бүрийг нь тусад нь устгана уу"
+  "ledgerBulkKeptOpening": "Эхний үлдэгдлээс хасагдсан {count} гүйлгээ хэвээр: тус бүрийг нь тусад нь устгана уу",
+  "rowsDeleteLocked": "Устгах…",
+  "ledgerDeleteLockedTitle": "{name} гүйлгээг устгах уу?",
+  "ledgerDeleteTakesBack": "{count, plural, other{{name} нь {first}-нд тулгасан хуулгад багтдаг. Устгахад {dates} тулгалт буцаагдах тул эдгээр {count} хуулгыг дахин тулгах шаардлагатай.}}",
+  "ledgerDeleteLockedAction": "{count, plural, other{Устгаж, {count} тулгалтыг буцаах}}"
 }

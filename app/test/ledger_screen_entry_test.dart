@@ -1544,8 +1544,8 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('the editor has Delete in its bottom right corner, not on a '
-      'reconciled row (#776)', (tester) async {
+  testWidgets('the editor has Delete in its bottom right corner; a '
+      'reconciled row\'s asks first (#776, #778)', (tester) async {
     final db = await pumpLedger(tester);
     await tester.tap(find.text('Unitel'));
     await tester.tap(find.text('Unitel'));
@@ -1574,7 +1574,11 @@ void main() {
     await tester.tap(salary);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('entry-submit')), findsOneWidget);
-    expect(delete, findsNothing);
+    // Reconciled: Delete… asks first which reconciles go (#778).
+    expect(
+      find.descendant(of: delete, matching: find.text('Delete…')),
+      findsOneWidget,
+    );
     await tidy(tester, db);
   });
 }

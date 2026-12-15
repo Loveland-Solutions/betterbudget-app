@@ -933,8 +933,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count reconciles',
-      one: '1 reconcile',
+      other: '$count reconciliations',
+      one: '1 reconciliation',
     );
     return '$_temp0';
   }
@@ -2220,7 +2220,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String get rowsUndoThisReconcile => 'Undo this reconcile';
+  String get rowsUndoThisReconcile => 'Undo this reconciliation';
 
   @override
   String rowsReconciledOnCanChange(String date) {
@@ -2241,9 +2241,9 @@ class WordsEn extends Words {
       count,
       locale: localeName,
       other:
-          'Saving takes back $count reconciles: $dates. Then reconcile each statement again.',
+          'Saving undoes the reconciliations of $dates, since each later one builds on the first, and you’ll need to reconcile those $count statements again.',
       one:
-          'Saving takes back the reconcile of $dates. Then reconcile that statement again.',
+          'Saving undoes the reconciliation of $dates, and you’ll need to reconcile that statement again.',
     );
     return '$_temp0';
   }
@@ -2253,8 +2253,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count reconciles taken back',
-      one: '1 reconcile taken back',
+      other: '$count reconciliations undone',
+      one: '1 reconciliation undone',
     );
     return '$_temp0';
   }
@@ -8423,12 +8423,12 @@ class WordsEn extends Words {
 
   @override
   String ledgerSinceReconcile(String account, String date) {
-    return '$account was reconciled on $date. The restore takes that reconcile out.';
+    return '$account was reconciled on $date. The restore undoes that reconciliation.';
   }
 
   @override
   String ledgerSinceReconcileShared(String account, String date) {
-    return '$account was reconciled on $date. The restore takes that reconcile out on every device.';
+    return '$account was reconciled on $date. The restore undoes that reconciliation on every device.';
   }
 
   @override
@@ -10087,6 +10087,43 @@ class WordsEn extends Words {
       other:
           '$count taken out of an opening balance kept: delete each on its own',
       one: '1 taken out of an opening balance kept: delete it on its own',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rowsDeleteLocked => 'Delete…';
+
+  @override
+  String ledgerDeleteLockedTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String ledgerDeleteTakesBack(
+    int count,
+    String name,
+    String first,
+    String dates,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$name is part of the statement you reconciled on $first. Deleting it undoes the reconciliations of $dates, since each later one builds on it, and you’ll need to reconcile those $count statements again.',
+      one:
+          '$name is part of the statement you reconciled on $first. Deleting it undoes that reconciliation, and you’ll need to reconcile the statement again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerDeleteLockedAction(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete and undo $count reconciliations',
+      one: 'Delete and undo the reconciliation',
     );
     return '$_temp0';
   }
