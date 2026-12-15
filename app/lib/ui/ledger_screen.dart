@@ -6166,11 +6166,25 @@ class _LedgerScreenState extends State<LedgerScreen>
   Future<void> _deleteBudget(BudgetInfo b) async {
     final data = _data;
     if (data == null || b.isFirst) return;
+    // The sidebar's trash icon is a click from the register (#788): a row
+    // half typed stays put, as it does when switching budgets.
+    if (!_mayLeave()) return;
     final keep = await showDialog<bool>(
       context: context,
       builder: (_) => _DeleteBudgetWindow(data: data, budget: b),
     );
     if (keep == null || !mounted) return;
+    // Leave the open account if it is the budget's, or the budget is open:
+    // its reconcile, its row being edited, its new row.
+    final open = _accountId == null ? null : data.accounts[_accountId];
+    if (_openBudget == b.id || (open != null && open.budgetId == b.id)) {
+      _endReconcile();
+      setState(() {
+        _selected = null;
+        _editing = null;
+        _adding = false;
+      });
+    }
     final t = context.t;
     final name = budgetNameOf(t, b);
     late DeletedBudget done;
@@ -8431,6 +8445,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                         openBudget: _openBudget,
                         onOpenBudget: _showBudget,
                         onNewBudget: _newBudget,
+                        onDeleteBudget: _deleteBudget,
                         section: _section,
                         onSection: (sec) {
                           if (!_mayLeave()) return;
@@ -9238,6 +9253,7 @@ class _Sidebar extends StatelessWidget {
     required this.openBudget,
     required this.onOpenBudget,
     required this.onNewBudget,
+    required this.onDeleteBudget,
     this.setup = false,
   });
 
@@ -9249,6 +9265,7 @@ class _Sidebar extends StatelessWidget {
   final int? openBudget;
   final ValueChanged<int?> onOpenBudget;
   final VoidCallback onNewBudget;
+  final ValueChanged<BudgetInfo> onDeleteBudget;
 
   /// Setup is on the page: the accounts and what they come to, and nothing
   /// to go to, since there is nothing behind the sections yet.
@@ -9367,6 +9384,7 @@ class _Sidebar extends StatelessWidget {
                                 open: openBudget,
                                 onOpen: onOpenBudget,
                                 onNew: onNewBudget,
+                                onDelete: onDeleteBudget,
                               ),
                               const SizedBox(height: 14),
                             ],

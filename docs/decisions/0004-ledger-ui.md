@@ -8808,6 +8808,26 @@ owner picked **one ledger**.
   on that side; a category still holding another budget's row moves instead of going).
   Its own settings go with it, and a computer or phone that had it open opens the
   first. One Undo puts it all back.
+- **Delete from the budget menu, after typing its name** (0.183.0, #788; owner,
+  2026-12-15: "I couldn't find it on the computer. Put it on the dropdown where you
+  choose the budgets. Should just be a trash icon. Make sure, though, that there is a
+  strong verification message similar to deleting a github repo."): the sidebar's
+  budget menu has a trash icon beside each budget but the first, and it opens the same
+  window as Settings' Delete…. That window, from either place, now asks "To confirm,
+  type “Business” in the box below." and its coral Delete button works only once the
+  name is typed letter for letter (spaces at the ends aside); Enter in the box deletes
+  then. The coral border and title match Erase and Delete on an account. Rejected: a
+  Delete item in words at the menu's foot (the owner asked for the icon), and leaving
+  the menu without it (the owner looked there and not in Settings).
+  The window's words then went twice (owner, same day): **Delete them too** ("Both
+  options should be understandable when read by themselves. 'Delete them too' requires
+  too much of the reader"), then every "its" ("Using the word 'its' is a problem. They
+  should be standalone! It should be: 'Move Loveland Solutions accounts...' Not: 'Move
+  its accounts...'"). Each line now names the budget: **Move Side Work accounts and
+  categories into Household**, **Delete Side Work accounts, categories and rows** ("All
+  12 rows in Side Work accounts are deleted, reconciled ones included."), "Side Work has
+  1 category and no rows.", "Undo brings Side Work back with everything in it." No line
+  leans on another with it, its, them or too.
 - **After both reviews** (0.165.0): the phone's Assign and Move money, and the
   computer's Assigned split by paychecks, use the open budget's pay, not the first's;
   two computers' categories of one name are one only within one budget; the category
