@@ -1624,12 +1624,126 @@ class _BudgetScreen extends StatefulWidget {
 
 class _BudgetScreenState extends State<_BudgetScreen> {
   PhoneStore get store => widget.store;
+
+  /// Rows whose Assign is being saved: a second tap waits for the first,
+  /// so a quick double tap can't cover an overspent row twice.
+  final Set<String> _asking = {};
   DateTime Function() get now => widget.now;
   ProblemLog? get problems => widget.problems;
   Future<void> Function()? get onRefresh => widget.onRefresh;
 
   /// The category whose row is open where it is (#528), one at a time.
   String? _open;
+
+  /// What a Budget row asks for (#774, as the computer's row, #764): while
+  /// Not assigned covers what it needs, "Assign ₮90,000", one tap: a
+  /// plan's part sets Assigned, overspending is covered from Not assigned
+  /// (which it already came off). When Not assigned can't, and some
+  /// category has money to give, "Move ₮8,000 here…", which opens the
+  /// sheet. A payment the row stands on, from before, asks for the next
+  /// by its date.
+  ({String label, VoidCallback onTap})? _askOf(PhoneCategory c) {
+    final t = context.t;
+    final need = c.needMinor;
+    if (need <= 0 || c.madeHere || int.tryParse(c.id) == null) return null;
+    final left = leftNow(c, store.waiting);
+    final notAssigned =
+        store.snapshot.sums
+            .where((s) => s.pool.currency == c.currency)
+            .map((s) => s.pool.notAssigned)
+            .firstOrNull ??
+        0;
+    final overspent = left < 0 ? -left : 0;
+    final takes = need > overspent ? need - overspent : 0;
+    final covered = takes > 0 ? notAssigned >= takes : notAssigned >= 0;
+    final givers =
+        notAssigned > 0 ||
+        store.categories.any(
+          (o) =>
+              o.id != c.id &&
+              !o.transfer &&
+              !o.isIncome &&
+              !o.madeHere &&
+              o.currency == c.currency &&
+              int.tryParse(o.id) != null &&
+              leftNow(o, store.waiting) > 0,
+        );
+    final money = formatShort(need, currency: c.currency);
+    if (!covered && givers) {
+      return (
+        label: t.planMoveHere(money),
+        onTap: () => unawaited(
+          _openMove(context, store: store, category: c, inward: true),
+        ),
+      );
+    }
+    final owedFor = c.ready?.unpaid != null && c.due != null;
+    return (
+      label: owedFor
+          ? t.planAssignFor(money, shortDate(c.due!))
+          // "more" once some is in, so it can't read as replacing it.
+          : c.assignedMinor > 0
+          ? t.planAssignMore(money)
+          : t.planAssignThis(money),
+      onTap: () {
+        if (!_asking.add(c.id)) return;
+        unawaited(
+          (c.planNeedMinor > 0
+                  ? _assign(c, c.assignedMinor + need)
+                  : _cover(c, need))
+              .whenComplete(() => _asking.remove(c.id)),
+        );
+      },
+    );
+  }
+
+  /// Covers [c]'s overspending from Not assigned, as the computer's Assign
+  /// on an overspent row does: a move, which lands in the right paycheck
+  /// of a month. Said with Undo.
+  Future<void> _cover(PhoneCategory c, int amount) async {
+    final t = context.t;
+    final messenger = ScaffoldMessenger.of(context);
+    final PhoneActed done;
+    try {
+      done = await store.actRow(PhoneMove(null, int.parse(c.id), amount));
+    } catch (e) {
+      debugPrint('Covering on the phone failed: $e');
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            persist: false,
+            duration: phoneSnackTime,
+            key: const ValueKey('assign-refused'),
+            backgroundColor: Mid.raised,
+            content: Text(
+              t.ledgerCouldntSave,
+              style: onest(15, color: Mid.ink),
+            ),
+          ),
+        );
+      return;
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: phoneSnackTime,
+          key: const ValueKey('move-done'),
+          backgroundColor: Mid.raised,
+          content: Text(
+            t.planMovedMore(formatMoney(amount, currency: c.currency), c.name),
+            style: onest(15, color: Mid.ink),
+          ),
+          action: SnackBarAction(
+            label: t.ledgerUndo,
+            textColor: Mid.blue,
+            onPressed: () => unawaited(store.replay(done.undo)),
+          ),
+        ),
+      );
+  }
 
   /// Sets [category]'s Assigned and offers Undo in a snack bar, as the
   /// register's actions do; says why when the ledger refuses.
@@ -1915,6 +2029,8 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                       category: category,
                       byPay: snapshot.periodEnd != null,
                       month: monthName(t, today.month),
+                      onBudget: true,
+                      ask: _askOf(category),
                       left: leftNow(category, store.waiting),
                       onTap: () => setState(
                         () => _open = _open == category.id ? null : category.id,
@@ -2735,10 +2851,21 @@ class _CategoryRow extends StatelessWidget {
     this.byPay = false,
     this.month = '',
     this.open,
+    this.onBudget = false,
+    this.ask,
   });
   final PhoneCategory category;
   final int left;
   final VoidCallback onTap;
+
+  /// On Budget: a payment's bar and how much of it is ready, and what the
+  /// row asks for (#774, the computer's #764). Not in the list a category
+  /// is picked from.
+  final bool onBudget;
+
+  /// What the row asks for, a link under its name: "Assign ₮90,000", or
+  /// "Move ₮8,000 here…" when Not assigned can't give it.
+  final ({String label, VoidCallback onTap})? ask;
 
   /// What shows under the row while it is open (Budget, #528).
   final Widget? open;
@@ -2756,8 +2883,14 @@ class _CategoryRow extends StatelessWidget {
     // on this phone and holds nothing until money is assigned.
     String money(int v) => formatShort(v, currency: category.currency);
     final once = category.onceMinor, usual = category.usualMinor;
-    final under = category.due != null
-        ? t.phoneDue(shortDate(category.due!))
+    // The payment the row stands on: an earlier one not paid yet, else
+    // the next; past its date with nothing in, it says so (#774, as the
+    // computer's row does).
+    final standsOn = category.ready?.unpaid ?? category.due;
+    final under = standsOn != null
+        ? onBudget && category.notPaid
+              ? '${t.phoneDue(shortDate(standsOn))} · ${t.planNotPaidYet}'
+              : t.phoneDue(shortDate(standsOn))
         : category.madeHere
         ? t.phoneNothingAssigned
         // This period has its own amount, as the computer's line says.
@@ -2806,7 +2939,8 @@ class _CategoryRow extends StatelessWidget {
                     // #465; ADR 0005 "The phone's ring"). Spent ahead isn't
                     // over (#468).
                     final share = usedShareNow(category, left);
-                    return Row(
+                    final says = onBudget ? _says(context) : const <Widget>[];
+                    final row = Row(
                       children: [
                         if (share != null)
                           Padding(
@@ -2864,6 +2998,26 @@ class _CategoryRow extends StatelessWidget {
                         ],
                       ],
                     );
+                    if (says.isEmpty) return row;
+                    // Under the name and Left, the whole width: a
+                    // payment's bar and words, and the row's ask.
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        row,
+                        Padding(
+                          padding: EdgeInsets.only(
+                            left: share != null ? 26 : 0,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: says,
+                          ),
+                        ),
+                      ],
+                    );
                   },
                 ),
               ),
@@ -2873,6 +3027,82 @@ class _CategoryRow extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+extension on _CategoryRow {
+  /// Under the name on Budget (#774, the owner's pick A, 2026-12-15): a
+  /// payment's bar and "₮500,000 of ₮1,500,000 ready", or "All ₮60,000
+  /// ready" with a tick; "December's part is in"; then the row's ask, or
+  /// "₮8,000 under plan" in gray when it doesn't ask. The computer's row
+  /// says the same (#764).
+  List<Widget> _says(BuildContext context) {
+    final t = context.t;
+    String money(int v) => formatShort(v, currency: category.currency);
+    final r = category.ready;
+    final all = r != null && r.ready >= r.whole;
+    final toward = r == null ? 0 : (all ? r.whole : r.ready);
+    return [
+      if (r != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(
+            key: ValueKey('ready-${category.id}'),
+            children: [
+              SizedBox(
+                width: 96,
+                child: UsedBar(left: toward / r.whole, over: false),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  all
+                      ? t.planReadyAll(money(r.whole))
+                      : t.planReadyOf(money(toward), money(r.whole)),
+                  style: onest(14, color: Mid.ink),
+                ),
+              ),
+              if (all && !category.notPaid) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.check_rounded, size: 16, color: Mid.green),
+              ],
+            ],
+          ),
+        ),
+      if (category.partIn)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            byPay ? t.planPartInPay : t.planPartInMonth(month),
+            style: onest(12, color: Mid.ink2),
+          ),
+        ),
+      if (ask case final a?)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: TextButton(
+            key: ValueKey('ask-${category.id}'),
+            onPressed: a.onTap,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 40),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              alignment: Alignment.centerLeft,
+              foregroundColor: Mid.blue,
+              textStyle: onest(15, weight: 500),
+            ),
+            child: Text(a.label),
+          ),
+        )
+      else if (category.underPlanMinor case final u?)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            t.planUnderPlan(money(u)),
+            style: onest(12, color: Mid.ink3),
+          ),
+        ),
+    ];
   }
 }
 

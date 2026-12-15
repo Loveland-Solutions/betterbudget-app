@@ -9,6 +9,7 @@ import 'money.dart';
 import 'pay.dart';
 import 'payee_rules.dart';
 import 'readiness.dart' show fundCategoryIds, isSafetyNet, savingsCurrency;
+import 'row_ready.dart';
 import 'setup.dart' show Walk, walkOf;
 import 'sync.dart' show MadeHow;
 
@@ -73,7 +74,37 @@ class PhoneCategory {
     this.repeat,
     this.repeatAt,
     this.goal = false,
+    this.ready,
+    this.partIn = false,
+    this.notPaid = false,
+    this.needMinor = 0,
+    this.planNeedMinor = 0,
+    this.underPlanMinor,
   });
+
+  /// A payment or goal being saved for (#774, the computer's #764): how
+  /// much of the whole payment is ready, for the bar and words on its
+  /// Budget row. Null on any other row.
+  final RowReady? ready;
+
+  /// This period asked for a part of [ready]'s payment, and it's in:
+  /// "December's part is in".
+  final bool partIn;
+
+  /// Its date has gone by and no payment is in: the bar isn't full and
+  /// there's no tick, which would read as done.
+  final bool notPaid;
+
+  /// What the row needs now: its plan's part not assigned yet, or what
+  /// it's overspent (`needOf`). 0: nothing.
+  final int needMinor;
+
+  /// Of [needMinor], what is its plan's part (`planNeedOf`): Assign sets
+  /// Assigned for that, and covers overspending otherwise.
+  final int planNeedMinor;
+
+  /// Under its plan with money already in: said quietly, no link.
+  final int? underPlanMinor;
 
   /// How often a recurring payment comes, and where it sits in its group,
   /// for Budget's groups under Recurring payments as the computer has them
@@ -1038,6 +1069,65 @@ PhoneSnapshot snapshotOf(
 
   final spending = [for (final id in budget.lines.keys) ?data.accounts[id]];
   final aheadBy = spentAhead(data, budget, periodEnd: period.end, today: today);
+  // What each Budget row says about its money, as the computer's rows
+  // say it (#774, the computer's #764).
+  final finished = period.end.isBefore(dateOnly(today));
+  final rowSays =
+      <
+        int,
+        ({
+          RowReady? ready,
+          bool partIn,
+          bool notPaid,
+          int need,
+          int planNeed,
+          int? under,
+        })
+      >{};
+  ({
+    RowReady? ready,
+    bool partIn,
+    bool notPaid,
+    int need,
+    int planNeed,
+    int? under,
+  })
+  rowsOf(int id) => rowSays.putIfAbsent(id, () {
+    final line = budget.lines[id]!;
+    final plan = line.plan;
+    final ready = readyOf(data, budget, id);
+    final all = ready != null && ready.ready >= ready.whole;
+    final stoodOn =
+        ready?.unpaid ?? (plan?.dueHere ?? false ? plan!.due : null);
+    final planNeed = planNeedOf(data, budget, id, finished: finished);
+    final need = needOf(
+      data,
+      budget,
+      id,
+      finished: finished,
+      ahead: aheadBy[id] != null,
+    );
+    return (
+      ready: ready,
+      partIn:
+          ready != null &&
+          ready.unpaid == null &&
+          !all &&
+          plan != null &&
+          plan.planned > 0 &&
+          line.toAssign == 0,
+      notPaid:
+          ready != null &&
+          typeOf(data, id) == CategoryType.bill &&
+          stoodOn != null &&
+          stoodOn.isBefore(dateOnly(today)),
+      need: need,
+      planNeed: planNeed,
+      under: line.toAssign > 0 && planNeed == 0 && need == 0
+          ? line.toAssign
+          : null,
+    );
+  });
   final saved = fundCategoryIds(data, savingsCurrency(data));
   return PhoneSnapshot(
     madeAt: madeAt,
@@ -1127,6 +1217,12 @@ PhoneSnapshot snapshotOf(
               _ => null,
             },
             goal: typeOf(data, c.id) == CategoryType.goal,
+            ready: rowsOf(c.id).ready,
+            partIn: rowsOf(c.id).partIn,
+            notPaid: rowsOf(c.id).notPaid,
+            needMinor: rowsOf(c.id).need,
+            planNeedMinor: rowsOf(c.id).planNeed,
+            underPlanMinor: rowsOf(c.id).under,
             currency: budget.lines[c.id]!.currency,
             // Its own Paid from (#180), else where its last row was paid.
             paidFromId: (data.paidFrom[c.id] ?? paidFrom[c.id])?.toString(),

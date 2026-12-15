@@ -13546,6 +13546,24 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Short {amount} on {date} if the Funds are spent today.'**
   String planWorstShortFunds(String amount, String date);
+
+  /// The phone's Move money sheet, going out: a category that needs more than this one has.
+  ///
+  /// In en, this message translates to:
+  /// **'needs {need}, a tap moves {amount}'**
+  String phoneMoveNeedsGets(String need, String amount);
+
+  /// The phone's Move money sheet, over the list, coming in: one tap on a line moves the money.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap where the {amount} comes from'**
+  String phoneMoveTapFrom(String amount);
+
+  /// The phone's Move money sheet, over the list, going out: one tap on a line moves the money.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap where the {amount} goes'**
+  String phoneMoveTapTo(String amount);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

@@ -10223,4 +10223,19 @@ class WordsEn extends Words {
   String planWorstShortFunds(String amount, String date) {
     return 'Short $amount on $date if the Funds are spent today.';
   }
+
+  @override
+  String phoneMoveNeedsGets(String need, String amount) {
+    return 'needs $need, a tap moves $amount';
+  }
+
+  @override
+  String phoneMoveTapFrom(String amount) {
+    return 'Tap where the $amount comes from';
+  }
+
+  @override
+  String phoneMoveTapTo(String amount) {
+    return 'Tap where the $amount goes';
+  }
 }

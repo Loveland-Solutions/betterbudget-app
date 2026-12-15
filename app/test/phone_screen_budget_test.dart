@@ -550,13 +550,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('open-move-$groceries')));
     await tester.pumpAndSettle();
-    // Out of Groceries into another category.
-    await tester.tap(find.byKey(ValueKey('move-choice-$other')));
+    // Out of Groceries into another category: one tap on its line.
+    await tester.tap(find.byKey(const ValueKey('move-out')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('move-amount')), '1000');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('move-warning')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('move-go')));
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('move-choice-$other')),
+        matching: find.textContaining('then'),
+      ),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(ValueKey('move-choice-$other')));
+    await tester.tap(find.byKey(ValueKey('move-choice-$other')));
     await settle();
     expect(assigned(groceries), 29900000);
     expect(assigned(other), 100000);
@@ -568,17 +576,182 @@ void main() {
     // More than it has: said first, and Move still goes ahead.
     await tester.tap(find.byKey(ValueKey('open-move-$groceries')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('move-choice-none')));
+    await tester.tap(find.byKey(const ValueKey('move-out')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('move-amount')),
       '999999999',
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('move-warning')), findsOneWidget);
-    // No category picked is said, and nothing moves.
+    // Cancel closes it, and nothing moves.
     await tester.tap(find.byKey(const ValueKey('move-cancel')));
     await tester.pumpAndSettle();
     expect(assigned(groceries), 30000000);
+  });
+
+  testWidgets('a payment on Budget has its bar and how much is ready, a '
+      'row that needs money asks on the row, and the move sheet moves money '
+      'with one tap (#774)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int rent, dining;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      final checking = data.balanceSheetAccounts.first.id;
+      rent = await db.createCategory('Rent');
+      await db.setCategoryPlan(
+        rent,
+        CategoryPlan(
+          categoryId: rent,
+          kind: PlanKind.byDate,
+          amount: 150000000,
+          start: DateTime(2026, 9, 1),
+          due: DateTime(2026, 11, 20),
+          everyMonths: 3,
+          paidFrom: checking,
+        ),
+      );
+      await db.ensurePlanBills(phoneNow, only: rent);
+      await db.setBudgetAmount(
+        rent,
+        DateTime(2026, 10),
+        DateTime(2026, 10, 31),
+        50000000,
+      );
+      data = await db.loadLedger();
+      dining = data.accounts.values
+          .firstWhere((a) => a.isCategory && a.name == 'Dining out')
+          .id;
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await toBudget(tester);
+    final rentRow = store.categories.firstWhere((c) => c.id == '$rent');
+    expect(rentRow.ready, isNotNull);
+    expect(rentRow.ready!.whole, 150000000);
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey('ready-$rent')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('ready-$rent')),
+        matching: find.textContaining('of ₮1,500,000 ready'),
+      ),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_budget_ready.png'),
+    );
+    // Rent has ₮500,000 in and asks for the rest of its part: "more", so it
+    // can't read as replacing it, and one tap adds it.
+    final rentNeed = rentRow.needMinor;
+    expect(rentNeed, greaterThan(0));
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('ask-$rent')),
+        matching: find.textContaining('more'),
+      ),
+      findsOneWidget,
+    );
+    int assigned(int id) => snapshotOf(
+      data,
+      today: phoneNow,
+      madeAt: phoneNow,
+    ).categories.firstWhere((c) => c.id == '$id').assignedMinor;
+    await tester.tap(find.byKey(ValueKey('ask-$rent')));
+    await settle();
+    expect(assigned(rent), 50000000 + rentNeed);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(assigned(rent), 50000000);
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+        .removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    // Dining out is overspent: its row asks, and the ask covers it or
+    // opens the sheet.
+    final diningRow = store.categories.firstWhere((c) => c.id == '$dining');
+    expect(diningRow.needMinor, greaterThan(0));
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey('ask-$dining')),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    // The sheet, from the row's own Move money.
+    await tester.tap(find.byKey(ValueKey('ask-$dining')).first);
+    await tester.pumpAndSettle();
+    if (find.byKey(const ValueKey('move-into')).evaluate().isEmpty) {
+      // Not assigned covered it with one tap: Undo, then open the sheet.
+      await settle();
+      await tester.tap(find.text('Undo'));
+      await settle();
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+          .removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Dining out').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dining out').first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(ValueKey('open-move-$dining')));
+      await tester.tap(find.byKey(ValueKey('open-move-$dining')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const ValueKey('move-into')), findsOneWidget);
+    // What a tap does, with the amount, before anything is tapped.
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('move-heading'))).data,
+      startsWith('Tap where the ₮'),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_move_sheet.png'),
+    );
+    // One tap on a line moves what the row needs into it.
+    final before = leftNow(
+      store.categories.firstWhere((c) => c.id == '$dining'),
+      store.waiting,
+    );
+    await tester.tap(find.byKey(ValueKey('move-choice-$rent')));
+    await settle();
+    expect(find.byKey(const ValueKey('move-done')), findsOneWidget);
+    expect(
+      leftNow(
+        store.categories.firstWhere((c) => c.id == '$dining'),
+        store.waiting,
+      ),
+      before + diningRow.needMinor,
+    );
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(
+      leftNow(
+        store.categories.firstWhere((c) => c.id == '$dining'),
+        store.waiting,
+      ),
+      before,
+    );
   });
 
   testWidgets('Edit on a Budget row opens the category on its type cards, '
