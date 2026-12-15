@@ -13420,6 +13420,90 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Money in'**
   String get entryMoneyIn;
+
+  /// Forecast, the key above the chart, while the first worst-case switch is on (#760): what's left in day-to-day categories (groceries, gas, household) goes out at once, today and on the first day of each later month, not a day at a time. Same chip as planRailSpend; the words say the switch is on so it can't be forgotten.
+  ///
+  /// In en, this message translates to:
+  /// **'Day-to-day −{amount}, all at once'**
+  String planRailSpendAtOnce(String amount);
+
+  /// Forecast, the key above the chart, only while the second worst-case switch is on (#760): everything in the Funds and Goals paid from this account (car repairs, Tsagaan Sar) counted as spent today. Funds is the category type's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Funds −{amount}, all at once'**
+  String planRailFunds(String amount);
+
+  /// Forecast, the box that opens from the Day-to-day chip: the first worst-case switch, a checkbox (#760). On, everything left in day-to-day categories comes out today instead of a little each day. Read as what happens, not an order.
+  ///
+  /// In en, this message translates to:
+  /// **'Spend what\'s left today'**
+  String get planWorstAtOnce;
+
+  /// Forecast, under planWorstAtOnce: which categories it takes and how much today; later months go out whole on their first day. names is a list of category names.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}: {amount} today, then each month\'s whole amount on its 1st.'**
+  String planWorstAtOnceMonth(String names, String amount);
+
+  /// As planWorstAtOnceMonth, for a budget that runs by paycheck rather than by month.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}: {amount} today, then each pay period\'s whole amount on its first day.'**
+  String planWorstAtOncePay(String names, String amount);
+
+  /// Forecast, the box that opens from the Day-to-day chip: the second worst-case switch, a checkbox (#760). On, everything in the Funds and Goals paid from this account is counted as spent today. Shown only while some Fund or Goal has money in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Spend the Funds today too'**
+  String get planWorstFunds;
+
+  /// Forecast, under planWorstFunds: the Funds and Goals it takes and what is in them now. names is a list of category names.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}: {amount}.'**
+  String planWorstFundsSay(String names, String amount);
+
+  /// A list of category names cut short: the first three, then how many more. Used inside planWorstAtOnceMonth, planWorstAtOncePay and planWorstFundsSay.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} and {count} more'**
+  String planNamesMore(String names, int count);
+
+  /// Forecast, in coral above the card's title, only when the worst-case switches are what make the balance go to zero or below (without them it holds up) (#760). A real shortfall says planShortAhead instead.
+  ///
+  /// In en, this message translates to:
+  /// **'Short {amount} on {date} if you spend it all today.'**
+  String planWorstShort(String amount, String date);
+
+  /// Sidebar, tooltip on Runs out under an account, when only the forecast's worst-case switches make it run out (#760). Otherwise planRunsOutBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs out on {date} · {amount} short, if you spend it all today'**
+  String planRunsOutIfAllNow(String date, String amount);
+
+  /// As planRunsOutIfAllNow when the balance lands exactly on zero that day.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs out on {date}, if you spend it all today'**
+  String planRunsOutZeroIfAllNow(String date);
+
+  /// Forecast chart: the name written inside the shaded band where it is widest, the same name as the Day-to-day chip in the key (#760: a first-time reader could not tell what the band was).
+  ///
+  /// In en, this message translates to:
+  /// **'Day-to-day'**
+  String get planBandName;
+
+  /// Forecast, the ⓘ beside the word Forecast, in place of planForecastWhatBand while the first worst-case switch is on (#760).
+  ///
+  /// In en, this message translates to:
+  /// **'The shaded band is the budget’s day-to-day spending, all of what\'s left going out at once.'**
+  String get planForecastWhatBandAtOnce;
+
+  /// Forecast chart: the small card shown while the pointer is on the shaded band (#760), listing what makes it up, each category with its amount. date is the forecast's last day.
+  ///
+  /// In en, this message translates to:
+  /// **'Day-to-day before {date}'**
+  String planBandCardTitle(String date);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

@@ -9699,4 +9699,67 @@ class WordsMn extends Words {
 
   @override
   String get entryMoneyIn => 'Орсон';
+
+  @override
+  String planRailSpendAtOnce(String amount) {
+    return 'Өдөр тутмын зардал −$amount, нэг дор';
+  }
+
+  @override
+  String planRailFunds(String amount) {
+    return 'Сангууд −$amount, нэг дор';
+  }
+
+  @override
+  String get planWorstAtOnce => 'Үлдсэнийг өнөөдөр зарцуулах';
+
+  @override
+  String planWorstAtOnceMonth(String names, String amount) {
+    return '$names: өнөөдөр $amount, дараа нь сар бүрийн дүн бүхэлдээ тухайн сарын 1-нд.';
+  }
+
+  @override
+  String planWorstAtOncePay(String names, String amount) {
+    return '$names: өнөөдөр $amount, дараа нь цалингийн үе бүрийн дүн бүхэлдээ эхний өдөр нь.';
+  }
+
+  @override
+  String get planWorstFunds => 'Сангуудыг ч өнөөдөр зарцуулах';
+
+  @override
+  String planWorstFundsSay(String names, String amount) {
+    return '$names: $amount.';
+  }
+
+  @override
+  String planNamesMore(String names, int count) {
+    return '$names болон өөр $count';
+  }
+
+  @override
+  String planWorstShort(String amount, String date) {
+    return 'Өнөөдөр бүгдийг нь зарцуулбал $date-нд $amount дутна.';
+  }
+
+  @override
+  String planRunsOutIfAllNow(String date, String amount) {
+    return 'Өнөөдөр бүгдийг нь зарцуулбал мөнгө дуусах өдөр: $date · $amount дутна';
+  }
+
+  @override
+  String planRunsOutZeroIfAllNow(String date) {
+    return 'Өнөөдөр бүгдийг нь зарцуулбал мөнгө дуусах өдөр: $date';
+  }
+
+  @override
+  String get planBandName => 'Өдөр тутмын';
+
+  @override
+  String get planForecastWhatBandAtOnce =>
+      'Сүүдэрлэсэн хэсэг нь төсвийн өдөр тутмын зардал бөгөөд үлдсэн бүх нь нэг дор гарна.';
+
+  @override
+  String planBandCardTitle(String date) {
+    return '$date-с өмнөх өдөр тутмын зардал';
+  }
 }
