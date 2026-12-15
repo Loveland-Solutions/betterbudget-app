@@ -1203,7 +1203,10 @@ class WordsMn extends Words {
   }
 
   @override
-  String get planSpanToIncome => 'Орлого хүртэл';
+  String get planSpanNextPay => 'Дараагийн цалин';
+
+  @override
+  String get planSpanTwoPays => 'Хоёр цалин';
 
   @override
   String planSpanDays(int count) {

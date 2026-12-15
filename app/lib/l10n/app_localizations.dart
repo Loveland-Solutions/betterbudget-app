@@ -1740,11 +1740,17 @@ abstract class Words {
   /// **'Look as far as {date}'**
   String planShortAheadTip(String date);
 
-  /// Forecast, how-far-ahead buttons: run to the next income. The dropdown this replaced said 'Until your income on 12.01'; the chart's end date says the date now.
+  /// Forecast, how-far-ahead buttons: run to the next payday, its pay drawn arriving. Beside 'Two paychecks'; the chart's end date says the date.
   ///
   /// In en, this message translates to:
-  /// **'To income'**
-  String get planSpanToIncome;
+  /// **'Next paycheck'**
+  String get planSpanNextPay;
+
+  /// Forecast, how-far-ahead buttons: run past the next payday to the one after, both paychecks drawn arriving (owner, 2026-12-15: the buttons should tell the truth).
+  ///
+  /// In en, this message translates to:
+  /// **'Two paychecks'**
+  String get planSpanTwoPays;
 
   /// Forecast, how-far-ahead buttons: a fixed number of days from today. Kept short: it sits in a row of buttons.
   ///

@@ -1812,9 +1812,13 @@
       }
     }
   },
-  "planSpanToIncome": "To income",
-  "@planSpanToIncome": {
-    "description": "Forecast, how-far-ahead buttons: run to the next income. The dropdown this replaced said 'Until your income on 12.01'; the chart's end date says the date now."
+  "planSpanNextPay": "Next paycheck",
+  "@planSpanNextPay": {
+    "description": "Forecast, how-far-ahead buttons: run to the next payday, its pay drawn arriving. Beside 'Two paychecks'; the chart's end date says the date."
+  },
+  "planSpanTwoPays": "Two paychecks",
+  "@planSpanTwoPays": {
+    "description": "Forecast, how-far-ahead buttons: run past the next payday to the one after, both paychecks drawn arriving (owner, 2026-12-15: the buttons should tell the truth)."
   },
   "planSpanDays": "{count} days",
   "@planSpanDays": {
