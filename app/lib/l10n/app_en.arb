@@ -2720,9 +2720,9 @@
   "@planSaved": {
     "description": "Budget page: quiet heading above the safety net’s category, under the spending categories"
   },
-  "planFunds": "Funds",
+  "planFunds": "Costs that come up",
   "@planFunds": {
-    "description": "Budget page, Spending tab: heading over the Fund categories (#469); the plural of planTypeFund"
+    "description": "Budget page, Spending tab: heading over the categories saved for with no date (#469). The same words as planTypeFund (owner, 2026-12-15)."
   },
   "planBillLeftTip": "Put aside for its next payment.",
   "@planBillLeftTip": {
@@ -11868,9 +11868,13 @@
       }
     }
   },
-  "goalsTitle": "Goals",
+  "goalsShort": "Goals",
+  "@goalsShort": {
+    "description": "Phone, Savings page: the last of five small stops across the top, where goalsTitle doesn't fit (about 65 pixels)"
+  },
+  "goalsTitle": "Savings goals",
   "@goalsTitle": {
-    "description": "Savings page: heading of the goals section, under the four steps"
+    "description": "Heading over the savings goals: on the Savings page under the four steps, and on the Budget page (the plural of planTypeGoal)"
   },
   "goalsSubtitle": "Things with a date: a wedding, school, a car, a home.",
   "@goalsSubtitle": {
@@ -12141,9 +12145,9 @@
   "@planTypeDayFor": {
     "description": "Day-to-day card: examples, under what it means"
   },
-  "planTypeFund": "Fund",
+  "planTypeFund": "Costs that come\u00a0up",
   "@planTypeFund": {
-    "description": "Type card: money saved a little each month, with no date, and spent when something comes up (car repairs)"
+    "description": "Type card: money saved a little each month, with no date, and spent when something comes up (car repairs). A space that doesn't break keeps 'come up' together where the phone's card wraps."
   },
   "planTypeFundMeans": "You save a little each month and spend it when something comes up.",
   "@planTypeFundMeans": {
@@ -12169,7 +12173,7 @@
   "@planTypeBillFor": {
     "description": "Bill card: examples"
   },
-  "planTypeGoal": "Goal",
+  "planTypeGoal": "Savings goal",
   "@planTypeGoal": {
     "description": "Type card: the household's own money, wanted ready by a date and then spent by the household; once or every year"
   },
@@ -14572,18 +14576,18 @@
   },
   "planRailSpendAtOnce": "Day-to-day −{amount}, all at once",
   "@planRailSpendAtOnce": {"description": "Forecast, the key above the chart, while the first worst-case switch is on (#760): what's left in day-to-day categories (groceries, gas, household) goes out at once, today and on the first day of each later month, not a day at a time. Same chip as planRailSpend; the words say the switch is on so it can't be forgotten.", "placeholders": {"amount": {"type": "String"}}},
-  "planRailFunds": "Funds −{amount}, all at once",
-  "@planRailFunds": {"description": "Forecast, the key above the chart, only while the second worst-case switch is on (#760): everything in the Funds and Goals paid from this account (car repairs, Tsagaan Sar) counted as spent today. Funds is the category type's name.", "placeholders": {"amount": {"type": "String"}}},
+  "planRailFunds": "Money put aside −{amount}, all at once",
+  "@planRailFunds": {"description": "Forecast, the key above the chart, only while the second worst-case switch is on (#760): everything in the categories of two types, Costs that come up and Savings goals, paid from this account (car repairs, Tsagaan Sar) counted as spent today.", "placeholders": {"amount": {"type": "String"}}},
   "planWorstAtOnce": "Spend what's left today",
   "@planWorstAtOnce": {"description": "Forecast, the box that opens from the Day-to-day chip: the first worst-case switch, a checkbox (#760). On, everything left in day-to-day categories comes out today instead of a little each day. Read as what happens, not an order."},
   "planWorstAtOnceMonth": "{names}: {amount} today, then each month's whole amount on its 1st.",
   "@planWorstAtOnceMonth": {"description": "Forecast, under planWorstAtOnce: which categories it takes and how much today; later months go out whole on their first day. names is a list of category names.", "placeholders": {"names": {"type": "String"}, "amount": {"type": "String"}}},
   "planWorstAtOncePay": "{names}: {amount} today, then each pay period's whole amount on its first day.",
   "@planWorstAtOncePay": {"description": "As planWorstAtOnceMonth, for a budget that runs by paycheck rather than by month.", "placeholders": {"names": {"type": "String"}, "amount": {"type": "String"}}},
-  "planWorstFunds": "Spend the Funds today too",
-  "@planWorstFunds": {"description": "Forecast, the box that opens from the Day-to-day chip: the second worst-case switch, a checkbox (#760). On, everything in the Funds and Goals paid from this account is counted as spent today. Shown only while some Fund or Goal has money in it."},
+  "planWorstFunds": "Count the money put aside as spent today",
+  "@planWorstFunds": {"description": "Forecast, the box that opens from the Day-to-day chip: the second worst-case switch, a checkbox (#760). On, everything in Costs that come up and Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it."},
   "planWorstFundsSay": "{names}: {amount}.",
-  "@planWorstFundsSay": {"description": "Forecast, under planWorstFunds: the Funds and Goals it takes and what is in them now. names is a list of category names.", "placeholders": {"names": {"type": "String"}, "amount": {"type": "String"}}},
+  "@planWorstFundsSay": {"description": "Forecast, under planWorstFunds: the categories it takes and what is in them now. names is a list of category names.", "placeholders": {"names": {"type": "String"}, "amount": {"type": "String"}}},
   "planNamesMore": "{names} and {count} more",
   "@planNamesMore": {"description": "A list of category names cut short: the first three, then how many more. Used inside planWorstAtOnceMonth, planWorstAtOncePay and planWorstFundsSay.", "placeholders": {"names": {"type": "String"}, "count": {"type": "int"}}},
   "planWorstShort": "Short {amount} on {date} if you spend it all today.",
@@ -14606,8 +14610,8 @@
   "@planRunsOutTodayIfSpent": {"description": "As planRunsOutIfSpent when that day is today."},
   "planRunsOutTodayIfAllNow": "Runs out today · {amount} short, if you spend it all today",
   "@planRunsOutTodayIfAllNow": {"description": "Sidebar tooltip, as planRunsOutIfAllNow when that day is today.", "placeholders": {"amount": {"type": "String"}}},
-  "planWorstShortFunds": "Short {amount} on {date} if the Funds are spent today.",
-  "@planWorstShortFunds": {"description": "As planWorstShort when only the second switch (the Funds) is on.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
+  "planWorstShortFunds": "Short {amount} on {date} if the money put aside is spent today.",
+  "@planWorstShortFunds": {"description": "As planWorstShort when only the second switch (the money put aside) is on.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
   "planNamesAnd": "{names} and {last}",
   "@planNamesAnd": {"description": "A short list of category names: all but the last joined by commas, then the last (Groceries, Gas and Household).", "placeholders": {"names": {"type": "String"}, "last": {"type": "String"}}},
   "phoneMoveNeedsGets": "needs {need}, a tap moves {amount}",

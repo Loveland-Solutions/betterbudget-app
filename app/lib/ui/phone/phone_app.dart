@@ -979,35 +979,75 @@ class _Draft extends ChangeNotifier {
   });
 }
 
-/// Money to spend first; then, where null stands for the **Bills** heading,
-/// the categories whose money is waiting for a bill (owner, 2026-10-07:
-/// rent's money read as money to spend).
-/// Money to spend first: those in no group, then each group under its
-/// name, A to Z, as on the computer (#100); then Bills. A string is a
-/// group's heading, null the Bills heading.
-List<Object?> _spendThenBills(List<PhoneCategory> categories) {
-  final spend = [
+/// A section's heading on Budget: the type its categories are, or null for
+/// **Saved**, the safety net.
+class _SectionMark {
+  const _SectionMark(this.type);
+  final CategoryType? type;
+}
+
+/// Budget's categories in the computer's sections (owner, 2026-12-15, #426:
+/// "phone should be the same"): Day-to-day (those in no group, then each
+/// group under its name, A to Z, #100), Costs that come up, Recurring
+/// payments, Savings goals, then Saved. A lone section has no heading, but
+/// Recurring payments always does, as it carries what is still to assign.
+/// A string is a group's heading.
+List<Object> _inSections(List<PhoneCategory> categories) {
+  List<PhoneCategory> of(CategoryType type) => [
     for (final c in categories)
-      if (c.due == null) c,
+      if (!c.saved && c.kind == type) c,
   ];
+  final spend = of(CategoryType.dayToDay);
   // One heading whatever the case, as first spelt.
   final groups = <String, String>{
     for (final g in [for (final c in spend.reversed) ?c.group])
       g.toLowerCase(): g,
   };
   final keys = groups.keys.toList()..sort();
+  final sections = <(CategoryType?, List<Object>)>[
+    (
+      CategoryType.dayToDay,
+      [
+        ...spend.where((c) => c.group == null),
+        for (final g in keys) ...[
+          groups[g]!,
+          ...spend.where((c) => c.group?.toLowerCase() == g),
+        ],
+      ],
+    ),
+    (CategoryType.fund, of(CategoryType.fund)),
+    (CategoryType.bill, _byRepeat(of(CategoryType.bill))),
+    (CategoryType.goal, _goalsByDate(of(CategoryType.goal))),
+    (
+      null,
+      [
+        for (final c in categories)
+          if (c.saved) c,
+      ],
+    ),
+  ].where((s) => s.$2.isNotEmpty).toList();
   return [
-    ...spend.where((c) => c.group == null),
-    for (final g in keys) ...[
-      groups[g]!,
-      ...spend.where((c) => c.group?.toLowerCase() == g),
+    for (final (type, rows) in sections) ...[
+      if (sections.length > 1 || type == CategoryType.bill) _SectionMark(type),
+      ...rows,
     ],
-    if (categories.any((c) => c.due != null)) null,
-    ..._byRepeat([
-      for (final c in categories)
-        if (c.due != null) c,
-    ]),
   ];
+}
+
+/// Savings goals as the computer lists them: one that's behind first, then
+/// the soonest date, one with no date ahead last; ties by name.
+List<PhoneCategory> _goalsByDate(List<PhoneCategory> goals) {
+  int rank(PhoneCategory c) => c.behind
+      ? 0
+      : c.due == null
+      ? 2
+      : 1;
+  return goals..sort((a, b) {
+    final r = rank(a).compareTo(rank(b));
+    if (r != 0) return r;
+    final at = (a.due ?? DateTime(9999)).compareTo(b.due ?? DateTime(9999));
+    return at != 0 ? at : compareNames(a.name, b.name);
+  });
 }
 
 /// A how-often group's heading under Recurring payments.
@@ -1019,8 +1059,7 @@ class _RepeatMark {
 /// The recurring payments grouped by how often they come, as on the
 /// computer (owner, 2026-12-02, sketch A): every month first, a heading
 /// over each group only with two or more, and inside a group by the day
-/// of the month or the date it waits on, so nothing moves all month. Goals
-/// follow, as they did.
+/// of the month or the date it waits on, so nothing moves all month.
 List<Object> _byRepeat(List<PhoneCategory> dated) {
   // A category made here carries its plan; the computer's carry their group.
   RepeatKey? keyOf(PhoneCategory c) =>
@@ -1028,10 +1067,9 @@ List<Object> _byRepeat(List<PhoneCategory> dated) {
   DateTime placeOf(PhoneCategory c) =>
       c.repeatAt ??
       (c.plan == null ? DateTime(9999) : repeatPlace(c.plan!, due: c.due));
-  bool isGoal(PhoneCategory c) => c.goal || c.type == CategoryType.goal;
   final payments = [
     for (final c in dated)
-      if (!isGoal(c) && keyOf(c) != null) c,
+      if (keyOf(c) != null) c,
   ];
   payments.sort((a, b) {
     final g = compareRepeat(keyOf(a)!, keyOf(b)!);
@@ -1044,13 +1082,11 @@ List<Object> _byRepeat(List<PhoneCategory> dated) {
   return [
     // Dated with nothing to group by: first, before any heading.
     for (final c in dated)
-      if (!isGoal(c) && keyOf(c) == null) c,
+      if (keyOf(c) == null) c,
     for (final c in payments) ...[
       if (keys.length > 1 && keyOf(c) != last) _RepeatMark(last = keyOf(c)!),
       c,
     ],
-    for (final c in dated)
-      if (isGoal(c)) c,
   ];
 }
 
@@ -1070,8 +1106,12 @@ class _GroupHeading extends StatelessWidget {
   );
 }
 
-class _BillsHeading extends StatelessWidget {
-  const _BillsHeading({this.toSetAside});
+/// A section's name over its categories on Budget: larger and in full ink,
+/// so a group's heading inside it reads as under it.
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(this.type, {this.toSetAside});
+
+  final CategoryType? type;
 
   /// What this period's recurring payments still ask to be assigned, as
   /// the computer says it beside its heading (owner, 2026-12-02).
@@ -1079,14 +1119,27 @@ class _BillsHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+    padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          context.t.phoneBills,
-          key: const ValueKey('bills-heading'),
-          style: onest(14, weight: 600, color: Mid.ink2),
+        Semantics(
+          header: true,
+          child: Text(
+            switch (type) {
+              CategoryType.dayToDay => context.t.planTypeDay,
+              CategoryType.fund => context.t.planFunds,
+              CategoryType.bill => context.t.phoneBills,
+              CategoryType.goal => context.t.goalsTitle,
+              null => context.t.planSaved,
+            },
+            key: ValueKey(
+              type == CategoryType.bill
+                  ? 'bills-heading'
+                  : 'section-heading-${type?.name ?? 'saved'}',
+            ),
+            style: onest(16, weight: 700),
+          ),
         ),
         if (toSetAside case final s?)
           Padding(
@@ -1866,7 +1919,7 @@ class _BudgetScreenState extends State<_BudgetScreen> {
       final inBudget = snapshot.budgetCurrency ?? Currency.mnt;
       var stillAsked = 0;
       for (final c in store.categories) {
-        if (c.due == null || c.goal || c.type == CategoryType.goal) continue;
+        if (c.saved || c.due == null || c.kind == CategoryType.goal) continue;
         if (c.currency != inBudget) continue;
         // Paid already this period: what it asks covers money gone.
         if (c.spentMinor > 0) continue;
@@ -1887,7 +1940,7 @@ class _BudgetScreenState extends State<_BudgetScreen> {
               formatShort(stillAsked, currency: inBudget),
               monthName(t, today.month),
             );
-      final listed = <Object?>[
+      final listed = <Object>[
         for (final sum in snapshot.sums)
           _PhoneSum(
             sum,
@@ -1906,12 +1959,13 @@ class _BudgetScreenState extends State<_BudgetScreen> {
             ),
           ),
         ?band,
-        ..._spendThenBills(store.categories),
+        ..._inSections(store.categories),
       ];
-      // "+ New category" ends the money to spend, where the new row lands.
-      final newAt = listed.contains(null)
-          ? listed.indexOf(null)
-          : listed.length;
+      // "+ New category" ends Day-to-day, near the top of the list.
+      final after = listed.indexWhere(
+        (x) => x is _SectionMark && x.type != CategoryType.dayToDay,
+      );
+      final newAt = after < 0 ? listed.length : after;
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
         child: Column(
@@ -2011,8 +2065,13 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                       );
                     }
                     final item = listed[i > newAt ? i - 1 : i];
-                    if (item == null) {
-                      return _BillsHeading(toSetAside: toSetAside);
+                    if (item is _SectionMark) {
+                      return _SectionHeading(
+                        item.type,
+                        toSetAside: item.type == CategoryType.bill
+                            ? toSetAside
+                            : null,
+                      );
                     }
                     if (item is _RepeatMark) {
                       return _GroupHeading(
@@ -4861,7 +4920,11 @@ class _CategoryMenuState extends State<_CategoryMenu> {
     ];
     final bills = [
       for (final c in categories)
-        if (c.due != null) c,
+        if (c.due != null && c.kind != CategoryType.goal) c,
+    ];
+    final goals = [
+      for (final c in categories)
+        if (c.due != null && c.kind == CategoryType.goal) c,
     ];
     Widget category(PhoneCategory c) => _item(
       key: ValueKey('menu-${c.id}'),
@@ -4918,6 +4981,10 @@ class _CategoryMenuState extends State<_CategoryMenu> {
         if (bills.isNotEmpty) ...[
           _heading(t.phoneBills),
           for (final c in bills) category(c),
+        ],
+        if (goals.isNotEmpty) ...[
+          _heading(t.goalsTitle),
+          for (final c in goals) category(c),
         ],
         if (widget.transfers.isNotEmpty) ...[
           _heading(t.phoneMoveToAccount),

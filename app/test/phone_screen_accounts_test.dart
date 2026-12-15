@@ -229,10 +229,10 @@ void main() {
     final line = find.byKey(const ValueKey('forecast-worst-chip'));
     await tester.ensureVisible(line);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Funds −'), findsNothing);
+    expect(find.textContaining('Money put aside −'), findsNothing);
     await tester.tap(line);
     await tester.pumpAndSettle();
-    expect(find.text('Spend the Funds today too'), findsOneWidget);
+    expect(find.text('Count the money put aside as spent today'), findsOneWidget);
     expect(find.textContaining('Car repairs'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('forecast-worst-funds')));
     await tester.pump();
@@ -244,7 +244,7 @@ void main() {
     expect(data.prefs['forecast.atOnce'], isNull);
     await tester.tap(find.byKey(const ValueKey('forecast-worst-done')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Funds −'), findsOneWidget);
+    expect(find.textContaining('Money put aside −'), findsOneWidget);
   });
 
   group('reconcile on the phone (#530)', () {

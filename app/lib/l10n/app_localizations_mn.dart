@@ -1749,7 +1749,7 @@ class WordsMn extends Words {
   String get planSaved => 'Хуримтлал';
 
   @override
-  String get planFunds => 'Сангууд';
+  String get planFunds => 'Гарч болзошгүй зардал';
 
   @override
   String get planBillLeftTip =>
@@ -7695,7 +7695,10 @@ class WordsMn extends Words {
   }
 
   @override
-  String get goalsTitle => 'Зорилго';
+  String get goalsShort => 'Зорилго';
+
+  @override
+  String get goalsTitle => 'Хуримтлалын зорилго';
 
   @override
   String get goalsSubtitle =>
@@ -7855,7 +7858,7 @@ class WordsMn extends Words {
   String get planTypeDayFor => 'Хүнс, шатахуун';
 
   @override
-  String get planTypeFund => 'Сан';
+  String get planTypeFund => 'Гарч болзошгүй зардал';
 
   @override
   String get planTypeFundMeans =>
@@ -7878,7 +7881,7 @@ class WordsMn extends Words {
   String get planTypeBillFor => 'Түрээс, даатгал, сургалтын төлбөр';
 
   @override
-  String get planTypeGoal => 'Зорилго';
+  String get planTypeGoal => 'Хуримтлалын зорилго';
 
   @override
   String get planTypeGoalMeans =>
@@ -9721,7 +9724,7 @@ class WordsMn extends Words {
 
   @override
   String planRailFunds(String amount) {
-    return 'Сангууд −$amount, нэг дор';
+    return 'Хойш тавьсан мөнгө −$amount, нэг дор';
   }
 
   @override
@@ -9738,7 +9741,8 @@ class WordsMn extends Words {
   }
 
   @override
-  String get planWorstFunds => 'Сангуудыг ч өнөөдөр зарцуулах';
+  String get planWorstFunds =>
+      'Хойш тавьсан мөнгийг өнөөдөр зарцуулсан гэж тооцох';
 
   @override
   String planWorstFundsSay(String names, String amount) {
@@ -9795,7 +9799,7 @@ class WordsMn extends Words {
 
   @override
   String planWorstShortFunds(String amount, String date) {
-    return 'Сангуудыг өнөөдөр зарцуулбал $date-нд $amount дутна.';
+    return 'Хойш тавьсан мөнгийг өнөөдөр зарцуулбал $date-нд $amount дутна.';
   }
 
   @override

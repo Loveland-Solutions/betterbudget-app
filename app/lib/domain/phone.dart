@@ -74,6 +74,8 @@ class PhoneCategory {
     this.repeat,
     this.repeatAt,
     this.goal = false,
+    this.saved = false,
+    this.behind = false,
     this.ready,
     this.partIn = false,
     this.notPaid = false,
@@ -117,6 +119,25 @@ class PhoneCategory {
   /// their total.
   final bool goal;
 
+  /// The safety net: kept, not spent, so last on Budget under **Saved**.
+  final bool saved;
+
+  /// Short of what its plan needs by now (`EnvelopeLine.short`): a savings
+  /// goal like this is listed first, as on the computer.
+  final bool behind;
+
+  /// The section it's in on Budget, as on the computer (#426): its [type],
+  /// else worked out from what it carries (a phone's file before 0.89.0).
+  CategoryType get kind =>
+      type ??
+      (goal
+          ? CategoryType.goal
+          : due != null || plan?.kind == PlanKind.byDate
+          ? CategoryType.bill
+          : plan != null && !plan!.spentEach
+          ? CategoryType.fund
+          : CategoryType.dayToDay);
+
   /// This period's Assigned and Spent as the budget read them when the
   /// snapshot was made (#528), for a row opened on Budget; [spentNow]
   /// counts the entries still waiting.
@@ -144,9 +165,10 @@ class PhoneCategory {
   /// Whether [left] is really short: past what its month still covers.
   bool overAt(int left) => left + coverMinor < 0;
 
-  /// Made here: the type its New category page picked (#429), for what its
-  /// plan can't say: a Goal, or a Fund with no amount yet. Null from a
-  /// phone before 0.89.0.
+  /// The ledger's type for it (`typeOf`). Made here: the type its New
+  /// category page picked (#429), for what its plan can't say: a goal, or
+  /// a cost that comes up with no amount yet. Null from a phone before
+  /// 0.89.0.
   final CategoryType? type;
 
   /// Made by Savings' Add a goal (#533): left out of a month of expenses
@@ -1217,6 +1239,9 @@ PhoneSnapshot snapshotOf(
               _ => null,
             },
             goal: typeOf(data, c.id) == CategoryType.goal,
+            type: typeOf(data, c.id),
+            saved: saved.contains(c.id),
+            behind: budget.lines[c.id]!.short > 0,
             ready: rowsOf(c.id).ready,
             partIn: rowsOf(c.id).partIn,
             notPaid: rowsOf(c.id).notPaid,

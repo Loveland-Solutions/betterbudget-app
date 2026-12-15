@@ -183,7 +183,7 @@ class _SavingsScreenState extends State<_SavingsScreen> {
                     ),
                   ),
                   mark: Text(
-                    t.goalsTitle,
+                    t.goalsShort,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: onest(12, color: Mid.ink2),

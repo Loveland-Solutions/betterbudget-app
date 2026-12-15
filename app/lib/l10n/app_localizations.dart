@@ -2507,10 +2507,10 @@ abstract class Words {
   /// **'Saved'**
   String get planSaved;
 
-  /// Budget page, Spending tab: heading over the Fund categories (#469); the plural of planTypeFund
+  /// Budget page, Spending tab: heading over the categories saved for with no date (#469). The same words as planTypeFund (owner, 2026-12-15).
   ///
   /// In en, this message translates to:
-  /// **'Funds'**
+  /// **'Costs that come up'**
   String get planFunds;
 
   /// Budget page, Spending tab: the first line of the tooltip on a bill's Left while it holds money, above the Move money tip (#482). It replaces the line that sat under the Bills heading.
@@ -10937,10 +10937,16 @@ abstract class Words {
   /// **'The extra goes to {name} first.'**
   String planPlanExtraTo(String name);
 
-  /// Savings page: heading of the goals section, under the four steps
+  /// Phone, Savings page: the last of five small stops across the top, where goalsTitle doesn't fit (about 65 pixels)
   ///
   /// In en, this message translates to:
   /// **'Goals'**
+  String get goalsShort;
+
+  /// Heading over the savings goals: on the Savings page under the four steps, and on the Budget page (the plural of planTypeGoal)
+  ///
+  /// In en, this message translates to:
+  /// **'Savings goals'**
   String get goalsTitle;
 
   /// Savings page: beside the Goals heading; examples of what a goal is
@@ -11177,10 +11183,10 @@ abstract class Words {
   /// **'Groceries, fuel'**
   String get planTypeDayFor;
 
-  /// Type card: money saved a little each month, with no date, and spent when something comes up (car repairs)
+  /// Type card: money saved a little each month, with no date, and spent when something comes up (car repairs). A space that doesn't break keeps 'come up' together where the phone's card wraps.
   ///
   /// In en, this message translates to:
-  /// **'Fund'**
+  /// **'Costs that come up'**
   String get planTypeFund;
 
   /// Fund card, under its name, by month
@@ -11222,7 +11228,7 @@ abstract class Words {
   /// Type card: the household's own money, wanted ready by a date and then spent by the household; once or every year
   ///
   /// In en, this message translates to:
-  /// **'Goal'**
+  /// **'Savings goal'**
   String get planTypeGoal;
 
   /// Goal card, under its name
@@ -13439,10 +13445,10 @@ abstract class Words {
   /// **'Day-to-day −{amount}, all at once'**
   String planRailSpendAtOnce(String amount);
 
-  /// Forecast, the key above the chart, only while the second worst-case switch is on (#760): everything in the Funds and Goals paid from this account (car repairs, Tsagaan Sar) counted as spent today. Funds is the category type's name.
+  /// Forecast, the key above the chart, only while the second worst-case switch is on (#760): everything in the categories of two types, Costs that come up and Savings goals, paid from this account (car repairs, Tsagaan Sar) counted as spent today.
   ///
   /// In en, this message translates to:
-  /// **'Funds −{amount}, all at once'**
+  /// **'Money put aside −{amount}, all at once'**
   String planRailFunds(String amount);
 
   /// Forecast, the box that opens from the Day-to-day chip: the first worst-case switch, a checkbox (#760). On, everything left in day-to-day categories comes out today instead of a little each day. Read as what happens, not an order.
@@ -13463,13 +13469,13 @@ abstract class Words {
   /// **'{names}: {amount} today, then each pay period\'s whole amount on its first day.'**
   String planWorstAtOncePay(String names, String amount);
 
-  /// Forecast, the box that opens from the Day-to-day chip: the second worst-case switch, a checkbox (#760). On, everything in the Funds and Goals paid from this account is counted as spent today. Shown only while some Fund or Goal has money in it.
+  /// Forecast, the box that opens from the Day-to-day chip: the second worst-case switch, a checkbox (#760). On, everything in Costs that come up and Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it.
   ///
   /// In en, this message translates to:
-  /// **'Spend the Funds today too'**
+  /// **'Count the money put aside as spent today'**
   String get planWorstFunds;
 
-  /// Forecast, under planWorstFunds: the Funds and Goals it takes and what is in them now. names is a list of category names.
+  /// Forecast, under planWorstFunds: the categories it takes and what is in them now. names is a list of category names.
   ///
   /// In en, this message translates to:
   /// **'{names}: {amount}.'**
@@ -13541,10 +13547,10 @@ abstract class Words {
   /// **'Runs out today · {amount} short, if you spend it all today'**
   String planRunsOutTodayIfAllNow(String amount);
 
-  /// As planWorstShort when only the second switch (the Funds) is on.
+  /// As planWorstShort when only the second switch (the money put aside) is on.
   ///
   /// In en, this message translates to:
-  /// **'Short {amount} on {date} if the Funds are spent today.'**
+  /// **'Short {amount} on {date} if the money put aside is spent today.'**
   String planWorstShortFunds(String amount, String date);
 
   /// The phone's Move money sheet, going out: a category that needs more than this one has.
