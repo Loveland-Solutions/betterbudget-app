@@ -1025,11 +1025,12 @@ class _KeyChip extends StatelessWidget {
               )
             else if (kind != null)
               Container(
-                width: 2.8,
-                height: 10,
+                // The same two marks as on the chart's rail.
+                width: kind == _Part.income ? 4 : 2.8,
+                height: kind == _Part.income ? 12 : 10,
                 decoration: BoxDecoration(
                   color: kind == _Part.income ? Mid.green : Mid.ink2,
-                  borderRadius: BorderRadius.circular(1.4),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
             if (kind != null) const SizedBox(width: 7),
@@ -3403,11 +3404,19 @@ class _ForecastPainter extends CustomPainter {
       // side steps back.
       final on = lit.value == (inward ? _Part.income : _Part.out);
       final dim = lit.value != null && lit.value != _Part.spend && !on;
-      final len = on ? 12.0 : 8.0;
+      // Money in is the bigger mark: there are few of them, and they are
+      // what the eye looks for (#759).
+      final len = (inward ? 11.0 : 8.0) + (on ? 4 : 0);
+      final wide = inward ? 4.0 : 2.8;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(g.xs[i] - 1.4, g.railY - (inward ? len : 0), 2.8, len),
-          const Radius.circular(1.4),
+          Rect.fromLTWH(
+            g.xs[i] - wide / 2,
+            g.railY - (inward ? len : 0),
+            wide,
+            len,
+          ),
+          Radius.circular(wide / 2),
         ),
         Paint()
           ..color = (inward ? Mid.green : Mid.ink2).withValues(

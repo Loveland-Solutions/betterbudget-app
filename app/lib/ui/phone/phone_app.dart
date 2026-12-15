@@ -6014,8 +6014,8 @@ class _AccountsScreenState extends State<_AccountsScreen> {
               label: Text(t.setupAddAccount),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
-                backgroundColor: Mid.green,
-                foregroundColor: Colors.white,
+                backgroundColor: Mid.fill,
+                foregroundColor: Mid.onFill,
                 textStyle: onest(16, weight: 600),
               ),
             ),
