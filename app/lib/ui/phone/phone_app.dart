@@ -1034,10 +1034,10 @@ List<Object> _inSections(List<PhoneCategory> categories) {
   ];
 }
 
-/// Savings goals as the computer lists them: one that's short first, then
+/// Savings goals as the computer lists them: one that's behind first, then
 /// the soonest date, one with no date ahead last; ties by name.
 List<PhoneCategory> _goalsByDate(List<PhoneCategory> goals) {
-  int rank(PhoneCategory c) => c.leftMinor < 0
+  int rank(PhoneCategory c) => c.behind
       ? 0
       : c.due == null
       ? 2
@@ -1919,7 +1919,7 @@ class _BudgetScreenState extends State<_BudgetScreen> {
       final inBudget = snapshot.budgetCurrency ?? Currency.mnt;
       var stillAsked = 0;
       for (final c in store.categories) {
-        if (c.due == null || c.kind == CategoryType.goal) continue;
+        if (c.saved || c.due == null || c.kind == CategoryType.goal) continue;
         if (c.currency != inBudget) continue;
         // Paid already this period: what it asks covers money gone.
         if (c.spentMinor > 0) continue;

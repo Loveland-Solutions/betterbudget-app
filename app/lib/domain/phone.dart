@@ -75,6 +75,7 @@ class PhoneCategory {
     this.repeatAt,
     this.goal = false,
     this.saved = false,
+    this.behind = false,
     this.ready,
     this.partIn = false,
     this.notPaid = false,
@@ -120,6 +121,10 @@ class PhoneCategory {
 
   /// The safety net: kept, not spent, so last on Budget under **Saved**.
   final bool saved;
+
+  /// Short of what its plan needs by now (`EnvelopeLine.short`): a savings
+  /// goal like this is listed first, as on the computer.
+  final bool behind;
 
   /// The section it's in on Budget, as on the computer (#426): its [type],
   /// else worked out from what it carries (a phone's file before 0.89.0).
@@ -1236,6 +1241,7 @@ PhoneSnapshot snapshotOf(
             goal: typeOf(data, c.id) == CategoryType.goal,
             type: typeOf(data, c.id),
             saved: saved.contains(c.id),
+            behind: budget.lines[c.id]!.short > 0,
             ready: rowsOf(c.id).ready,
             partIn: rowsOf(c.id).partIn,
             notPaid: rowsOf(c.id).notPaid,

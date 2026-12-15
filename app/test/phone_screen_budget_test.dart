@@ -314,12 +314,25 @@ void main() {
           PhoneAccount(id: 'a', name: 'TDB Checking', balanceMinor: 0),
         ],
         categories: [
-          const PhoneCategory(
+          PhoneCategory(
             id: 's',
             name: 'Safety net',
             leftMinor: 50000000,
-            type: CategoryType.fund,
+            // Given a date on the phone: still under Saved, and what it asks
+            // is not a recurring payment's.
+            type: CategoryType.bill,
             saved: true,
+            due: DateTime(2026, 12, 1),
+            plannedMinor: 10000000,
+          ),
+          PhoneCategory(
+            id: 'w',
+            name: 'Wedding',
+            leftMinor: 10000000,
+            type: CategoryType.goal,
+            goal: true,
+            behind: true,
+            due: DateTime(2027, 6, 1),
           ),
           PhoneCategory(
             id: 'x',
@@ -372,6 +385,7 @@ void main() {
       'Recurring payments',
       'Rent',
       'Savings goals',
+      'Wedding',
       'Laptop',
       'Christmas',
       'Saved',
@@ -391,6 +405,7 @@ void main() {
     }
 
     look();
+    expect(find.byKey(const ValueKey('recurring-to-set-aside')), findsNothing);
     await expectLater(
       find.byType(PhoneHome),
       matchesGoldenFile('goldens/phone_budget_sections.png'),
