@@ -6121,16 +6121,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String get phoneToMoneyIn => 'Change to money in';
-
-  @override
-  String get phoneIncomeNeedsMoneyIn =>
-      'To record income, tap +/− beside the amount first.';
-
-  @override
-  String get phoneToMoneyOut => 'Change to money out';
-
-  @override
   String ledgerFolderOpenedFrom(String computer) {
     return 'Opened the ledger saved on $computer';
   }
@@ -10127,4 +10117,10 @@ class WordsEn extends Words {
     );
     return '$_temp0';
   }
+
+  @override
+  String get entryMoneyOut => 'Money out';
+
+  @override
+  String get entryMoneyIn => 'Money in';
 }

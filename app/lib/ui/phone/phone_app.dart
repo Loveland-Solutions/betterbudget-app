@@ -140,6 +140,7 @@ import '../savings_words.dart';
 import '../spending_donut.dart';
 import '../payee_words.dart';
 import '../spending_words.dart';
+import '../money_way_switch.dart';
 import '../theme.dart';
 import 'phone_asking.dart';
 
@@ -3124,6 +3125,9 @@ class _EntryState extends State<_EntryScreen> {
   /// phone without scrolling.
   static const double _roomy = 700;
 
+  /// The Money out | Money in switch beside the amount.
+  static const double _moneyWayWidth = 104;
+
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
   PhoneStore get _store => widget.store;
@@ -4072,15 +4076,30 @@ class _EntryState extends State<_EntryScreen> {
                             ),
                             Row(
                               children: [
-                                // Money moved is neither out nor in: no sign to
-                                // turn while an account is the "category".
-                                if (to == null)
-                                  _SignButton(
-                                    moneyIn: moneyIn,
-                                    onTap: _draft.flipSign,
-                                  )
-                                else
-                                  const SizedBox(width: _SignButton.size),
+                                // Money out over Money in, in words (#781: the
+                                // +/− button here wasn't found). Beside the
+                                // amount, not a row of its own: the rows above
+                                // the pad never scroll (#386), and the toast
+                                // after Save covers the top of the page. Money
+                                // moved is neither out nor in: no switch while
+                                // an account is the "category".
+                                SizedBox(
+                                  width: _moneyWayWidth,
+                                  child: to != null
+                                      ? null
+                                      : MoneyWaySwitch(
+                                          moneyIn: moneyIn,
+                                          vertical: true,
+                                          height: low ? 26 : 30,
+                                          fontSize: 14,
+                                          onChanged: (v) {
+                                            if (v != _draft.moneyIn) {
+                                              _draft.flipSign();
+                                            }
+                                          },
+                                        ),
+                                ),
+                                const SizedBox(width: 8),
                                 Expanded(
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
@@ -4106,9 +4125,6 @@ class _EntryState extends State<_EntryScreen> {
                                     ),
                                   ),
                                 ),
-                                // As wide as the button, so the amount stays in
-                                // the middle of the screen.
-                                const SizedBox(width: _SignButton.size),
                               ],
                             ),
                             SizedBox(height: low ? 2 : 6),
@@ -4382,45 +4398,6 @@ class _EntryState extends State<_EntryScreen> {
         },
       );
     },
-  );
-}
-
-/// Turns the entry from money out to money in and back (owner, 2026-10-08:
-/// returning things to a shop is a positive entry). Beside the amount, whose
-/// sign and color say which it is.
-class _SignButton extends StatelessWidget {
-  const _SignButton({required this.moneyIn, required this.onTap});
-  final bool moneyIn;
-  final VoidCallback onTap;
-
-  static const double size = 44;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: Material(
-      color: Mid.panel,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const ValueKey('sign'),
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Center(
-            child: Text(
-              '+/−',
-              // Read out as what a tap will do, not as two signs.
-              semanticsLabel: moneyIn
-                  ? context.t.phoneToMoneyOut
-                  : context.t.phoneToMoneyIn,
-              style: onest(17, weight: 600),
-            ),
-          ),
-        ),
-      ),
-    ),
   );
 }
 

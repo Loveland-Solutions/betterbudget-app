@@ -3240,6 +3240,11 @@ class _LedgerScreenState extends State<LedgerScreen>
         if (_registerList() case final list?) {
           _litJumps++;
           list.jumpTo(list.maxScrollExtent * at / of);
+          // Look again after the next frame: a jump redraws only the list,
+          // not this screen, and one that moved nothing draws no frame at
+          // all, which left the row lit for good.
+          _lookForLit();
+          WidgetsBinding.instance.scheduleFrame();
         }
       }
     });

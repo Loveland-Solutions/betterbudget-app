@@ -12,6 +12,7 @@ import 'language.dart';
 import 'register.dart' show BarButton, Cols, SourceColumn;
 import 'amount_input.dart';
 import 'category_lines.dart';
+import 'money_way_switch.dart';
 import 'theme.dart';
 
 enum EditField { date, payee, memo, category, amount }
@@ -897,6 +898,58 @@ class _EntryRowState extends State<EntryRow> {
       return null;
     }
     return parsed < initial.amount ? initial.amount - parsed : null;
+  }
+
+  /// Money in, as the Money out | Money in switch shows it: a typed `+`, or
+  /// Income (or a pay) in Category, which is money in by itself.
+  /// A split goes the way Add takes it: all its lines on Income is money in.
+  bool get _moneyIn => _splitWayOpen
+      ? _linesIn
+      : _amount.text.trim().startsWith('+') ||
+            (_split != null
+                ? _splitIsIncome
+                : _counterFor(_category.text)?.account.type ==
+                      AccountType.income);
+
+  /// A split with Amount empty: its lines' total goes the way the split
+  /// card says ([_linesIn]), and the switch shows and sets that same way,
+  /// or the two could disagree and Add follow the one not shown.
+  bool get _splitWayOpen =>
+      _split != null && _amount.text.trim().replaceFirst('+', '').isEmpty;
+
+  /// The switch under Amount (#781): it puts the `+` in or takes it out,
+  /// the cursor left where it was. Money out with Income chosen empties
+  /// Category, as on the phone: Income is only ever money in.
+  void _setMoneyIn(bool moneyIn) {
+    if (moneyIn == _moneyIn) return;
+    if (_splitWayOpen) {
+      setState(() => _linesInChosen = moneyIn);
+      return;
+    }
+    setState(() {
+      _linesInChosen = null;
+      if (!moneyIn &&
+          _counterFor(_category.text)?.account.type == AccountType.income) {
+        _category.clear();
+      }
+      final raw = _amount.text;
+      final had = raw.startsWith('+');
+      final text = moneyIn
+          ? (had ? raw : '+$raw')
+          : (had ? raw.substring(1) : raw);
+      // The cursor stays by the same digit: the `+` before it moves it one.
+      final shift = text.length - raw.length;
+      final at = _amount.selection;
+      _amount.value = TextEditingValue(
+        text: text,
+        selection: at.isValid
+            ? TextSelection(
+                baseOffset: (at.baseOffset + shift).clamp(0, text.length),
+                extentOffset: (at.extentOffset + shift).clamp(0, text.length),
+              )
+            : TextSelection.collapsed(offset: text.length),
+      );
+    });
   }
 
   /// Turns a transfer around: the `+` that means money in comes or goes.
@@ -2356,6 +2409,40 @@ class _EntryRowState extends State<EntryRow> {
                               ),
                             ],
                           ),
+                          // Money out | Money in, under Amount, while the row
+                          // is in use (#781: a typed + wasn't found). Not on a
+                          // transfer, which has its own line with Swap, nor on
+                          // an amount that is locked.
+                          // Nor on an opening balance: it isn't money
+                          // out or in, and on a card a flip would turn owed
+                          // into credit.
+                          if ((_hasContent || _active) &&
+                              !_isTransfer &&
+                              initial?.row.kind != RowKind.opening &&
+                              !(initial != null && _lockAmount))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width:
+                                        Cols.category +
+                                        (SourceColumn.showing(context)
+                                            ? Cols.source + Cols.gap
+                                            : 0),
+                                  ),
+                                  // Into the gap before Amount too: "Money
+                                  // out" was cut short in Amount's width.
+                                  SizedBox(
+                                    width: Cols.gap + Cols.amount,
+                                    child: MoneyWaySwitch(
+                                      moneyIn: _moneyIn,
+                                      onChanged: _setMoneyIn,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           // All accounts: the last column is the account, so the
                           // note and Add sit under it.
                           if (_picking && (_hasContent || _active))

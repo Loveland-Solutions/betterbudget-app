@@ -1409,9 +1409,6 @@
   "ledgerCategoryFromPhone": "{count, plural, other{Утаснаас {count} шинэ ангилал}}",
   "ledgerEditCategory": "Засах: {name}",
   "phoneOverThenLeft": "{over}-өөр хэтэрсэн · үүний дараа {after} үлдэнэ",
-  "phoneToMoneyIn": "Орлого болгох",
-  "phoneToMoneyOut": "Зарлага болгох",
-  "phoneIncomeNeedsMoneyIn": "Орлого бүртгэхийн тулд эхлээд дүнгийн хажуугийн +/− товчийг дарна уу.",
   "ledgerFolderOpenedFrom": "{computer} дээр хадгалсан дэвтрийг нээлээ",
   "ledgerFolderOpened": "Өөр компьютер дээр хадгалсан дэвтрийг нээлээ",
   "ledgerCombinedFrom": "{count, plural, other{{computer} компьютерээс {count} гүйлгээ}}",
@@ -2195,5 +2192,7 @@
   "rowsDeleteLocked": "Устгах…",
   "ledgerDeleteLockedTitle": "{name} гүйлгээг устгах уу?",
   "ledgerDeleteTakesBack": "{count, plural, other{{name} нь {first}-нд тулгасан хуулгад багтдаг. Устгахад {dates} тулгалт буцаагдах тул эдгээр {count} хуулгыг дахин тулгах шаардлагатай.}}",
-  "ledgerDeleteLockedAction": "{count, plural, other{Устгаж, {count} тулгалтыг буцаах}}"
+  "ledgerDeleteLockedAction": "{count, plural, other{Устгаж, {count} тулгалтыг буцаах}}",
+  "entryMoneyOut": "Гарсан",
+  "entryMoneyIn": "Орсон"
 }
