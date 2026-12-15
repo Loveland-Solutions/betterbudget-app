@@ -1924,8 +1924,8 @@ class WordsEn extends Words {
   String get planPayingExtra => 'Paying extra';
 
   @override
-  String planNamesAnd(String first, String last) {
-    return '$first and $last';
+  String planNamesAnd(String names, String last) {
+    return '$names and $last';
   }
 
   @override
@@ -10185,5 +10185,26 @@ class WordsEn extends Words {
   @override
   String planBandCardTitle(String date) {
     return 'Day-to-day before $date';
+  }
+
+  @override
+  String get planWorstDone => 'Done';
+
+  @override
+  String planRunsOutIfSpent(String date) {
+    return 'Runs out on $date if spent now';
+  }
+
+  @override
+  String get planRunsOutTodayIfSpent => 'Runs out today if spent now';
+
+  @override
+  String planRunsOutTodayIfAllNow(String amount) {
+    return 'Runs out today · $amount short, if you spend it all today';
+  }
+
+  @override
+  String planWorstShortFunds(String amount, String date) {
+    return 'Short $amount on $date if the Funds are spent today.';
   }
 }

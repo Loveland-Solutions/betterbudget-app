@@ -38,7 +38,12 @@ class BalanceHeader extends StatelessWidget {
     this.onShowMaybePaid,
     this.onCount,
     this.lastCount,
+    this.worstCase,
   });
+
+  /// The forecast's worst-case switches (#760); null while a reconcile is
+  /// open.
+  final WorstCase? worstCase;
 
   /// A cash account (#119): Count the cash… where Reconcile is on a bank
   /// account, and the sum says the last count and what came since, in
@@ -163,6 +168,7 @@ class BalanceHeader extends StatelessWidget {
                 budgeted: budgeted,
                 maybePaid: maybePaid,
                 onShowMaybePaid: onShowMaybePaid,
+                worstCase: worstCase,
               ),
             ),
           ],
@@ -601,8 +607,13 @@ class ForecastPanel extends StatelessWidget {
     this.budgeted = false,
     this.maybePaid = 0,
     this.onShowMaybePaid,
+    this.worstCase,
   });
   final Forecast f;
+
+  /// The worst-case switches behind the Day-to-day chip (#760); null while
+  /// a reconcile is open, or where nothing offers them.
+  final WorstCase? worstCase;
 
   /// Null while a reconcile is open. The chart and the bill list still
   /// read; nothing offers a click that has nowhere to go (#395).
@@ -660,7 +671,9 @@ class ForecastPanel extends StatelessWidget {
         !f.owed &&
         payday != null &&
         f.billCount == 0 &&
-        f.spendingTotal == 0 &&
+        f.bandTotal == 0 &&
+        // The chip that holds the switches stays reachable (code review).
+        !(worstCase?.offered ?? false) &&
         !f.shortNow &&
         (f.paydayCounted || f.heldBack.isNotEmpty);
     // The key to the rail: what each tick is, counted on its own side with
@@ -679,8 +692,17 @@ class ForecastPanel extends StatelessWidget {
       // Without it the card's own arithmetic stopped tying — the line ended
       // below what the bills and the income came to, and nothing on the
       // card accounted for the difference (#398).
-      if (f.spendingTotal > 0)
-        (_Part.spend, t.planRailSpend(money(f.spendingTotal))),
+      // While the switches are on offer the chip stays, even at nothing
+      // left, so the switch that took it to nothing can be untaken (#760).
+      if (f.spendingTotal > 0 || (worstCase?.offered ?? false))
+        (
+          _Part.spend,
+          f.spendingAtOnce
+              ? t.planRailSpendAtOnce(money(f.spendingTotal))
+              : t.planRailSpend(money(f.spendingTotal)),
+        ),
+      // What's in the Funds, spent today: the second switch (#760).
+      if (f.fundsTotal > 0) (_Part.spend, t.planRailFunds(money(f.fundsTotal))),
       if (f.moveOut > 0) (_Part.out, t.planRailMoveOut(money(f.moveOut))),
       if (f.moveIn > 0) (_Part.income, t.planRailMoveIn(money(f.moveIn))),
       if (f.rowSteps.any(
@@ -747,6 +769,21 @@ class ForecastPanel extends StatelessWidget {
           ),
           const SizedBox(height: 6),
         ],
+        // A shortfall the worst-case switches alone make (#760): said as
+        // theirs, so it isn't taken for one that is coming anyway.
+        if (worstCase?.short case final s?) ...[
+          Text(
+            worstShortSays(
+              t,
+              atOnce: f.spendingAtOnce,
+              amount: money(s.low),
+              date: sayDate(t, s.date),
+            ),
+            key: const ValueKey('forecast-worst-short'),
+            style: onest(12.5, color: Mid.coral, tabular: true),
+          ),
+          const SizedBox(height: 6),
+        ],
         // A bill counted that may be paid already: a shortfall may not be.
         if (maybePaid > 0) ...[
           Hoverable(
@@ -778,7 +815,7 @@ class ForecastPanel extends StatelessWidget {
               style: onest(12.5, color: Mid.ink3),
             ),
             const SizedBox(width: 6),
-            _WhatIsIt(hasBand: f.spendingTotal > 0),
+            _WhatIsIt(hasBand: f.bandTotal > 0, atOnce: f.spendingAtOnce),
             const SizedBox(width: 10),
             // Mongolian's words for these are longer, and the card narrows
             // with the window: the row of buttons shrinks rather than
@@ -823,7 +860,9 @@ class ForecastPanel extends StatelessWidget {
             child: _KnownList(f: f, onOpen: onOpen, budgeted: budgeted),
           ),
         ] else ...[
-          if (sayIt) ...[
+          // The switches' own shortfall is said above; the headline would
+          // say the same day again in other words (code review, #760).
+          if (sayIt && worstCase?.short == null) ...[
             const SizedBox(height: 4),
             // An amount and a date: smaller rather than cut.
             Shrink(
@@ -849,6 +888,7 @@ class ForecastPanel extends StatelessWidget {
               // charge and money in is a payment, and the signs run the
               // other way, so the key's "Money out −₮…" would read backwards.
               parts: f.owed || rail.isEmpty ? [(null, detail)] : rail,
+              worstCase: f.owed ? null : worstCase,
             ),
           ),
         ],
@@ -871,11 +911,13 @@ class _ForecastBody extends StatefulWidget {
     required this.onOpen,
     required this.detail,
     required this.parts,
+    this.worstCase,
   });
   final Forecast f;
   final ValueChanged<RegisterRow>? onOpen;
   final String detail;
   final List<(_Part?, String)> parts;
+  final WorstCase? worstCase;
 
   @override
   State<_ForecastBody> createState() => _ForecastBodyState();
@@ -914,6 +956,7 @@ class _ForecastBodyState extends State<_ForecastBody> {
             f: f,
             onOpen: widget.onOpen,
             lit: _lit,
+            worstCase: widget.worstCase,
           ),
         const SizedBox(height: 10),
         Expanded(
@@ -923,7 +966,12 @@ class _ForecastBodyState extends State<_ForecastBody> {
             // Not higher than this: the header would take a row off the
             // register, which is the page's real work.
             constraints: const BoxConstraints(minHeight: 132),
-            child: _ForecastChart(f: f, onOpen: widget.onOpen, lit: _lit),
+            child: _ForecastChart(
+              f: f,
+              onOpen: widget.onOpen,
+              lit: _lit,
+              band: widget.worstCase?.band,
+            ),
           ),
         ),
       ],
@@ -935,10 +983,19 @@ class _ForecastBodyState extends State<_ForecastBody> {
 /// The sample is what makes a key a key; without it the line read as a
 /// sentence with a link under it.
 class _KeyChip extends StatelessWidget {
-  const _KeyChip({required this.kind, required this.text, required this.lit});
+  const _KeyChip({
+    required this.kind,
+    required this.text,
+    required this.lit,
+    this.opens = false,
+  });
   final _Part? kind;
   final String text;
   final ValueNotifier<_Part?> lit;
+
+  /// It opens something of its own (the worst-case switches, #760): a
+  /// chevron says so, as the line's own does for the bill list.
+  final bool opens;
 
   @override
   Widget build(BuildContext context) {
@@ -981,6 +1038,10 @@ class _KeyChip extends StatelessWidget {
               maxLines: 1,
               style: onest(12.5, weight: 500, color: Mid.ink, tabular: true),
             ),
+            if (opens) ...[
+              const SizedBox(width: 2),
+              Icon(Icons.tune_rounded, size: 13, color: Mid.ink2),
+            ],
           ],
         ),
       ),
@@ -992,6 +1053,308 @@ class _KeyChip extends StatelessWidget {
         if (lit.value == kind) lit.value = null;
       },
       child: chip,
+    );
+  }
+}
+
+/// The forecast's worst-case switches (#760), as the ledger hands them to
+/// the card: what each would take today, whether the Funds one is on, how
+/// to change them, a shortfall only they make, and what the band holds.
+class WorstCase {
+  const WorstCase({
+    required this.today,
+    required this.fundsOn,
+    required this.onChange,
+    required this.band,
+    this.short,
+  });
+  final WorstToday today;
+  final bool fundsOn;
+  final void Function({bool? atOnce, bool? funds}) onChange;
+
+  /// What the band is made of through a day: pointing at it lists it.
+  final List<({String name, int amount})> Function(DateTime until) band;
+
+  /// The first day the balance goes to zero or below only because of the
+  /// switches, and the balance that day.
+  final ({DateTime date, int low})? short;
+
+  /// The Day-to-day chip is there to hold the switches: the account pays
+  /// some day-to-day category, or fills a wallet or card that does. An
+  /// account with Funds alone has no such chip, and "Day-to-day −₮0" would
+  /// be noise (code review); the choice is the ledger's, so any other
+  /// account's chip reaches it.
+  bool get offered => today.dayToDay.isNotEmpty;
+}
+
+/// The Day-to-day chip as the worst-case switch (owner, 2026-12-15, #760,
+/// sketch A: "the switch sits on the thing it changes"): a click opens two
+/// checkboxes under it, each saying what it takes, by name and amount.
+/// A tick redraws the chart behind it at once; Esc or a click away closes.
+class _WorstSwitch extends StatefulWidget {
+  const _WorstSwitch({
+    super.key,
+    required this.worst,
+    required this.atOnce,
+    required this.chip,
+  });
+  final WorstCase worst;
+  final bool atOnce;
+  final Widget chip;
+
+  @override
+  State<_WorstSwitch> createState() => _WorstSwitchState();
+}
+
+class _WorstSwitchState extends State<_WorstSwitch> {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  final _cardFocus = FocusNode(debugLabel: 'forecast-worst');
+  FocusNode? _returnFocus;
+
+  @override
+  void dispose() {
+    _cardFocus.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    if (_portal.isShowing) return _close();
+    _returnFocus = FocusManager.instance.primaryFocus;
+    setState(_portal.show);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _cardFocus.requestFocus(),
+    );
+  }
+
+  void _close() {
+    if (!_portal.isShowing) return;
+    setState(_portal.hide);
+    _returnFocus?.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TapRegion(
+      groupId: _link,
+      onTapOutside: (_) => _close(),
+      child: CompositedTransformTarget(
+        link: _link,
+        child: OverlayPortal(
+          controller: _portal,
+          overlayChildBuilder: (context) => CompositedTransformFollower(
+            link: _link,
+            targetAnchor: Alignment.bottomLeft,
+            offset: const Offset(0, 8),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: TapRegion(
+                groupId: _link,
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.escape): _close,
+                  },
+                  child: Focus(
+                    focusNode: _cardFocus,
+                    child: _WorstCard(
+                      worst: widget.worst,
+                      atOnce: widget.atOnce,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child: Hoverable(
+            key: const ValueKey('forecast-worst-chip'),
+            onTap: _toggle,
+            builder: (_) => widget.chip,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The two switches, each a whole sentence that is true while it's ticked,
+/// with what it takes under it.
+class _WorstCard extends StatelessWidget {
+  const _WorstCard({required this.worst, required this.atOnce});
+  final WorstCase worst;
+  final bool atOnce;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final today = worst.today;
+    String money(int v) => roundedIn(context, v);
+    return Material(
+      color: Mid.raised,
+      elevation: 12,
+      shadowColor: Colors.black,
+      borderRadius: BorderRadius.circular(10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (today.dayToDay.isNotEmpty || atOnce)
+                _WorstBox(
+                  key: const ValueKey('forecast-worst-at-once'),
+                  on: atOnce,
+                  title: t.planWorstAtOnce,
+                  detail: today.dayToDay.isEmpty
+                      ? null
+                      : today.byPay
+                      ? t.planWorstAtOncePay(
+                          namesSaid(t, today.dayToDay),
+                          money(today.dayToDayToday),
+                        )
+                      : t.planWorstAtOnceMonth(
+                          namesSaid(t, today.dayToDay),
+                          money(today.dayToDayToday),
+                        ),
+                  onTap: () => worst.onChange(atOnce: !atOnce),
+                ),
+              // Offered only while a Fund has money in it, or to untick.
+              if (today.funds.isNotEmpty || worst.fundsOn)
+                _WorstBox(
+                  key: const ValueKey('forecast-worst-funds'),
+                  on: worst.fundsOn,
+                  title: t.planWorstFunds,
+                  detail: today.funds.isEmpty
+                      ? null
+                      : t.planWorstFundsSay(
+                          namesSaid(t, today.funds),
+                          money(today.fundsToday),
+                        ),
+                  onTap: () => worst.onChange(funds: !worst.fundsOn),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorstBox extends StatelessWidget {
+  const _WorstBox({
+    super.key,
+    required this.on,
+    required this.title,
+    required this.detail,
+    required this.onTap,
+  });
+  final bool on;
+  final String title;
+  final String? detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      checked: on,
+      child: Hoverable(
+        onTap: onTap,
+        builder: (hover) => Container(
+          color: hover ? Mid.chip : Colors.transparent,
+          padding: const EdgeInsets.fromLTRB(14, 8, 16, 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 16,
+                height: 16,
+                margin: const EdgeInsets.only(top: 1),
+                decoration: BoxDecoration(
+                  color: on ? Mid.blue : Colors.transparent,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: Mid.blue, width: 1.6),
+                ),
+                child: on
+                    ? Icon(Icons.check_rounded, size: 13, color: Mid.onAccent)
+                    : null,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: onest(13, weight: 600, color: Mid.ink)),
+                    if (detail case final d?) ...[
+                      const SizedBox(height: 2),
+                      Text(d, style: onest(12, color: Mid.ink2, tabular: true)),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the band holds, while the pointer is on it (#760): each category
+/// with its amount, largest first.
+class _BandCard extends StatelessWidget {
+  const _BandCard({required this.parts, required this.end});
+  static const width = 280.0;
+  final List<({String name, int amount})> parts;
+  final DateTime end;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Material(
+      key: const ValueKey('forecast-band-card'),
+      color: Mid.raised,
+      elevation: 12,
+      shadowColor: Colors.black,
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: width,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                t.planBandCardTitle(sayDate(t, end)),
+                style: onest(12, color: Mid.ink3),
+              ),
+              const SizedBox(height: 6),
+              for (final p in parts.take(8))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: onest(12.5, color: Mid.ink),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        roundedIn(context, -p.amount),
+                        style: onest(12.5, color: Mid.ink, tabular: true),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1318,7 +1681,11 @@ class _CustomSpanState extends State<_CustomSpan> {
 /// the card where language lives, which is what lets the rest stay quiet.
 /// The owner's own words (2026-11-08).
 class _WhatIsIt extends StatefulWidget {
-  const _WhatIsIt({required this.hasBand});
+  const _WhatIsIt({required this.hasBand, this.atOnce = false});
+
+  /// The first worst-case switch is on: the band is the spending all at
+  /// once, not spread over the days (#760).
+  final bool atOnce;
 
   /// The chart has a band for what the budget plans to spend: the sentence
   /// about it is said only while it is there to see (#398).
@@ -1358,7 +1725,11 @@ class _WhatIsItState extends State<_WhatIsIt> {
                     TextSpan(text: t.planForecastWhatTwo),
                     if (widget.hasBand) ...[
                       const TextSpan(text: ' '),
-                      TextSpan(text: t.planForecastWhatBand),
+                      TextSpan(
+                        text: widget.atOnce
+                            ? t.planForecastWhatBandAtOnce
+                            : t.planForecastWhatBand,
+                      ),
                     ],
                   ],
                 ),
@@ -1387,7 +1758,7 @@ class _WhatIsItState extends State<_WhatIsIt> {
         label:
             '${t.planForecastWhatLabel}. ${t.planForecastWhatOne} '
             '${t.planForecastWhatTwo} '
-            '${widget.hasBand ? '${t.planForecastWhatBand} ' : ''}'
+            '${widget.hasBand ? '${widget.atOnce ? t.planForecastWhatBandAtOnce : t.planForecastWhatBand} ' : ''}'
             '${t.planForecastWhatThree} ${t.planForecastWhatFour}',
         button: true,
         excludeSemantics: true,
@@ -1538,10 +1909,15 @@ class _BillsLink extends StatefulWidget {
     required this.f,
     required this.onOpen,
     required this.lit,
+    this.worstCase,
   });
 
   /// Which part of the key the pointer is on, shared with the chart.
   final ValueNotifier<_Part?> lit;
+
+  /// The Day-to-day chip opens the worst-case switches (#760); the rest of
+  /// the line still opens the bill list.
+  final WorstCase? worstCase;
 
   /// One label per side of the rail, each a whole message of its own: they
   /// are separate facts set beside each other, never one sentence built
@@ -1635,6 +2011,9 @@ class _BillsLinkState extends State<_BillsLink> {
             onTap: _toggle,
             builder: (hover) {
               final lit = hover || _portal.isShowing;
+              final spendAt = widget.parts.indexWhere(
+                (p) => p.$1 == _Part.spend,
+              );
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1647,7 +2026,22 @@ class _BillsLinkState extends State<_BillsLink> {
                           for (final (i, (kind, text))
                               in widget.parts.indexed) ...[
                             if (i > 0) const SizedBox(width: 6),
-                            _KeyChip(kind: kind, text: text, lit: widget.lit),
+                            if (kind == _Part.spend &&
+                                i == spendAt &&
+                                (widget.worstCase?.offered ?? false))
+                              _WorstSwitch(
+                                key: const ValueKey('forecast-worst'),
+                                worst: widget.worstCase!,
+                                atOnce: widget.f.spendingAtOnce,
+                                chip: _KeyChip(
+                                  kind: kind,
+                                  text: text,
+                                  lit: widget.lit,
+                                  opens: true,
+                                ),
+                              )
+                            else
+                              _KeyChip(kind: kind, text: text, lit: widget.lit),
                           ],
                         ],
                       ),
@@ -1729,7 +2123,18 @@ class _BillsCard extends StatelessWidget {
               // than the bill above it. Each stretch of it is a line of its
               // own, so every balance follows from the one before (#398).
               for (final (i, s) in f.steps.indexed)
-                if (!s.spending)
+                if (f.isFunds(s))
+                  // What the Funds hold, spent today (#760): a line of its
+                  // own, named as the key names it.
+                  _SpendingLine(
+                    date: s.date,
+                    years: years,
+                    spent: -s.row.amount,
+                    balanceAfter: s.balance,
+                    owed: f.owed,
+                    funds: true,
+                  )
+                else if (!s.spending)
                   _BillLine(
                     row: s.row,
                     date: s.date,
@@ -1738,12 +2143,18 @@ class _BillsCard extends StatelessWidget {
                     owed: f.owed,
                     onTap: open == null ? null : () => open(s.row),
                   )
-                else if (i + 1 == f.steps.length || !f.steps[i + 1].spending)
+                else if (i + 1 == f.steps.length ||
+                    !f.steps[i + 1].spending ||
+                    f.isFunds(f.steps[i + 1]))
                   _SpendingLine(
                     date: s.date,
                     years: years,
                     spent: -[
-                      for (var j = i; j >= 0 && f.steps[j].spending; j--)
+                      for (
+                        var j = i;
+                        j >= 0 && f.steps[j].spending && !f.isFunds(f.steps[j]);
+                        j--
+                      )
                         f.steps[j].row.amount,
                     ].fold(0, (a, b) => a + b),
                     balanceAfter: s.balance,
@@ -1797,10 +2208,14 @@ class _SpendingLine extends StatelessWidget {
     required this.spent,
     required this.balanceAfter,
     required this.owed,
+    this.funds = false,
   });
 
   final DateTime date;
   final bool years, owed;
+
+  /// The Funds' money spent today (#760), not the budget's day-to-day.
+  final bool funds;
 
   /// How much it comes to, positive.
   final int spent, balanceAfter;
@@ -1822,9 +2237,13 @@ class _SpendingLine extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              context.t.planRailSpend(
-                moneyIn(context, spent, showCents: false),
-              ),
+              funds
+                  ? context.t.planRailFunds(
+                      moneyIn(context, spent, showCents: false),
+                    )
+                  : context.t.planRailSpend(
+                      moneyIn(context, spent, showCents: false),
+                    ),
               style: onest(12.5, color: Mid.ink3),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1986,7 +2405,7 @@ class _ChartGeometry {
     final values = [
       f.startBalance,
       ...f.steps.map((s) => s.balance),
-      if (f.spendingTotal > 0) ...bare,
+      if (f.bandTotal > 0) ...bare,
     ];
     var hi = values.reduce((a, b) => a > b ? a : b);
     var lo = values.reduce((a, b) => a < b ? a : b);
@@ -2130,6 +2549,7 @@ class _ChartEvent {
 class _Where {
   List<double> xs = const [];
   double railY = 0, width = 0;
+  Size size = Size.zero;
 }
 
 /// Every event on the chart, left to right, with the payday past the end
@@ -2199,8 +2619,13 @@ class _ForecastChart extends StatefulWidget {
     required this.f,
     required this.onOpen,
     required this.lit,
+    this.band,
   });
   final Forecast f;
+
+  /// What the band holds through a day, for the card that lists it when
+  /// the pointer is on the band (#760); null, no card.
+  final List<({String name, int amount})> Function(DateTime until)? band;
 
   /// The part of the key the pointer is on: its marks are drawn stronger.
   final ValueNotifier<_Part?> lit;
@@ -2234,12 +2659,60 @@ class _ForecastChartState extends State<_ForecastChart> {
   /// that the pointer is reading a day, not a bill.
   static const _reach = 24.0;
 
-  void _hover(double dx) {
+  /// Where the pointer is on the band, when it is (#760): the card there
+  /// lists what the band holds.
+  double? _bandX;
+
+  Forecast? _bandFor;
+  List<({String name, int amount})> _bandParts = const [];
+
+  void _hover(Offset at) {
+    final dx = at.dx;
     final n = _nearest(dx);
     final onEvent = n != null && (_where.xs[n] - dx).abs() <= _reach;
-    final scrub = onEvent ? null : dx;
-    if (scrub != _scrub) setState(() => _scrub = scrub);
+    final onBand = !onEvent && _inBand(at);
+    final scrub = onEvent || onBand ? null : dx;
+    final bandX = onBand ? dx : null;
+    if (scrub != _scrub || bandX != _bandX) {
+      setState(() {
+        _scrub = scrub;
+        _bandX = bandX;
+      });
+    }
+    // Pointing at the band lights it and its chip, as the chip does it.
+    if (onBand) {
+      widget.lit.value = _Part.spend;
+    } else if (widget.lit.value == _Part.spend && _litByBand) {
+      widget.lit.value = null;
+    }
+    _litByBand = onBand;
     _goTo(onEvent ? n : null);
+    if (onBand && !_portal.isShowing) _portal.show();
+  }
+
+  bool _litByBand = false;
+
+  /// The pointer is between the line and the dashed one, where the band is
+  /// at least a few pixels deep.
+  bool _inBand(Offset at) {
+    final f = widget.f;
+    if (widget.band == null || f.bandTotal == 0 || _where.size.isEmpty) {
+      return false;
+    }
+    final g = _ChartGeometry(f, _where.size);
+    var i = -1;
+    for (var k = 0; k < f.steps.length; k++) {
+      if (g.xs[k] <= at.dx) i = k;
+    }
+    if (i < 0) return false;
+    final a = g.y(g.bare[i]), b = g.y(f.steps[i].balance);
+    final top = a < b ? a : b, bottom = a < b ? b : a;
+    return bottom - top >= 4 && at.dy >= top - 2 && at.dy <= bottom + 2;
+  }
+
+  void _leaveBand() {
+    if (_litByBand && widget.lit.value == _Part.spend) widget.lit.value = null;
+    _litByBand = false;
   }
 
   @override
@@ -2326,6 +2799,32 @@ class _ForecastChartState extends State<_ForecastChart> {
       child: OverlayPortal(
         controller: _portal,
         overlayChildBuilder: (context) {
+          if (at == null && _bandX != null && widget.band != null) {
+            if (!identical(_bandFor, widget.f)) {
+              _bandFor = widget.f;
+              _bandParts = widget.band!(widget.f.end);
+            }
+            if (_bandParts.isEmpty) return const SizedBox.shrink();
+            return CompositedTransformFollower(
+              link: _link,
+              showWhenUnlinked: false,
+              targetAnchor: Alignment.topLeft,
+              offset: Offset(
+                _within(
+                  _bandX! - _BandCard.width / 2,
+                  0,
+                  _where.width - _BandCard.width,
+                ),
+                _where.railY + 8,
+              ),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: IgnorePointer(
+                  child: _BandCard(parts: _bandParts, end: widget.f.end),
+                ),
+              ),
+            );
+          }
           if (at == null) return const SizedBox.shrink();
           return CompositedTransformFollower(
             link: _link,
@@ -2369,14 +2868,19 @@ class _ForecastChartState extends State<_ForecastChart> {
                     // it is owed or in credit, and every other figure on a
                     // card's forecast does.
                     scrubX: at == null && !widget.f.owed ? _scrub : null,
-                    bandLabel: widget.f.owed && widget.f.spendingTotal > 0
+                    // Named on the chart, by the chip's own name (#760: a
+                    // first reader couldn't tell what the band was); a card
+                    // has no chip, so its name carries the figure.
+                    bandLabel: widget.f.bandTotal == 0
+                        ? null
+                        : widget.f.owed
                         ? context.t.planBandLabel(
                             formatRounded(
-                              widget.f.spendingTotal,
+                              widget.f.bandTotal,
                               currency: CurrencyScope.of(context),
                             ),
                           )
-                        : null,
+                        : context.t.planBandName,
                     lowWord: context.t.planLowestWord,
                     lit: widget.lit,
                   ),
@@ -2396,10 +2900,17 @@ class _ForecastChartState extends State<_ForecastChart> {
                   cursor: canOpen && at != null
                       ? SystemMouseCursors.click
                       : MouseCursor.defer,
-                  onHover: (e) => _hover(e.localPosition.dx),
+                  onHover: (e) => _hover(e.localPosition),
                   onExit: (_) {
-                    if (_scrub != null) setState(() => _scrub = null);
+                    if (_scrub != null || _bandX != null) {
+                      setState(() {
+                        _scrub = null;
+                        _bandX = null;
+                      });
+                    }
+                    _leaveBand();
                     _goTo(null);
+                    if (_portal.isShowing) _portal.hide();
                   },
                   child: GestureDetector(
                     key: const ValueKey('forecast-events'),
@@ -2410,7 +2921,7 @@ class _ForecastChartState extends State<_ForecastChart> {
                             // Only the bill whose card is showing: a click
                             // while reading a plain day opened one that
                             // could be weeks away.
-                            _hover(d.localPosition.dx);
+                            _hover(d.localPosition);
                             _open();
                           },
                   ),
@@ -2439,6 +2950,7 @@ class _ChartLayout extends MultiChildLayoutDelegate {
     final g = _ChartGeometry(f, size);
     where
       ..width = g.w
+      ..size = size
       ..railY = g.railY
       ..xs = [
         for (final e in events)
@@ -2625,7 +3137,11 @@ class _ForecastPainter extends CustomPainter {
     for (var i = 0; i < f.steps.length; i++) {
       final s = f.steps[i];
       final sx = g.xs[i];
-      if (!s.spending) pts.add(Offset(sx, y(prev)));
+      // All at once (#760), and what the Funds hold, is a drop on its day,
+      // not a slope: it goes out that morning.
+      if (!s.spending || f.spendingAtOnce || !s.date.isAfter(f.start)) {
+        pts.add(Offset(sx, y(prev)));
+      }
       pts.add(Offset(sx, y(s.balance)));
       prev = s.balance;
     }
@@ -2639,7 +3155,7 @@ class _ForecastPainter extends CustomPainter {
     // is no one place on the line to point at; the gap between the two is
     // the whole of it, and it widens as the month goes on. Money out is
     // ordinary ink (rule 2): the band takes no colour of its own.
-    if (f.spendingTotal > 0) {
+    if (f.bandTotal > 0) {
       final barePts = <Offset>[Offset(0, y(f.startBalance))];
       for (var i = 0; i < f.steps.length; i++) {
         if (f.steps[i].spending) continue;
@@ -2674,34 +3190,77 @@ class _ForecastPainter extends CustomPainter {
       // and payments), so there the band keeps its name on the chart.
       // Named where it is widest, in the band's own ink: the figure sits
       // between the two lines, so what it measures is unmistakable.
-      if (bandLabel case final text? when barePts.length > 2) {
+      if (bandLabel case final text?) {
         // The widest point, but kept out of the last stretch, where the
         // end balance and the final marker already sit.
-        var bestX = 0.0, bestTop = 0.0, bestGap = 0.0;
-        for (var i = 0; i < f.steps.length; i++) {
-          if (g.xs[i] > w * 0.72) break;
+        // The band's top and foot at [x]: the last step at or before it.
+        (double, double)? edges(double x) {
+          var i = -1;
+          for (var k = 0; k < f.steps.length; k++) {
+            if (g.xs[k] <= x) i = k;
+          }
+          if (i < 0) return null;
           final a = y(g.bare[i]), b = y(f.steps[i].balance);
-          final gap = (a - b).abs();
-          if (gap > bestGap) {
-            bestGap = gap;
-            bestX = g.xs[i];
-            bestTop = a < b ? a : b;
+          return a < b ? (a, b) : (b, a);
+        }
+
+        // The place with the most room round the name, across all of it:
+        // never across a drop in the line (#760: all at once, the widest
+        // point is a step, and the name sat on it), and kept out of the
+        // last stretch, where the end balance and the final marker sit.
+        final half = _measure(text).width / 2;
+        double? bestX, bestY;
+        var bestRoom = 0.0;
+        for (var x = half + 4; x <= w * 0.72 && x <= w - half - 4; x += 6) {
+          final at = edges(x);
+          if (at == null) continue;
+          final mid = (at.$1 + at.$2) / 2;
+          var room = double.infinity;
+          for (var dx = -half; dx <= half; dx += 4) {
+            final e = edges(x + dx);
+            if (e == null) {
+              room = 0;
+              break;
+            }
+            final r = [mid - e.$1, e.$2 - mid].reduce((p, q) => p < q ? p : q);
+            if (r < room) room = r;
+          }
+          if (room > bestRoom) {
+            bestRoom = room;
+            bestX = x;
+            bestY = mid;
           }
         }
-        final half = _measure(text).width / 2;
-        // Only where it fits inside the band, across and down, without
-        // crowding either line.
-        if (bestGap >= 18 && half * 2 + 16 <= w) {
+        // Inside the band where it fits without crowding either line;
+        // a band too thin for that has it just over its top edge, where
+        // it is widest, so it is never left unnamed.
+        if (bestX != null && bestY != null && bestRoom >= 10) {
           _label(
             canvas,
             text,
-            Offset(
-              bestX.clamp(half + 4, w - half - 4),
-              bestTop + bestGap / 2 - 7,
-            ),
+            Offset(bestX, bestY - 7),
             Mid.ink3,
             center: true,
           );
+        } else {
+          double? overX;
+          (double, double)? over;
+          var widest = 0.0;
+          for (var x = half + 4; x <= w * 0.72 && x <= w - half - 4; x += 6) {
+            final e = edges(x);
+            if (e == null || e.$2 - e.$1 <= widest) continue;
+            widest = e.$2 - e.$1;
+            overX = x;
+            over = e;
+          }
+          if (overX != null && over != null && widest >= 3) {
+            // Over the band when there's room above it, else just under
+            // the line.
+            final y0 = over.$1 > 16 ? over.$1 - 16 : over.$2 + 4;
+            if (y0 + 14 <= h) {
+              _label(canvas, text, Offset(overX, y0), Mid.ink3, center: true);
+            }
+          }
         }
       }
 

@@ -5596,8 +5596,10 @@ class _AccountsScreenState extends State<_AccountsScreen> {
 
   /// Which accounts run out within sixty days, worked out once per ledger.
   LedgerData? _runsFor;
-  Map<int, ({DateTime date, int low})> _runs = const {};
-  Map<int, ({DateTime date, int low})> _runsOut(LedgerData data) {
+  Map<int, ({DateTime date, int low, bool ifAllNow})> _runs = const {};
+  Map<int, ({DateTime date, int low, bool ifAllNow})> _runsOut(
+    LedgerData data,
+  ) {
     if (identical(_runsFor, data)) return _runs;
     _runsFor = data;
     final today = widget.now();
@@ -5744,7 +5746,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
   Widget _account(
     BuildContext context,
     PhoneAccount a,
-    ({DateTime date, int low})? runsOut,
+    ({DateTime date, int low, bool ifAllNow})? runsOut,
   ) {
     final t = context.t;
     // This phone's waiting entries are counted, as they are in what each
@@ -5785,10 +5787,13 @@ class _AccountsScreenState extends State<_AccountsScreen> {
         ),
       ],
     );
+    // One only the forecast's worst-case switches make says so (#760).
     final says = runsOut == null
         ? null
         : runsOut.date == dateOnly(widget.now())
-        ? t.planRunsOutToday
+        ? (runsOut.ifAllNow ? t.planRunsOutTodayIfSpent : t.planRunsOutToday)
+        : runsOut.ifAllNow
+        ? t.planRunsOutIfSpent(sayDate(t, runsOut.date))
         : t.planRunsOutZero(sayDate(t, runsOut.date));
     return Container(
       key: ValueKey('account-${a.id}'),
@@ -5862,7 +5867,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
     final snapshot = store.snapshot;
     final data = snapshot.data;
     final runs = data == null
-        ? const <int, ({DateTime date, int low})>{}
+        ? const <int, ({DateTime date, int low, bool ifAllNow})>{}
         : _runsOut(data);
     final groups = _groups(t, snapshot);
     return Scaffold(

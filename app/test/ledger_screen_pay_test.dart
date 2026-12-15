@@ -210,13 +210,200 @@ void main() {
         matchesGoldenFile('goldens/forecast_budgeted.png'),
       );
       // The bill list carries it as lines of its own between the bills, so
-      // no balance falls by more than the line above it says (#398).
-      await tester.tap(find.byKey(const ValueKey('forecast-bills')));
+      // no balance falls by more than the line above it says (#398). Any
+      // chip but Day-to-day opens it: that one is the worst case (#760).
+      await tester.tap(find.textContaining('Money out'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('forecast-spending-line')),
         findsWidgets,
       );
+      await tidy(tester, db);
+    });
+
+    testWidgets('the Day-to-day chip opens the worst case: what is left '
+        'goes out at once (#760)', (tester) async {
+      final db = await pumpLedger(tester);
+      await tester.runAsync(() async {
+        final data = await db.loadLedger();
+        final checking = data.balanceSheetAccounts
+            .firstWhere((a) => a.name == 'TDB Checking')
+            .id;
+        await db.savePaySchedule(
+          accountId: checking,
+          amount: 250000000,
+          rule: PayRule.twiceMonthly,
+          day1: 25,
+          day2: 10,
+          today: DateTime(2026, 9, 16),
+        );
+        final food = data.categories.firstWhere((c) => c.name == 'Groceries');
+        await db.setCategoryPlan(
+          food.id,
+          CategoryPlan(
+            categoryId: food.id,
+            kind: PlanKind.each,
+            amount: 120000000,
+            start: DateTime(2026, 9, 1),
+          ),
+        );
+        await db.setCategoryMoney(
+          food.id,
+          currency: Currency.mnt,
+          paidFrom: checking,
+        );
+      });
+      await settle(tester);
+      final chip = find.byKey(const ValueKey('forecast-worst-chip'));
+      expect(chip, findsOneWidget);
+      expect(find.textContaining('all at once'), findsNothing);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.text("Spend what's left today"), findsOneWidget);
+      // Groceries by name, with what's left of it today.
+      expect(find.textContaining('Groceries: '), findsOneWidget);
+      // Off as it starts, and nothing written until a box is ticked.
+      var data = (await tester.runAsync(db.loadLedger))!;
+      expect(data.prefs['forecast.atOnce'], isNull);
+      await tester.tap(find.byKey(const ValueKey('forecast-worst-at-once')));
+      await settle(tester);
+      data = (await tester.runAsync(db.loadLedger))!;
+      expect(data.prefs['forecast.atOnce'], 'yes');
+      // The chip says the switch is on, and the box stays open over the
+      // chart that has just changed behind it.
+      expect(find.textContaining('all at once'), findsOneWidget);
+      expect(find.text("Spend what's left today"), findsOneWidget);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/forecast_worst_case.png'),
+      );
+      // Esc closes it; another tick puts it back as it was.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text("Spend what's left today"), findsNothing);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('forecast-worst-at-once')));
+      await settle(tester);
+      data = (await tester.runAsync(db.loadLedger))!;
+      expect(data.prefs['forecast.atOnce'], isNull);
+      expect(find.textContaining('all at once'), findsNothing);
+      await tidy(tester, db);
+    });
+
+    testWidgets('the Funds box: a shortfall only it makes says so on the '
+        'card and in the sidebar; the keyboard ticks; the band lists what it '
+        'holds (#760)', (tester) async {
+      final db = await pumpLedger(tester);
+      await tester.runAsync(() async {
+        final data = await db.loadLedger();
+        final checking = data.balanceSheetAccounts
+            .firstWhere((a) => a.name == 'TDB Checking')
+            .id;
+        final food = data.categories.firstWhere((c) => c.name == 'Groceries');
+        await db.setCategoryPlan(
+          food.id,
+          CategoryPlan(
+            categoryId: food.id,
+            kind: PlanKind.each,
+            amount: 120000000,
+            start: DateTime(2026, 9, 1),
+          ),
+        );
+        await db.setCategoryMoney(
+          food.id,
+          currency: Currency.mnt,
+          paidFrom: checking,
+        );
+        // Car repairs holds more than the account: spent today, it runs out.
+        final car = await db.createCategory('Car repairs');
+        await db.setCategoryPlan(
+          car,
+          CategoryPlan(
+            categoryId: car,
+            kind: PlanKind.each,
+            amount: 900000000,
+            start: DateTime(2026, 9, 1),
+            spentEach: false,
+          ),
+        );
+        await db.setCategoryMoney(
+          car,
+          currency: Currency.mnt,
+          paidFrom: checking,
+        );
+        await db.setBudgetAmount(
+          car,
+          DateTime(2026, 9, 1),
+          DateTime(2026, 9, 30),
+          900000000,
+        );
+      });
+      await settle(tester);
+      expect(find.textContaining('if spent now'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('forecast-worst-chip')));
+      await tester.pumpAndSettle();
+      expect(find.text('Spend the Funds today too'), findsOneWidget);
+      expect(find.textContaining('Car repairs: '), findsOneWidget);
+      // The keyboard reaches the boxes: Tab to the first, Space ticks it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await settle(tester);
+      var data = (await tester.runAsync(db.loadLedger))!;
+      expect(data.prefs['forecast.atOnce'], 'yes');
+      await tester.tap(find.byKey(const ValueKey('forecast-worst-at-once')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('forecast-worst-funds')));
+      await settle(tester);
+      data = (await tester.runAsync(db.loadLedger))!;
+      expect(data.prefs['forecast.atOnce'], isNull);
+      expect(data.prefs['forecast.funds'], 'yes');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      // Only the switch makes it short: the card and the sidebar say so.
+      expect(
+        find.byKey(const ValueKey('forecast-worst-short')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('if the Funds are spent today'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('if spent now'), findsOneWidget);
+      expect(find.textContaining('Funds −'), findsOneWidget);
+      // Pointing at the band lists what it holds.
+      final chart = find.byKey(const ValueKey('forecast-events'));
+      final box = tester.getRect(chart);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: box.center);
+      addTearDown(mouse.removePointer);
+      var found = false;
+      for (final fx in [0.2, 0.45, 0.6, 0.7]) {
+        for (final fy in [0.15, 0.3, 0.45, 0.6]) {
+          await mouse.moveTo(
+            Offset(box.left + box.width * fx, box.top + box.height * fy),
+          );
+          await tester.pump();
+          if (find
+              .byKey(const ValueKey('forecast-band-card'))
+              .evaluate()
+              .isNotEmpty) {
+            found = true;
+            break;
+          }
+        }
+        if (found) break;
+      }
+      expect(found, isTrue);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('forecast-band-card')),
+          matching: find.text('Car repairs'),
+        ),
+        findsOneWidget,
+      );
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
       await tidy(tester, db);
     });
 

@@ -2413,6 +2413,10 @@ class _LedgerScreenState extends State<LedgerScreen>
         Map<(int, DateTime?, DateTime), List<({DateTime date, int amount})>>
       >();
 
+  /// What the worst-case switches would take today, by account, for each
+  /// ledger read (#760).
+  final _worstToday = Expando<Map<int, WorstToday>>();
+
   /// How far every forecast looks: the user's choice, kept in the ledger.
   ForecastSpan _span(LedgerData data) =>
       ForecastSpan.parse(data.prefs[ForecastSpan.prefKey]);
@@ -2429,11 +2433,15 @@ class _LedgerScreenState extends State<LedgerScreen>
     LedgerData data,
     AccountInfo account, {
     ForecastSpan? span,
+    bool? atOnce,
+    bool? funds,
   }) => forecastOf(
     data,
     account,
     today: today,
     span: span,
+    atOnce: atOnce,
+    funds: funds,
     spending: (until) => (_spending[data] ??= {}).putIfAbsent((
       account.id,
       until,
@@ -2558,6 +2566,43 @@ class _LedgerScreenState extends State<LedgerScreen>
     _keysBack();
   }
 
+  /// A worst-case switch on the forecast was ticked (#760): one choice for
+  /// every account, kept quietly like the span. A view, not a change to
+  /// the ledger's money, so no undo step and no toast.
+  Future<void> _setWorst({bool? atOnce, bool? funds}) async {
+    try {
+      await db.transaction(() async {
+        if (atOnce != null) {
+          await db.setPreference(
+            ForecastWorst.atOnceKey,
+            atOnce ? 'yes' : null,
+          );
+        }
+        if (funds != null) {
+          await db.setPreference(ForecastWorst.fundsKey, funds ? 'yes' : null);
+        }
+      });
+    } catch (e) {
+      if (mounted) _showFailure(context.t.ledgerCouldntSave, error: e);
+    }
+  }
+
+  /// Whether the worst-case switches alone make [a] run out by [span]'s end
+  /// (#760): with them off it holds up. Then a shortfall is said as theirs.
+  bool _onlyIfAllNow(LedgerData data, AccountInfo a, ForecastSpan? span) {
+    if (!ForecastWorst.atOnce(data) && !ForecastWorst.funds(data)) {
+      return false;
+    }
+    final plain = _forecastFor(
+      data,
+      a,
+      span: span,
+      atOnce: false,
+      funds: false,
+    );
+    return !plain.isShort;
+  }
+
   /// A day was picked in Custom…'s calendar: the day is kept and the span
   /// goes with it, so the forecast redraws to that day. A view, like the
   /// lengths: no undo step, no toast.
@@ -2591,19 +2636,24 @@ class _LedgerScreenState extends State<LedgerScreen>
     return (date: f.firstShort!, low: f.firstShortBalance);
   }
 
-  /// How far ahead the sidebar's warning looks (owner, 2026-11-14: "my MNT
-  /// is forecast to dip below zero within 60 days").
-  static const _warnSpan = ForecastSpan.days60;
-
-  /// As [_shortAhead], for the sidebar: the first day within [_warnSpan]
-  /// that an account's balance goes to zero or below, every account
-  /// looked at the same distance ahead.
-  ({DateTime date, int low})? _shortSoon(LedgerData data, AccountInfo a) {
-    if (a.isOwed) return null;
-    final f = _forecastFor(data, a, span: _warnSpan);
-    if (!f.isShort || f.shortNow) return null;
-    return (date: f.firstShort!, low: f.firstShortBalance);
-  }
+  /// As [_shortAhead], for the sidebar: the first day within
+  /// [forecastWarnSpan] (owner, 2026-11-14: "my MNT is forecast to dip
+  /// below zero within 60 days") that an account's balance goes to zero or
+  /// below, every account looked at the same distance ahead; `shortSoon`,
+  /// which the phone's Accounts page calls too.
+  ({DateTime date, int low, bool ifAllNow})? _shortSoon(
+    LedgerData data,
+    AccountInfo a,
+  ) => shortSoon(
+    data,
+    a,
+    today: today,
+    spending: (until) => (_spending[data] ??= {}).putIfAbsent((
+      a.id,
+      until,
+      dateOnly(today),
+    ), () => forecastSpending(data, a, today: today, until: until)),
+  );
 
   /// Accounts whose balance goes to zero or below within 60 days: the
   /// sidebar says so under the account's balance, in words, from anywhere
@@ -2624,9 +2674,30 @@ class _LedgerScreenState extends State<LedgerScreen>
     return _runsOutCache = {
       for (final a in data.openAccounts)
         if (_shortSoon(data, a) case final s?)
-          // With late bills counted as due today, the day can be today:
-          // "Runs out today", not today's date.
-          a.id: s.date == today
+          // Only the worst-case switches make it run out (#760): the line
+          // itself says so, so a switch left on can't pass for a real
+          // warning, and a real one is said plainly.
+          a.id: s.ifAllNow
+              ? (
+                  line: s.date == today
+                      ? t.planRunsOutTodayIfSpent
+                      : t.planRunsOutIfSpent(sayDate(t, s.date)),
+                  more: s.low == 0
+                      ? (s.date == today
+                            ? t.planRunsOutTodayIfSpent
+                            : t.planRunsOutZeroIfAllNow(sayDate(t, s.date)))
+                      : s.date == today
+                      ? t.planRunsOutTodayIfAllNow(
+                          roundedIn(context, s.low.abs()),
+                        )
+                      : t.planRunsOutIfAllNow(
+                          sayDate(t, s.date),
+                          roundedIn(context, s.low.abs()),
+                        ),
+                )
+              // With late bills counted as due today, the day can be today:
+              // "Runs out today", not today's date.
+              : s.date == today
               ? (
                   line: t.planRunsOutToday,
                   more: s.low == 0
@@ -8774,9 +8845,40 @@ class _LedgerScreenState extends State<LedgerScreen>
     // the shortest span that shows it. Within the view, the headline
     // already says it.
     final ahead = _shortAhead(data, account);
-    final beyond = ahead != null && ahead.date.isAfter(forecast.end)
+    var beyond = ahead != null && ahead.date.isAfter(forecast.end)
         ? ahead
         : null;
+    // A shortfall only the worst-case switches make (#760) is said as
+    // theirs, in place of the plain one: in this view, else past it.
+    ({DateTime date, int low})? worstShort;
+    if (!account.isOwed) {
+      final plain = ForecastWorst.atOnce(data) || ForecastWorst.funds(data)
+          ? _forecastFor(data, account, atOnce: false, funds: false)
+          : null;
+      // Theirs when the switches alone make it, or make it come sooner
+      // than the shortfall that comes anyway (code review, #760).
+      if (plain != null &&
+          forecast.isShort &&
+          !forecast.shortNow &&
+          (!plain.isShort ||
+              forecast.firstShort!.isBefore(plain.firstShort!))) {
+        worstShort = (
+          date: forecast.firstShort!,
+          low: forecast.firstShortBalance,
+        );
+      } else if (beyond != null &&
+          _onlyIfAllNow(
+            data,
+            account,
+            data.paySchedules.any((p) => p.accountId == account.id)
+                ? ForecastSpan.year
+                : null,
+          )) {
+        worstShort = beyond;
+        beyond = null;
+      }
+    }
+    final past = beyond;
     final activeStatus = switch (_filter) {
       RegisterFilter.uncleared => Cleared.uncleared,
       RegisterFilter.cleared => Cleared.cleared,
@@ -8849,8 +8951,25 @@ class _LedgerScreenState extends State<LedgerScreen>
               customEnd: _customEnd(data),
               onSpan: _setSpan,
               onCustomEnd: _setCustomEnd,
-              shortAhead: beyond,
-              onShowShort: beyond == null
+              worstCase: _reconcile != null
+                  ? null
+                  : WorstCase(
+                      today: (_worstToday[data] ??= {}).putIfAbsent(
+                        account.id,
+                        () => worstCaseToday(data, account, today: today),
+                      ),
+                      fundsOn: ForecastWorst.funds(data),
+                      onChange: _setWorst,
+                      short: worstShort,
+                      band: (until) => forecastBand(
+                        data,
+                        account,
+                        today: today,
+                        until: until,
+                      ),
+                    ),
+              shortAhead: past,
+              onShowShort: past == null
                   ? null
                   : () => _setSpan(
                       ForecastSpan.values
@@ -8858,7 +8977,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                           // A length, never the day the person picked.
                           .where((s) => s != ForecastSpan.custom)
                           .firstWhere(
-                            (s) => !s.endFrom(today)!.isBefore(beyond.date),
+                            (s) => !s.endFrom(today)!.isBefore(past.date),
                             orElse: () => ForecastSpan.year,
                           ),
                     ),

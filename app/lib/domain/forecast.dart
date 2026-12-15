@@ -2,6 +2,7 @@ import 'budget.dart' show Budget, CategoryType, nextBudgetPeriod, typeOf;
 import 'ledger.dart';
 import 'money.dart' show Currency;
 import 'pay.dart';
+import 'readiness.dart' show isSafetyNet;
 
 /// How far the forecast looks (owner's request, 2026-10-05): through the
 /// next pay period, as it always has, a fixed span from today, or a day
@@ -235,12 +236,13 @@ List<({DateTime date, int amount})> projectSpending(
     }
     spreading = id;
     final own = data.payScheduleById(plan.payScheduleId);
-    // Its rows already scheduled, from today on, by day.
+    // Its rows already scheduled, by day; one late is due today, as the
+    // forecast counts it (code review, #760: skipped, it was counted twice).
     final scheduled = <DateTime, int>{};
     for (final t in data.txns) {
       if (!t.scheduled) continue;
-      final d = dateOnly(t.date);
-      if (d.isBefore(start)) continue;
+      final on = dateOnly(t.date);
+      final d = on.isBefore(start) ? start : on;
       for (final e in t.entries) {
         if (e.accountId == id) scheduled[d] = (scheduled[d] ?? 0) + e.amount;
       }
@@ -324,15 +326,19 @@ List<({DateTime date, int amount})> projectFunds(
     }
     final type = typeOf(data, id);
     if (type != CategoryType.fund && type != CategoryType.goal) continue;
+    // The Safety net is the money that covers a shortfall, not money saved
+    // up to be spent (budget-app review, #760).
+    if (isSafetyNet(category)) continue;
     final own = data.payScheduleById(data.plans[id]?.payScheduleId);
     final p = budgetPeriod(start, own);
     final budget = budgets.putIfAbsent((
       p.start,
       p.end,
     ), () => Budget.of(data, start: p.start, end: p.end, today: start));
+    // Its scheduled rows come on their own dates, a late one today.
     var scheduled = 0;
     for (final t in data.txns) {
-      if (!t.scheduled || dateOnly(t.date).isBefore(start)) continue;
+      if (!t.scheduled) continue;
       for (final e in t.entries) {
         if (e.accountId == id) scheduled += e.amount;
       }
@@ -358,8 +364,10 @@ List<({DateTime date, int amount})> projectFunding(
   required DateTime today,
   required DateTime until,
   bool? atOnce,
+  bool? funds,
   Map<int, int>? byAccount,
 }) {
+  final withFunds = funds ?? ForecastWorst.funds(data);
   final here = data.accounts[accountId];
   if (here == null || !here.isBalanceSheet || here.isOwed || here.isCash) {
     return const [];
@@ -369,13 +377,18 @@ List<({DateTime date, int amount})> projectFunding(
   final byDay = <DateTime, int>{};
   for (final a in data.openAccounts) {
     if (a.id == accountId || a.currency != here.currency) continue;
-    final days = projectSpending(
-      data,
-      accountId: a.id,
-      today: start,
-      until: end,
-      atOnce: atOnce,
-    );
+    final days = [
+      ...projectSpending(
+        data,
+        accountId: a.id,
+        today: start,
+        until: end,
+        atOnce: atOnce,
+      ),
+      // A Fund paid from the wallet or a card reaches the bank the same
+      // way (code review, #760).
+      if (withFunds) ...projectFunds(data, accountId: a.id, today: start),
+    ];
     if (days.isEmpty) continue;
     if (a.isCash) {
       // The wallet as it goes, with what's scheduled in it: what would take
@@ -462,6 +475,7 @@ class Forecast {
     this.expectedBills = 0,
     this.spendingTotal = 0,
     this.fundsTotal = 0,
+    this.fundsRows = const [],
     this.spendingAtOnce = false,
     this.takeOut = 0,
     this.takeOutBy,
@@ -541,6 +555,12 @@ class Forecast {
   /// are [ForecastStep] with `spending` set, like [spendingTotal]'s, so the
   /// chart's band holds both; not in [spendingTotal].
   final int fundsTotal;
+
+  /// The rows that stand in for [fundsTotal] among the steps.
+  final List<RegisterRow> fundsRows;
+
+  /// [s] is what the Funds hold, not a day of the budget's spending.
+  bool isFunds(ForecastStep s) => fundsRows.any((r) => identical(r, s.row));
 
   /// The first worst-case switch is on (#760): the budget's spending comes
   /// out on the first day of each period, so the chart draws it as a drop,
@@ -751,6 +771,16 @@ Forecast buildForecast({
       !owed && (untilChosen || (until == null && payday != null));
   bool counts(RegisterRow r) {
     if (when(r).isAfter(end)) return false;
+    // A new period's money all at once on the day the forecast stops at
+    // waits with that day's pay: it is spent after the pay lands.
+    if (holdLastDay &&
+        spendingAtOnce &&
+        isSpending.contains(r) &&
+        !isFunds.contains(r) &&
+        !when(r).isBefore(end) &&
+        when(r).isAfter(start)) {
+      return false;
+    }
     if (!holdLastDay) return true;
     // The paycheck a pay period ends at is a step only when the forecast
     // runs past it.
@@ -762,7 +792,14 @@ Forecast buildForecast({
 
   // In date order; on a payday its bills count before the paycheck (they may
   // go out first), which is the conservative order.
-  int paidLast(RegisterRow r) => r.isIncome ? 1 : 0;
+  // All at once (#760), a later period's money goes after that day's
+  // income: it is the new period's, and the pay that starts it comes
+  // first (budget-app review: before it, every payday read as short).
+  int paidLast(RegisterRow r) => r.isIncome
+      ? 1
+      : spendingAtOnce && isSpending.contains(r) && when(r).isAfter(start)
+      ? 2
+      : 0;
   final inRange =
       [
         for (final (i, r) in rows.indexed)
@@ -783,7 +820,10 @@ Forecast buildForecast({
       ? const <RegisterRow>[]
       : ([
               for (final (i, r) in rows.indexed)
-                if (!when(r).isAfter(end) && !counts(r)) (i: i, r: r),
+                if (!when(r).isAfter(end) &&
+                    !counts(r) &&
+                    !isSpending.contains(r))
+                  (i: i, r: r),
             ]..sort((a, b) {
               final o = paidLast(a.r).compareTo(paidLast(b.r));
               return o != 0 ? o : a.i.compareTo(b.i);
@@ -870,6 +910,7 @@ Forecast buildForecast({
     expectedBills: expectedBills,
     spendingTotal: spendingTotal,
     fundsTotal: fundsTotal,
+    fundsRows: fromFunds,
     spendingAtOnce: spendingAtOnce,
     takeOut: cash && low < 0 ? -low : 0,
     takeOutBy: takeOutBy,
@@ -916,6 +957,7 @@ List<({DateTime date, int amount})> forecastSpending(
   required DateTime today,
   DateTime? until,
   bool? atOnce,
+  bool? funds,
 }) {
   final to = until ?? today.add(const Duration(days: 120));
   return [
@@ -932,6 +974,7 @@ List<({DateTime date, int amount})> forecastSpending(
       today: today,
       until: to,
       atOnce: atOnce,
+      funds: funds,
     ),
   ]..sort((a, b) => a.date.compareTo(b.date));
 }
@@ -982,18 +1025,19 @@ List<({String name, int amount})> forecastBand(
   });
 }
 
-/// What the worst-case switches would take out of [account] today (#760),
-/// for the words beside each: the day-to-day categories and what's left in
-/// them, whether any of them runs by paycheck rather than by month, and
-/// the Funds and Goals with what's in them. Names largest first.
-({
+typedef WorstToday = ({
   List<String> dayToDay,
   int dayToDayToday,
   bool byPay,
   List<String> funds,
   int fundsToday,
-})
-worstCaseToday(
+});
+
+/// What the worst-case switches would take out of [account] today (#760),
+/// for the words beside each: the day-to-day categories and what's left in
+/// them, whether any of them runs by paycheck rather than by month, and
+/// the Funds and Goals with what's in them. Names largest first.
+WorstToday worstCaseToday(
   LedgerData data,
   AccountInfo account, {
   required DateTime today,
@@ -1008,6 +1052,18 @@ worstCaseToday(
     byCategory: spent,
   );
   projectFunds(data, accountId: account.id, today: today, byCategory: kept);
+  // What it fills a wallet or pays a card with today, as the chip counts
+  // it (code review, #760): by the account's name.
+  final filled = <int, int>{};
+  projectFunding(
+    data,
+    accountId: account.id,
+    today: today,
+    until: today,
+    atOnce: true,
+    funds: false,
+    byAccount: filled,
+  );
   List<String> names(Map<int, int> m) =>
       (m.entries.where((e) => e.value > 0).toList()
             ..sort((a, b) => b.value.compareTo(a.value)))
@@ -1033,11 +1089,16 @@ worstCaseToday(
         ? o
         : data.accounts[a]!.name.compareTo(data.accounts[b]!.name);
   });
-  final spentNames = [for (final id in daily) data.accounts[id]!.name];
+  final spentNames = [
+    for (final id in daily) data.accounts[id]!.name,
+    ...names(filled),
+  ];
   final byPay = daily.any((id) => data.plans[id]?.payScheduleId != null);
   return (
     dayToDay: spentNames,
-    dayToDayToday: spent.values.fold(0, (a, b) => a + b),
+    dayToDayToday:
+        spent.values.fold(0, (a, b) => a + b) +
+        filled.values.fold(0, (a, b) => a + b),
     byPay: byPay,
     funds: names(kept),
     fundsToday: kept.values.fold(0, (a, b) => a + b),
@@ -1108,6 +1169,7 @@ Forecast forecastOf(
           today: today,
           until: until,
           atOnce: allAtOnce,
+          funds: withFunds,
         ),
     funds: withFunds
         ? projectFunds(data, accountId: account.id, today: today)
@@ -1120,13 +1182,34 @@ Forecast forecastOf(
 /// The first day within [forecastWarnSpan] an open account's balance goes
 /// to zero or below, and the balance that day; null for a card, an account
 /// already below zero (its balance says so) or one that holds up.
-({DateTime date, int low})? shortSoon(
+({DateTime date, int low, bool ifAllNow})? shortSoon(
   LedgerData data,
   AccountInfo account, {
   required DateTime today,
   List<({DateTime date, int amount})>? Function(DateTime? until)? spending,
 }) {
   if (account.isOwed) return null;
+  // With a worst-case switch on, a shortfall that comes anyway is said as
+  // it is, and one only the switches make says so (budget-app review,
+  // #760): the two never pass for each other.
+  if (ForecastWorst.atOnce(data) || ForecastWorst.funds(data)) {
+    final plain = forecastOf(
+      data,
+      account,
+      today: today,
+      span: forecastWarnSpan,
+      atOnce: false,
+      funds: false,
+    );
+    if (plain.isShort && !plain.shortNow) {
+      return (
+        date: plain.firstShort!,
+        low: plain.firstShortBalance,
+        ifAllNow: false,
+      );
+    }
+    if (plain.shortNow) return null;
+  }
   final f = forecastOf(
     data,
     account,
@@ -1135,5 +1218,9 @@ Forecast forecastOf(
     spending: spending,
   );
   if (!f.isShort || f.shortNow) return null;
-  return (date: f.firstShort!, low: f.firstShortBalance);
+  return (
+    date: f.firstShort!,
+    low: f.firstShortBalance,
+    ifAllNow: ForecastWorst.atOnce(data) || ForecastWorst.funds(data),
+  );
 }

@@ -14586,5 +14586,17 @@
   "planForecastWhatBandAtOnce": "The shaded band is the budget’s day-to-day spending, all of what's left going out at once.",
   "@planForecastWhatBandAtOnce": {"description": "Forecast, the ⓘ beside the word Forecast, in place of planForecastWhatBand while the first worst-case switch is on (#760)."},
   "planBandCardTitle": "Day-to-day before {date}",
-  "@planBandCardTitle": {"description": "Forecast chart: the small card shown while the pointer is on the shaded band (#760), listing what makes it up, each category with its amount. date is the forecast's last day.", "placeholders": {"date": {"type": "String"}}}
+  "@planBandCardTitle": {"description": "Forecast chart: the small card shown while the pointer is on the shaded band (#760), listing what makes it up, each category with its amount. date is the forecast's last day.", "placeholders": {"date": {"type": "String"}}},
+  "planWorstDone": "Done",
+  "@planWorstDone": {"description": "The phone's worst-case sheet (#760): closes it. Each tick is already saved."},
+  "planRunsOutIfSpent": "Runs out on {date} if spent now",
+  "@planRunsOutIfSpent": {"description": "Sidebar and the phone's Accounts, under an account, when only the forecast's worst-case switches make it run out (#760): the line itself says so, so a switch left on can't pass for a real warning.", "placeholders": {"date": {"type": "String"}}},
+  "planRunsOutTodayIfSpent": "Runs out today if spent now",
+  "@planRunsOutTodayIfSpent": {"description": "As planRunsOutIfSpent when that day is today."},
+  "planRunsOutTodayIfAllNow": "Runs out today · {amount} short, if you spend it all today",
+  "@planRunsOutTodayIfAllNow": {"description": "Sidebar tooltip, as planRunsOutIfAllNow when that day is today.", "placeholders": {"amount": {"type": "String"}}},
+  "planWorstShortFunds": "Short {amount} on {date} if the Funds are spent today.",
+  "@planWorstShortFunds": {"description": "As planWorstShort when only the second switch (the Funds) is on.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
+  "planNamesAnd": "{names} and {last}",
+  "@planNamesAnd": {"description": "A short list of category names: all but the last joined by commas, then the last (Groceries, Gas and Household).", "placeholders": {"names": {"type": "String"}, "last": {"type": "String"}}}
 }
