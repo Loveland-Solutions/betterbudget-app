@@ -10241,4 +10241,167 @@ class WordsEn extends Words {
   String phoneMoveTapTo(String amount) {
     return 'Tap where the $amount goes';
   }
+
+  @override
+  String goalLeftToSpend(String form, String amount, String name, String last) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': '$amount left to spend on $name this year',
+      'years': '$amount left to spend on $name $last',
+      'other': '$amount left to spend on $name for $last',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalReadyFor(
+    String form,
+    String ready,
+    String amount,
+    String name,
+    String next,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': '$ready of $amount ready for $name next year',
+      'years': '$ready of $amount ready for $name $next',
+      'other': '$ready of $amount ready for $name for $next',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalDoneSpending(String form, String name, String last) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': 'I\'m done spending on $name this year',
+      'years': 'I\'m done spending on $name $last',
+      'other': 'I\'m done spending on $name for $last',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveTitle(String form, String name, String last, String next) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': 'Move what\'s left from $name this year to $name next year?',
+      'years': 'Move what\'s left from $name $last to $name $next?',
+      'other': 'Move what\'s left from $name for $last to $name for $next?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveBody(
+    String form,
+    String amount,
+    String name,
+    String last,
+    String next,
+    String ready,
+    String whole,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          'The $amount left from $name this year will count toward $name next year, which will then have $ready of $whole ready.',
+      'years':
+          'The $amount left from $name $last will count toward $name $next, which will then have $ready of $whole ready.',
+      'other':
+          'The $amount left from $name for $last will count toward $name for $next, which will then have $ready of $whole ready.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveNeedsMonth(
+    String form,
+    String name,
+    String next,
+    String now,
+    String was,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': '$name next year will need $now a month instead of $was.',
+      'years': '$name $next will need $now a month instead of $was.',
+      'other': '$name for $next will need $now a month instead of $was.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveNeedsPay(
+    String form,
+    String name,
+    String next,
+    String now,
+    String was,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': '$name next year will need $now a paycheck instead of $was.',
+      'years': '$name $next will need $now a paycheck instead of $was.',
+      'other': '$name for $next will need $now a paycheck instead of $was.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalMoveButton(String form, String amount, String name, String next) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': 'Move $amount to $name next year',
+      'years': 'Move $amount to $name $next',
+      'other': 'Move $amount to $name for $next',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalLeftMovedUndo(
+    String form,
+    String amount,
+    String name,
+    String next,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': 'Moved $amount to $name next year',
+      'years': 'Moved $amount to $name $next',
+      'other': 'Moved $amount to $name for $next',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalRanOver(
+    String form,
+    String name,
+    String amount,
+    String last,
+    String next,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          '$name this year ran $amount over, so $amount came out of $name next year.',
+      'years':
+          '$name $last ran $amount over, so $amount came out of $name $next.',
+      'other':
+          '$name for $last ran $amount over, so $amount came out of $name for $next.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalWasMonth(String now, String was) {
+    return '$now a month · was $was';
+  }
+
+  @override
+  String goalWasPay(String now, String was) {
+    return '$now a paycheck · was $was';
+  }
+
+  @override
+  String goalReadyNext(String form, String ready, String amount, String next) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year': '$ready of $amount ready for next year',
+      'years': '$ready of $amount ready for $next',
+      'other': '$ready of $amount ready for $next',
+    });
+    return '$_temp0';
+  }
 }

@@ -92,6 +92,13 @@ abstract final class ReadyKeys {
   /// person picks (owner: "a way for the user to choose").
   static String goalLate(int categoryId) => 'ready.goalLate.$categoryId';
 
+  /// A repeating goal's date gone by, with money left from it, that the
+  /// person said they're done spending on (#425: "I'm done spending on
+  /// Christmas this year"): what was left then counts toward the next
+  /// date. Written by [goalMovedValue], read by [parseGoalMoved]; one that
+  /// names a date before the last one gone by is past and means nothing.
+  static String goalMoved(int categoryId) => 'ready.goalMoved.$categoryId';
+
   /// The most a fund step has aimed for, in minor units, with the Safety
   /// net covering it. While the net still holds that much, the step stays
   /// done until its target has grown past the net by more than a tenth
@@ -102,6 +109,30 @@ abstract final class ReadyKeys {
   /// name.
   static String reached(ReadyStep s) => '$reachedPrefix${s.name}';
   static const reachedPrefix = 'ready.reached.';
+}
+
+/// [ReadyKeys.goalMoved]'s value: the date gone by, the day it was said,
+/// and the amount that moved, in minor units: `2026-11-01 2026-12-16
+/// 50000000`.
+String goalMovedValue(DateTime due, DateTime on, int amount) {
+  String d(DateTime x) =>
+      '${x.year.toString().padLeft(4, '0')}-'
+      '${x.month.toString().padLeft(2, '0')}-'
+      '${x.day.toString().padLeft(2, '0')}';
+  return '${d(due)} ${d(on)} $amount';
+}
+
+typedef GoalMoved = ({DateTime due, DateTime on, int amount});
+
+/// Reads [goalMovedValue]; null for none or one that doesn't read.
+GoalMoved? parseGoalMoved(String? s) {
+  final parts = (s ?? '').trim().split(' ');
+  if (parts.length != 3) return null;
+  final due = DateTime.tryParse(parts[0]);
+  final on = DateTime.tryParse(parts[1]);
+  final amount = int.tryParse(parts[2]);
+  if (due == null || on == null || amount == null || amount < 0) return null;
+  return (due: dateOnly(due), on: dateOnly(on), amount: amount);
 }
 
 /// Whether category [id] is a goal ([ReadyKeys.goal]): marked so, with a

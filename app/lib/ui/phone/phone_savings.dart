@@ -1227,6 +1227,15 @@ class _PhoneGoalCard extends StatelessWidget {
                   key: ValueKey('savings-goal-status-$id'),
                   style: onest(14.5, tabular: true),
                 ),
+                if (goalLeftWords(t, g) case final left?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      left,
+                      key: ValueKey('savings-goal-left-$id'),
+                      style: onest(14, color: Mid.ink2, height: 1.4),
+                    ),
+                  ),
                 if (line != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),

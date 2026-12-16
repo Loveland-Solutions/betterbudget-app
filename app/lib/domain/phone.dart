@@ -42,6 +42,23 @@ const phoneSplitId = 'split';
 /// is, the lines adding up to it.
 typedef PhoneSplitLine = ({String categoryId, int amountMinor});
 
+/// A repeating goal after a date (#425), as its Budget row says it: what's
+/// [left] to spend from the date [goneBy], or what spending ran [over] it,
+/// with the part [each], the one it [was] before that, and what it would
+/// be [ifMoved] with what's left counted toward [next] now; [toward] is
+/// what's saved for [next] (never below 0).
+typedef GoalAfter = ({
+  CategoryPlan plan,
+  DateTime goneBy,
+  DateTime next,
+  int left,
+  int over,
+  int each,
+  int? was,
+  int? ifMoved,
+  int toward,
+});
+
 /// A spending category as the Mac last reported it.
 class PhoneCategory {
   const PhoneCategory({
@@ -82,6 +99,7 @@ class PhoneCategory {
     this.needMinor = 0,
     this.planNeedMinor = 0,
     this.underPlanMinor,
+    this.goalAfter,
   });
 
   /// A payment or goal being saved for (#774, the computer's #764): how
@@ -107,6 +125,9 @@ class PhoneCategory {
 
   /// Under its plan with money already in: said quietly, no link.
   final int? underPlanMinor;
+
+  /// A repeating goal after a date (#425): the line under its row.
+  final GoalAfter? goalAfter;
 
   /// How often a recurring payment comes, and where it sits in its group,
   /// for Budget's groups under Recurring payments as the computer has them
@@ -163,7 +184,9 @@ class PhoneCategory {
   final int? coverMonth;
 
   /// Whether [left] is really short: past what its month still covers.
-  bool overAt(int left) => left + coverMinor < 0;
+  // A repeating goal's run over is the next one's, worked out again: no
+  // shortfall (#425).
+  bool overAt(int left) => left + coverMinor + (goalAfter?.over ?? 0) < 0;
 
   /// The ledger's type for it (`typeOf`). Made here: the type its New
   /// category page picked (#429), for what its plan can't say: a goal, or
@@ -1248,6 +1271,25 @@ PhoneSnapshot snapshotOf(
             needMinor: rowsOf(c.id).need,
             planNeedMinor: rowsOf(c.id).planNeed,
             underPlanMinor: rowsOf(c.id).under,
+            goalAfter: switch (budget.lines[c.id]!.plan) {
+              final l?
+                  when typeOf(data, c.id) == CategoryType.goal &&
+                      l.goalLeftOf != null &&
+                      l.due != null &&
+                      l.goalShown =>
+                (
+                  plan: l.plan,
+                  goneBy: l.goalLeftOf!,
+                  next: l.due!,
+                  left: l.goalLeft,
+                  over: l.overrun,
+                  each: l.each,
+                  was: l.wasEach,
+                  ifMoved: l.eachIfMoved,
+                  toward: l.toward > 0 ? l.toward : 0,
+                ),
+              _ => null,
+            },
             currency: budget.lines[c.id]!.currency,
             // Its own Paid from (#180), else where its last row was paid.
             paidFromId: (data.paidFrom[c.id] ?? paidFrom[c.id])?.toString(),

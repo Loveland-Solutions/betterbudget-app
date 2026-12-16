@@ -3,6 +3,7 @@ import 'package:betterbudget/domain/goals.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/readiness.dart';
+import 'package:betterbudget/domain/row_ready.dart';
 import 'package:betterbudget/ui/language.dart';
 import 'package:betterbudget/ui/plan_form.dart';
 import 'package:flutter/widgets.dart' show Locale;
@@ -694,5 +695,296 @@ void main() {
       ),
       CategoryType.bill,
     );
+  });
+
+  group('a repeating goal after its date (#425)', () {
+    // Christmas, ₮70,000 by 11.01 every year, put in ₮5,834 a month from
+    // 2025.11 through 2026.10.
+    final christmas = CategoryPlan(
+      categoryId: wedding,
+      kind: PlanKind.byDate,
+      amount: 7000000,
+      start: DateTime(2025, 11),
+      due: DateTime(2026, 11, 1),
+      everyMonths: 12,
+    );
+    LedgerData xmas({
+      List<(DateTime, int)> spends = const [],
+      Map<DateTime, int> more = const {},
+      String? moved,
+    }) {
+      var data = LedgerData(
+        accounts: [
+          AccountInfo(id: checking, name: 'Checking', type: AccountType.asset),
+          AccountInfo(id: wedding, name: 'Christmas', type: AccountType.expense),
+          AccountInfo(id: opening, name: 'Opening', type: AccountType.equity),
+        ],
+        txns: [
+          TxnData(
+            id: nextId++,
+            date: DateTime(2025, 10),
+            entries: [
+              EntryData(id: nextId++, accountId: opening, amount: -100000000),
+              EntryData(id: nextId++, accountId: checking, amount: 100000000),
+            ],
+          ),
+        ],
+        prefs: {
+          ReadyKeys.goal(wedding): 'yes',
+          ReadyKeys.goalMoved(wedding): ?moved,
+        },
+        plans: [christmas],
+        budgetAmounts: [
+          for (var m = 0; m < 12; m++)
+            BudgetAmount(
+              categoryId: wedding,
+              date: DateTime(2025, 11 + m),
+              amount: 583400,
+            ),
+          for (final MapEntry(key: d, value: v) in more.entries)
+            BudgetAmount(categoryId: wedding, date: d, amount: v),
+        ],
+      );
+      for (final (day, amount) in spends) {
+        data = spend(data, day, amount);
+      }
+      return data;
+    }
+
+    PlanLine line(LedgerData d, DateTime today) =>
+        monthBudget(d, today).lines[wedding]!.plan!;
+
+    test('money left from this one is kept apart from the next one\'s', () {
+      final d = xmas(
+        spends: [
+          (DateTime(2026, 10, 25), 2000000),
+          (DateTime(2026, 11, 20), 4500000),
+        ],
+      );
+      final dec = line(d, DateTime(2026, 12, 15));
+      expect(dec.goalLeft, 500800);
+      expect(dec.goalLeftOf, DateTime(2026, 11, 1));
+      expect(dec.toward, 0);
+      expect(dec.planned, 583400);
+      // Spent in December: from this one's first.
+      final spentDec = spend(d, DateTime(2026, 12, 10), 300000);
+      expect(line(spentDec, DateTime(2026, 12, 15)).goalLeft, 200800);
+      expect(line(spentDec, DateTime(2026, 12, 15)).toward, 0);
+      // Assigned in December: the next one's.
+      final put = xmas(
+        spends: [
+          (DateTime(2026, 10, 25), 2000000),
+          (DateTime(2026, 11, 20), 4500000),
+        ],
+        more: {DateTime(2026, 12): 583400},
+      );
+      expect(line(put, DateTime(2026, 12, 15)).goalLeft, 500800);
+      expect(line(put, DateTime(2026, 12, 15)).toward, 583400);
+      // The next date gone by: what was never spent is that one's now.
+      final later = line(d, DateTime(2027, 12, 15));
+      expect(later.goalLeftOf, DateTime(2027, 11, 1));
+      expect(later.goalLeft, 500800);
+    });
+
+    test('"I\'m done spending" counts what\'s left toward the next one, '
+        'and the part is worked out again', () {
+      final spends = [
+        (DateTime(2026, 10, 25), 2000000),
+        (DateTime(2026, 11, 20), 4500000),
+      ];
+      final done = xmas(
+        spends: spends,
+        moved: goalMovedValue(
+          DateTime(2026, 11, 1),
+          DateTime(2026, 12, 16),
+          500800,
+        ),
+      );
+      final dec = line(done, DateTime(2026, 12, 16));
+      expect(dec.goalLeft, 0);
+      expect(dec.goalLeftOf, isNull);
+      expect(dec.toward, 500800);
+      // ₮64,992 over the twelve months to 2027.11.01, rounded up.
+      expect(dec.planned, 541600);
+      // Nothing more spent after: January keeps it, and isn't behind for
+      // December's.
+      final jan = line(
+        xmas(
+          spends: spends,
+          more: {DateTime(2026, 12): 541600},
+          moved: goalMovedValue(
+            DateTime(2026, 11, 1),
+            DateTime(2026, 12, 16),
+            500800,
+          ),
+        ),
+        DateTime(2027, 1, 10),
+      );
+      expect(jan.toward, 500800 + 541600);
+      expect(jan.overdue, 0);
+      // One that names an earlier date gone by means nothing.
+      final old = xmas(
+        spends: spends,
+        moved: goalMovedValue(
+          DateTime(2025, 11, 1),
+          DateTime(2025, 12, 16),
+          500800,
+        ),
+      );
+      expect(line(old, DateTime(2026, 12, 16)).goalLeft, 500800);
+    });
+
+    test('spending past this one\'s money comes out of the next one\'s', () {
+      final d = xmas(
+        spends: [
+          (DateTime(2026, 10, 25), 2000000),
+          (DateTime(2026, 11, 20), 4500000),
+          (DateTime(2026, 12, 10), 1300800),
+        ],
+      );
+      final dec = line(d, DateTime(2026, 12, 15));
+      expect(dec.goalLeft, 0);
+      expect(dec.overrun, 800000);
+      expect(dec.goalLeftOf, DateTime(2026, 11, 1));
+      expect(dec.toward, -800000);
+      // ₮78,000 over twelve months; was ₮5,834.
+      expect(dec.planned, 650000);
+      expect(dec.wasEach, 583400);
+      // January: the new amount, not marked again, not behind for it.
+      final jan = line(
+        xmas(
+          spends: [
+            (DateTime(2026, 10, 25), 2000000),
+            (DateTime(2026, 11, 20), 4500000),
+            (DateTime(2026, 12, 10), 1300800),
+          ],
+          more: {DateTime(2026, 12): 650000},
+        ),
+        DateTime(2027, 1, 10),
+      );
+      expect(jan.wasEach, isNull);
+      expect(jan.overdue, 0);
+      expect(jan.planned, 650000);
+      // Presents for next year bought in February aren't spending past
+      // this one's: what's saved stays.
+      final early = line(
+        spend(
+          xmas(
+            spends: [
+              (DateTime(2026, 10, 25), 2000000),
+              (DateTime(2026, 11, 20), 4500000),
+              (DateTime(2026, 12, 10), 1300800),
+            ],
+            more: {
+              DateTime(2026, 12): 650000,
+              DateTime(2027, 1): 650000,
+              DateTime(2027, 2): 650000,
+            },
+          ),
+          DateTime(2027, 2, 14),
+          400000,
+        ),
+        DateTime(2027, 2, 20),
+      );
+      expect(early.overrun, 800000);
+      expect(early.toward, 650000 * 3 - 800000);
+      expect(early.wasEach, isNull);
+    });
+
+    final spent2026 = [
+      (DateTime(2026, 10, 25), 2000000),
+      (DateTime(2026, 11, 20), 4500000),
+    ];
+
+    test('a leftover never moved doesn\'t make next year\'s early presents '
+        'run over (code review)', () {
+      final d = xmas(
+        spends: [...spent2026, (DateTime(2027, 10, 5), 3000000)],
+        more: {
+          for (var m = 12; m <= 21; m++) DateTime(2026, m): 583400,
+        },
+      );
+      final oct = line(d, DateTime(2027, 10, 15));
+      expect(oct.overrun, 0);
+      expect(oct.wasEach, isNull);
+      expect(oct.goalLeft, 0);
+      expect(oct.goalShown, isFalse);
+    });
+
+    test('spending after "I\'m done" doesn\'t take from what moved', () {
+      final d = xmas(
+        spends: [...spent2026, (DateTime(2026, 12, 20), 700000)],
+        moved: goalMovedValue(
+          DateTime(2026, 11, 1),
+          DateTime(2026, 12, 5),
+          500800,
+        ),
+      );
+      final dec = line(d, DateTime(2026, 12, 22));
+      expect(dec.toward, 500800);
+      expect(dec.overrun, 0);
+      // The goal's date edited since: still done.
+      final edited = xmas(
+        spends: spent2026,
+        moved: goalMovedValue(
+          DateTime(2026, 10, 31),
+          DateTime(2026, 12, 5),
+          500800,
+        ),
+      );
+      expect(line(edited, DateTime(2026, 12, 22)).toward, 500800);
+    });
+
+    test('the month after "I\'m done" is behind by the part it asked', () {
+      final d = xmas(
+        spends: spent2026,
+        moved: goalMovedValue(
+          DateTime(2026, 11, 1),
+          DateTime(2026, 12, 16),
+          500800,
+        ),
+      );
+      expect(line(d, DateTime(2027, 1, 10)).overdue, 541600);
+    });
+
+    test('run out in December, more spent in January before anything went '
+        'toward next year: that ran over too', () {
+      final d = xmas(
+        spends: [
+          ...spent2026,
+          (DateTime(2026, 12, 10), 500800),
+          (DateTime(2027, 1, 5), 200000),
+        ],
+      );
+      final jan = line(d, DateTime(2027, 1, 10));
+      expect(jan.overrun, 200000);
+      expect(jan.wasEach, isNotNull);
+      expect(jan.goalShown, isTrue);
+    });
+
+    test('what ran over isn\'t asked for at once: only the new part', () {
+      final d = xmas(
+        spends: [...spent2026, (DateTime(2026, 12, 10), 1300800)],
+      );
+      final day = DateTime(2026, 12, 15);
+      final b = monthBudget(d, day);
+      expect(
+        needOf(d, b, wedding, finished: false, ahead: false),
+        650000,
+      );
+    });
+
+    test('moving money out takes it from this one\'s first', () {
+      final d = xmas(
+        spends: [
+          (DateTime(2026, 10, 25), 2000000),
+          (DateTime(2026, 11, 20), 4500000),
+        ],
+        more: {DateTime(2026, 12): -300000},
+      );
+      final dec = line(d, DateTime(2026, 12, 15));
+      expect(dec.goalLeft, 200800);
+      expect(dec.toward, 0);
+    });
   });
 }

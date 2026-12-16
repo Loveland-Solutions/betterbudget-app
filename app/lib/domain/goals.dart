@@ -24,7 +24,14 @@ class Goal {
     required this.finished,
     required this.left,
     this.next,
+    this.leftToSpend = 0,
+    this.leftOf,
   });
+
+  /// A repeating goal after a date (#425): what's left to spend from the
+  /// date gone by ([leftOf]), apart from what's [saved] for the next.
+  final int leftToSpend;
+  final DateTime? leftOf;
 
   final AccountInfo category;
   final CategoryPlan plan;
@@ -144,6 +151,8 @@ List<Goal> goalsOf(LedgerData data, Budget budget, DateTime today) {
         finished: finished,
         left: left,
         next: plan.repeats ? p?.due : null,
+        leftToSpend: p?.goalLeft ?? 0,
+        leftOf: (p?.goalLeft ?? 0) > 0 ? p?.goalLeftOf : null,
       ),
     );
   }
