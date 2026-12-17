@@ -462,12 +462,17 @@ class PhoneSnapshot {
   /// The category the household remembered for [payee] on [accountId], on
   /// the Payees page (owner, 2026-10-26: the phone fills it, as the
   /// computer does; it's their own decision, not a guess). Null when none
-  /// is, or the category isn't one the phone lists.
-  PhoneCategory? rememberedFor(String payee, String? accountId) {
+  /// is, or the category isn't one the phone lists. A spelling looked
+  /// for as "contains" reads [memo] too, as on the computer (#284).
+  PhoneCategory? rememberedFor(
+    String payee,
+    String? accountId, {
+    String? memo,
+  }) {
     final rules = data?.payeeRules;
     final account = int.tryParse(accountId ?? '');
     if (rules == null || account == null) return null;
-    final id = PayeeRuleInfo.pick(rules, account, payee, null)?.categoryId;
+    final id = PayeeRuleInfo.pick(rules, account, payee, memo)?.categoryId;
     return id == null
         ? null
         : categories.where((c) => c.id == '$id').firstOrNull;

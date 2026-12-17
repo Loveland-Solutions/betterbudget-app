@@ -86,7 +86,10 @@ class EntryRowController {
 
   /// Returns an error message, or null when the transaction was written.
   final Future<String?> Function(EntryDraft draft) onSubmit;
-  final Future<int?> Function(String payee) suggestCategory;
+  /// The category a remembered payee fills for this payee and memo: a
+  /// spelling looked for as "contains" reads the memo too, as the Payees
+  /// page says (#284).
+  final Future<int?> Function(String payee, String memo) suggestCategory;
 
   /// Set by the screen: why the row couldn't be saved, shown as a popup at
   /// the bottom. Null takes it down once the row is edited.
@@ -618,6 +621,7 @@ class _EntryRowState extends State<EntryRow> {
       f.addListener(_focusChanged);
     }
     _payeeFocus.addListener(_prefillCategoryOnLeave);
+    _memoFocus.addListener(_prefillCategoryOnMemoLeave);
     for (final c in _all) {
       c.addListener(_edited);
     }
@@ -1011,6 +1015,7 @@ class _EntryRowState extends State<EntryRow> {
     }
     _payeeFocus.removeListener(_focusChanged);
     _payeeFocus.removeListener(_prefillCategoryOnLeave);
+    _memoFocus.removeListener(_prefillCategoryOnMemoLeave);
     super.dispose();
   }
 
@@ -1039,7 +1044,10 @@ class _EntryRowState extends State<EntryRow> {
   Future<bool> _prefillCategory() async {
     if (_split != null) return false;
     if (_category.text.isNotEmpty || _payee.text.trim().isEmpty) return false;
-    final id = await widget.controller.suggestCategory(_payee.text.trim());
+    final id = await widget.controller.suggestCategory(
+      _payee.text.trim(),
+      _memo.text.trim(),
+    );
     // The category itself, never a pay that's filed under it.
     final match = _listOptions
         .where(
@@ -1055,6 +1063,12 @@ class _EntryRowState extends State<EntryRow> {
 
   void _prefillCategoryOnLeave() {
     if (!_payeeFocus.hasFocus) _prefillCategory();
+  }
+
+  /// Leaving the memo with no category yet: a payee that goes by a word
+  /// in the memo fills it.
+  void _prefillCategoryOnMemoLeave() {
+    if (!_memoFocus.hasFocus) _prefillCategory();
   }
 
   void _reset({bool keepFocus = true}) {

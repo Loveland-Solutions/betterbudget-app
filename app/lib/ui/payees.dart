@@ -16,7 +16,12 @@ class _PayeesActions {
     required this.opened,
     required this.unnamed,
     required this.showName,
+    required this.showRows,
   });
+
+  /// The Ledger, all accounts, narrowed to [ids], with [label] on its
+  /// chip: rows a payee fits that are in another category (#135).
+  final void Function(String label, Set<int> ids) showRows;
 
   /// The rows already in that a named payee would give its name to.
   final List<RegisterRow> Function(PayeeRuleInfo rule) unnamed;
@@ -254,6 +259,7 @@ class _PayeesPageState extends State<_PayeesPage> {
             draft: _keep.of(null, data),
             onCancel: closeEdit,
             menus: _menus,
+            onShowRows: widget.actions.showRows,
             onSave: (after) async {
               final saved = await widget.actions.save(null, after);
               if (saved && mounted) closeEdit();
@@ -357,6 +363,7 @@ class _PayeesPageState extends State<_PayeesPage> {
                                       menus: _menus,
                                       unnamed: widget.actions.unnamed,
                                       onShowName: widget.actions.showName,
+                                      onShowRows: widget.actions.showRows,
                                       onSave: (after) async {
                                         final saved = await widget.actions.save(
                                           r,
@@ -546,7 +553,11 @@ class _PayeeEditor extends StatefulWidget {
     this.menus,
     this.unnamed,
     this.onShowName,
+    this.onShowRows,
   });
+
+  /// Opens the Ledger on the rows it fits that are in another category.
+  final void Function(String label, Set<int> ids)? onShowRows;
 
   /// The rows already in that the saved payee would give its name to, and
   /// the way to do it: offered in the Edit while there are any, since the
@@ -817,9 +828,10 @@ class _PayeeEditorState extends State<_PayeeEditor> {
     // The ones the button after Save would file: money in only, for a pay.
     final waiting = _waitingOf(data, rows, probe, widget.today);
     final already = rows.where((r) => r.categoryId == _categoryId).length;
-    final elsewhere = rows
+    final elsewhereRows = rows
         .where((r) => r.categoryId != holding && r.categoryId != _categoryId)
-        .length;
+        .toList();
+    final elsewhere = elsewhereRows.length;
     final pays = [
       for (final p in widget.pays)
         if (_accounts.contains(p.accountId)) p,
@@ -1471,6 +1483,40 @@ class _PayeeEditorState extends State<_PayeeEditor> {
                                         color: typed.isEmpty
                                             ? Mid.ink3
                                             : Mid.ink2,
+                                      ),
+                                    ),
+                                  // The rows "in another category" are
+                                  // said: one click shows which (#135).
+                                  if (elsewhere > 0 &&
+                                      categoryLabel != null &&
+                                      widget.onShowRows != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 10),
+                                      child: Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: FocusTraversalOrder(
+                                          order: const NumericFocusOrder(5.4),
+                                          child: BarButton(
+                                            key: const ValueKey(
+                                              'payee-show-elsewhere',
+                                            ),
+                                            label: t.payeesShowElsewhere(
+                                              elsewhere,
+                                            ),
+                                            onTap: () => widget.onShowRows!(
+                                              t.ledgerPayeeRowsChip(
+                                                name.isNotEmpty
+                                                    ? name
+                                                    : typed.first.text,
+                                                categoryLabel,
+                                              ),
+                                              {
+                                                for (final r in elsewhereRows)
+                                                  r.txnId,
+                                              },
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   if (toName.isNotEmpty && saved != null)

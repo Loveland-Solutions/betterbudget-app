@@ -714,6 +714,12 @@ abstract class Words {
   /// **'Category: {name}'**
   String ledgerCategoryChip(String name);
 
+  /// All accounts, filter chip above the rows: a payee's rows that are in a category other than the one it fills, opened from its card on the Payees page.
+  ///
+  /// In en, this message translates to:
+  /// **'«{payee}» rows not in {category}'**
+  String ledgerPayeeRowsChip(String payee, String category);
+
   /// Green button in the register's tab row: opens the entry row to type a transaction.
   ///
   /// In en, this message translates to:
@@ -9320,6 +9326,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 in another category} other{{count} in another category}}'**
   String payeesElsewhere(int count);
+
+  /// Payees page, a payee's card: a button under the count that opens the Ledger on the rows written this way that are in another category.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show the 1 in another category} other{Show the {count} in another category}}'**
+  String payeesShowElsewhere(int count);
 
   /// A payee's Edit, in the red line of what is missing when Save is pressed with no name (a payee has to have one).
   ///

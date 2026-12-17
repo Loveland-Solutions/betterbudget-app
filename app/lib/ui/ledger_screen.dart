@@ -284,6 +284,10 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// category's Spent opened from Budget shows the period it was in.
   BudgetSpan? _periodFilter;
 
+  /// All accounts, narrowed to these rows: a payee's rows in another
+  /// category, opened from its card on the Payees page (#135).
+  ({String label, Set<int> ids})? _rowsFilter;
+
   /// Bumped by Rename in the sidebar's right-click menu: the account opens
   /// with its name ready to edit in the header.
   var _renameRequest = 0;
@@ -1069,8 +1073,11 @@ class _LedgerScreenState extends State<LedgerScreen>
     _entry =
         EntryRowController(
             onSubmit: _post,
-            suggestCategory: (payee) =>
-                db.suggestedCategory(payee, _entryAccountId ?? _accountId!),
+            suggestCategory: (payee, memo) => db.suggestedCategory(
+              payee,
+              _entryAccountId ?? _accountId!,
+              memo: memo,
+            ),
           )
           ..onProblem = _entryProblem
           ..newCategory = _newCategoryForRow
@@ -2320,11 +2327,14 @@ class _LedgerScreenState extends State<LedgerScreen>
       }
       // Esc with nothing selected takes the category filter off.
       if (event.logicalKey == LogicalKeyboardKey.escape &&
-          (_categoryFilter != null || _periodFilter != null) &&
+          (_categoryFilter != null ||
+              _periodFilter != null ||
+              _rowsFilter != null) &&
           _all) {
         setState(() {
           _categoryFilter = null;
           _periodFilter = null;
+          _rowsFilter = null;
         });
         return KeyEventResult.handled;
       }
@@ -2948,8 +2958,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     final controller =
         EntryRowController(
             onSubmit: (draft) => _saveEdit(row, draft, confirming: confirming),
-            suggestCategory: (payee) =>
-                db.suggestedCategory(payee, row.accountId),
+            suggestCategory: (payee, memo) =>
+                db.suggestedCategory(payee, row.accountId, memo: memo),
           )
           ..payeeNames = _entry.payeeNames
           ..onProblem = _entryProblem
@@ -5236,7 +5246,11 @@ class _LedgerScreenState extends State<LedgerScreen>
 
   /// All accounts, optionally narrowed to a category and a budget period
   /// (from the Budget screen).
-  void _openAll({int? category, BudgetSpan? period}) {
+  void _openAll({
+    int? category,
+    BudgetSpan? period,
+    ({String label, Set<int> ids})? rows,
+  }) {
     if (!_mayLeave()) return;
     setState(() {
       _endReconcile();
@@ -5245,6 +5259,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       _all = true;
       _categoryFilter = category;
       _periodFilter = period;
+      _rowsFilter = rows;
       _selected = null;
       _adding = false;
       // Each visit starts new rows in the account last open, so a pick from
@@ -5263,9 +5278,11 @@ class _LedgerScreenState extends State<LedgerScreen>
     final all = data.registerAll(categoryId: filter?.id);
     // A budget period: a month, or a pay period.
     final period = _periodFilter;
+    final only = _rowsFilter;
     bool inPeriod(RegisterRow r) =>
-        period == null ||
-        (!r.date.isBefore(period.start) && !r.date.isAfter(period.end));
+        (only == null || only.ids.contains(r.txnId)) &&
+        (period == null ||
+            (!r.date.isBefore(period.start) && !r.date.isAfter(period.end)));
     final register = (
       posted: all.posted.where(inPeriod).toList(),
       scheduled: all.scheduled.where(inPeriod).toList(),
@@ -5303,10 +5320,18 @@ class _LedgerScreenState extends State<LedgerScreen>
               ),
             ],
           ),
-          if (filter != null || period != null) ...[
+          if (filter != null || period != null || only != null) ...[
             const SizedBox(height: 14),
             Row(
               children: [
+                if (only != null) ...[
+                  _FilterChip(
+                    key: const ValueKey('rows-chip'),
+                    label: only.label,
+                    onClear: () => setState(() => _rowsFilter = null),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 if (filter != null) ...[
                   _FilterChip(
                     key: const ValueKey('filter-chip'),
@@ -8885,6 +8910,9 @@ class _LedgerScreenState extends State<LedgerScreen>
                                     delete: _deletePayeeRule,
                                     unnamed: (rule) => _unnamedFor(data, rule),
                                     showName: _showNameOn,
+                                    showRows: (label, ids) => _openAll(
+                                      rows: (label: label, ids: ids),
+                                    ),
                                     unsaved: () => _showFailure(
                                       context.t.ledgerSaveOrDiscard,
                                     ),

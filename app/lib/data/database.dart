@@ -3004,12 +3004,16 @@ class AppDatabase extends _$AppDatabase {
   /// said to remember for it on this account, else none (owner,
   /// 2026-10-26: only remembered payees are filled, not where a payee went
   /// last). A pay's line isn't one: whether money comes in isn't known yet.
-  Future<int?> suggestedCategory(String payee, int accountId) async {
+  Future<int?> suggestedCategory(
+    String payee,
+    int accountId, {
+    String? memo,
+  }) async {
     final rules = [
       for (final r in await allPayeeRules())
         if (r.accountIds.contains(accountId)) r,
     ];
-    return PayeeRuleInfo.pick(rules, accountId, payee, null)?.categoryId;
+    return PayeeRuleInfo.pick(rules, accountId, payee, memo)?.categoryId;
   }
 
   // ---------- writes ----------
