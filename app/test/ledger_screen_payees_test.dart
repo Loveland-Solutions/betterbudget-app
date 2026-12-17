@@ -945,7 +945,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(focusedKey(), 'payee-name');
       // By keys alone: Category, Space opens it, Enter picks, and Tab goes
-      // on to Cancel. Enter on a button presses it: Cancel throws the
+      // on to the buttons. Enter on a button presses it: Cancel throws the
       // change away.
       await tester.enterText(
         find.byKey(const ValueKey('payee-words')),
@@ -964,6 +964,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsNothing);
       expect(focusedKey(), 'payee-category');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      // The first line isn't Unitel's category: the button that shows its
+      // row in that one is next (#135), then Cancel.
+      expect(focusedKey(), 'payee-show-elsewhere');
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       expect(focusedKey(), 'payee-cancel');
