@@ -2233,5 +2233,15 @@
   "goalRanOver": "{form, select, year{Энэ жилийн {name} {amount}-ээр хэтэрсэн тул {amount} ирэх жилийн {name}-ээс гарлаа.} years{{last} оны {name} {amount}-ээр хэтэрсэн тул {amount} {next} оны {name}-ээс гарлаа.} other{{last}-ны {name} {amount}-ээр хэтэрсэн тул {amount} {next}-ны {name}-ээс гарлаа.}}",
   "goalWasMonth": "Сард {now} · өмнө нь {was}",
   "goalWasPay": "Цалин бүрт {now} · өмнө нь {was}",
-  "goalReadyNext": "{form, select, year{Ирэх жил: {ready} / {amount} бэлэн} years{{next} он: {ready} / {amount} бэлэн} other{{next}: {ready} / {amount} бэлэн}}"
+  "goalReadyNext": "{form, select, year{Ирэх жил: {ready} / {amount} бэлэн} years{{next} он: {ready} / {amount} бэлэн} other{{next}: {ready} / {amount} бэлэн}}",
+  "settingsProgramsTitle": "Энэ компьютер дээрх программууд",
+  "settingsProgramsSwitch": "Энэ компьютер дээрх программуудаас ирсэн өөрчлөлтийг авах",
+  "settingsProgramsNote": "Таны сэргээх түлхүүртэй программ BetterBudget-аас ангилал нэмэх, төлбөр алгасах зэрэг өөрчлөлт хийхийг хүсэж болно. Өөрчлөлт бүрийг буцаах боломжтой бөгөөд энэ компьютерээс юу ч гарахгүй.",
+  "programChangesIn": "{program} программаас ирсэн өөрчлөлт орлоо.",
+  "programChangesUndo": "{program} программаас ирсэн өөрчлөлт",
+  "programChangesFailed": "{program} программаас ирсэн өөрчлөлт ороогүй тул юу ч өөрчлөгдсөнгүй.",
+  "programWrongKey": "Программаас ирсэн өөрчлөлт энэ дэвтрийн түлхүүрээр нээгдсэнгүй тул юу ч өөрчлөгдсөнгүй.",
+  "programNothingNew": "{program} программаас ирсэн өөрчлөлт төсөвт аль хэдийн байсан тул юу ч өөрчлөгдсөнгүй.",
+  "programClosedHalfway": "BetterBudget программаас ирсэн өөрчлөлтийг авч байх үедээ хаагдсан тул заримынх нь төсөвт орсон байж магадгүй. Дахин илгээхээсээ өмнө төсвөө шалгаарай.",
+  "programPartlyIn": "{program} программаас ирсэн өөрчлөлт бүгд ороогүй бөгөөд заримыг нь буцааж чадсангүй. Орсон өөрчлөлтүүдийг Буцаах товчоор буцаана."
 }

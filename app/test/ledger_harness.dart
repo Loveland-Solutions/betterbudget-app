@@ -95,6 +95,7 @@ Future<AppDatabase> pumpLedger(
   ProblemLog? problems,
   bool titleArea = false,
   DateTime? today,
+  Directory? programsFolder,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -116,6 +117,7 @@ Future<AppDatabase> pumpLedger(
             db: db,
             clock: () => today ?? DateTime(2026, 9, 16, 10),
             problems: problems,
+            programsFolder: programsFolder,
           ),
         ),
       ),

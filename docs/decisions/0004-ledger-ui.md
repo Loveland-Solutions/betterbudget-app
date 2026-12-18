@@ -9762,3 +9762,35 @@ How it counts was decided with the owner on 2026-11-11 (#425: Christmas, ₮7,00
 - Rejected: **B**, everything on the one row, Left over "to spend this year", and the
   button in the row's ··· menu: no row taller, but the button out of sight.
 - Words through the UX writer; the Mongolian is for Tanan (#90).
+
+## A program on this computer changes the budget through a file the app takes in (owner, 2026-12-18, #801)
+
+The owner asked for Claude, on the same Mac, to be able to make changes they described
+("I need you to be able to modify this via api if I give you the encryption key"), after
+typing in a new recurring payment and a skipped bill by hand from a table.
+
+**Picked:** a program writes a small file, encrypted with the ledger's key as the phone's
+is, into the `Programs` folder beside the ledger. The open app takes it in through the
+code its own buttons run (New category's Add, a category's Edit, Just for, a bill's Skip
+switch, Assigned) and shows **Changes from Claude are in.**, with the program's own
+sentence under it and one Undo for all of it. If one change can't be made, the ones before
+it are taken back, and the answer file says which change failed and why. The app stays the
+only thing that writes the ledger, so the change log, the copying to the phone and the
+other computer, and Undo and Redo all work as for a click. The form of a request, and the
+tool that writes one, are in [programs.md](../programs.md).
+
+**Picked:** every copy has it, **off** until **Settings → Programs on this computer → Take
+in changes from programs on this computer** is ticked, each computer for itself. The card
+shows only where the ledger is encrypted. PRIVACY.md and the website's copy say so before
+it ships.
+
+**Rejected:** a command-line tool writing the ledger itself (the open app would have no
+Undo for it, might not show it until reloaded, and the copying to other devices would need
+its own care), and a server on localhost (it needs the network entitlement, which release
+builds don't declare). Also rejected: the change only in the owner's own build.
+
+My calls along the way: the program's file is answered (done, or which change and why,
+never an amount or a name) so a program knows the outcome; ids may be written as strings
+of digits, since they're 64-bit and some programs' JSON rounds them; a request comes in
+only while nothing else is under way (no restore, reconcile or setup, no message showing),
+as the phone's entries do.

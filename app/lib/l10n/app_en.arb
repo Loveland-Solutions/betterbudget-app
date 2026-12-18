@@ -14767,5 +14767,70 @@
       "amount": {"type": "String"},
       "next": {"type": "String"}
     }
+  },
+  "settingsProgramsTitle": "Programs on this computer",
+  "@settingsProgramsTitle": {
+    "description": "Settings: title of the card about programs on this computer that can ask the app to make changes (#801)."
+  },
+  "settingsProgramsSwitch": "Take in changes from programs on this computer",
+  "@settingsProgramsSwitch": {
+    "description": "Settings, Programs card: the checkbox. Off at first."
+  },
+  "settingsProgramsNote": "A program that has your recovery key can ask BetterBudget to make a change, such as adding a category or skipping a bill. Each change comes in with Undo, and nothing leaves this computer.",
+  "@settingsProgramsNote": {
+    "description": "Settings, Programs card: under the checkbox, what it lets a program do."
+  },
+  "programChangesIn": "Changes from {program} are in.",
+  "@programChangesIn": {
+    "description": "Message after the app took in a program's changes (#801). program is the name the program gives itself, such as Claude. Undo is beside it.",
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "programChangesUndo": "Changes from {program}",
+  "@programChangesUndo": {
+    "description": "What Undo takes back, in the Edit menu's Undo: the program's changes as one.",
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "programChangesFailed": "Changes from {program} didn’t go in, so nothing changed.",
+  "@programChangesFailed": {
+    "description": "A program's changes couldn't all be made; none were kept. Details says why.",
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "programWrongKey": "A program’s changes don’t open with this ledger’s key, so nothing changed.",
+  "@programWrongKey": {
+    "description": "A file of changes from a program that wasn't made with this ledger's recovery key."
+  },
+  "programNothingNew": "Changes from {program} were in the budget already, so nothing changed.",
+  "@programNothingNew": {
+    "description": "A program asked for changes the budget already had.",
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "programClosedHalfway": "BetterBudget closed while it was taking in a program’s changes, so some of them may be in the budget. Check the budget before sending them again.",
+  "@programClosedHalfway": {
+    "description": "Shown at the next start when the app closed partway through a program's file (#801)."
+  },
+  "programPartlyIn": "Changes from {program} didn’t all go in, and some couldn’t be taken back. Undo takes back the ones that are in.",
+  "@programPartlyIn": {
+    "description": "A program's change failed and taking back the ones before it also failed; what's left is one change with Undo.",
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
   }
 }

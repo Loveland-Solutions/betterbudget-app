@@ -9984,4 +9984,48 @@ class WordsMn extends Words {
     });
     return '$_temp0';
   }
+
+  @override
+  String get settingsProgramsTitle => 'Энэ компьютер дээрх программууд';
+
+  @override
+  String get settingsProgramsSwitch =>
+      'Энэ компьютер дээрх программуудаас ирсэн өөрчлөлтийг авах';
+
+  @override
+  String get settingsProgramsNote =>
+      'Таны сэргээх түлхүүртэй программ BetterBudget-аас ангилал нэмэх, төлбөр алгасах зэрэг өөрчлөлт хийхийг хүсэж болно. Өөрчлөлт бүрийг буцаах боломжтой бөгөөд энэ компьютерээс юу ч гарахгүй.';
+
+  @override
+  String programChangesIn(String program) {
+    return '$program программаас ирсэн өөрчлөлт орлоо.';
+  }
+
+  @override
+  String programChangesUndo(String program) {
+    return '$program программаас ирсэн өөрчлөлт';
+  }
+
+  @override
+  String programChangesFailed(String program) {
+    return '$program программаас ирсэн өөрчлөлт ороогүй тул юу ч өөрчлөгдсөнгүй.';
+  }
+
+  @override
+  String get programWrongKey =>
+      'Программаас ирсэн өөрчлөлт энэ дэвтрийн түлхүүрээр нээгдсэнгүй тул юу ч өөрчлөгдсөнгүй.';
+
+  @override
+  String programNothingNew(String program) {
+    return '$program программаас ирсэн өөрчлөлт төсөвт аль хэдийн байсан тул юу ч өөрчлөгдсөнгүй.';
+  }
+
+  @override
+  String get programClosedHalfway =>
+      'BetterBudget программаас ирсэн өөрчлөлтийг авч байх үедээ хаагдсан тул заримынх нь төсөвт орсон байж магадгүй. Дахин илгээхээсээ өмнө төсвөө шалгаарай.';
+
+  @override
+  String programPartlyIn(String program) {
+    return '$program программаас ирсэн өөрчлөлт бүгд ороогүй бөгөөд заримыг нь буцааж чадсангүй. Орсон өөрчлөлтүүдийг Буцаах товчоор буцаана.';
+  }
 }

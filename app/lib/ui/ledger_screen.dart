@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show jsonDecode;
 import 'dart:io'
     show Directory, File, FileSystemEntityType, FileSystemException;
 import 'dart:ui' show AppExitResponse;
@@ -7,6 +8,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/rendering.dart' show BoxHitTestResult;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -21,6 +23,8 @@ import '../data/import_figures.dart';
 import '../data/keys.dart';
 import '../data/payee_acts.dart';
 import '../data/phone_inbox.dart';
+import '../data/program_changes.dart';
+import '../data/program_inbox.dart';
 import '../data/problem_log.dart';
 import '../data/report_problem.dart';
 import '../data/setup_finish.dart';
@@ -84,6 +88,7 @@ part 'budgets.dart';
 part 'how_often.dart';
 part 'import_dialog.dart';
 part 'pay_setup.dart';
+part 'program_changes_in.dart';
 part 'payees.dart';
 part 'register_settings.dart';
 part 'rows_dialog.dart';
@@ -121,6 +126,7 @@ class LedgerScreen extends StatefulWidget {
     this.demo = false,
     this.folderAccess = const FolderAccess(),
     this.problems,
+    this.programsFolder,
   });
 
   final AppDatabase db;
@@ -168,6 +174,10 @@ class LedgerScreen extends StatefulWidget {
   /// Recent problems (#294): every failure with Details goes in it, and
   /// Settings shows it; null keeps none (tests).
   final ProblemLog? problems;
+
+  /// Where programs put their changes (#801); null: the Programs folder
+  /// beside the ledger. Set in tests, whose ledger has no file.
+  final Directory? programsFolder;
 
   @override
   State<LedgerScreen> createState() => _LedgerScreenState();
@@ -352,6 +362,15 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// there, which another computer may have written, and for what the
   /// phones have written.
   Timer? _phones;
+
+  /// Changes from programs (#801): the look every few seconds while
+  /// Settings has it on, and one file at a time.
+  Timer? _programsLook;
+  bool _takingPrograms = false;
+
+  /// Whether the folder was looked at for a request the app was taking in
+  /// when it closed (#801).
+  bool _programLeftoversSeen = false;
   bool _takingPhones = false;
   bool _lookingInFolder = false;
 
@@ -834,7 +853,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// straight in, with one undo for the lot.
   Future<void> _takePhones() async {
     final path = _cloud.value.path;
-    if (path == null || _takingPhones) return;
+    if (path == null || _takingPhones || _takingPrograms) return;
     // Not into the middle of a restore, a reconcile or setup: the next
     // look brings them.
     if (_restoring || _reconcile != null) return;
@@ -1298,6 +1317,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     _reconcile?.dispose();
     _exit?.dispose();
     _phones?.cancel();
+    _programsLook?.cancel();
     _cloud.dispose();
     super.dispose();
   }
@@ -1875,6 +1895,13 @@ class _LedgerScreenState extends State<LedgerScreen>
     ({String label, VoidCallback onTap})? also,
   }) {
     final action = _Undoable(label, undo, redo, detail: detail);
+    // A program's change is kept apart, and joins the history whole when
+    // the program's file is all in (#801).
+    if (_programRun case final run?) {
+      run.parts.add(action);
+      run.said.add(toast ? message ?? label : label);
+      return;
+    }
     _history.add(action);
     _redo.clear();
     if (toast) {
@@ -1910,7 +1937,8 @@ class _LedgerScreenState extends State<LedgerScreen>
 
   /// Undoes the newest action.
   Future<void> _undo() async {
-    if (_restoring) return;
+    // Not into a program's file going in: it joins the history whole.
+    if (_restoring || _takingPrograms) return;
     final a = _history.lastOrNull;
     if (a == null) {
       _showFailure(context.t.ledgerNothingToUndo);
@@ -1936,7 +1964,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   }
 
   Future<void> _redoLast() async {
-    if (_restoring) return;
+    if (_restoring || _takingPrograms) return;
     final a = _redo.lastOrNull;
     if (a == null) {
       _showFailure(context.t.ledgerNothingToRedo);
@@ -2008,6 +2036,17 @@ class _LedgerScreenState extends State<LedgerScreen>
     Object? why,
     String? kept,
   }) {
+    // Inside a program's change (#801): said once, when they're all in,
+    // and the first failure stops them.
+    if (_programRun case final run?) {
+      if (failed) {
+        run.failed ??= message;
+        run.why ??= why;
+      } else {
+        run.said.add(message);
+      }
+      return;
+    }
     _toastTimer?.cancel();
     _toastGrace?.cancel();
     _toastGrace = null;
@@ -8395,6 +8434,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                 _incomeWord = incomeWord;
                 _data = loaded.withIncomeNamed(incomeWord)
                   ..viewing = (id: _openBudgetIn(loaded));
+                _keepProgramsLook();
                 if (_nextData case final next?) {
                   _nextData = null;
                   WidgetsBinding.instance.addPostFrameCallback(
@@ -8571,6 +8611,10 @@ class _LedgerScreenState extends State<LedgerScreen>
                                   onNewLedger: _startNewLedger,
                                   version: _version,
                                   encrypted: widget.encrypted,
+                                  programs: _ProgramsSettings(
+                                    on: _programsOn,
+                                    onChanged: _setProgramsOn,
+                                  ),
                                   recoveryKeySaved: _keySaved,
                                   onCheckRecoveryKey:
                                       widget.checkRecoveryKey == null
@@ -9737,8 +9781,13 @@ class _SettingsPage extends StatelessWidget {
     this.budget,
     this.budgets,
     this.problems,
+    this.programs,
   });
   final ValueListenable<BackupHealth> health;
+
+  /// Changes from programs on this computer (#801), in the Security
+  /// section's company: shown only where there's a key to make them with.
+  final Widget? programs;
 
   /// The ledger's budgets, their names and New budget… (#675).
   final Widget? budgets;
@@ -10089,6 +10138,10 @@ class _SettingsPage extends StatelessWidget {
                       ],
                     ),
                   ),
+                ],
+                if (encrypted && programs != null) ...[
+                  const SizedBox(height: 16),
+                  programs!,
                 ],
                 const SizedBox(height: 16),
                 Container(
