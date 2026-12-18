@@ -1412,8 +1412,9 @@ class CategoryPlan {
       a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
 
   /// This plan as [id]'s: the phone works a plan out for a stand-in
-  /// category, and the ledger's own gets it under its own id (#528).
-  CategoryPlan forCategory(int id) => CategoryPlan(
+  /// category, and the ledger's own gets it under its own id (#528). With
+  /// [once], its own periods' amounts are those (a program's Just for, #801).
+  CategoryPlan forCategory(int id, {Map<DateTime, int>? once}) => CategoryPlan(
     categoryId: id,
     kind: kind,
     amount: amount,
@@ -1435,7 +1436,7 @@ class CategoryPlan {
     spentEach: spentEach,
     upTo: upTo,
     paidFrom: paidFrom,
-    once: once,
+    once: once ?? this.once,
   );
 
   @override

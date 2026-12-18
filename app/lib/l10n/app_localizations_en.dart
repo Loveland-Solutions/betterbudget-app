@@ -10404,4 +10404,48 @@ class WordsEn extends Words {
     });
     return '$_temp0';
   }
+
+  @override
+  String get settingsProgramsTitle => 'Programs on this computer';
+
+  @override
+  String get settingsProgramsSwitch =>
+      'Take in changes from programs on this computer';
+
+  @override
+  String get settingsProgramsNote =>
+      'A program that has your recovery key can ask BetterBudget to make a change, such as adding a category or skipping a bill. Each change comes in with Undo, and nothing leaves this computer.';
+
+  @override
+  String programChangesIn(String program) {
+    return 'Changes from $program are in.';
+  }
+
+  @override
+  String programChangesUndo(String program) {
+    return 'Changes from $program';
+  }
+
+  @override
+  String programChangesFailed(String program) {
+    return 'Changes from $program didn’t go in, so nothing changed.';
+  }
+
+  @override
+  String get programWrongKey =>
+      'A program’s changes don’t open with this ledger’s key, so nothing changed.';
+
+  @override
+  String programNothingNew(String program) {
+    return 'Changes from $program were in the budget already, so nothing changed.';
+  }
+
+  @override
+  String get programClosedHalfway =>
+      'BetterBudget closed while it was taking in a program’s changes, so some of them may be in the budget. Check the budget before sending them again.';
+
+  @override
+  String programPartlyIn(String program) {
+    return 'Changes from $program didn’t all go in, and some couldn’t be taken back. Undo takes back the ones that are in.';
+  }
 }

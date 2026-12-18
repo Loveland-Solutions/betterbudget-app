@@ -13685,6 +13685,66 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{form, select, year{{ready} of {amount} ready for next year} years{{ready} of {amount} ready for {next}} other{{ready} of {amount} ready for {next}}}'**
   String goalReadyNext(String form, String ready, String amount, String next);
+
+  /// Settings: title of the card about programs on this computer that can ask the app to make changes (#801).
+  ///
+  /// In en, this message translates to:
+  /// **'Programs on this computer'**
+  String get settingsProgramsTitle;
+
+  /// Settings, Programs card: the checkbox. Off at first.
+  ///
+  /// In en, this message translates to:
+  /// **'Take in changes from programs on this computer'**
+  String get settingsProgramsSwitch;
+
+  /// Settings, Programs card: under the checkbox, what it lets a program do.
+  ///
+  /// In en, this message translates to:
+  /// **'A program that has your recovery key can ask BetterBudget to make a change, such as adding a category or skipping a bill. Each change comes in with Undo, and nothing leaves this computer.'**
+  String get settingsProgramsNote;
+
+  /// Message after the app took in a program's changes (#801). program is the name the program gives itself, such as Claude. Undo is beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes from {program} are in.'**
+  String programChangesIn(String program);
+
+  /// What Undo takes back, in the Edit menu's Undo: the program's changes as one.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes from {program}'**
+  String programChangesUndo(String program);
+
+  /// A program's changes couldn't all be made; none were kept. Details says why.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes from {program} didn’t go in, so nothing changed.'**
+  String programChangesFailed(String program);
+
+  /// A file of changes from a program that wasn't made with this ledger's recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'A program’s changes don’t open with this ledger’s key, so nothing changed.'**
+  String get programWrongKey;
+
+  /// A program asked for changes the budget already had.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes from {program} were in the budget already, so nothing changed.'**
+  String programNothingNew(String program);
+
+  /// Shown at the next start when the app closed partway through a program's file (#801).
+  ///
+  /// In en, this message translates to:
+  /// **'BetterBudget closed while it was taking in a program’s changes, so some of them may be in the budget. Check the budget before sending them again.'**
+  String get programClosedHalfway;
+
+  /// A program's change failed and taking back the ones before it also failed; what's left is one change with Undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes from {program} didn’t all go in, and some couldn’t be taken back. Undo takes back the ones that are in.'**
+  String programPartlyIn(String program);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

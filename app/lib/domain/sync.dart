@@ -16,6 +16,11 @@ abstract final class SyncKeys {
   /// have Business open while another has Household.
   static const openBudget = '${prefix}openBudget';
 
+  /// `on` while this computer takes in changes from programs on it
+  /// (Settings, #801): off until the person turns it on, and each
+  /// computer's own, as the programs are.
+  static const programs = '${prefix}programs';
+
   /// The Reports page's view this computer or phone showed last (#704):
   /// `bars` or `pie`. Each one's own, as the budget open is.
   static const reportsView = '${prefix}reportsView';
