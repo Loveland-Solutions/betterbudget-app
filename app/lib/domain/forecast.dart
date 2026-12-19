@@ -398,6 +398,205 @@ typedef GoalSpend = ({DateTime date, int amount, int category});
 final _goalsMemo =
     Expando<Map<(int, DateTime, DateTime, bool), List<GoalSpend>>>();
 
+// A budget per period is slow, and the sidebar asks for every account on
+// each build: kept with the ledger it was worked out from.
+final _goalBudgets = Expando<Map<(DateTime, DateTime, DateTime), Budget>>();
+
+final _goalDatesMemo = Expando<Map<(int, DateTime, DateTime), _GoalDates>>();
+
+/// A goal's dates as the forecast expects them, soonest first, before what
+/// comes anyway is taken off: [items] hold what is expected of each, and
+/// [goneBy] is the one among them the Budget row has moved on from (a
+/// repeating goal's date gone by, the row now saving for the date after);
+/// [held] is what its category holds today, never below 0.
+typedef _GoalDates = ({
+  List<({DateTime date, int amount})> items,
+  ({DateTime date, int amount})? goneBy,
+  int held,
+});
+
+/// Whether the forecast of [account] expects the Savings goal [id].
+bool _forecastGoal(LedgerData data, int id, AccountInfo account) {
+  final c = data.accounts[id];
+  return c != null &&
+      data.plans[id] != null &&
+      !c.deleted &&
+      !c.archived &&
+      c.currency == account.currency &&
+      typeOf(data, id) == CategoryType.goal;
+}
+
+/// What is expected of each date of the goal [id] from [start] through
+/// [end], as [projectGoals] says.
+_GoalDates _goalDates(
+  LedgerData data,
+  int id, {
+  required DateTime start,
+  required DateTime end,
+}) {
+  final memo = _goalDatesMemo[data] ??= {};
+  return memo[(id, start, end)] ??= () {
+    const _GoalDates none = (items: [], goneBy: null, held: 0);
+    final budgets = _goalBudgets[data] ??= {};
+    Budget budgetOf(BudgetSpan s) => budgets.putIfAbsent((
+      s.start,
+      s.end,
+      start,
+    ), () => Budget.of(data, start: s.start, end: s.end, today: start));
+    // The period the Budget page shows today.
+    final by = data.periodSchedule;
+    final p = budgetPeriod(start, by);
+    final plan = data.plans[id]!;
+    final pay = data.payScheduleById(plan.payScheduleId);
+    final line = budgetOf(p).lines[id];
+    final pl = line?.plan;
+    if (line == null || pl == null || pl.finished) return none;
+    final held = line.left > 0 ? line.left : 0;
+    // What was bought after [day]: its own rows, not those typed with a
+    // later date, which come on their own dates.
+    int boughtAfter(DateTime day) {
+      var sum = 0;
+      for (final t in data.txns) {
+        if (t.scheduled || !dateOnly(t.date).isAfter(day)) continue;
+        for (final e in t.entries) {
+          if (e.accountId == id) sum += e.amount;
+        }
+      }
+      return sum;
+    }
+
+    // What was bought for [date], which the row has moved on from: read
+    // from the last period that saved for it (put toward it and no longer
+    // in the category), with what was bought since. Null when no period
+    // saved for it.
+    int? boughtFor(DateTime date) {
+      var q = p;
+      for (var back = 0, looked = 0; back < 400 && looked < 4; back++) {
+        q = previousBudgetPeriod(q, by);
+        if (q.start.isAfter(date)) continue;
+        looked++;
+        final was = budgetOf(q).lines[id];
+        if (was?.plan case final x?
+            when x.due == date && !x.pastDate && !x.ended) {
+          return x.toward - was!.left + boughtAfter(q.end);
+        }
+      }
+      return null;
+    }
+
+    // The goal's own dates, as typed: those from the period today is in
+    // through [end], and the last one in a period gone by. The Budget
+    // row counts a date in the period of the payday before it, which
+    // says which month saves for it, not whether the day has come (code
+    // review): with pay on the 25th, a date on the 10th must not leave
+    // the forecast on the 1st.
+    final skip = Budget.skippedBills(data, plan);
+    final here = <DateTime>[];
+    DateTime? before;
+    for (var n = 0; n < 5200 && here.length < 400; n++) {
+      final d = Budget.dueAfter(plan, n, pay: pay);
+      if (d.isAfter(end) || Budget.over(plan, d, pay: pay)) break;
+      if (!skip.contains(d)) {
+        if (d.isBefore(p.start)) {
+          before = d;
+        } else {
+          here.add(d);
+        }
+      }
+      if (!plan.repeats) break;
+    }
+    final items = <({DateTime date, int amount})>[];
+    ({DateTime date, int amount})? goneBy;
+    final first = here.firstOrNull;
+    // "I'm done spending" was said of this date.
+    final done = parseGoalMoved(data.prefs[ReadyKeys.goalMoved(id)])?.due;
+    // The row is still saving for the first of them.
+    final saving =
+        first == null || (pl.due == first && !pl.pastDate && !pl.ended);
+    if (saving) {
+      // What the row keeps apart from a date in a period gone by.
+      var leftover = 0;
+      // What was bought past the whole of that date, while it is counted:
+      // only that much was bought for the date after.
+      int? spare;
+      if (plan.repeats && !pl.ended) {
+        leftover = pl.goalLeft > held ? held : pl.goalLeft;
+        final bought = before == null || done == before
+            ? null
+            : boughtFor(before);
+        if (bought != null) {
+          // The whole of it less what was bought, whatever was put aside,
+          // until it is all bought or "I'm done spending" is said (owner,
+          // 2026-12-19, #819).
+          spare = bought > plan.amount ? bought - plan.amount : 0;
+          final rest = plan.amount - bought.clamp(0, plan.amount);
+          if (rest > 0) {
+            goneBy = (date: before!, amount: rest);
+            items.add(goneBy);
+          }
+        } else if (leftover > 0) {
+          // No period saved for that date: what the row says is left.
+          items.add((date: pl.goalLeftOf ?? before ?? start, amount: leftover));
+        }
+      } else if (first == null && before != null) {
+        if (plan.repeats) {
+          // Its last date gone (Ends): what the category still holds,
+          // which Move money on Budget takes out.
+          if (held > 0) items.add((date: before, amount: held));
+        } else {
+          // Once: the whole of it less what was bought since the plan
+          // began, until it is all bought or "It's done" is said (#819).
+          final bought = pl.toward - line.left;
+          final rest = plan.amount - bought.clamp(0, plan.amount);
+          if (rest > 0) items.add((date: before, amount: rest));
+        }
+      }
+      if (first != null) {
+        // Put toward it and no longer in the category: bought for it.
+        var bought = (pl.toward - (line.left - leftover)).clamp(0, plan.amount);
+        if (spare != null && bought > spare) bought = spare;
+        items.add((date: first, amount: plan.amount - bought));
+      }
+    } else if (done != first) {
+      // The row has moved on to the date after: what was bought for this
+      // one is read from the last period that saved for it, with what
+      // was bought since. "I'm done spending" ends it.
+      final bought =
+          boughtFor(first) ??
+          boughtAfter(DateTime(p.start.year, p.start.month, p.start.day - 1));
+      final rest = plan.amount - bought.clamp(0, plan.amount);
+      if (rest > 0 && plan.repeats) goneBy = (date: first, amount: rest);
+      items.add((date: first, amount: rest));
+    }
+    // The later dates, whole.
+    for (final d in here.skip(1)) {
+      items.add((date: d, amount: plan.amount));
+    }
+    items.sort((a, b) => a.date.compareTo(b.date));
+    return (items: items, goneBy: goneBy, held: held);
+  }();
+}
+
+/// What the forecast still expects to be spent of a repeating Savings
+/// goal's date gone by, after its Budget row has moved on to the date
+/// after: the whole amount less what was bought for it (#819). The Budget
+/// row offers "I'm done spending" for as long as this is something, also
+/// once nothing of that date is left in the category. Null when nothing is
+/// expected: all of it bought, "I'm done spending" said, or no account
+/// whose forecast counts it.
+({DateTime date, int amount})? goalStillExpected(
+  LedgerData data,
+  int categoryId, {
+  required DateTime today,
+}) {
+  final account = data.accounts[data.paidFrom[categoryId]];
+  if (account == null || !_forecastGoal(data, categoryId, account)) {
+    return null;
+  }
+  final day = dateOnly(today);
+  return _goalDates(data, categoryId, start: day, end: day).goneBy;
+}
+
 /// What each Savings goal paid from [accountId] is expected to take out of
 /// it from [today] through [until] (#418). A goal is spent by the household
 /// itself in several purchases, so it has no row to confirm: the forecast
@@ -408,12 +607,14 @@ final _goalsMemo =
 ///   bought for it (what was put toward it and is no longer in the
 ///   category). The plan, not what was put aside so far: the later months
 ///   are asked to catch up, and a skipped month must not brighten the line.
-/// - Its date gone by in the period today is in: the same figure, counted
-///   today, as a late bill is.
-/// - After that period: what the Budget row says is left to spend from it
-///   ([PlanLine.goalLeft]; for a goal that happens once, or one whose
-///   repeats have ended, what its category still holds), today, until it is
-///   spent, "I'm done spending" moves it, or the next date comes.
+/// - Its date gone by: the same figure, counted today, as a late bill is,
+///   in the date's budget period and after it, until it is all bought or
+///   the person says they are done: "I'm done spending" on the Budget row
+///   of one that repeats, "It's done" on the Savings page for one that
+///   happens once (owner, 2026-12-19, #819: the forecast never brightens on
+///   its own). While it is counted, purchases count for it first, and the
+///   date after stays whole.
+/// - One whose repeats have ended: what its category still holds.
 /// - One that repeats: each later date through [until], whole.
 ///
 /// Rows typed in its category with a later date come on their own dates, so
@@ -433,138 +634,34 @@ List<GoalSpend> projectGoals(
   final withFunds = funds ?? ForecastWorst.funds(data);
   final goals = [
     for (final MapEntry(key: id, value: paidFrom) in data.paidFrom.entries)
-      if (paidFrom == accountId)
-        if ((data.accounts[id], data.plans[id]) case (final c?, _?)
-            when !c.deleted &&
-                !c.archived &&
-                c.currency == account.currency &&
-                typeOf(data, id) == CategoryType.goal)
-          id,
+      if (paidFrom == accountId && _forecastGoal(data, id, account)) id,
   ];
   if (goals.isEmpty) return const [];
-  // A budget per period is slow, and the sidebar asks for every account
-  // on each build: kept with the ledger it was worked out from.
   final memo = _goalsMemo[data] ??= {};
   return memo[(accountId, start, end, withFunds)] ??= () {
-    final budgets = <(DateTime, DateTime), Budget>{};
-    Budget budgetOf(BudgetSpan s) => budgets.putIfAbsent((
-      s.start,
-      s.end,
-    ), () => Budget.of(data, start: s.start, end: s.end, today: start));
-    // The period the Budget page shows today.
-    final by = data.periodSchedule;
-    final p = budgetPeriod(start, by);
     final out = <GoalSpend>[];
     for (final id in goals) {
-      final plan = data.plans[id]!;
-      final pay = data.payScheduleById(plan.payScheduleId);
-      final line = budgetOf(p).lines[id];
-      final pl = line?.plan;
-      if (line == null || pl == null || pl.finished) continue;
-      final held = line.left > 0 ? line.left : 0;
-      // Its own rows: those typed with a later date, which come on their
-      // own dates (never the payment an older version scheduled for it),
-      // and what was bought after [day].
+      final (:items, :held, goneBy: _) = _goalDates(
+        data,
+        id,
+        start: start,
+        end: end,
+      );
+      if (items.isEmpty) continue;
+      // Its own rows typed with a later date (never the payment an older
+      // version scheduled for it).
       var scheduled = 0;
-      int boughtAfter(DateTime day) {
-        var sum = 0;
-        for (final t in data.txns) {
-          if (t.scheduled || !dateOnly(t.date).isAfter(day)) continue;
-          for (final e in t.entries) {
-            if (e.accountId == id) sum += e.amount;
-          }
-        }
-        return sum;
-      }
-
       for (final t in data.txns) {
         if (!t.scheduled || t.planCategoryId == id) continue;
         for (final e in t.entries) {
           if (e.accountId == id) scheduled += e.amount;
         }
       }
-      // The goal's own dates, as typed: those from the period today is in
-      // through [until], and the last one in a period gone by. The Budget
-      // row counts a date in the period of the payday before it, which
-      // says which month saves for it, not whether the day has come (code
-      // review): with pay on the 25th, a date on the 10th must not leave
-      // the forecast on the 1st.
-      final skip = Budget.skippedBills(data, plan);
-      final here = <DateTime>[];
-      DateTime? before;
-      for (var n = 0; n < 5200 && here.length < 400; n++) {
-        final d = Budget.dueAfter(plan, n, pay: pay);
-        if (d.isAfter(end) || Budget.over(plan, d, pay: pay)) break;
-        if (!skip.contains(d)) {
-          if (d.isBefore(p.start)) {
-            before = d;
-          } else {
-            here.add(d);
-          }
-        }
-        if (!plan.repeats) break;
-      }
-      final items = <({DateTime date, int amount})>[];
-      final first = here.firstOrNull;
-      // The row is still saving for the first of them.
-      final saving =
-          first == null || (pl.due == first && !pl.pastDate && !pl.ended);
-      if (saving) {
-        // What is left from a date in a period gone by, as the row says.
-        var leftover = 0;
-        if (plan.repeats && !pl.ended) {
-          leftover = pl.goalLeft > held ? held : pl.goalLeft;
-          if (leftover > 0) {
-            items.add((
-              date: pl.goalLeftOf ?? before ?? start,
-              amount: leftover,
-            ));
-          }
-        } else if (first == null && before != null && held > 0) {
-          // Its last date gone: what the category still holds.
-          items.add((date: before, amount: held));
-        }
-        if (first != null) {
-          // Put toward it and no longer in the category: bought for it.
-          final bought = pl.toward - (line.left - leftover);
-          items.add((
-            date: first,
-            amount: plan.amount - bought.clamp(0, plan.amount),
-          ));
-        }
-      } else if (parseGoalMoved(data.prefs[ReadyKeys.goalMoved(id)])?.due !=
-          first) {
-        // The row has moved on to the date after: what was bought for this
-        // one is read from the last period that saved for it, with what
-        // was bought since. "I'm done spending" ends it.
-        var q = p;
-        var bought = boughtAfter(
-          DateTime(p.start.year, p.start.month, p.start.day - 1),
-        );
-        for (var back = 0; back < 3; back++) {
-          q = previousBudgetPeriod(q, by);
-          final was = budgetOf(q).lines[id];
-          if (was?.plan case final x?
-              when x.due == first && !x.pastDate && !x.ended) {
-            bought = x.toward - was!.left + boughtAfter(q.end);
-            break;
-          }
-        }
-        items.add((
-          date: first,
-          amount: plan.amount - bought.clamp(0, plan.amount),
-        ));
-      }
-      // The later dates, whole.
-      for (final d in here.skip(1)) {
-        items.add((date: d, amount: plan.amount));
-      }
       // What comes anyway is taken off the soonest first: a row typed with
       // a later date, on its date, and with the switch on what the
       // category holds, today ([projectFunds] takes it less those rows).
       final typed = scheduled > 0 ? scheduled : 0;
       var cover = withFunds && held > typed ? held : typed;
-      items.sort((a, b) => a.date.compareTo(b.date));
       for (final x in items) {
         final take = cover < x.amount ? cover : x.amount;
         cover -= take;

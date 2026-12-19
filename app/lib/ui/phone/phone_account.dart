@@ -534,6 +534,39 @@ class _AccountHeaderState extends State<_AccountHeader> {
                 );
               },
             ),
+            // What the chart's two colors and its gold dot are (#811), named
+            // under it: the computer writes them on the chart, which this
+            // one has no room for. Only the parts the chart shows.
+            if (_PhoneForecastPainter.partsOf(g) case final parts
+                when parts.mine)
+              Padding(
+                key: const ValueKey('forecast-parts'),
+                padding: const EdgeInsets.only(top: 2, bottom: 6),
+                child: Wrap(
+                  spacing: 14,
+                  runSpacing: 4,
+                  children: [
+                    _part(
+                      Mid.ink.withValues(alpha: 0.32),
+                      t.planMineName,
+                      'mine',
+                    ),
+                    if (parts.toCome)
+                      _part(
+                        Mid.blue.withValues(alpha: 0.45),
+                        t.planToComeName,
+                        'to-come',
+                      ),
+                    if (parts.spentBy case final day?)
+                      _part(
+                        Mid.gold,
+                        t.planMineGoneOn(shortDate(day)),
+                        'spent',
+                        dot: true,
+                      ),
+                  ],
+                ),
+              ),
             // The worst-case switches (#760), behind the day-to-day line as
             // on the computer they are behind its chip.
             if (offered)
@@ -1050,6 +1083,28 @@ class _AccountHeaderState extends State<_AccountHeader> {
         child: Text(label),
       );
 
+  /// One entry of the chart's key (#811): the color as the chart has it,
+  /// a square for a fill and a dot for the gold dot, then its name.
+  Widget _part(Color color, String name, String key, {bool dot = false}) => Row(
+    key: ValueKey('forecast-part-$key'),
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: color,
+          shape: dot ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: dot ? null : BorderRadius.circular(2),
+        ),
+      ),
+      const SizedBox(width: 6),
+      Flexible(
+        child: Text(name, style: onest(13, color: Mid.ink2, tabular: true)),
+      ),
+    ],
+  );
+
   Widget _figure(String label, String value, String key) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -1068,7 +1123,10 @@ class _AccountHeaderState extends State<_AccountHeader> {
 
 /// The forecast's balance, day by day: a step at each bill or money in,
 /// the dashed zero line, coral where it is below it and its lowest day
-/// marked. Drawn from the forecast's own steps (`Forecast.steps`).
+/// marked. Drawn from the forecast's own steps (`Forecast.steps`). Under
+/// the line, gray is what's left of the money in the account today and
+/// blue what comes in after today, with a gold dot on the day today's
+/// money is all spent (#811, as the computer's chart, #803).
 class _PhoneForecastPainter extends CustomPainter {
   _PhoneForecastPainter(this.f, {this.pick});
   final Forecast f;
@@ -1078,6 +1136,28 @@ class _PhoneForecastPainter extends CustomPainter {
   final (double, double)? pick;
 
   static const _pad = 8.0;
+
+  /// What the fill under [f]'s line shows (#811), for the key under the
+  /// chart: [mine] while some of today's money is in it, [toCome] once
+  /// money that came in after today is, and [spentBy], the day of the gold
+  /// dot. As on the computer, no dot where that day is at ₮0 or under
+  /// (the coral says it) or on a wallet (its day to take cash out does).
+  static ({bool mine, bool toCome, DateTime? spentBy}) partsOf(Forecast f) {
+    final mine = f.mineLeft();
+    if (mine.isEmpty) return (mine: false, toCome: false, spentBy: null);
+    var toCome = false;
+    for (var i = 0; i < f.steps.length && !toCome; i++) {
+      toCome = f.steps[i].balance > 0 && f.steps[i].balance > mine[i];
+    }
+    final at = f.mineSpentAt;
+    return (
+      mine: true,
+      toCome: toCome,
+      spentBy: at != null && f.takeOut == 0 && f.steps[at].balance > 0
+          ? f.steps[at].date
+          : null,
+    );
+  }
 
   /// The day at [dx] across a chart [width] wide, by the calendar as the
   /// forecast builds its days, kept between its first day and its last.
@@ -1122,6 +1202,43 @@ class _PhoneForecastPainter extends CustomPainter {
     }
     path.lineTo(x(end), y(at));
     final zero = y(0);
+    // Under the line, what the balance is made of (#811): the top of the
+    // gray at each corner of the line, on the chart's own scale.
+    final mine = f.mineLeft();
+    if (mine.isNotEmpty) {
+      double top(int balance, int m) => balance <= 0 || m <= 0
+          ? zero
+          : m >= balance
+          ? y(balance)
+          : y(m).clamp(y(balance), zero);
+      var bal = f.startBalance, m = f.mineAtStart ?? f.startBalance;
+      final gray = Path()
+        ..moveTo(x(start), zero)
+        ..lineTo(x(start), top(bal, m));
+      for (var i = 0; i < f.steps.length; i++) {
+        final s = f.steps[i];
+        gray.lineTo(x(s.date), top(bal, m));
+        bal = s.balance;
+        m = mine[i];
+        gray.lineTo(x(s.date), top(bal, m));
+      }
+      gray
+        ..lineTo(x(end), top(bal, m))
+        ..lineTo(x(end), zero)
+        ..close();
+      final whole = Path.from(path)
+        ..lineTo(x(end), zero)
+        ..lineTo(x(start), zero)
+        ..close();
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(0, 0, size.width, zero));
+      canvas.drawPath(
+        Path.combine(PathOperation.difference, whole, gray),
+        Paint()..color = Mid.blue.withValues(alpha: 0.32),
+      );
+      canvas.drawPath(gray, Paint()..color = Mid.ink.withValues(alpha: 0.2));
+      canvas.restore();
+    }
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
@@ -1165,6 +1282,21 @@ class _PhoneForecastPainter extends CustomPainter {
               : f.low < floor
               ? Mid.gold
               : Mid.ink2,
+      );
+    }
+    // The day the money the account has today is all spent (#811): a gold
+    // dot on the line, ringed so it stands off it.
+    final spentAt = f.mineSpentAt;
+    if (partsOf(f).spentBy != null && spentAt != null) {
+      final dot = Offset(x(f.steps[spentAt].date), y(f.steps[spentAt].balance));
+      canvas.drawCircle(dot, 4.5, Paint()..color = Mid.gold);
+      canvas.drawCircle(
+        dot,
+        4.5,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Mid.card,
       );
     }
     if (pick case (final a, final b)) {

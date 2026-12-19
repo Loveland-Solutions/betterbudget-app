@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'budget.dart';
+import 'forecast.dart' show goalStillExpected;
 import 'ledger.dart';
 import 'money.dart';
 import 'pay.dart';
@@ -46,7 +47,9 @@ typedef PhoneSplitLine = ({String categoryId, int amountMinor});
 /// [left] to spend from the date [goneBy], or what spending ran [over] it,
 /// with the part [each], the one it [was] before that, and what it would
 /// be [ifMoved] with what's left counted toward [next] now; [toward] is
-/// what's saved for [next] (never below 0).
+/// what's saved for [next] (never below 0). [still] is what the forecast of
+/// its Paid from account, [account], still expects spent of [goneBy]
+/// (#819, [goalStillExpected]): "I'm done spending" is offered for it too.
 typedef GoalAfter = ({
   CategoryPlan plan,
   DateTime goneBy,
@@ -57,6 +60,8 @@ typedef GoalAfter = ({
   int? was,
   int? ifMoved,
   int toward,
+  int still,
+  String account,
 });
 
 /// A spending category as the Mac last reported it.
@@ -1276,15 +1281,20 @@ PhoneSnapshot snapshotOf(
             needMinor: rowsOf(c.id).need,
             planNeedMinor: rowsOf(c.id).planNeed,
             underPlanMinor: rowsOf(c.id).under,
-            goalAfter: switch (budget.lines[c.id]!.plan) {
-              final l?
+            goalAfter: switch ((
+              budget.lines[c.id]!.plan,
+              goalStillExpected(data, c.id, today: today),
+            )) {
+              (final l?, final still)
                   when typeOf(data, c.id) == CategoryType.goal &&
-                      l.goalLeftOf != null &&
                       l.due != null &&
-                      l.goalShown =>
+                      ((l.goalLeftOf != null && l.goalShown) ||
+                          still != null) =>
                 (
                   plan: l.plan,
-                  goneBy: l.goalLeftOf!,
+                  goneBy: l.goalLeftOf ?? still!.date,
+                  still: still?.amount ?? 0,
+                  account: data.accounts[data.paidFrom[c.id]]?.name ?? '',
                   next: l.due!,
                   left: l.goalLeft,
                   over: l.overrun,
