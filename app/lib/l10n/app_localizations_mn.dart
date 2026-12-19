@@ -10152,4 +10152,57 @@ class WordsMn extends Words {
   String programPartlyIn(String program) {
     return '$program программаас ирсэн өөрчлөлт бүгд ороогүй бөгөөд заримыг нь буцааж чадсангүй. Орсон өөрчлөлтүүдийг Буцаах товчоор буцаана.';
   }
+
+  @override
+  String planRailGoals(String amount) {
+    return 'Хуримтлалын зорилго −$amount';
+  }
+
+  @override
+  String planGoalToSpend(String date) {
+    return 'хуримтлалын зорилго, зарцуулж эхлэх өдөр: $date';
+  }
+
+  @override
+  String get planGoalStill => 'хуримтлалын зорилго, зарцуулаагүй үлдсэн';
+
+  @override
+  String planGoalToSpendCard(String date) {
+    return 'Хуримтлалын зорилго, зарцуулж эхлэх өдөр: $date';
+  }
+
+  @override
+  String get planGoalStillCard => 'Хуримтлалын зорилго, зарцуулаагүй үлдсэн';
+
+  @override
+  String planReadyByNote(String name) {
+    return '«$name» ангиллын мөнгийг зарцуулж эхлэх өдөр.';
+  }
+
+  @override
+  String get planReadyByNoteNoName => 'Энэ мөнгийг зарцуулж эхлэх өдөр.';
+
+  @override
+  String planGoalPaidFromHint(
+    String account,
+    String amount,
+    String date,
+    String name,
+  ) {
+    return '$account дансны төсөөллөөс $amount хасагдана, огноо: $date. «$name» ангилалд бичсэн худалдан авалт бүр энэ дүнг багасгана.';
+  }
+
+  @override
+  String planGoalPaidFromHintNoName(
+    String account,
+    String amount,
+    String date,
+  ) {
+    return '$account дансны төсөөллөөс $amount хасагдана, огноо: $date. Энэ ангилалд бичсэн худалдан авалт бүр энэ дүнг багасгана.';
+  }
+
+  @override
+  String planGoalPaidFromHintNone(String account) {
+    return 'Дүн, огноогоо оруулбал $account дансны төсөөллөөс тэр өдөр хасагдана.';
+  }
 }

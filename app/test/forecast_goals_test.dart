@@ -1,0 +1,263 @@
+import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/domain/forecast.dart';
+import 'package:betterbudget/domain/ledger.dart';
+import 'package:betterbudget/domain/money.dart';
+import 'package:betterbudget/domain/readiness.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// A savings goal's money in the forecast (#418, the owner's pick
+/// 2026-12-19: "all of it on the Ready by date"): an amount expected on the
+/// goal's date, with no row to confirm.
+void main() {
+  final today = DateTime(2026, 10, 20);
+  final oct = DateTime(2026, 10, 1);
+  const checking = 1, trip = 12, food = 10, opening = 30;
+  var nextId = 100;
+
+  AccountInfo acct(int id, String name, AccountType t) =>
+      AccountInfo(id: id, name: name, type: t, currency: Currency.mnt);
+
+  TxnData move(
+    DateTime date,
+    int from,
+    int to,
+    int amount, {
+    bool scheduled = false,
+    int? plan,
+  }) => TxnData(
+    id: nextId++,
+    date: date,
+    scheduled: scheduled,
+    planCategoryId: plan,
+    entries: [
+      EntryData(
+        id: nextId++,
+        accountId: from,
+        amount: -amount,
+        currency: Currency.mnt,
+      ),
+      EntryData(
+        id: nextId++,
+        accountId: to,
+        amount: amount,
+        currency: Currency.mnt,
+      ),
+    ],
+  );
+
+  BudgetAmount put(DateTime date, int amount) =>
+      BudgetAmount(categoryId: trip, date: date, amount: amount);
+
+  /// ₮2,000,000 to have ready for a trip, paid from checking.
+  CategoryPlan goal(DateTime due, {int? every}) => CategoryPlan(
+    categoryId: trip,
+    kind: PlanKind.byDate,
+    amount: 200000000,
+    start: DateTime(2026, 8, 1),
+    due: due,
+    everyMonths: every,
+    paidFrom: checking,
+  );
+
+  /// ₮5,000,000 in checking and the trip's goal.
+  LedgerData ledger(
+    CategoryPlan plan, {
+    List<TxnData> rows = const [],
+    List<BudgetAmount> amounts = const [],
+    Map<String, String> prefs = const {},
+    bool isGoal = true,
+  }) => LedgerData(
+    prefs: {if (isGoal) ReadyKeys.goal(trip): 'yes', ...prefs},
+    plans: [plan],
+    paidFrom: {trip: checking},
+    accounts: [
+      acct(checking, 'Checking', AccountType.asset),
+      acct(food, 'Groceries', AccountType.expense),
+      acct(trip, 'Trip', AccountType.expense),
+      acct(opening, 'Opening balances', AccountType.equity),
+    ],
+    txns: [move(DateTime(2026, 8, 1), opening, checking, 500000000), ...rows],
+    budgetAmounts: amounts,
+  );
+
+  List<(DateTime, int)> goals(
+    LedgerData d, {
+    DateTime? until,
+    bool funds = false,
+  }) => [
+    for (final g in projectGoals(
+      d,
+      accountId: checking,
+      today: today,
+      until: until ?? DateTime(2027, 2, 17),
+      funds: funds,
+    ))
+      (g.date, g.amount),
+  ];
+
+  final nov15 = DateTime(2026, 11, 15);
+
+  test('before its date: the amount to have ready, whatever is put aside', () {
+    expect(goals(ledger(goal(nov15))), [(nov15, -200000000)]);
+    // ₮500,000 put aside so far: the forecast still expects all of it.
+    expect(goals(ledger(goal(nov15), amounts: [put(oct, 50000000)])), [
+      (nov15, -200000000),
+    ]);
+    // A date past the stretch asked for: nothing yet.
+    expect(goals(ledger(goal(nov15)), until: DateTime(2026, 11, 14)), isEmpty);
+  });
+
+  test('each purchase entered for it makes the amount smaller', () {
+    final d = ledger(
+      goal(nov15),
+      amounts: [put(oct, 50000000)],
+      rows: [move(DateTime(2026, 10, 12), checking, trip, 30000000)],
+    );
+    expect(goals(d), [(nov15, -170000000)]);
+  });
+
+  test('a purchase typed with a later date comes on its own date', () {
+    final d = ledger(
+      goal(nov15),
+      amounts: [put(oct, 50000000)],
+      rows: [
+        move(DateTime(2026, 11, 20), checking, trip, 40000000, scheduled: true),
+      ],
+    );
+    expect(goals(d), [(nov15, -160000000)]);
+  });
+
+  test('its date gone by this month: counted today until it is spent', () {
+    final due = DateTime(2026, 10, 10);
+    var d = ledger(goal(due), amounts: [put(oct, 200000000)]);
+    expect(goals(d), [(due, -200000000)]);
+    // The forecast takes it out today, as it does a late bill.
+    final f = forecastOf(d, d.accounts[checking]!, today: today);
+    expect(f.goalsTotal, 200000000);
+    expect(f.steps.single.date, today);
+    expect(f.steps.single.balance, 300000000);
+    expect(f.isGoal(f.steps.single.row), isTrue);
+    // ₮1,500,000 of it bought since.
+    d = ledger(
+      goal(due),
+      amounts: [put(oct, 200000000)],
+      rows: [move(DateTime(2026, 10, 15), checking, trip, 150000000)],
+    );
+    expect(goals(d), [(due, -50000000)]);
+  });
+
+  test('once, its date in a month gone by: what the category still holds', () {
+    final due = DateTime(2026, 9, 10);
+    final sep = DateTime(2026, 9, 1);
+    var d = ledger(
+      goal(due),
+      amounts: [put(sep, 200000000)],
+      rows: [move(DateTime(2026, 9, 12), checking, trip, 120000000)],
+    );
+    expect(goals(d), [(due, -80000000)]);
+    // All of it spent: nothing more is expected.
+    d = ledger(
+      goal(due),
+      amounts: [put(sep, 200000000)],
+      rows: [move(DateTime(2026, 9, 12), checking, trip, 200000000)],
+    );
+    expect(goals(d), isEmpty);
+  });
+
+  test('one that repeats: each later date, whole', () {
+    final d = ledger(goal(nov15, every: 12));
+    expect(goals(d, until: DateTime(2028, 1, 1)), [
+      (nov15, -200000000),
+      (DateTime(2027, 11, 15), -200000000),
+    ]);
+  });
+
+  test('one that repeats, after a date: what is left of it, and the next', () {
+    final due = DateTime(2026, 9, 10);
+    final d = ledger(
+      goal(due, every: 12),
+      amounts: [put(DateTime(2026, 9, 1), 200000000)],
+      rows: [move(DateTime(2026, 9, 12), checking, trip, 120000000)],
+    );
+    expect(goals(d, until: DateTime(2027, 10, 1)), [
+      (due, -80000000),
+      (DateTime(2027, 9, 10), -200000000),
+    ]);
+  });
+
+  test('money put aside counted as spent today is not counted twice', () {
+    final d = ledger(goal(nov15), amounts: [put(oct, 50000000)]);
+    expect(goals(d, funds: true), [(nov15, -150000000)]);
+  });
+
+  test('a category that is not a savings goal has none', () {
+    expect(goals(ledger(goal(nov15), isGoal: false)), isEmpty);
+  });
+
+  test('a payment an older version scheduled for it is not counted too', () {
+    final d = ledger(
+      goal(nov15),
+      rows: [
+        move(nov15, checking, trip, 200000000, scheduled: true, plan: trip),
+      ],
+    );
+    final f = forecastOf(d, d.accounts[checking]!, today: today);
+    expect(
+      [for (final s in f.steps) (s.date, s.balance)],
+      [(nov15, 300000000)],
+    );
+    expect(f.goalsTotal, 200000000);
+    expect(f.billCount, 0);
+    expect(f.low, 300000000);
+  });
+
+  group('the ledger schedules no payment for a savings goal', () {
+    late AppDatabase db;
+    late int bank, category;
+    setUp(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      bank = await db.addAccount(name: 'Bank', type: AccountType.asset);
+      category = await db.createCategory('Trip');
+      await db.setCategoryPlan(
+        category,
+        CategoryPlan(
+          categoryId: category,
+          kind: PlanKind.byDate,
+          amount: 200000000,
+          start: today,
+          due: nov15,
+          paidFrom: bank,
+        ),
+      );
+    });
+
+    Future<List<TxnData>> bills() async => (await db.loadLedger()).txns
+        .where((x) => x.planCategoryId == category && x.scheduled)
+        .toList();
+
+    test('none is made, and one already there goes', () async {
+      // As an older version left it: a payment waiting on the date.
+      await db.ensurePlanBills(today);
+      expect(await bills(), hasLength(1));
+      await db.setPreference(ReadyKeys.goal(category), 'yes');
+      expect(await db.ensurePlanBills(today), isEmpty);
+      expect(await bills(), isEmpty);
+      // The forecast expects it all the same.
+      final data = await db.loadLedger();
+      final f = forecastOf(data, data.accounts[bank]!, today: today);
+      expect(f.goalsTotal, 200000000);
+    });
+
+    test('Edit turning a category into a goal can be undone', () async {
+      await db.ensurePlanBills(today);
+      final before = await bills();
+      final dropped = await db.dropGoalBills(category);
+      expect(dropped, [before.single.id]);
+      expect(await bills(), isEmpty);
+      await db.bringBackPlanBills(dropped, category);
+      expect([for (final b in await bills()) b.id], [before.single.id]);
+    });
+  });
+}

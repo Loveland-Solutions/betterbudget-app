@@ -591,6 +591,17 @@ class _AccountHeaderState extends State<_AccountHeader> {
                   ),
                 ),
               ),
+            // What the savings goals are expected to take out (#418), as
+            // the computer's key has it.
+            if (g.goalsTotal > 0)
+              Padding(
+                key: const ValueKey('forecast-goals'),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  t.planRailGoals(money(g.goalsTotal)),
+                  style: onest(14, color: Mid.ink),
+                ),
+              ),
             const SizedBox(height: 6),
             Text(
               zoomed ? forecastSays(t, g, money).detail : says.detail,
@@ -610,11 +621,26 @@ class _AccountHeaderState extends State<_AccountHeader> {
                       ),
                     ),
                     Expanded(
-                      child: Text(
-                        s.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: onest(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: onest(14),
+                          ),
+                          // A savings goal's money, not a row (#418).
+                          if (g.isGoal(s.row))
+                            Text(
+                              s.row.date.isBefore(g.start)
+                                  ? t.planGoalStillCard
+                                  : t.planGoalToSpendCard(
+                                      shortDate(s.row.date),
+                                    ),
+                              style: onest(12.5, color: Mid.ink2),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),

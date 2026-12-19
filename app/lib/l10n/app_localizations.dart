@@ -13907,6 +13907,71 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Changes from {program} didn’t all go in, and some couldn’t be taken back. Undo takes back the ones that are in.'**
   String programPartlyIn(String program);
+
+  /// Forecast, the key above the chart (#418): what the Savings goals paid from this account are expected to take out before the end, each whole on its Ready by date. A goal is spent by the household in several purchases, so it is not in Money out and has no row to confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings goals −{amount}'**
+  String planRailGoals(String amount);
+
+  /// Forecast, the list of what's coming, after a savings goal's name (#418): its money is expected to be spent from this date, the goal's Ready by. Follows ' · '. Lowercase start in English. {date} is like 01.28.
+  ///
+  /// In en, this message translates to:
+  /// **'savings goal, to spend from {date}'**
+  String planGoalToSpend(String date);
+
+  /// Forecast, the list of what's coming, after a savings goal's name (#418): its date has gone by and this much of it is not spent yet, so the forecast counts it today. Follows ' · '. Lowercase start in English.
+  ///
+  /// In en, this message translates to:
+  /// **'savings goal, still to spend'**
+  String get planGoalStill;
+
+  /// Forecast, the card over a savings goal's mark on the chart, under its name (#418). {date} is like 01.28.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings goal, to spend from {date}'**
+  String planGoalToSpendCard(String date);
+
+  /// Forecast, the card over a savings goal's mark on the chart, under its name, once its date has gone by (#418).
+  ///
+  /// In en, this message translates to:
+  /// **'Savings goal, still to spend'**
+  String get planGoalStillCard;
+
+  /// Category Edit and New category, beside a savings goal's Ready by date (#418): the forecast takes the money out on this day, so it should be the day the spending starts, not the holiday itself. {name} is the category, like Tsagaan Sar.
+  ///
+  /// In en, this message translates to:
+  /// **'The day you start spending on {name}.'**
+  String planReadyByNote(String name);
+
+  /// As planReadyByNote, before the category has a name.
+  ///
+  /// In en, this message translates to:
+  /// **'The day you start spending this money.'**
+  String get planReadyByNoteNoName;
+
+  /// Category Edit and New category, beside Paid from, for a savings goal (#418): what the account's forecast does with it. {account} is like TDB Checking, {amount} like ₮2,000,000, {date} like 01.28, {name} the category, like Tsagaan Sar.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}’s forecast takes {amount} out on {date}. Each {name} purchase you enter makes that amount smaller.'**
+  String planGoalPaidFromHint(
+    String account,
+    String amount,
+    String date,
+    String name,
+  );
+
+  /// As planGoalPaidFromHint, before the category has a name.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}’s forecast takes {amount} out on {date}. Each purchase you enter in this category makes that amount smaller.'**
+  String planGoalPaidFromHintNoName(String account, String amount, String date);
+
+  /// Category Edit and New category, beside Paid from, for a savings goal with no amount or no date yet (#418).
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the amount and the date, and {account}’s forecast takes the amount out on that date.'**
+  String planGoalPaidFromHintNone(String account);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

@@ -1928,6 +1928,8 @@ class PhoneSync implements PhoneLedgerSource {
             (fundWas == 'yes');
         late CategoryMoney moneyBefore;
         PlanChange? planChange;
+        // The payment a goal's switch took away or scheduled, for undo.
+        var goalBills = const <int>[], billsMade = const <int>[];
         // A bill's switch (#365): skipped on its row when one is scheduled
         // for the date, else by a setting that keeps it from being
         // scheduled; brought back by the ledger's own way.
@@ -2006,12 +2008,20 @@ class PhoneSync implements PhoneLedgerSource {
               paidFrom: paidFrom,
             );
           }
+          // Said before the plan is written: a savings goal has no
+          // payment scheduled on its date (#418).
+          if (goal) {
+            await db.setPreference(goalKey, wantsGoal ? 'yes' : null);
+            await db.setPreference(lateKey, null);
+          }
           if (planned) {
             planChange = await db.changeCategoryPlan(category, newPlan, today);
           }
           if (goal) {
-            await db.setPreference(goalKey, wantsGoal ? 'yes' : null);
-            await db.setPreference(lateKey, null);
+            goalBills = wantsGoal ? await db.dropGoalBills(category) : const [];
+            billsMade = wantsGoal || planned
+                ? const []
+                : await db.ensurePlanBills(today, only: category);
           }
           if (fund) {
             await db.setPreference(
@@ -2043,6 +2053,8 @@ class PhoneSync implements PhoneLedgerSource {
               if (goal) {
                 await db.setPreference(goalKey, goalWas);
                 await db.setPreference(lateKey, lateWas);
+                await db.dropPlanBills(billsMade);
+                await db.bringBackPlanBills(goalBills, category);
               }
               if (planned) await db.undoPlanChange(category, planChange!);
               if (money) {

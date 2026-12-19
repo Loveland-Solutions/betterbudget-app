@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-19** · version 0.192.1 · schema v29 · 1702 tests pass
+**Last updated: 2026-12-19** · version 0.193.0 · schema v29 · 1715 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -11,6 +11,8 @@ feature. Keep it under about 20,000 characters. What this file said before is in
 not for reading unless the owner asks.
 
 ## Next step
+
+A savings goal is in the forecast as an amount expected on its Ready by date (#418, 0.193.0, the owner's pick of sketch A, 2026-12-19, "all of it on the Ready by date", computer and phone): no payment is scheduled for a goal any more, so nothing waits for Confirm; the forecast of its Paid from account takes the amount out on the date as a dashed step with a hollow ring, the key has a **Savings goals −₮2,000,000** chip, and the list of what's coming says "savings goal, to spend from 01.28". Each purchase entered for the goal makes the amount smaller; after the date what's left counts as spent today until it is spent or "I'm done spending" moves it. A goal's Edit says so beside Ready by and Paid from (ADR 0004, "A savings goal in the forecast"). A payment an earlier version scheduled for a goal goes the next time the ledger opens. Next: the owner makes a goal and looks at its account's forecast; the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
 Two Payees leftovers (0.192.1, #135, #284): a payee's card says **Show the N in another category** under its count when some of its rows are filed elsewhere, which opens All accounts on just those rows with a chip (and Esc) to clear, the card waiting on the Payees page; Tab stops on it. A typed row's category fill, on the computer and the phone, reads the memo for a spelling looked for as "contains", as the Payees page says. Next: the owner uses it; the phone has it with the next Play build.
 

@@ -378,6 +378,131 @@ List<({DateTime date, int amount})> projectFunds(
   return total == 0 ? const [] : [(date: start, amount: -total)];
 }
 
+/// A savings goal's money as the forecast expects it spent (#418, the
+/// owner's pick of sketch A, 2026-12-19: "all of it on the Ready by date"):
+/// [date] is the goal's date, kept as it is when it has gone by, which the
+/// forecast counts as today; [amount] is minus what is expected.
+typedef GoalSpend = ({DateTime date, int amount, int category});
+
+final _goalsMemo =
+    Expando<Map<(int, DateTime, DateTime, bool), List<GoalSpend>>>();
+
+/// What each Savings goal paid from [accountId] is expected to take out of
+/// it from [today] through [until] (#418). A goal is spent by the household
+/// itself in several purchases, so it has no row to confirm: the forecast
+/// expects the whole of it on its date, the day the spending starts, which
+/// can show the money leaving early and never late.
+///
+/// - Before its date: the amount to have ready, less what was already
+///   bought for it (what was put toward it and is no longer in the
+///   category). The plan, not what was put aside so far: the later months
+///   are asked to catch up, and a skipped month must not brighten the line.
+/// - Its date gone by in the period today is in: the same figure, counted
+///   today, as a late bill is.
+/// - After that period: what the Budget row says is left to spend from it
+///   ([PlanLine.goalLeft]; for a goal that happens once, or one whose
+///   repeats have ended, what its category still holds), today, until it is
+///   spent, "I'm done spending" moves it, or the next date comes.
+/// - One that repeats: each later date through [until], whole.
+///
+/// Rows typed in its category with a later date come on their own dates, so
+/// they're taken off. With the second worst-case switch on ([funds]; the
+/// ledger's choice when null), what the goal holds is spent today by
+/// [projectFunds], so only the rest is expected here.
+List<GoalSpend> projectGoals(
+  LedgerData data, {
+  required int accountId,
+  required DateTime today,
+  required DateTime until,
+  bool? funds,
+}) {
+  final account = data.accounts[accountId];
+  if (account == null) return const [];
+  final start = dateOnly(today), end = dateOnly(until);
+  final withFunds = funds ?? ForecastWorst.funds(data);
+  final goals = [
+    for (final MapEntry(key: id, value: paidFrom) in data.paidFrom.entries)
+      if (paidFrom == accountId)
+        if ((data.accounts[id], data.plans[id]) case (final c?, _?)
+            when !c.deleted &&
+                !c.archived &&
+                c.currency == account.currency &&
+                typeOf(data, id) == CategoryType.goal)
+          id,
+  ];
+  if (goals.isEmpty) return const [];
+  // A budget per period is slow, and the sidebar asks for every account
+  // on each build: kept with the ledger it was worked out from.
+  final memo = _goalsMemo[data] ??= {};
+  return memo[(accountId, start, end, withFunds)] ??= () {
+    final budgets = <(DateTime, DateTime), Budget>{};
+    final out = <GoalSpend>[];
+    for (final id in goals) {
+      final plan = data.plans[id]!;
+      final pay = data.payScheduleById(plan.payScheduleId);
+      final p = budgetPeriod(start, pay);
+      final budget = budgets.putIfAbsent((
+        p.start,
+        p.end,
+      ), () => Budget.of(data, start: p.start, end: p.end, today: start));
+      final line = budget.lines[id];
+      final pl = line?.plan;
+      if (line == null || pl == null) continue;
+      final held = line.left > 0 ? line.left : 0;
+      // Its own rows typed with a later date, not the payment an older
+      // version scheduled for it.
+      var scheduled = 0;
+      for (final t in data.txns) {
+        if (!t.scheduled || t.planCategoryId == id) continue;
+        for (final e in t.entries) {
+          if (e.accountId == id) scheduled += e.amount;
+        }
+      }
+      final items = <({DateTime date, int amount})>[];
+      final leftover = pl.goalLeft > held ? held : pl.goalLeft;
+      if (leftover > 0) {
+        items.add((date: pl.goalLeftOf ?? start, amount: leftover));
+      }
+      final due = pl.due;
+      if (pl.ended || (!plan.repeats && pl.pastDate)) {
+        // Its last date is in a period gone by: what it still holds.
+        if (!pl.finished && held > 0 && due != null) {
+          items.add((date: due, amount: held));
+        }
+      } else if (due != null) {
+        final early = (pl.toward - (held - leftover)).clamp(0, plan.amount);
+        final expected = plan.amount - early;
+        if (due.isBefore(start) || !due.isAfter(end)) {
+          items.add((date: due, amount: expected));
+        }
+        if (plan.repeats) {
+          final skip = Budget.skippedBills(data, plan);
+          for (var n = 0, more = 0; n < 5200 && more < 400; n++) {
+            final d = Budget.dueAfter(plan, n, pay: pay);
+            if (d.isAfter(end) || Budget.over(plan, d, pay: pay)) break;
+            if (!d.isAfter(due) || skip.contains(d)) continue;
+            items.add((date: d, amount: plan.amount));
+            more++;
+          }
+        }
+      }
+      // What comes anyway, on its own date or today with the switch on,
+      // is taken off the soonest first.
+      var cover = (scheduled > 0 ? scheduled : 0) + (withFunds ? held : 0);
+      items.sort((a, b) => a.date.compareTo(b.date));
+      for (final x in items) {
+        final take = cover < x.amount ? cover : x.amount;
+        cover -= take;
+        if (x.amount - take > 0) {
+          out.add((date: x.date, amount: take - x.amount, category: id));
+        }
+      }
+    }
+    out.sort((a, b) => a.date.compareTo(b.date));
+    return out;
+  }();
+}
+
 /// What the account pay goes into ([accountId]) will pay out for the
 /// others, day by day, from [today] through [until] (owner, 2026-10-28):
 /// cash taken out to fill a wallet the budget's spending would take below
@@ -504,6 +629,8 @@ class Forecast {
     this.spendingTotal = 0,
     this.fundsTotal = 0,
     this.fundsRows = const [],
+    this.goalsTotal = 0,
+    this.goalRows = const [],
     this.spendingAtOnce = false,
     this.takeOut = 0,
     this.takeOutBy,
@@ -659,6 +786,20 @@ class Forecast {
   /// [s] is what the Funds hold, not a day of the budget's spending.
   bool isFunds(ForecastStep s) => fundsRows.any((r) => identical(r, s.row));
 
+  /// What the Savings goals paid from the account are expected to take
+  /// out before [end] (#418, [projectGoals]): each whole on its date, or
+  /// today once that has gone by. Not in [billTotal]: a goal is spent in
+  /// several purchases and has no row to confirm.
+  final int goalsTotal;
+
+  /// The rows that stand in for [goalsTotal] among the steps: no
+  /// transaction is behind one, so there is nothing to open.
+  final List<RegisterRow> goalRows;
+
+  /// [row] is a savings goal's money expected to be spent, not a row of
+  /// the ledger.
+  bool isGoal(RegisterRow row) => goalRows.any((r) => identical(r, row));
+
   /// The first worst-case switch is on (#760): the budget's spending comes
   /// out on the first day of each period, so the chart draws it as a drop,
   /// not a slope.
@@ -775,7 +916,7 @@ class Forecast {
         isShort && (from == start ? opening < 0 : opening <= 0) ? from : null;
     var firstShortBalance = firstShort == null ? 0 : opening;
     var billTotal = 0, billCount = 0, inTotal = 0, expectedBills = 0;
-    var spendingTotal = 0, fundsTotal = 0;
+    var spendingTotal = 0, fundsTotal = 0, goalsTotal = 0;
     var moveOut = 0, moveOutCount = 0, moveIn = 0, moveInCount = 0;
     for (final s in kept) {
       if (!owed && s.balance < low) {
@@ -796,6 +937,8 @@ class Forecast {
         fundsTotal -= r.amount;
       } else if (s.spending) {
         spendingTotal -= r.amount;
+      } else if (isGoal(r)) {
+        goalsTotal -= r.amount;
       } else if (move && r.amount < 0) {
         moveOut -= r.amount;
         moveOutCount++;
@@ -826,6 +969,8 @@ class Forecast {
       spendingTotal: spendingTotal,
       fundsTotal: fundsTotal,
       fundsRows: fundsRows,
+      goalsTotal: goalsTotal,
+      goalRows: goalRows,
       spendingAtOnce: spendingAtOnce,
       takeOut: takeOut,
       takeOutBy: takeOutBy,
@@ -891,6 +1036,24 @@ RegisterRow _spendingRow(DateTime date, int amount) => RegisterRow(
   projected: true,
 );
 
+/// A savings goal's expected spending ([projectGoals]) as a row the walk
+/// can sort and the list can name: the goal's name, no transaction.
+RegisterRow goalRow(GoalSpend g, String name) => RegisterRow(
+  txnId: 0,
+  entryId: 0,
+  date: g.date,
+  payee: name,
+  memo: '',
+  amount: g.amount,
+  cleared: Cleared.uncleared,
+  scheduled: true,
+  kind: RowKind.simple,
+  categoryLabel: name,
+  categoryId: g.category,
+  splitLines: const [],
+  projected: true,
+);
+
 const _fallbackHorizon = Duration(days: 30);
 const _paydayLookahead = Duration(days: 45);
 
@@ -920,6 +1083,10 @@ Forecast buildForecast({
   List<RegisterRow> projected = const [],
   List<({DateTime date, int amount})> spending = const [],
   List<({DateTime date, int amount})> funds = const [],
+
+  /// What the savings goals are expected to take out ([goalRows], #418):
+  /// one dated before today counts today, as an overdue bill does.
+  List<RegisterRow> goals = const [],
   bool spendingAtOnce = false,
   bool cash = false,
   Set<String> owedAccounts = const {},
@@ -1000,8 +1167,10 @@ Forecast buildForecast({
     ..addAll(spent)
     ..addAll(fromFunds);
   final isFunds = Set<RegisterRow>.identity()..addAll(fromFunds);
+  final isGoals = Set<RegisterRow>.identity()..addAll(goals);
   final rows = [
     ...counted,
+    ...goals,
     if (until != null) ...projected,
     ?endPay,
     ...fromFunds,
@@ -1091,7 +1260,7 @@ Forecast buildForecast({
   // On a card, balances are shown as what's owed.
   int shown(int v) => owed ? -v : v;
   var bal = working, billTotal = 0, billCount = 0, inTotal = 0;
-  var expectedBills = 0, spendingTotal = 0, fundsTotal = 0;
+  var expectedBills = 0, spendingTotal = 0, fundsTotal = 0, goalsTotal = 0;
   var moveOut = 0, moveOutCount = 0, moveIn = 0, moveInCount = 0;
   DateTime? takeOutBy;
   var firstShortBalance = !owed && working < 0 ? working : 0;
@@ -1120,6 +1289,8 @@ Forecast buildForecast({
       fundsTotal -= r.amount;
     } else if (day) {
       spendingTotal -= r.amount;
+    } else if (isGoals.contains(r)) {
+      goalsTotal -= r.amount;
     } else if (move && r.amount < 0) {
       moveOut -= r.amount;
       moveOutCount++;
@@ -1169,6 +1340,8 @@ Forecast buildForecast({
     spendingTotal: spendingTotal,
     fundsTotal: fundsTotal,
     fundsRows: fromFunds,
+    goalsTotal: goalsTotal,
+    goalRows: goals,
     spendingAtOnce: spendingAtOnce,
     takeOut: cash && low < 0 ? -low : 0,
     takeOutBy: takeOutBy,
@@ -1383,7 +1556,17 @@ Forecast forecastOf(
   bool? atOnce,
   bool? funds,
 }) {
-  final scheduled = data.registerFor(account.id).scheduled;
+  // The payment an older version scheduled on a goal's date is not
+  // counted beside what is expected of the goal (#418): the computer takes
+  // those rows away, and a phone may still hold one.
+  final scheduled = [
+    for (final r in data.registerFor(account.id).scheduled)
+      if (r.planCategoryId case final id?
+          when typeOf(data, id) == CategoryType.goal)
+        ...const <RegisterRow>[]
+      else
+        r,
+  ];
   final allAtOnce = atOnce ?? ForecastWorst.atOnce(data);
   final withFunds = funds ?? ForecastWorst.funds(data);
   final chosen = span ?? ForecastSpan.parse(data.prefs[ForecastSpan.prefKey]);
@@ -1438,6 +1621,16 @@ Forecast forecastOf(
     funds: withFunds
         ? projectFunds(data, accountId: account.id, today: today)
         : const [],
+    goals: [
+      for (final g in projectGoals(
+        data,
+        accountId: account.id,
+        today: today,
+        until: until ?? today.add(const Duration(days: 120)),
+        funds: withFunds,
+      ))
+        goalRow(g, data.accounts[g.category]?.name ?? ''),
+    ],
     spendingAtOnce: allAtOnce,
     cash: account.isCash,
   );

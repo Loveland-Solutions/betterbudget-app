@@ -5718,6 +5718,7 @@ class AppDatabase extends _$AppDatabase {
     final t = dateOnly(today);
     final todayKey = dateKey(t);
     final skippedBills = await _skippedBills();
+    final goals = await _goalCategories();
     final rows =
         await (select(categoryPlans)..where(
               (p) =>
@@ -5744,6 +5745,15 @@ class AppDatabase extends _$AppDatabase {
       final category = await (select(
         accounts,
       )..where((a) => a.id.equals(plan.categoryId))).getSingle();
+      // A savings goal is spent by the household in several purchases, so
+      // it has no payment to confirm (#418): the forecast expects its money
+      // on the date instead ([projectGoals]). One an older version
+      // scheduled goes.
+      if (goals.contains(plan.categoryId) &&
+          category.role != AccountRole.emergencyFund) {
+        await _dropPlanBills(await _comingPlanBills(plan.categoryId));
+        continue;
+      }
       final account = await (select(
         accounts,
       )..where((a) => a.id.equals(paidFrom))).getSingle();
@@ -5857,6 +5867,25 @@ class AppDatabase extends _$AppDatabase {
       await schedule(date);
     }
     return created;
+  });
+
+  /// The categories marked as savings goals ([ReadyKeys.goal]).
+  Future<Set<int>> _goalCategories() async {
+    final prefix = ReadyKeys.goal(0);
+    final stem = prefix.substring(0, prefix.length - 1);
+    final rows = await (select(
+      preferences,
+    )..where((p) => p.key.like('$stem%') & p.value.equals('yes'))).get();
+    return {for (final r in rows) ?int.tryParse(r.key.substring(stem.length))};
+  }
+
+  /// Takes away the payment scheduled for category [categoryId], now a
+  /// savings goal (#418), and returns the rows it took, for
+  /// [bringBackPlanBills] to put back on undo.
+  Future<List<int>> dropGoalBills(int categoryId) => transaction(() async {
+    final ids = await _comingPlanBills(categoryId);
+    await _dropPlanBills(ids);
+    return ids;
   });
 
   /// Each plan's bills there won't be, by category.

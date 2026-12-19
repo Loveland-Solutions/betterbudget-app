@@ -118,7 +118,12 @@ class _HowOftenRows extends StatelessWidget {
     this.weekdaysHint,
     this.startNote,
     this.endNote,
+    this.dateNote,
   });
+
+  /// Beside the one date, what that day means: a savings goal's Ready by
+  /// is the day the spending starts (#418).
+  final String? dateNote;
 
   /// Beside twice a month's Starts ([PlanAnswers.startNote]).
   final String? startNote;
@@ -414,6 +419,10 @@ class _HowOftenRows extends StatelessWidget {
                   ? null
                   : dateTip,
               flexible: true,
+              aside:
+                  p.repeat == PlanRepeat.dates || p.repeat == PlanRepeat.twice
+                  ? null
+                  : dateNote,
               // Wraps: in a narrow window the weekend rule goes under the date.
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,

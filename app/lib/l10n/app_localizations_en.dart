@@ -10573,4 +10573,57 @@ class WordsEn extends Words {
   String programPartlyIn(String program) {
     return 'Changes from $program didn’t all go in, and some couldn’t be taken back. Undo takes back the ones that are in.';
   }
+
+  @override
+  String planRailGoals(String amount) {
+    return 'Savings goals −$amount';
+  }
+
+  @override
+  String planGoalToSpend(String date) {
+    return 'savings goal, to spend from $date';
+  }
+
+  @override
+  String get planGoalStill => 'savings goal, still to spend';
+
+  @override
+  String planGoalToSpendCard(String date) {
+    return 'Savings goal, to spend from $date';
+  }
+
+  @override
+  String get planGoalStillCard => 'Savings goal, still to spend';
+
+  @override
+  String planReadyByNote(String name) {
+    return 'The day you start spending on $name.';
+  }
+
+  @override
+  String get planReadyByNoteNoName => 'The day you start spending this money.';
+
+  @override
+  String planGoalPaidFromHint(
+    String account,
+    String amount,
+    String date,
+    String name,
+  ) {
+    return '$account’s forecast takes $amount out on $date. Each $name purchase you enter makes that amount smaller.';
+  }
+
+  @override
+  String planGoalPaidFromHintNoName(
+    String account,
+    String amount,
+    String date,
+  ) {
+    return '$account’s forecast takes $amount out on $date. Each purchase you enter in this category makes that amount smaller.';
+  }
+
+  @override
+  String planGoalPaidFromHintNone(String account) {
+    return 'Enter the amount and the date, and $account’s forecast takes the amount out on that date.';
+  }
 }

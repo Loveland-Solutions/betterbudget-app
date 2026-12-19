@@ -9924,3 +9924,37 @@ Asked one by one from the board's open questions; each is now an issue to build.
   ledger, and the import page says "This file is for account …4821. TDB Checking's last
   file was for …1193." with Import still there (warn, don't block). **Rejected:** B,
   keeping nothing.
+
+## A savings goal in the forecast: all of it on the Ready by date (owner, 2026-12-19, #418)
+
+A Savings goal is spent by the household itself, in several purchases (Tsagaan Sar, a
+trip). It had been scheduled like a recurring payment: one row for the whole amount on
+the date, waiting for Confirm, which nobody would ever press, and after the date the
+forecast expected nothing.
+
+**Picked: sketch A, "all of it on the Ready by date"** (canvas
+https://claude.ai/artifact/M1zAsypG9Rkt1zbK7hhfyG). Nothing new to fill in. No row is
+scheduled for a goal; the forecast of its Paid from account expects the amount on the
+Ready by date, drawn as a dashed step with a hollow ring (no row is behind it), named
+on the chart where the step is tall enough, with its own chip in the key, **Savings
+goals −₮2,000,000**. The list of what's coming says "Tsagaan Sar · savings goal, to
+spend from 01.28" ("still to spend" once the date has gone by), with no Confirm and no
+click. In the goal's Edit, beside Ready by: "The day you start spending on Tsagaan
+Sar."; beside Paid from: "TDB Checking’s forecast takes ₮2,000,000 out on 01.28. Each
+Tsagaan Sar purchase you enter makes that amount smaller." The phone's forecast counts
+the same, with a "Savings goals" line and the note under the goal's name. Costs that
+come up are as they were. **Rejected:** B, a day at a time from Ready by until a
+second date, Spent by (truer for a long trip, but one more date to fill in, and a
+forecast that shows the money leaving later than it may).
+
+My calls, the counting question having gone unanswered: before the date the forecast
+expects the amount to have ready less what was already bought for it, not what has been
+put aside so far (a skipped month must not brighten the line); a date gone by in the
+budget period today is in counts the same figure today, as a late bill does; after
+that period it is what the Budget row says is left to spend (for a goal that happens
+once, what its category still holds), today, until it is spent or "I'm done spending"
+moves it; a repeating goal's later dates come whole. A purchase typed with a later date
+comes on its own date and is taken off. With "Count the money put aside as spent
+today" on, what the goal holds goes today and only the rest on the date. A payment an
+earlier version scheduled for a goal is removed the next time the app opens the
+ledger, and is not counted meanwhile.
