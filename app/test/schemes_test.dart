@@ -86,6 +86,10 @@ void main() {
       // all spent (#803, the owner's pick of sketch C, 2026-12-19, drawn
       // gold): its one use on the Ledger's chart.
       'balance_header.dart',
+      // The amount the person asked to be warned under (#407, the owner's
+      // pick of sketch A, 2026-12-19): the line is amber below it, on the
+      // computer's chart and the phone's, and the phone's Accounts line.
+      'phone_account.dart',
     };
     final using = [
       for (final f in Directory('lib/ui').listSync(recursive: true))

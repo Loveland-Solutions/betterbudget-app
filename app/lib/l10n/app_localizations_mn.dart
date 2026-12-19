@@ -1262,6 +1262,59 @@ class WordsMn extends Words {
   String get forecastZoomOut => 'Бүгдийг харах';
 
   @override
+  String forecastWarnUnder(String amount) {
+    return 'Доод хэмжээ: $amount';
+  }
+
+  @override
+  String get forecastWarnUnderNone => 'Доод хэмжээ…';
+
+  @override
+  String forecastWarnUnderAsk(String account) {
+    return '$account дансны үлдэгдэл доорх дүнгээс доош орохоос өмнө сануул:';
+  }
+
+  @override
+  String get forecastWarnUnderHow =>
+      'Энэ дүнгээс доош хэсэгт таамгийн шугам шар өнгөтэй болж, зүүн самбар тэр өдрийг хэлнэ.';
+
+  @override
+  String get forecastWarnUnderWrong => 'Дүн бичнэ үү, жишээ нь 500,000.';
+
+  @override
+  String get forecastWarnUnderOff => 'Анхааруулгыг унтраах';
+
+  @override
+  String forecastWarnUnderSet(String account, String amount) {
+    return 'Анхааруулга тавилаа: $account, $amount-аас доош';
+  }
+
+  @override
+  String forecastWarnUnderCleared(String account) {
+    return '$account: анхааруулгыг унтраалаа';
+  }
+
+  @override
+  String forecastUnderAhead(String end, String amount, String date) {
+    return '$end өдрөөс хойш: $date өдөр $amount-аас доош орно';
+  }
+
+  @override
+  String forecastUnderOn(String amount, String date) {
+    return '$amount-аас доош: $date';
+  }
+
+  @override
+  String forecastUnderOnTip(String date, String balance, String amount) {
+    return '$date өдөр үлдэгдэл таны тавьсан $amount-аас $balance-аар доош орно.';
+  }
+
+  @override
+  String forecastUnderToday(String amount) {
+    return 'Өнөөдөр $amount-аас доош орно';
+  }
+
+  @override
   String planRailOut(String amount) {
     return 'Зарлага −$amount';
   }
