@@ -9865,6 +9865,11 @@ in after today" (not all income is pay, the owner's correction on "Pay" and "Emp
 and a line that would only repeat the balance isn't shown. The dot is gold as the owner
 picked it, the one gold on the Ledger's chart.
 
+Money moved in from one of the person's own accounts (a transfer from savings) is money
+that comes in after today, blue, like pay (owner, 2026-12-19, #810: "blue"). **Rejected:**
+counting it as money the account has today, gray, though it sits in the other account
+already.
+
 ## Warn under an amount: the line turns amber (owner, 2026-12-19, #407)
 
 The owner, 2026-11-09: "Maybe have an amber warning when we hit a certain amount." The
@@ -9891,3 +9896,31 @@ computer warn alike; none on a card or loan (its line is what's owed) or a cash 
 (filled from the bank); set nothing and the app is as it was. The amber is the same
 gold as the "Today's money spent" dot: the owner's own green, amber, red scale for the
 Budget bars, chosen with the two golds on one chart drawn in front of them.
+
+## Five answers on counting and importing (owner, 2026-12-19)
+
+Asked one by one from the board's open questions; each is now an issue to build.
+
+- **A safety net changed into dollars is still the safety net** (#726, A). Dollars that
+  came from the Safety net by an exchange count in it at the tugrik they were exchanged
+  for: ₮3,000,000 exchanged for $860 still counts ₮3,000,000, the Savings step stays done
+  and Budget isn't short. **Rejected:** B, counting the dollars at today's rate typed in
+  by hand (the figure moves whenever the rate is updated); C, counting ₮0 with a warning
+  on the exchange row.
+- **A loan or installment plan started after the budget began counts each repayment**
+  (#496, B; the owner: "Why would I do A? that doesn't make any sense."). A ₮30,000,000
+  car on a loan is an account owing ₮30,000,000, and each ₮900,000 payment counts in its
+  payment category when paid; Storepay and LendMN the same. **Rejected:** counting the
+  purchase when made, as for a credit card, which left the month short for years.
+- **A PDF statement:** BetterBudget is not offered when a PDF is shared; the phone's
+  import page says once, under its button, that it takes Excel, CSV or OFX from the bank
+  and a PDF statement won't work (#599, B). **Rejected:** A, being offered for every PDF
+  only to say no; C, saying nothing.
+- **"Which account is this file for?" ends with Add an account for this file**, which
+  opens Add account with the file kept, and the page shows even with one account (#600,
+  A). **Rejected:** B, the line but the page still skipped with one account; C, nothing.
+- **An import warns when a file's account number isn't the account's last one** (#601,
+  A): the last four digits a bank file's header carries are kept per account, in the
+  ledger, and the import page says "This file is for account …4821. TDB Checking's last
+  file was for …1193." with Import still there (warn, don't block). **Rejected:** B,
+  keeping nothing.
