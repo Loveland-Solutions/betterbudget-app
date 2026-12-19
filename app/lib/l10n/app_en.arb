@@ -744,6 +744,18 @@
       }
     }
   },
+  "ledgerPayeeRowsChip": "«{payee}» rows not in {category}",
+  "@ledgerPayeeRowsChip": {
+    "description": "All accounts, filter chip above the rows: a payee's rows that are in a category other than the one it fills, opened from its card on the Payees page.",
+    "placeholders": {
+      "payee": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "ledgerAdd": "Manually add a transaction",
   "@ledgerAdd": {
     "description": "Green button in the register's tab row: opens the entry row to type a transaction."
@@ -9608,6 +9620,15 @@
   "payeesElsewhere": "{count, plural, =1{1 in another category} other{{count} in another category}}",
   "@payeesElsewhere": {
     "description": "Payees page, Edit: how many of those rows are in a category other than the one chosen. Said so a word that is too short shows itself; they are never moved.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "payeesShowElsewhere": "{count, plural, =1{Show the 1 in another category} other{Show the {count} in another category}}",
+  "@payeesShowElsewhere": {
+    "description": "Payees page, a payee's card: a button under the count that opens the Ledger on the rows written this way that are in another category.",
     "placeholders": {
       "count": {
         "type": "int"

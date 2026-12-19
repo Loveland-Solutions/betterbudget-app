@@ -2387,6 +2387,33 @@ void main() {
       expect(await db.suggestedCategory('Unitel', bank), isNull);
     });
 
+    test('a typed row\'s fill reads its memo for a "contains" spelling, '
+        'as the Payees page says (#284)', () async {
+      final phone = await db.createCategory('Phone');
+      await db.addPayeeRule(
+        name: 'Unitel',
+        anywhere: true,
+        categoryId: phone,
+        accountIds: {bank},
+      );
+      await db.addPayeeRule(
+        name: 'Mobicom',
+        anywhere: false,
+        categoryId: phone,
+        accountIds: {bank},
+      );
+      expect(
+        await db.suggestedCategory('QPay', bank, memo: 'Unitel postpaid'),
+        phone,
+      );
+      // "Starts with" looks at the payee only.
+      expect(
+        await db.suggestedCategory('QPay', bank, memo: 'Mobicom'),
+        isNull,
+      );
+      expect(await db.suggestedCategory('QPay', bank), isNull);
+    });
+
     test('a pay\'s line is for money in only', () {
       const pay = PayeeRuleInfo(
         id: 1,

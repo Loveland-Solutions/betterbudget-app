@@ -4296,7 +4296,11 @@ class _EntryState extends State<_EntryScreen> {
         // A remembered payee fills the category while none is chosen; one
         // she chose stays.
         if (_category == null) {
-          final remembered = snapshot.rememberedFor(typed.trim(), _account?.id);
+          final remembered = snapshot.rememberedFor(
+            typed.trim(),
+            _account?.id,
+            memo: _draft.memo,
+          );
           if (remembered != null) {
             _draft.choose(remembered, snapshot.accounts);
           }
@@ -4308,6 +4312,7 @@ class _EntryState extends State<_EntryScreen> {
   /// Memo (#386): typed in a box as Payee is; left empty, the entry has
   /// none.
   Future<void> _typeMemo() async {
+    final snapshot = _store.snapshot;
     final typed = await showDialog<String>(
       context: context,
       builder: (context) => _PayeeDialog(
@@ -4317,7 +4322,21 @@ class _EntryState extends State<_EntryScreen> {
       ),
     );
     if (typed != null && mounted) {
-      _change(() => _draft.memo = typed.trim().isEmpty ? null : typed.trim());
+      _change(() {
+        _draft.memo = typed.trim().isEmpty ? null : typed.trim();
+        // No category yet: a payee that goes by a word in the memo fills
+        // it, as the payee does.
+        if (_category == null) {
+          final remembered = snapshot.rememberedFor(
+            _draft.payee ?? '',
+            _account?.id,
+            memo: _draft.memo,
+          );
+          if (remembered != null) {
+            _draft.choose(remembered, snapshot.accounts);
+          }
+        }
+      });
     }
   }
 

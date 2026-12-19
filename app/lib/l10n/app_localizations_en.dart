@@ -479,6 +479,11 @@ class WordsEn extends Words {
   }
 
   @override
+  String ledgerPayeeRowsChip(String payee, String category) {
+    return '«$payee» rows not in $category';
+  }
+
+  @override
   String get ledgerAdd => 'Manually add a transaction';
 
   @override
@@ -6641,6 +6646,17 @@ class WordsEn extends Words {
       locale: localeName,
       other: '$count in another category',
       one: '1 in another category',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payeesShowElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show the $count in another category',
+      one: 'Show the 1 in another category',
     );
     return '$_temp0';
   }

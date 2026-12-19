@@ -612,6 +612,11 @@ void main() {
       final other = data.openAccounts.firstWhere((a) => a.id != checking.id);
       expect(snapshot.rememberedFor('Nomin', '${other.id}'), isNull);
       expect(snapshot.rememberedFor('Emart', '${checking.id}'), isNull);
+      // "Starts with" never reads the memo (#284).
+      expect(
+        snapshot.rememberedFor('QPay', '${checking.id}', memo: 'Nomin'),
+        isNull,
+      );
     });
 
     test('a category’s group, note and month of its own reach the phone; '

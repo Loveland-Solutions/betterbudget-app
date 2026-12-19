@@ -28,7 +28,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    /// Unitel remembered under Groceries, by the popup's offer, and the
+    /// Unitel remembered under Utilities, by the popup's offer, and the
     /// Payees page open.
     Future<AppDatabase> withRule(WidgetTester tester) async {
       final db = await pumpLedger(tester);
@@ -40,7 +40,7 @@ void main() {
         tester,
         find.descendant(
           of: find.byType(MenuItemButton),
-          matching: find.text('Groceries'),
+          matching: find.text('Utilities'),
         ),
       );
       await tapAndWait(tester, find.byKey(const ValueKey('toast-more')));
@@ -157,7 +157,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapAndWait(tester, find.byKey(const ValueKey('payee-save')));
       expect(find.byKey(const ValueKey('payee-editor')), findsNothing);
-      expect(find.text('Groceries remembered for next time'), findsNothing);
+      expect(find.text('Utilities remembered for next time'), findsNothing);
       final rule = (await tester.runAsync(db.allPayeeRules))!.single;
       expect(rule.categoryId, isNot(0));
       await tidy(tester, db);
@@ -172,7 +172,7 @@ void main() {
       expect(find.text('Category'), findsOneWidget);
       // As the row wrote it, not as it is kept for matching.
       expect(find.text('Unitel', findRichText: true), findsOneWidget);
-      expect(find.text('Groceries'), findsOneWidget);
+      expect(find.text('Utilities'), findsOneWidget);
       final rule = (await tester.runAsync(db.allPayeeRules))!.single;
       expect(rule.words, 'unitel');
       expect(rule.name, 'Unitel');
@@ -193,7 +193,7 @@ void main() {
       final db = await withRule(tester);
       await tapAndWait(tester, find.byKey(const ValueKey('payee-delete')));
       expect(
-        find.text('Deleted · Groceries no longer remembered for next time'),
+        find.text('Deleted · Utilities no longer remembered for next time'),
         findsOneWidget,
       );
       expect(
@@ -209,7 +209,7 @@ void main() {
       expect(gone.single.deleted, isTrue);
       // The row filed when it was remembered stays where it is.
       final unitel = await rowsOf(tester, db, (r) => r.txnPayee == 'Unitel');
-      expect(unitel.first.categoryLabel, 'Groceries');
+      expect(unitel.first.categoryLabel, 'Utilities');
       await chord(tester, LogicalKeyboardKey.keyZ);
       await tester.pumpAndSettle();
       expect(await tester.runAsync(db.allPayeeRules), hasLength(1));
@@ -267,7 +267,7 @@ void main() {
       // As it is: one row starts with Unitel, in the category chosen. Its
       // one spelling says so on its own line, too.
       expect(
-        find.text('1 row so far is written this way · 1 already in Groceries'),
+        find.text('1 row so far is written this way · 1 already in Utilities'),
         findsOneWidget,
       );
       expect(
@@ -289,7 +289,7 @@ void main() {
       expect(
         find.text(
           '2 rows so far are written this way · 1 more in Not categorized '
-          'stays there · 1 already in Groceries',
+          'stays there · 1 already in Utilities',
         ),
         findsOneWidget,
       );
@@ -314,7 +314,7 @@ void main() {
       expect(
         find.text(
           '4 rows so far are written this way · 2 still in Not categorized · '
-          '1 more in Not categorized stays there · 1 already in Groceries',
+          '1 more in Not categorized stays there · 1 already in Utilities',
         ),
         findsOneWidget,
       );
@@ -366,7 +366,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(phone);
       await tester.pumpAndSettle();
-      // The Unitel row in Groceries is said, and never moved.
+      // The Unitel row in Utilities is said, and never moved.
       expect(
         find.text(
           '4 rows so far are written this way · 2 still in Not categorized · '
@@ -404,7 +404,7 @@ void main() {
           db,
           (r) => r.txnPayee == 'Unitel',
         )).first.categoryLabel,
-        'Groceries',
+        'Utilities',
       );
       // One undo takes the rows back and leaves the payee as saved.
       await chord(tester, LogicalKeyboardKey.keyZ);
@@ -439,7 +439,7 @@ void main() {
           today: DateTime(2026, 9, 16),
           payee: 'UNITEL 0412 UB',
           counterAccountId: data.categories
-              .firstWhere((c) => c.name == 'Groceries')
+              .firstWhere((c) => c.name == 'Utilities')
               .id,
           amount: -30000,
           how: MadeHow.imported,
@@ -552,7 +552,7 @@ void main() {
       );
       expect(shown, hasLength(1));
       expect(shown.single.memo, 'UNITEL 0412 UB');
-      expect(shown.single.categoryLabel, 'Groceries');
+      expect(shown.single.categoryLabel, 'Utilities');
       expect(await bankRows(), isEmpty);
       expect(
         await rowsOf(tester, db, (r) => r.txnPayee == 'Unitel'),
@@ -842,7 +842,7 @@ void main() {
       await chord(tester, LogicalKeyboardKey.keyZ);
       await tester.pumpAndSettle();
       rules = (await tester.runAsync(db.allPayeeRules))!;
-      expect(data.accounts[rules.single.categoryId]!.name, 'Groceries');
+      expect(data.accounts[rules.single.categoryId]!.name, 'Utilities');
       await tidy(tester, db);
     });
 
@@ -945,7 +945,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(focusedKey(), 'payee-name');
       // By keys alone: Category, Space opens it, Enter picks, and Tab goes
-      // on to Cancel. Enter on a button presses it: Cancel throws the
+      // on to the buttons. Enter on a button presses it: Cancel throws the
       // change away.
       await tester.enterText(
         find.byKey(const ValueKey('payee-words')),
@@ -964,6 +964,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsNothing);
       expect(focusedKey(), 'payee-category');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      // The first line isn't Unitel's category: the button that shows its
+      // row in that one is next (#135), then Cancel.
+      expect(focusedKey(), 'payee-show-elsewhere');
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       expect(focusedKey(), 'payee-cancel');
@@ -999,22 +1004,22 @@ void main() {
         tester,
         find.descendant(
           of: find.byType(MenuItemButton),
-          matching: find.text('Groceries'),
+          matching: find.text('Utilities'),
         ),
       );
       expect(
-        find.textContaining('Groceries remembered for next time'),
+        find.textContaining('Utilities remembered for next time'),
         findsOneWidget,
       );
-      expect(find.text('Filed under Groceries'), findsNothing);
+      expect(find.text('Filed under Utilities'), findsNothing);
       final rules = (await tester.runAsync(db.allPayeeRules))!;
       expect(rules.single.words, 'unitel');
-      final groceries = (await tester.runAsync(db.loadLedger))!.accounts.values
-          .singleWhere((a) => a.name == 'Groceries')
+      final utilities = (await tester.runAsync(db.loadLedger))!.accounts.values
+          .singleWhere((a) => a.name == 'Utilities')
           .id;
-      expect(rules.single.categoryId, groceries);
+      expect(rules.single.categoryId, utilities);
       final unitel = await rowsOf(tester, db, (r) => r.txnPayee == 'Unitel');
-      expect(unitel.every((r) => r.categoryId == groceries), isTrue);
+      expect(unitel.every((r) => r.categoryId == utilities), isTrue);
 
       // One ⌘Z: the payee forgotten and the row back where it was.
       await closePopup(tester);
@@ -1022,13 +1027,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(await tester.runAsync(db.allPayeeRules), isEmpty);
       final back = await rowsOf(tester, db, (r) => r.txnPayee == 'Unitel');
-      expect(back.any((r) => r.categoryId == groceries), isFalse);
+      expect(back.any((r) => r.categoryId == utilities), isFalse);
       // And redo puts both back.
       await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
       await tester.pumpAndSettle();
       expect(await tester.runAsync(db.allPayeeRules), hasLength(1));
       final again = await rowsOf(tester, db, (r) => r.txnPayee == 'Unitel');
-      expect(again.every((r) => r.categoryId == groceries), isTrue);
+      expect(again.every((r) => r.categoryId == utilities), isTrue);
 
       // Opened again, the box starts unticked: a plain pick is a plain pick.
       if (find.text('Categorize').evaluate().isEmpty) {
@@ -1333,6 +1338,52 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('payee-editor')), findsNothing);
       expect((await tester.runAsync(db.allPayeeRules))!.single.words, 'unitel');
+      await tidy(tester, db);
+    });
+
+    testWidgets('the rows in another category open in the Ledger from the '
+        'payee\'s card, and the Edit waits on the page (#135)', (
+      tester,
+    ) async {
+      final db = await withRule(tester);
+      await tester.tap(find.text('Unitel', findRichText: true));
+      await tester.pumpAndSettle();
+      // In the category chosen: nothing to show.
+      expect(find.byKey(const ValueKey('payee-show-elsewhere')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('payee-category')));
+      await tester.pumpAndSettle();
+      final phone = find.descendant(
+        of: find.byType(MenuItemButton),
+        matching: find.text('Phone & internet'),
+      );
+      await reveal(tester, phone);
+      await tester.pumpAndSettle();
+      await tester.tap(phone);
+      await tester.pumpAndSettle();
+      expect(find.text('Show the 1 in another category'), findsOneWidget);
+      await tapAndWait(
+        tester,
+        find.byKey(const ValueKey('payee-show-elsewhere')),
+      );
+      expect(find.byKey(const ValueKey('rows-chip')), findsOneWidget);
+      expect(
+        find.text('«Unitel» rows not in Phone & internet'),
+        findsOneWidget,
+      );
+      expect(find.text('Unitel'), findsWidgets);
+      expect(find.text('Sakura Coffee'), findsNothing);
+      // Esc takes the chip off: every row again.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('rows-chip')), findsNothing);
+      expect(find.text('Sakura Coffee'), findsWidgets);
+      // Back on Payees, the Edit holds what was picked.
+      await tester.ensureVisible(find.text('Payees'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Payees'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('payee-editor')), findsOneWidget);
+      expect(find.text('Show the 1 in another category'), findsOneWidget);
       await tidy(tester, db);
     });
   });

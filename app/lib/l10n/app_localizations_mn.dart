@@ -477,6 +477,11 @@ class WordsMn extends Words {
   }
 
   @override
+  String ledgerPayeeRowsChip(String payee, String category) {
+    return '«$payee»: $category биш ангилалтай мөрүүд';
+  }
+
+  @override
   String get ledgerAdd => 'Гүйлгээ гараар нэмэх';
 
   @override
@@ -6440,6 +6445,16 @@ class WordsMn extends Words {
       count,
       locale: localeName,
       other: '$count нь өөр ангилалд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payeesShowElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Өөр ангилалд байгаа $count мөрийг харах',
     );
     return '$_temp0';
   }

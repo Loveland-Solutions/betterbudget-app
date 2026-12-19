@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-19** · version 0.192.0 · schema v29 · 1700 tests pass
+**Last updated: 2026-12-19** · version 0.192.1 · schema v29 · 1702 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -11,6 +11,8 @@ feature. Keep it under about 20,000 characters. What this file said before is in
 not for reading unless the owner asks.
 
 ## Next step
+
+Two Payees leftovers (0.192.1, #135, #284): a payee's card says **Show the N in another category** under its count when some of its rows are filed elsewhere, which opens All accounts on just those rows with a chip (and Esc) to clear, the card waiting on the Payees page; Tab stops on it. A typed row's category fill, on the computer and the phone, reads the memo for a spelling looked for as "contains", as the Payees page says. Next: the owner uses it; the phone has it with the next Play build.
 
 Each bank account can warn under an amount (#407, 0.192.0, the owner's pick of sketch A, 2026-12-19, computer and phone): **Warn under…** at the right end of the forecast's chips row (a row in the phone's opened forecast) takes an amount; below it the line is amber, below ₮0 coral, with a dashed amber line at the amount. The sidebar and the phone's Accounts page say "Under ₮500,000 on 09.25" in amber within 60 days unless "Runs out" is said, a dip past the view gets an amber line above the chart, and an account already under it shows its balance amber. Kept in the ledger's preferences, one per account; none on a card or wallet (ADR 0004, "Warn under an amount"). Next: the owner and their wife use it; the Mongolian words wait for Tanan (#90).
 
