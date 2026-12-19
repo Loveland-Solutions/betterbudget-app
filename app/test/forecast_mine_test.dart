@@ -85,6 +85,31 @@ void main() {
     expect(after.mineSpentBy, isNull);
   });
 
+  test('two rows on the day it runs out: the one that spends the last', () {
+    final f = forecast(10000, [(12, -5000), (12, -20000)]);
+    expect(f.mineSpentAt, 1);
+    expect(f.mineSpentBy, DateTime(2026, 12, 12));
+  });
+
+  test('what goes out on a payday comes from that day\'s pay first', () {
+    // 400,000 today; rent of 300,000 on the 10th; on the 15th pay of
+    // 1,500,000 and 500,000 moved to savings, whichever the walk puts first.
+    for (final day in [
+      [(15, -500000), (15, 1500000)],
+      [(15, 1500000), (15, -500000)],
+    ]) {
+      final f = forecast(400000, [(10, -300000), ...day]);
+      expect(f.mineLeft(), [100000, 100000, 100000]);
+      expect(f.mineSpentBy, isNull);
+    }
+  });
+
+  test('money moved in or refunded never adds to it', () {
+    final f = forecast(50000, [(4, 200000), (6, -30000), (9, -30000)]);
+    expect(f.mineLeft(), [50000, 20000, 0]);
+    expect(f.mineSpentBy, DateTime(2026, 12, 9));
+  });
+
   test('none on a card, or an account with nothing in it today', () {
     expect(forecast(100000, [(3, -30000)], owed: true).mineLeft(), isEmpty);
     expect(forecast(-5000, [(3, 50000), (8, -10000)]).mineLeft(), isEmpty);

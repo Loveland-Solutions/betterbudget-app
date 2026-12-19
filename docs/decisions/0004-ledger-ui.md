@@ -9838,22 +9838,29 @@ tugrik in the account today is gone within weeks, with the rest carried by pay.
 **Picked: sketch C, the fill under the line in two colors** (canvas
 https://claude.ai/artifact/7U13792nqfTHxm6xQwrg8e). Under the Ledger's forecast line,
 gray is what's left of the money in the account today and blue, above it, is money that
-comes in after today. The gray thins as money goes out and ends on the day the money the
-account has today is all spent, where a gold dot sits on the line with that date. Each
-part is named inside itself where it has room (**Money you have now**, **Money still to
-come in**), and pointing at a day adds two lines under its balance: "₮… you have now" and
-"₮… still to come in". **Rejected:** A, a gold line on the run-out day with the days after
-it washed blue (says when, not how much pay carries); B, a second line for the account
-with no more pay (shows the most, but over a year it falls so far below zero that the real
-line is squashed flat).
+comes in after today. The gray thins as money goes out; on the day the money the account
+has today is all spent, a gold dot sits on the line, led by "Today's money spent" and its
+date. Each part is named inside itself where it has room (**Money you have today**,
+**Money in after today**), and pointing at a day where the balance holds both adds two
+lines under it: "₮… of what you have today" and "₮… of what comes in after today".
+**Rejected:** A, a gold line on the run-out day with the days after it washed blue (says
+when, not how much pay carries); B, a second line for the account with no more pay (shows
+the most, but over a year it falls so far below zero that the real line is squashed
+flat).
 
-How it counts (my calls, said to the owner with the sketches): money going out (bills,
-the budget's day-to-day spending, money moved to another account) comes from the money
-the account has today first; nothing coming in adds to it, not pay, a refund or money
-moved in from another account. The worst-case boxes under Day-to-day move the day earlier
-as they move the line. A card or loan has none of this (its line is what's owed), and an
-account with nothing in it today is all blue above zero. Each day's fill is split in the
-same shares as its balance, so where ₮0 is off the chart (the frame is on the money that
-moves) the gray still ends on the right day. A zoomed chart carries what was left on its
-first day. The sketch said "Pay still to come"; the app says **Money still to come in**,
-since not all income is pay (the owner's correction on "Pay" and "Employer").
+How it counts (my calls, said to the owner with the sketches, and from the two reviews):
+money going out (bills, the budget's day-to-day spending, money moved to another account)
+comes from the money the account has today; nothing coming in adds to it, not pay, a
+refund or money moved in from another account, except that what goes out on a day with
+money in comes from that day's money in first, so a move to savings on payday doesn't
+spend today's money. The worst-case boxes under Day-to-day move the day earlier as they
+move the line. A card or loan has none of this (its line is what's owed, and keeps its
+blue wash), and an account with nothing in it today is all blue above zero. The gray's
+top is on the chart's own scale like every figure on it, so where ₮0 is below the frame
+the gray leaves the bottom before the day, which the dot says. No dot where that day is
+already at ₮0 or under (the shortfall's coral says it) or on a wallet (its day to take
+cash out says it). A zoomed chart carries what was left on its first day. The words are
+tied to today, not to the day pointed at: the sketch's "Pay still to come" became "Money
+in after today" (not all income is pay, the owner's correction on "Pay" and "Employer"),
+and a line that would only repeat the balance isn't shown. The dot is gold as the owner
+picked it, the one gold on the Ledger's chart.

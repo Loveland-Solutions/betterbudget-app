@@ -3584,9 +3584,11 @@ class _ForecastPainter extends CustomPainter {
     // clearly shows when we're going into the future and when we're
     // spending money that we have right now"): gray for what's left of the
     // money in the account today, blue above it for money that comes in
-    // after today. Each day's fill is split in the same shares as its
-    // balance, so where ₮0 is off the chart the gray still runs out on the
-    // day the money does. A card's line is what's owed and keeps its wash.
+    // after today. The gray's top is on the chart's own scale, like every
+    // figure on it: where ₮0 is below the frame, the gray leaves the bottom
+    // before it is all spent, and the gold dot says the day. (Split in
+    // shares instead, it grew on a payday, as if pay added to it: code
+    // review.) A card's line is what's owed and keeps its wash.
     final washTo = g.showsZero ? zero : h;
     final whole = Path.from(path)
       ..lineTo(w, washTo)
@@ -3596,8 +3598,8 @@ class _ForecastPainter extends CustomPainter {
     double mineY(int k) {
       final (bal, m) = at[k];
       if (bal <= 0 || m <= 0) return washTo;
-      final top = pts[k].dy;
-      return washTo - (washTo - top) * (m / bal).clamp(0.0, 1.0);
+      if (m >= bal) return pts[k].dy;
+      return y(m).clamp(pts[k].dy, washTo);
     }
 
     final split = !f.owed;
@@ -3624,7 +3626,9 @@ class _ForecastPainter extends CustomPainter {
               : [
                   Mid.blue.withValues(alpha: 0.24),
                   Mid.blue.withValues(alpha: 0.05),
+                  Mid.blue.withValues(alpha: 0),
                 ],
+          split ? null : const [0, 0.7, 1],
         ),
     );
     if (split && mine.isNotEmpty) {
@@ -3635,6 +3639,8 @@ class _ForecastPainter extends CustomPainter {
     }
     canvas.restore();
 
+    // Where the ₮0 label sits, kept clear by the names placed later.
+    Rect? zeroLabel;
     if (g.showsZero) {
       final dash = Paint()
         ..color = f.isShort ? Mid.coral.withValues(alpha: 0.45) : Mid.rule
@@ -3649,14 +3655,16 @@ class _ForecastPainter extends CustomPainter {
       // Inside the plot, at the line's own left end: the right gutter it
       // used to sit in put it beside where the line ends, and it was read
       // as "you end with nothing".
+      final zeroAt = Offset(0, (zero - 18).clamp(0.0, (h - 14).clamp(0.0, h)));
       _label(
         canvas,
         formatRounded(0, currency: currency),
         // Clamped: with the window's high at ₮0 the label sat above the
         // chart, on the bills line.
-        Offset(0, (zero - 18).clamp(0.0, (h - 14).clamp(0.0, h))),
+        zeroAt,
         Mid.ink3,
       );
+      zeroLabel = zeroAt & _measure(formatRounded(0, currency: currency)).size;
       if (f.isShort) {
         canvas.save();
         canvas.clipRect(Rect.fromLTRB(-4, zero, w + 4, h));
@@ -3775,7 +3783,7 @@ class _ForecastPainter extends CustomPainter {
     // The figures sit at their points, and only where nothing else on the
     // card says them: the dip, drawn large, and where you land.
     final bigLow = !f.owed && f.low < f.startBalance;
-    final placed = <Rect>[];
+    final placed = <Rect>[?zeroLabel];
     void tag(
       String text,
       Offset at,
@@ -3940,19 +3948,25 @@ class _ForecastPainter extends CustomPainter {
     }
 
     // The day the money the account has today is all spent (#803): a gold
-    // dot on the line where the gray ends, and the date beside it.
-    final spentBy = f.mineSpentBy;
-    if (split && spentBy != null) {
-      final k = f.steps.indexWhere((s) => s.date == spentBy);
-      final dot = Offset(g.xs[k], y(f.steps[k].balance));
+    // dot on the line at the step that spends the last of it, and the date
+    // beside it. Not where that step is already at ₮0 or under, which the
+    // shortfall's coral says, and not on a wallet, whose day to take cash
+    // out says it (both reviews).
+    final spentAt = f.mineSpentAt;
+    if (split &&
+        spentAt != null &&
+        f.takeOut == 0 &&
+        f.steps[spentAt].balance > 0) {
+      final dot = Offset(g.xs[spentAt], y(f.steps[spentAt].balance));
       tag(
-        shortDate(spentBy),
+        shortDate(f.steps[spentAt].date),
         dot,
         Mid.gold,
         13,
         [(false, true), (true, true), (true, false), (false, false)],
         weight: 600,
         mustShow: true,
+        lead: words.planMineGone,
       );
       canvas.drawCircle(dot, 4.5, Paint()..color = Mid.gold);
       canvas.drawCircle(
@@ -3963,17 +3977,24 @@ class _ForecastPainter extends CustomPainter {
           ..strokeWidth = 2
           ..color = Mid.card,
       );
+      placed.add(Rect.fromCircle(center: dot, radius: 6));
     }
 
     // Each part named inside itself, where it has the most room, and only
     // where it fits clear of the figures already placed.
     if (split) {
+      // The last point at or before [x]; the points run left to right.
       int stepAt(double x) {
-        var k = 0;
-        for (var i = 0; i < pts.length; i++) {
-          if (pts[i].dx <= x) k = i;
+        var lo = 0, hi = pts.length - 1;
+        while (lo < hi) {
+          final mid = (lo + hi + 1) ~/ 2;
+          if (pts[mid].dx <= x) {
+            lo = mid;
+          } else {
+            hi = mid - 1;
+          }
         }
-        return k;
+        return lo;
       }
 
       void name(
@@ -4104,9 +4125,11 @@ class _ForecastPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      // What that balance is made of (#803), a line for each part it has.
+      // What that balance is made of (#803): a line for each part, only
+      // while it has both; one alone would repeat the balance.
+      final both = split && balance > have && have > 0;
       final parts = <TextPainter>[
-        if (split && balance > 0 && have > 0)
+        if (both)
           TextPainter(
             text: TextSpan(
               text: words.planMineLeft(amount(have)),
@@ -4114,7 +4137,7 @@ class _ForecastPainter extends CustomPainter {
             ),
             textDirection: TextDirection.ltr,
           )..layout(),
-        if (split && balance > have)
+        if (both)
           TextPainter(
             text: TextSpan(
               text: words.planToComeLeft(amount(balance - have)),
@@ -4246,7 +4269,8 @@ class _ForecastPainter extends CustomPainter {
       old.pick != pick ||
       old.zoomed != zoomed ||
       old.bandBefore != bandBefore ||
-      old.lowWord != lowWord;
+      old.lowWord != lowWord ||
+      old.words != words;
 }
 
 /// Under the balance header, after an import started the account where a

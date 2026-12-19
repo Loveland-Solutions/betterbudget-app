@@ -509,35 +509,55 @@ class Forecast {
 
   /// What's left, after each of [steps], of the money in the account today
   /// (#803, the owner's sketch C): everything going out (bills, the
-  /// budget's spending, money moved to another account) is taken from it
-  /// first, and nothing coming in adds to it, not pay, a refund or money
-  /// moved in from another account. The rest of each step's balance came in
-  /// after today. Empty on an account that is owed, and on one with
-  /// nothing in it today.
+  /// budget's spending, money moved to another account) is taken from it,
+  /// and nothing coming in adds to it, not pay, a refund or money moved in
+  /// from another account. The one exception is a day's own money in: what
+  /// goes out on a payday comes from that day's pay first, so a bill or a
+  /// move to savings on payday doesn't spend today's money (budget app
+  /// review). The rest of each step's balance came in after today. Empty
+  /// on an account that is owed, and on one with nothing in it today.
   List<int> mineLeft() {
     final first = mineAtStart ?? startBalance;
     if (owed || first <= 0) return const [];
-    var left = first, prev = startBalance;
+    // Each day's money in, which that day's money out takes from first.
+    final cover = <DateTime, int>{};
+    var prev = startBalance;
+    for (final s in steps) {
+      final delta = s.balance - prev;
+      prev = s.balance;
+      if (delta > 0) cover[s.date] = (cover[s.date] ?? 0) + delta;
+    }
+    var left = first;
+    prev = startBalance;
     return [
       for (final s in steps)
         () {
           final delta = s.balance - prev;
           prev = s.balance;
-          if (delta < 0) left = (left + delta).clamp(0, left);
+          if (delta < 0) {
+            final day = cover[s.date] ?? 0;
+            final fromDay = day < -delta ? day : -delta;
+            cover[s.date] = day - fromDay;
+            left = (left + delta + fromDay).clamp(0, left);
+          }
           return left;
         }(),
     ];
   }
 
-  /// The day the money in the account today is all spent, if that comes
-  /// before [end] (#803): the first step [mineLeft] reaches nothing.
-  DateTime? get mineSpentBy {
+  /// The step at which the money in the account today is all spent, if
+  /// that comes before [end] (#803): the first [mineLeft] reaches nothing.
+  /// Several rows can share its day, so the chart needs the step, not the
+  /// date.
+  int? get mineSpentAt {
     final left = mineLeft();
-    for (var i = 0; i < left.length; i++) {
-      if (left[i] == 0) return steps[i].date;
-    }
-    return null;
+    final i = left.indexOf(0);
+    return i < 0 ? null : i;
   }
+
+  /// The day of [mineSpentAt].
+  DateTime? get mineSpentBy =>
+      mineSpentAt == null ? null : steps[mineSpentAt!].date;
 
   /// The accounts that are owed (cards, loans), as [buildForecast] was
   /// given them: a transfer into one is paying it off, money gone, not

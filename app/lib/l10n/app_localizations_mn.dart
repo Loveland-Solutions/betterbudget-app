@@ -1311,19 +1311,22 @@ class WordsMn extends Words {
   String get planLowestWord => 'Хамгийн бага';
 
   @override
-  String get planMineName => 'Одоо байгаа мөнгө';
+  String get planMineName => 'Өнөөдөр байгаа мөнгө';
 
   @override
-  String get planToComeName => 'Ирэх мөнгө';
+  String get planToComeName => 'Өнөөдрөөс хойш орох мөнгө';
+
+  @override
+  String get planMineGone => 'Өнөөдрийн мөнгө дуусна';
 
   @override
   String planMineLeft(String amount) {
-    return 'Одоо байгаа $amount';
+    return 'Өнөөдөр байгаагаас $amount';
   }
 
   @override
   String planToComeLeft(String amount) {
-    return 'Ирэх $amount';
+    return 'Өнөөдрөөс хойш орохоос $amount';
   }
 
   @override
