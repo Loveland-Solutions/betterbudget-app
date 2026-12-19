@@ -1818,6 +1818,24 @@ abstract class Words {
   /// **'You can change how far ahead it looks with the buttons above.'**
   String get planForecastWhatFour;
 
+  /// Forecast tooltip, last paragraph (#805): pressing on the chart and dragging sideways picks a stretch of days, and letting go shows only those days, larger. The Zoom out button above the chart goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag across the chart to look closer at those days.'**
+  String get planForecastWhatZoom;
+
+  /// Forecast, beside the Zoom out button while zoomed in (#805): the first and last day the chart shows, as the chart writes dates (12.05). The range buttons stay as they were, so this says which days are drawn.
+  ///
+  /// In en, this message translates to:
+  /// **'{from}–{to}'**
+  String forecastZoomedDays(String from, String to);
+
+  /// Forecast, a button at the top right of the chart, shown only while the chart shows a stretch of days the person dragged across (#805). Clicking it shows the whole forecast again; Esc does the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get forecastZoomOut;
+
   /// Forecast, the line under the chart: what the bills before the end come to. Money moved to the person's own other account is NOT in this — that is planRailMoveOut. Money out keeps its minus, as everywhere else in the app.
   ///
   /// In en, this message translates to:

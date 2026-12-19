@@ -1874,6 +1874,19 @@
   "@planForecastWhatFour": {
     "description": "Forecast tooltip, second paragraph, second sentence. Points at the row of how-far-ahead buttons at the top right of the card."
   },
+  "planForecastWhatZoom": "Drag across the chart to look closer at those days.",
+  "@planForecastWhatZoom": {
+    "description": "Forecast tooltip, last paragraph (#805): pressing on the chart and dragging sideways picks a stretch of days, and letting go shows only those days, larger. The Zoom out button above the chart goes back."
+  },
+  "forecastZoomedDays": "{from}–{to}",
+  "@forecastZoomedDays": {
+    "description": "Forecast, beside the Zoom out button while zoomed in (#805): the first and last day the chart shows, as the chart writes dates (12.05). The range buttons stay as they were, so this says which days are drawn.",
+    "placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}
+  },
+  "forecastZoomOut": "Zoom out",
+  "@forecastZoomOut": {
+    "description": "Forecast, a button at the top right of the chart, shown only while the chart shows a stretch of days the person dragged across (#805). Clicking it shows the whole forecast again; Esc does the same."
+  },
   "planRailOut": "Money out −{amount}",
   "@planRailOut": {
     "description": "Forecast, the line under the chart: what the bills before the end come to. Money moved to the person's own other account is NOT in this — that is planRailMoveOut. Money out keeps its minus, as everywhere else in the app.",

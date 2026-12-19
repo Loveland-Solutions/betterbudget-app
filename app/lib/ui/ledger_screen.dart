@@ -8989,6 +8989,9 @@ class _LedgerScreenState extends State<LedgerScreen>
             )
           else ...[
             BalanceHeader(
+              // Its own per account: a zoom on the forecast (#805) is about
+              // one account's days and doesn't carry over to the next.
+              key: ValueKey('balance-header-${account.id}'),
               owed: account.isOwed,
               summary: summary,
               forecast: forecast,

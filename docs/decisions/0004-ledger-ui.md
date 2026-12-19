@@ -9794,3 +9794,28 @@ never an amount or a name) so a program knows the outcome; ids may be written as
 of digits, since they're 64-bit and some programs' JSON rounds them; a request comes in
 only while nothing else is under way (no restore, reconcile or setup, no message showing),
 as the phone's entries do.
+
+## Zoom in on the forecast by dragging across it (owner, 2026-12-18, #805)
+
+The owner asked: "i want to be able to highlight and zoom in on the forecast by clicking
+and dragging on a section".
+
+**Built:** pressing on the Ledger's forecast chart and dragging sideways washes the days
+picked in blue, with the first and last of them under the wash where the chart's own
+dates go. Letting go shows only those days, framed on their own high and low: the
+**Lowest** figure, the shortfall's coral and the end figure are the ones in view, the
+line starts with its own figure (it isn't today's Working balance), and the band of
+day-to-day spending keeps the width it had on the first day shown, so it reads as the
+same chart, closer. The chips above it (Money out, Money in, Day-to-day) and the list
+they open count the same days the line draws. Beside them, at the right, the days shown
+("09.21–10.02") and **Zoom out**, which goes back to the whole forecast; Esc does too,
+after it has put away a bill's card (one thing at a time). Picking another range, or
+another account, drops the zoom. The ⓘ says "Drag across the chart to look closer at
+those days."
+
+My calls, several from the two reviews: a drag narrower than 8 points is a click that
+wobbled and still opens the bill under it; a pick inside a single day does nothing (a day
+can't be drawn as a stretch); a zoom can be zoomed again, and Zoom out goes all the way
+back; Zoom out and the dates sit on the chips' row, not over the plot, where the line's
+high end runs; the range button stays lit while zoomed, since the zoom is inside that
+range. Only the computer for now: the phone's forecast is as it was.
