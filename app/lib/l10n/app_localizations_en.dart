@@ -10610,7 +10610,7 @@ class WordsEn extends Words {
     String date,
     String name,
   ) {
-    return '$account’s forecast takes $amount out on $date. Each $name purchase you enter makes that amount smaller.';
+    return '$account’s forecast takes $amount out on $date, less each purchase you enter in $name.';
   }
 
   @override
@@ -10619,11 +10619,30 @@ class WordsEn extends Words {
     String amount,
     String date,
   ) {
-    return '$account’s forecast takes $amount out on $date. Each purchase you enter in this category makes that amount smaller.';
+    return '$account’s forecast takes $amount out on $date, less each purchase you enter in this category.';
   }
 
   @override
   String planGoalPaidFromHintNone(String account) {
     return 'Enter the amount and the date, and $account’s forecast takes the amount out on that date.';
+  }
+
+  @override
+  String planGoalPaidFromHintOwed(
+    String account,
+    String amount,
+    String date,
+    String name,
+  ) {
+    return '$account’s forecast adds $amount to what is owed on $date, less each purchase you enter in $name.';
+  }
+
+  @override
+  String planGoalPaidFromHintOwedNoName(
+    String account,
+    String amount,
+    String date,
+  ) {
+    return '$account’s forecast adds $amount to what is owed on $date, less each purchase you enter in this category.';
   }
 }

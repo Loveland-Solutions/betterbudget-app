@@ -2278,7 +2278,9 @@
   "planGoalStillCard": "Хуримтлалын зорилго, зарцуулаагүй үлдсэн",
   "planReadyByNote": "«{name}» ангиллын мөнгийг зарцуулж эхлэх өдөр.",
   "planReadyByNoteNoName": "Энэ мөнгийг зарцуулж эхлэх өдөр.",
-  "planGoalPaidFromHint": "{account} дансны төсөөллөөс {amount} хасагдана, огноо: {date}. «{name}» ангилалд бичсэн худалдан авалт бүр энэ дүнг багасгана.",
-  "planGoalPaidFromHintNoName": "{account} дансны төсөөллөөс {amount} хасагдана, огноо: {date}. Энэ ангилалд бичсэн худалдан авалт бүр энэ дүнг багасгана.",
-  "planGoalPaidFromHintNone": "Дүн, огноогоо оруулбал {account} дансны төсөөллөөс тэр өдөр хасагдана."
+  "planGoalPaidFromHint": "{account} дансны төсөөллөөс {amount} хасагдана, огноо: {date}; «{name}» ангилалд бичсэн худалдан авалт бүрээр багасна.",
+  "planGoalPaidFromHintNoName": "{account} дансны төсөөллөөс {amount} хасагдана, огноо: {date}; энэ ангилалд бичсэн худалдан авалт бүрээр багасна.",
+  "planGoalPaidFromHintNone": "Дүн, огноогоо оруулбал {account} дансны төсөөллөөс тэр өдөр хасагдана.",
+  "planGoalPaidFromHintOwed": "{account} дансны төсөөлөлд {amount} өр нэмэгдэнэ, огноо: {date}; «{name}» ангилалд бичсэн худалдан авалт бүрээр багасна.",
+  "planGoalPaidFromHintOwedNoName": "{account} дансны төсөөлөлд {amount} өр нэмэгдэнэ, огноо: {date}; энэ ангилалд бичсэн худалдан авалт бүрээр багасна."
 }

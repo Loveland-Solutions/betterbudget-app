@@ -10189,7 +10189,7 @@ class WordsMn extends Words {
     String date,
     String name,
   ) {
-    return '$account дансны төсөөллөөс $amount хасагдана, огноо: $date. «$name» ангилалд бичсэн худалдан авалт бүр энэ дүнг багасгана.';
+    return '$account дансны төсөөллөөс $amount хасагдана, огноо: $date; «$name» ангилалд бичсэн худалдан авалт бүрээр багасна.';
   }
 
   @override
@@ -10198,11 +10198,30 @@ class WordsMn extends Words {
     String amount,
     String date,
   ) {
-    return '$account дансны төсөөллөөс $amount хасагдана, огноо: $date. Энэ ангилалд бичсэн худалдан авалт бүр энэ дүнг багасгана.';
+    return '$account дансны төсөөллөөс $amount хасагдана, огноо: $date; энэ ангилалд бичсэн худалдан авалт бүрээр багасна.';
   }
 
   @override
   String planGoalPaidFromHintNone(String account) {
     return 'Дүн, огноогоо оруулбал $account дансны төсөөллөөс тэр өдөр хасагдана.';
+  }
+
+  @override
+  String planGoalPaidFromHintOwed(
+    String account,
+    String amount,
+    String date,
+    String name,
+  ) {
+    return '$account дансны төсөөлөлд $amount өр нэмэгдэнэ, огноо: $date; «$name» ангилалд бичсэн худалдан авалт бүрээр багасна.';
+  }
+
+  @override
+  String planGoalPaidFromHintOwedNoName(
+    String account,
+    String amount,
+    String date,
+  ) {
+    return '$account дансны төсөөлөлд $amount өр нэмэгдэнэ, огноо: $date; энэ ангилалд бичсэн худалдан авалт бүрээр багасна.';
   }
 }

@@ -7043,9 +7043,11 @@ class _LedgerScreenState extends State<LedgerScreen>
         await db.setPreference(goalKey, e.goal ? 'yes' : null);
         await db.setPreference(lateKey, null);
       }
+      // The payment a new goal had goes first, so the plan's own change
+      // never takes it unrecorded (code review).
+      if (goal) goalBills = e.goal ? await db.dropGoalBills(c.id) : const [];
       if (plan) planChange = await db.changeCategoryPlan(c.id, e.plan, today);
       if (goal) {
-        goalBills = e.goal ? await db.dropGoalBills(c.id) : const [];
         billsMade = e.goal || plan
             ? const []
             : await db.ensurePlanBills(today, only: c.id);

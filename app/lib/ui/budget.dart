@@ -6966,18 +6966,34 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             // expects its money on the date (#418).
             (final a?, final due?)
                 when type == CategoryType.goal && draft != null =>
-              goalName.isEmpty
-                  ? t.planGoalPaidFromHintNoName(
-                      a.name,
-                      formatRounded(draft.amount, currency: _currency),
-                      due,
-                    )
-                  : t.planGoalPaidFromHint(
-                      a.name,
-                      formatRounded(draft.amount, currency: _currency),
-                      due,
-                      goalName,
-                    ),
+              () {
+                final amount = formatRounded(draft.amount, currency: _currency);
+                // A card's forecast is what is owed, which goes up.
+                return switch ((a.isOwed, goalName.isEmpty)) {
+                  (true, true) => t.planGoalPaidFromHintOwedNoName(
+                    a.name,
+                    amount,
+                    due,
+                  ),
+                  (true, false) => t.planGoalPaidFromHintOwed(
+                    a.name,
+                    amount,
+                    due,
+                    goalName,
+                  ),
+                  (false, true) => t.planGoalPaidFromHintNoName(
+                    a.name,
+                    amount,
+                    due,
+                  ),
+                  (false, false) => t.planGoalPaidFromHint(
+                    a.name,
+                    amount,
+                    due,
+                    goalName,
+                  ),
+                };
+              }(),
             (final a?, _) when type == CategoryType.goal =>
               t.planGoalPaidFromHintNone(a.name),
             (final a?, final due?) => t.planPaidFromHint(a.name, due),

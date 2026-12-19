@@ -15,7 +15,13 @@ import 'language.dart';
   String detail;
   if (f.owed) {
     // A card: what will be owed once scheduled charges and payments land.
-    final payments = f.rowSteps.where((s) => s.row.amount > 0).length;
+    // A savings goal's money is no charge scheduled (#418): the key says
+    // it apart.
+    final rows = [
+      for (final s in f.rowSteps)
+        if (!f.isGoal(s.row)) s,
+    ];
+    final payments = rows.where((s) => s.row.amount > 0).length;
     final bal = f.endBalance;
     // The budget's spending on the card counts too (#179).
     headline = f.steps.isEmpty
@@ -24,9 +30,9 @@ import 'language.dart';
         ? t.planCreditAfter(money(bal), sayDate(t, f.steps.last.date))
         : t.planOwedAfterDate(money(bal), sayDate(t, f.steps.last.date));
     final end = sayDate(t, f.end);
-    detail = f.rowSteps.isEmpty && f.spendingTotal == 0
+    detail = rows.isEmpty && f.spendingTotal == 0
         ? t.planCardNothing
-        : f.rowSteps.isEmpty
+        : rows.isEmpty
         ? t.planNoBillsBefore(end)
         : f.billCount > 0 && payments > 0
         ? t.planCardChargesPayments(

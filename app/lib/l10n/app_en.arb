@@ -14952,10 +14952,14 @@
   "@planReadyByNote": {"description": "Category Edit and New category, beside a savings goal's Ready by date (#418): the forecast takes the money out on this day, so it should be the day the spending starts, not the holiday itself. {name} is the category, like Tsagaan Sar.", "placeholders": {"name": {"type": "String"}}},
   "planReadyByNoteNoName": "The day you start spending this money.",
   "@planReadyByNoteNoName": {"description": "As planReadyByNote, before the category has a name.", "placeholders": {}},
-  "planGoalPaidFromHint": "{account}’s forecast takes {amount} out on {date}. Each {name} purchase you enter makes that amount smaller.",
+  "planGoalPaidFromHint": "{account}’s forecast takes {amount} out on {date}, less each purchase you enter in {name}.",
   "@planGoalPaidFromHint": {"description": "Category Edit and New category, beside Paid from, for a savings goal (#418): what the account's forecast does with it. {account} is like TDB Checking, {amount} like ₮2,000,000, {date} like 01.28, {name} the category, like Tsagaan Sar.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}, "name": {"type": "String"}}},
-  "planGoalPaidFromHintNoName": "{account}’s forecast takes {amount} out on {date}. Each purchase you enter in this category makes that amount smaller.",
+  "planGoalPaidFromHintNoName": "{account}’s forecast takes {amount} out on {date}, less each purchase you enter in this category.",
   "@planGoalPaidFromHintNoName": {"description": "As planGoalPaidFromHint, before the category has a name.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}},
   "planGoalPaidFromHintNone": "Enter the amount and the date, and {account}’s forecast takes the amount out on that date.",
-  "@planGoalPaidFromHintNone": {"description": "Category Edit and New category, beside Paid from, for a savings goal with no amount or no date yet (#418).", "placeholders": {"account": {"type": "String"}}}
+  "@planGoalPaidFromHintNone": {"description": "Category Edit and New category, beside Paid from, for a savings goal with no amount or no date yet (#418).", "placeholders": {"account": {"type": "String"}}},
+  "planGoalPaidFromHintOwed": "{account}’s forecast adds {amount} to what is owed on {date}, less each purchase you enter in {name}.",
+  "@planGoalPaidFromHintOwed": {"description": "As planGoalPaidFromHint, when Paid from is a credit card or loan: its forecast is what is owed, which goes up. {account} is like Golomt Visa.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}, "name": {"type": "String"}}},
+  "planGoalPaidFromHintOwedNoName": "{account}’s forecast adds {amount} to what is owed on {date}, less each purchase you enter in this category.",
+  "@planGoalPaidFromHintOwedNoName": {"description": "As planGoalPaidFromHintOwed, before the category has a name.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}}
 }
