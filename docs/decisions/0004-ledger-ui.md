@@ -9827,3 +9827,40 @@ those days, and the dates, the day-to-day line and the bills under the chart fol
 line at the top of the card stays the whole forecast's. **Zoom out** sits between the two
 dates under the chart; the phone has no Esc, so it, another range or another account goes
 back. The page scrolls up and down, so a sideways drag doesn't fight it.
+
+## The money you have now, and what comes in after it (owner, 2026-12-19, #803)
+
+The owner, 2026-12-18: "we need to put something on the forecast that clearly shows when
+we're going into the future and when we're spending money that we have right now." The
+one line hid it: a line that ends a year out a little above zero can still mean every
+tugrik in the account today is gone within weeks, with the rest carried by pay.
+
+**Picked: sketch C, the fill under the line in two colors** (canvas
+https://claude.ai/artifact/7U13792nqfTHxm6xQwrg8e). Under the Ledger's forecast line,
+gray is what's left of the money in the account today and blue, above it, is money that
+comes in after today. The gray thins as money goes out; on the day the money the account
+has today is all spent, a gold dot sits on the line, led by "Today's money spent" and its
+date. Each part is named inside itself where it has room (**Money you have today**,
+**Money in after today**), and pointing at a day where the balance holds both adds two
+lines under it: "₮… of what you have today" and "₮… of what comes in after today".
+**Rejected:** A, a gold line on the run-out day with the days after it washed blue (says
+when, not how much pay carries); B, a second line for the account with no more pay (shows
+the most, but over a year it falls so far below zero that the real line is squashed
+flat).
+
+How it counts (my calls, said to the owner with the sketches, and from the two reviews):
+money going out (bills, the budget's day-to-day spending, money moved to another account)
+comes from the money the account has today; nothing coming in adds to it, not pay, a
+refund or money moved in from another account, except that what goes out on a day with
+money in comes from that day's money in first, so a move to savings on payday doesn't
+spend today's money. The worst-case boxes under Day-to-day move the day earlier as they
+move the line. A card or loan has none of this (its line is what's owed, and keeps its
+blue wash), and an account with nothing in it today is all blue above zero. The gray's
+top is on the chart's own scale like every figure on it, so where ₮0 is below the frame
+the gray leaves the bottom before the day, which the dot says. No dot where that day is
+already at ₮0 or under (the shortfall's coral says it) or on a wallet (its day to take
+cash out says it). A zoomed chart carries what was left on its first day. The words are
+tied to today, not to the day pointed at: the sketch's "Pay still to come" became "Money
+in after today" (not all income is pay, the owner's correction on "Pay" and "Employer"),
+and a line that would only repeat the balance isn't shown. The dot is gold as the owner
+picked it, the one gold on the Ledger's chart.

@@ -1890,6 +1890,36 @@ abstract class Words {
   /// **'Lowest'**
   String get planLowestWord;
 
+  /// Names the gray part of the area under the forecast's line: what is left of the money in the account today (#803).
+  ///
+  /// In en, this message translates to:
+  /// **'Money you have today'**
+  String get planMineName;
+
+  /// Names the blue part of the area under the forecast's line: the part of the balance made of money that comes in after today, such as pay (#803).
+  ///
+  /// In en, this message translates to:
+  /// **'Money in after today'**
+  String get planToComeName;
+
+  /// Set before the date of the gold dot on the forecast's line: the day the money in the account today is all spent, e.g. Today's money spent 01.15.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s money spent'**
+  String get planMineGone;
+
+  /// A line under a day's balance when pointing at the forecast: how much of it is money in the account today, e.g. ₮2,000,000 of what you have today. Tied to today, not to the day pointed at.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} of what you have today'**
+  String planMineLeft(String amount);
+
+  /// A line under a day's balance when pointing at the forecast: how much of it is money that comes in after today, e.g. ₮5,500,000 of what comes in after today. Tied to today, not to the day pointed at.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} of what comes in after today'**
+  String planToComeLeft(String amount);
+
   /// Title of the forecast part of the account header, bold and centered.
   ///
   /// In en, this message translates to:

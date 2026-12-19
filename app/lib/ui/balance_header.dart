@@ -3109,6 +3109,7 @@ class _ForecastChartState extends State<_ForecastChart> {
                           )
                         : context.t.planBandName,
                     lowWord: context.t.planLowestWord,
+                    words: context.t,
                     lit: widget.lit,
                   ),
                 ),
@@ -3360,6 +3361,7 @@ class _ForecastPainter extends CustomPainter {
     this.scrubX,
     this.bandLabel,
     required this.lowWord,
+    required this.words,
     required this.lit,
     this.bandBefore = 0,
     this.zoomed = false,
@@ -3383,6 +3385,10 @@ class _ForecastPainter extends CustomPainter {
   /// "Lowest", set before the dip's figure: with three figures on the line
   /// a first reader could not tell which was which.
   final String lowWord;
+
+  /// The names of the two parts under the line, and the lines under a
+  /// day's balance that split it into them (#803).
+  final Words words;
 
   /// The part of the key the pointer is on.
   final ValueNotifier<_Part?> lit;
@@ -3415,19 +3421,29 @@ class _ForecastPainter extends CustomPainter {
     // Where the line goes: a flat run to each event, a step at it, and the
     // budget's spending sloping a day at a time between them.
     final pts = <Offset>[Offset(0, y(f.startBalance))];
-    var prev = f.startBalance;
+    // Beside each point, the balance there and how much of it is money the
+    // account has today (#803): what the fill under the line is split by.
+    final mine = f.mineLeft();
+    final mineFirst = mine.isEmpty ? 0 : (f.mineAtStart ?? f.startBalance);
+    final at = <(int, int)>[(f.startBalance, mineFirst)];
+    var prev = f.startBalance, prevMine = mineFirst;
     for (var i = 0; i < f.steps.length; i++) {
       final s = f.steps[i];
       final sx = g.xs[i];
+      final m = mine.isEmpty ? 0 : mine[i];
       // All at once (#760), and what the Funds hold, is a drop on its day,
       // not a slope: it goes out that morning.
       if (!s.spending || f.spendingAtOnce || !s.date.isAfter(f.start)) {
         pts.add(Offset(sx, y(prev)));
+        at.add((prev, prevMine));
       }
       pts.add(Offset(sx, y(s.balance)));
+      at.add((s.balance, m));
       prev = s.balance;
+      prevMine = m;
     }
     pts.add(Offset(w, y(prev)));
+    at.add((prev, prevMine));
     final path = _roundedThrough(pts, 5);
 
     // What the budget plans to spend: the band between the line and where
@@ -3563,27 +3579,68 @@ class _ForecastPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // The wash under the line carries weight near it and fades out, so the
-    // shape reads without anyone having to follow the stroke.
+    // Under the line, what the balance is made of (#803, the owner's
+    // sketch C, 2026-12-19: "we need to put something on the forecast that
+    // clearly shows when we're going into the future and when we're
+    // spending money that we have right now"): gray for what's left of the
+    // money in the account today, blue above it for money that comes in
+    // after today. The gray's top is on the chart's own scale, like every
+    // figure on it: where ₮0 is below the frame, the gray leaves the bottom
+    // before it is all spent, and the gold dot says the day. (Split in
+    // shares instead, it grew on a payday, as if pay added to it: code
+    // review.) A card's line is what's owed and keeps its wash.
     final washTo = g.showsZero ? zero : h;
+    final whole = Path.from(path)
+      ..lineTo(w, washTo)
+      ..lineTo(0, washTo)
+      ..close();
+    // The top of the gray at each point.
+    double mineY(int k) {
+      final (bal, m) = at[k];
+      if (bal <= 0 || m <= 0) return washTo;
+      if (m >= bal) return pts[k].dy;
+      return y(m).clamp(pts[k].dy, washTo);
+    }
+
+    final split = !f.owed;
+    final minePts = [
+      for (var k = 0; k < pts.length; k++) Offset(pts[k].dx, mineY(k)),
+    ];
+    final mineArea = _roundedThrough(minePts, 5)
+      ..lineTo(w, washTo)
+      ..lineTo(0, washTo)
+      ..close();
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(-4, -4, w + 4, washTo));
     canvas.drawPath(
-      Path.from(path)
-        ..lineTo(w, washTo)
-        ..lineTo(0, washTo)
-        ..close(),
+      split ? Path.combine(PathOperation.difference, whole, mineArea) : whole,
       Paint()
         ..shader = ui.Gradient.linear(
           const Offset(0, 0),
           Offset(0, washTo),
-          [
-            Mid.blue.withValues(alpha: 0.24),
-            Mid.blue.withValues(alpha: 0.05),
-            Mid.blue.withValues(alpha: 0),
-          ],
-          const [0, 0.7, 1],
+          split
+              ? [
+                  Mid.blue.withValues(alpha: 0.30),
+                  Mid.blue.withValues(alpha: 0.16),
+                ]
+              : [
+                  Mid.blue.withValues(alpha: 0.24),
+                  Mid.blue.withValues(alpha: 0.05),
+                  Mid.blue.withValues(alpha: 0),
+                ],
+          split ? null : const [0, 0.7, 1],
         ),
     );
+    if (split && mine.isNotEmpty) {
+      canvas.drawPath(
+        mineArea,
+        Paint()..color = Mid.ink.withValues(alpha: 0.2),
+      );
+    }
+    canvas.restore();
 
+    // Where the ₮0 label sits, kept clear by the names placed later.
+    Rect? zeroLabel;
     if (g.showsZero) {
       final dash = Paint()
         ..color = f.isShort ? Mid.coral.withValues(alpha: 0.45) : Mid.rule
@@ -3598,14 +3655,16 @@ class _ForecastPainter extends CustomPainter {
       // Inside the plot, at the line's own left end: the right gutter it
       // used to sit in put it beside where the line ends, and it was read
       // as "you end with nothing".
+      final zeroAt = Offset(0, (zero - 18).clamp(0.0, (h - 14).clamp(0.0, h)));
       _label(
         canvas,
         formatRounded(0, currency: currency),
         // Clamped: with the window's high at ₮0 the label sat above the
         // chart, on the bills line.
-        Offset(0, (zero - 18).clamp(0.0, (h - 14).clamp(0.0, h))),
+        zeroAt,
         Mid.ink3,
       );
+      zeroLabel = zeroAt & _measure(formatRounded(0, currency: currency)).size;
       if (f.isShort) {
         canvas.save();
         canvas.clipRect(Rect.fromLTRB(-4, zero, w + 4, h));
@@ -3724,7 +3783,7 @@ class _ForecastPainter extends CustomPainter {
     // The figures sit at their points, and only where nothing else on the
     // card says them: the dip, drawn large, and where you land.
     final bigLow = !f.owed && f.low < f.startBalance;
-    final placed = <Rect>[];
+    final placed = <Rect>[?zeroLabel];
     void tag(
       String text,
       Offset at,
@@ -3888,6 +3947,106 @@ class _ForecastPainter extends CustomPainter {
       );
     }
 
+    // The day the money the account has today is all spent (#803): a gold
+    // dot on the line at the step that spends the last of it, and the date
+    // beside it. Not where that step is already at ₮0 or under, which the
+    // shortfall's coral says, and not on a wallet, whose day to take cash
+    // out says it (both reviews).
+    final spentAt = f.mineSpentAt;
+    if (split &&
+        spentAt != null &&
+        f.takeOut == 0 &&
+        f.steps[spentAt].balance > 0) {
+      final dot = Offset(g.xs[spentAt], y(f.steps[spentAt].balance));
+      tag(
+        shortDate(f.steps[spentAt].date),
+        dot,
+        Mid.gold,
+        13,
+        [(false, true), (true, true), (true, false), (false, false)],
+        weight: 600,
+        mustShow: true,
+        lead: words.planMineGone,
+      );
+      canvas.drawCircle(dot, 4.5, Paint()..color = Mid.gold);
+      canvas.drawCircle(
+        dot,
+        4.5,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Mid.card,
+      );
+      placed.add(Rect.fromCircle(center: dot, radius: 6));
+    }
+
+    // Each part named inside itself, where it has the most room, and only
+    // where it fits clear of the figures already placed.
+    if (split) {
+      // The last point at or before [x]; the points run left to right.
+      int stepAt(double x) {
+        var lo = 0, hi = pts.length - 1;
+        while (lo < hi) {
+          final mid = (lo + hi + 1) ~/ 2;
+          if (pts[mid].dx <= x) {
+            lo = mid;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        return lo;
+      }
+
+      void name(
+        String text,
+        Color color,
+        double Function(int k) top,
+        double Function(int k) bottom,
+      ) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: onest(11, color: color, weight: 600),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        Rect? best;
+        var bestRoom = 0.0;
+        for (var x = 6.0; x + tp.width + 6 <= w; x += 6) {
+          var lo = double.infinity, hi = -double.infinity;
+          for (var dx = 0.0; dx <= tp.width; dx += 4) {
+            final k = stepAt(x + dx);
+            final t = top(k), b = bottom(k);
+            if (t > hi) hi = t;
+            if (b < lo) lo = b;
+          }
+          final room = lo - hi;
+          if (room < tp.height + 6 || room <= bestRoom) continue;
+          final r = Rect.fromLTWH(
+            x,
+            (hi + lo) / 2 - tp.height / 2,
+            tp.width,
+            tp.height,
+          );
+          if (r.bottom > h || placed.any((o) => o.inflate(3).overlaps(r))) {
+            continue;
+          }
+          bestRoom = room;
+          best = r;
+        }
+        if (best == null) return;
+        placed.add(best);
+        tp.paint(canvas, best.topLeft);
+      }
+
+      if (mine.any((m) => m > 0)) {
+        name(words.planMineName, Mid.ink2, mineY, (_) => washTo);
+      }
+      if (at.any((v) => v.$1 > v.$2 && v.$1 > 0)) {
+        name(words.planToComeName, Mid.blue, (k) => pts[k].dy, mineY);
+      }
+    }
+
     // Just dates: where it starts, the dip, and where it stops. The dip's
     // own date always shows — with no sentence left to say it, "down to
     // ₮91,000" with no day attached cannot be acted on, and in the
@@ -3923,9 +4082,12 @@ class _ForecastPainter extends CustomPainter {
     if (scrubX case final sx?) {
       final day = g.dayAt(sx);
       var balance = f.startBalance;
-      for (final s in f.steps) {
+      var have = mine.isEmpty ? 0 : mineFirst;
+      for (var i = 0; i < f.steps.length; i++) {
+        final s = f.steps[i];
         if (s.date.isAfter(day)) break;
         balance = s.balance;
+        if (mine.isNotEmpty) have = mine[i];
       }
       final at = Offset(g.x(day), y(balance));
       canvas.drawLine(
@@ -3963,8 +4125,39 @@ class _ForecastPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final boxW = (date.width > figure.width ? date.width : figure.width) + 20;
-      final boxH = date.height + figure.height + 14;
+      // What that balance is made of (#803): a line for each part, only
+      // while it has both; one alone would repeat the balance.
+      final both = split && balance > have && have > 0;
+      final parts = <TextPainter>[
+        if (both)
+          TextPainter(
+            text: TextSpan(
+              text: words.planMineLeft(amount(have)),
+              style: onest(11.5, color: Mid.ink2, tabular: true),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout(),
+        if (both)
+          TextPainter(
+            text: TextSpan(
+              text: words.planToComeLeft(amount(balance - have)),
+              style: onest(11.5, color: Mid.blue, tabular: true),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout(),
+      ];
+      final boxW =
+          [
+            date.width,
+            figure.width,
+            for (final p in parts) p.width,
+          ].reduce((a, b) => a > b ? a : b) +
+          20;
+      final boxH =
+          date.height +
+          figure.height +
+          14 +
+          parts.fold(0.0, (sum, p) => sum + p.height + 2);
       final left = at.dx + 12 + boxW > w ? at.dx - 12 - boxW : at.dx + 12;
       final top = (at.dy - boxH - 8).clamp(0.0, (h - boxH).clamp(0.0, h));
       final box = RRect.fromRectAndRadius(
@@ -3980,6 +4173,11 @@ class _ForecastPainter extends CustomPainter {
       );
       date.paint(canvas, Offset(box.left + 10, box.top + 6));
       figure.paint(canvas, Offset(box.left + 10, box.top + 8 + date.height));
+      var lineY = box.top + 10 + date.height + figure.height;
+      for (final p in parts) {
+        p.paint(canvas, Offset(box.left + 10, lineY));
+        lineY += p.height + 2;
+      }
     }
     if (pick case final at?) _paintPick(canvas, g, at);
   }
@@ -4071,7 +4269,8 @@ class _ForecastPainter extends CustomPainter {
       old.pick != pick ||
       old.zoomed != zoomed ||
       old.bandBefore != bandBefore ||
-      old.lowWord != lowWord;
+      old.lowWord != lowWord ||
+      old.words != words;
 }
 
 /// Under the balance header, after an import started the account where a

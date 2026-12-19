@@ -499,7 +499,65 @@ class Forecast {
     this.nextPayAmount,
     this.endPay,
     this.owedAccounts = const {},
+    this.mineAtStart,
   });
+
+  /// On a zoomed forecast (#805), what was still left on its first day of
+  /// the money in the account today ([mineLeft]); null on the whole one,
+  /// where it is [startBalance].
+  final int? mineAtStart;
+
+  /// What's left, after each of [steps], of the money in the account today
+  /// (#803, the owner's sketch C): everything going out (bills, the
+  /// budget's spending, money moved to another account) is taken from it,
+  /// and nothing coming in adds to it, not pay, a refund or money moved in
+  /// from another account. The one exception is a day's own money in: what
+  /// goes out on a payday comes from that day's pay first, so a bill or a
+  /// move to savings on payday doesn't spend today's money (budget app
+  /// review). The rest of each step's balance came in after today. Empty
+  /// on an account that is owed, and on one with nothing in it today.
+  List<int> mineLeft() {
+    final first = mineAtStart ?? startBalance;
+    if (owed || first <= 0) return const [];
+    // Each day's money in, which that day's money out takes from first.
+    final cover = <DateTime, int>{};
+    var prev = startBalance;
+    for (final s in steps) {
+      final delta = s.balance - prev;
+      prev = s.balance;
+      if (delta > 0) cover[s.date] = (cover[s.date] ?? 0) + delta;
+    }
+    var left = first;
+    prev = startBalance;
+    return [
+      for (final s in steps)
+        () {
+          final delta = s.balance - prev;
+          prev = s.balance;
+          if (delta < 0) {
+            final day = cover[s.date] ?? 0;
+            final fromDay = day < -delta ? day : -delta;
+            cover[s.date] = day - fromDay;
+            left = (left + delta + fromDay).clamp(0, left);
+          }
+          return left;
+        }(),
+    ];
+  }
+
+  /// The step at which the money in the account today is all spent, if
+  /// that comes before [end] (#803): the first [mineLeft] reaches nothing.
+  /// Several rows can share its day, so the chart needs the step, not the
+  /// date.
+  int? get mineSpentAt {
+    final left = mineLeft();
+    final i = left.indexOf(0);
+    return i < 0 ? null : i;
+  }
+
+  /// The day of [mineSpentAt].
+  DateTime? get mineSpentBy =>
+      mineSpentAt == null ? null : steps[mineSpentAt!].date;
 
   /// The accounts that are owed (cards, loans), as [buildForecast] was
   /// given them: a transfer into one is paying it off, money gone, not
@@ -658,10 +716,14 @@ class Forecast {
     if (from.isBefore(start)) from = start;
     if (to.isAfter(end)) to = end;
     var opening = startBalance;
+    final mine = mineLeft();
+    int? mineOpening = mine.isEmpty ? null : (mineAtStart ?? startBalance);
     final kept = <ForecastStep>[];
-    for (final s in steps) {
+    for (var i = 0; i < steps.length; i++) {
+      final s = steps[i];
       if (s.date.isBefore(from)) {
         opening = s.balance;
+        if (mine.isNotEmpty) mineOpening = mine[i];
       } else if (!s.date.isAfter(to)) {
         kept.add(s);
       }
@@ -742,6 +804,9 @@ class Forecast {
       nextPayday: nextPayday,
       nextPayAmount: nextPayAmount,
       endPay: endPay,
+      // Nothing left of today's money is no money of today's to show; a
+      // zoomed line that starts at or under nothing has none either.
+      mineAtStart: mineOpening == null || opening <= 0 ? 0 : mineOpening,
     );
   }
 

@@ -82,6 +82,10 @@ void main() {
       // rules in the chart screen. We need colors."): a slice's color names
       // a category, nothing more.
       'spending_donut.dart',
+      // The forecast's gold dot on the day the money in the account today is
+      // all spent (#803, the owner's pick of sketch C, 2026-12-19, drawn
+      // gold): its one use on the Ledger's chart.
+      'balance_header.dart',
     };
     final using = [
       for (final f in Directory('lib/ui').listSync(recursive: true))

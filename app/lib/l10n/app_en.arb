@@ -1961,6 +1961,28 @@
   "@planLowestWord": {
     "description": "One word set before the forecast chart's lowest balance, e.g. Lowest ₮1,342,250."
   },
+  "planMineName": "Money you have today",
+  "@planMineName": {
+    "description": "Names the gray part of the area under the forecast's line: what is left of the money in the account today (#803)."
+  },
+  "planToComeName": "Money in after today",
+  "@planToComeName": {
+    "description": "Names the blue part of the area under the forecast's line: the part of the balance made of money that comes in after today, such as pay (#803)."
+  },
+  "planMineGone": "Today's money spent",
+  "@planMineGone": {
+    "description": "Set before the date of the gold dot on the forecast's line: the day the money in the account today is all spent, e.g. Today's money spent 01.15."
+  },
+  "planMineLeft": "{amount} of what you have today",
+  "@planMineLeft": {
+    "description": "A line under a day's balance when pointing at the forecast: how much of it is money in the account today, e.g. ₮2,000,000 of what you have today. Tied to today, not to the day pointed at.",
+    "placeholders": {"amount": {"type": "String"}}
+  },
+  "planToComeLeft": "{amount} of what comes in after today",
+  "@planToComeLeft": {
+    "description": "A line under a day's balance when pointing at the forecast: how much of it is money that comes in after today, e.g. ₮5,500,000 of what comes in after today. Tied to today, not to the day pointed at.",
+    "placeholders": {"amount": {"type": "String"}}
+  },
   "planForecast": "Forecast",
   "@planForecast": {
     "description": "Title of the forecast part of the account header, bold and centered."
