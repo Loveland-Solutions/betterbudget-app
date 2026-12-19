@@ -2014,11 +2014,15 @@ class PhoneSync implements PhoneLedgerSource {
             await db.setPreference(goalKey, wantsGoal ? 'yes' : null);
             await db.setPreference(lateKey, null);
           }
+          // The payment a new goal had goes first, so the plan's own
+          // change never takes it unrecorded (code review).
+          if (goal) {
+            goalBills = wantsGoal ? await db.dropGoalBills(category) : const [];
+          }
           if (planned) {
             planChange = await db.changeCategoryPlan(category, newPlan, today);
           }
           if (goal) {
-            goalBills = wantsGoal ? await db.dropGoalBills(category) : const [];
             billsMade = wantsGoal || planned
                 ? const []
                 : await db.ensurePlanBills(today, only: category);

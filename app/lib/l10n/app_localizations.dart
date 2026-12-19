@@ -13953,7 +13953,7 @@ abstract class Words {
   /// Category Edit and New category, beside Paid from, for a savings goal (#418): what the account's forecast does with it. {account} is like TDB Checking, {amount} like ₮2,000,000, {date} like 01.28, {name} the category, like Tsagaan Sar.
   ///
   /// In en, this message translates to:
-  /// **'{account}’s forecast takes {amount} out on {date}. Each {name} purchase you enter makes that amount smaller.'**
+  /// **'{account}’s forecast takes {amount} out on {date}, less each purchase you enter in {name}.'**
   String planGoalPaidFromHint(
     String account,
     String amount,
@@ -13964,7 +13964,7 @@ abstract class Words {
   /// As planGoalPaidFromHint, before the category has a name.
   ///
   /// In en, this message translates to:
-  /// **'{account}’s forecast takes {amount} out on {date}. Each purchase you enter in this category makes that amount smaller.'**
+  /// **'{account}’s forecast takes {amount} out on {date}, less each purchase you enter in this category.'**
   String planGoalPaidFromHintNoName(String account, String amount, String date);
 
   /// Category Edit and New category, beside Paid from, for a savings goal with no amount or no date yet (#418).
@@ -13972,6 +13972,27 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Enter the amount and the date, and {account}’s forecast takes the amount out on that date.'**
   String planGoalPaidFromHintNone(String account);
+
+  /// As planGoalPaidFromHint, when Paid from is a credit card or loan: its forecast is what is owed, which goes up. {account} is like Golomt Visa.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}’s forecast adds {amount} to what is owed on {date}, less each purchase you enter in {name}.'**
+  String planGoalPaidFromHintOwed(
+    String account,
+    String amount,
+    String date,
+    String name,
+  );
+
+  /// As planGoalPaidFromHintOwed, before the category has a name.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}’s forecast adds {amount} to what is owed on {date}, less each purchase you enter in this category.'**
+  String planGoalPaidFromHintOwedNoName(
+    String account,
+    String amount,
+    String date,
+  );
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

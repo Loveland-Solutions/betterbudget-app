@@ -9940,8 +9940,10 @@ on the chart where the step is tall enough, with its own chip in the key, **Savi
 goals −₮2,000,000**. The list of what's coming says "Tsagaan Sar · savings goal, to
 spend from 01.28" ("still to spend" once the date has gone by), with no Confirm and no
 click. In the goal's Edit, beside Ready by: "The day you start spending on Tsagaan
-Sar."; beside Paid from: "TDB Checking’s forecast takes ₮2,000,000 out on 01.28. Each
-Tsagaan Sar purchase you enter makes that amount smaller." The phone's forecast counts
+Sar."; beside Paid from: "TDB Checking’s forecast takes ₮2,000,000 out on 01.28, less
+each purchase you enter in Tsagaan Sar." (one sentence that stands alone and stays true
+after a purchase, the budget review; on a card, "adds ₮2,000,000 to what is owed"). The
+phone's forecast counts
 the same, with a "Savings goals" line and the note under the goal's name. Costs that
 come up are as they were. **Rejected:** B, a day at a time from Ready by until a
 second date, Spent by (truer for a long trip, but one more date to fill in, and a
@@ -9958,3 +9960,13 @@ comes on its own date and is taken off. With "Count the money put aside as spent
 today" on, what the goal holds goes today and only the rest on the date. A payment an
 earlier version scheduled for a goal is removed the next time the app opens the
 ledger, and is not counted meanwhile.
+
+After the two reviews (0.193.1): the goal's own dates decide whether a date has come,
+not the Budget row, which counts a date in the period of the payday before it (with
+pay on the 25th, a goal dated the 10th had left the forecast on the 1st); a purchase
+past what was put aside makes the amount smaller too; a goal paid from the wallet or
+a card nothing scheduled pays reaches the forecast of the account pay goes into, as a
+wallet's other spending does; a card's key names the goal beside its sentence, and the
+dashed step is drawn on a card, where what's owed goes up. Asked of the owner (#819):
+whether the forecast should keep expecting the whole amount after the date's period
+until "I'm done spending" is pressed.

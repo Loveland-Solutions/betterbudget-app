@@ -908,7 +908,13 @@ class ForecastPanel extends StatelessWidget {
               partsOf: (g) {
                 final rail = _railOf(context, g, worstCase);
                 return g.owed || rail.isEmpty
-                    ? [(null, forecastSays(t, g, money).detail)]
+                    ? [
+                        (null, forecastSays(t, g, money).detail),
+                        // A goal paid from the card is no charge
+                        // scheduled: said beside the card's sentence.
+                        if (g.owed && g.goalsTotal > 0)
+                          (_Part.out, t.planRailGoals(money(g.goalsTotal))),
+                      ]
                     : rail;
               },
               worstCase: f.owed ? null : worstCase,
@@ -2332,7 +2338,7 @@ class _KnownList extends StatelessWidget {
                 ? t.planExpectedIncome
                 : _payeeText(t, s.row),
             plus(s.row.amount),
-            row: f.isGoal(s.row) ? null : s.row,
+            row: s.row,
           ),
         if (f.throughPeriod && f.endPay == null)
           line(
@@ -4144,6 +4150,28 @@ class _ForecastPainter extends CustomPainter {
       ..strokeWidth = 2.5
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
+    final bottom = g.showsZero ? zero : h + 4;
+    // A savings goal's money (#418): its step is dashed, since no row is
+    // behind it, so the glow and the solid stroke leave that stretch out.
+    // On a card what's owed goes up, so the step runs the other way.
+    final goalSteps = <(double x, double top, double foot)>[
+      for (var i = 0; i < f.steps.length; i++)
+        if (f.isGoal(f.steps[i].row))
+          () {
+            final from = y(i == 0 ? f.startBalance : f.steps[i - 1].balance);
+            final to = y(f.steps[i].balance);
+            return (g.xs[i], from < to ? from : to, from < to ? to : from);
+          }(),
+    ];
+    canvas.save();
+    for (final (gx, top, foot) in goalSteps) {
+      if (foot - top > 12) {
+        canvas.clipRect(
+          Rect.fromLTRB(gx - 6, top + 4, gx + 6, foot - 4),
+          clipOp: ui.ClipOp.difference,
+        );
+      }
+    }
     canvas.drawPath(
       path,
       Paint()
@@ -4154,28 +4182,6 @@ class _ForecastPainter extends CustomPainter {
         ..color = Mid.blue.withValues(alpha: 0.28)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.2),
     );
-    final bottom = g.showsZero ? zero : h + 4;
-    // A savings goal's money (#418): its step is dashed, since no row is
-    // behind it, so the solid stroke leaves that stretch out.
-    final goalSteps = <(double x, double from, double to, int balance)>[
-      for (var i = 0; i < f.steps.length; i++)
-        if (f.isGoal(f.steps[i].row))
-          (
-            g.xs[i],
-            y(i == 0 ? f.startBalance : f.steps[i - 1].balance),
-            y(f.steps[i].balance),
-            f.steps[i].balance,
-          ),
-    ];
-    canvas.save();
-    for (final (gx, from, to, _) in goalSteps) {
-      if (to - from > 12) {
-        canvas.clipRect(
-          Rect.fromLTRB(gx - 4, from + 4, gx + 4, to - 4),
-          clipOp: ui.ClipOp.difference,
-        );
-      }
-    }
     // Amber below the amount the person set (#407), down to ₮0.
     final blueTo = g.showsFloor && floorY < bottom ? floorY : bottom;
     canvas.save();
@@ -4195,19 +4201,28 @@ class _ForecastPainter extends CustomPainter {
       canvas.restore();
     }
     canvas.restore();
-    for (final (gx, from, to, balance) in goalSteps) {
-      if (to - from <= 12) continue;
-      final dash = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = under && balance < 0 && g.showsZero ? Mid.coral : Mid.blue;
+    for (final (gx, top, foot) in goalSteps) {
+      if (foot - top <= 12) continue;
       // Dashes of 4 with 3 between, centered in the stretch left out, so
-      // a short step still reads as broken.
-      final room = to - from - 8;
+      // a short step still reads as broken; each in the line's own color
+      // at its height.
+      final room = foot - top - 8;
       final count = ((room + 3) / 7).floor();
-      var at = from + 4 + (room - (count * 7 - 3)) / 2;
+      var at = top + 4 + (room - (count * 7 - 3)) / 2;
       for (var n = 0; n < count; n++, at += 7) {
-        canvas.drawLine(Offset(gx, at), Offset(gx, at + 4), dash);
+        final mid = at + 2;
+        canvas.drawLine(
+          Offset(gx, at),
+          Offset(gx, at + 4),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5
+            ..color = g.showsZero && mid > zero
+                ? (under ? Mid.coral : Mid.blue)
+                : mid > blueTo
+                ? Mid.gold
+                : Mid.blue,
+        );
       }
     }
 
@@ -4487,7 +4502,7 @@ class _ForecastPainter extends CustomPainter {
     // named by its card and the key's chip.
     for (final (i, s) in f.steps.indexed) {
       if (!f.isGoal(s.row)) continue;
-      final top = y(i == 0 ? f.startBalance : f.steps[i - 1].balance);
+      final from = y(i == 0 ? f.startBalance : f.steps[i - 1].balance);
       final foot = Offset(g.xs[i], y(s.balance));
       // The dip's own ring is already there.
       if (!(s.date == f.lowDate && s.balance == f.low)) {
@@ -4502,10 +4517,10 @@ class _ForecastPainter extends CustomPainter {
         );
         placed.add(Rect.fromCircle(center: foot, radius: 6));
       }
-      if (foot.dy - top > 26) {
+      if ((foot.dy - from).abs() > 26) {
         tag(
           '−${amount(-s.row.amount)}',
-          Offset(g.xs[i], (top + foot.dy) / 2 - 12),
+          Offset(g.xs[i], (from + foot.dy) / 2 - 12),
           Mid.ink,
           12,
           [(true, false), (false, false)],

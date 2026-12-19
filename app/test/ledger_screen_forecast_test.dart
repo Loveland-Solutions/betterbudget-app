@@ -135,8 +135,11 @@ void main() {
       find.byType(ForecastPanel),
       matchesGoldenFile('goldens/forecast_savings_goal.png'),
     );
-    // No payment was scheduled for it.
-    final data = (await tester.runAsync(db.loadLedger))!;
+    // No payment is scheduled for it.
+    final data = (await tester.runAsync(() async {
+      await db.ensurePlanBills(DateTime(2026, 9, 16));
+      return db.loadLedger();
+    }))!;
     expect(data.txns.where((x) => x.planCategoryId == goal), isEmpty);
     // The list of what's coming says what it is, and a click opens nothing.
     await tapAndWait(tester, find.byKey(const ValueKey('forecast-bills')));

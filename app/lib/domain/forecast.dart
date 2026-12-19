@@ -1,8 +1,15 @@
-import 'budget.dart' show Budget, CategoryType, nextBudgetPeriod, typeOf;
+import 'budget.dart'
+    show
+        Budget,
+        BudgetSpan,
+        CategoryType,
+        nextBudgetPeriod,
+        previousBudgetPeriod,
+        typeOf;
 import 'ledger.dart';
 import 'money.dart' show Currency;
 import 'pay.dart';
-import 'readiness.dart' show isSafetyNet;
+import 'readiness.dart' show ReadyKeys, isSafetyNet, parseGoalMoved;
 
 /// How far the forecast looks (owner's request, 2026-10-05): through the
 /// next pay period, as it always has, a fixed span from today, or a day
@@ -365,7 +372,11 @@ List<({DateTime date, int amount})> projectFunds(
     // Its scheduled rows come on their own dates, a late one today.
     var scheduled = 0;
     for (final t in data.txns) {
-      if (!t.scheduled) continue;
+      // Not the payment an older version scheduled for a goal (#418).
+      if (!t.scheduled ||
+          (type == CategoryType.goal && t.planCategoryId == id)) {
+        continue;
+      }
       for (final e in t.entries) {
         if (e.accountId == id) scheduled += e.amount;
       }
@@ -436,59 +447,123 @@ List<GoalSpend> projectGoals(
   final memo = _goalsMemo[data] ??= {};
   return memo[(accountId, start, end, withFunds)] ??= () {
     final budgets = <(DateTime, DateTime), Budget>{};
+    Budget budgetOf(BudgetSpan s) => budgets.putIfAbsent((
+      s.start,
+      s.end,
+    ), () => Budget.of(data, start: s.start, end: s.end, today: start));
+    // The period the Budget page shows today.
+    final by = data.periodSchedule;
+    final p = budgetPeriod(start, by);
     final out = <GoalSpend>[];
     for (final id in goals) {
       final plan = data.plans[id]!;
       final pay = data.payScheduleById(plan.payScheduleId);
-      final p = budgetPeriod(start, pay);
-      final budget = budgets.putIfAbsent((
-        p.start,
-        p.end,
-      ), () => Budget.of(data, start: p.start, end: p.end, today: start));
-      final line = budget.lines[id];
+      final line = budgetOf(p).lines[id];
       final pl = line?.plan;
-      if (line == null || pl == null) continue;
+      if (line == null || pl == null || pl.finished) continue;
       final held = line.left > 0 ? line.left : 0;
-      // Its own rows typed with a later date, not the payment an older
-      // version scheduled for it.
+      // Its own rows: those typed with a later date, which come on their
+      // own dates (never the payment an older version scheduled for it),
+      // and what was bought after [day].
       var scheduled = 0;
+      int boughtAfter(DateTime day) {
+        var sum = 0;
+        for (final t in data.txns) {
+          if (t.scheduled || !dateOnly(t.date).isAfter(day)) continue;
+          for (final e in t.entries) {
+            if (e.accountId == id) sum += e.amount;
+          }
+        }
+        return sum;
+      }
+
       for (final t in data.txns) {
         if (!t.scheduled || t.planCategoryId == id) continue;
         for (final e in t.entries) {
           if (e.accountId == id) scheduled += e.amount;
         }
       }
-      final items = <({DateTime date, int amount})>[];
-      final leftover = pl.goalLeft > held ? held : pl.goalLeft;
-      if (leftover > 0) {
-        items.add((date: pl.goalLeftOf ?? start, amount: leftover));
-      }
-      final due = pl.due;
-      if (pl.ended || (!plan.repeats && pl.pastDate)) {
-        // Its last date is in a period gone by: what it still holds.
-        if (!pl.finished && held > 0 && due != null) {
-          items.add((date: due, amount: held));
-        }
-      } else if (due != null) {
-        final early = (pl.toward - (held - leftover)).clamp(0, plan.amount);
-        final expected = plan.amount - early;
-        if (due.isBefore(start) || !due.isAfter(end)) {
-          items.add((date: due, amount: expected));
-        }
-        if (plan.repeats) {
-          final skip = Budget.skippedBills(data, plan);
-          for (var n = 0, more = 0; n < 5200 && more < 400; n++) {
-            final d = Budget.dueAfter(plan, n, pay: pay);
-            if (d.isAfter(end) || Budget.over(plan, d, pay: pay)) break;
-            if (!d.isAfter(due) || skip.contains(d)) continue;
-            items.add((date: d, amount: plan.amount));
-            more++;
+      // The goal's own dates, as typed: those from the period today is in
+      // through [until], and the last one in a period gone by. The Budget
+      // row counts a date in the period of the payday before it, which
+      // says which month saves for it, not whether the day has come (code
+      // review): with pay on the 25th, a date on the 10th must not leave
+      // the forecast on the 1st.
+      final skip = Budget.skippedBills(data, plan);
+      final here = <DateTime>[];
+      DateTime? before;
+      for (var n = 0; n < 5200 && here.length < 400; n++) {
+        final d = Budget.dueAfter(plan, n, pay: pay);
+        if (d.isAfter(end) || Budget.over(plan, d, pay: pay)) break;
+        if (!skip.contains(d)) {
+          if (d.isBefore(p.start)) {
+            before = d;
+          } else {
+            here.add(d);
           }
         }
+        if (!plan.repeats) break;
       }
-      // What comes anyway, on its own date or today with the switch on,
-      // is taken off the soonest first.
-      var cover = (scheduled > 0 ? scheduled : 0) + (withFunds ? held : 0);
+      final items = <({DateTime date, int amount})>[];
+      final first = here.firstOrNull;
+      // The row is still saving for the first of them.
+      final saving =
+          first == null || (pl.due == first && !pl.pastDate && !pl.ended);
+      if (saving) {
+        // What is left from a date in a period gone by, as the row says.
+        var leftover = 0;
+        if (plan.repeats && !pl.ended) {
+          leftover = pl.goalLeft > held ? held : pl.goalLeft;
+          if (leftover > 0) {
+            items.add((
+              date: pl.goalLeftOf ?? before ?? start,
+              amount: leftover,
+            ));
+          }
+        } else if (first == null && before != null && held > 0) {
+          // Its last date gone: what the category still holds.
+          items.add((date: before, amount: held));
+        }
+        if (first != null) {
+          // Put toward it and no longer in the category: bought for it.
+          final bought = pl.toward - (line.left - leftover);
+          items.add((
+            date: first,
+            amount: plan.amount - bought.clamp(0, plan.amount),
+          ));
+        }
+      } else if (parseGoalMoved(data.prefs[ReadyKeys.goalMoved(id)])?.due !=
+          first) {
+        // The row has moved on to the date after: what was bought for this
+        // one is read from the last period that saved for it, with what
+        // was bought since. "I'm done spending" ends it.
+        var q = p;
+        var bought = boughtAfter(
+          DateTime(p.start.year, p.start.month, p.start.day - 1),
+        );
+        for (var back = 0; back < 3; back++) {
+          q = previousBudgetPeriod(q, by);
+          final was = budgetOf(q).lines[id];
+          if (was?.plan case final x?
+              when x.due == first && !x.pastDate && !x.ended) {
+            bought = x.toward - was!.left + boughtAfter(q.end);
+            break;
+          }
+        }
+        items.add((
+          date: first,
+          amount: plan.amount - bought.clamp(0, plan.amount),
+        ));
+      }
+      // The later dates, whole.
+      for (final d in here.skip(1)) {
+        items.add((date: d, amount: plan.amount));
+      }
+      // What comes anyway is taken off the soonest first: a row typed with
+      // a later date, on its date, and with the switch on what the
+      // category holds, today ([projectFunds] takes it less those rows).
+      final typed = scheduled > 0 ? scheduled : 0;
+      var cover = withFunds && held > typed ? held : typed;
       items.sort((a, b) => a.date.compareTo(b.date));
       for (final x in items) {
         final take = cover < x.amount ? cover : x.amount;
@@ -540,6 +615,16 @@ List<({DateTime date, int amount})> projectFunding(
       // A Fund paid from the wallet or a card reaches the bank the same
       // way (code review, #760).
       if (withFunds) ...projectFunds(data, accountId: a.id, today: start),
+      // A savings goal paid from the wallet or a card, on its date; one
+      // gone by, today (#418).
+      for (final g in projectGoals(
+        data,
+        accountId: a.id,
+        today: start,
+        until: end,
+        funds: withFunds,
+      ))
+        (date: g.date.isBefore(start) ? start : g.date, amount: g.amount),
     ];
     if (days.isEmpty) continue;
     if (a.isCash) {
@@ -547,6 +632,11 @@ List<({DateTime date, int amount})> projectFunding(
       // it below zero is taken out of the bank that day.
       final events = <DateTime, int>{};
       for (final r in data.registerFor(a.id).scheduled) {
+        // Not the payment an older version scheduled for a goal.
+        if (r.planCategoryId case final id?
+            when typeOf(data, id) == CategoryType.goal) {
+          continue;
+        }
         final d = r.date.isBefore(start) ? start : dateOnly(r.date);
         if (!d.isAfter(end)) events[d] = (events[d] ?? 0) + r.amount;
       }

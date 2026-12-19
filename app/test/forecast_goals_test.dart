@@ -2,6 +2,7 @@ import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/forecast.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
+import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,11 +13,29 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final today = DateTime(2026, 10, 20);
   final oct = DateTime(2026, 10, 1);
-  const checking = 1, trip = 12, food = 10, opening = 30;
+  const checking = 1, wallet = 2, trip = 12, food = 10, opening = 30;
+  const salary = 20;
   var nextId = 100;
 
-  AccountInfo acct(int id, String name, AccountType t) =>
-      AccountInfo(id: id, name: name, type: t, currency: Currency.mnt);
+  AccountInfo acct(int id, String name, AccountType t, {String? group}) =>
+      AccountInfo(
+        id: id,
+        name: name,
+        type: t,
+        currency: Currency.mnt,
+        group: group,
+      );
+
+  /// Paid on the 25th, the budget by calendar month.
+  const pay25 = PaySchedule(
+    id: 1,
+    categoryId: salary,
+    accountId: checking,
+    amount: 150000000,
+    rule: PayRule.monthly,
+    day1: 25,
+    weekend: PayWeekend.keep,
+  );
 
   TxnData move(
     DateTime date,
@@ -67,12 +86,17 @@ void main() {
     List<BudgetAmount> amounts = const [],
     Map<String, String> prefs = const {},
     bool isGoal = true,
+    List<PaySchedule> pay = const [],
+    int paidFrom = checking,
   }) => LedgerData(
     prefs: {if (isGoal) ReadyKeys.goal(trip): 'yes', ...prefs},
     plans: [plan],
-    paidFrom: {trip: checking},
+    paySchedules: pay,
+    paidFrom: {trip: paidFrom},
     accounts: [
       acct(checking, 'Checking', AccountType.asset),
+      acct(wallet, 'Cash', AccountType.asset, group: LedgerGroups.cash),
+      acct(salary, 'Salary', AccountType.income),
       acct(food, 'Groceries', AccountType.expense),
       acct(trip, 'Trip', AccountType.expense),
       acct(opening, 'Opening balances', AccountType.equity),
@@ -85,11 +109,12 @@ void main() {
     LedgerData d, {
     DateTime? until,
     bool funds = false,
+    DateTime? on,
   }) => [
     for (final g in projectGoals(
       d,
       accountId: checking,
-      today: today,
+      today: on ?? today,
       until: until ?? DateTime(2027, 2, 17),
       funds: funds,
     ))
@@ -183,6 +208,136 @@ void main() {
     expect(goals(d, until: DateTime(2027, 10, 1)), [
       (due, -80000000),
       (DateTime(2027, 9, 10), -200000000),
+    ]);
+  });
+
+  test('a purchase past what was put aside still makes it smaller', () {
+    // Nothing put aside, ₮300,000 bought (in a budget that has begun:
+    // Groceries was given money in September).
+    var d = ledger(
+      goal(nov15),
+      amounts: [
+        BudgetAmount(
+          categoryId: food,
+          date: DateTime(2026, 9, 1),
+          amount: 10000000,
+        ),
+      ],
+      rows: [move(DateTime(2026, 10, 12), checking, trip, 30000000)],
+    );
+    expect(goals(d), [(nov15, -170000000)]);
+    // ₮200,000 put aside, ₮500,000 bought.
+    d = ledger(
+      goal(nov15),
+      amounts: [put(oct, 20000000)],
+      rows: [move(DateTime(2026, 10, 12), checking, trip, 50000000)],
+    );
+    expect(goals(d), [(nov15, -150000000)]);
+  });
+
+  group('a payday before the date, in the month before (code review)', () {
+    final nov10 = DateTime(2026, 11, 10);
+    final nov = DateTime(2026, 11, 1);
+    for (final every in [null, 12]) {
+      final kind = every == null ? 'once' : 'every year';
+      test('$kind: the whole amount stays until its date', () {
+        final d = ledger(
+          goal(nov10, every: every),
+          pay: const [pay25],
+          amounts: [put(oct, 50000000)],
+        );
+        final until = DateTime(2027, 2, 1);
+        expect(goals(d, on: DateTime(2026, 10, 31), until: until), [
+          (nov10, -200000000),
+        ]);
+        expect(goals(d, on: DateTime(2026, 11, 2), until: until), [
+          (nov10, -200000000),
+        ]);
+        // With nothing put aside too.
+        final none = ledger(goal(nov10, every: every), pay: const [pay25]);
+        expect(goals(none, on: DateTime(2026, 11, 2), until: until), [
+          (nov10, -200000000),
+        ]);
+      });
+
+      test('$kind: after the date that month, less what was bought', () {
+        final on = DateTime(2026, 11, 12);
+        final until = DateTime(2027, 2, 1);
+        var d = ledger(
+          goal(nov10, every: every),
+          pay: const [pay25],
+          amounts: [put(oct, 50000000)],
+        );
+        expect(goals(d, on: on, until: until), [(nov10, -200000000)]);
+        // ₮200,000 bought in October, ₮300,000 on the 11th.
+        d = ledger(
+          goal(nov10, every: every),
+          pay: const [pay25],
+          amounts: [put(oct, 50000000)],
+          rows: [
+            move(DateTime(2026, 10, 20), checking, trip, 20000000),
+            move(DateTime(2026, 11, 11), checking, trip, 30000000),
+          ],
+        );
+        expect(goals(d, on: on, until: until), [(nov10, -150000000)]);
+      });
+    }
+
+    test('“I’m done spending” ends what is expected of that date', () {
+      final d = ledger(
+        goal(nov10, every: 12),
+        pay: const [pay25],
+        amounts: [put(oct, 50000000)],
+        prefs: {
+          ReadyKeys.goalMoved(trip): goalMovedValue(
+            nov10,
+            DateTime(2026, 11, 11),
+            50000000,
+          ),
+        },
+      );
+      expect(
+        goals(d, on: DateTime(2026, 11, 12), until: DateTime(2027, 2, 1)),
+        isEmpty,
+      );
+      expect(nov.isBefore(nov10), isTrue);
+    });
+  });
+
+  test('a goal paid from the wallet reaches the bank’s forecast', () {
+    final d = ledger(goal(nov15), paidFrom: wallet);
+    // The wallet is empty: all of it is taken out of the bank that day.
+    expect(
+      projectFunding(
+        d,
+        accountId: checking,
+        today: today,
+        until: DateTime(2027, 2, 17),
+      ),
+      [(date: nov15, amount: -200000000)],
+    );
+    final f = forecastOf(
+      d,
+      d.accounts[checking]!,
+      today: today,
+      span: ForecastSpan.days90,
+    );
+    expect(f.low, 300000000);
+  });
+
+  test('put aside and a purchase typed ahead, with the switch on', () {
+    // ₮500,000 held and ₮400,000 typed for 11.20: ₮100,000 goes today, the
+    // row on its date, and the rest of the ₮2,000,000 on the goal's.
+    final d = ledger(
+      goal(nov15),
+      amounts: [put(oct, 50000000)],
+      rows: [
+        move(DateTime(2026, 11, 20), checking, trip, 40000000, scheduled: true),
+      ],
+    );
+    expect(goals(d, funds: true), [(nov15, -150000000)]);
+    expect(projectFunds(d, accountId: checking, today: today), [
+      (date: today, amount: -10000000),
     ]);
   });
 
