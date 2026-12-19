@@ -444,6 +444,31 @@ class PlanAnswers {
     return s != null && s != first ? t.planFirstBill(sayDate(t, first)) : null;
   }
 
+  /// Under Ends, when the date typed is before [draft]'s first payment
+  /// (#800): no payment will be scheduled, said with both dates in full,
+  /// since a year left at the wrong one is the usual slip. It still saves
+  /// (warn, don't block).
+  /// A plan [old] that already had payments is ending on purpose: what it
+  /// stops before is its next payment, not its first (budget app review).
+  String? endNote(
+    Words t,
+    CategoryPlan? draft, {
+    PaySchedule? pay,
+    CategoryPlan? old,
+  }) {
+    final end = endDateNow;
+    if (draft == null || end == null || !draft.repeats) return null;
+    final first = Budget.dueAfter(draft, 0, pay: pay);
+    if (!end.isBefore(dateOnly(first))) return null;
+    final had =
+        old != null &&
+        old.kind == PlanKind.byDate &&
+        Budget.dueAfter(old, 0, pay: pay).isBefore(today);
+    return had
+        ? t.planEndsBeforeNext(sayFullDate(t, end), sayFullDate(t, first))
+        : t.planEndsBeforeFirst(sayFullDate(t, end), sayFullDate(t, first));
+  }
+
   /// The first of the typed dates from this month on: one gone by this
   /// month stays there, like a single date (#342).
   DateTime? firstOfDates(List<(int, int)> dates) {
@@ -840,6 +865,13 @@ PlanNote planNote(
   final plain = besideAssigned && cap == null && !p.once && ownPay == byPay;
   final sameAsAssigned = plain && line.assigned == p.each;
   final parts = switch (p.plan.kind) {
+    // Before the period it starts in, it asks nothing yet: said with its
+    // first day (#804).
+    PlanKind.each when p.waiting => [
+      ownPay
+          ? t.planEachPayFrom(money(p.plan.amount), date(p.plan.start))
+          : t.planEachMonthFrom(money(p.plan.amount), date(p.plan.start)),
+    ],
     PlanKind.each => [
       // Holding its cap, the line says so in place of the amount.
       if (cap != null && p.done)
@@ -908,7 +940,19 @@ PlanNote planNote(
         t.planNoCarry,
     ],
     PlanKind.byDate => [
-      if (p.ended)
+      // Saved with an end before its first payment, it has none: said
+      // with both years, since a year typed wrong is the usual slip
+      // (#800).
+      if (p.plan.repeats &&
+          p.plan.payScheduleId == null &&
+          p.plan.endDate != null &&
+          p.plan.endDate!.isBefore(dateOnly(Budget.dueAfter(p.plan, 0))))
+        t.planNoPayments(
+          money(p.plan.amount),
+          sayFullDate(t, p.plan.endDate!),
+          sayFullDate(t, Budget.dueAfter(p.plan, 0)),
+        )
+      else if (p.ended)
         t.planEnded(money(p.plan.amount), date(due))
       else if (!once)
         t.planDue(money(p.plan.amount), date(due))

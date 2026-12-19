@@ -1362,6 +1362,17 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
               },
               wrong: missing == PlanMissing.endDate,
             ),
+          if (a.ends == PlanEnds.date)
+            if (a.endNote(
+                  t,
+                  draft,
+                  old: widget.editing?.plan,
+                  pay: _data.paySchedules
+                      .where((s) => s.id == draft?.payScheduleId)
+                      .firstOrNull,
+                )
+                case final note?)
+              _aside(note),
           if (a.ends == PlanEnds.count)
             _fieldRow(
               'plan-end-count',

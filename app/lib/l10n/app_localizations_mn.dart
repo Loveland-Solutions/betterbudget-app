@@ -4548,6 +4548,16 @@ class WordsMn extends Words {
   }
 
   @override
+  String planEachMonthFrom(String amount, String date) {
+    return '$date-с эхлэн сард $amount';
+  }
+
+  @override
+  String planEachPayFrom(String amount, String date) {
+    return '$date-с эхлэн орлогын үе бүрт $amount';
+  }
+
+  @override
   String planEachPay(String amount) {
     return 'орлогын үе бүрт $amount';
   }
@@ -5243,6 +5253,21 @@ class WordsMn extends Words {
 
   @override
   String get planEndDateHint => 'ЖЖЖЖ.СС.ӨӨ';
+
+  @override
+  String planEndsBeforeFirst(String end, String first) {
+    return 'Энэ $end-нд дуусна. Энэ нь эхний төлбөрийн өдөр болох $first-өөс өмнө тул нэг ч төлбөр төлөвлөгдөхгүй.';
+  }
+
+  @override
+  String planEndsBeforeNext(String end, String first) {
+    return 'Энэ $end-нд дуусна. Энэ нь дараагийн төлбөрийн өдөр болох $first-өөс өмнө тул цаашид төлбөр төлөвлөгдөхгүй.';
+  }
+
+  @override
+  String planNoPayments(String amount, String end, String first) {
+    return '$amount · $end-нд дуусна. Энэ нь эхний төлбөрийн өдөр болох $first-өөс өмнө тул нэг ч төлбөр байхгүй';
+  }
 
   @override
   String planEnded(String amount, String date) {
