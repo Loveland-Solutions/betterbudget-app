@@ -6942,6 +6942,14 @@ class _CategoryEditorState extends State<_CategoryEditor> {
           day1Focus: _day1Focus,
           onMenuOpen: _panelFocus.requestFocus,
           startNote: _p.startNote(t, draft, money, old: _plan),
+          endNote: _p.endNote(
+            t,
+            draft,
+            old: _plan,
+            pay: widget.data.paySchedules
+                .where((s) => s.id == draft?.payScheduleId)
+                .firstOrNull,
+          ),
         ),
         _accountsRow(
           t,

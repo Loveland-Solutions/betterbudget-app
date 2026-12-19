@@ -157,7 +157,7 @@ As the phone's file writes one (`planToJson` in `lib/data/phone_inbox.dart`):
 |---|---|
 | `kind` | `each` (an amount each period: groceries, a cost that comes up) or `byDate` (an amount by a date: a bill, a goal) |
 | `amount` | each period's amount, or the amount wanted by the date |
-| `start` | the day the plan starts |
+| `start` | the day the plan starts: an `each` plan asks nothing in a period that ends before it, and the whole amount in the period it falls in |
 | `due` | `byDate`: the first payment's date |
 | `everyMonths`, `everyDays`, `onDates` (`[[month, day], …]`), `monthDays` (two days of a month), `weekdays`, `nth` and `nthWeekday` | how a `byDate` plan repeats; none for once |
 | `payScheduleId`, `daysAfterPay` | a payment tied to a regular income |

@@ -4722,6 +4722,16 @@ class WordsEn extends Words {
   }
 
   @override
+  String planEachMonthFrom(String amount, String date) {
+    return '$amount a month from $date';
+  }
+
+  @override
+  String planEachPayFrom(String amount, String date) {
+    return '$amount each pay period from $date';
+  }
+
+  @override
   String planEachPay(String amount) {
     return '$amount each pay period';
   }
@@ -5421,6 +5431,21 @@ class WordsEn extends Words {
 
   @override
   String get planEndDateHint => 'YYYY.MM.DD';
+
+  @override
+  String planEndsBeforeFirst(String end, String first) {
+    return 'This ends on $end, before the first payment on $first, so no payments will be scheduled.';
+  }
+
+  @override
+  String planEndsBeforeNext(String end, String first) {
+    return 'This ends on $end, before the next payment on $first, so no more payments will be scheduled.';
+  }
+
+  @override
+  String planNoPayments(String amount, String end, String first) {
+    return '$amount · ends $end, before its first payment on $first, so it has no payments';
+  }
 
   @override
   String planEnded(String amount, String date) {

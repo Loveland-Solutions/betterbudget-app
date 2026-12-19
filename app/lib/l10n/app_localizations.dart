@@ -6641,6 +6641,18 @@ abstract class Words {
   /// **'{amount} a month'**
   String planEachMonth(String amount);
 
+  /// Budget page: a category plan's sentence in a month before the plan starts (#804): its amount each month and the day it starts. It asks nothing yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} a month from {date}'**
+  String planEachMonthFrom(String amount, String date);
+
+  /// Budget page: a category plan's sentence in a pay period before the plan starts (#804): its amount each pay period and the day it starts. It asks nothing yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} each pay period from {date}'**
+  String planEachPayFrom(String amount, String date);
+
   /// Budget page: note under a category's name, what its plan puts in each pay period
   ///
   /// In en, this message translates to:
@@ -7646,6 +7658,24 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'YYYY.MM.DD'**
   String get planEndDateHint;
+
+  /// Budget page Edit and the phone's New category, under Ends on a date (#800): the end typed is before the first payment, so the plan will have none. A warning; it still saves. Both dates have their year.
+  ///
+  /// In en, this message translates to:
+  /// **'This ends on {end}, before the first payment on {first}, so no payments will be scheduled.'**
+  String planEndsBeforeFirst(String end, String first);
+
+  /// Budget page Edit and the phone's New category, under Ends on a date, for a plan that already had payments: the end typed is before its next payment, so none are left. A warning; it still saves.
+  ///
+  /// In en, this message translates to:
+  /// **'This ends on {end}, before the next payment on {first}, so no more payments will be scheduled.'**
+  String planEndsBeforeNext(String end, String first);
+
+  /// Budget page: a repeating bill's note when its end date is before its first payment (#800), so no payment will come. Both dates have their year.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} · ends {end}, before its first payment on {first}, so it has no payments'**
+  String planNoPayments(String amount, String end, String first);
 
   /// Budget page, the note under a category's name once a repeating plan's last bill (its Ends) is past: the amount and the last bill's date
   ///

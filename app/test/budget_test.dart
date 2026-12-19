@@ -4,7 +4,10 @@ import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/phone.dart';
+import 'package:betterbudget/ui/language.dart';
+import 'package:betterbudget/ui/plan_form.dart' show planNote;
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
 /// The envelopes (rule 26), worked out from a small ledger.
@@ -1143,6 +1146,68 @@ void main() {
       // A category with no plan asks for nothing.
       expect(o.lines[dining]!.plan, isNull);
       expect(o.lines[dining]!.toAssign, 0);
+    });
+
+    test('a set amount asks nothing before the month it starts in (#804)', () {
+      final d = ledger(
+        plans: [plan(food, PlanKind.each, 10000000, start: nov.start)],
+      );
+      final o = of(d, oct).lines[food]!;
+      expect(o.plan!.planned, 0);
+      expect(o.plan!.waiting, isTrue);
+      expect(o.toAssign, 0);
+      // A month already over keeps what it asked: Edit starts a plan over
+      // on the day it changes, and the months behind it were planned.
+      expect(of(d, sep).lines[food]!.plan!.planned, 10000000);
+      // From its own month on, it asks as before.
+      final n = of(d, nov).lines[food]!;
+      expect(n.plan!.planned, 10000000);
+      expect(n.plan!.waiting, isFalse);
+      // A month before the start given its own amount asks for it.
+      final once = ledger(
+        plans: [
+          plan(
+            food,
+            PlanKind.each,
+            10000000,
+            start: nov.start,
+            once: {oct.start: 5000000},
+          ),
+        ],
+      );
+      expect(of(once, oct).lines[food]!.plan!.planned, 5000000);
+      // Started mid-month, that month asks for the whole amount.
+      final mid = ledger(
+        plans: [
+          plan(food, PlanKind.each, 10000000, start: DateTime(2026, 11, 20)),
+        ],
+      );
+      expect(of(mid, oct).lines[food]!.plan!.planned, 0);
+      expect(of(mid, nov).lines[food]!.plan!.planned, 10000000);
+    });
+
+    test('a bill saved to end before its first payment says so (#800)', () {
+      final d = ledger(
+        plans: [
+          plan(
+            housing,
+            PlanKind.byDate,
+            50000000,
+            every: 1,
+            due: DateTime(2027, 1, 1),
+            endDate: DateTime(2026, 3, 16),
+          ),
+        ],
+      );
+      final note = planNote(
+        lookupWords(const Locale('en')),
+        of(d, oct).lines[housing]!,
+        (start: oct.start, end: oct.end, label: 'month'),
+        today,
+        Currency.mnt,
+      );
+      expect(note.text, contains('ends 2026.03.16'));
+      expect(note.text, contains('before its first payment on 2027.01.01'));
     });
 
     test('not carried over: what is left goes back when the period ends', () {

@@ -1938,6 +1938,18 @@ class Budget {
       // left, so a repair this period is asked for from the next one on,
       // not twice over.
       // A period given its own amount asks for that one (#100).
+      // A period that ended before the plan began asks nothing, as a
+      // dated plan's don't and the forecast counts it (#804): ₮100,000
+      // each month from April asks nothing in January.
+      final planStart = dateOnly(plan.start);
+      // A period already over keeps what it asked before: Edit starts a
+      // plan over on the day it changes, and the months behind it were
+      // planned all the same (budget app review).
+      // A period given its own amount (Just for) has started (code review).
+      bool notYet(DateTime start, DateTime end) =>
+          dateOnly(end).isBefore(planStart) &&
+          !plan.once.containsKey(dateOnly(start)) &&
+          !(today != null && dateOnly(end).isBefore(dateOnly(today)));
       int wanted(int before, DateTime start) {
         final amount = plan.amountIn(dateOnly(start));
         if (cap == null) return amount;
@@ -1952,6 +1964,17 @@ class Budget {
       // Seen by its own period (the month, or its pay): exact.
       if (pay?.id == by?.id) {
         final start = dateOnly(p.start);
+        if (notYet(p.start, p.end)) {
+          return PlanLine(
+            plan: plan,
+            each: plan.amount,
+            planned: 0,
+            waiting: true,
+            wentBack: wentBack,
+            wentBackOn: wentBackOn,
+            onceFrom: start,
+          );
+        }
         return PlanLine(
           plan: plan,
           each: plan.amountIn(start),
@@ -1982,7 +2005,9 @@ class Budget {
       while (!own.start.isAfter(p.end) && walked++ < _mostPeriods) {
         final from = own.start.isBefore(p.start) ? p.start : own.start;
         final to = own.end.isBefore(p.end) ? own.end : p.end;
-        final whole = atLeast0(wanted(heldBefore(own.start), own.start));
+        final whole = notYet(own.start, own.end)
+            ? 0
+            : atLeast0(wanted(heldBefore(own.start), own.start));
         final days = _daysThrough(own.start, own.end);
         final share = _daysThrough(from, to);
         final before = _daysThrough(own.start, from) - 1;
@@ -2021,7 +2046,10 @@ class Budget {
       // has one, is said as on the month's page (budget review).
       final monthStart = budgetPeriod(p.start, pay).start;
       final monthOnce = pay == null && plan.once.containsKey(monthStart);
+      final last = budgetPeriod(p.end, pay);
+      final waiting = notYet(last.start, last.end);
       return PlanLine(
+        waiting: waiting,
         plan: plan,
         each: monthOnce ? plan.amountIn(monthStart) : plan.amount,
         planned: planned,

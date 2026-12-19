@@ -117,10 +117,14 @@ class _HowOftenRows extends StatelessWidget {
     this.endsTip,
     this.weekdaysHint,
     this.startNote,
+    this.endNote,
   });
 
   /// Beside twice a month's Starts ([PlanAnswers.startNote]).
   final String? startNote;
+
+  /// Under Ends, an end before the first payment ([PlanAnswers.endNote]).
+  final String? endNote;
 
   final PlanAnswers p;
   final LedgerData data;
@@ -696,6 +700,14 @@ class _HowOftenRows extends StatelessWidget {
                   ],
                 ],
               ),
+            ),
+          // An end before the first payment (#800): said under the date,
+          // in ordinary ink so it isn't missed.
+          if (p.endsOn && p.ends == PlanEnds.date && endNote != null)
+            Padding(
+              key: const ValueKey('plan-end-note'),
+              padding: EdgeInsets.only(left: labelWidth, bottom: 12),
+              child: Text(endNote!, style: onest(13, color: Mid.ink)),
             ),
         ],
       ],

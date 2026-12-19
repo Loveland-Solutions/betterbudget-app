@@ -6871,6 +6871,16 @@
       }
     }
   },
+  "planEachMonthFrom": "{amount} a month from {date}",
+  "@planEachMonthFrom": {
+    "description": "Budget page: a category plan's sentence in a month before the plan starts (#804): its amount each month and the day it starts. It asks nothing yet.",
+    "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}
+  },
+  "planEachPayFrom": "{amount} each pay period from {date}",
+  "@planEachPayFrom": {
+    "description": "Budget page: a category plan's sentence in a pay period before the plan starts (#804): its amount each pay period and the day it starts. It asks nothing yet.",
+    "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}
+  },
   "planEachPay": "{amount} each pay period",
   "planThisMonth": "{amount} this month",
   "@planThisMonth": {
@@ -7965,6 +7975,21 @@
   "planEndDateHint": "YYYY.MM.DD",
   "@planEndDateHint": {
     "description": "Budget page, Edit, the Custom block, Ends on a date: the empty date field's hint"
+  },
+  "planEndsBeforeFirst": "This ends on {end}, before the first payment on {first}, so no payments will be scheduled.",
+  "@planEndsBeforeFirst": {
+    "description": "Budget page Edit and the phone's New category, under Ends on a date (#800): the end typed is before the first payment, so the plan will have none. A warning; it still saves. Both dates have their year.",
+    "placeholders": {"end": {"type": "String"}, "first": {"type": "String"}}
+  },
+  "planEndsBeforeNext": "This ends on {end}, before the next payment on {first}, so no more payments will be scheduled.",
+  "@planEndsBeforeNext": {
+    "description": "Budget page Edit and the phone's New category, under Ends on a date, for a plan that already had payments: the end typed is before its next payment, so none are left. A warning; it still saves.",
+    "placeholders": {"end": {"type": "String"}, "first": {"type": "String"}}
+  },
+  "planNoPayments": "{amount} · ends {end}, before its first payment on {first}, so it has no payments",
+  "@planNoPayments": {
+    "description": "Budget page: a repeating bill's note when its end date is before its first payment (#800), so no payment will come. Both dates have their year.",
+    "placeholders": {"amount": {"type": "String"}, "end": {"type": "String"}, "first": {"type": "String"}}
   },
   "planEnded": "{amount} · ended {date}",
   "@planEnded": {

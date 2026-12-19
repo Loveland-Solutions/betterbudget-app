@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-19** · version 0.190.0 · schema v29 · 1685 tests pass
+**Last updated: 2026-12-19** · version 0.190.1 · schema v29 · 1688 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -13,6 +13,8 @@ not for reading unless the owner asks.
 ## Next step
 
 The forecast zooms (#805, 0.189.0, the owner's request of 2026-12-18): a drag across the Ledger's chart shows only those days, framed on their own high and low, with the chips counting the same days; the days shown and **Zoom out** sit at the right of the chips' row, and Esc, another range or another account goes back (ADR 0004, "Zoom in on the forecast by dragging across it"). The phone's forecast zooms the same way (#807, 0.190.0): a sideways drag on its chart, **Zoom out** between the dates under it. Next: the owner and their wife use it.
+
+A set amount each period asks nothing in a period still to come that ends before its start (#804, 0.190.1), as the forecast already counted it; its row reads "₮100,000 a month from Apr 1". Periods already over keep what they asked, and one given its own amount asks it. A repeating bill whose end date is before its first payment says so under the date in Edit and the phone's New category, with both years, and still saves; once saved, its Budget row says it has no payments (#800). Next: the owner checks the Recurring payment they saved on 2026-12-18 with the end year a year early.
 
 A program on this computer can change the budget the way the app does (#801, 0.188.0, the owner's picks of 2026-12-18): it writes a request, encrypted with the ledger's key, into the `Programs` folder beside the ledger, and the open app makes each change through its own buttons' code (New category, a category's Edit with only the plan fields given, Just for, a bill's Skip switch, Assigned with an optional `was` check), says **Changes from Claude are in.** with the program's sentence and a line per change, and joins them into one Undo. A file goes in whole or not at all, and is answered in a plain file with no amounts or names. It works only while **Settings → Programs on this computer** is ticked (off at first, each computer its own, shown only when encrypted). `app/tool/betterbudget.dart` reads a copy of the ledger (`categories`, `accounts`, `sql`) and sends requests (`send`), with the recovery key from `--key-file`; the form is in [programs.md](programs.md). PRIVACY.md and lls.mn's copy say so (last updated 2026-12-18). Next: the owner ticks the box and has Claude make a change; left out until they've used it: moving money between categories, pay changes, a lasting note of what a program changed. A repeating savings goal after its date keeps what's left from that date apart from what's saved for the next (#425, 0.187.0).
 

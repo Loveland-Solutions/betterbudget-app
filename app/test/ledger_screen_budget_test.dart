@@ -1065,6 +1065,75 @@ void main() {
       await tidy(tester, db);
     });
 
+    testWidgets(
+      'an end before the first payment is said under it, and still saves (#800)',
+      (tester) async {
+        final db = await pumpLedger(tester);
+        await openBudget(tester);
+        var data = (await tester.runAsync(db.loadLedger))!;
+        final tuition = data.categories
+            .firstWhere((c) => c.name == 'Tuition')
+            .id;
+        Future<void> pick(String key) async {
+          await shown(tester, find.byKey(ValueKey(key)));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(ValueKey(key)));
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> type(String key, String text) async {
+          await shown(tester, find.byKey(ValueKey(key)));
+          await tester.enterText(
+            find.descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(EditableText),
+              matchRoot: true,
+            ),
+            text,
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pumpAndSettle();
+        }
+
+        await editCategory(tester, 'Tuition');
+        await pick('plan-type-bill');
+        await type('plan-amount', '500000');
+        await pick('plan-repeat');
+        await pick('plan-repeat-twice');
+        await type('plan-day1', '1');
+        await type('plan-day2', '16');
+        await type('plan-start', '2030.01.01');
+        await pick('plan-ends-date');
+        // The year left a year early: no payment would ever come.
+        await type('plan-end-date', '2029.03.16');
+        final note = find.byKey(const ValueKey('plan-end-note'));
+        expect(note, findsOneWidget);
+        expect(
+          find.text(
+            'This ends on 2029.03.16, before the first payment on '
+            '2030.01.01, so no payments will be scheduled.',
+          ),
+          findsOneWidget,
+        );
+        // The right year: nothing to say.
+        await type('plan-end-date', '2030.03.16');
+        expect(note, findsNothing);
+        // Warn, don't block: it saves as typed.
+        await type('plan-end-date', '2029.03.16');
+        await reveal(tester, find.byKey(const ValueKey('edit-save')));
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('edit-save')));
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await tester.pumpAndSettle();
+        data = (await tester.runAsync(db.loadLedger))!;
+        expect(data.plans[tuition]!.endDate, DateTime(2029, 3, 16));
+        await tidy(tester, db);
+      },
+    );
+
     testWidgets('a plan paid from an account schedules its bill; a cap; ⌘Z', (
       tester,
     ) async {
