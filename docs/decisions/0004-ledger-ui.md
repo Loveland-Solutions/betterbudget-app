@@ -9818,4 +9818,12 @@ wobbled and still opens the bill under it; a pick inside a single day does nothi
 can't be drawn as a stretch); a zoom can be zoomed again, and Zoom out goes all the way
 back; Zoom out and the dates sit on the chips' row, not over the plot, where the line's
 high end runs; the range button stays lit while zoomed, since the zoom is inside that
-range. Only the computer for now: the phone's forecast is as it was.
+range.
+
+**The phone too** (owner, 2026-12-19: "add zoom to the phone's forecast too", #807): with
+Forecast open on an account's card, a sideways drag across the chart picks days (washed
+in blue, the dates under the chart turning blue to say which); letting go shows only
+those days, and the dates, the day-to-day line and the bills under the chart follow. The
+line at the top of the card stays the whole forecast's. **Zoom out** sits between the two
+dates under the chart; the phone has no Esc, so it, another range or another account goes
+back. The page scrolls up and down, so a sideways drag doesn't fight it.
