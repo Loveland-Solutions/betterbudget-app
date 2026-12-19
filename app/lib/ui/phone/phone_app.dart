@@ -12,7 +12,7 @@ import 'package:file_selector/file_selector.dart' show XFile, openFile;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
 
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
+import 'package:flutter/gestures.dart' show DragStartBehavior, kDoubleTapTimeout;
 import 'package:package_info_plus/package_info_plus.dart' show PackageInfo;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'

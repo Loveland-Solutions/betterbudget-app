@@ -55,6 +55,26 @@ class _AccountHeader extends StatefulWidget {
 class _AccountHeaderState extends State<_AccountHeader> {
   var _open = false;
 
+  /// The days a drag across the chart picked to look closer at (#807),
+  /// for the account and range it was made on: another of either drops it.
+  ({int account, ForecastSpan span, DateTime from, DateTime to})? _zoom;
+
+  /// A drag across the chart, where it started and where the finger is.
+  (double, double)? _pick;
+
+  void _pickEnd(Forecast f, double width) {
+    final p = _pick;
+    setState(() => _pick = null);
+    if (p == null) return;
+    final a = _PhoneForecastPainter.dayAt(f, width, min(p.$1, p.$2));
+    final b = _PhoneForecastPainter.dayAt(f, width, max(p.$1, p.$2));
+    // A single day can't be drawn as a stretch: it needs two to run
+    // between.
+    if (!b.isAfter(a)) return;
+    final span = ForecastSpan.parse(_data.prefs[ForecastSpan.prefKey]);
+    setState(() => _zoom = (account: _a.id, span: span, from: a, to: b));
+  }
+
   LedgerData get _data => widget.store.snapshot.data!;
   AccountInfo get _a => widget.account;
 
@@ -203,6 +223,19 @@ class _AccountHeaderState extends State<_AccountHeader> {
     // The line that holds the switches is there for an account that pays
     // day-to-day spending (code review: never "Day-to-day −₮0").
     final offered = worst != null && worst.dayToDay.isNotEmpty;
+    // The days zoomed in on (#807), while they still belong to this
+    // account, this range and its days.
+    final z = _zoom;
+    final zoomed =
+        z != null &&
+        z.account == _a.id &&
+        z.span == chosen &&
+        !z.from.isBefore(f.start) &&
+        !z.to.isAfter(f.end);
+    // What the chart, its dates, the day-to-day line and the bills under it
+    // show: the whole forecast, or the days zoomed in on, as on the
+    // computer. The line above stays the whole forecast's.
+    final g = zoomed ? f.zoomed(z.from, z.to) : f;
     return Container(
       key: ValueKey('account-header-${_a.id}'),
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -407,27 +440,82 @@ class _AccountHeaderState extends State<_AccountHeader> {
               ),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 120,
-              child: CustomPaint(
-                key: const ValueKey('forecast-chart'),
-                painter: _PhoneForecastPainter(f),
-                size: Size.infinite,
+            // A sideways drag picks days to look closer at (#807); the page
+            // scrolls up and down, so the two don't meet.
+            LayoutBuilder(
+              builder: (context, box) => GestureDetector(
+                key: const ValueKey('forecast-chart-drag'),
+                behavior: HitTestBehavior.opaque,
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragStart: (d) => setState(
+                  () => _pick = (d.localPosition.dx, d.localPosition.dx),
+                ),
+                onHorizontalDragUpdate: (d) {
+                  final p = _pick;
+                  if (p != null) {
+                    setState(() => _pick = (p.$1, d.localPosition.dx));
+                  }
+                },
+                onHorizontalDragEnd: (_) => _pickEnd(g, box.maxWidth),
+                onHorizontalDragCancel: () => setState(() => _pick = null),
+                child: SizedBox(
+                  height: 120,
+                  child: CustomPaint(
+                    key: const ValueKey('forecast-chart'),
+                    painter: _PhoneForecastPainter(g, pick: _pick),
+                    size: Size.infinite,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 4),
-            Row(
-              children: [
-                Text(
-                  shortDate(f.start),
-                  style: onest(12, color: Mid.ink3, tabular: true),
-                ),
-                const Spacer(),
-                Text(
-                  shortDate(f.end),
-                  style: onest(12, color: Mid.ink3, tabular: true),
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, box) {
+                // While a drag is under way, the first and last day it takes
+                // in, in blue; otherwise where the chart starts and stops.
+                final p = _pick;
+                final (from, to) = p == null
+                    ? (g.start, g.end)
+                    : (
+                        _PhoneForecastPainter.dayAt(
+                          g,
+                          box.maxWidth,
+                          min(p.$1, p.$2),
+                        ),
+                        _PhoneForecastPainter.dayAt(
+                          g,
+                          box.maxWidth,
+                          max(p.$1, p.$2),
+                        ),
+                      );
+                final style = onest(
+                  12,
+                  color: p == null ? Mid.ink3 : Mid.blue,
+                  tabular: true,
+                );
+                return Row(
+                  children: [
+                    Text(shortDate(from), style: style),
+                    const Spacer(),
+                    if (zoomed && p == null)
+                      TextButton.icon(
+                        key: const ValueKey('forecast-zoom-out'),
+                        onPressed: () => setState(() => _zoom = null),
+                        icon: Icon(Icons.zoom_out, size: 18, color: Mid.blue),
+                        label: Text(
+                          t.forecastZoomOut,
+                          style: onest(14, color: Mid.blue),
+                        ),
+                      ),
+                    const Spacer(),
+                    Text(
+                      shortDate(to),
+                      key: const ValueKey('forecast-chart-end'),
+                      style: style,
+                    ),
+                  ],
+                );
+              },
             ),
             // The worst-case switches (#760), behind the day-to-day line as
             // on the computer they are behind its chip.
@@ -443,10 +531,10 @@ class _AccountHeaderState extends State<_AccountHeader> {
                         child: Text(
                           [
                             atOnce
-                                ? t.planRailSpendAtOnce(money(f.spendingTotal))
-                                : t.planRailSpend(money(f.spendingTotal)),
-                            if (f.fundsTotal > 0)
-                              t.planRailFunds(money(f.fundsTotal)),
+                                ? t.planRailSpendAtOnce(money(g.spendingTotal))
+                                : t.planRailSpend(money(g.spendingTotal)),
+                            if (g.fundsTotal > 0)
+                              t.planRailFunds(money(g.fundsTotal)),
                           ].join('\n'),
                           style: onest(14, color: Mid.ink),
                         ),
@@ -457,9 +545,12 @@ class _AccountHeaderState extends State<_AccountHeader> {
                 ),
               ),
             const SizedBox(height: 6),
-            Text(says.detail, style: onest(13, color: Mid.ink2)),
+            Text(
+              zoomed ? forecastSays(t, g, money).detail : says.detail,
+              style: onest(13, color: Mid.ink2),
+            ),
             const SizedBox(height: 6),
-            for (final s in f.rowSteps.take(8))
+            for (final s in g.rowSteps.take(8))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
@@ -749,8 +840,26 @@ class _AccountHeaderState extends State<_AccountHeader> {
 /// the dashed zero line, coral where it is below it and its lowest day
 /// marked. Drawn from the forecast's own steps (`Forecast.steps`).
 class _PhoneForecastPainter extends CustomPainter {
-  _PhoneForecastPainter(this.f);
+  _PhoneForecastPainter(this.f, {this.pick});
   final Forecast f;
+
+  /// A drag across the chart, where it started and where the finger is
+  /// (#807): the days between are washed in blue.
+  final (double, double)? pick;
+
+  static const _pad = 8.0;
+
+  /// The day at [dx] across a chart [width] wide, by the calendar as the
+  /// forecast builds its days, kept between its first day and its last.
+  static DateTime dayAt(Forecast f, double width, double dx) {
+    final days = max(1, f.end.difference(f.start).inDays);
+    final share = ((dx - _pad) / max(1.0, width - 2 * _pad)).clamp(0.0, 1.0);
+    return DateTime(
+      f.start.year,
+      f.start.month,
+      f.start.day + (share * days).round(),
+    );
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -763,7 +872,7 @@ class _PhoneForecastPainter extends CustomPainter {
     final values = [for (final (_, v) in points) v, 0];
     final hi = values.reduce(max), lo = values.reduce(min);
     final span = max(1, hi - lo);
-    const pad = 8.0;
+    const pad = _pad;
     double x(DateTime d) =>
         pad +
         (size.width - 2 * pad) *
@@ -806,8 +915,22 @@ class _PhoneForecastPainter extends CustomPainter {
         Paint()..color = f.low < 0 ? Mid.coral : Mid.ink2,
       );
     }
+    if (pick case (final a, final b)) {
+      final l = min(a, b).clamp(0.0, size.width);
+      final r = max(a, b).clamp(0.0, size.width);
+      canvas.drawRect(
+        Rect.fromLTRB(l, 0, r, size.height),
+        Paint()..color = Mid.blue.withValues(alpha: 0.16),
+      );
+      final edge = Paint()
+        ..color = Mid.blue
+        ..strokeWidth = 1.5;
+      canvas.drawLine(Offset(l, 0), Offset(l, size.height), edge);
+      canvas.drawLine(Offset(r, 0), Offset(r, size.height), edge);
+    }
   }
 
   @override
-  bool shouldRepaint(_PhoneForecastPainter old) => !identical(old.f, f);
+  bool shouldRepaint(_PhoneForecastPainter old) =>
+      !identical(old.f, f) || old.pick != pick;
 }

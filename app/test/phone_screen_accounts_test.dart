@@ -85,6 +85,32 @@ void main() {
         find.byType(PhoneApp),
         matchesGoldenFile('goldens/phone_account.png'),
       );
+      // A sideways drag across the chart looks closer at those days
+      // (#807); Zoom out, between the dates under it, goes back.
+      final chart = find.byKey(const ValueKey('forecast-chart-drag'));
+      final zoomOut = find.byKey(const ValueKey('forecast-zoom-out'));
+      final box = tester.getRect(chart);
+      Future<void> drag() async {
+        await tester.dragFrom(
+          box.centerLeft + Offset(box.width * 0.1, 0),
+          Offset(box.width * 0.5, 0),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      expect(zoomOut, findsNothing);
+      await drag();
+      expect(zoomOut, findsOneWidget);
+      await expectLater(
+        find.byType(PhoneApp),
+        matchesGoldenFile('goldens/phone_forecast_zoomed.png'),
+      );
+      await tester.tap(zoomOut);
+      await tester.pumpAndSettle();
+      expect(zoomOut, findsNothing);
+      // Another range drops the zoom.
+      await drag();
+      expect(zoomOut, findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('forecast-span-days90')));
       await tester.pump();
       await tester.runAsync(
@@ -92,6 +118,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(data.prefs['forecast.span'], 'days90');
+      expect(zoomOut, findsNothing);
     },
   );
 
@@ -232,7 +259,10 @@ void main() {
     expect(find.textContaining('Money put aside −'), findsNothing);
     await tester.tap(line);
     await tester.pumpAndSettle();
-    expect(find.text('Count the money put aside as spent today'), findsOneWidget);
+    expect(
+      find.text('Count the money put aside as spent today'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Car repairs'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('forecast-worst-funds')));
     await tester.pump();
