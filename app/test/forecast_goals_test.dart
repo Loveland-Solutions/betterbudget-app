@@ -172,7 +172,7 @@ void main() {
     expect(goals(d), [(due, -50000000)]);
   });
 
-  test('once, its date in a month gone by: what the category still holds', () {
+  test('once, its date in a month gone by: less what was bought', () {
     final due = DateTime(2026, 9, 10);
     final sep = DateTime(2026, 9, 1);
     var d = ledger(
@@ -209,6 +209,127 @@ void main() {
       (due, -80000000),
       (DateTime(2027, 9, 10), -200000000),
     ]);
+  });
+
+  group('after the date’s month, behind on the goal (#819)', () {
+    final due = DateTime(2026, 9, 10);
+    final sep = DateTime(2026, 9, 1);
+    final next = DateTime(2027, 9, 10);
+    final until = DateTime(2027, 10, 1);
+    // ₮500,000 put aside, ₮300,000 bought two days after the date.
+    final bought = move(DateTime(2026, 9, 12), checking, trip, 30000000);
+
+    test('once: the whole amount less what was bought, not what is left', () {
+      var d = ledger(goal(due), amounts: [put(sep, 50000000)], rows: [bought]);
+      expect(goals(d), [(due, -170000000)]);
+      // A happens-once goal has no "I'm done spending" on its Budget row.
+      expect(goalStillExpected(d, trip, today: today), isNull);
+      // "It's done" on the Savings page ends it.
+      d = ledger(
+        goal(due),
+        amounts: [put(sep, 50000000)],
+        rows: [bought],
+        prefs: {ReadyKeys.goalLate(trip): 'done'},
+      );
+      expect(goals(d), isEmpty);
+    });
+
+    test('every year: the whole amount less what was bought', () {
+      final d = ledger(
+        goal(due, every: 12),
+        amounts: [put(sep, 50000000)],
+        rows: [bought],
+      );
+      expect(goals(d, until: until), [(due, -170000000), (next, -200000000)]);
+      expect(goalStillExpected(d, trip, today: today), (
+        date: due,
+        amount: 170000000,
+      ));
+    });
+
+    test('every year: still expected once nothing of it is left', () {
+      // All ₮500,000 put aside is spent: the Budget row has nothing left
+      // from the date, and the forecast still expects ₮1,500,000.
+      var d = ledger(
+        goal(due, every: 12),
+        amounts: [put(sep, 50000000)],
+        rows: [bought, move(DateTime(2026, 9, 20), checking, trip, 20000000)],
+      );
+      expect(goals(d, until: until), [(due, -150000000), (next, -200000000)]);
+      expect(goalStillExpected(d, trip, today: today)?.amount, 150000000);
+      // A purchase in October, with money put aside for next year by then,
+      // counts for the date gone by first: next year's stays whole.
+      d = ledger(
+        goal(due, every: 12),
+        amounts: [put(sep, 50000000), put(oct, 20000000)],
+        rows: [
+          bought,
+          move(DateTime(2026, 9, 20), checking, trip, 20000000),
+          move(DateTime(2026, 10, 5), checking, trip, 10000000),
+        ],
+      );
+      expect(goals(d, until: until), [(due, -140000000), (next, -200000000)]);
+    });
+
+    test('every year: all of it bought ends it', () {
+      final d = ledger(
+        goal(due, every: 12),
+        amounts: [put(sep, 50000000)],
+        rows: [bought, move(DateTime(2026, 10, 5), checking, trip, 170000000)],
+      );
+      expect(goals(d, until: until), [(next, -200000000)]);
+      expect(goalStillExpected(d, trip, today: today), isNull);
+    });
+
+    test('every year: “I’m done spending” ends it', () {
+      final d = ledger(
+        goal(due, every: 12),
+        amounts: [put(sep, 50000000)],
+        rows: [bought],
+        prefs: {
+          ReadyKeys.goalMoved(trip): goalMovedValue(
+            due,
+            DateTime(2026, 10, 5),
+            20000000,
+          ),
+        },
+      );
+      expect(goals(d, until: until), [(next, -200000000)]);
+      expect(goalStillExpected(d, trip, today: today), isNull);
+      // Said with nothing left to move, too.
+      final none = ledger(
+        goal(due, every: 12),
+        amounts: [put(sep, 50000000)],
+        rows: [bought, move(DateTime(2026, 9, 20), checking, trip, 20000000)],
+        prefs: {
+          ReadyKeys.goalMoved(trip): goalMovedValue(
+            due,
+            DateTime(2026, 10, 5),
+            0,
+          ),
+        },
+      );
+      expect(goals(none, until: until), [(next, -200000000)]);
+      expect(goalStillExpected(none, trip, today: today), isNull);
+    });
+
+    test('a goal with no account to pay from has nothing expected', () {
+      final d = LedgerData(
+        prefs: {ReadyKeys.goal(trip): 'yes'},
+        plans: [goal(due, every: 12)],
+        accounts: [
+          acct(checking, 'Checking', AccountType.asset),
+          acct(trip, 'Trip', AccountType.expense),
+          acct(opening, 'Opening balances', AccountType.equity),
+        ],
+        txns: [
+          move(DateTime(2026, 8, 1), opening, checking, 500000000),
+          bought,
+        ],
+        budgetAmounts: [put(sep, 50000000)],
+      );
+      expect(goalStillExpected(d, trip, today: today), isNull);
+    });
   });
 
   test('a purchase past what was put aside still makes it smaller', () {

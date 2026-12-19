@@ -1378,6 +1378,11 @@ class WordsMn extends Words {
   String get planMineGone => 'Өнөөдрийн мөнгө дуусна';
 
   @override
+  String planMineGoneOn(String date) {
+    return 'Өнөөдрийн мөнгө дуусна: $date';
+  }
+
+  @override
   String planMineLeft(String amount) {
     return 'Өнөөдөр байгаагаас $amount';
   }
@@ -9973,6 +9978,44 @@ class WordsMn extends Words {
       'year': 'Энэ жилийн $name-ийн зарлага дууссан',
       'years': '$last оны $name-ийн зарлага дууссан',
       'other': '$last-ны $name-ийн зарлага дууссан',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalStillExpected(
+    String form,
+    String account,
+    String amount,
+    String name,
+    String last,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          '$account дансны төсөөлөл энэ жилийн $name-д дахиад $amount зарцуулна гэж тооцсон хэвээр байна.',
+      'years':
+          '$account дансны төсөөлөл $last оны $name-д дахиад $amount зарцуулна гэж тооцсон хэвээр байна.',
+      'other':
+          '$account дансны төсөөлөл $last-ны $name-д дахиад $amount зарцуулна гэж тооцсон хэвээр байна.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalDoneSpendingUndo(
+    String form,
+    String account,
+    String amount,
+    String name,
+    String last,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          '$account дансны төсөөлөл энэ жилийн $name-д дахиад $amount зарцуулна гэж тооцохоо больсон',
+      'years':
+          '$account дансны төсөөлөл $last оны $name-д дахиад $amount зарцуулна гэж тооцохоо больсон',
+      'other':
+          '$account дансны төсөөлөл $last-ны $name-д дахиад $amount зарцуулна гэж тооцохоо больсон',
     });
     return '$_temp0';
   }

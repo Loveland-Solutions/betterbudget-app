@@ -9870,6 +9870,15 @@ that comes in after today, blue, like pay (owner, 2026-12-19, #810: "blue"). **R
 counting it as money the account has today, gray, though it sits in the other account
 already.
 
+The phone's forecast has it too (owner, 2026-12-19, #811: "yes, add it to the phone's
+chart too", 0.194.0): the same gray and blue under its line and the gold dot, counted
+by the same code. The phone's chart has no room for the names inside it and no pointer
+to point with, so a key under its dates names the parts it shows: a gray square,
+**Money you have today**; a blue square, **Money in after today**, once some has come
+in; a gold dot, **Today's money spent 11.03**, where the chart has the dot. No key on
+a card, or an account with nothing in it today. Left out: the two lines the computer
+shows when a day is pointed at.
+
 ## Warn under an amount: the line turns amber (owner, 2026-12-19, #407)
 
 The owner, 2026-11-09: "Maybe have an amber warning when we hit a certain amount." The
@@ -9967,6 +9976,34 @@ pay on the 25th, a goal dated the 10th had left the forecast on the 1st); a purc
 past what was put aside makes the amount smaller too; a goal paid from the wallet or
 a card nothing scheduled pays reaches the forecast of the account pay goes into, as a
 wallet's other spending does; a card's key names the goal beside its sentence, and the
-dashed step is drawn on a card, where what's owed goes up. Asked of the owner (#819):
-whether the forecast should keep expecting the whole amount after the date's period
-until "I'm done spending" is pressed.
+dashed step is drawn on a card, where what's owed goes up.
+
+**After the date's period: the whole amount less what was bought (owner, 2026-12-19,
+#819, "Go with your recommendation").** Asked with an example: Tsagaan Sar,
+₮2,000,000, Ready by 01.28, ₮500,000 put aside and ₮300,000 of gifts bought. The
+forecast had taken ₮1,700,000 out through January and only ₮200,000 from 02.01, what
+the Budget row says is left, so the line's lowest point rose by ₮1,500,000 overnight
+with nothing done. Picked: keep expecting ₮2,000,000 less what was bought until it is
+all bought or the person says they are done; the forecast never brightens on its own.
+**Rejected:** expecting only what the Budget row says is left, from the Ready by date
+itself; leaving it as it was. The trade the owner took with it: behind on the goal,
+the forecast shows money leaving that was never put aside.
+
+How it is built (0.194.0). A repeating goal's date gone by stays in the forecast,
+counted today, until its purchases reach the amount or "I'm done spending on Tsagaan
+Sar this year" is pressed; while it is counted, purchases count for it first and the
+date after stays whole. So that it can always be ended, the Budget row's line and
+button stay once nothing of that date is left in the category: "TDB Checking’s
+forecast still expects you to spend ₮1,500,000 more on Tsagaan Sar this year." with
+the same button, on the computer and the phone. Pressed there, nothing moves, so no
+window opens: the toast says "TDB Checking’s forecast stopped expecting you to spend
+₮1,500,000 more on Tsagaan Sar this year", with Undo. Where spending also ran over,
+the sentence follows the one about running over. With money still left from the date,
+the row is as it was ("₮200,000 left to spend on Tsagaan Sar this year" and the
+button, whose window moves what is left). A goal that happens once is counted the
+same way, from what was bought since its plan began, and ends with "It's done" on the
+Savings page. My calls: a repeating goal whose repeats have ended (Ends) still counts
+only what its category holds, since its row has no button; a date no budget period
+ever saved for is not expected; the words are the UX writer's ("more", so the figure
+is not read as the year's whole; "stopped expecting", which reads right after
+"Undone ·").

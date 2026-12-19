@@ -906,13 +906,31 @@ class _BudgetPageState extends State<_BudgetPage> {
       // A repeating goal after a date (#425, sketch A): what's left from
       // the date gone by, kept apart from what's saved for the next one,
       // said on a line under the row with the button that moves it.
-      final goneBy = planLine?.goalLeftOf;
+      // What the forecast still expects spent of that date (#819): the
+      // line and its button stay for it once nothing of it is left here.
+      final still = typeIn(c) == CategoryType.goal && planLine != null
+          ? goalStillExpected(widget.data, c.id, today: widget.today)
+          : null;
+      final goneBy = planLine?.goalLeftOf ?? still?.date;
       final nextDue = planLine?.due;
       final pair =
-          goneBy == null || nextDue == null || !(planLine?.goalShown ?? false)
+          goneBy == null ||
+              nextDue == null ||
+              !((planLine?.goalShown ?? false) || still != null)
           ? null
           : goalPair(t, planLine!.plan, goneBy, nextDue, widget.today);
       final goalName = splitEmoji(c.name).rest.trim();
+      final stillAccount =
+          widget.data.accounts[widget.data.paidFrom[c.id]]?.name ?? '';
+      final stillWords = still == null || pair == null
+          ? null
+          : t.goalStillExpected(
+              pair.form,
+              stillAccount,
+              formatShort(still.amount, currency: currency),
+              goalName,
+              pair.last,
+            );
       final row = _CategoryRow(
         key: ValueKey('category-${c.id}'),
         category: c,
@@ -1101,13 +1119,19 @@ class _BudgetPageState extends State<_BudgetPage> {
                           goalName,
                           pair.last,
                         )
-                      : t.goalRanOver(
+                      : planLine.overrun > 0 || still == null
+                      ? t.goalRanOver(
                           pair.form,
                           goalName,
                           formatShort(planLine.overrun, currency: currency),
                           pair.last,
                           pair.next,
-                        ),
+                        )
+                      : stillWords!,
+                  // Ran over, and the forecast expects more: both are said.
+                  still: planLine.goalLeft <= 0 && planLine.overrun > 0
+                      ? stillWords
+                      : null,
                   was: switch (planLine.wasEach) {
                     final was? when planLine.goalLeft <= 0 =>
                       period.label == payPeriodLabel
@@ -1122,11 +1146,27 @@ class _BudgetPageState extends State<_BudgetPage> {
                     _ => null,
                   },
                   // Said in today's period, where the move is dated.
-                  button: planLine.goalLeft > 0 && isCurrent
+                  button: (planLine.goalLeft > 0 || still != null) && isCurrent
                       ? t.goalDoneSpending(pair.form, goalName, pair.last)
                       : null,
                   onDone: () async {
                     final left = planLine.goalLeft;
+                    if (left <= 0) {
+                      // Nothing of that date is left to move: the forecast
+                      // stops expecting the rest (#819).
+                      widget.onGoalMoved(
+                        ReadyKeys.goalMoved(c.id),
+                        goalMovedValue(goneBy!, dateOnly(widget.today), 0),
+                        t.goalDoneSpendingUndo(
+                          pair.form,
+                          stillAccount,
+                          formatShort(still?.amount ?? 0, currency: currency),
+                          goalName,
+                          pair.last,
+                        ),
+                      );
+                      return;
+                    }
                     final now = planLine.eachIfMoved ?? planLine.each;
                     String m(int v) => formatShort(v, currency: currency);
                     final go = await showDialog<bool>(
@@ -8091,7 +8131,12 @@ class _GoalLeftLine extends StatelessWidget {
     required this.was,
     required this.button,
     required this.onDone,
+    this.still,
   });
+
+  /// What the forecast still expects (#819), said after [text] when that
+  /// is the sentence about running over.
+  final String? still;
 
   final int categoryId;
   final String text;
@@ -8118,6 +8163,12 @@ class _GoalLeftLine extends StatelessWidget {
             was,
             key: ValueKey('goal-was-$categoryId'),
             style: onest(13, color: Mid.ink3, tabular: true),
+          ),
+        if (still case final still?)
+          Text(
+            still,
+            key: ValueKey('goal-still-$categoryId'),
+            style: onest(13, color: Mid.ink2, tabular: true),
           ),
         if (button case final label?)
           BarButton(

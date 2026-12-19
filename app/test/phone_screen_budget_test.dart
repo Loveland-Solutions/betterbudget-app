@@ -1527,4 +1527,103 @@ void main() {
       20000000,
     );
   });
+  testWidgets('a yearly goal after its date with nothing of it left: the '
+      'forecast still expects the rest, and "I\'m done spending" ends it, '
+      'with Undo (#819)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int xmas;
+    late String bank;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      final checking = data.balanceSheetAccounts.first.id;
+      bank = data.balanceSheetAccounts.first.name;
+      xmas = await db.createCategory('Christmas');
+      await db.setPreference(BudgetKeys.began, dateKey(DateTime(2026, 7)));
+      await db.setPreference(ReadyKeys.goal(xmas), 'yes');
+      await db.setCategoryPlan(
+        xmas,
+        CategoryPlan(
+          categoryId: xmas,
+          kind: PlanKind.byDate,
+          amount: 120000000,
+          start: DateTime(2026, 7),
+          due: DateTime(2026, 9, 1),
+          everyMonths: 12,
+          paidFrom: checking,
+        ),
+      );
+      // Half of it put aside, and all of that spent.
+      await db.setBudgetAmount(
+        xmas,
+        DateTime(2026, 7),
+        DateTime(2026, 7, 31),
+        60000000,
+      );
+      await db.postTransaction(
+        date: DateTime(2026, 9, 10),
+        payee: 'Presents',
+        lines: [
+          (accountId: checking, amount: -60000000, cleared: Cleared.cleared),
+          (accountId: xmas, amount: 60000000, cleared: Cleared.cleared),
+        ],
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await toBudget(tester);
+    GoalAfter? after() =>
+        store.categories.firstWhere((c) => c.id == '$xmas').goalAfter;
+    expect(after()?.left, 0);
+    expect(after()?.still, 60000000);
+    final left = find.byKey(ValueKey('goal-left-$xmas'));
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey('goal-done-spending-$xmas')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(left).data,
+      '$bank’s forecast still expects you to spend ₮600,000 more on '
+      'Christmas this year.',
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_budget_goal_still_expected.png'),
+    );
+
+    // Nothing to move, so no sheet: a snack bar says it, with Undo.
+    await tester.tap(find.byKey(ValueKey('goal-done-spending-$xmas')));
+    await settle();
+    expect(find.byKey(const ValueKey('goal-move-title')), findsNothing);
+    expect(
+      find.text(
+        '$bank’s forecast stopped expecting you to spend ₮600,000 more on '
+        'Christmas this year',
+      ),
+      findsOneWidget,
+    );
+    expect(left, findsNothing);
+    expect(after(), isNull);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(after()?.still, 60000000);
+  });
 }

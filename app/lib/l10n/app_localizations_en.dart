@@ -1419,6 +1419,11 @@ class WordsEn extends Words {
   String get planMineGone => 'Today\'s money spent';
 
   @override
+  String planMineGoneOn(String date) {
+    return 'Today\'s money spent $date';
+  }
+
+  @override
   String planMineLeft(String amount) {
     return '$amount of what you have today';
   }
@@ -10399,6 +10404,44 @@ class WordsEn extends Words {
       'year': 'I\'m done spending on $name this year',
       'years': 'I\'m done spending on $name $last',
       'other': 'I\'m done spending on $name for $last',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalStillExpected(
+    String form,
+    String account,
+    String amount,
+    String name,
+    String last,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          '$account’s forecast still expects you to spend $amount more on $name this year.',
+      'years':
+          '$account’s forecast still expects you to spend $amount more on $name $last.',
+      'other':
+          '$account’s forecast still expects you to spend $amount more on $name for $last.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String goalDoneSpendingUndo(
+    String form,
+    String account,
+    String amount,
+    String name,
+    String last,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(form, {
+      'year':
+          '$account’s forecast stopped expecting you to spend $amount more on $name this year',
+      'years':
+          '$account’s forecast stopped expecting you to spend $amount more on $name $last',
+      'other':
+          '$account’s forecast stopped expecting you to spend $amount more on $name for $last',
     });
     return '$_temp0';
   }

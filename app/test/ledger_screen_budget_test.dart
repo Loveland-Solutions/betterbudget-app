@@ -1,5 +1,6 @@
 import 'package:betterbudget/domain/budget.dart'
     show Budget, BudgetKeys, ShortBy;
+import 'package:betterbudget/domain/forecast.dart' show goalStillExpected;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/readiness.dart';
@@ -2312,6 +2313,111 @@ void main() {
     await show();
     expect(left, findsOneWidget);
     expect(words(), '₮0 of ₮7,000,000 ready for next year');
+    await redo(tester);
+    await show();
+    expect(left, findsNothing);
+    await tidy(tester, db);
+  });
+  testWidgets('a yearly goal after its date with nothing of it left: the '
+      'forecast still expects the rest, and "I\'m done spending" ends it '
+      '(#819)', (tester) async {
+    final db = await pumpLedger(
+      tester,
+      size: const Size(1728, 1000),
+      today: DateTime(2026, 12, 16, 10),
+    );
+    late String bank;
+    late int checking;
+    final id = (await tester.runAsync(() async {
+      final ledger = await db.loadLedger();
+      checking = ledger.balanceSheetAccounts.first.id;
+      bank = ledger.balanceSheetAccounts.first.name;
+      final id = await db.createCategory('Christmas');
+      await db.setPreference(BudgetKeys.began, dateKey(DateTime(2026, 9)));
+      await db.setPreference(ReadyKeys.goal(id), 'yes');
+      await db.setCategoryPlan(
+        id,
+        CategoryPlan(
+          categoryId: id,
+          kind: PlanKind.byDate,
+          amount: 700000000,
+          start: DateTime(2026, 9),
+          due: DateTime(2026, 11, 1),
+          everyMonths: 12,
+          paidFrom: checking,
+        ),
+      );
+      // Half of it put aside, and all of that spent.
+      await db.setBudgetAmount(
+        id,
+        DateTime(2026, 9),
+        DateTime(2026, 9, 30),
+        350000000,
+      );
+      await db.postTransaction(
+        date: DateTime(2026, 11, 20),
+        payee: 'Presents',
+        lines: [
+          (accountId: checking, amount: -350000000, cleared: Cleared.cleared),
+          (accountId: id, amount: 350000000, cleared: Cleared.cleared),
+        ],
+      );
+      return id;
+    }))!;
+    await settle(tester);
+    await openBudget(tester);
+    await settle(tester);
+    Future<void> show() async {
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey('plan-note-$id')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<int?> expected() async => (await tester.runAsync<int?>(() async {
+      final data = await db.loadLedger();
+      return goalStillExpected(data, id, today: DateTime(2026, 12, 16))?.amount;
+    }));
+    final left = find.byKey(ValueKey('goal-left-text-$id'));
+    final done = find.byKey(ValueKey('goal-done-spending-$id'));
+
+    await show();
+    expect(await expected(), 350000000);
+    expect(
+      tester.widget<Text>(left).data,
+      '$bank’s forecast still expects you to spend ₮3,500,000 more on '
+      'Christmas this year.',
+    );
+    expect(find.text('I\'m done spending on Christmas this year'), findsOne);
+    await expectLater(
+      find.byType(LedgerScreen),
+      matchesGoldenFile('goldens/budget_goal_still_expected.png'),
+    );
+
+    // Nothing to move, so no message: said in a toast, and the line goes.
+    await tapAndWrite(tester, done);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('goal-move-title')), findsNothing);
+    expect(
+      find.text(
+        '$bank’s forecast stopped expecting you to spend ₮3,500,000 more '
+        'on Christmas this year',
+      ),
+      findsWidgets,
+    );
+    await show();
+    expect(left, findsNothing);
+    expect(await expected(), isNull);
+
+    // Undo brings the line and what the forecast expects back; redo ends
+    // it again.
+    await chord(tester, LogicalKeyboardKey.keyZ);
+    await settle(tester);
+    await show();
+    expect(left, findsOneWidget);
+    expect(await expected(), 350000000);
     await redo(tester);
     await show();
     expect(left, findsNothing);

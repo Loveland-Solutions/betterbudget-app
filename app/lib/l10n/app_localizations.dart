@@ -1986,6 +1986,12 @@ abstract class Words {
   /// **'Today\'s money spent'**
   String get planMineGone;
 
+  /// Phone, the forecast's key under its chart, beside a gold dot (#811): the day the money the account has today is all spent, as planMineGone and its date say on the computer's chart. {date} is like 01.15.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s money spent {date}'**
+  String planMineGoneOn(String date);
+
   /// A line under a day's balance when pointing at the forecast: how much of it is money in the account today, e.g. ₮2,000,000 of what you have today. Tied to today, not to the day pointed at.
   ///
   /// In en, this message translates to:
@@ -13756,6 +13762,30 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{form, select, year{I\'m done spending on {name} this year} years{I\'m done spending on {name} {last}} other{I\'m done spending on {name} for {last}}}'**
   String goalDoneSpending(String form, String name, String last);
+
+  /// Budget page and phone Budget, the line under a repeating savings goal's row after its date, when nothing of that date is left in the category but the forecast of its Paid from account (a bank account, a wallet or a card) still counts the rest of the goal's amount as going to be spent (#819). The goalDoneSpending button follows it; where spending also ran over, it follows goalRanOver. amount is what is still expected on top of what was bought. form as in goalLeftToSpend. Like: TDB Checking’s forecast still expects you to spend ₮1,500,000 more on Tsagaan Sar this year.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{{account}’s forecast still expects you to spend {amount} more on {name} this year.} years{{account}’s forecast still expects you to spend {amount} more on {name} {last}.} other{{account}’s forecast still expects you to spend {amount} more on {name} for {last}.}}'**
+  String goalStillExpected(
+    String form,
+    String account,
+    String amount,
+    String name,
+    String last,
+  );
+
+  /// Toast after goalDoneSpending is pressed beside goalStillExpected, with Undo; also what follows Undone and Redone (#819). Nothing moves: the forecast stops expecting the rest. The sentence of goalStillExpected with one change. form as in goalLeftToSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'{form, select, year{{account}’s forecast stopped expecting you to spend {amount} more on {name} this year} years{{account}’s forecast stopped expecting you to spend {amount} more on {name} {last}} other{{account}’s forecast stopped expecting you to spend {amount} more on {name} for {last}}}'**
+  String goalDoneSpendingUndo(
+    String form,
+    String account,
+    String amount,
+    String name,
+    String last,
+  );
 
   /// Title of the message goalDoneSpending opens (#425). form as in goalLeftToSpend.
   ///

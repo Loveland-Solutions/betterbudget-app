@@ -1805,10 +1805,44 @@ class _BudgetScreenState extends State<_BudgetScreen> {
   Future<void> _goalDone(PhoneCategory category) async {
     final t = context.t;
     final a = category.goalAfter;
-    if (a == null || a.left <= 0) return;
+    if (a == null || (a.left <= 0 && a.still <= 0)) return;
     final today = dateOnly(widget.now());
     final p = goalPair(t, a.plan, a.goneBy, a.next, today);
     final name = splitEmoji(category.name).rest.trim();
+    if (a.left <= 0) {
+      // Nothing of that date is left to move: the forecast stops expecting
+      // the rest (#819), said in a snack bar with Undo.
+      final PhoneActed done;
+      try {
+        done = await store.actRow(
+          PhoneSavingsAnswer({
+            ReadyKeys.goalMoved(int.parse(category.id)): goalMovedValue(
+              a.goneBy,
+              today,
+              0,
+            ),
+          }),
+        );
+      } catch (e) {
+        debugPrint('Ending a goal\'s spending on the phone failed: $e');
+        return;
+      }
+      if (!mounted) return;
+      _saidWithUndo(
+        context,
+        store,
+        done,
+        t.goalDoneSpendingUndo(
+          p.form,
+          a.account,
+          formatShort(a.still, currency: category.currency),
+          name,
+          p.last,
+        ),
+        'goal-moved',
+      );
+      return;
+    }
     String m(int v) => formatShort(v, currency: category.currency);
     final whole = category.ready?.whole ?? a.plan.amount;
     final part = a.ifMoved ?? a.each;
@@ -2224,7 +2258,9 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                       onBudget: true,
                       ask: _askOf(category),
                       today: today,
-                      onGoalDone: (category.goalAfter?.left ?? 0) > 0
+                      onGoalDone:
+                          (category.goalAfter?.left ?? 0) > 0 ||
+                              (category.goalAfter?.still ?? 0) > 0
                           ? () => _goalDone(category)
                           : null,
                       left: leftNow(category, store.waiting),
@@ -3329,17 +3365,34 @@ extension on _CategoryRow {
           child: Text(
             a.left > 0
                 ? t.goalLeftToSpend(p.form, money(a.left), goalName, p.last)
-                : t.goalRanOver(
+                : a.over > 0 || a.still <= 0
+                ? t.goalRanOver(p.form, goalName, money(a.over), p.last, p.next)
+                : t.goalStillExpected(
                     p.form,
+                    a.account,
+                    money(a.still),
                     goalName,
-                    money(a.over),
                     p.last,
-                    p.next,
                   ),
             key: ValueKey('goal-left-${category.id}'),
             style: onest(14, color: Mid.ink2, height: 1.4),
           ),
         ),
+        if (a.left <= 0 && a.over > 0 && a.still > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              t.goalStillExpected(
+                p.form,
+                a.account,
+                money(a.still),
+                goalName,
+                p.last,
+              ),
+              key: ValueKey('goal-still-${category.id}'),
+              style: onest(14, color: Mid.ink2, height: 1.4),
+            ),
+          ),
         if (a.left <= 0)
           if (a.was case final was?)
             Padding(
@@ -3352,7 +3405,7 @@ extension on _CategoryRow {
                 style: onest(13, color: Mid.ink3),
               ),
             ),
-        if (a.left > 0 && onGoalDone != null)
+        if ((a.left > 0 || a.still > 0) && onGoalDone != null)
           TextButton(
             key: ValueKey('goal-done-spending-${category.id}'),
             onPressed: onGoalDone,

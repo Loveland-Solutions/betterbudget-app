@@ -4,6 +4,8 @@
 
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
+import 'package:betterbudget/domain/forecast.dart'
+    show ForecastSpan, forecastOf;
 import 'package:betterbudget/domain/ledger.dart'
     show
         AccountInfo,
@@ -81,6 +83,8 @@ void main() {
         find.byKey(const ValueKey('forecast-span-days90')),
         findsOneWidget,
       );
+      // Nothing in the account today: no key for the chart's colors (#811).
+      expect(find.byKey(const ValueKey('forecast-parts')), findsNothing);
       await expectLater(
         find.byType(PhoneApp),
         matchesGoldenFile('goldens/phone_account.png'),
@@ -121,6 +125,77 @@ void main() {
       expect(zoomOut, findsNothing);
     },
   );
+
+  testWidgets('the forecast\'s chart is gray for the money the account has '
+      'today and blue for what comes in after, with a gold dot on the day '
+      'today\'s money is all spent, each named under it (#811)', (
+    tester,
+  ) async {
+    late AppDatabase db;
+    late LedgerData data;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      final tuition = await db.createCategory('School');
+      // After payday, a bill that takes the last of today's money while
+      // the pay keeps the account above ₮0.
+      await db.postTransaction(
+        date: DateTime(2026, 11, 3),
+        scheduled: true,
+        lines: [
+          (
+            accountId: data.balanceSheetAccounts.first.id,
+            amount: -200000000,
+            cleared: Cleared.uncleared,
+          ),
+          (accountId: tuition, amount: 200000000, cleared: Cleared.uncleared),
+        ],
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final checking = data.balanceSheetAccounts.first;
+    final f = forecastOf(
+      data,
+      checking,
+      today: phoneNow,
+      span: ForecastSpan.days30,
+    );
+    // The day the forecast itself works out, with the budget's
+    // day-to-day spending counted too.
+    final day = f.mineSpentBy!;
+    String two(int v) => v.toString().padLeft(2, '0');
+    await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    await toBudget(tester);
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-account-${checking.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-forecast-toggle')));
+    await tester.pumpAndSettle();
+    String part(String key) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('forecast-part-$key')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+    expect(part('mine'), 'Money you have today');
+    expect(part('to-come'), 'Money in after today');
+    expect(
+      part('spent'),
+      'Today\'s money spent ${two(day.month)}.${two(day.day)}',
+    );
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_forecast_parts.png'),
+    );
+  });
 
   testWidgets('Warn under… on the phone sets the amount, the line turns '
       'amber and Accounts says the day (#407)', (tester) async {
