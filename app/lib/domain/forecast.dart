@@ -499,7 +499,45 @@ class Forecast {
     this.nextPayAmount,
     this.endPay,
     this.owedAccounts = const {},
+    this.mineAtStart,
   });
+
+  /// On a zoomed forecast (#805), what was still left on its first day of
+  /// the money in the account today ([mineLeft]); null on the whole one,
+  /// where it is [startBalance].
+  final int? mineAtStart;
+
+  /// What's left, after each of [steps], of the money in the account today
+  /// (#803, the owner's sketch C): everything going out (bills, the
+  /// budget's spending, money moved to another account) is taken from it
+  /// first, and nothing coming in adds to it, not pay, a refund or money
+  /// moved in from another account. The rest of each step's balance came in
+  /// after today. Empty on an account that is owed, and on one with
+  /// nothing in it today.
+  List<int> mineLeft() {
+    final first = mineAtStart ?? startBalance;
+    if (owed || first <= 0) return const [];
+    var left = first, prev = startBalance;
+    return [
+      for (final s in steps)
+        () {
+          final delta = s.balance - prev;
+          prev = s.balance;
+          if (delta < 0) left = (left + delta).clamp(0, left);
+          return left;
+        }(),
+    ];
+  }
+
+  /// The day the money in the account today is all spent, if that comes
+  /// before [end] (#803): the first step [mineLeft] reaches nothing.
+  DateTime? get mineSpentBy {
+    final left = mineLeft();
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] == 0) return steps[i].date;
+    }
+    return null;
+  }
 
   /// The accounts that are owed (cards, loans), as [buildForecast] was
   /// given them: a transfer into one is paying it off, money gone, not
@@ -658,10 +696,14 @@ class Forecast {
     if (from.isBefore(start)) from = start;
     if (to.isAfter(end)) to = end;
     var opening = startBalance;
+    final mine = mineLeft();
+    int? mineOpening = mine.isEmpty ? null : (mineAtStart ?? startBalance);
     final kept = <ForecastStep>[];
-    for (final s in steps) {
+    for (var i = 0; i < steps.length; i++) {
+      final s = steps[i];
       if (s.date.isBefore(from)) {
         opening = s.balance;
+        if (mine.isNotEmpty) mineOpening = mine[i];
       } else if (!s.date.isAfter(to)) {
         kept.add(s);
       }
@@ -742,6 +784,9 @@ class Forecast {
       nextPayday: nextPayday,
       nextPayAmount: nextPayAmount,
       endPay: endPay,
+      // Nothing left of today's money is no money of today's to show; a
+      // zoomed line that starts at or under nothing has none either.
+      mineAtStart: mineOpening == null || opening <= 0 ? 0 : mineOpening,
     );
   }
 

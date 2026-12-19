@@ -1352,6 +1352,22 @@ class WordsEn extends Words {
   String get planLowestWord => 'Lowest';
 
   @override
+  String get planMineName => 'Money you have now';
+
+  @override
+  String get planToComeName => 'Money still to come in';
+
+  @override
+  String planMineLeft(String amount) {
+    return '$amount you have now';
+  }
+
+  @override
+  String planToComeLeft(String amount) {
+    return '$amount still to come in';
+  }
+
+  @override
   String get planForecast => 'Forecast';
 
   @override
