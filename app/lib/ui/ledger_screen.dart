@@ -2703,7 +2703,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// picked the words, A of three). [line] is what it says, [more] its
   /// tooltip, with how much short. One already below zero shows its
   /// balance in coral there instead.
-  Map<int, ({String line, String more})> _runsOut(LedgerData data) {
+  Map<int, ({String line, String more, bool amber})> _runsOut(LedgerData data) {
     // Worked out once per ledger snapshot (and language), not on every
     // hover or keystroke: it's a year's projection per account.
     final t = context.t;
@@ -2720,6 +2720,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           // warning, and a real one is said plainly.
           a.id: s.ifAllNow
               ? (
+                  amber: false,
                   line: s.date == today
                       ? t.planRunsOutTodayIfSpent
                       : t.planRunsOutIfSpent(sayDate(t, s.date)),
@@ -2740,12 +2741,14 @@ class _LedgerScreenState extends State<LedgerScreen>
               // "Runs out today", not today's date.
               : s.date == today
               ? (
+                  amber: false,
                   line: t.planRunsOutToday,
                   more: s.low == 0
                       ? t.planRunsOutToday
                       : t.planRunsOutTodayBy(roundedIn(context, s.low.abs())),
                 )
               : (
+                  amber: false,
                   line: t.planRunsOutZero(sayDate(t, s.date)),
                   more: s.low == 0
                       ? t.planRunsOutZero(sayDate(t, s.date))
@@ -2753,13 +2756,106 @@ class _LedgerScreenState extends State<LedgerScreen>
                           sayDate(t, s.date),
                           roundedIn(context, s.low.abs()),
                         ),
-                ),
+                )
+        // Under the amount the person set, and not running out (#407):
+        // amber, the day it gets there.
+        else if (_underSoon(data, a) case final u?)
+          a.id: (
+            amber: true,
+            // In the account's own currency, not the page's.
+            line: u.date == dateOnly(today)
+                ? t.forecastUnderToday(
+                    formatRounded(
+                      ForecastFloor.of(data, a),
+                      currency: a.currency,
+                    ),
+                  )
+                : t.forecastUnderOn(
+                    formatRounded(
+                      ForecastFloor.of(data, a),
+                      currency: a.currency,
+                    ),
+                    sayDate(t, u.date),
+                  ),
+            more: t.forecastUnderOnTip(
+              sayDate(t, u.date),
+              formatRounded(
+                ForecastFloor.of(data, a) - u.low,
+                currency: a.currency,
+              ),
+              formatRounded(ForecastFloor.of(data, a), currency: a.currency),
+            ),
+          ),
     };
+  }
+
+  /// As [_shortSoon], for the amount the person asked to be warned under
+  /// (#407): `underSoon`, which the phone's Accounts page calls too.
+  ({DateTime date, int low})? _underSoon(LedgerData data, AccountInfo a) =>
+      underSoon(
+        data,
+        a,
+        today: today,
+        spending: (until) => (_spending[data] ??= {}).putIfAbsent((
+          a.id,
+          until,
+          dateOnly(today),
+        ), () => forecastSpending(data, a, today: today, until: until)),
+      );
+
+  /// As [_shortAhead], for the amount the person set (#407): the first day
+  /// the balance goes under it, looked at as far as [_shortAhead] looks.
+  ({DateTime date, int low})? _underAhead(LedgerData data, AccountInfo a) {
+    final floor = ForecastFloor.of(data, a);
+    if (floor == 0) return null;
+    final paidInto = data.paySchedules.any((p) => p.accountId == a.id);
+    final f = paidInto
+        ? _forecastFor(data, a, span: ForecastSpan.year)
+        : _forecastFor(data, a);
+    if (f.shortNow || f.startBalance < floor) return null;
+    final u = f.firstUnder(floor);
+    return u == null ? null : (date: u.date, low: u.balance);
+  }
+
+  /// The shortest length that reaches [date], for a click on a warning
+  /// about a day past the view: never a payday or the day the person picked.
+  void _lookTo(DateTime date) => _setSpan(
+    ForecastSpan.values
+        .where((s) => s.endFrom(today) != null && s != ForecastSpan.custom)
+        .firstWhere(
+          (s) => !s.endFrom(today)!.isBefore(date),
+          orElse: () => ForecastSpan.year,
+        ),
+  );
+
+  /// The amount [a]'s forecast warns under, typed in the box under "Warn
+  /// under" (#407); 0 takes it away. A setting the person changed: a toast,
+  /// and undo and redo.
+  Future<void> _setFloor(AccountInfo a, int amount) async {
+    final key = ForecastFloor.keyOf(a.id);
+    final before = await db.preference(key);
+    final after = amount > 0 ? '$amount' : null;
+    if (before == after) return;
+    try {
+      await db.setPreference(key, after);
+    } catch (e) {
+      if (mounted) _showFailure(context.t.ledgerCouldntSave, error: e);
+      return;
+    }
+    if (!mounted) return;
+    final t = context.t;
+    _did(
+      amount > 0
+          ? t.forecastWarnUnderSet(a.name, roundedIn(context, amount))
+          : t.forecastWarnUnderCleared(a.name),
+      undo: () => db.setPreference(key, before),
+      redo: () => db.setPreference(key, after),
+    );
   }
 
   LedgerData? _runsOutFor;
   Words? _runsOutWords;
-  Map<int, ({String line, String more})> _runsOutCache = const {};
+  Map<int, ({String line, String more, bool amber})> _runsOutCache = const {};
 
   /// Esc on the new-transaction row: it closes, and ⌘Z works again at
   /// once. The row drops focus on its way out, which left the screen's keys
@@ -8942,6 +9038,11 @@ class _LedgerScreenState extends State<LedgerScreen>
       }
     }
     final past = beyond;
+    // Under the amount the person set, past this view (#407).
+    final underPast = switch (_underAhead(data, account)) {
+      final u? when u.date.isAfter(forecast.end) => u,
+      _ => null,
+    };
     final activeStatus = switch (_filter) {
       RegisterFilter.uncleared => Cleared.uncleared,
       RegisterFilter.cleared => Cleared.cleared,
@@ -9035,21 +9136,19 @@ class _LedgerScreenState extends State<LedgerScreen>
                       ),
                     ),
               shortAhead: past,
-              onShowShort: past == null
+              onShowShort: past == null ? null : () => _lookTo(past.date),
+              underAhead: underPast,
+              onShowUnder: underPast == null
                   ? null
-                  : () => _setSpan(
-                      ForecastSpan.values
-                          // A length, never a payday or the day the person
-                          // picked.
-                          .where(
-                            (s) =>
-                                s.endFrom(today) != null &&
-                                s != ForecastSpan.custom,
-                          )
-                          .firstWhere(
-                            (s) => !s.endFrom(today)!.isBefore(past.date),
-                            orElse: () => ForecastSpan.year,
-                          ),
+                  : () => _lookTo(underPast.date),
+              warnUnder:
+                  _reconcile != null || !ForecastFloor.offeredFor(account)
+                  ? null
+                  : WarnUnder(
+                      amount: ForecastFloor.of(data, account),
+                      currency: account.currency,
+                      accountName: account.name,
+                      onChange: (v) => _setFloor(account, v),
                     ),
               hoveredStatus: _hoveredStatus,
               activeStatus: activeStatus,
@@ -9326,7 +9425,7 @@ class _Sidebar extends StatelessWidget {
 
   /// Accounts whose forecast goes below zero within 60 days, each with
   /// the warning's line and its tooltip.
-  final Map<int, ({String line, String more})> runsOut;
+  final Map<int, ({String line, String more, bool amber})> runsOut;
 
   /// For the right-click menu on each account.
   final _AccountActions Function(AccountInfo) actionsFor;
@@ -9484,6 +9583,7 @@ class _Sidebar extends StatelessWidget {
                                         child: _AccountTile(
                                           account: a,
                                           runsOut: runsOut[a.id],
+                                          floor: ForecastFloor.of(data, a),
                                           balance: data.balanceOf(a.id),
                                           active: a.id == selected,
                                           onTap: () => onSelect(a.id),
@@ -11084,16 +11184,20 @@ class _AccountTile extends StatefulWidget {
     required this.onTap,
     required this.actions,
     this.runsOut,
+    this.floor = 0,
   });
   final AccountInfo account;
   final int balance;
+
+  /// The amount to be warned under (#407): the balance is amber below it.
+  final int floor;
   final bool active;
   final VoidCallback onTap;
   final _AccountActions actions;
 
   /// Its forecast goes below zero within 60 days: what the line under its
   /// balance says, and that line's tooltip.
-  final ({String line, String more})? runsOut;
+  final ({String line, String more, bool amber})? runsOut;
 
   @override
   State<_AccountTile> createState() => _AccountTileState();
@@ -11162,6 +11266,8 @@ class _AccountTileState extends State<_AccountTile> {
                 12.5,
                 color: !widget.account.isOwed && widget.balance < 0
                     ? Mid.sideCoral
+                    : widget.floor > 0 && widget.balance < widget.floor
+                    ? Mid.sun
                     // The account being worked in reads clearly on its
                     // highlight; the others stay quiet.
                     : (widget.active || hover ? Mid.sideInk2 : Mid.sideInk3),
@@ -11178,9 +11284,14 @@ class _AccountTileState extends State<_AccountTile> {
                 child: Text(
                   why.line,
                   key: ValueKey('runs-out-${widget.account.id}'),
-                  maxLines: 1,
+                  // An amount and a date: a second line rather than cut.
+                  maxLines: why.amber ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
-                  style: onest(12.5, color: Mid.sideCoral, tabular: true),
+                  style: onest(
+                    12.5,
+                    color: why.amber ? Mid.sun : Mid.sideCoral,
+                    tabular: true,
+                  ),
                 ),
               ),
             ],

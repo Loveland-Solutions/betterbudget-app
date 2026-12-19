@@ -60,6 +60,50 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('warn under an amount: the line turns amber (#407)', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester);
+    expect(find.text('Warn under…'), findsOneWidget);
+    await tapAndWait(tester, find.text('Warn under…'));
+    expect(
+      find.text('Warn me before TDB Checking goes under:'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('forecast-warn-under-field')),
+      '2000000',
+    );
+    await tester.runAsync(() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    expect(
+      find.text('Warning set: TDB Checking under ₮2,000,000'),
+      findsOneWidget,
+    );
+    expect(find.text('Warn under ₮2,000,000'), findsOneWidget);
+    // The sidebar says the day, in amber, under the balance.
+    expect(find.textContaining('Under ₮2,000,000 on '), findsOneWidget);
+    await expectLater(
+      find.byType(ForecastPanel),
+      matchesGoldenFile('goldens/forecast_warn_under.png'),
+    );
+    // Undo takes it away again.
+    await tapAndWait(tester, find.text('Undo'));
+    expect(find.text('Warn under…'), findsOneWidget);
+    expect(find.textContaining('Under ₮2,000,000 on '), findsNothing);
+    await redo(tester);
+    expect(find.text('Warn under ₮2,000,000'), findsOneWidget);
+    // Turn off the warning, from the same box.
+    await tapAndWait(tester, find.text('Warn under ₮2,000,000'));
+    await tapAndWait(tester, find.text('Turn off the warning'));
+    expect(find.text('Warn under…'), findsOneWidget);
+    expect(find.text('Warning turned off for TDB Checking'), findsOneWidget);
+    await tidy(tester, db);
+  });
+
   testWidgets('under water the whole time: ₮0 stays on the chart', (
     tester,
   ) async {

@@ -9864,3 +9864,30 @@ tied to today, not to the day pointed at: the sketch's "Pay still to come" becam
 in after today" (not all income is pay, the owner's correction on "Pay" and "Employer"),
 and a line that would only repeat the balance isn't shown. The dot is gold as the owner
 picked it, the one gold on the Ledger's chart.
+
+## Warn under an amount: the line turns amber (owner, 2026-12-19, #407)
+
+The owner, 2026-11-09: "Maybe have an amber warning when we hit a certain amount." The
+forecast only spoke at ₮0, and a balance that ends a month at ₮11,000 is not fine.
+
+**Picked: sketch A, the line turns amber** (canvas
+https://claude.ai/artifact/BLEFvXG6y7Fb2gcMu5kKc3), "on phone and computer". Each bank
+account can have an amount, **Warn under ₮500,000**, set from a chip at the right end of
+the forecast's chips row (on the phone, a row in the opened forecast): a box asks "Warn
+me before TDB Checking goes under:", with the amount, **Turn off the warning** while one
+is set, Cancel and Save; a toast with Undo. Below the amount the line is amber, below ₮0
+coral, with the amount as a dashed amber line and its figure at the left; the lowest
+figure is amber under it. The sidebar (the phone's Accounts page) says "Under ₮500,000
+on 09.25" in amber within 60 days, unless "Runs out" is said there; past the chart's
+view an amber line above it says "After 10.16: under ₮500,000 on 11.03" and a click looks
+that far. An account already under it shows its balance amber instead of a date.
+**Rejected:** B, a faint amber zone from ₮0 up to the amount with the line left blue
+(quieter, but the line itself doesn't warn); C, a gray dashed line and a plain mark
+(keeps gold for the dot alone, but isn't the amber warning asked for).
+
+My calls: one amount per account (a tugrik and a dollar account need different ones),
+kept in the ledger's preferences (`forecast.floor.<account>`) so the phone and every
+computer warn alike; none on a card or loan (its line is what's owed) or a cash wallet
+(filled from the bank); set nothing and the app is as it was. The amber is the same
+gold as the "Today's money spent" dot: the owner's own green, amber, red scale for the
+Budget bars, chosen with the two golds on one chart drawn in front of them.

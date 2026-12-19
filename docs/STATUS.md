@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-19** · version 0.191.0 · schema v29 · 1696 tests pass
+**Last updated: 2026-12-19** · version 0.192.0 · schema v29 · 1700 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -11,6 +11,8 @@ feature. Keep it under about 20,000 characters. What this file said before is in
 not for reading unless the owner asks.
 
 ## Next step
+
+Each bank account can warn under an amount (#407, 0.192.0, the owner's pick of sketch A, 2026-12-19, computer and phone): **Warn under…** at the right end of the forecast's chips row (a row in the phone's opened forecast) takes an amount; below it the line is amber, below ₮0 coral, with a dashed amber line at the amount. The sidebar and the phone's Accounts page say "Under ₮500,000 on 09.25" in amber within 60 days unless "Runs out" is said, a dip past the view gets an amber line above the chart, and an account already under it shows its balance amber. Kept in the ledger's preferences, one per account; none on a card or wallet (ADR 0004, "Warn under an amount"). Next: the owner and their wife use it; the Mongolian words wait for Tanan (#90).
 
 The forecast shows the money you have today apart from the money that comes in after it (#803, 0.191.0, the owner's pick of sketch C, 2026-12-19): under the Ledger's line, gray is what's left of today's balance and blue what comes in after today; a gold dot marks the row that spends the last of today's money, "Today's money spent 01.15", and pointing at a day says how much of each is left. Money out on a day with money in comes from that day's money in first; none on a card, and no dot over a shortfall or on a cash wallet (ADR 0004, "The money you have now, and what comes in after it"). Next: the owner uses it; their open questions (money moved in from their own savings, the phone) and the leftovers are on the board.
 

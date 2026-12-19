@@ -103,6 +103,27 @@ abstract final class ForecastWorst {
   static bool funds(LedgerData data) => data.prefs[fundsKey] == 'yes';
 }
 
+/// The amount a person asked to be warned under, one per account (owner,
+/// 2026-11-09, #407: "Maybe have an amber warning when we hit a certain
+/// amount"; the amber line picked 2026-12-19). Kept in the ledger's
+/// preferences, so the phone and every computer warn alike. A card or loan
+/// (its line is what's owed) and a cash wallet (filled from the bank) have
+/// none.
+abstract final class ForecastFloor {
+  static const prefix = 'forecast.floor.';
+  static String keyOf(int accountId) => '$prefix$accountId';
+
+  /// What [account] is to be warned under, in minor units; 0 for none.
+  static int of(LedgerData data, AccountInfo account) {
+    if (!offeredFor(account)) return 0;
+    final v = int.tryParse(data.prefs[keyOf(account.id)] ?? '') ?? 0;
+    return v > 0 ? v : 0;
+  }
+
+  static bool offeredFor(AccountInfo account) =>
+      !account.isOwed && !account.isCash;
+}
+
 /// Only the next payday of a pay schedule, and the next bill of a plan,
 /// is ever scheduled. A forecast that looks further needs the ones after:
 /// each as a copy of its scheduled row, dated when it will come, through
@@ -476,6 +497,7 @@ class Forecast {
     required this.low,
     required this.lowDate,
     this.fixedEnd = false,
+    this.floor = 0,
     required this.firstShort,
     this.firstShortBalance = 0,
     this.expectedBills = 0,
@@ -692,6 +714,22 @@ class Forecast {
 
   bool get isShort => firstShort != null;
 
+  /// The amount the person asked to be warned under ([ForecastFloor],
+  /// #407): the chart draws the line amber below it. 0 for none.
+  final int floor;
+
+  /// The first day the balance is under [floor] (#407), and the balance
+  /// that day; null for none, for a card, or when [floor] is 0. Today when
+  /// it starts under.
+  ({DateTime date, int balance})? firstUnder(int floor) {
+    if (floor <= 0 || owed) return null;
+    if (startBalance < floor) return (date: start, balance: startBalance);
+    for (final s in steps) {
+      if (s.balance < floor) return (date: s.date, balance: s.balance);
+    }
+    return null;
+  }
+
   /// Below zero before any scheduled bill lands.
   bool get shortNow => !owed && startBalance < 0;
 
@@ -781,6 +819,7 @@ class Forecast {
       low: low,
       lowDate: lowDate,
       fixedEnd: fixedEnd,
+      floor: floor,
       firstShort: firstShort,
       firstShortBalance: firstShortBalance,
       expectedBills: expectedBills,
@@ -884,6 +923,9 @@ Forecast buildForecast({
   bool spendingAtOnce = false,
   bool cash = false,
   Set<String> owedAccounts = const {},
+
+  /// What the person asked to be warned under (#407); 0 for none.
+  int floor = 0,
 }) {
   final start = dateOnly(today);
   // Overdue bills still have to be paid; treat them as due today.
@@ -1113,6 +1155,7 @@ Forecast buildForecast({
   }
 
   return Forecast(
+    floor: owed ? 0 : floor,
     start: start,
     startBalance: shown(working),
     end: end,
@@ -1354,6 +1397,7 @@ Forecast forecastOf(
   // Custom… looks 30 days ahead, and that end is nobody's deadline.
   final untilChosen = chosen == ForecastSpan.custom && customEnd != null;
   return buildForecast(
+    floor: ForecastFloor.of(data, account),
     working: data.summaryFor(account.id).working,
     today: today,
     scheduled: scheduled,
@@ -1443,4 +1487,34 @@ Forecast forecastOf(
     low: f.firstShortBalance,
     ifAllNow: ForecastWorst.atOnce(data) || ForecastWorst.funds(data),
   );
+}
+
+/// The first day within [forecastWarnSpan] an account's balance goes under
+/// the amount the person set for it ([ForecastFloor], #407), and the
+/// balance that day; null with none set, for an account already under it
+/// (its balance says so, in amber), or one already below zero.
+({DateTime date, int low})? underSoon(
+  LedgerData data,
+  AccountInfo account, {
+  required DateTime today,
+  List<({DateTime date, int amount})>? Function(DateTime? until)? spending,
+}) {
+  final floor = ForecastFloor.of(data, account);
+  if (floor == 0) return null;
+  // As the budget is followed, not as the worst-case switches spend it
+  // (#760): a dip only they make isn't said as one that is coming.
+  final worst = ForecastWorst.atOnce(data) || ForecastWorst.funds(data);
+  final f = forecastOf(
+    data,
+    account,
+    today: today,
+    span: forecastWarnSpan,
+    spending: worst ? null : spending,
+    atOnce: worst ? false : null,
+    funds: worst ? false : null,
+  );
+  if (f.shortNow || f.startBalance < floor) return null;
+  final u = f.firstUnder(floor);
+  if (u == null) return null;
+  return (date: u.date, low: u.balance);
 }

@@ -219,6 +219,12 @@ class _AccountHeaderState extends State<_AccountHeader> {
             date: sayDate(t, f.firstShort!),
           )
         : says.headline;
+    // Under the amount set for the account, with nothing worse to say
+    // (#407): the day, in amber.
+    final under = coral ? null : f.firstUnder(f.floor);
+    final saysUnder = under == null || under.date == f.start
+        ? null
+        : t.forecastUnderOn(money(f.floor), sayDate(t, under.date));
     final worst = _a.isOwed ? null : _worstToday();
     // The line that holds the switches is there for an account that pays
     // day-to-day spending (code review: never "Day-to-day −₮0").
@@ -264,6 +270,10 @@ class _AccountHeaderState extends State<_AccountHeader> {
                       tabular: true,
                       color: !_a.isOwed && summary.working < 0
                           ? Mid.coral
+                          : !_a.isOwed &&
+                                f.floor > 0 &&
+                                summary.working < f.floor
+                          ? Mid.gold
                           : Mid.ink,
                     ),
                   ),
@@ -391,9 +401,16 @@ class _AccountHeaderState extends State<_AccountHeader> {
                 children: [
                   Expanded(
                     child: Text(
-                      headline,
+                      saysUnder ?? headline,
                       key: const ValueKey('account-says'),
-                      style: onest(14, color: coral ? Mid.coral : Mid.ink2),
+                      style: onest(
+                        14,
+                        color: coral
+                            ? Mid.coral
+                            : saysUnder != null
+                            ? Mid.gold
+                            : Mid.ink2,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -544,6 +561,36 @@ class _AccountHeaderState extends State<_AccountHeader> {
                   ),
                 ),
               ),
+            // The amount to be warned under (#407), as on the computer
+            // the chip at the end of the chips' row.
+            if (ForecastFloor.offeredFor(_a))
+              InkWell(
+                key: const ValueKey('forecast-warn-under'),
+                onTap: () => _openWarnUnder(f.floor),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          f.floor > 0
+                              ? t.forecastWarnUnder(money(f.floor))
+                              : t.forecastWarnUnderNone,
+                          style: onest(
+                            14,
+                            color: f.floor > 0 ? Mid.ink : Mid.ink2,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 22,
+                        color: Mid.blue,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             const SizedBox(height: 6),
             Text(
               zoomed ? forecastSays(t, g, money).detail : says.detail,
@@ -689,6 +736,163 @@ class _AccountHeaderState extends State<_AccountHeader> {
           );
         },
       ),
+    );
+  }
+
+  /// The amount the forecast warns under (#407) on a sheet: the
+  /// computer's question and line, the amount, Turn off the warning while
+  /// one is set, Cancel and Save. Saved with Undo, as the computer's is.
+  Future<void> _openWarnUnder(int now) async {
+    final t = context.t;
+    final currency = _a.currency;
+    final field = TextEditingController(
+      text: now > 0
+          ? '${formatWhole(now, currency)}'
+                '${currency.hasCents(now) ? formatCents(now, currency) : ''}'
+          : '',
+    );
+    var wrong = false;
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Mid.card,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheet) {
+          void save() {
+            final text = field.text.trim();
+            final v = text.isEmpty ? 0 : parseAmount(text, currency);
+            if (v == null || v < 0) return setSheet(() => wrong = true);
+            Navigator.of(context).pop(v);
+          }
+
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      t.forecastWarnUnderAsk(_a.name),
+                      style: onest(16, weight: 600),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.forecastWarnUnderHow,
+                      style: onest(14, color: Mid.ink2),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('forecast-warn-under-field'),
+                      controller: field,
+                      autofocus: true,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [GroupedAmount(currency)],
+                      style: onest(18, tabular: true),
+                      decoration: InputDecoration(
+                        hintText: '0',
+                        suffixText: currency.symbol,
+                        errorText: wrong ? t.forecastWarnUnderWrong : null,
+                      ),
+                      onChanged: (_) {
+                        if (wrong) setSheet(() => wrong = false);
+                      },
+                      onSubmitted: (_) => save(),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        if (now > 0)
+                          TextButton(
+                            key: const ValueKey('forecast-warn-under-off'),
+                            onPressed: () => Navigator.of(context).pop(0),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(44, 44),
+                            ),
+                            child: Text(
+                              t.forecastWarnUnderOff,
+                              style: onest(15, color: Mid.blue),
+                            ),
+                          ),
+                        const Spacer(),
+                        TextButton(
+                          key: const ValueKey('forecast-warn-under-cancel'),
+                          onPressed: () => Navigator.of(context).pop(),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(64, 44),
+                          ),
+                          child: Text(
+                            t.planCancel,
+                            style: onest(15, color: Mid.ink2),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          key: const ValueKey('forecast-warn-under-save'),
+                          onPressed: save,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(80, 44),
+                            backgroundColor: Mid.fill,
+                            foregroundColor: Mid.onFill,
+                          ),
+                          child: Text(
+                            t.planSave,
+                            style: onest(15, weight: 600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    // Not disposed here: the sheet's closing slide still draws the field.
+    if (picked == null || picked == now || !mounted) return;
+    final PhoneActed done;
+    try {
+      done = await widget.store.actRow(
+        PhoneSetPrefs({
+          ForecastFloor.keyOf(_a.id): picked > 0 ? '$picked' : null,
+        }),
+      );
+    } catch (e) {
+      debugPrint('The amount to warn under wasn’t saved on the phone: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            persist: false,
+            duration: phoneSnackTime,
+            backgroundColor: Mid.raised,
+            content: Text(
+              context.t.ledgerCouldntSave,
+              style: onest(15, color: Mid.ink),
+            ),
+          ),
+        );
+      return;
+    }
+    if (!mounted) return;
+    _saidWithUndo(
+      context,
+      widget.store,
+      done,
+      picked > 0
+          ? t.forecastWarnUnderSet(
+              _a.name,
+              formatShort(picked, currency: currency),
+            )
+          : t.forecastWarnUnderCleared(_a.name),
+      'warn-under',
     );
   }
 
@@ -869,7 +1073,10 @@ class _PhoneForecastPainter extends CustomPainter {
     for (final s in f.steps) {
       points.add((s.date, s.balance));
     }
-    final values = [for (final (_, v) in points) v, 0];
+    // The amount the person set (#407) is on the chart once the line goes
+    // under it.
+    final floor = f.firstUnder(f.floor) == null ? 0 : f.floor;
+    final values = [for (final (_, v) in points) v, 0, if (floor > 0) floor];
     final hi = values.reduce(max), lo = values.reduce(min);
     final span = max(1, hi - lo);
     const pad = _pad;
@@ -893,10 +1100,24 @@ class _PhoneForecastPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeJoin = StrokeJoin.round;
+    final floorY = floor > 0 ? y(floor) : zero;
     canvas.save();
-    canvas.clipRect(Rect.fromLTRB(0, 0, size.width, zero));
+    canvas.clipRect(Rect.fromLTRB(0, 0, size.width, min(floorY, zero)));
     canvas.drawPath(path, line..color = Mid.blue);
     canvas.restore();
+    if (floorY < zero) {
+      // Amber below the amount the person set, down to ₮0 (#407).
+      canvas.save();
+      canvas.clipRect(Rect.fromLTRB(0, floorY, size.width, zero));
+      canvas.drawPath(path, line..color = Mid.gold);
+      canvas.restore();
+      final amber = Paint()
+        ..color = Mid.gold.withValues(alpha: 0.55)
+        ..strokeWidth = 1;
+      for (var dx = pad; dx < size.width - pad; dx += 8) {
+        canvas.drawLine(Offset(dx, floorY), Offset(dx + 4, floorY), amber);
+      }
+    }
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(0, zero, size.width, size.height));
     canvas.drawPath(path, line..color = f.owed ? Mid.blue : Mid.coral);
@@ -912,7 +1133,12 @@ class _PhoneForecastPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(x(f.lowDate), y(f.low)),
         4,
-        Paint()..color = f.low < 0 ? Mid.coral : Mid.ink2,
+        Paint()
+          ..color = f.low < 0
+              ? Mid.coral
+              : f.low < floor
+              ? Mid.gold
+              : Mid.ink2,
       );
     }
     if (pick case (final a, final b)) {

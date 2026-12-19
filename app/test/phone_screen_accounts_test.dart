@@ -122,6 +122,62 @@ void main() {
     },
   );
 
+  testWidgets('Warn under… on the phone sets the amount, the line turns '
+      'amber and Accounts says the day (#407)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final checking = data.balanceSheetAccounts.first;
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    await toBudget(tester);
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-account-${checking.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-forecast-toggle')));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, const ValueKey('forecast-warn-under'));
+    expect(find.text('Warn under…'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('forecast-warn-under')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Warn me before ${checking.name} goes under:'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('forecast-warn-under-field')),
+      '3000000',
+    );
+    await tester.tap(find.byKey(const ValueKey('forecast-warn-under-save')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(data.prefs['forecast.floor.${checking.id}'], '300000000');
+    expect(
+      find.text('Warning set: ${checking.name} under ₮3,000,000'),
+      findsOneWidget,
+    );
+    expect(find.text('Warn under ₮3,000,000'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_warn_under.png'),
+    );
+  });
+
   testWidgets('the Forecast\'s day-to-day line opens the worst case, the '
       'computer\'s two boxes on a sheet (#760)', (tester) async {
     late AppDatabase db;

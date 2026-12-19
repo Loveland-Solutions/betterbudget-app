@@ -6108,6 +6108,20 @@ class _AccountsScreenState extends State<_AccountsScreen> {
     if (identical(_runsFor, data)) return _runs;
     _runsFor = data;
     final today = widget.now();
+    _unders = {
+      for (final a in data.openAccounts)
+        if (underSoon(
+              data,
+              a,
+              today: today,
+              spending: _spendingOf(data, a, today),
+            )
+            case final u?)
+          a.id: (date: u.date, floor: ForecastFloor.of(data, a)),
+    };
+    _floors = {
+      for (final a in data.openAccounts) a.id: ForecastFloor.of(data, a),
+    };
     return _runs = {
       for (final a in data.openAccounts)
         a.id: ?shortSoon(
@@ -6118,6 +6132,11 @@ class _AccountsScreenState extends State<_AccountsScreen> {
         ),
     };
   }
+
+  /// Accounts going under the amount set for them within sixty days
+  /// (#407), and each account's amount, worked out with [_runsOut].
+  Map<int, ({DateTime date, int floor})> _unders = const {};
+  Map<int, int> _floors = const {};
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -6251,8 +6270,10 @@ class _AccountsScreenState extends State<_AccountsScreen> {
   Widget _account(
     BuildContext context,
     PhoneAccount a,
-    ({DateTime date, int low, bool ifAllNow})? runsOut,
-  ) {
+    ({DateTime date, int low, bool ifAllNow})? runsOut, {
+    ({DateTime date, int floor})? under,
+    int floor = 0,
+  }) {
     final t = context.t;
     // This phone's waiting entries are counted, as they are in what each
     // category has left.
@@ -6285,7 +6306,12 @@ class _AccountsScreenState extends State<_AccountsScreen> {
                 17,
                 weight: 600,
                 tabular: true,
-                color: !a.owes && balance < 0 ? Mid.coral : Mid.ink,
+                color: !a.owes && balance < 0
+                    ? Mid.coral
+                    // Under the amount set for it (#407).
+                    : !a.owes && floor > 0 && balance < floor
+                    ? Mid.gold
+                    : Mid.ink,
               ),
             ),
           ),
@@ -6335,6 +6361,20 @@ class _AccountsScreenState extends State<_AccountsScreen> {
                           says,
                           key: ValueKey('runs-out-${a.id}'),
                           style: onest(13, color: Mid.coral),
+                        ),
+                      )
+                    // Under the amount set for it, as the computer's
+                    // sidebar says it (#407).
+                    else if (under != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          t.forecastUnderOn(
+                            formatShort(under.floor, currency: a.currency),
+                            sayDate(t, under.date),
+                          ),
+                          key: ValueKey('runs-under-${a.id}'),
+                          style: onest(13, color: Mid.gold),
                         ),
                       ),
                   ],
@@ -6411,7 +6451,13 @@ class _AccountsScreenState extends State<_AccountsScreen> {
               child: Text(name, style: onest(13, weight: 700, color: Mid.ink2)),
             ),
             for (final a in accounts) ...[
-              _account(context, a, runs[int.tryParse(a.id)]),
+              _account(
+                context,
+                a,
+                runs[int.tryParse(a.id)],
+                under: _unders[int.tryParse(a.id)],
+                floor: _floors[int.tryParse(a.id)] ?? 0,
+              ),
               const SizedBox(height: 8),
             ],
           ],
