@@ -2395,6 +2395,8 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// offered while reconciling — the register hides scheduled rows then, so
   /// the forecast's clicks are withheld rather than refused (#395).
   void _openScheduled(RegisterRow r) {
+    // A savings goal's money in the forecast has no row (#418).
+    if (r.txnId == 0) return;
     if (_editing != null) {
       if (_editing!.controller.isDirty()) {
         _showFailure(context.t.ledgerSaveOrDiscard);
@@ -7023,6 +7025,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     final from = dateKey(budgetPeriod(today, data.periodSchedule).start);
     late CategoryMoney moneyBefore;
     PlanChange? planChange;
+    // The payment a goal's switch took away or scheduled, for undo.
+    var goalBills = const <int>[], billsMade = const <int>[];
     Future<void> write() => db.transaction(() async {
       if (renamed) await db.renameAccount(c.id, e.name);
       if (money) {
@@ -7033,12 +7037,20 @@ class _LedgerScreenState extends State<LedgerScreen>
         );
         if (currency) await db.setPreference(fromKey, from);
       }
-      if (plan) planChange = await db.changeCategoryPlan(c.id, e.plan, today);
-      if (month) await db.setPreference(monthKey, e.inMonth ? null : 'yes');
+      // Said before the plan is written: a savings goal has no payment
+      // scheduled on its date, and a recurring payment has (#418).
       if (goal) {
         await db.setPreference(goalKey, e.goal ? 'yes' : null);
         await db.setPreference(lateKey, null);
       }
+      if (plan) planChange = await db.changeCategoryPlan(c.id, e.plan, today);
+      if (goal) {
+        goalBills = e.goal ? await db.dropGoalBills(c.id) : const [];
+        billsMade = e.goal || plan
+            ? const []
+            : await db.ensurePlanBills(today, only: c.id);
+      }
+      if (month) await db.setPreference(monthKey, e.inMonth ? null : 'yes');
       if (fund) await db.setPreference(fundKey, e.fund ? 'yes' : null);
       if (details) {
         await db.setCategoryDetails(c.id, group: e.group, note: e.note);
@@ -7062,6 +7074,8 @@ class _LedgerScreenState extends State<LedgerScreen>
         if (goal) {
           await db.setPreference(goalKey, goalWas);
           await db.setPreference(lateKey, lateWas);
+          await db.dropPlanBills(billsMade);
+          await db.bringBackPlanBills(goalBills, c.id);
         }
         if (fund) await db.setPreference(fundKey, fundWas);
         if (plan) await db.undoPlanChange(c.id, planChange!);

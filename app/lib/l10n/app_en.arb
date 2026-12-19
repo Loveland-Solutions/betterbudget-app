@@ -14937,5 +14937,25 @@
         "type": "String"
       }
     }
-  }
+  },
+  "planRailGoals": "Savings goals −{amount}",
+  "@planRailGoals": {"description": "Forecast, the key above the chart (#418): what the Savings goals paid from this account are expected to take out before the end, each whole on its Ready by date. A goal is spent by the household in several purchases, so it is not in Money out and has no row to confirm.", "placeholders": {"amount": {"type": "String"}}},
+  "planGoalToSpend": "savings goal, to spend from {date}",
+  "@planGoalToSpend": {"description": "Forecast, the list of what's coming, after a savings goal's name (#418): its money is expected to be spent from this date, the goal's Ready by. Follows ' · '. Lowercase start in English. {date} is like 01.28.", "placeholders": {"date": {"type": "String"}}},
+  "planGoalStill": "savings goal, still to spend",
+  "@planGoalStill": {"description": "Forecast, the list of what's coming, after a savings goal's name (#418): its date has gone by and this much of it is not spent yet, so the forecast counts it today. Follows ' · '. Lowercase start in English.", "placeholders": {}},
+  "planGoalToSpendCard": "Savings goal, to spend from {date}",
+  "@planGoalToSpendCard": {"description": "Forecast, the card over a savings goal's mark on the chart, under its name (#418). {date} is like 01.28.", "placeholders": {"date": {"type": "String"}}},
+  "planGoalStillCard": "Savings goal, still to spend",
+  "@planGoalStillCard": {"description": "Forecast, the card over a savings goal's mark on the chart, under its name, once its date has gone by (#418).", "placeholders": {}},
+  "planReadyByNote": "The day you start spending on {name}.",
+  "@planReadyByNote": {"description": "Category Edit and New category, beside a savings goal's Ready by date (#418): the forecast takes the money out on this day, so it should be the day the spending starts, not the holiday itself. {name} is the category, like Tsagaan Sar.", "placeholders": {"name": {"type": "String"}}},
+  "planReadyByNoteNoName": "The day you start spending this money.",
+  "@planReadyByNoteNoName": {"description": "As planReadyByNote, before the category has a name.", "placeholders": {}},
+  "planGoalPaidFromHint": "{account}’s forecast takes {amount} out on {date}. Each {name} purchase you enter makes that amount smaller.",
+  "@planGoalPaidFromHint": {"description": "Category Edit and New category, beside Paid from, for a savings goal (#418): what the account's forecast does with it. {account} is like TDB Checking, {amount} like ₮2,000,000, {date} like 01.28, {name} the category, like Tsagaan Sar.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}, "name": {"type": "String"}}},
+  "planGoalPaidFromHintNoName": "{account}’s forecast takes {amount} out on {date}. Each purchase you enter in this category makes that amount smaller.",
+  "@planGoalPaidFromHintNoName": {"description": "As planGoalPaidFromHint, before the category has a name.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}},
+  "planGoalPaidFromHintNone": "Enter the amount and the date, and {account}’s forecast takes the amount out on that date.",
+  "@planGoalPaidFromHintNone": {"description": "Category Edit and New category, beside Paid from, for a savings goal with no amount or no date yet (#418).", "placeholders": {"account": {"type": "String"}}}
 }

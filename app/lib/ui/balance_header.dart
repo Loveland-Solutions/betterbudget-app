@@ -711,6 +711,7 @@ class ForecastPanel extends StatelessWidget {
         !f.owed &&
         payday != null &&
         f.billCount == 0 &&
+        f.goalsTotal == 0 &&
         f.bandTotal == 0 &&
         // The chip that holds the switches stays reachable (code review).
         !(worstCase?.offered ?? false) &&
@@ -940,6 +941,10 @@ List<(_Part?, String)> _railOf(
   // rail's ticks are countable where they stand.
   return <(_Part?, String)>[
     if (f.billTotal > 0) (_Part.out, t.planRailOut(money(f.billTotal))),
+    // What the savings goals are expected to take out (#418): dated, so
+    // each has a tick with the money out, but named apart from it. A goal
+    // is spent in several purchases and has no row to confirm.
+    if (f.goalsTotal > 0) (_Part.out, t.planRailGoals(money(f.goalsTotal))),
     // What the budget plans to spend. It has no tick, because it has no
     // date: it is the band between the line and the dashed one above it.
     // Without it the card's own arithmetic stopped tying — the line ended
@@ -2327,7 +2332,7 @@ class _KnownList extends StatelessWidget {
                 ? t.planExpectedIncome
                 : _payeeText(t, s.row),
             plus(s.row.amount),
-            row: s.row,
+            row: f.isGoal(s.row) ? null : s.row,
           ),
         if (f.throughPeriod && f.endPay == null)
           line(
@@ -2596,7 +2601,15 @@ class _BillsCard extends StatelessWidget {
                     years: years,
                     balanceAfter: s.balance,
                     owed: f.owed,
-                    onTap: open == null ? null : () => open(s.row),
+                    // A savings goal's money has no row to open (#418).
+                    goalNote: !f.isGoal(s.row)
+                        ? null
+                        : s.row.date.isBefore(f.start)
+                        ? t.planGoalStill
+                        : t.planGoalToSpend(shortDate(s.row.date)),
+                    onTap: open == null || f.isGoal(s.row)
+                        ? null
+                        : () => open(s.row),
                   )
                 else if (i + 1 == f.steps.length ||
                     !f.steps[i + 1].spending ||
@@ -2733,7 +2746,12 @@ class _BillLine extends StatefulWidget {
     required this.onTap,
     this.owed = false,
     this.years = false,
+    this.goalNote,
   });
+
+  /// After the name of a savings goal's money (#418): what it is and the
+  /// day it is expected to be spent from. Null for a row of the ledger.
+  final String? goalNote;
 
   /// The list crosses into another year: the date carries its year.
   final bool years;
@@ -2790,7 +2808,16 @@ class _BillLineState extends State<_BillLine> {
                     ),
                     // Not a row yet: what the pay plan or the category's
                     // plan expects after the scheduled one.
-                    if (r.projected)
+                    if (widget.goalNote case final note?)
+                      Flexible(
+                        child: Text(
+                          ' · $note',
+                          style: onest(12.5, color: Mid.ink3),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )
+                    else if (r.projected)
                       Text(
                         ' · ${context.t.planExpected}',
                         style: onest(12.5, color: Mid.ink3),
@@ -2798,7 +2825,7 @@ class _BillLineState extends State<_BillLine> {
                       ),
                     // Past due and counted as today: a transfer not made yet,
                     // or a bill not confirmed.
-                    if (overdue != null)
+                    if (overdue != null && widget.goalNote == null)
                       Text(
                         ' · $overdue',
                         style: onest(12.5, weight: 600, color: Mid.ink),
@@ -3339,7 +3366,12 @@ class _ForecastChartState extends State<_ForecastChart> {
   void _open() {
     final at = _on;
     if (at == null) return;
-    final row = _events[at].lines.first.row;
+    // A savings goal's money has no row to open (#418): the first that has.
+    final row = _events[at].lines
+        .map((l) => l.row)
+        .where((r) => !widget.f.isGoal(r))
+        .firstOrNull;
+    if (row == null) return;
     _goTo(null);
     widget.onOpen?.call(row);
   }
@@ -3427,7 +3459,15 @@ class _ForecastChartState extends State<_ForecastChart> {
             child: Align(
               alignment: Alignment.topLeft,
               child: IgnorePointer(
-                child: _BillCard(lines: _events[at].lines, owed: f.owed),
+                child: _BillCard(
+                  lines: _events[at].lines,
+                  owed: f.owed,
+                  goalNote: (r) => !f.isGoal(r)
+                      ? null
+                      : r.date.isBefore(f.start)
+                      ? context.t.planGoalStillCard
+                      : context.t.planGoalToSpendCard(shortDate(r.date)),
+                ),
               ),
             ),
           );
@@ -3629,7 +3669,11 @@ class _ZoomOut extends StatelessWidget {
 
 /// What a forecast dot stands for.
 class _BillCard extends StatelessWidget {
-  const _BillCard({required this.lines, this.owed = false});
+  const _BillCard({required this.lines, this.owed = false, this.goalNote});
+
+  /// Under the name of a savings goal's money (#418), what it is; null
+  /// for a row of the ledger.
+  final String? Function(RegisterRow row)? goalNote;
   static const width = 300.0;
   final List<({RegisterRow row, int balanceAfter})> lines;
   final bool owed;
@@ -3672,11 +3716,12 @@ class _BillCard extends StatelessWidget {
                         ),
                         Text(
                           // Pay that varies: the forecast counts on the least.
-                          l.row.estimate != null
-                              ? t.planAtLeastEstimate(rowCategory(t, l.row))
-                              : l.row.memo.isNotEmpty
-                              ? l.row.memo
-                              : rowCategory(t, l.row),
+                          goalNote?.call(l.row) ??
+                              (l.row.estimate != null
+                                  ? t.planAtLeastEstimate(rowCategory(t, l.row))
+                                  : l.row.memo.isNotEmpty
+                                  ? l.row.memo
+                                  : rowCategory(t, l.row)),
                           style: onest(12, color: Mid.ink3),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -4110,6 +4155,27 @@ class _ForecastPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.2),
     );
     final bottom = g.showsZero ? zero : h + 4;
+    // A savings goal's money (#418): its step is dashed, since no row is
+    // behind it, so the solid stroke leaves that stretch out.
+    final goalSteps = <(double x, double from, double to, int balance)>[
+      for (var i = 0; i < f.steps.length; i++)
+        if (f.isGoal(f.steps[i].row))
+          (
+            g.xs[i],
+            y(i == 0 ? f.startBalance : f.steps[i - 1].balance),
+            y(f.steps[i].balance),
+            f.steps[i].balance,
+          ),
+    ];
+    canvas.save();
+    for (final (gx, from, to, _) in goalSteps) {
+      if (to - from > 12) {
+        canvas.clipRect(
+          Rect.fromLTRB(gx - 4, from + 4, gx + 4, to - 4),
+          clipOp: ui.ClipOp.difference,
+        );
+      }
+    }
     // Amber below the amount the person set (#407), down to ₮0.
     final blueTo = g.showsFloor && floorY < bottom ? floorY : bottom;
     canvas.save();
@@ -4127,6 +4193,22 @@ class _ForecastPainter extends CustomPainter {
       canvas.clipRect(Rect.fromLTRB(-4, zero, w + 4, h + 4));
       canvas.drawPath(path, stroke..color = under ? Mid.coral : Mid.blue);
       canvas.restore();
+    }
+    canvas.restore();
+    for (final (gx, from, to, balance) in goalSteps) {
+      if (to - from <= 12) continue;
+      final dash = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = under && balance < 0 && g.showsZero ? Mid.coral : Mid.blue;
+      // Dashes of 4 with 3 between, centered in the stretch left out, so
+      // a short step still reads as broken.
+      final room = to - from - 8;
+      final count = ((room + 3) / 7).floor();
+      var at = from + 4 + (room - (count * 7 - 3)) / 2;
+      for (var n = 0; n < count; n++, at += 7) {
+        canvas.drawLine(Offset(gx, at), Offset(gx, at + 4), dash);
+      }
     }
 
     // The rail: what happens, under the shape it causes. A tick for each
@@ -4397,6 +4479,40 @@ class _ForecastPainter extends CustomPainter {
           ..color = Mid.card,
       );
       placed.add(Rect.fromCircle(center: dot, radius: 6));
+    }
+
+    // A savings goal's money (#418): a hollow ring at the foot of its
+    // dashed step (an amount expected, not a row), and beside a step tall
+    // enough to hold them, the goal's name and the amount. A short one is
+    // named by its card and the key's chip.
+    for (final (i, s) in f.steps.indexed) {
+      if (!f.isGoal(s.row)) continue;
+      final top = y(i == 0 ? f.startBalance : f.steps[i - 1].balance);
+      final foot = Offset(g.xs[i], y(s.balance));
+      // The dip's own ring is already there.
+      if (!(s.date == f.lowDate && s.balance == f.low)) {
+        canvas.drawCircle(foot, 4.5, Paint()..color = Mid.card);
+        canvas.drawCircle(
+          foot,
+          4.5,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = Mid.ink,
+        );
+        placed.add(Rect.fromCircle(center: foot, radius: 6));
+      }
+      if (foot.dy - top > 26) {
+        tag(
+          '−${amount(-s.row.amount)}',
+          Offset(g.xs[i], (top + foot.dy) / 2 - 12),
+          Mid.ink,
+          12,
+          [(true, false), (false, false)],
+          weight: 600,
+          lead: s.row.payee,
+        );
+      }
     }
 
     // Each part named inside itself, where it has the most room, and only

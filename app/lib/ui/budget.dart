@@ -6761,6 +6761,8 @@ class _CategoryEditorState extends State<_CategoryEditor> {
       part = t.planNothingMore;
     }
     final due = line?.plan?.due ?? draft?.due ?? _p.typedDate;
+    // A goal's two lines name it (#418).
+    final goalName = _name.text.trim();
     final dueText = due == null
         ? null
         : due.year == widget.today.year
@@ -6937,6 +6939,12 @@ class _CategoryEditorState extends State<_CategoryEditor> {
           onSave: _save,
           onChanged: () => setState(() {}),
           dateLabel: type == CategoryType.goal ? t.planReadyBy : null,
+          // The forecast takes a goal's money out on this day (#418).
+          dateNote: type != CategoryType.goal
+              ? null
+              : goalName.isEmpty
+              ? t.planReadyByNoteNoName
+              : t.planReadyByNote(goalName),
           dateFocus: _dateFocus,
           datesFocus: _datesFocus,
           day1Focus: _day1Focus,
@@ -6954,6 +6962,24 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         _accountsRow(
           t,
           aside: switch ((paidAccount, dueText)) {
+            // A savings goal has no payment to confirm: the forecast
+            // expects its money on the date (#418).
+            (final a?, final due?)
+                when type == CategoryType.goal && draft != null =>
+              goalName.isEmpty
+                  ? t.planGoalPaidFromHintNoName(
+                      a.name,
+                      formatRounded(draft.amount, currency: _currency),
+                      due,
+                    )
+                  : t.planGoalPaidFromHint(
+                      a.name,
+                      formatRounded(draft.amount, currency: _currency),
+                      due,
+                      goalName,
+                    ),
+            (final a?, _) when type == CategoryType.goal =>
+              t.planGoalPaidFromHintNone(a.name),
             (final a?, final due?) => t.planPaidFromHint(a.name, due),
             // No date yet: what's left to do (#163).
             (final a?, null) => t.planPaidFromHintNone(a.name),

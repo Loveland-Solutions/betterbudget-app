@@ -3,6 +3,7 @@ import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
+import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/ui/appearance.dart';
 import 'package:betterbudget/ui/balance_header.dart' show ForecastPanel;
 import 'package:betterbudget/ui/ledger_screen.dart';
@@ -101,6 +102,50 @@ void main() {
     await tapAndWait(tester, find.text('Turn off the warning'));
     expect(find.text('Warn under…'), findsOneWidget);
     expect(find.text('Warning turned off for TDB Checking'), findsOneWidget);
+    await tidy(tester, db);
+  });
+
+  testWidgets('a savings goal: its amount expected on its date, with no row '
+      'to confirm (#418)', (tester) async {
+    final db = await pumpLedger(tester);
+    late int goal;
+    await tester.runAsync(() async {
+      final checking = (await db.loadLedger()).balanceSheetAccounts.first;
+      goal = await db.createCategory('Tsagaan Sar');
+      await db.setPreference(ReadyKeys.goal(goal), 'yes');
+      await db.setCategoryPlan(
+        goal,
+        CategoryPlan(
+          categoryId: goal,
+          kind: PlanKind.byDate,
+          amount: 200000000,
+          start: DateTime(2026, 9),
+          due: DateTime(2026, 9, 18),
+          paidFrom: checking.id,
+        ),
+      );
+      await db.setPreference('forecast.customEnd', '2026-09-24T00:00:00.000');
+      await db.setPreference('forecast.span', 'custom');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    // The key names what the goals take, apart from the rows waiting.
+    expect(find.text('Savings goals −₮2,000,000'), findsOneWidget);
+    await expectLater(
+      find.byType(ForecastPanel),
+      matchesGoldenFile('goldens/forecast_savings_goal.png'),
+    );
+    // No payment was scheduled for it.
+    final data = (await tester.runAsync(db.loadLedger))!;
+    expect(data.txns.where((x) => x.planCategoryId == goal), isEmpty);
+    // The list of what's coming says what it is, and a click opens nothing.
+    await tapAndWait(tester, find.byKey(const ValueKey('forecast-bills')));
+    final line = find.textContaining('savings goal, to spend from 09.18');
+    expect(line, findsOneWidget);
+    await tapAndWait(tester, line);
+    expect(line, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
     await tidy(tester, db);
   });
 

@@ -1140,6 +1140,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
     final hasAmount = a.amount.text.trim().isNotEmpty;
     final missing = _tried ? a.missing : null;
     String money(int v) => formatShort(v, currency: _currency);
+    final goalName = _name.text.trim();
     final paidRow = _choiceRow(
       'money-accounts',
       t.planLabelPaidFrom,
@@ -1322,6 +1323,17 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
             () => _pickWeekend(t),
           ),
       ]),
+      // The forecast takes a goal's money out on its date (#418).
+      if (_isGoal &&
+          a.repeat != PlanRepeat.twice &&
+          a.repeat != PlanRepeat.dates &&
+          a.repeat != PlanRepeat.payday)
+        _aside(
+          goalName.isEmpty
+              ? t.planReadyByNoteNoName
+              : t.planReadyByNote(goalName),
+          key: 'plan-ready-note',
+        ),
       if (a.repeat == PlanRepeat.payday && a.daysAfterNow == 0)
         _aside(t.planOnPayday),
       if (a.startNote(t, draft, money, old: widget.editing?.plan)
@@ -1424,11 +1436,26 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         ),
       ]),
       if (paidAccount != null)
-        _aside(
-          dueText != null
-              ? t.planPaidFromHint(paidAccount.name, dueText)
-              : t.planPaidFromHintNone(paidAccount.name),
-        ),
+        _aside(switch (dueText) {
+          // A savings goal has no payment to confirm: the forecast expects
+          // its money on the date (#418).
+          final due? when _isGoal && draft != null =>
+            goalName.isEmpty
+                ? t.planGoalPaidFromHintNoName(
+                    paidAccount.name,
+                    formatRounded(draft.amount, currency: _currency),
+                    due,
+                  )
+                : t.planGoalPaidFromHint(
+                    paidAccount.name,
+                    formatRounded(draft.amount, currency: _currency),
+                    due,
+                    goalName,
+                  ),
+          _ when _isGoal => t.planGoalPaidFromHintNone(paidAccount.name),
+          final due? => t.planPaidFromHint(paidAccount.name, due),
+          null => t.planPaidFromHintNone(paidAccount.name),
+        }),
     ];
   }
 
