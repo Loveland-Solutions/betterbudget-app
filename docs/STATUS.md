@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-19** · version 0.190.1 · schema v29 · 1688 tests pass
+**Last updated: 2026-12-19** · version 0.191.0 · schema v29 · 1696 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -11,6 +11,8 @@ feature. Keep it under about 20,000 characters. What this file said before is in
 not for reading unless the owner asks.
 
 ## Next step
+
+The forecast shows the money you have today apart from the money that comes in after it (#803, 0.191.0, the owner's pick of sketch C, 2026-12-19): under the Ledger's line, gray is what's left of today's balance and blue what comes in after today; a gold dot marks the row that spends the last of today's money, "Today's money spent 01.15", and pointing at a day says how much of each is left. Money out on a day with money in comes from that day's money in first; none on a card, and no dot over a shortfall or on a cash wallet (ADR 0004, "The money you have now, and what comes in after it"). Next: the owner uses it; their open questions (money moved in from their own savings, the phone) and the leftovers are on the board.
 
 The forecast zooms (#805, 0.189.0, the owner's request of 2026-12-18): a drag across the Ledger's chart shows only those days, framed on their own high and low, with the chips counting the same days; the days shown and **Zoom out** sit at the right of the chips' row, and Esc, another range or another account goes back (ADR 0004, "Zoom in on the forecast by dragging across it"). The phone's forecast zooms the same way (#807, 0.190.0): a sideways drag on its chart, **Zoom out** between the dates under it. Next: the owner and their wife use it.
 
