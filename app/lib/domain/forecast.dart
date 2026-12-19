@@ -498,7 +498,13 @@ class Forecast {
     this.nextPayday,
     this.nextPayAmount,
     this.endPay,
+    this.owedAccounts = const {},
   });
+
+  /// The accounts that are owed (cards, loans), as [buildForecast] was
+  /// given them: a transfer into one is paying it off, money gone, not
+  /// money moved. Kept so [zoomed] sorts its steps the same way.
+  final Set<String> owedAccounts;
 
   final DateTime start;
 
@@ -639,6 +645,119 @@ class Forecast {
 
   /// The balance once every step has happened.
   int get endBalance => steps.isEmpty ? startBalance : steps.last.balance;
+
+  /// The days [from] through [to] of this forecast, as the chart draws them
+  /// when the person drags across it to look closer (#805): it starts at
+  /// the balance [from] begins with and keeps only the steps between, so
+  /// its lowest point, its first shortfall, its last figure and the totals
+  /// the key names are those of the days in view, counted as
+  /// [buildForecast] counts them. What a wallet needs taken out and the
+  /// rows late are the whole forecast's; rows held back past the end belong
+  /// to it only when [to] is the end.
+  Forecast zoomed(DateTime from, DateTime to) {
+    if (from.isBefore(start)) from = start;
+    if (to.isAfter(end)) to = end;
+    var opening = startBalance;
+    final kept = <ForecastStep>[];
+    for (final s in steps) {
+      if (s.date.isBefore(from)) {
+        opening = s.balance;
+      } else if (!s.date.isAfter(to)) {
+        kept.add(s);
+      }
+    }
+    var low = opening, lowDate = from;
+    // Only a forecast that is short somewhere can be short in part of it;
+    // that also leaves out cash, which is filled from the bank. Today at
+    // exactly nothing isn't short until something takes it lower, as
+    // [buildForecast] has it; a later day at nothing is.
+    DateTime? firstShort =
+        isShort && (from == start ? opening < 0 : opening <= 0) ? from : null;
+    var firstShortBalance = firstShort == null ? 0 : opening;
+    var billTotal = 0, billCount = 0, inTotal = 0, expectedBills = 0;
+    var spendingTotal = 0, fundsTotal = 0;
+    var moveOut = 0, moveOutCount = 0, moveIn = 0, moveInCount = 0;
+    for (final s in kept) {
+      if (!owed && s.balance < low) {
+        low = s.balance;
+        lowDate = s.date;
+      }
+      if (isShort && s.balance <= 0 && firstShort == null) {
+        firstShort = s.date;
+        firstShortBalance = s.balance;
+      }
+      // The same sorting as [buildForecast]'s walk.
+      final r = s.row;
+      final move =
+          r.kind == RowKind.transfer &&
+          !owed &&
+          !owedAccounts.contains(r.payee);
+      if (isFunds(s)) {
+        fundsTotal -= r.amount;
+      } else if (s.spending) {
+        spendingTotal -= r.amount;
+      } else if (move && r.amount < 0) {
+        moveOut -= r.amount;
+        moveOutCount++;
+      } else if (move) {
+        moveIn += r.amount;
+        moveInCount++;
+      } else if (r.amount < 0) {
+        billTotal -= r.amount;
+        billCount++;
+        if (r.projected) expectedBills++;
+      } else if (!identical(r, payday) && !identical(r, endPay)) {
+        inTotal += r.amount;
+      }
+    }
+    return Forecast(
+      start: from,
+      startBalance: opening,
+      end: to,
+      steps: kept,
+      payday: payday,
+      low: low,
+      lowDate: lowDate,
+      fixedEnd: fixedEnd,
+      firstShort: firstShort,
+      firstShortBalance: firstShortBalance,
+      expectedBills: expectedBills,
+      spendingTotal: spendingTotal,
+      fundsTotal: fundsTotal,
+      fundsRows: fundsRows,
+      spendingAtOnce: spendingAtOnce,
+      takeOut: takeOut,
+      takeOutBy: takeOutBy,
+      billTotal: billTotal,
+      billCount: billCount,
+      inTotal: inTotal,
+      moveOut: moveOut,
+      moveOutCount: moveOutCount,
+      moveIn: moveIn,
+      moveInCount: moveInCount,
+      late: late,
+      owedAccounts: owedAccounts,
+      heldBack: to == end ? heldBack : const [],
+      owed: owed,
+      nextPayday: nextPayday,
+      nextPayAmount: nextPayAmount,
+      endPay: endPay,
+    );
+  }
+
+  /// What the band between the line and the dashed one already holds on
+  /// the morning of [day]: the budget's spending before it. A zoomed chart
+  /// starts its dashed line this far from the solid one, so the band keeps
+  /// the width it had at that day instead of starting again from nothing.
+  int bandBefore(DateTime day) {
+    var band = 0, prev = startBalance;
+    for (final s in steps) {
+      if (!s.date.isBefore(day)) break;
+      if (s.spending) band += s.balance - prev;
+      prev = s.balance;
+    }
+    return band;
+  }
 }
 
 /// [spending]: a day of what the budget expects spent ([projectSpending]),
@@ -959,6 +1078,7 @@ Forecast buildForecast({
     endPay: endPay,
     nextPayAmount: until == null ? after?.amount : null,
     fixedEnd: until != null,
+    owedAccounts: owedAccounts,
   );
 }
 

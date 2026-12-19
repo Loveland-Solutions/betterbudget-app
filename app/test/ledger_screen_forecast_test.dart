@@ -493,6 +493,99 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      find.text('Drag across the chart to look closer at those days.'),
+      findsOneWidget,
+    );
+    await tidy(tester, db);
+  });
+
+  testWidgets('drag across the chart to look closer; Zoom out goes back', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester);
+    final chart = find.byKey(const ValueKey('forecast-events'));
+    final zoomOut = find.byKey(const ValueKey('forecast-zoom-out'));
+    final days = find.byKey(const ValueKey('forecast-zoomed-days'));
+    final box = tester.getRect(chart);
+    Future<void> drag(double from, double by) async {
+      final g = await tester.startGesture(
+        box.centerLeft + Offset(box.width * from, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await g.moveBy(Offset(box.width * by / 2, 0));
+      await tester.pump();
+      await g.moveBy(Offset(box.width * by / 2, 0));
+      await tester.pump();
+      await g.up();
+      await settle(tester);
+    }
+
+    expect(zoomOut, findsNothing);
+    // While the button is down, the days being picked are washed in blue
+    // with their first and last dates under them.
+    final g = await tester.startGesture(
+      box.centerLeft + Offset(box.width * 0.2, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await g.moveBy(const Offset(20, 0));
+    await tester.pump();
+    await g.moveBy(Offset(box.width * 0.4 - 20, 0));
+    await tester.pump();
+    await expectLater(
+      find.byType(ForecastPanel),
+      matchesGoldenFile('goldens/forecast_zoom_pick.png'),
+    );
+    await g.up();
+    await settle(tester);
+    expect(zoomOut, findsOneWidget);
+    expect(find.text('Zoom out'), findsOneWidget);
+    expect(tester.widget<Text>(days).data, '09.21–10.02');
+    // The chips count the days in view: one bill in them, and no pay.
+    expect(find.textContaining('Money in'), findsNothing);
+    await expectLater(
+      find.byType(ForecastPanel),
+      matchesGoldenFile('goldens/forecast_zoomed.png'),
+    );
+    await tapAndWait(tester, zoomOut);
+    expect(zoomOut, findsNothing);
+    expect(find.textContaining('Money in'), findsOneWidget);
+
+    // Right to left picks the same way, and Esc goes back with no click
+    // on the chart first.
+    await drag(0.7, -0.4);
+    expect(zoomOut, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(zoomOut, findsNothing);
+
+    // Another range drops the zoom.
+    await drag(0.2, 0.4);
+    expect(zoomOut, findsOneWidget);
+    await tapAndWait(
+      tester,
+      find.byKey(const ValueKey('forecast-span-days90')),
+    );
+    expect(zoomOut, findsNothing);
+    await tidy(tester, db);
+  });
+
+  testWidgets('a click on a bill that wobbles still opens it', (tester) async {
+    final db = await pumpLedger(tester);
+    final rent = find.byKey(const ValueKey('forecast-event-2026.09.20'));
+    // A trackpad's press drifts a few points: still a click, not a zoom.
+    final g = await tester.startGesture(
+      tester.getCenter(rent) + const Offset(0, -6),
+      kind: PointerDeviceKind.mouse,
+    );
+    await g.moveBy(const Offset(3, 0));
+    await tester.pump();
+    await g.moveBy(const Offset(2, 0));
+    await tester.pump();
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('forecast-zoom-out')), findsNothing);
+    expect(find.text('Edit'), findsOneWidget);
     await tidy(tester, db);
   });
 

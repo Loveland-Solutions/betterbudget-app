@@ -1250,6 +1250,18 @@ class WordsMn extends Words {
       'Дээрх товчнуудаар хэр хол харахыг өөрчилж болно.';
 
   @override
+  String get planForecastWhatZoom =>
+      'Графикийн дээгүүр чирж, тэр өдрүүдийг ойроос харна.';
+
+  @override
+  String forecastZoomedDays(String from, String to) {
+    return '$from–$to';
+  }
+
+  @override
+  String get forecastZoomOut => 'Бүгдийг харах';
+
+  @override
   String planRailOut(String amount) {
     return 'Зарлага −$amount';
   }

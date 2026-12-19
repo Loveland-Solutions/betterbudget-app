@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -656,7 +657,6 @@ class ForecastPanel extends StatelessWidget {
     String money(int v) => roundedIn(context, v.abs());
     final says = forecastSays(t, f, money);
     final headline = says.headline;
-    var detail = says.detail;
     // The budget's spending used to be a tail glued onto this line, as did
     // "N of them expected". Both are gone: the tooltip's "if the budget is
     // followed" covers the first, and the bill list's own rows say which are
@@ -676,51 +676,6 @@ class ForecastPanel extends StatelessWidget {
         !(worstCase?.offered ?? false) &&
         !f.shortNow &&
         (f.paydayCounted || f.heldBack.isNotEmpty);
-    // The key to the rail: what each tick is, counted on its own side with
-    // its own sign. "4 bills" alone was wrong once the income had a tick
-    // (owner, 2026-11-08).
-    // Money moved between the person's own accounts is its own kind, named
-    // by the word the register already puts on that row (owner, 2026-11-09:
-    // "Money In / Money Out / Transfer"). The sign says which way it went,
-    // as it does everywhere else, and each part shows only while there is
-    // something for it. No counts: "4 money out" is not English, and the
-    // rail's ticks are countable where they stand.
-    final rail = <(_Part?, String)>[
-      if (f.billTotal > 0) (_Part.out, t.planRailOut(money(f.billTotal))),
-      // What the budget plans to spend. It has no tick, because it has no
-      // date: it is the band between the line and the dashed one above it.
-      // Without it the card's own arithmetic stopped tying — the line ended
-      // below what the bills and the income came to, and nothing on the
-      // card accounted for the difference (#398).
-      // While the switches are on offer the chip stays, even at nothing
-      // left, so the switch that took it to nothing can be untaken (#760).
-      if (f.spendingTotal > 0 || (worstCase?.offered ?? false))
-        (
-          _Part.spend,
-          f.spendingAtOnce
-              ? t.planRailSpendAtOnce(money(f.spendingTotal))
-              : t.planRailSpend(money(f.spendingTotal)),
-        ),
-      // What's in the Funds, spent today: the second switch (#760).
-      if (f.fundsTotal > 0) (_Part.spend, t.planRailFunds(money(f.fundsTotal))),
-      if (f.moveOut > 0) (_Part.out, t.planRailMoveOut(money(f.moveOut))),
-      if (f.moveIn > 0) (_Part.income, t.planRailMoveIn(money(f.moveIn))),
-      if (f.rowSteps.any(
-        (s) => s.row.amount > 0 && s.row.kind != RowKind.transfer,
-      ))
-        (
-          _Part.income,
-          t.planRailIn(
-            money(
-              f.rowSteps
-                  .where(
-                    (s) => s.row.amount > 0 && s.row.kind != RowKind.transfer,
-                  )
-                  .fold(0, (a, s) => a + s.row.amount),
-            ),
-          ),
-        ),
-    ];
     // Words only for what the chart cannot show (owner, 2026-11-08: "I don't
     // need you to use language so much. Use the chart to explain"). With a
     // chart to read, the figures sit at their own points: the dip carries
@@ -883,11 +838,16 @@ class ForecastPanel extends StatelessWidget {
             child: _ForecastBody(
               f: f,
               onOpen: onOpen,
-              detail: detail,
+              detailOf: (g) => forecastSays(t, g, money).detail,
               // A credit account keeps its own words: there a bill is a
               // charge and money in is a payment, and the signs run the
               // other way, so the key's "Money out −₮…" would read backwards.
-              parts: f.owed || rail.isEmpty ? [(null, detail)] : rail,
+              partsOf: (g) {
+                final rail = _railOf(context, g, worstCase);
+                return g.owed || rail.isEmpty
+                    ? [(null, forecastSays(t, g, money).detail)]
+                    : rail;
+              },
               worstCase: f.owed ? null : worstCase,
             ),
           ),
@@ -895,6 +855,62 @@ class ForecastPanel extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The key to the chart, for [f]: the whole forecast, or the days zoomed
+/// in on (#805), so the chips always count what the line draws.
+List<(_Part?, String)> _railOf(
+  BuildContext context,
+  Forecast f,
+  WorstCase? worstCase,
+) {
+  final t = context.t;
+  String money(int v) => roundedIn(context, v.abs());
+  // The key to the rail: what each tick is, counted on its own side with
+  // its own sign. "4 bills" alone was wrong once the income had a tick
+  // (owner, 2026-11-08).
+  // Money moved between the person's own accounts is its own kind, named
+  // by the word the register already puts on that row (owner, 2026-11-09:
+  // "Money In / Money Out / Transfer"). The sign says which way it went,
+  // as it does everywhere else, and each part shows only while there is
+  // something for it. No counts: "4 money out" is not English, and the
+  // rail's ticks are countable where they stand.
+  return <(_Part?, String)>[
+    if (f.billTotal > 0) (_Part.out, t.planRailOut(money(f.billTotal))),
+    // What the budget plans to spend. It has no tick, because it has no
+    // date: it is the band between the line and the dashed one above it.
+    // Without it the card's own arithmetic stopped tying — the line ended
+    // below what the bills and the income came to, and nothing on the
+    // card accounted for the difference (#398).
+    // While the switches are on offer the chip stays, even at nothing
+    // left, so the switch that took it to nothing can be untaken (#760).
+    if (f.spendingTotal > 0 || (worstCase?.offered ?? false))
+      (
+        _Part.spend,
+        f.spendingAtOnce
+            ? t.planRailSpendAtOnce(money(f.spendingTotal))
+            : t.planRailSpend(money(f.spendingTotal)),
+      ),
+    // What's in the Funds, spent today: the second switch (#760).
+    if (f.fundsTotal > 0) (_Part.spend, t.planRailFunds(money(f.fundsTotal))),
+    if (f.moveOut > 0) (_Part.out, t.planRailMoveOut(money(f.moveOut))),
+    if (f.moveIn > 0) (_Part.income, t.planRailMoveIn(money(f.moveIn))),
+    if (f.rowSteps.any(
+      (s) => s.row.amount > 0 && s.row.kind != RowKind.transfer,
+    ))
+      (
+        _Part.income,
+        t.planRailIn(
+          money(
+            f.rowSteps
+                .where(
+                  (s) => s.row.amount > 0 && s.row.kind != RowKind.transfer,
+                )
+                .fold(0, (a, s) => a + s.row.amount),
+          ),
+        ),
+      ),
+  ];
 }
 
 /// The three things a forecast is made of, as the key names them and the
@@ -909,14 +925,17 @@ class _ForecastBody extends StatefulWidget {
   const _ForecastBody({
     required this.f,
     required this.onOpen,
-    required this.detail,
-    required this.parts,
+    required this.detailOf,
+    required this.partsOf,
     this.worstCase,
   });
   final Forecast f;
   final ValueChanged<RegisterRow>? onOpen;
-  final String detail;
-  final List<(_Part?, String)> parts;
+
+  /// The words under the title when there are no chips, and the chips, for
+  /// the forecast as drawn: the whole of it or the days zoomed in on.
+  final String Function(Forecast) detailOf;
+  final List<(_Part?, String)> Function(Forecast) partsOf;
   final WorstCase? worstCase;
 
   @override
@@ -926,14 +945,29 @@ class _ForecastBody extends StatefulWidget {
 class _ForecastBodyState extends State<_ForecastBody> {
   final _lit = ValueNotifier<_Part?>(null);
 
+  /// The days the person dragged across to look closer at (#805); null
+  /// while the chart shows the whole forecast. Held here, not in the chart,
+  /// so the chips above it count the same days the line draws.
+  ({DateTime from, DateTime to})? _zoom;
+
   @override
   void didUpdateWidget(_ForecastBody old) {
     super.didUpdateWidget(old);
-    // A chip that goes away under the pointer never hears it leave, and
-    // its part would stay lit on the next chart.
-    if (_lit.value != null && !widget.parts.any((p) => p.$1 == _lit.value)) {
-      _lit.value = null;
+    // Another range: the stretch picked from the old one may not be in it.
+    final z = _zoom;
+    if (z != null &&
+        (widget.f.start != old.f.start ||
+            widget.f.end != old.f.end ||
+            z.to.isAfter(widget.f.end))) {
+      _zoom = null;
     }
+  }
+
+  void _zoomTo(DateTime from, DateTime to) =>
+      setState(() => _zoom = (from: from, to: to));
+
+  void _zoomOut() {
+    if (_zoom != null) setState(() => _zoom = null);
   }
 
   @override
@@ -944,19 +978,58 @@ class _ForecastBodyState extends State<_ForecastBody> {
 
   @override
   Widget build(BuildContext context) {
-    final f = widget.f;
+    final z = _zoom;
+    final f = z == null ? widget.f : widget.f.zoomed(z.from, z.to);
+    final parts = widget.partsOf(f);
+    // A chip that goes away under the pointer never hears it leave, and
+    // its part would stay lit on the next chart.
+    if (_lit.value != null && !parts.any((p) => p.$1 == _lit.value)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _lit.value = null;
+      });
+    }
+    final Widget key;
+    if (f.rowSteps.isEmpty) {
+      key = z != null && f.bandTotal == 0
+          ? const SizedBox.shrink()
+          : Text(
+              widget.detailOf(f),
+              style: onest(13, color: Mid.ink3, tabular: true),
+            );
+    } else {
+      key = _BillsLink(
+        parts: parts,
+        f: f,
+        onOpen: widget.onOpen,
+        lit: _lit,
+        worstCase: widget.worstCase,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (f.rowSteps.isEmpty)
-          Text(widget.detail, style: onest(13, color: Mid.ink3, tabular: true))
+        if (z == null)
+          key
         else
-          _BillsLink(
-            parts: widget.parts,
-            f: f,
-            onOpen: widget.onOpen,
-            lit: _lit,
-            worstCase: widget.worstCase,
+          // Which days are drawn, and the way back, on the chips' row and
+          // not over the plot, where the line's high end runs (code review).
+          Row(
+            children: [
+              Expanded(
+                child: Align(alignment: Alignment.centerLeft, child: key),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                context.t.forecastZoomedDays(
+                  shortDate(f.start),
+                  shortDate(f.end),
+                ),
+                key: const ValueKey('forecast-zoomed-days'),
+                style: onest(11, color: Mid.ink3, tabular: true),
+              ),
+              const SizedBox(width: 8),
+              _ZoomOut(onTap: _zoomOut),
+            ],
           ),
         const SizedBox(height: 10),
         Expanded(
@@ -968,6 +1041,11 @@ class _ForecastBodyState extends State<_ForecastBody> {
             constraints: const BoxConstraints(minHeight: 132),
             child: _ForecastChart(
               f: f,
+              bandBefore: z == null ? 0 : widget.f.bandBefore(z.from),
+              startsToday: f.start == widget.f.start,
+              zoomed: z != null,
+              onZoom: _zoomTo,
+              onZoomOut: _zoomOut,
               onOpen: widget.onOpen,
               lit: _lit,
               band: widget.worstCase?.band,
@@ -1752,6 +1830,11 @@ class _WhatIsItState extends State<_WhatIsIt> {
                 ),
                 style: style.copyWith(color: Mid.ink2),
               ),
+              const SizedBox(height: 8),
+              Text(
+                t.planForecastWhatZoom,
+                style: style.copyWith(color: Mid.ink2),
+              ),
             ],
           ),
         ),
@@ -1765,7 +1848,8 @@ class _WhatIsItState extends State<_WhatIsIt> {
             '${t.planForecastWhatLabel}. ${t.planForecastWhatOne} '
             '${t.planForecastWhatTwo} '
             '${widget.hasBand ? '${widget.atOnce ? t.planForecastWhatBandAtOnce : t.planForecastWhatBand} ' : ''}'
-            '${t.planForecastWhatThree} ${t.planForecastWhatFour}',
+            '${t.planForecastWhatThree} ${t.planForecastWhatFour} '
+            '${t.planForecastWhatZoom}',
         button: true,
         excludeSemantics: true,
         child: Hoverable(
@@ -2395,13 +2479,13 @@ class _BillLineState extends State<_BillLine> {
 
 /// Where things sit on the chart; shared by the painter and the dot targets.
 class _ChartGeometry {
-  _ChartGeometry(this.f, Size size) : w = size.width {
+  _ChartGeometry(this.f, Size size, {this.bandBefore = 0}) : w = size.width {
     h = size.height - _labelBand - _railBand;
     // The same walk without the budget's own spending: where the line
     // would run if only the dated rows happened (#398). It is never below
     // the line itself, so it only ever asks for room above.
     bare = <int>[];
-    var running = f.startBalance, prev = f.startBalance;
+    var running = bareStart, prev = f.startBalance;
     for (final s in f.steps) {
       final delta = s.balance - prev;
       prev = s.balance;
@@ -2411,7 +2495,7 @@ class _ChartGeometry {
     final values = [
       f.startBalance,
       ...f.steps.map((s) => s.balance),
-      if (f.bandTotal > 0) ...bare,
+      if (f.bandTotal > 0) ...[bareStart, ...bare],
     ];
     var hi = values.reduce((a, b) => a > b ? a : b);
     var lo = values.reduce((a, b) => a < b ? a : b);
@@ -2472,6 +2556,26 @@ class _ChartGeometry {
   }
 
   static const _labelBand = 16.0, _railBand = 14.0, _sameDay = 5.0;
+
+  /// On a zoomed chart (#805), what the band already held at its first day
+  /// ([Forecast.bandBefore]); 0 on the whole forecast.
+  final int bandBefore;
+
+  /// Where the dashed line starts: the line's own start, less what the
+  /// budget had already spent before the first day shown.
+  int get bareStart => f.startBalance - bandBefore;
+
+  /// The day at [dx] across the chart, by the calendar as the forecast
+  /// builds its days (adding a Duration lands an hour short across a
+  /// daylight-saving change), kept between the first day and the last.
+  DateTime dayAt(double dx) {
+    final days = f.end.difference(f.start).inDays;
+    return DateTime(
+      f.start.year,
+      f.start.month,
+      f.start.day + (dx / w * _span).round().clamp(0, days),
+    );
+  }
 
   /// The balance after each of [Forecast.steps] counting only the dated
   /// rows: the top of the band that shows what the budget plans to spend.
@@ -2625,9 +2729,27 @@ class _ForecastChart extends StatefulWidget {
     required this.f,
     required this.onOpen,
     required this.lit,
+    required this.onZoom,
+    required this.onZoomOut,
+    this.bandBefore = 0,
+    this.startsToday = true,
+    this.zoomed = false,
     this.band,
   });
+
+  /// The forecast as drawn: the whole of it, or the days zoomed in on.
   final Forecast f;
+
+  /// What the band already held at [f]'s first day (#805).
+  final int bandBefore;
+
+  /// [f] starts today, so its line starts beside the Working figure.
+  final bool startsToday;
+
+  /// The person dragged out days to look closer at (#805); Esc goes back.
+  final bool zoomed;
+  final void Function(DateTime from, DateTime to) onZoom;
+  final VoidCallback onZoomOut;
 
   /// What the band holds through a day, for the card that lists it when
   /// the pointer is on the band (#760); null, no card.
@@ -2652,6 +2774,84 @@ class _ForecastChartState extends State<_ForecastChart> {
   final _where = _Where();
 
   List<_ChartEvent> _events = const [];
+
+  /// Where a drag across the chart started and where the pointer is now,
+  /// once it has gone far enough to be a pick (#805).
+  (double, double)? _pick;
+
+  /// Where the button went down, while it is down.
+  Offset? _press;
+
+  /// Narrower than this, a drag is a click that wobbled: a trackpad's
+  /// press drifts a few points, and the drag would take the click from the
+  /// bill under it (code review).
+  static const _leastPick = 8.0;
+
+  /// Focus taken by a pick, so Esc reaches the chart, isn't the keyboard
+  /// arriving: it doesn't open the first bill's card.
+  bool _quietFocus = false;
+
+  void _pickStart(DragStartDetails d) => _press = d.localPosition;
+
+  void _pickMove(DragUpdateDetails d) {
+    final press = _press;
+    if (press == null) return;
+    final dx = d.localPosition.dx;
+    if (_pick == null) {
+      if ((dx - press.dx).abs() < _leastPick) return;
+      _goTo(null);
+      _leaveBand();
+      if (_portal.isShowing) _portal.hide();
+    }
+    setState(() {
+      _scrub = null;
+      _bandX = null;
+      _pick = (press.dx, dx);
+    });
+  }
+
+  void _pickEnd() {
+    final p = _pick, press = _press;
+    _press = null;
+    if (p == null) {
+      // It never went far enough: a click, as a tap would be.
+      if (press != null && widget.onOpen != null) {
+        _hover(press);
+        _open();
+      }
+      return;
+    }
+    setState(() => _pick = null);
+    if (_where.size.isEmpty) return;
+    final g = _ChartGeometry(widget.f, _where.size);
+    final a = g.dayAt(p.$1 < p.$2 ? p.$1 : p.$2);
+    final b = g.dayAt(p.$1 < p.$2 ? p.$2 : p.$1);
+    // A single day can't be drawn as a stretch: it needs two to run
+    // between.
+    if (!b.isAfter(a)) return;
+    _at = null;
+    widget.onZoom(a, b);
+    // So Esc reaches the chart after a zoom made with the mouse alone.
+    if (!_focus.hasFocus) {
+      _quietFocus = true;
+      _focus.requestFocus();
+    }
+  }
+
+  void _pickCancel() {
+    _press = null;
+    if (_pick != null) setState(() => _pick = null);
+  }
+
+  @override
+  void didUpdateWidget(_ForecastChart old) {
+    super.didUpdateWidget(old);
+    // Other days drawn: the event the card was on is another one now.
+    if (old.f.start != widget.f.start || old.f.end != widget.f.end) {
+      _at = null;
+      if (_portal.isShowing) _portal.hide();
+    }
+  }
 
   /// The event the pointer or the keyboard is on.
   int? _at;
@@ -2705,7 +2905,7 @@ class _ForecastChartState extends State<_ForecastChart> {
     if (widget.band == null || f.bandTotal == 0 || _where.size.isEmpty) {
       return false;
     }
-    final g = _ChartGeometry(f, _where.size);
+    final g = _ChartGeometry(f, _where.size, bandBefore: widget.bandBefore);
     var i = -1;
     for (var k = 0; k < f.steps.length; k++) {
       if (g.xs[k] <= at.dx) i = k;
@@ -2782,8 +2982,13 @@ class _ForecastChartState extends State<_ForecastChart> {
         _step(-1);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.escape:
-        if (_on == null) return KeyEventResult.ignored;
-        _goTo(null);
+        // The card first, then the zoom: Esc steps back one thing at a time.
+        if (_on != null) {
+          _goTo(null);
+          return KeyEventResult.handled;
+        }
+        if (!widget.zoomed) return KeyEventResult.ignored;
+        widget.onZoomOut();
         return KeyEventResult.handled;
       case LogicalKeyboardKey.enter:
       case LogicalKeyboardKey.numpadEnter:
@@ -2797,7 +3002,8 @@ class _ForecastChartState extends State<_ForecastChart> {
 
   @override
   Widget build(BuildContext context) {
-    _events = _eventsOf(widget.f);
+    final f = widget.f;
+    _events = _eventsOf(f);
     final at = _on;
     final canOpen = widget.onOpen != null && _events.isNotEmpty;
     return CompositedTransformTarget(
@@ -2806,9 +3012,9 @@ class _ForecastChartState extends State<_ForecastChart> {
         controller: _portal,
         overlayChildBuilder: (context) {
           if (at == null && _bandX != null && widget.band != null) {
-            if (!identical(_bandFor, widget.f)) {
-              _bandFor = widget.f;
-              _bandParts = widget.band!(widget.f.end);
+            if (!identical(_bandFor, f)) {
+              _bandFor = f;
+              _bandParts = widget.band!(f.end);
             }
             if (_bandParts.isEmpty) return const SizedBox.shrink();
             return CompositedTransformFollower(
@@ -2826,7 +3032,7 @@ class _ForecastChartState extends State<_ForecastChart> {
               child: Align(
                 alignment: Alignment.topLeft,
                 child: IgnorePointer(
-                  child: _BandCard(parts: _bandParts, end: widget.f.end),
+                  child: _BandCard(parts: _bandParts, end: f.end),
                 ),
               ),
             );
@@ -2847,42 +3053,57 @@ class _ForecastChartState extends State<_ForecastChart> {
             child: Align(
               alignment: Alignment.topLeft,
               child: IgnorePointer(
-                child: _BillCard(lines: _events[at].lines, owed: widget.f.owed),
+                child: _BillCard(lines: _events[at].lines, owed: f.owed),
               ),
             ),
           );
         },
         child: Focus(
           focusNode: _focus,
-          canRequestFocus: canOpen,
+          // Zoomed in, the chart can hold focus even with no bill in view,
+          // so Esc can take it back out (code review).
+          canRequestFocus: canOpen || widget.zoomed,
           skipTraversal: !canOpen,
           // Tab onto the chart lands on the first event, so the keyboard
           // alone shows where it is; leaving puts the card away.
-          onFocusChange: (has) => has ? _step(1) : _goTo(null),
+          onFocusChange: (has) {
+            if (has && _quietFocus) {
+              _quietFocus = false;
+            } else if (has) {
+              _step(1);
+            } else {
+              _goTo(null);
+            }
+          },
           onKeyEvent: _onKey,
           child: CustomMultiChildLayout(
-            delegate: _ChartLayout(widget.f, _events, _where),
+            delegate: _ChartLayout(f, _events, _where),
             children: [
               LayoutId(
                 id: 'paint',
                 child: CustomPaint(
                   painter: _ForecastPainter(
-                    widget.f,
+                    f,
                     CurrencyScope.of(context),
+                    bandBefore: widget.bandBefore,
+                    zoomed: !widget.startsToday,
+                    pick: _pick,
                     highlightX: at == null ? null : _where.xs[at],
                     // Not on a card: a bare figure there doesn't say whether
                     // it is owed or in credit, and every other figure on a
                     // card's forecast does.
-                    scrubX: at == null && !widget.f.owed ? _scrub : null,
+                    scrubX: at == null && !f.owed && _pick == null
+                        ? _scrub
+                        : null,
                     // Named on the chart, by the chip's own name (#760: a
                     // first reader couldn't tell what the band was); a card
                     // has no chip, so its name carries the figure.
-                    bandLabel: widget.f.bandTotal == 0
+                    bandLabel: f.bandTotal == 0
                         ? null
-                        : widget.f.owed
+                        : f.owed
                         ? context.t.planBandLabel(
                             formatRounded(
-                              widget.f.bandTotal,
+                              f.bandTotal,
                               currency: CurrencyScope.of(context),
                             ),
                           )
@@ -2906,7 +3127,9 @@ class _ForecastChartState extends State<_ForecastChart> {
                   cursor: canOpen && at != null
                       ? SystemMouseCursors.click
                       : MouseCursor.defer,
-                  onHover: (e) => _hover(e.localPosition),
+                  onHover: (e) {
+                    if (_pick == null) _hover(e.localPosition);
+                  },
                   onExit: (_) {
                     if (_scrub != null || _bandX != null) {
                       setState(() {
@@ -2921,6 +3144,13 @@ class _ForecastChartState extends State<_ForecastChart> {
                   child: GestureDetector(
                     key: const ValueKey('forecast-events'),
                     behavior: HitTestBehavior.opaque,
+                    // Press and drag sideways to pick days to look closer
+                    // at (#805). A click that hardly moves is still a click.
+                    dragStartBehavior: DragStartBehavior.down,
+                    onHorizontalDragStart: _pickStart,
+                    onHorizontalDragUpdate: _pickMove,
+                    onHorizontalDragEnd: (_) => _pickEnd(),
+                    onHorizontalDragCancel: _pickCancel,
                     onTapUp: widget.onOpen == null
                         ? null
                         : (d) {
@@ -2989,6 +3219,37 @@ class _ChartLayout extends MultiChildLayoutDelegate {
   @override
   bool shouldRelayout(_ChartLayout old) =>
       old.f != f || old.events.length != events.length;
+}
+
+/// Back to the whole forecast from a stretch the person dragged out
+/// (#805). Shown only while zoomed in; Esc on the chart does the same.
+class _ZoomOut extends StatelessWidget {
+  const _ZoomOut({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Hoverable(
+    key: const ValueKey('forecast-zoom-out'),
+    onTap: onTap,
+    builder: (hover) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: hover ? Mid.hover : Mid.card,
+        border: Border.all(color: Mid.rule),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.zoom_out, size: 14, color: Mid.ink2),
+            const SizedBox(width: 4),
+            Text(context.t.forecastZoomOut, style: onest(11, color: Mid.ink2)),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// What a forecast dot stands for.
@@ -3100,9 +3361,24 @@ class _ForecastPainter extends CustomPainter {
     this.bandLabel,
     required this.lowWord,
     required this.lit,
+    this.bandBefore = 0,
+    this.zoomed = false,
+    this.pick,
   }) : super(repaint: lit);
   final Currency currency;
   final Forecast f;
+
+  /// What the band already held at the first day shown (#805).
+  final int bandBefore;
+
+  /// [f] is a stretch of the forecast the person dragged out (#805): it
+  /// doesn't start today, so the dot that ties the line to the Working
+  /// figure isn't drawn.
+  final bool zoomed;
+
+  /// The stretch being dragged across, left and right, while the button is
+  /// still down (#805).
+  final (double, double)? pick;
 
   /// "Lowest", set before the dip's figure: with three figures on the line
   /// a first reader could not tell which was which.
@@ -3128,7 +3404,7 @@ class _ForecastPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final g = _ChartGeometry(f, size);
+    final g = _ChartGeometry(f, size, bandBefore: bandBefore);
     final w = g.w, h = g.h;
     final y = g.y;
     final zero = y(0);
@@ -3162,15 +3438,15 @@ class _ForecastPainter extends CustomPainter {
     // the whole of it, and it widens as the month goes on. Money out is
     // ordinary ink (rule 2): the band takes no colour of its own.
     if (f.bandTotal > 0) {
-      final barePts = <Offset>[Offset(0, y(f.startBalance))];
+      final barePts = <Offset>[Offset(0, y(g.bareStart))];
       for (var i = 0; i < f.steps.length; i++) {
         if (f.steps[i].spending) continue;
         final sx = g.xs[i];
         barePts
-          ..add(Offset(sx, y(i == 0 ? f.startBalance : g.bare[i - 1])))
+          ..add(Offset(sx, y(i == 0 ? g.bareStart : g.bare[i - 1])))
           ..add(Offset(sx, y(g.bare[i])));
       }
-      barePts.add(Offset(w, y(g.bare.isEmpty ? f.startBalance : g.bare.last)));
+      barePts.add(Offset(w, y(g.bare.isEmpty ? g.bareStart : g.bare.last)));
       final barePath = _roundedThrough(barePts, 5);
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(0, -4, w, h + 4));
@@ -3426,22 +3702,24 @@ class _ForecastPainter extends CustomPainter {
     }
 
     // Where the line begins: the Working balance beside it, marked so the
-    // two are seen to be one number.
-    final startAt = Offset(0, y(f.startBalance));
-    canvas.drawCircle(
-      startAt,
-      9,
-      Paint()..color = Mid.blue.withValues(alpha: 0.2),
-    );
-    canvas.drawCircle(startAt, 4.5, Paint()..color = Mid.ink);
-    canvas.drawCircle(
-      startAt,
-      4.5,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = Mid.blue,
-    );
+    // two are seen to be one number. A zoomed chart begins on another day.
+    if (!zoomed) {
+      final startAt = Offset(0, y(f.startBalance));
+      canvas.drawCircle(
+        startAt,
+        9,
+        Paint()..color = Mid.blue.withValues(alpha: 0.2),
+      );
+      canvas.drawCircle(startAt, 4.5, Paint()..color = Mid.ink);
+      canvas.drawCircle(
+        startAt,
+        4.5,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = Mid.blue,
+      );
+    }
 
     // The figures sit at their points, and only where nothing else on the
     // card says them: the dip, drawn large, and where you land.
@@ -3585,6 +3863,31 @@ class _ForecastPainter extends CustomPainter {
       );
     }
 
+    // A zoomed line starts on another day than today, with no Working
+    // figure beside it: what that day starts with is half of what the
+    // person zoomed in to see (budget app review). Not when the dip is
+    // that same point.
+    if (zoomed && (!bigLow || f.low != f.startBalance)) {
+      final startY = y(f.startBalance);
+      tag(
+        amount(f.startBalance),
+        Offset(0, startY),
+        under && f.startBalance <= 0 ? Mid.coral : Mid.ink,
+        15,
+        [(true, true), (true, false)],
+        weight: 600,
+      );
+      canvas.drawCircle(Offset(0, startY), 3.5, Paint()..color = Mid.card);
+      canvas.drawCircle(
+        Offset(0, startY),
+        3.5,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Mid.blue,
+      );
+    }
+
     // Just dates: where it starts, the dip, and where it stops. The dip's
     // own date always shows — with no sentence left to say it, "down to
     // ₮91,000" with no day attached cannot be acted on, and in the
@@ -3618,14 +3921,7 @@ class _ForecastPainter extends CustomPainter {
     // The day under the pointer: a hairline, a dot on the line, and that
     // day's date and balance. Last, so it sits over everything else.
     if (scrubX case final sx?) {
-      final days = f.end.difference(f.start).inDays;
-      // By the calendar, as the forecast builds its days: adding a
-      // Duration lands an hour short across a daylight-saving change.
-      final day = DateTime(
-        f.start.year,
-        f.start.month,
-        f.start.day + (sx / w * g._span).round().clamp(0, days),
-      );
+      final day = g.dayAt(sx);
       var balance = f.startBalance;
       for (final s in f.steps) {
         if (s.date.isAfter(day)) break;
@@ -3685,6 +3981,47 @@ class _ForecastPainter extends CustomPainter {
       date.paint(canvas, Offset(box.left + 10, box.top + 6));
       figure.paint(canvas, Offset(box.left + 10, box.top + 8 + date.height));
     }
+    if (pick case final at?) _paintPick(canvas, g, at);
+  }
+
+  /// The stretch being dragged across (#805): a wash over the plot between
+  /// the two edges, an edge line at each, and the first and last day it
+  /// takes in under them, where the chart's own dates go.
+  void _paintPick(Canvas canvas, _ChartGeometry g, (double, double) at) {
+    final (a, b) = at;
+    final left = a < b ? a : b, right = a < b ? b : a;
+    final l = left.clamp(0.0, g.w), r = right.clamp(0.0, g.w);
+    final bottom = g.railY + _ChartGeometry._railBand / 2;
+    // The chart's own dates make way for the two being picked.
+    canvas.drawRect(
+      Rect.fromLTRB(-2, g.datesY - 1, g.w + 2, g.datesY + 16),
+      Paint()..color = Mid.card,
+    );
+    canvas.drawRect(
+      Rect.fromLTRB(l, 0, r, bottom),
+      Paint()..color = Mid.blue.withValues(alpha: 0.16),
+    );
+    final edge = Paint()
+      ..color = Mid.blue
+      ..strokeWidth = 1.5;
+    canvas.drawLine(Offset(l, 0), Offset(l, bottom), edge);
+    canvas.drawLine(Offset(r, 0), Offset(r, bottom), edge);
+    final from = shortDate(g.dayAt(l)), to = shortDate(g.dayAt(r));
+    final fromW = _widthOf(from), toW = _widthOf(to);
+    _label(
+      canvas,
+      from,
+      Offset(_within(l - fromW / 2, 0, g.w - fromW), g.datesY),
+      Mid.blue,
+    );
+    if (r - l > (fromW + toW) / 2 + 8) {
+      _label(
+        canvas,
+        to,
+        Offset(_within(r - toW / 2, 0, g.w - toW), g.datesY),
+        Mid.blue,
+      );
+    }
   }
 
   double _widthOf(String text) => (TextPainter(
@@ -3731,6 +4068,9 @@ class _ForecastPainter extends CustomPainter {
       old.currency != currency ||
       old.highlightX != highlightX ||
       old.scrubX != scrubX ||
+      old.pick != pick ||
+      old.zoomed != zoomed ||
+      old.bandBefore != bandBefore ||
       old.lowWord != lowWord;
 }
 

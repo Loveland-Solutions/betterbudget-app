@@ -1291,6 +1291,18 @@ class WordsEn extends Words {
       'You can change how far ahead it looks with the buttons above.';
 
   @override
+  String get planForecastWhatZoom =>
+      'Drag across the chart to look closer at those days.';
+
+  @override
+  String forecastZoomedDays(String from, String to) {
+    return '$from–$to';
+  }
+
+  @override
+  String get forecastZoomOut => 'Zoom out';
+
+  @override
   String planRailOut(String amount) {
     return 'Money out −$amount';
   }
