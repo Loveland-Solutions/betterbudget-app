@@ -4189,10 +4189,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     final bill = p.bill, found = p.row;
     final planned = bill.planCategoryId;
     // A split is that bill only with a line in its category.
-    final tie =
-        planned != null &&
-        (found.kind == RowKind.simple ||
-            found.splitLines.any((l) => l.accountId == planned));
+    final tie = planned != null && billTiesRow(found, planned);
     final paidPart = billPaidPart(p);
     final short = bill.amount.abs() - paidPart.abs();
     final rest = keepRest && short > 0 && bill.kind == RowKind.simple
@@ -4539,7 +4536,9 @@ class _LedgerScreenState extends State<LedgerScreen>
     final due =
         bill ??
         switch (plan) {
-          final p? => Budget.billDate(
+          final p? => Budget.billOf(
+            data.prefs,
+            r.txnId,
             p,
             r.date,
             pay: pay,
@@ -5538,14 +5537,51 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// payee is remembered for [c] as well, in the same undo.
   /// What a transfer into another budget's account is spent under in the
   /// budget it leaves (#675, piece 4): a setting on the row, with Undo.
-  Future<void> _spentAs(RegisterRow r, AccountInfo? c) => _setPref(
-    spentAsKey(r.txnId),
-    c == null ? null : '${c.id}',
-    c == null
-        ? context.t.ledgerExchangedNoCategory
-        : context.t.ledgerFiledUnder(c.name),
-    toast: true,
-  );
+  /// Filed under a bill's category, it pays the bill, and one of another
+  /// category it was taken as paying is to pay again (#725).
+  Future<void> _spentAs(RegisterRow r, AccountInfo? c) async {
+    final t = context.t;
+    final over = _loaded, data = _data;
+    if (data?.prefs[spentAsKey(r.txnId)] == (c == null ? null : '${c.id}')) {
+      return;
+    }
+    final ({
+      ({int category, DateTime date})? owed,
+      Future<void> Function() undo,
+      Future<void> Function() redo,
+    })
+    done;
+    try {
+      done = await db.fileMoved(
+        transactionId: r.txnId,
+        categoryId: c?.id,
+        today: today,
+      );
+    } catch (e) {
+      if (mounted) _showFailure(t.ledgerCouldntSave, error: e);
+      return;
+    }
+    if (!mounted) return;
+    final label = c == null
+        ? t.ledgerExchangedNoCategory
+        : t.ledgerFiledUnder(c.name);
+    final owed = done.owed;
+    _did(
+      label,
+      message: owed == null
+          ? null
+          : [
+              label,
+              t.ledgerNotTheBill(
+                data?.accounts[owed.category]?.name ?? rowPayee(t, r),
+                sayDate(t, owed.date),
+              ),
+            ].join(' · '),
+      undo: done.undo,
+      redo: done.redo,
+    );
+    if (c != null && !r.scheduled) _settleTyped({r.txnId}, over);
+  }
 
   Future<void> _setCategory(
     RegisterRow r,

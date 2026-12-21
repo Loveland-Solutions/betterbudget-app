@@ -525,6 +525,73 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('money exchanged and filed under a recurring payment pays it, '
+      'each with its own undo (#725)', (tester) async {
+    final db = await pumpLedger(tester);
+    late int abroad;
+    await tester.runAsync(() async {
+      final data = await db.loadLedger();
+      final home = data.openAccounts.firstWhere(
+        (a) => a.name == 'TDB Checking',
+      );
+      final usd = await db.createAccount(
+        name: 'Dollar account',
+        type: AccountType.asset,
+        currency: Currency.usd,
+      );
+      abroad = await db.createCategory('Sent abroad');
+      await db.changeCategoryPlan(
+        abroad,
+        CategoryPlan(
+          categoryId: abroad,
+          kind: PlanKind.byDate,
+          amount: 35000000,
+          start: DateTime(2026, 9, 1),
+          due: DateTime(2026, 9, 18),
+          everyMonths: 1,
+          paidFrom: home.id,
+        ),
+        DateTime(2026, 9, 16),
+      );
+      await db.postExchange(
+        fromAccountId: home.id,
+        toAccountId: usd,
+        date: DateTime(2026, 9, 15),
+        today: DateTime(2026, 9, 16),
+        sent: 35000000,
+        received: 100000,
+      );
+    });
+    Future<List<DateTime>> coming() async => [
+      for (final x in (await stored(tester, db)).txns)
+        if (x.planCategoryId == abroad && x.scheduled) x.date,
+    ];
+    await settle(tester);
+    await tester.tap(find.text('TDB Checking').first);
+    await tester.pumpAndSettle();
+    expect(await coming(), [DateTime(2026, 9, 18)]);
+    await tester.tap(find.widgetWithText(CategoryChip, 'Transfer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Sent abroad');
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Sent abroad paid. Next due 10.18.'), findsOneWidget);
+    expect(await coming(), [DateTime(2026, 10, 18)]);
+
+    await undo(tester);
+    expect(await coming(), [DateTime(2026, 9, 18)]);
+    expect(find.widgetWithText(CategoryChip, 'Sent abroad'), findsOneWidget);
+    await undo(tester);
+    expect(find.widgetWithText(CategoryChip, 'Transfer'), findsOneWidget);
+    await tidy(tester, db);
+  });
+
   testWidgets("Delete… on a budget's row says what it holds and moves its "
       'accounts into Household by default; Undo brings it back', (
     tester,

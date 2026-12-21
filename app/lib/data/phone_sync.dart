@@ -23,6 +23,7 @@ import '../domain/budget.dart'
         CategoryType,
         billFoundByAmount,
         billPayments,
+        billTiesRow,
         isUncategorized,
         uncategorizedNames;
 import '../domain/budget_amounts.dart';
@@ -52,7 +53,8 @@ import '../domain/ledger.dart'
         billSkippedKey,
         billSkippedValue,
         dateKey,
-        decodeBillPaid;
+        decodeBillPaid,
+        spentAsPrefix;
 import '../domain/pay.dart'
     show
         PayRepeat,
@@ -1743,7 +1745,9 @@ class PhoneSync implements PhoneLedgerSource {
         final due =
             (plan == null
                 ? null
-                : Budget.billDate(
+                : Budget.billOf(
+                    data.prefs,
+                    txn,
                     plan,
                     date,
                     pay: pay,
@@ -2110,7 +2114,7 @@ class PhoneSync implements PhoneLedgerSource {
       case PhoneSetSpan():
         return actOnSpan(db, act, again);
       case PhoneSetPrefs():
-        return actOnPrefs(db, act, again);
+        return actOnPrefs(db, act, now, again);
       case PhoneOpenBudget():
         return actOnOpenBudget(db, act, again);
       case PhoneNewBudget() || PhoneRenameBudget() || PhoneDeleteBudget():
@@ -2664,11 +2668,33 @@ Future<PhoneActed> actOnBudgets(
 
 /// Settings' preferences (#534 piece 5), written in one transaction, with
 /// what each was put back by Undo.
+/// A transfer's category ([spentAsKey]) goes through the ledger, which owes
+/// again a bill it was taken as paying (#725).
 Future<PhoneActed> actOnPrefs(
   AppDatabase db,
   PhoneSetPrefs act,
+  DateTime now,
   Future<PhoneSnapshot> Function() again,
 ) async {
+  if (act.prefs.entries.singleOrNull case final e?
+      when e.key.startsWith(spentAsPrefix)) {
+    final done = await db.fileMoved(
+      transactionId: int.parse(e.key.substring(spentAsPrefix.length)),
+      categoryId: int.tryParse(e.value ?? ''),
+      today: dateOnly(now),
+    );
+    return (
+      snapshot: await again(),
+      undo: () async {
+        await done.undo();
+        return again();
+      },
+      redo: () async {
+        await done.redo();
+        return again();
+      },
+    );
+  }
   // A budget's own settings are the open one's (#675).
   final budget = (await db.loadLedger()).openHere;
   final prefs = {
@@ -2849,10 +2875,7 @@ Future<({Future<void> Function() undo, Future<void> Function() redo})> tieBill(
   final bill = act.bill, found = act.found;
   final planned = bill.planCategoryId;
   // A split is that bill only with a line in its category.
-  final tie =
-      planned != null &&
-      (found.kind == RowKind.simple ||
-          found.splitLines.any((l) => l.accountId == planned));
+  final tie = planned != null && billTiesRow(found, planned);
   final paidPart = billPaidPart((
     bill: bill,
     row: found,

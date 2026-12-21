@@ -1469,6 +1469,19 @@ class Budget {
     return d.difference(before) < after.difference(d) ? before : after;
   }
 
+  /// The date of [plan]'s bill that row [txnId], dated [d], is: the one
+  /// kept on the row ([billPaidKey]), else the nearest ([billDate]).
+  static DateTime? billOf(
+    Map<String, String> prefs,
+    int txnId,
+    CategoryPlan plan,
+    DateTime d, {
+    PaySchedule? pay,
+    Set<DateTime> skipped = const {},
+  }) =>
+      decodeBillPaid(prefs[billPaidKey(txnId)])?.date ??
+      billDate(plan, d, pay: pay, skipped: skipped);
+
   /// The date of [plan]'s bill number [n], counting from its first: by
   /// months, by days, through its list of dates each year, by its days of
   /// the month, or payday by payday ([pay] is its schedule; without it, the first date stands
@@ -2580,9 +2593,17 @@ int billPaidPart(BillPayment p) {
   return part == 0 ? p.row.amount : part;
 }
 
+/// Whether [r], taken as [categoryId]'s bill paid, is tied to its plan: any
+/// row but a split with no line there. A transfer is: into the card or loan
+/// the bill is for, as that bill confirmed is, or money moved to another
+/// budget or exchanged that is spent under the category (#725).
+bool billTiesRow(RegisterRow r, int categoryId) =>
+    r.kind != RowKind.split ||
+    r.splitLines.any((l) => l.accountId == categoryId);
+
 /// What part of [r] is in [categoryId]: the row, or its line there.
 int _amountIn(RegisterRow r, int categoryId) {
-  if (r.categoryId == categoryId) return r.amount;
+  if (r.categoryId == categoryId || r.spentAs == categoryId) return r.amount;
   for (final l in r.splitLines) {
     if (l.accountId == categoryId) {
       return r.amount < 0 ? -l.amount.abs() : l.amount.abs();
@@ -2614,8 +2635,10 @@ final _billPaymentsMemo =
 /// being late, any day from the bill's date up to the next bill's. For a
 /// bill scheduled by hand, the row [alreadyIn] finds. Soonest bill first.
 /// A row pays one bill, but a split pays one in each of its categories
-/// (#714). Never a row already tied to that category's bill, one the
-/// person said isn't it ([billNotIt]), a transfer or a payday.
+/// (#714). Money moved to another budget or exchanged pays the bill of the
+/// category it is spent under (#725). Never a row already tied to that
+/// category's bill, one the person said isn't it ([billNotIt]), any other
+/// transfer or a payday.
 Map<int, BillPayment> billPayments(
   LedgerData data,
   DateTime today, {
@@ -2645,7 +2668,10 @@ Map<int, BillPayment> billPayments(
     }
     int byDate(RegisterRow a, RegisterRow b) {
       final c = a.date.compareTo(b.date);
-      return c != 0 ? c : a.txnId.compareTo(b.txnId);
+      if (c != 0) return c;
+      final id = a.txnId.compareTo(b.txnId);
+      // A transfer's side the money leaves first: it holds the category.
+      return id != 0 ? id : a.amount.compareTo(b.amount);
     }
 
     bills.sort(byDate);
@@ -2668,9 +2694,19 @@ Map<int, BillPayment> billPayments(
         return false;
       }
       if (data.prefs.containsKey(billPartKey(r.txnId, category))) return false;
+      // A transfer into a card taken as its payment before 0.194.1 was tied
+      // to no plan: what it paid is on it all the same.
+      if (r.kind != RowKind.split &&
+          data.prefs.containsKey(billPaidKey(r.txnId))) {
+        return false;
+      }
       return r.planCategoryId == null ||
           (r.kind == RowKind.split && r.planCategoryId != category);
     }
+
+    // Money moved into a card but spent under a category picked for it pays
+    // that category's bill, not the card's.
+    final filed = {for (final r in posted) r.txnId: ?r.spentAs};
 
     final out = <int, BillPayment>{};
     for (final b in bills) {
@@ -2719,11 +2755,14 @@ Map<int, BillPayment> billPayments(
               loan != null &&
               r.kind == RowKind.transfer &&
               r.accountId == loan &&
-              r.amount > 0;
+              r.amount > 0 &&
+              (filed[r.txnId] ?? plan.categoryId) == plan.categoryId;
           if (!free(r, plan.categoryId) ||
               r.projected ||
               r.currency != b.currency ||
-              (r.kind == RowKind.transfer && !toLoan) ||
+              (r.kind == RowKind.transfer &&
+                  !toLoan &&
+                  r.spentAs != plan.categoryId) ||
               r.kind == RowKind.opening ||
               r.payScheduleId != null ||
               notIt.contains(r.txnId)) {

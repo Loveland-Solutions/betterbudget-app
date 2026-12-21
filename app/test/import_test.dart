@@ -1019,6 +1019,38 @@ void main() {
         },
       );
 
+      test('a weekly bill the bank took five days late is its own week\'s, '
+          'and the next week\'s is scheduled (#344)', () async {
+        giving = await db.createCategory('Cleaning');
+        await db.setCategoryPlan(
+          giving,
+          CategoryPlan(
+            categoryId: giving,
+            kind: PlanKind.byDate,
+            amount: 5000000,
+            start: DateTime(2026, 9, 1),
+            due: DateTime(2026, 9, 14),
+            everyDays: 7,
+            paidFrom: bank,
+          ),
+        );
+        await db.ensurePlanBills(today);
+        final record = await db.applyImport(
+          accountId: bank,
+          plan: await plan([row(19, -5000000, 'POS Purchase')]),
+          uncategorizedNames: ['Not categorized'],
+          today: DateTime(2026, 9, 19),
+        );
+        expect(record.matched.single.confirmed, isTrue);
+        Future<List<DateTime>> coming() async => [
+          for (final x in (await db.loadLedger()).txns)
+            if (x.scheduled && x.planCategoryId == giving) x.date,
+        ];
+        expect(await coming(), [DateTime(2026, 9, 21)]);
+        await db.undoImport(record);
+        expect(await coming(), [DateTime(2026, 9, 14)]);
+      });
+
       test('left waiting: a bill scheduled by hand, one whose payment was '
           'typed at another amount, and one when the bank row\'s payee is '
           'remembered for something else', () async {
@@ -2407,10 +2439,7 @@ void main() {
         phone,
       );
       // "Starts with" looks at the payee only.
-      expect(
-        await db.suggestedCategory('QPay', bank, memo: 'Mobicom'),
-        isNull,
-      );
+      expect(await db.suggestedCategory('QPay', bank, memo: 'Mobicom'), isNull);
       expect(await db.suggestedCategory('QPay', bank), isNull);
     });
 

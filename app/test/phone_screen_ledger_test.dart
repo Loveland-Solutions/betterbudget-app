@@ -639,7 +639,7 @@ void main() {
     addTearDown(() => tester.runAsync(db.close));
     final store = await pumpPhone(tester, snapshot: first);
     store.actRowIn = (act) => switch (act) {
-      PhoneSetPrefs() => actOnPrefs(db, act, again),
+      PhoneSetPrefs() => actOnPrefs(db, act, phoneNow, again),
       _ => throw UnsupportedError('$act'),
     };
     final row = find.byWidgetPredicate(
@@ -708,7 +708,7 @@ void main() {
     addTearDown(() => tester.runAsync(db.close));
     final store = await pumpPhone(tester, snapshot: first);
     store.actRowIn = (act) => switch (act) {
-      PhoneSetPrefs() => actOnPrefs(db, act, again),
+      PhoneSetPrefs() => actOnPrefs(db, act, phoneNow, again),
       _ => throw UnsupportedError('$act'),
     };
     // The tugrik side: the row's key ends in its entry, the side shown.

@@ -1,5 +1,6 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
+import 'package:betterbudget/data/phone_sync.dart' show PhoneBillPaid, tieBill;
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/forecast.dart';
 import 'package:betterbudget/domain/ledger.dart';
@@ -3177,6 +3178,278 @@ void main() {
       expect(
         plan.nextAfter(plan.plannedFor(DateTime(2026, 9, 23))),
         DateTime(2026, 10, 23),
+      );
+    });
+
+    group('a bill confirmed on the day it was paid, long after it was due '
+        '(#344)', () {
+      final october = DateTime(2026, 10, 1);
+      final november = DateTime(2026, 11, 1);
+      final paidOn = DateTime(2026, 10, 20);
+      late int rent, bill;
+
+      Future<List<DateTime>> coming() async => [
+        for (final r in (await db.loadLedger()).registerFor(checking).scheduled)
+          if (r.planCategoryId == rent) r.date,
+      ];
+      Future<void> confirm(DateTime on, {DateTime? today}) =>
+          db.editTransaction(
+            transactionId: bill,
+            accountId: checking,
+            date: on,
+            today: today ?? on,
+            confirm: true,
+          );
+      Future<EnvelopeLine> line(int month) async => Budget.of(
+        await db.loadLedger(),
+        start: DateTime(2026, month),
+        end: DateTime(2026, month + 1, 0),
+        today: paidOn,
+      ).lines[rent]!;
+
+      setUp(() async {
+        rent = await db.createCategory('Rent for the flat');
+        await db.changeCategoryPlan(
+          rent,
+          CategoryPlan(
+            categoryId: rent,
+            kind: PlanKind.byDate,
+            amount: 50000000,
+            start: today,
+            due: october,
+            everyMonths: 1,
+            paidFrom: checking,
+          ),
+          today,
+        );
+        await db.setBudgetAmount(
+          rent,
+          october,
+          DateTime(2026, 10, 31),
+          50000000,
+        );
+        bill = (await db.loadLedger())
+            .registerFor(checking)
+            .scheduled
+            .singleWhere((r) => r.planCategoryId == rent)
+            .txnId;
+      });
+
+      test('the next bill is scheduled, not the one after it', () async {
+        await confirm(paidOn);
+        await db.ensurePlanBills(paidOn, only: rent);
+        expect(await coming(), [november]);
+        // And nothing is taken for the next one later on.
+        expect(await db.ensurePlanBills(november), isNot(contains(bill)));
+        expect(await coming(), contains(november));
+      });
+
+      test(
+        'it is its own month\'s bill, and the next is still to pay',
+        () async {
+          await db.ensurePlanBills(paidOn, only: rent);
+          expect(await coming(), [october, november]);
+          await confirm(paidOn);
+          expect(await coming(), [november]);
+          expect((await line(10)).paidOn, paidOn);
+          expect((await line(11)).paidOn, isNull);
+          expect((await line(11)).plan!.due, november);
+        },
+      );
+
+      test('undone and done again, it is still that bill', () async {
+        final before = await db.snapshot(bill);
+        await confirm(paidOn);
+        final after = await db.snapshot(bill);
+        final made = await db.ensurePlanBills(paidOn, only: rent);
+        await db.dropPlanBills(made);
+        await db.restoreSnapshot(before);
+        expect(await coming(), [october]);
+        await db.restoreSnapshot(after);
+        await db.bringBackPlanBills(made, rent);
+        expect(await coming(), [november]);
+        expect((await line(10)).paidOn, paidOn);
+      });
+
+      test(
+        'dated late after it was confirmed, it is still that bill',
+        () async {
+          await confirm(october);
+          await db.ensurePlanBills(october, only: rent);
+          await db.editTransaction(
+            transactionId: bill,
+            accountId: checking,
+            date: paidOn,
+            today: paidOn,
+          );
+          expect((await line(10)).paidOn, paidOn);
+          expect((await line(11)).paidOn, isNull);
+          expect(await coming(), [november]);
+        },
+      );
+
+      test('confirmed near its date, nothing is kept on the row', () async {
+        await confirm(DateTime(2026, 10, 3));
+        await db.ensurePlanBills(paidOn, only: rent);
+        expect(
+          (await db.loadLedger()).prefs,
+          isNot(contains(billPaidKey(bill))),
+        );
+        expect(await coming(), [november]);
+      });
+
+      test(
+        'the row offers no Not this payment: it was taken as nothing',
+        () async {
+          await confirm(paidOn);
+          final ledger = await db.loadLedger();
+          expect(ledger.prefs, contains(billPaidKey(bill)));
+          final row = ledger
+              .registerFor(checking)
+              .posted
+              .singleWhere((r) => r.txnId == bill);
+          expect(billTies(ledger.prefs, row), isEmpty);
+        },
+      );
+
+      Future<void> move(DateTime on, DateTime today) => db.editTransaction(
+        transactionId: bill,
+        accountId: checking,
+        date: on,
+        today: today,
+      );
+      Future<int> spend(int into, int amount, DateTime on) =>
+          db.postTransaction(
+            date: on,
+            lines: [
+              (
+                accountId: checking,
+                amount: -amount,
+                cleared: Cleared.uncleared,
+              ),
+              (accountId: into, amount: amount, cleared: Cleared.uncleared),
+            ],
+          );
+
+      test('confirmed late by an older version, correcting its date gives it '
+          'back its own month', () async {
+        await confirm(paidOn);
+        // As a version before this left it: nothing kept.
+        await db.setPreference(billPaidKey(bill), null);
+        expect((await line(10)).paidOn, isNull);
+        await move(DateTime(2026, 10, 2), paidOn);
+        expect((await line(10)).paidOn, DateTime(2026, 10, 2));
+        expect((await line(11)).paidOn, isNull);
+        // And moved again, further off, it is still October's.
+        await move(DateTime(2026, 10, 19), paidOn);
+        expect((await line(10)).paidOn, DateTime(2026, 10, 19));
+      });
+
+      test('moved to the next date before that one is scheduled, it is that '
+          'one, and the one after is next', () async {
+        await move(november, DateTime(2026, 9, 28));
+        await confirm(november);
+        await db.ensurePlanBills(november, only: rent);
+        expect(await coming(), [DateTime(2026, 12, 1)]);
+        expect((await line(11)).paidOn, november);
+      });
+
+      test('moved onto the next date once that one is scheduled, both are to '
+          'pay', () async {
+        await db.ensurePlanBills(paidOn, only: rent);
+        await move(november, paidOn);
+        expect(await coming(), [november, november]);
+        await confirm(november);
+        expect(await coming(), [november]);
+        expect((await line(10)).paidOn, november);
+        expect((await line(11)).paidOn, isNull);
+      });
+
+      test('a row that pays a bill moved to another day pays the bill of its '
+          'own date', () async {
+        await move(paidOn, october);
+        await db.payBill(
+          billId: bill,
+          billAccountId: checking,
+          foundId: await spend(rent, 50000000, paidOn),
+          today: paidOn,
+          planCategoryId: rent,
+        );
+        expect((await line(10)).paidOn, paidOn);
+        expect(await coming(), [november]);
+      });
+
+      test(
+        'confirmed early after two were paid at once, it is its own',
+        () async {
+          await db.payBill(
+            billId: bill,
+            billAccountId: checking,
+            foundId: await spend(rent, 100000000, october),
+            today: october,
+            planCategoryId: rent,
+            bills: 2,
+          );
+          expect(await coming(), [DateTime(2026, 12, 1)]);
+          bill = (await db.loadLedger())
+              .registerFor(checking)
+              .scheduled
+              .singleWhere((r) => r.planCategoryId == rent)
+              .txnId;
+          final early = DateTime(2026, 11, 14);
+          await confirm(early);
+          expect((await line(12)).paidOn, early);
+          expect((await line(11)).paidOn, isNot(early));
+        },
+      );
+
+      test('a card payment made late by a transfer pays its own month, and is '
+          'not taken for the next', () async {
+        final card = (await db.loadLedger()).openAccounts.firstWhere(
+          (a) => a.type == AccountType.liability && a.currency == Currency.mnt,
+        );
+        await db.setPreference('${BudgetKeys.loanPrefix}${card.id}', '$rent');
+        await spend(card.id, 50000000, paidOn);
+        Future<List<BillPayment>> asked() async => [
+          for (final p in billPayments(await db.loadLedger(), paidOn).values)
+            if (p.bill.planCategoryId == rent) p,
+        ];
+        final found = (await asked()).single;
+        await tieBill(db, PhoneBillPaid(found.bill, found.row), paidOn);
+        expect(await coming(), [november]);
+        expect(await asked(), isEmpty);
+        expect((await line(10)).paidOn, paidOn);
+        // One tied to no plan, as a version before this left it, isn't
+        // asked about for the next either.
+        await db.setPlanBill(found.row.txnId, null);
+        expect(await asked(), isEmpty);
+      });
+
+      test(
+        'a row typed long after pays it, and the next is scheduled',
+        () async {
+          final typed = await db.postTransaction(
+            date: paidOn,
+            lines: [
+              (
+                accountId: checking,
+                amount: -50000000,
+                cleared: Cleared.uncleared,
+              ),
+              (accountId: rent, amount: 50000000, cleared: Cleared.uncleared),
+            ],
+          );
+          await db.payBill(
+            billId: bill,
+            billAccountId: checking,
+            foundId: typed,
+            today: paidOn,
+            planCategoryId: rent,
+          );
+          expect(await coming(), [november]);
+          expect((await line(10)).paidOn, paidOn);
+          expect((await line(11)).paidOn, isNull);
+        },
       );
     });
 
