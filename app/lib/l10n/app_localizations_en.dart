@@ -7483,6 +7483,20 @@ class WordsEn extends Words {
   }
 
   @override
+  String ledgerBillsStillDue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments are still due.',
+      one: '1 payment is still due.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ledgerEarlierStayPaid => 'Earlier payments stay paid.';
+
+  @override
   String ledgerBillsPaidCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -338,7 +338,7 @@ void main() {
         categoryId: fee,
         today: today,
       );
-      expect(first.owed, isNull);
+      expect(first.bills, isEmpty);
       await settle();
       expect(await coming(fee), [DateTime(2026, 12, 12)]);
       expect(await coming(tuition), [DateTime(2026, 11, 14)]);
@@ -348,7 +348,10 @@ void main() {
         categoryId: tuition,
         today: today,
       );
-      expect(second.owed, (category: fee, date: DateTime(2026, 11, 12)));
+      expect(
+        [for (final b in second.bills) (b.category, b.date)],
+        [(fee, DateTime(2026, 11, 12))],
+      );
       expect(await coming(fee), contains(DateTime(2026, 11, 12)));
       final filed = (await db.loadLedger()).prefs;
       await second.undo();
@@ -363,6 +366,62 @@ void main() {
       await settle();
       expect(await coming(tuition), [DateTime(2026, 12, 14)]);
       expect((await november(business)).lines[tuition]!.spent, 20000000);
+    });
+
+    test('money moved that paid a payment, then made something bought or moved '
+        'within its own budget: the payment is to pay again (#824)', () async {
+      final fee = await db.createCategory('Office fee', budget: business);
+      final paper = await db.createCategory('Paper', budget: business);
+      final savings = await db.createAccount(
+        name: 'Business savings',
+        type: AccountType.asset,
+        budget: business,
+      );
+      final due = DateTime(2026, 11, 12);
+      await db.changeCategoryPlan(
+        fee,
+        CategoryPlan(
+          categoryId: fee,
+          kind: PlanKind.byDate,
+          amount: 20000000,
+          start: start,
+          due: due,
+          everyMonths: 1,
+          paidFrom: work,
+        ),
+        start,
+      );
+      Future<List<DateTime>> coming() async => [
+        for (final r in (await db.loadLedger()).registerFor(work).scheduled)
+          if (r.planCategoryId == fee) r.date,
+      ];
+      final id = await pay(work, home, 20000000);
+      await db.fileMoved(transactionId: id, categoryId: fee, today: today);
+      final p = billPayments(await db.loadLedger(), today).values.single;
+      await tieBill(db, PhoneBillPaid(p.bill, p.row), today);
+      expect(await coming(), [DateTime(2026, 12, 12)]);
+      final before = await db.snapshot(id);
+      for (final to in [paper, savings]) {
+        final (done: _, :owed) = await db.refiling(
+          [id],
+          () => db.editTransaction(
+            transactionId: id,
+            accountId: work,
+            date: DateTime(2026, 11, 10),
+            today: today,
+            counterAccountId: to,
+          ),
+          today: today,
+        );
+        expect(
+          [for (final b in owed.bills) (b.category, b.date)],
+          [(fee, due)],
+        );
+        expect(await coming(), [due, DateTime(2026, 12, 12)]);
+        await owed.undo();
+        await db.restoreSnapshot(before);
+        expect(await coming(), [DateTime(2026, 12, 12)]);
+      }
     });
 
     test("money moved into the other budget's card and filed under a payment "

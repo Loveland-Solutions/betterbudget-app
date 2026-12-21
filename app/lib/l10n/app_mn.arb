@@ -1690,6 +1690,8 @@
   "planPaymentsHere": "Энэ үеийн төлөлтүүд",
   "planBillComes": "{date}-ний төлбөр",
   "planPaymentComes": "{date}-ний төлөлт",
+  "ledgerBillsStillDue": "{count} төлбөр төлөгдөөгүй хэвээр байна.",
+  "ledgerEarlierStayPaid": "Өмнөх төлбөрүүд төлөгдсөн хэвээр.",
   "ledgerBillsPaidCount": "{count} төлбөр төлөгдлөө.",
   "ledgerBillsToCheck": "Шалгах {count} төлбөр байна.",
   "forecastMaybePaid": "{count} төлбөр төлөгдсөн байж магадгүй. Тийм гэж хэлтэл тооцно.",

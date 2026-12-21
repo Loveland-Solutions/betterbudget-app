@@ -7259,6 +7259,14 @@ class WordsMn extends Words {
   }
 
   @override
+  String ledgerBillsStillDue(int count) {
+    return '$count төлбөр төлөгдөөгүй хэвээр байна.';
+  }
+
+  @override
+  String get ledgerEarlierStayPaid => 'Өмнөх төлбөрүүд төлөгдсөн хэвээр.';
+
+  @override
   String ledgerBillsPaidCount(int count) {
     return '$count төлбөр төлөгдлөө.';
   }

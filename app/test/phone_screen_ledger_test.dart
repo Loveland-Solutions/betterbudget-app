@@ -784,10 +784,11 @@ void main() {
         before: before,
         after: after,
         remembered: null,
+        owed: null,
       );
     })();
-    store.restoreRowIn = (row, _) async => await (() async {
-      await db.restoreSnapshot(row);
+    store.undoEditIn = (done) async => await (() async {
+      await db.restoreSnapshot(done.before);
       data = await db.loadLedger();
       return snapshotOf(data, today: phoneNow, madeAt: phoneNow);
     })();
@@ -840,6 +841,63 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(now().memo, row.memo);
+  });
+
+  testWidgets('a row filed elsewhere after it paid a payment: the popup says '
+      'the payment is still due, and Undo gives it back (#824)', (
+    tester,
+  ) async {
+    late AppDatabase db;
+    late LedgerData data;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final row = data.registerAll().posted.reversed.firstWhere(
+      (r) => r.kind == RowKind.simple && !r.locked && r.amount < 0,
+    );
+    final before = (await tester.runAsync(() => db.snapshot(row.txnId)))!;
+    PhoneEdited? undone;
+    store.editRowIn = (edit) async => (
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+      before: before,
+      after: before,
+      remembered: null,
+      owed: (
+        bills: [
+          (bill: 1, category: row.categoryId!, date: DateTime(2026, 10, 5)),
+        ],
+        earlierPaid: false,
+        undo: () async {},
+        redo: () async {},
+      ),
+    );
+    store.undoEditIn = (done) async {
+      undone = done;
+      return snapshotOf(data, today: phoneNow, madeAt: phoneNow);
+    };
+    await tester.tap(
+      find.byKey(ValueKey('register-row-${row.txnId}-${row.entryId}')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('row-memo')), 'Gift');
+    await tester.ensureVisible(find.byKey(const ValueKey('row-save')));
+    await tester.tap(find.byKey(const ValueKey('row-save')));
+    await tester.pumpAndSettle();
+    final name = data.accounts[row.categoryId]!.name;
+    expect(
+      find.textContaining("Not the $name payment. It's still due 10.05."),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(undone?.owed?.bills, hasLength(1));
   });
 
   testWidgets('a split row opened in the register has its lines on the split '
@@ -897,6 +955,7 @@ void main() {
         before: before,
         after: after,
         remembered: null,
+        owed: null,
       );
     })();
     final row = data.registerAll().posted.firstWhere((r) => r.txnId == txn);
@@ -1269,6 +1328,7 @@ void main() {
         before: before,
         after: before,
         remembered: null,
+        owed: null,
       );
     };
     final row = data.registerAll().posted.firstWhere(

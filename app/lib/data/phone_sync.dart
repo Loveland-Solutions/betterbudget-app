@@ -77,6 +77,7 @@ import 'cloud_folder.dart';
 import 'database.dart'
     show
         AppDatabase,
+        BillsOwed,
         CategoryMoney,
         ChangedSinceException,
         DeletedAccount,
@@ -173,12 +174,14 @@ typedef PhoneRowConfirm = ({
 });
 
 /// An edit done: the ledger as it stands after, and the row as it was and
-/// as it is, which undo and redo put back.
+/// as it is, which undo and redo put back. With [owed], the payments the row
+/// had made that are to pay again, now it is filed elsewhere (#824).
 typedef PhoneEdited = ({
   PhoneSnapshot snapshot,
   TxnSnapshot before,
   TxnSnapshot after,
   Remembered? remembered,
+  BillsOwed? owed,
 });
 
 /// What a row's ⋯ menu does (#527): mark one entry cleared or uncleared,
@@ -818,11 +821,13 @@ abstract class PhoneLedgerSource {
       throw UnsupportedError('This source keeps no ledger to edit');
 
   /// Puts a row back as [row] was, for Undo and Redo of an edit; with
-  /// [remembered], the payee's category the edit remembered is forgotten.
+  /// [remembered], the payee's category the edit remembered is forgotten,
+  /// and with [owed] the payments it left to pay are the row's again.
   Future<PhoneSnapshot> restoreRow(
     TxnSnapshot row,
     DateTime now, {
     Remembered? remembered,
+    BillsOwed? owed,
   }) => throw UnsupportedError('This source keeps no ledger to edit');
 
   /// Does what a row's ⋯ menu asked, as a change the computers see (#527).
@@ -1579,16 +1584,20 @@ class PhoneSync implements PhoneLedgerSource {
   Future<PhoneEdited> editRow(PhoneRowEdit edit, DateTime now) async {
     final db = await _ledger();
     final before = await db.snapshot(edit.txn);
-    await db.editTransaction(
-      transactionId: edit.txn,
-      accountId: edit.account,
-      date: edit.date,
+    final (done: _, :owed) = await db.refiling(
+      [edit.txn],
+      () => db.editTransaction(
+        transactionId: edit.txn,
+        accountId: edit.account,
+        date: edit.date,
+        today: now,
+        payee: edit.payee,
+        memo: edit.memo,
+        counterAccountId: edit.counter,
+        amount: edit.amount,
+        splits: edit.splits,
+      ),
       today: now,
-      payee: edit.payee,
-      memo: edit.memo,
-      counterAccountId: edit.counter,
-      amount: edit.amount,
-      splits: edit.splits,
     );
     final remembered = await _remember(db, edit);
     final after = await db.snapshot(edit.txn);
@@ -1597,6 +1606,7 @@ class PhoneSync implements PhoneLedgerSource {
       before: before,
       after: after,
       remembered: remembered,
+      owed: owed,
     );
   }
 
@@ -1682,10 +1692,12 @@ class PhoneSync implements PhoneLedgerSource {
     TxnSnapshot row,
     DateTime now, {
     Remembered? remembered,
+    BillsOwed? owed,
   }) async {
     final db = await _ledger();
     await db.transaction(() async {
       if (remembered != null) await db.forgetRemembered(remembered);
+      if (owed != null) await owed.undo();
       await db.restoreSnapshot(row);
     });
     return asItStands(now);

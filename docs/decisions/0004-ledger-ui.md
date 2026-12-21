@@ -1545,6 +1545,31 @@ What's known so far:
       that one, and the one after comes next, as before. A row taken as a
       late bill paid, a transfer into the card or loan included, is likewise
       that bill's when the next is scheduled, and isn't asked about again.
+      **A row filed elsewhere after it paid a payment leaves it to pay
+      again** (#824, 0.194.2). A row filed under Internet by mistake paid
+      Internet's 10.05 payment; filed under Phone afterwards, Internet's
+      stayed paid with nothing spent on it, and Phone's asked nothing. Now
+      the toast says "Filed under Phone · Not the Internet payment. It's
+      still due 10.05.", and the row can pay Phone's; that popup says both
+      ("Phone paid. Next due 11.08. · Not the Internet payment. …"). It
+      holds wherever the category changes: the row's Category list, its Edit
+      (a split's line that leaves, or a transfer into a card made something
+      bought), Bulk actions, and the phone's Edit. Payees files only rows in
+      Not categorized, which have paid nothing. ⌘Z takes back the payment the
+      row then made, and again the filing, which makes the first payment paid
+      again. Filed under Not categorized, no window asks at once whether the
+      row was that payment; the payment's own line does.
+      Two rows that paid one payment between them: each leaves its own part
+      to pay, and both the whole. Of several payments of one category let go
+      of **at once**, only the latest is to pay again and the toast adds
+      "Earlier payments stay paid.", so that a year of rows moved to a new
+      category doesn't leave a year of payments overdue. A row moved alone
+      always leaves its payment to pay: a rule that kept it paid once a later
+      one was (first built) said nothing when last week's row of a weekly
+      payment was corrected. A payment doesn't come back when the plan has
+      no such payment any more (another day, or none scheduled) or its
+      account is closed. One the person confirmed on its own row stays
+      confirmed, whatever the row is filed under.
     - **A note under the category's name** says the plan (owner's pick,
       option A of three, 2026-10-01): "₮900,000 a month", "₮100,000 a
       month · up to ₮1,500,000", "₮1,500,000 set aside", "₮270,000 due

@@ -3163,6 +3163,9 @@ class _LedgerScreenState extends State<LedgerScreen>
     // Made a transfer: the other account's own copy of the money, if its
     // bank file brought it in, becomes the other side (#655).
     TransferJoin? joined;
+    // Filed elsewhere, or a split's line is: the payment the row had made is
+    // to pay again (#824).
+    final BillsOwed owed;
     // A joined transfer moved off its other account: that account's bank
     // row stays there, a row of its own (#659).
     BankSideKept? keptBank;
@@ -3182,69 +3185,73 @@ class _LedgerScreenState extends State<LedgerScreen>
         to.isBalanceSheet &&
         to.id != row.accountId;
     try {
-      owedId = await db.transaction(() async {
-        made = await _makeCategory(d);
-        final split = await _splitParts(d);
-        lineMade = split.made;
-        if (d.amountUnlocked && d.amount != null && d.amount != row.amount) {
-          takenBack = await db.unreconcileThrough(row.accountId, row.entryId);
-        }
-        final counterId = made ?? d.counter?.id;
-        if (!confirming &&
-            row.kind == RowKind.transfer &&
-            d.splits == null &&
-            counterId != null) {
-          keptBank = await db.keepBankSide(
+      (done: owedId, :owed) = await db.refiling(
+        [row.txnId],
+        today: today,
+        () async {
+          made = await _makeCategory(d);
+          final split = await _splitParts(d);
+          lineMade = split.made;
+          if (d.amountUnlocked && d.amount != null && d.amount != row.amount) {
+            takenBack = await db.unreconcileThrough(row.accountId, row.entryId);
+          }
+          final counterId = made ?? d.counter?.id;
+          if (!confirming &&
+              row.kind == RowKind.transfer &&
+              d.splits == null &&
+              counterId != null) {
+            keptBank = await db.keepBankSide(
+              transactionId: row.txnId,
+              accountId: row.accountId,
+              counterAccountId: counterId,
+            );
+          }
+          final owed = await db.editTransaction(
             transactionId: row.txnId,
             accountId: row.accountId,
-            counterAccountId: counterId,
-          );
-        }
-        final owed = await db.editTransaction(
-          transactionId: row.txnId,
-          accountId: row.accountId,
-          date: d.date,
-          today: today,
-          payee: d.payee,
-          memo: d.memo,
-          counterAccountId: made ?? d.counter?.id,
-          amount: d.amount,
-          counterAmount: d.otherAmount,
-          confirm: confirming,
-          keepOwed: d.keepOwed,
-          splits: split.parts,
-        );
-        if (joins) {
-          joined = await db.joinTransferSide(
-            transactionId: row.txnId,
-            toAccountId: to.id,
-            holdingIds: holding,
-          );
-        }
-        // Filed under something else, a paycheck stops being one.
-        final category = made ?? d.counter?.id;
-        if (row.payScheduleId case final pay?
-            when !row.scheduled &&
-                category != null &&
-                category != row.categoryId) {
-          left = await db.leavePay(
-            transactionId: row.txnId,
-            accountId: row.accountId,
-            scheduleId: pay,
+            date: d.date,
             today: today,
-          );
-        }
-        // The box under the row: the category remembered for the payee.
-        if (d.remember && category != null && d.payee.trim().isNotEmpty) {
-          remembered = await db.rememberPayee(
-            accountId: row.accountId,
             payee: d.payee,
-            categoryId: category,
-            payId: d.payId,
+            memo: d.memo,
+            counterAccountId: made ?? d.counter?.id,
+            amount: d.amount,
+            counterAmount: d.otherAmount,
+            confirm: confirming,
+            keepOwed: d.keepOwed,
+            splits: split.parts,
           );
-        }
-        return owed;
-      });
+          if (joins) {
+            joined = await db.joinTransferSide(
+              transactionId: row.txnId,
+              toAccountId: to.id,
+              holdingIds: holding,
+            );
+          }
+          // Filed under something else, a paycheck stops being one.
+          final category = made ?? d.counter?.id;
+          if (row.payScheduleId case final pay?
+              when !row.scheduled &&
+                  category != null &&
+                  category != row.categoryId) {
+            left = await db.leavePay(
+              transactionId: row.txnId,
+              accountId: row.accountId,
+              scheduleId: pay,
+              today: today,
+            );
+          }
+          // The box under the row: the category remembered for the payee.
+          if (d.remember && category != null && d.payee.trim().isNotEmpty) {
+            remembered = await db.rememberPayee(
+              accountId: row.accountId,
+              payee: d.payee,
+              categoryId: category,
+              payId: d.payId,
+            );
+          }
+          return owed;
+        },
+      );
     } on LockedException catch (e) {
       return dbProblem(t, e);
     } on DbException catch (e) {
@@ -3293,6 +3300,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         () => db.transaction(() async {
           await db.dropPaydays(next);
           await db.dropPlanBills(nextBills);
+          await owed.undo();
           await db.restoreSnapshot(before);
           if (owedId case final id?) {
             _expect((await db.softDeleteMany([id])).length == 1);
@@ -3301,6 +3309,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         () => db.transaction(() async {
           await db.restoreSnapshot(after);
           if (owedId case final id?) await db.restoreMany([id]);
+          await owed.redo();
           if (schedule != null) await db.bringBackPaydays(next, schedule);
           if (planned != null) {
             await db.bringBackPlanBills(nextBills, planned);
@@ -3349,6 +3358,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       [?made, for (final m in lineMade) m.id, ?bankKept?.madeCategory],
       // The row as it was, then its statements locked again, oldest first.
       () => db.transaction(() async {
+        await owed.undo();
         if (join != null) await db.undoTransferJoin(join);
         if (bankKept != null) await db.undoKeepBankSide(bankKept);
         await db.restoreSnapshot(before);
@@ -3365,6 +3375,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         if (join != null) await db.redoTransferJoin(join);
         if (bankKept != null) await db.redoKeepBankSide(bankKept);
         if (gone != null) await db.redoLeavePay(gone);
+        await owed.redo();
       }),
     );
     final pair = _alsoRemember(remembered, rowPair.undo, rowPair.redo);
@@ -3375,6 +3386,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       row.txnId,
       _openingsToPutBack(row.txnId, before, after),
     );
+    final also = billsOwedWords(t, _data, owed);
     _did(
       t.ledgerEdited(name),
       undo: pair.undo,
@@ -3398,12 +3410,13 @@ class _LedgerScreenState extends State<LedgerScreen>
           t.ledgerKeptBankRow(
             _data?.accounts[row.otherAccountId]?.name ?? rowPayee(t, row),
           ),
+        ...also,
         ...back.said,
       ].join(' · '),
     );
     _light(row.txnId);
     // Now in a bill's category, or for its amount: it may pay the bill.
-    if (!row.scheduled && !nowScheduled) _settleTyped({row.txnId}, over);
+    if (!row.scheduled && !nowScheduled) _settleTyped({row.txnId}, over, owed);
     return null;
   }
 
@@ -3993,32 +4006,37 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     final previous = <int, Map<int, int>>{};
     final leftPay = <PayLeft>[];
+    final BillsOwed owed;
     try {
-      await db.transaction(() async {
-        for (final MapEntry(key: account, value: ids) in byAccount.entries) {
-          previous[account] = await db.setCategoryMany(
-            transactionIds: ids,
-            accountId: account,
-            categoryId: c.id,
-          );
-        }
-        // A paycheck filed elsewhere is no longer that pay's, as for one row.
-        for (final r in rows) {
-          if (r.scheduled ||
-              r.payScheduleId == null ||
-              !(previous[r.accountId]?.containsKey(r.txnId) ?? false)) {
-            continue;
+      (done: _, :owed) = await db.refiling(
+        [for (final r in rows) r.txnId],
+        today: today,
+        () async {
+          for (final MapEntry(key: account, value: ids) in byAccount.entries) {
+            previous[account] = await db.setCategoryMany(
+              transactionIds: ids,
+              accountId: account,
+              categoryId: c.id,
+            );
           }
-          leftPay.add(
-            await db.leavePay(
-              transactionId: r.txnId,
-              accountId: r.accountId,
-              scheduleId: r.payScheduleId!,
-              today: today,
-            ),
-          );
-        }
-      });
+          // A paycheck filed elsewhere is no longer that pay's, as for one row.
+          for (final r in rows) {
+            if (r.scheduled ||
+                r.payScheduleId == null ||
+                !(previous[r.accountId]?.containsKey(r.txnId) ?? false)) {
+              continue;
+            }
+            leftPay.add(
+              await db.leavePay(
+                transactionId: r.txnId,
+                accountId: r.accountId,
+                scheduleId: r.payScheduleId!,
+                today: today,
+              ),
+            );
+          }
+        },
+      );
     } catch (e) {
       debugPrint('Filing rows failed: $e');
       if (mounted) _showFailure(t.ledgerCouldntChangeCategory, error: e);
@@ -4032,10 +4050,15 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     _uncheckAll();
     final label = t.ledgerBulkFiled(changed, c.name);
+    final also = billsOwedWords(t, _data, owed);
     _did(
       label,
-      message: _bulkSaid(label, [if (left > 0) t.ledgerBulkKeptSplits(left)]),
+      message: _bulkSaid(label, [
+        if (left > 0) t.ledgerBulkKeptSplits(left),
+        ...also,
+      ]),
       undo: () => db.transaction(() async {
+        await owed.undo();
         for (final MapEntry(key: account, value: before) in previous.entries) {
           _expect(
             (await db.restoreCategories(before, account)).length ==
@@ -4060,13 +4083,18 @@ class _LedgerScreenState extends State<LedgerScreen>
         for (final gone in leftPay) {
           await db.redoLeavePay(gone);
         }
+        await owed.redo();
       }),
     );
     // Filed under a bill's category: they pay the bill.
-    _settleTyped({
-      for (final r in rows)
-        if (!r.scheduled) r.txnId,
-    }, over);
+    _settleTyped(
+      {
+        for (final r in rows)
+          if (!r.scheduled) r.txnId,
+      },
+      over,
+      owed,
+    );
   }
 
   Future<void> _bulkMove(
@@ -4307,6 +4335,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     bool keepRest = false,
     int bills = 1,
     bool close = true,
+    List<String> also = const [],
   }) async {
     final tied = await _tieBill(p, keepRest: keepRest, bills: bills);
     if (tied == null || !mounted) return;
@@ -4314,13 +4343,24 @@ class _LedgerScreenState extends State<LedgerScreen>
       _cancelEdit();
       _clearSelection();
     }
-    _did(tied.message, undo: tied.undo, redo: tied.redo);
+    _did(
+      tied.message,
+      message: [tied.message, ...also].join(' · '),
+      undo: tied.undo,
+      redo: tied.redo,
+    );
   }
 
   /// The bills one save paid without asking: one action, one undo.
-  Future<void> _billsPaid(List<BillPayment> paid) async {
+  /// [also] is what the save itself said of payments due again.
+  Future<void> _billsPaid(
+    List<BillPayment> paid, {
+    List<String> also = const [],
+  }) async {
     if (paid.isEmpty) return;
-    if (paid.length == 1) return _billPaid(paid.single, close: false);
+    if (paid.length == 1) {
+      return _billPaid(paid.single, close: false, also: also);
+    }
     final t = context.t;
     final done = <_Tie>[];
     final names = <String>[];
@@ -4332,12 +4372,14 @@ class _LedgerScreenState extends State<LedgerScreen>
       names.add(rowPayee(t, p.bill));
     }
     if (done.isEmpty || !mounted) return;
+    final label = switch (names) {
+      [_] => done.single.message,
+      [final first, final second] => t.ledgerTwoBillsPaid(first, second),
+      _ => t.ledgerBillsPaidCount(names.length),
+    };
     _did(
-      switch (names) {
-        [_] => done.single.message,
-        [final first, final second] => t.ledgerTwoBillsPaid(first, second),
-        _ => t.ledgerBillsPaidCount(names.length),
-      },
+      label,
+      message: [label, ...also].join(' · '),
       undo: () => db.transaction(() async {
         for (final tie in done.reversed) {
           await tie.undo();
@@ -4732,27 +4774,38 @@ class _LedgerScreenState extends State<LedgerScreen>
   final _toSettle = <int>{};
   LedgerData? _settleOver;
 
+  /// The payments those saves left to pay again ([AppDatabase.refiling]).
+  final _settleOwed = <BillsOwed>[];
+
   /// After rows typed, edited or filed here ([ids]): one in a bill's
   /// category pays it (owner, 2026-10-21). Looked at in the next snapshot
   /// of the ledger, which holds the save ([_settleNow]).
   /// [over] is the snapshot from before the save: if one holding it has
   /// come already, that one is looked at now.
-  void _settleTyped(Set<int> ids, LedgerData? over) {
+  /// [owed] is what the save itself left to pay again: a payment made next
+  /// has its toast in the save's place, so it says that too, and nobody is
+  /// asked at once whether the row was a payment it was just taken off.
+  void _settleTyped(Set<int> ids, LedgerData? over, [BillsOwed? owed]) {
     if (!identical(_loaded, over) && _data != null) {
       final data = _data!;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_settleNow(data, ids));
+        if (mounted) unawaited(_settleNow(data, ids, [?owed]));
       });
       return;
     }
     if (_toSettle.isEmpty) _settleOver = over;
     _toSettle.addAll(ids);
+    if (owed != null) _settleOwed.add(owed);
   }
 
   /// The ledger came back after a save: near its bill, a row pays it,
   /// leaving whatever is open as it is; otherwise the window asks, unless
   /// a row is open being typed or edited, when the bill's own row asks.
-  Future<void> _settleNow(LedgerData data, Set<int> ids) async {
+  Future<void> _settleNow(
+    LedgerData data,
+    Set<int> ids, [
+    List<BillsOwed> owed = const [],
+  ]) async {
     // Only a category's bill (owner, 2026-10-21): one typed by hand asks
     // on its own row.
     final found = [
@@ -4768,8 +4821,16 @@ class _LedgerScreenState extends State<LedgerScreen>
     );
     await _billsPaid(
       found.where(sure).toList()..sort((a, b) => line(a).compareTo(line(b))),
+      also: [for (final o in owed) ...billsOwedWords(context.t, data, o)],
     );
-    for (final p in found.where((p) => !sure(p))) {
+    // Its line still asks.
+    final left = {
+      for (final o in owed)
+        for (final b in o.bills) b.bill,
+    };
+    for (final p in found.where(
+      (p) => !sure(p) && !left.contains(p.bill.txnId),
+    )) {
       if (!mounted || (_editing?.controller.isDirty() ?? false)) return;
       await _askBill(p, keys: false, close: false);
     }
@@ -5545,12 +5606,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (data?.prefs[spentAsKey(r.txnId)] == (c == null ? null : '${c.id}')) {
       return;
     }
-    final ({
-      ({int category, DateTime date})? owed,
-      Future<void> Function() undo,
-      Future<void> Function() redo,
-    })
-    done;
+    final BillsOwed done;
     try {
       done = await db.fileMoved(
         transactionId: r.txnId,
@@ -5565,22 +5621,14 @@ class _LedgerScreenState extends State<LedgerScreen>
     final label = c == null
         ? t.ledgerExchangedNoCategory
         : t.ledgerFiledUnder(c.name);
-    final owed = done.owed;
+    final also = billsOwedWords(t, data, done);
     _did(
       label,
-      message: owed == null
-          ? null
-          : [
-              label,
-              t.ledgerNotTheBill(
-                data?.accounts[owed.category]?.name ?? rowPayee(t, r),
-                sayDate(t, owed.date),
-              ),
-            ].join(' · '),
+      message: [label, ...also].join(' · '),
       undo: done.undo,
       redo: done.redo,
     );
-    if (c != null && !r.scheduled) _settleTyped({r.txnId}, over);
+    if (c != null && !r.scheduled) _settleTyped({r.txnId}, over, done);
   }
 
   Future<void> _setCategory(
@@ -5593,24 +5641,30 @@ class _LedgerScreenState extends State<LedgerScreen>
     final which = _rowLine(t, r);
     final waiting = remember ? _alwaysWaiting(r, c) : null;
     final pay = r.scheduled ? null : r.payScheduleId;
-    var previous = const <int, int>{};
+    final Map<int, int> previous;
+    final BillsOwed owed;
     PayLeft? left;
     try {
-      await db.transaction(() async {
-        previous = await db.setCategoryMany(
-          transactionIds: [r.txnId],
-          accountId: r.accountId,
-          categoryId: c.id,
-        );
-        if (pay != null) {
-          left = await db.leavePay(
-            transactionId: r.txnId,
+      (done: previous, :owed) = await db.refiling(
+        [r.txnId],
+        today: today,
+        () async {
+          final previous = await db.setCategoryMany(
+            transactionIds: [r.txnId],
             accountId: r.accountId,
-            scheduleId: pay,
-            today: today,
+            categoryId: c.id,
           );
-        }
-      });
+          if (pay != null) {
+            left = await db.leavePay(
+              transactionId: r.txnId,
+              accountId: r.accountId,
+              scheduleId: pay,
+              today: today,
+            );
+          }
+          return previous;
+        },
+      );
     } catch (e) {
       debugPrint('Filing a row failed: $e');
       if (mounted) _showFailure(t.ledgerCouldntChangeCategory, error: e);
@@ -5619,6 +5673,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     final gone = left;
     if (!mounted) return;
     Future<void> undo() => db.transaction(() async {
+      await owed.undo();
       _expect(
         (await db.restoreCategories(previous, r.accountId)).length ==
             previous.length,
@@ -5635,8 +5690,10 @@ class _LedgerScreenState extends State<LedgerScreen>
             previous.length,
       );
       if (gone != null) await db.redoLeavePay(gone);
+      await owed.redo();
     });
     final changed = previous.isNotEmpty || gone != null;
+    final also = billsOwedWords(t, _data, owed);
     if (waiting != null) {
       // Ticked, and something to remember: the row (if it changed) and
       // the payee in one undo.
@@ -5646,13 +5703,16 @@ class _LedgerScreenState extends State<LedgerScreen>
         category: c,
         label: c.name,
         waiting: waiting,
+        also: also,
         row: changed
             ? (said: t.ledgerFiledUnder(c.name), undo: undo, redo: redo)
             : null,
       );
     } else if (changed) {
+      final label = t.ledgerFiledUnder(c.name);
       _did(
-        t.ledgerFiledUnder(c.name),
+        label,
+        message: [label, ...also].join(' · '),
         detail: which,
         more: _alwaysOffer(r, c),
         undo: undo,
@@ -5662,7 +5722,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       return;
     }
     // Filed under a bill's category: it pays the bill.
-    if (!r.scheduled) _settleTyped({r.txnId}, over);
+    if (!r.scheduled) _settleTyped({r.txnId}, over, owed);
   }
 
   /// New category in a row's list: the window, as from the entry row, and
@@ -5841,6 +5901,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     required List<int> waiting,
     ({String said, Future<void> Function() undo, Future<void> Function() redo})?
     row,
+    List<String> also = const [],
   }) async {
     final t = context.t;
     Remembered? remembered;
@@ -5915,7 +5976,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       // categorized, not in the old category.
       // With the row's own change, not "Filed under Groceries" first:
       // "Groceries remembered" already says where it went.
-      message: said,
+      message: [said, ...also].join(' · '),
       detail: payee,
       undo: () async {
         for (final p in paychecks.reversed) {
@@ -8617,10 +8678,12 @@ class _LedgerScreenState extends State<LedgerScreen>
                 // A save waiting for this snapshot: its rows may pay bills.
                 if (_toSettle.isNotEmpty && !identical(loaded, _settleOver)) {
                   final ids = {..._toSettle};
+                  final owed = [..._settleOwed];
                   final settled = _data!;
                   _toSettle.clear();
+                  _settleOwed.clear();
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) unawaited(_settleNow(settled, ids));
+                    if (mounted) unawaited(_settleNow(settled, ids, owed));
                   });
                 }
               }
