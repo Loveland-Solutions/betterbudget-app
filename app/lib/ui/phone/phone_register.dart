@@ -1345,19 +1345,18 @@ class _RegisterState extends State<_RegisterScreen>
   /// "Not this bill" on a row that was taken as a bill paid.
   Future<void> _notThisBill(RegisterRow r, BillTie tie) {
     final t = context.t;
-    final record = tie.record;
+    final act = PhoneNotTheBill(r, tie);
     final name = switch (tie.category) {
       final id? => _data.accounts[id]?.name,
       null => null,
     };
     return _act(
       r,
-      PhoneNotTheBill(r, tie),
-      t.ledgerNotTheBill(
-        name ?? rowPayee(t, r),
-        sayDate(t, record.date ?? r.date),
-      ),
+      act,
+      '',
       said: (_) => t.ledgerCouldntSave,
+      // Whether it is to pay again is known once it's done.
+      then: (_) => notTheBillWords(t, name ?? rowPayee(t, r), act.due),
     );
   }
 

@@ -10253,6 +10253,12 @@ abstract class Words {
   /// **'Not the {name} payment. It\'s still due {date}.'**
   String ledgerNotTheBill(String name, String date);
 
+  /// Toast after Not this payment when nothing is to pay again: the rest of that payment was already confirmed on its own row, or won't come, or the plan has no such payment any more.
+  ///
+  /// In en, this message translates to:
+  /// **'Not the {name} payment.'**
+  String ledgerNotTheBillOnly(String name);
+
   /// Toast after No bill this time.
   ///
   /// In en, this message translates to:

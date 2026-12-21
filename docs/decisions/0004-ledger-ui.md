@@ -1570,6 +1570,22 @@ What's known so far:
       no such payment any more (another day, or none scheduled) or its
       account is closed. One the person confirmed on its own row stays
       confirmed, whatever the row is filed under.
+      **A category deleted into another lets go of its payments** (#826,
+      0.194.3). Internet deleted into Phone took its rows there, but the
+      one that had paid Internet's payment stayed tied to it, so Phone's
+      asked nothing about the row. Now it asks ("Paid on 10.07? …"); it is
+      never paid without asking. The same for a payment confirmed on its own
+      row, and for a card's payments when their category is deleted. A
+      payment of Internet's still to come moves to Phone and stays that
+      payment, so a bank file's row of it pays it; the forecast expects none
+      after it, as no plan stands behind it any more. Undo ties it all again.
+      **"Not this payment" on one of two rows that paid one payment leaves
+      that row's part to pay** (#826): of ₮50,000 paid as ₮20,000 and
+      ₮30,000, the first leaves ₮20,000 due. It had said the payment was
+      still due and scheduled nothing. When nothing can be due, the toast is
+      only "Not the Internet payment.": the rest was confirmed on its own
+      row (which had its amount changed to the whole payment's), or won't
+      come, or the plan has no such payment any more.
     - **A note under the category's name** says the plan (owner's pick,
       option A of three, 2026-10-01): "₮900,000 a month", "₮100,000 a
       month · up to ₮1,500,000", "₮1,500,000 set aside", "₮270,000 due
@@ -8941,6 +8957,17 @@ owner picked **one ledger**.
     group, note, fund pick and a plan without a due date; money sent to a third
     budget keeps its category, the other budget's of the same name; the window says
     what Had before the budget does in each budget; redo brings back the very bills.
+  - **What was already paid stays paid** (#826, 0.194.3). With a recurring payment's
+    box ticked, the ones made before, skipped or paid in part go with it: Business has
+    Internet's next payment to come, and what is left of one paid in part, not the ones
+    Household made. Before, the payment's very first date came back as due, however old,
+    a part payment's rest came back as the whole, and a savings goal arrived as a payment
+    to make. With the box not ticked, Household's payments stay paid and its next one
+    comes from the account that takes over; a row that had been taken as Household's
+    payment can pay one of Business's. One confirmed on its own row stays Household's
+    payment, as only that row says it was paid. What a phone that hadn't heard of the
+    move sends in later is treated the same way, and a payment it scheduled for a day
+    Business has already goes. Not covered yet: #828.
 - **The Budget page names the open budget** (#692): while there are two budgets or
   more its heading is **Budget: Business**, in the words of the sidebar's switcher and
   Settings' Budget card; with one it is **Budget**.

@@ -3850,7 +3850,6 @@ void main() {
       await db.notTheBill(
         rowId: paid,
         planCategoryId: second.category,
-        record: second.record,
         today: due,
         part: true,
       );

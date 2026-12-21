@@ -46,14 +46,11 @@ import '../domain/ledger.dart'
         billNotIt,
         billNotItKey,
         BillTie,
-        billPartKey,
         billTies,
-        billPaidKey,
         billSkippedDayKey,
         billSkippedKey,
         billSkippedValue,
         dateKey,
-        decodeBillPaid,
         spentAsPrefix;
 import '../domain/pay.dart'
     show
@@ -238,8 +235,11 @@ class PhoneNotIt extends PhoneRowAct {
 /// "Not this bill" on a row taken as a bill paid: it wasn't, and what the
 /// tie did is put back.
 class PhoneNotTheBill extends PhoneRowAct {
-  const PhoneNotTheBill(this.row, [this.tie]);
+  PhoneNotTheBill(this.row, [this.tie]);
   final RegisterRow row;
+
+  /// The day the bill is to pay again, once done; null when it isn't.
+  DateTime? due;
 
   /// Which of the row's payments; the first when not said.
   final BillTie? tie;
@@ -1810,8 +1810,8 @@ class PhoneSync implements PhoneLedgerSource {
             return again();
           },
         );
-      case PhoneNotTheBill(:final row, :final tie):
-        return _notTheBill(db, row, tie, now);
+      case PhoneNotTheBill():
+        return _notTheBill(db, act, now);
       case PhoneAssign(:final category, :final amount):
         final data = await db.loadLedger();
         // The budget open on this phone (#675).
@@ -2214,70 +2214,28 @@ class PhoneSync implements PhoneLedgerSource {
   /// "Not this bill", as the computer's `_notThisBill` does.
   Future<PhoneActed> _notTheBill(
     AppDatabase db,
-    RegisterRow r,
-    BillTie? which,
+    PhoneNotTheBill act,
     DateTime now,
   ) async {
-    final data = await db.loadLedger();
-    final tie = which ?? billTies(data.prefs, r).firstOrNull;
+    final r = act.row;
+    final tie =
+        act.tie ?? billTies((await db.loadLedger()).prefs, r).firstOrNull;
     if (tie == null) throw NotFoundException(DbProblem.notSingleCategory);
-    final planned = tie.category;
-    final paidKey = tie.part
-        ? billPartKey(r.txnId, planned!)
-        : billPaidKey(r.txnId);
-    final recordValue = data.prefs[paidKey];
-    final record = decodeBillPaid(recordValue);
-    if (record == null) throw NotFoundException(DbProblem.notSingleCategory);
-    final notItKey = billNotItKey(record.bill);
-    final notItBefore = data.prefs[notItKey];
-    final skippedBefore = {
-      for (final s in record.skipped)
-        billSkippedKey(s): data.prefs[billSkippedKey(s)],
-    };
-    final billBefore = await db.snapshot(record.bill);
-    final made = await db.notTheBill(
+    final owed = await db.notTheBill(
       rowId: r.txnId,
-      planCategoryId: planned,
-      record: record,
+      planCategoryId: tie.category,
       today: now,
       part: tie.part,
     );
-    final billAfter = await db.snapshot(record.bill);
-    final notItAfter = await db.preference(notItKey);
+    act.due = owed.bills.firstOrNull?.date;
     return (
       snapshot: await asItStands(now),
       undo: () async {
-        await db.transaction(() async {
-          await db.dropPlanBills(made);
-          await db.restoreSnapshot(billBefore);
-          if (record.skipped.isNotEmpty) {
-            await db.softDeleteMany(record.skipped);
-          }
-          for (final e in skippedBefore.entries) {
-            await db.setPreference(e.key, e.value);
-          }
-          await db.setPreference(notItKey, notItBefore);
-          await db.setPreference(paidKey, recordValue);
-          if (planned != null && !tie.part) {
-            await db.setPlanBill(r.txnId, planned);
-          }
-        });
+        await owed.undo();
         return asItStands(now);
       },
       redo: () async {
-        await db.transaction(() async {
-          if (planned != null && !tie.part) {
-            await db.setPlanBill(r.txnId, null);
-          }
-          await db.restoreSnapshot(billAfter);
-          if (record.skipped.isNotEmpty) await db.restoreMany(record.skipped);
-          for (final k in skippedBefore.keys) {
-            await db.setPreference(k, null);
-          }
-          await db.setPreference(notItKey, notItAfter);
-          await db.setPreference(paidKey, null);
-          if (planned != null) await db.bringBackPlanBills(made, planned);
-        });
+        await owed.redo();
         return asItStands(now);
       },
     );

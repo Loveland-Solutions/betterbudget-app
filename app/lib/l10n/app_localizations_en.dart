@@ -7421,6 +7421,11 @@ class WordsEn extends Words {
   }
 
   @override
+  String ledgerNotTheBillOnly(String name) {
+    return 'Not the $name payment.';
+  }
+
+  @override
   String ledgerNoBill(String name, String date, String amount, String next) {
     return 'No $name payment on $date. Its $amount stays for the one due $next.';
   }
