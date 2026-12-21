@@ -1789,7 +1789,9 @@ Forecast forecastOf(
             scheduled,
             until: until,
             payById: data.payScheduleById,
-            planOf: (id) => data.plans[id],
+            // A category deleted has no more to come than what's scheduled.
+            planOf: (id) =>
+                data.accounts[id]?.deleted ?? false ? null : data.plans[id],
             skipped: (plan) => Budget.skippedBills(data, plan),
           ),
     // What the budget expects spent from it (#179): far enough for any pay

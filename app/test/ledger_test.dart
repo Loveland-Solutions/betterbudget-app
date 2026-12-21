@@ -3513,7 +3513,7 @@ void main() {
         ),
         today: on ?? paidOn,
       )).owed;
-      List<(int, DateTime)> due(BillsOwed owed) => [
+      List<(int?, DateTime)> due(BillsOwed owed) => [
         for (final b in owed.bills) (b.category, b.date),
       ];
       // The amount of the payment waiting on a day.
@@ -3858,6 +3858,325 @@ void main() {
         );
         expect(due(owed), [(internet, fifth)]);
         expect(await coming(internet), contains(fifth));
+      });
+
+      group('Not this payment (#826)', () {
+        Future<BillsOwed> notIt(int row) =>
+            db.notTheBill(rowId: row, planCategoryId: internet, today: paidOn);
+        Future<bool> asked(int row) async => billPayments(
+          await db.loadLedger(),
+          paidOn,
+        ).values.any((p) => p.row.txnId == row);
+
+        test('of two rows that paid one between them, each leaves its own '
+            'part to pay; undone and done again', () async {
+          final a = await spend(internet, paidOn, amount: 2000000);
+          await settle(paidOn, keepRest: true);
+          final b = await spend(internet, paidOn, amount: 3000000);
+          await settle(paidOn);
+          final before = await state();
+          for (final (first, part, second) in [
+            (a, -2000000, b),
+            (b, -3000000, a),
+          ]) {
+            final one = await notIt(first);
+            expect(due(one), [(internet, fifth)]);
+            expect(await waiting(internet, fifth), part);
+            expect(await asked(first), isFalse);
+            final after = await state();
+            await one.undo();
+            expect(await state(), before);
+            await one.redo();
+            expect(await state(), after);
+            final two = await notIt(second);
+            expect(due(two), [(internet, fifth)]);
+            expect(await waiting(internet, fifth), -5000000);
+            await two.undo();
+            expect(await waiting(internet, fifth), part);
+            await one.undo();
+            expect(await state(), before);
+          }
+        });
+
+        test(
+          'of a payment moved to a day nearer the next, which keeps its '
+          'own: all of it is to pay, whichever way it is let go of',
+          () async {
+            final bill = (await db.loadLedger())
+                .registerFor(checking)
+                .scheduled
+                .singleWhere((r) => r.planCategoryId == internet);
+            final on = DateTime(2026, 10, 23);
+            await db.editTransaction(
+              transactionId: bill.txnId,
+              accountId: checking,
+              date: on,
+              today: paidOn,
+            );
+            expect(
+              (await db.loadLedger()).prefs.keys,
+              contains(billPaidKey(bill.txnId)),
+            );
+            final after = DateTime(2026, 10, 24);
+            final row = await spend(internet, after);
+            final p = billPayments(
+              await db.loadLedger(),
+              after,
+            ).values.singleWhere((p) => p.row.txnId == row);
+            expect(p.bill.txnId, bill.txnId);
+            await tieBill(db, PhoneBillPaid(p.bill, p.row), after);
+            final before = await state();
+            final owed = await notIt(row);
+            expect(due(owed), [(internet, on)]);
+            expect(await waiting(internet, on), -5000000);
+            await owed.undo();
+            expect(await state(), before);
+            final filed = await file([row], groceries, on: after);
+            expect(due(filed), [(internet, on)]);
+            expect(await waiting(internet, on), -5000000);
+          },
+        );
+
+        test('with the rest confirmed on its own row, that row keeps its '
+            'amount and nothing is due', () async {
+          final a = await spend(internet, paidOn, amount: 2000000);
+          await settle(paidOn, keepRest: true);
+          final rest = (await db.loadLedger())
+              .registerFor(checking)
+              .scheduled
+              .singleWhere(
+                (r) => r.planCategoryId == internet && r.date == fifth,
+              );
+          await db.editTransaction(
+            transactionId: rest.txnId,
+            accountId: checking,
+            date: paidOn,
+            today: paidOn,
+            confirm: true,
+          );
+          await db.ensurePlanBills(paidOn);
+          final before = await state();
+          final owed = await notIt(a);
+          expect(owed.bills, isEmpty);
+          final row = (await db.loadLedger())
+              .registerFor(checking)
+              .posted
+              .singleWhere((r) => r.txnId == rest.txnId);
+          expect(row.amount, -3000000);
+          expect(await coming(internet), [DateTime(2026, 11, 5)]);
+          await owed.undo();
+          expect(await state(), before);
+        });
+
+        test('with no payment for the rest, nothing is due', () async {
+          final a = await spend(internet, paidOn, amount: 2000000);
+          await settle(paidOn, keepRest: true);
+          final rest = (await db.loadLedger())
+              .registerFor(checking)
+              .scheduled
+              .singleWhere(
+                (r) => r.planCategoryId == internet && r.date == fifth,
+              );
+          await db.softDeleteMany([rest.txnId]);
+          await db.setPreference(
+            billSkippedKey(rest.txnId),
+            billSkippedValue(internet, fifth),
+          );
+          await db.ensurePlanBills(paidOn);
+          final now = await coming(internet);
+          final owed = await notIt(a);
+          expect(owed.bills, isEmpty);
+          expect(await coming(internet), now);
+        });
+
+        test('of a payment put in by hand', () async {
+          final bill = await db.postSimple(
+            accountId: checking,
+            date: DateTime(2026, 10, 7),
+            today: paidOn,
+            payee: 'Dentist',
+            counterAccountId: groceries,
+            amount: -4000000,
+          );
+          expect(
+            (await db.loadLedger()).txns
+                .singleWhere((t) => t.id == bill)
+                .scheduled,
+            isTrue,
+          );
+          final row = await db.postSimple(
+            accountId: checking,
+            date: paidOn,
+            today: paidOn,
+            payee: 'Dentist',
+            counterAccountId: groceries,
+            amount: -4000000,
+          );
+          final p = billPayments(await db.loadLedger(), paidOn).values.single;
+          expect((p.bill.txnId, p.row.txnId), (bill, row));
+          await tieBill(db, PhoneBillPaid(p.bill, p.row), paidOn);
+          final before = await state();
+          final owed = await db.notTheBill(
+            rowId: row,
+            planCategoryId: null,
+            today: paidOn,
+          );
+          expect(due(owed), [(null, DateTime(2026, 10, 7))]);
+          expect(
+            (await db.loadLedger()).txns
+                .singleWhere((t) => t.id == bill)
+                .scheduled,
+            isTrue,
+          );
+          expect(await asked(row), isFalse);
+          final after = await state();
+          await owed.undo();
+          expect(await state(), before);
+          await owed.redo();
+          expect(await state(), after);
+        });
+      });
+
+      test('its category deleted into another: it can pay that one\'s '
+          'payment; undone and done again (#826)', () async {
+        final on = DateTime(2026, 10, 7);
+        final row = await spend(internet, on);
+        await settle(on);
+        final before = await state();
+        final done = await db.deleteCategory(internet, into: phone);
+        // Phone's is still to pay, and asks about the row. Nothing was paid
+        // without asking.
+        final asked = billPayments(await db.loadLedger(), on).values.single;
+        expect(asked.row.txnId, row);
+        expect(asked.bill.planCategoryId, phone);
+        final after = await state();
+        expect(after.where((x) => x.contains('bill.paid.')), isEmpty);
+        await db.undeleteCategory(done);
+        expect(await state(), before);
+        await db.deleteCategory(internet, into: phone);
+        expect(await state(), after);
+        await settle(on);
+        expect(await coming(phone), [DateTime(2026, 11, 8)]);
+      });
+
+      test('the same for a payment confirmed on its own row, late, and one '
+          'still coming (#826)', () async {
+        final own = (await db.loadLedger())
+            .registerFor(checking)
+            .scheduled
+            .singleWhere((r) => r.planCategoryId == internet);
+        // Internet's of 10.05, paid on 10.21: nearer November's.
+        final on = DateTime(2026, 10, 21);
+        await db.editTransaction(
+          transactionId: own.txnId,
+          accountId: checking,
+          date: on,
+          today: on,
+          confirm: true,
+        );
+        await db.ensurePlanBills(on);
+        final before = await state();
+        final done = await db.deleteCategory(internet, into: phone);
+        final ledger = await db.loadLedger();
+        // What Internet had coming is in Phone, still that payment, so the
+        // bank's row of it is known. None comes after it.
+        final left = ledger
+            .registerFor(checking)
+            .scheduled
+            .singleWhere((r) => r.planCategoryId == internet);
+        expect(
+          (left.date, left.categoryId, left.payee),
+          (DateTime(2026, 11, 5), phone, 'Phone'),
+        );
+        expect(
+          forecastOf(
+            ledger,
+            ledger.accounts[checking]!,
+            today: on,
+            span: ForecastSpan.year,
+          ).steps.where((s) => s.row.planCategoryId == internet),
+          hasLength(1),
+        );
+        final bank = [
+          ImportRow(
+            sourceRow: 1,
+            date: DateTime(2026, 11, 5),
+            amount: -5000000,
+            payee: 'POS 1234',
+          ),
+        ];
+        final plan = await db.planImport(
+          checking,
+          bank,
+          importKeys(checking, bank),
+        );
+        expect(plan.rows.single.match?.transactionId, left.txnId);
+        // Phone's of 10.08 is late, and the row is a payment in Phone since.
+        final asked = billPayments(ledger, on).values.single;
+        expect(
+          (asked.row.txnId, asked.bill.planCategoryId),
+          (own.txnId, phone),
+        );
+        await db.undeleteCategory(done);
+        expect(await state(), before);
+      });
+
+      test('a split that paid both, one deleted into the other, stays the '
+          'other\'s payment (#826)', () async {
+        final row = await db.postSplit(
+          accountId: checking,
+          date: paidOn,
+          today: paidOn,
+          payee: 'Unitel',
+          splits: [
+            (categoryId: internet, amount: -5000000),
+            (categoryId: phone, amount: -5000000),
+          ],
+        );
+        await settle(paidOn);
+        for (final (gone, stays) in [(internet, phone), (phone, internet)]) {
+          final before = await state();
+          final done = await db.deleteCategory(gone, into: stays);
+          final ledger = await db.loadLedger();
+          final r = ledger
+              .registerFor(checking)
+              .posted
+              .singleWhere((r) => r.txnId == row);
+          expect(billTies(ledger.prefs, r).single.category, stays);
+          expect(billPayments(ledger, paidOn), isEmpty);
+          await db.undeleteCategory(done);
+          expect(await state(), before);
+        }
+      });
+
+      test('a card\'s payments, whose category has no rows of its own: '
+          'deleted, they can pay another (#826)', () async {
+        final visa = await db.createAccount(
+          name: 'Visa',
+          type: AccountType.liability,
+        );
+        await db.setPreference('${BudgetKeys.loanPrefix}$visa', '$internet');
+        final row = await db.postSimple(
+          accountId: checking,
+          date: paidOn,
+          today: paidOn,
+          payee: 'Visa',
+          counterAccountId: visa,
+          amount: -5000000,
+        );
+        await settle(paidOn);
+        final before = await state();
+        // Its coming payment was made in the category, and goes first.
+        await db.changeCategoryPlan(internet, null, paidOn);
+        final planless = await state();
+        final done = await db.deleteCategory(internet);
+        await db.setPreference('${BudgetKeys.loanPrefix}$visa', '$phone');
+        final asked = billPayments(await db.loadLedger(), paidOn).values.single;
+        expect((asked.row.txnId, asked.bill.planCategoryId), (row, phone));
+        await db.setPreference('${BudgetKeys.loanPrefix}$visa', '$internet');
+        await db.undeleteCategory(done);
+        expect(await state(), planless);
+        expect(before, isNot(planless));
       });
 
       test('with the plan gone since, no payment comes back', () async {

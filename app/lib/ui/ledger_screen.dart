@@ -4489,32 +4489,14 @@ class _LedgerScreenState extends State<LedgerScreen>
     final data = _data;
     if (data == null) return;
     final planned = tie.category;
-    final paidKey = tie.part
-        ? billPartKey(r.txnId, planned!)
-        : billPaidKey(r.txnId);
-    final recordValue = data.prefs[paidKey];
-    final record = decodeBillPaid(recordValue);
-    if (record == null) return;
-    final notItKey = billNotItKey(record.bill);
-    final notItBefore = data.prefs[notItKey];
-    final skippedBefore = {
-      for (final s in record.skipped)
-        billSkippedKey(s): data.prefs[billSkippedKey(s)],
-    };
-    final TxnSnapshot billBefore, billAfter;
-    final List<int> made;
-    final String? notItAfter;
+    final BillsOwed owed;
     try {
-      billBefore = await db.snapshot(record.bill);
-      made = await db.notTheBill(
+      owed = await db.notTheBill(
         rowId: r.txnId,
         planCategoryId: planned,
-        record: record,
         today: today,
         part: tie.part,
       );
-      billAfter = await db.snapshot(record.bill);
-      notItAfter = await db.preference(notItKey);
     } catch (e) {
       if (mounted) _showFailure(t.ledgerCouldntSave, error: e);
       return;
@@ -4526,38 +4508,9 @@ class _LedgerScreenState extends State<LedgerScreen>
       null => null,
     };
     _did(
-      t.ledgerNotTheBill(
-        name ?? rowPayee(t, r),
-        sayDate(t, parseDateKey(billAfter.header.date)),
-      ),
-      undo: () => db.transaction(() async {
-        await db.dropPlanBills(made);
-        await db.restoreSnapshot(billBefore);
-        if (record.skipped.isNotEmpty) {
-          await db.softDeleteMany(record.skipped);
-        }
-        for (final e in skippedBefore.entries) {
-          await db.setPreference(e.key, e.value);
-        }
-        await db.setPreference(notItKey, notItBefore);
-        await db.setPreference(paidKey, recordValue);
-        if (planned != null && !tie.part) {
-          await db.setPlanBill(r.txnId, planned);
-        }
-      }),
-      redo: () => db.transaction(() async {
-        if (planned != null && !tie.part) {
-          await db.setPlanBill(r.txnId, null);
-        }
-        await db.restoreSnapshot(billAfter);
-        if (record.skipped.isNotEmpty) await db.restoreMany(record.skipped);
-        for (final k in skippedBefore.keys) {
-          await db.setPreference(k, null);
-        }
-        await db.setPreference(notItKey, notItAfter);
-        await db.setPreference(paidKey, null);
-        if (planned != null) await db.bringBackPlanBills(made, planned);
-      }),
+      notTheBillWords(t, name ?? rowPayee(t, r), owed.bills.firstOrNull?.date),
+      undo: owed.undo,
+      redo: owed.redo,
     );
   }
 

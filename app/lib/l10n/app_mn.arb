@@ -1676,6 +1676,7 @@
   "ledgerTwoBillsPaid": "{first}, {second}: төлбөр төлөгдлөө.",
   "ledgerBillRest": "{name}: үлдсэн {rest}, төлөх өдөр: {date}.",
   "ledgerNotTheBill": "{name} төлбөр биш. Төлөх өдөр хэвээр: {date}.",
+  "ledgerNotTheBillOnly": "{name} төлбөр биш.",
   "ledgerNoBill": "{name} төлбөр ирээгүй, огноо: {date}. {amount} нь дараагийн төлбөрт үлдэнэ, төлөх өдөр: {next}.",
   "ledgerNoBillLast": "{name} төлбөр ирээгүй, огноо: {date}.",
   "ledgerNoBillNext": "{date}-нд {name} төлбөр байхгүй. Дараагийн төлөх өдөр: {next}.",

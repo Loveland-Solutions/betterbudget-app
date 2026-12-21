@@ -1074,6 +1074,344 @@ void main() {
       }, bills);
     });
 
+    // What an account that moves had paid (#826).
+    group('its recurring payments already paid', () {
+      final fifth = DateTime(2026, 11, 5), next = DateTime(2026, 12, 5);
+      CategoryPlan monthly(int category, {DateTime? due, DateTime? from}) =>
+          CategoryPlan(
+            categoryId: category,
+            kind: PlanKind.byDate,
+            amount: 6000000,
+            start: from ?? start,
+            due: due ?? fifth,
+            everyMonths: 1,
+            paidFrom: card,
+          );
+      Future<List<String>> state() async {
+        final d = await db.loadLedger();
+        return [
+          for (final t in d.txns)
+            '${t.id} ${t.date} ${t.scheduled} ${t.planCategoryId} '
+                '${[for (final e in t.entries) '${e.accountId} ${e.amount}']..sort()}',
+          for (final e in d.prefs.entries)
+            if (e.key.startsWith('bill.')) '$e',
+        ]..sort();
+      }
+
+      Future<List<(int?, DateTime, int)>> coming(int account) async => [
+        for (final r in (await db.loadLedger()).registerFor(account).scheduled)
+          (r.planCategoryId, r.date, r.amount),
+      ];
+      Future<int> pay(int amount, {bool keepRest = false}) async {
+        final on = DateTime(2026, 11, 6);
+        final row = await db.postSimple(
+          accountId: card,
+          date: on,
+          today: on,
+          payee: 'Shop',
+          counterAccountId: internet,
+          amount: -amount,
+        );
+        final p = billPayments(await db.loadLedger(), on).values.single;
+        await tieBill(db, PhoneBillPaid(p.bill, p.row, keepRest: keepRest), on);
+        return row;
+      }
+
+      Future<void> confirm(DateTime on) async {
+        final bill = (await db.loadLedger()).registerFor(card).scheduled.first;
+        await db.editTransaction(
+          transactionId: bill.txnId,
+          accountId: card,
+          date: on,
+          today: on,
+          confirm: true,
+        );
+        await db.ensurePlanBills(on);
+      }
+
+      Future<void> skip() async {
+        final bill = (await db.loadLedger()).registerFor(card).scheduled.first;
+        await db.softDeleteMany([bill.txnId]);
+        await db.setPreference(
+          billSkippedKey(bill.txnId),
+          billSkippedValue(internet, bill.date),
+        );
+        await db.ensurePlanBills(today);
+      }
+
+      Future<int> theirs() async => (await db.loadLedger())
+          .inBudget(business)
+          .singleWhere((a) => a.isCategory && a.name == 'Internet')
+          .id;
+
+      for (final (how, act) in [
+        ('by a row', () => pay(6000000)),
+        ('on its own row', () => confirm(DateTime(2026, 11, 6))),
+        ('on its own row, late', () => confirm(DateTime(2026, 11, 28))),
+        ('not at all: no payment that time', skip),
+      ]) {
+        test('$how: gone with the account, only the next is to pay; undone '
+            'and done again', () async {
+          await db.changeCategoryPlan(internet, monthly(internet), start);
+          await act();
+          expect(await coming(card), [(internet, next, -6000000)]);
+          final before = await state();
+          final m = await db.moveAccountToBudget(
+            card,
+            business,
+            today: today,
+            plansWith: {internet},
+          );
+          final there = await theirs();
+          expect(await coming(card), [(there, next, -6000000)]);
+          // Nor later: nothing the app schedules by itself brings it back.
+          expect(await db.ensurePlanBills(today), isEmpty);
+          final data = await db.loadLedger();
+          expect(data.txns.where((t) => t.planCategoryId == internet), isEmpty);
+          final line = (await november(data, business)).lines[there]!;
+          if (how.startsWith('not')) {
+            expect(line.plan!.noBills, [fifth]);
+          } else {
+            expect(line.paidOn, isNotNull);
+          }
+          final after = await state();
+          await db.undoAccountMove(m);
+          expect(await state(), before);
+          await db.moveAccountToBudget(
+            card,
+            business,
+            today: today,
+            plansWith: {internet},
+            redoOf: m,
+          );
+          expect(await state(), after);
+        });
+      }
+
+      test('a part of one: what was left goes with the account, and "Not this '
+          'payment" there leaves the whole to pay', () async {
+        await db.changeCategoryPlan(internet, monthly(internet), start);
+        final row = await pay(2000000, keepRest: true);
+        final before = await state();
+        final m = await db.moveAccountToBudget(
+          card,
+          business,
+          today: today,
+          plansWith: {internet},
+        );
+        final there = await theirs();
+        expect(await coming(card), contains((there, fifth, -4000000)));
+        final ledger = await db.loadLedger();
+        final r = ledger
+            .registerFor(card)
+            .posted
+            .singleWhere((r) => r.txnId == row);
+        final tie = billTies(ledger.prefs, r).single;
+        expect((tie.category, tie.record.date), (there, fifth));
+        final owed = await db.notTheBill(
+          rowId: row,
+          planCategoryId: there,
+          today: today,
+        );
+        expect(await coming(card), contains((there, fifth, -6000000)));
+        await owed.undo();
+        expect(await coming(card), contains((there, fifth, -4000000)));
+        await db.undoAccountMove(m);
+        expect(await state(), before);
+      });
+
+      test("the first date of a plan long under way isn't due again", () async {
+        final first = DateTime(2025, 3, 5);
+        await db.changeCategoryPlan(
+          internet,
+          monthly(internet, due: first, from: first),
+          fifth,
+        );
+        // That very first one was put in, as a date typed is, and taken out.
+        await skip();
+        final waiting = await coming(card);
+        await db.moveAccountToBudget(
+          card,
+          business,
+          today: today,
+          plansWith: {internet},
+        );
+        final there = await theirs();
+        expect(await coming(card), [
+          for (final (_, date, amount) in waiting) (there, date, amount),
+        ]);
+      });
+
+      test('a savings goal that goes with it is still one, with no payment '
+          'to make', () async {
+        await db.setPreference(ReadyKeys.goal(internet), 'yes');
+        await db.setPreference(ReadyKeys.goalLate(internet), 'all');
+        await db.changeCategoryPlan(
+          internet,
+          monthly(internet, due: DateTime(2027, 3, 5)),
+          start,
+        );
+        expect(await coming(card), isEmpty);
+        final m = await db.moveAccountToBudget(
+          card,
+          business,
+          today: today,
+          plansWith: {internet},
+        );
+        final there = await theirs();
+        expect(await coming(card), isEmpty);
+        var data = await db.loadLedger();
+        expect(isGoal(data, there), isTrue);
+        expect(data.prefs[ReadyKeys.goalLate(there)], 'all');
+        await db.undoAccountMove(m);
+        data = await db.loadLedger();
+        expect(isGoal(data, internet), isTrue);
+        expect(data.prefs[ReadyKeys.goal(there)], isNull);
+        expect(await coming(card), isEmpty);
+      });
+
+      // One confirmed before its day: only its own row says it was paid.
+      for (final (how, months, days) in [
+        ('happens once', null, <DateTime>[]),
+        ('repeats', 1, [DateTime(2026, 12, 25)]),
+      ]) {
+        test('one that $how, confirmed early and staying behind, is not '
+            'scheduled again', () async {
+          final due = DateTime(2026, 11, 25);
+          CategoryPlan plan(int from) => CategoryPlan(
+            categoryId: internet,
+            kind: PlanKind.byDate,
+            amount: 6000000,
+            start: start,
+            due: due,
+            everyMonths: months,
+            paidFrom: from,
+          );
+          await db.changeCategoryPlan(internet, plan(card), start);
+          await confirm(DateTime(2026, 11, 15));
+          final before = await state();
+          final m = await db.moveAccountToBudget(card, business, today: today);
+          expect([for (final (_, d, _) in await coming(home)) d], days);
+          await db.ensurePlanBills(today);
+          expect([for (final (_, d, _) in await coming(home)) d], days);
+          // Nor when another account pays it from then on.
+          final other = await db.createAccount(
+            name: 'Second bank',
+            type: AccountType.asset,
+          );
+          final change = await db.changeCategoryPlan(
+            internet,
+            plan(other),
+            today,
+          );
+          expect([for (final (_, d, _) in await coming(other)) d], days);
+          await db.undoPlanChange(internet, change);
+          await db.undoAccountMove(m);
+          expect(await state(), before);
+        });
+      }
+
+      test("skipped ahead of time, the other budget's plan skips it too, "
+          'under its own category', () async {
+        await db.changeCategoryPlan(internet, monthly(internet), start);
+        final january = DateTime(2027, 1, 5);
+        await db.setPreference(
+          billSkippedDayKey(internet, january),
+          billSkippedValue(internet, january),
+        );
+        final before = await state();
+        final m = await db.moveAccountToBudget(
+          card,
+          business,
+          today: today,
+          plansWith: {internet},
+        );
+        final there = await theirs();
+        final prefs = (await db.loadLedger()).prefs;
+        expect(prefs[billSkippedDayKey(internet, january)], isNull);
+        expect(
+          prefs[billSkippedDayKey(there, january)],
+          billSkippedValue(there, january),
+        );
+        await db.undoAccountMove(m);
+        expect(await state(), before);
+      });
+
+      // A laptop that hadn't heard of the move: what it did comes in tied
+      // to the household's category.
+      test('one confirmed and one scheduled elsewhere before the move was '
+          "heard of are the business's, each day once", () async {
+        await db.changeCategoryPlan(internet, monthly(internet), start);
+        await db.moveAccountToBudget(
+          card,
+          business,
+          today: today,
+          plansWith: {internet},
+        );
+        final there = await theirs();
+        final theirsToCome = [
+          (there, fifth, -6000000),
+          (there, next, -6000000),
+        ];
+        expect(await coming(card), theirsToCome);
+        Future<int> comes(DateTime date, {required bool scheduled}) =>
+            db.postTransaction(
+              date: date,
+              scheduled: scheduled,
+              planCategoryId: internet,
+              lines: [
+                (accountId: card, amount: -6000000, cleared: Cleared.uncleared),
+                (
+                  accountId: internet,
+                  amount: 6000000,
+                  cleared: Cleared.uncleared,
+                ),
+              ],
+            );
+        await comes(fifth, scheduled: true);
+        final paid = await comes(DateTime(2027, 1, 4), scheduled: false);
+        await comes(DateTime(2027, 2, 5), scheduled: true);
+        await db.refileAcrossBudgets();
+        expect(await coming(card), [
+          ...theirsToCome,
+          (there, DateTime(2027, 2, 5), -6000000),
+        ]);
+        final data = await db.loadLedger();
+        expect(
+          data.txns.singleWhere((t) => t.id == paid).planCategoryId,
+          there,
+        );
+        expect(data.txns.where((t) => t.planCategoryId == internet), isEmpty);
+        expect(await db.refileAcrossBudgets(), 0);
+      });
+
+      test('with the payment staying behind, it stays paid there and the row '
+          "can pay the other budget's", () async {
+        final there = await db.createCategory('Internet', budget: business);
+        await db.changeCategoryPlan(internet, monthly(internet), start);
+        final row = await pay(6000000);
+        final before = await state();
+        final m = await db.moveAccountToBudget(card, business, today: today);
+        expect(await coming(home), [(internet, next, -6000000)]);
+        var data = await db.loadLedger();
+        final moved = data.txns.singleWhere((t) => t.id == row);
+        expect(moved.planCategoryId, isNull);
+        expect(data.prefs.keys.where((k) => k.startsWith('bill.')), isEmpty);
+        // The business has the same payment, due the 8th.
+        final plan = await db.changeCategoryPlan(
+          there,
+          monthly(there, due: DateTime(2026, 11, 8)),
+          start,
+        );
+        data = await db.loadLedger();
+        final asked = billPayments(data, today).values.single;
+        expect((asked.row.txnId, asked.bill.planCategoryId), (row, there));
+        await db.undoPlanChange(there, plan);
+        await db.undoAccountMove(m);
+        expect(await state(), before);
+      });
+    });
+
     test("rows from before the other budget began are said, and its first "
         'day moves back to the oldest when asked, with undo', () async {
       await db.setPreference(
@@ -1338,6 +1676,38 @@ void main() {
       expect(sides(paid), unorderedEquals([home, card]));
       // Nothing left to file.
       expect(await db.refileAcrossBudgets(), 0);
+    });
+
+    test("a payment made that way is let go of: it can be the business's "
+        '(#826)', () async {
+      await db.moveAccountToBudget(card, business, today: today);
+      final late = await post([(card, -400000), (internet, 400000)]);
+      final split = await post([
+        (card, -900000),
+        (groceries, 500000),
+        (internet, 400000),
+      ]);
+      // As the phone tied them.
+      for (final id in [late, split]) {
+        await db.setPlanBill(id, internet);
+        await db.setPreference(billPaidKey(id), '7;;;2026-11-05');
+      }
+      await db.setPreference(billPartKey(split, groceries), '8;;;2026-11-05');
+      final mine = await post([(home, -100000), (internet, 100000)]);
+      await db.setPlanBill(mine, internet);
+      await db.setPreference(billPaidKey(mine), '9;;;2026-11-05');
+      expect(await db.refileAcrossBudgets(), 3);
+      final data = await db.loadLedger();
+      expect(
+        [
+          for (final t in data.txns)
+            if (t.planCategoryId != null) (t.id, t.planCategoryId),
+        ],
+        [(mine, internet)],
+      );
+      expect(data.prefs.keys.where((k) => k.startsWith('bill.')), [
+        billPaidKey(mine),
+      ]);
     });
   });
 }

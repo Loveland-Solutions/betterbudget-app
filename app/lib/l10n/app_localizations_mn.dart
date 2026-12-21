@@ -7197,6 +7197,11 @@ class WordsMn extends Words {
   }
 
   @override
+  String ledgerNotTheBillOnly(String name) {
+    return '$name төлбөр биш.';
+  }
+
+  @override
   String ledgerNoBill(String name, String date, String amount, String next) {
     return '$name төлбөр ирээгүй, огноо: $date. $amount нь дараагийн төлбөрт үлдэнэ, төлөх өдөр: $next.';
   }

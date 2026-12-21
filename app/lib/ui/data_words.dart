@@ -63,6 +63,12 @@ List<String> billsOwedWords(Words t, LedgerData? data, BillsOwed owed) => [
   if (owed.earlierPaid) t.ledgerEarlierStayPaid,
 ];
 
+/// The toast after "Not this payment": [name]'s payment is still [due], or
+/// with null nothing is to pay again ([AppDatabase.notTheBill]).
+String notTheBillWords(Words t, String name, DateTime? due) => due == null
+    ? t.ledgerNotTheBillOnly(name)
+    : t.ledgerNotTheBill(name, sayDate(t, due));
+
 /// The payee a row shows: "Opening balance" when an opening balance has
 /// none, "Reconcile adjustment" on one a reconcile posted, a deleted
 /// account's name marked so on a transfer.

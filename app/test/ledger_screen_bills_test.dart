@@ -941,6 +941,47 @@ void main() {
     await tapAndWrite(tester, find.byKey(const ValueKey('looks-paid-yes')));
     expect(find.text('Интернэт paid. Next due 10.12.'), findsOneWidget);
     expect(await coming(), [(DateTime(2026, 10, 12), -12000000)]);
+
+    // Not this payment on one of the two leaves what the other didn't pay
+    // (#826).
+    Future<void> notThis() async {
+      await reveal(tester, find.text('Univision').first);
+      await tapAndWait(tester, find.text('Univision').first);
+      await reveal(tester, find.byKey(const ValueKey('not-this-bill')));
+      await tester.pumpAndSettle();
+      await tapAndWrite(tester, find.byKey(const ValueKey('not-this-bill')));
+    }
+
+    await notThis();
+    expect(
+      find.text("Not the Интернэт payment. It's still due 09.12."),
+      findsOneWidget,
+    );
+    expect(await coming(), [
+      (DateTime(2026, 9, 12), -6000000),
+      (DateTime(2026, 10, 12), -12000000),
+    ]);
+    await tapAndWait(tester, find.text('Undo'));
+    expect(await coming(), [(DateTime(2026, 10, 12), -12000000)]);
+
+    // With no payment to come for September any more, it says no day.
+    final ledger = (await tester.runAsync(db.loadLedger))!;
+    final bill = ledger.prefs.entries
+        .where((e) => e.key.startsWith(billPaidPrefix))
+        .map((e) => decodeBillPaid(e.value)!.bill)
+        .toSet()
+        .single;
+    await tester.runAsync(() async {
+      await db.setPreference(
+        billSkippedKey(bill),
+        billSkippedValue(plan.category, DateTime(2026, 9, 12)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    await notThis();
+    expect(find.text('Not the Интернэт payment.'), findsOneWidget);
+    expect(await coming(), [(DateTime(2026, 10, 12), -12000000)]);
     await tidy(tester, db);
   });
 

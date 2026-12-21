@@ -638,24 +638,36 @@ class PayTaken {
 /// day, the soonest first; [earlierPaid] when the rows had made earlier ones
 /// of the same plan too, which stay paid; and the undo and redo of it all.
 typedef BillsOwed = ({
-  List<({int bill, int category, DateTime date})> bills,
+  List<({int bill, int? category, DateTime date})> bills,
   bool earlierPaid,
   Future<void> Function() undo,
   Future<void> Function() redo,
 });
 
 /// A payment a row was taken as making ([billPaidKey], or with [part] the
-/// one kept under [billPartKey]), as it is stored; whether the row is
-/// [under] the payment's category, and what it is [filed] under.
+/// one kept under [billPartKey]), as it is stored; the payment's [category],
+/// null for one put in by hand; whether the row is [under] it, and what it
+/// is [filed] under.
 typedef _BillMade = ({
   int row,
-  int category,
+  int? category,
   bool part,
   String key,
   String value,
   BillPaidRecord record,
   bool under,
   String filed,
+});
+
+/// Payments of the category [from] that rows had made, taken to [to]'s plan
+/// or, with null, off the rows (#826): those [rows] whose own tie it was,
+/// and the settings about them, each [before] and [after]. For undo.
+typedef MovedTies = ({
+  int from,
+  int? to,
+  List<int> rows,
+  Map<String, String?> before,
+  Map<String, String?> after,
 });
 
 /// What [AppDatabase.leavePay] did, for undo.
@@ -687,6 +699,7 @@ class DeletedCategory {
     this.combined = const [],
     this.amountsBefore = const {},
     this.spentAsMoved = const [],
+    this.ties,
   ]);
   final int categoryId;
   final int? into;
@@ -705,6 +718,9 @@ class DeletedCategory {
   /// out, as they were, and what the line it kept held before, by entry id.
   final List<EntryRow> combined;
   final Map<int, int> amountsBefore;
+
+  /// Its recurring payments, let go of by the rows that made them (#826).
+  final MovedTies? ties;
 }
 
 /// What [AppDatabase.deleteAccount] deleted, so undo can put it back.
@@ -743,6 +759,10 @@ typedef MovedAccount = ({
   /// What each row it sends to a third budget was spent under before
   /// (#719), by [spentAsKey].
   Map<String, String?> spentAs,
+
+  /// The payments its rows had made, gone with the plan to the other
+  /// budget's category or let go of (#826).
+  List<MovedTies> ties,
 });
 
 class DeletedAccount {
@@ -4829,6 +4849,7 @@ class AppDatabase extends _$AppDatabase {
         plans: const <(int, CategoryPlan?, PlanChange)>[],
         began: null,
         spentAs: const <String, String?>{},
+        ties: const <MovedTies>[],
       );
     }
     for (final id in made) {
@@ -4885,15 +4906,34 @@ class AppDatabase extends _$AppDatabase {
     // A plan written, or on redo written again with the bills it made the
     // first time, in the order the first time wrote them.
     final again = [...?redoOf?.plans];
-    Future<PlanChange> writePlan(int id, CategoryPlan? plan) async {
+    Future<PlanChange> writePlan(
+      int id,
+      CategoryPlan? plan, {
+      ({Set<int> bills, Set<DateTime> waiting})? came,
+    }) async {
       if (again.isNotEmpty && again.first.$1 == id) {
         final (_, _, change) = again.removeAt(0);
         await redoPlanChange(id, plan, change);
         return change;
       }
       again.clear();
-      return changeCategoryPlan(id, plan, now);
+      return changeCategoryPlan(id, plan, now, came: came);
     }
+
+    // The recurring payments that go with it, by the category they leave:
+    // written on the other budget's once its rows are there too.
+    final going =
+        <
+          int,
+          ({
+            int to,
+            CategoryPlan plan,
+            Currency currency,
+            Set<int> bills,
+            Set<DateTime> waiting,
+          })
+        >{};
+    final ties = <MovedTies>[];
 
     for (final c in types.values.toList()) {
       if (c.type != AccountType.expense ||
@@ -4910,15 +4950,21 @@ class AppDatabase extends _$AppDatabase {
       final currency = Currency.fromCode(c.currency);
       if (p != null && plansWith.contains(c.id)) {
         // Its recurring payment goes with the account: the same plan on
-        // the other budget's category, still paid from it.
+        // the other budget's category, still paid from it. The very
+        // payments still to come from it go too, one paid in part with
+        // what is left of it (#826).
         final t = (await target(c))!;
-        plans.add((c.id, null, await writePlan(c.id, null)));
-        final moved = p.forCategory(t).withPaidFrom(accountId);
-        plans.add((t, moved, await writePlan(t, moved)));
-        paidFrom.add((
-          t,
-          await setCategoryMoney(t, currency: currency, paidFrom: accountId),
-        ));
+        final bills = await _comingLinesIn(accountId, c.id);
+        ties.add(await _moveTies(c.id, t, bills, plan: true));
+        final change = await writePlan(c.id, null);
+        plans.add((c.id, null, change));
+        going[c.id] = (
+          to: t,
+          plan: p.forCategory(t).withPaidFrom(accountId),
+          currency: currency,
+          bills: bills,
+          waiting: await _billDays(change.removed, p),
+        );
         continue;
       }
       final next = await _firstPaidFrom(currency, budget: from);
@@ -5006,6 +5052,34 @@ class AppDatabase extends _$AppDatabase {
       await setPreference(key, '$id');
     }
 
+    // The payments its rows had made (#826): they go with the plan, so
+    // that one paid isn't to pay again there. A plan that stays keeps them
+    // paid, and a row taken as one, in the other budget now, can pay one of
+    // its own. A payment confirmed on its own row stays that payment: only
+    // the row says it was paid.
+    for (final c in {
+      ...going.keys,
+      ...refiled.values,
+      ...spentAs.values.map((v) => int.parse(v!)),
+    }) {
+      final to = going[c]?.to;
+      final rows = <int>{};
+      for (final id in await _tiedTo(c, coming: false, deleted: to != null)) {
+        if (txns.containsKey(id) && !await _isUnder(id, c)) rows.add(id);
+      }
+      ties.add(
+        await _moveTies(c, to, to == null ? await _takenAs(rows, c) : rows),
+      );
+    }
+    for (final g in going.values) {
+      final came = (bills: g.bills, waiting: g.waiting);
+      plans.add((g.to, g.plan, await writePlan(g.to, g.plan, came: came)));
+      paidFrom.add((
+        g.to,
+        await setCategoryMoney(g.to, currency: g.currency, paidFrom: accountId),
+      ));
+    }
+
     ({String key, String? before})? began;
     if (startOn != null) {
       final key = BudgetListKeys.own(BudgetKeys.began, to);
@@ -5022,6 +5096,7 @@ class AppDatabase extends _$AppDatabase {
       plans: plans,
       began: began,
       spentAs: spentAs,
+      ties: ties,
     );
   });
 
@@ -5080,7 +5155,9 @@ class AppDatabase extends _$AppDatabase {
     }
 
     var refiled = 0;
-    for (final es in byTxn.values) {
+    // In one order, so that every computer does the same.
+    for (final row in byTxn.keys.toList()..sort()) {
+      final es = byTxn[row]!;
       final budgetsOf = {
         for (final e in es)
           if (all[e.accountId] case final a?
@@ -5090,6 +5167,7 @@ class AppDatabase extends _$AppDatabase {
       // No account, or money between two budgets.
       if (budgetsOf.length != 1) continue;
       final budget = budgetsOf.single;
+      final left = <int, int>{};
       for (final e in es) {
         final c = all[e.accountId];
         if (c == null ||
@@ -5101,11 +5179,56 @@ class AppDatabase extends _$AppDatabase {
         await (update(entries)..where((x) => x.id.equals(e.id))).write(
           EntriesCompanion(accountId: Value(id)),
         );
+        left[c.id] = id;
         refiled++;
+      }
+      for (final MapEntry(key: from, value: to) in left.entries) {
+        await _refiledTie(row, from, to, {for (final e in es) e.accountId});
       }
     }
     return refiled;
   });
+
+  /// The payment of [from] that [rowId] was, in one of [accounts], once
+  /// [refileAcrossBudgets] has filed it under [to] (#826). Gone with the
+  /// account to [to]'s plan, it is that plan's too, unless that one has the
+  /// day's already. A plan that stayed behind keeps what was paid, as
+  /// [moveAccountToBudget] leaves it. One still to come that the plan it is
+  /// in has, or schedules from another account, goes.
+  Future<void> _refiledTie(
+    int rowId,
+    int from,
+    int to,
+    Set<int> accounts,
+  ) async {
+    if (!(await _tiedTo(from, coming: true)).contains(rowId) ||
+        await _isUnder(rowId, from)) {
+      return;
+    }
+    final row = await (select(
+      transactions,
+    )..where((t) => t.id.equals(rowId))).getSingle();
+    if (await _datedPlan(from) != null) {
+      if (row.scheduled) return _dropPlanBills([rowId]);
+      await _moveTies(from, null, await _takenAs([rowId], from));
+      return;
+    }
+    final plan = (await _datedPlan(to))?.plan;
+    if (plan == null || !accounts.contains(plan.paidFrom)) {
+      await _moveTies(from, null, [rowId]);
+      return;
+    }
+    final others = (await _tiedTo(to, coming: true))..remove(rowId);
+    final there = await _billDays(others, plan, part: to);
+    final days = await _billDays([rowId], plan, part: from);
+    if (!days.any(there.contains)) {
+      await _moveTies(from, to, [rowId]);
+    } else if (row.scheduled) {
+      await _dropPlanBills([rowId]);
+    } else {
+      await _moveTies(from, null, [rowId]);
+    }
+  }
 
   /// What a category [moveAccountToBudget] makes takes from the one it
   /// stands for (#719): its group and note, whether it was picked as a
@@ -5127,10 +5250,13 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Puts back what [moveAccountToBudget] did, newest first: the first
-  /// day, the rows' categories, the categories it made (soft-deleted, for
+  /// day, the payments its rows had made, the rows' categories, the categories it made (soft-deleted, for
   /// redo to bring back), the plans and what paid them, and the budget.
   Future<void> undoAccountMove(MovedAccount m) => transaction(() async {
     if (m.began case final b?) await setPreference(b.key, b.before);
+    for (final t in m.ties.reversed) {
+      await _putTiesBack(t);
+    }
     for (final e in m.spentAs.entries) {
       await setPreference(e.key, e.value);
     }
@@ -5326,17 +5452,31 @@ class AppDatabase extends _$AppDatabase {
 
   /// [setCategoryPlan], then the new plan's next bill scheduled, with
   /// what it took away and made kept for [undoPlanChange] and
-  /// [redoPlanChange].
+  /// [redoPlanChange]. [came] is said when the plan came whole from another
+  /// category ([moveAccountToBudget]): the payments of it that came along,
+  /// which stay, and the days of those to schedule anew. Its dates weren't
+  /// typed now, so none gone by is asked for but those.
   Future<PlanChange> changeCategoryPlan(
     int categoryId,
     CategoryPlan? plan,
-    DateTime today,
-  ) => transaction(() async {
-    final c = await _changePlan(categoryId, plan);
+    DateTime today, {
+    ({Set<int> bills, Set<DateTime> waiting})? came,
+  }) => transaction(() async {
+    final c = await _changePlan(
+      categoryId,
+      plan,
+      keep: came?.bills ?? const {},
+    );
+    final gone = await _billsGoneBy(
+      plan,
+      came == null ? c.before : plan,
+      c.removed,
+      today,
+    );
     final made = await ensurePlanBills(
       today,
       only: categoryId,
-      gone: await _billsGoneBy(plan, c.before, c.removed, today),
+      gone: {...gone, ...?came?.waiting},
     );
     return (before: c.before, removed: c.removed, made: made);
   });
@@ -5405,10 +5545,12 @@ class AppDatabase extends _$AppDatabase {
     await bringBackPlanBills(change.made, categoryId);
   });
 
+  /// Payments in [keep] stay though the plan is another.
   Future<({CategoryPlan? before, List<int> removed})> _changePlan(
     int categoryId,
-    CategoryPlan? plan,
-  ) async {
+    CategoryPlan? plan, {
+    Set<int> keep = const {},
+  }) async {
     await _assertOwnCategory(categoryId);
     // A dated one with no account follows the category's Paid from (#180).
     // Only here, not in undo or redo, which put back exactly what was.
@@ -5422,7 +5564,10 @@ class AppDatabase extends _$AppDatabase {
     final before = old == null ? null : _plan(old);
     var removed = const <int>[];
     if (before != null && !_sameBills(before, plan)) {
-      removed = await _comingPlanBills(categoryId);
+      removed = [
+        for (final id in await _comingPlanBills(categoryId))
+          if (!keep.contains(id)) id,
+      ];
       await _dropPlanBills(removed);
     }
     await _writePlan(categoryId, plan);
@@ -5785,58 +5930,54 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// "Not this bill" (ADR 0004, "A bill paid another way"): [rowId] was
-  /// taken as a bill paid ([payBill], whose [record] it keeps) and wasn't;
-  /// with [part], the one [planCategoryId]'s line of a split was
-  /// ([billPartKey]), and the row's other payments stay. It is untied, and what the tie did is put back: the bill is to pay
-  /// again in full, the bills skipped with it come back, and the bill
-  /// doesn't ask about the row again ([billNotItKey]). The plan's bills
-  /// are then kept scheduled. Returns what was scheduled, for undo.
-  Future<List<int>> notTheBill({
+  /// taken as a bill paid ([payBill]) and wasn't; with [part], the one
+  /// [planCategoryId]'s line of a split was ([billPartKey]), and the row's
+  /// other payments stay. It is untied, and what the tie did is put back:
+  /// the bill is to pay again, all of it or what another row didn't pay
+  /// ([_payAgain]), the bills skipped with it come back, and the bill
+  /// doesn't ask about the row again ([billNotItKey]). A bill that can't be
+  /// to pay any more ([_canComeBack]) stays as it is, and [BillsOwed.bills]
+  /// is empty.
+  Future<BillsOwed> notTheBill({
     required int rowId,
     required int? planCategoryId,
-    required BillPaidRecord record,
     required DateTime today,
     bool part = false,
   }) => transaction(() async {
-    if (planCategoryId != null && !part) await setPlanBill(rowId, null);
-    if (record.amount case final was?) {
-      final sides = await (select(
-        entries,
-      )..where((e) => e.transactionId.equals(record.bill))).get();
-      final types = await _accountTypes();
-      for (final e in sides) {
-        await (update(entries)..where((x) => x.id.equals(e.id))).write(
-          EntriesCompanion(
-            amountMinor: Value(
-              _isCategoryType(types[e.accountId]) ? -was : was,
-            ),
-          ),
-        );
-      }
-      await _touch(record.bill);
-    } else {
-      await restoreMany([record.bill]);
+    final key = part ? billPartKey(rowId, planCategoryId!) : billPaidKey(rowId);
+    final value = await preference(key);
+    final record = decodeBillPaid(value);
+    if (value == null || record == null) {
+      throw NotFoundException(DbProblem.notSingleCategory);
     }
-    if (record.skipped.isNotEmpty) await restoreMany(record.skipped);
-    for (final s in record.skipped) {
-      await setPreference(billSkippedKey(s), null);
+    final tie = [
+      (
+        row: rowId,
+        category: planCategoryId,
+        part: part,
+        key: key,
+        value: value,
+        record: record,
+        under: true,
+        filed: '',
+      ),
+    ];
+    if (await _canComeBack(record.bill, tie) == null) {
+      final off = await _untie(tie);
+      return (
+        bills: const <({int bill, int? category, DateTime date})>[],
+        earlierPaid: false,
+        undo: off.undo,
+        redo: off.redo,
+      );
     }
-    final key = billNotItKey(record.bill);
-    final before = await preference(key);
-    await setPreference(
-      key,
-      {
-        for (final p in (before ?? '').split(',')) ?int.tryParse(p),
-        rowId,
-      }.join(','),
+    final step = await _payAgain(record.bill, tie, today, notIt: rowId);
+    return (
+      bills: step.bills,
+      earlierPaid: false,
+      undo: step.undo,
+      redo: step.redo,
     );
-    await setPreference(
-      part ? billPartKey(rowId, planCategoryId!) : billPaidKey(rowId),
-      null,
-    );
-    return planCategoryId == null
-        ? const <int>[]
-        : ensurePlanBills(today, only: planCategoryId);
   });
 
   /// Runs [change], which files [rowIds] elsewhere: a category picked, an
@@ -5865,7 +6006,7 @@ class AppDatabase extends _$AppDatabase {
     // By the payment: two rows can have paid one between them.
     final leaving = <int, List<_BillMade>>{};
     for (final m in made) {
-      if (await _isUnder(m.row, m.category)) continue;
+      if (await _isUnder(m.row, m.category!)) continue;
       if (m.under) {
         (leaving[m.record.bill] ??= []).add(m);
       } else if (await _filedUnder(m.row) != m.filed) {
@@ -5881,12 +6022,12 @@ class AppDatabase extends _$AppDatabase {
     final latest = <int, DateTime>{};
     for (final MapEntry(key: bill, value: ties) in leaving.entries) {
       final through = back[bill]?.through;
-      final category = ties.first.category;
+      final category = ties.first.category!;
       if (through != null && !(latest[category]?.isAfter(through) ?? false)) {
         latest[category] = through;
       }
     }
-    final bills = <({int bill, int category, DateTime date})>[];
+    final bills = <({int bill, int? category, DateTime date})>[];
     var earlierPaid = false;
     for (final MapEntry(key: bill, value: ties) in leaving.entries) {
       final can = back[bill];
@@ -6010,7 +6151,8 @@ class AppDatabase extends _$AppDatabase {
   /// [waiting] when the rest of it already is, and the date of the last
   /// payment [through] which the rows paid. Null when the plan has no such
   /// payment any more (another day, or none scheduled), its account is
-  /// closed, or the person said the rest won't come.
+  /// closed, the rest of it was confirmed on its own row, or the person said
+  /// the rest won't come. One put in by hand has no plan to ask.
   Future<({DateTime through, bool waiting})?> _canComeBack(
     int billId,
     List<_BillMade> ties,
@@ -6018,18 +6160,19 @@ class AppDatabase extends _$AppDatabase {
     final bill = await (select(
       transactions,
     )..where((t) => t.id.equals(billId))).getSingleOrNull();
-    final category = ties.first.category;
-    final found = await _datedPlan(category);
-    if (bill == null || found == null || found.plan.paidFrom == null) {
-      return null;
-    }
-    final (:plan, :pay) = found;
+    if (bill == null) return null;
     final waiting = bill.deletedAt == null;
-    // The rest was confirmed on its own row, or won't come.
     if (waiting && !bill.scheduled ||
         await preference(billSkippedKey(billId)) != null) {
       return null;
     }
+    final category = ties.first.category;
+    if (category == null) {
+      return (through: parseDateKey(bill.date), waiting: waiting);
+    }
+    final found = await _datedPlan(category);
+    if (found == null || found.plan.paidFrom == null) return null;
+    final (:plan, :pay) = found;
     final on =
         ties.map((m) => m.record.date).nonNulls.firstOrNull ??
         _ownBill(bill, plan, pay) ??
@@ -6065,13 +6208,166 @@ class AppDatabase extends _$AppDatabase {
     return (through: through, waiting: waiting);
   }
 
+  /// The rows tied to [categoryId]'s plan, or that paid it with a line of a
+  /// split: those still to come with [coming], and deleted ones, scheduled
+  /// or not, with [deleted].
+  Future<Set<int>> _tiedTo(
+    int categoryId, {
+    required bool coming,
+    bool deleted = false,
+  }) async {
+    final own = await (select(
+      transactions,
+    )..where((t) => t.planCategoryId.equals(categoryId))).get();
+    return {
+      for (final t in own)
+        if (t.deletedAt != null ? deleted : coming || !t.scheduled) t.id,
+      for (final t in await _partsPaying(categoryId)) t.id,
+    };
+  }
+
+  /// Those of [rowIds] taken as a payment of [categoryId], not a payment
+  /// confirmed on its own row.
+  Future<Set<int>> _takenAs(Iterable<int> rowIds, int categoryId) async => {
+    for (final m in await _billsMade(rowIds))
+      if (m.category == categoryId) m.row,
+  };
+
+  /// [categoryId]'s payments still to come from [accountId] itself, filed
+  /// under it: not a card's or loan's, whose other side is the card.
+  Future<Set<int>> _comingLinesIn(int accountId, int categoryId) async {
+    final ids = await _comingPlanBills(categoryId);
+    final sides = await (select(
+      entries,
+    )..where((e) => e.transactionId.isIn(ids))).get();
+    bool has(int id, int account) =>
+        sides.any((e) => e.transactionId == id && e.accountId == account);
+    return {
+      for (final e in sides)
+        if (has(e.transactionId, accountId) && has(e.transactionId, categoryId))
+          e.transactionId,
+    };
+  }
+
+  /// Which of [plan]'s days payments [billIds] were for; with [part], as
+  /// that category's line of a split too.
+  Future<Set<DateTime>> _billDays(
+    Iterable<int> billIds,
+    CategoryPlan plan, {
+    int? part,
+  }) async {
+    if (billIds.isEmpty) return const {};
+    final pay = plan.payScheduleId == null
+        ? null
+        : await _livePaySchedule(plan.payScheduleId!);
+    final kept = {
+      ...await _billsKept(billIds),
+      if (part != null) ...await _billsKept(billIds, part: part),
+    };
+    return {
+      for (final t in await (select(
+        transactions,
+      )..where((t) => t.id.isIn(billIds))).get())
+        ?kept[t.id] ?? Budget.billDate(plan, parseDateKey(t.date), pay: pay),
+    };
+  }
+
+  /// The payments of [from] that [rowIds] made are [to]'s from now on, or
+  /// with null no one's: the rows can pay another (#826). Neither [from]'s
+  /// payments nor [to]'s are scheduled here. With [plan] the plan goes to
+  /// [to] as well, and what was said about it: the payments that won't come,
+  /// and that it is a savings goal, which has none to pay. Returns it for
+  /// [_putTiesBack].
+  Future<MovedTies> _moveTies(
+    int from,
+    int? to,
+    Iterable<int> rowIds, {
+    bool plan = false,
+  }) async {
+    final ids = rowIds.toSet();
+    final own = [
+      for (final t in await (select(
+        transactions,
+      )..where((t) => t.planCategoryId.equals(from))).get())
+        if (ids.contains(t.id)) t.id,
+    ];
+    final settings = {
+      for (final p in await (select(
+        preferences,
+      )..where((p) => p.key.like('$billPrefsPrefix%'))).get())
+        p.key: p.value,
+    };
+    final after = <String, String?>{};
+    if (to == null) {
+      // With the day of its own it kept (#344): that was [from]'s.
+      for (final id in own) {
+        final key = billPaidKey(id);
+        if (settings.containsKey(key)) after[key] = null;
+      }
+    }
+    for (final id in ids) {
+      if (settings[billPartKey(id, from)] case final part?) {
+        after[billPartKey(id, from)] = null;
+        if (to != null) after[billPartKey(id, to)] = part;
+      }
+    }
+    if (plan && to != null) {
+      for (final MapEntry(:key, :value) in settings.entries) {
+        if (!key.startsWith(billSkippedPrefix)) continue;
+        final skip = decodeBillSkipped(value);
+        if (skip == null || skip.category != from) continue;
+        // One with no row of its own is named by its category too.
+        final day = key == billSkippedDayKey(from, skip.date);
+        if (day) after[key] = null;
+        after[day ? billSkippedDayKey(to, skip.date) : key] = billSkippedValue(
+          to,
+          skip.date,
+        );
+      }
+      for (final key in [
+        ReadyKeys.goal,
+        ReadyKeys.goalLate,
+        ReadyKeys.goalMoved,
+      ]) {
+        final said = await preference(key(from));
+        final there = await preference(key(to));
+        if (said == there) continue;
+        if (there != null) settings[key(to)] = there;
+        after[key(to)] = said;
+      }
+    }
+    for (final id in own) {
+      await setPlanBill(id, to);
+    }
+    for (final e in after.entries) {
+      await setPreference(e.key, e.value);
+    }
+    return (
+      from: from,
+      to: to,
+      rows: own,
+      before: {for (final k in after.keys) k: settings[k]},
+      after: after,
+    );
+  }
+
+  /// Undo for [_moveTies].
+  Future<void> _putTiesBack(MovedTies m) async {
+    for (final id in m.rows) {
+      await setPlanBill(id, m.from);
+    }
+    for (final e in m.before.entries) {
+      await setPreference(e.key, e.value);
+    }
+  }
+
   /// Takes [ties] off their rows; what they paid stays as it is.
   Future<({Future<void> Function() undo, Future<void> Function() redo})> _untie(
     List<_BillMade> ties,
   ) async {
     Future<void> off() => transaction(() async {
       for (final m in ties) {
-        if (!m.part) await setPlanBill(m.row, null);
+        if (!m.part && m.category != null) await setPlanBill(m.row, null);
         await setPreference(m.key, null);
       }
     });
@@ -6080,7 +6376,9 @@ class AppDatabase extends _$AppDatabase {
       undo: () => transaction(() async {
         for (final m in ties) {
           await setPreference(m.key, m.value);
-          if (!m.part) await setPlanBill(m.row, m.category);
+          if (!m.part && m.category != null) {
+            await setPlanBill(m.row, m.category);
+          }
         }
       }),
       redo: off,
@@ -6091,16 +6389,22 @@ class AppDatabase extends _$AppDatabase {
   /// elsewhere, had paid of it: all of it, or their part when another row
   /// paid some too, whose record then says what was to pay before it
   /// ([BillPaidRecord.amount]) as if it had paid alone. The payments skipped
-  /// with it come back, and the plan's are kept scheduled. As [notTheBill],
-  /// but the payment still asks about the rows: filed back, they pay it.
+  /// with it come back, and the plan's are kept scheduled. The payment still
+  /// asks about the rows, so that filed back they pay it, but not about
+  /// [notIt] ([notTheBill]).
   Future<
     ({
-      List<({int bill, int category, DateTime date})> bills,
+      List<({int bill, int? category, DateTime date})> bills,
       Future<void> Function() undo,
       Future<void> Function() redo,
     })
   >
-  _payAgain(int billId, List<_BillMade> leaving, DateTime today) async {
+  _payAgain(
+    int billId,
+    List<_BillMade> leaving,
+    DateTime today, {
+    int? notIt,
+  }) async {
     final category = leaving.first.category;
     final before = await snapshot(billId);
     final types = await _accountTypes();
@@ -6119,8 +6423,9 @@ class AppDatabase extends _$AppDatabase {
     final payers =
         <({String key, BillPaidRecord record})>[
           for (final s in settings)
+            // Not the day the payment itself keeps (#344).
             if (decodeBillPaid(s.value) case final record?
-                when record.bill == billId)
+                when record.bill == billId && s.key != billPaidKey(billId))
               (key: s.key, record: record),
         ]..sort((a, b) {
           int size(BillPaidRecord r) => r.amount?.abs() ?? -1;
@@ -6152,6 +6457,14 @@ class AppDatabase extends _$AppDatabase {
     final prefsAfter = <String, String?>{
       for (final k in prefsBefore.keys) k: null,
     };
+    if (notIt != null) {
+      final key = billNotItKey(billId);
+      final said = prefsBefore[key] = await preference(key);
+      prefsAfter[key] = {
+        for (final p in (said ?? '').split(',')) ?int.tryParse(p),
+        notIt,
+      }.join(',');
+    }
     if (sized) {
       var was = due;
       for (final (i, p) in payers.indexed.toList().reversed) {
@@ -6184,6 +6497,7 @@ class AppDatabase extends _$AppDatabase {
     }
 
     Future<void> tie(int? to) async {
+      if (category == null) return;
       for (final m in leaving) {
         if (!m.part) await setPlanBill(m.row, to);
       }
@@ -6192,7 +6506,9 @@ class AppDatabase extends _$AppDatabase {
     await tie(null);
     await restoreMany([billId, ...skipped]);
     await write(prefsAfter);
-    final made = await ensurePlanBills(today, only: category);
+    final made = category == null
+        ? const <int>[]
+        : await ensurePlanBills(today, only: category);
     final after = await snapshot(billId);
     return (
       bills: [
@@ -6215,7 +6531,7 @@ class AppDatabase extends _$AppDatabase {
         await restoreSnapshot(after);
         if (skipped.isNotEmpty) await restoreMany(skipped);
         await write(prefsAfter);
-        await bringBackPlanBills(made, category);
+        if (category != null) await bringBackPlanBills(made, category);
       }),
     );
   }
@@ -7952,6 +8268,14 @@ class AppDatabase extends _$AppDatabase {
     } else if (await categoryEntryCount(categoryId) > 0) {
       throw LockedException(DbProblem.stillHasRows);
     }
+    // Its recurring payment goes with it, so a row that paid it can pay
+    // [into]'s (#826). One still to come stays that payment: a bank's row
+    // of it is known by it.
+    final ties = await _moveTies(
+      categoryId,
+      null,
+      await _tiedTo(categoryId, coming: false),
+    );
     await (update(accounts)..where((a) => a.id.equals(categoryId))).write(
       AccountsCompanion(deletedAt: Value(_now)),
     );
@@ -7963,6 +8287,7 @@ class AppDatabase extends _$AppDatabase {
       combined,
       amountsBefore,
       spentAsMoved,
+      ties,
     );
   });
 
@@ -7971,6 +8296,7 @@ class AppDatabase extends _$AppDatabase {
     await (update(accounts)..where((a) => a.id.equals(d.categoryId))).write(
       const AccountsCompanion(deletedAt: Value(null)),
     );
+    if (d.ties case final ties?) await _putTiesBack(ties);
     final into = d.into;
     if (into == null) return;
     await (update(entries)

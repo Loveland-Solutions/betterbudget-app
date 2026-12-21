@@ -10770,6 +10770,15 @@
       }
     }
   },
+  "ledgerNotTheBillOnly": "Not the {name} payment.",
+  "@ledgerNotTheBillOnly": {
+    "description": "Toast after Not this payment when nothing is to pay again: the rest of that payment was already confirmed on its own row, or won't come, or the plan has no such payment any more.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "ledgerNoBill": "No {name} payment on {date}. Its {amount} stays for the one due {next}.",
   "@ledgerNoBill": {
     "description": "Toast after No bill this time.",
