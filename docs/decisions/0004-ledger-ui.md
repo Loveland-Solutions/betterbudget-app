@@ -1531,6 +1531,20 @@ What's known so far:
       row keeps its first tie, and each further one is a setting
       (`bill.paid.<row>.<category>`). A row already in from before isn't
       tied on its own; the payment still scheduled asks on its line.
+      **A payment confirmed long after it was due stays its own** (#344,
+      0.194.1). Rent due 10.01, confirmed with the day it was really paid,
+      10.20, was taken by the nearest date for November's, paid early:
+      October never read as paid, and with the app left open since before
+      10.01 November's rent was never scheduled, so the forecast left it
+      out. When a confirm, an edit or a bank file dates a payment nearer
+      another of the plan's dates than its own, its own date is kept on the
+      row (`bill.paid.<row>`, the setting a row taken as a bill paid
+      already has, naming itself). Only what the row was scheduled for is
+      kept, never a guess from the day an older version confirmed it. A
+      payment moved to the plan's next date before that one is scheduled is
+      that one, and the one after comes next, as before. A row taken as a
+      late bill paid, a transfer into the card or loan included, is likewise
+      that bill's when the next is scheduled, and isn't asked about again.
     - **A note under the category's name** says the plan (owner's pick,
       option A of three, 2026-10-01): "₮900,000 a month", "₮100,000 a
       month · up to ₮1,500,000", "₮1,500,000 set aside", "₮270,000 due
@@ -9130,6 +9144,14 @@ asks again for each exchange.
   goes down and the sum adds up. The other currency still counts what came in as
   Exchanged. The category's rows and totals list the exchange, and **Reports shows it
   as spent from Trip** (the trade drawn with A).
+- Filed under a **Recurring payment**, it pays that payment (#725, 0.194.1), as any row
+  filed there does (owner, 2026-10-21): near its amount at once, with its own Undo and
+  "Sent abroad paid. Next due 10.18."; otherwise the window asks. The same for money
+  moved to another budget (#675). Until then the payment stayed scheduled and the
+  forecast took the money out twice. On the phone the payment's row asks.
+  Filed under another category afterwards, the payment it had made is to pay again, and
+  the toast says so: "Filed under Tuition · Not the Office fee payment. It's still due
+  11.12."
 - The same setting as money between budgets (`transfer.spentAs.<row>`), so it reaches
   the other computers and phones as one already does. The phone's open row has the
   same choice.

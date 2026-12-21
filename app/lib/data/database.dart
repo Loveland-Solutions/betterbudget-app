@@ -4185,6 +4185,13 @@ class AppDatabase extends _$AppDatabase {
         }
       }
 
+      await _keepBill(
+        header,
+        date,
+        stays:
+            !confirm &&
+            (header.scheduled || dateOnly(date).isAfter(dateOnly(today))),
+      );
       await (update(
         transactions,
       )..where((t) => t.id.equals(transactionId))).write(
@@ -4337,6 +4344,126 @@ class AppDatabase extends _$AppDatabase {
         ],
       );
     });
+  }
+
+  /// Before the row of [header] is dated [to]: a plan's bill nearer another
+  /// of the plan's dates there than its own keeps its own ([billPaidKey],
+  /// #344). Rent due 10.01 and confirmed with the day it was paid, 10.20,
+  /// is still October's, not November's paid early. With [stays] the row
+  /// stays scheduled: put on another of the plan's dates that has no row
+  /// yet, it is moved to that one, and keeps nothing.
+  Future<void> _keepBill(
+    TransactionRow header,
+    DateTime to, {
+    bool stays = false,
+  }) async {
+    final category = header.planCategoryId;
+    if (category == null || dateKey(to) == header.date) return;
+    final key = billPaidKey(header.id);
+    if (await preference(key) != null) return;
+    final plan = await _datedPlan(category);
+    if (plan == null) return;
+    final bill = _ownBill(header, plan.plan, plan.pay);
+    if (bill == null) return;
+    final on = dateOnly(to);
+    final skipped = (await _skippedBills())[category] ?? const <DateTime>{};
+    // By the plan's dates, and by those there will be: the budget passes
+    // over a skipped one but not one paid ahead.
+    final near = Budget.billDate(plan.plan, on, pay: plan.pay);
+    if (near == bill &&
+        Budget.billDate(plan.plan, on, pay: plan.pay, skipped: skipped) ==
+            bill) {
+      return;
+    }
+    if (stays && near == on) {
+      final others =
+          await (select(transactions)..where(
+                (t) =>
+                    t.planCategoryId.equals(category) &
+                    t.deletedAt.isNull() &
+                    t.id.equals(header.id).not(),
+              ))
+              .get();
+      final kept = await _billsKept(others.map((t) => t.id));
+      if (!others.any((t) => (kept[t.id] ?? parseDateKey(t.date)) == on)) {
+        return;
+      }
+    }
+    await setPreference(
+      key,
+      encodeBillPaid((
+        bill: header.id,
+        date: bill,
+        amount: null,
+        skipped: const [],
+      )),
+    );
+  }
+
+  /// [categoryId]'s plan with its pay, while it has payments by date.
+  Future<({CategoryPlan plan, PaySchedule? pay})?> _datedPlan(
+    int categoryId,
+  ) async {
+    final row = await (select(
+      categoryPlans,
+    )..where((p) => p.categoryId.equals(categoryId))).getSingleOrNull();
+    if (row == null) return null;
+    final plan = _plan(row);
+    if (plan.kind != PlanKind.byDate) return null;
+    return (
+      plan: plan,
+      pay: plan.payScheduleId == null
+          ? null
+          : await _livePaySchedule(plan.payScheduleId!),
+    );
+  }
+
+  /// Which of [plan]'s bills the row of [header] is, with nothing kept on
+  /// it: the one of its very date; else the one its id was made from, as
+  /// every scheduled bill's is; else, only while it is still scheduled, the
+  /// nearest. Null when that can't be told: a paid row's nearest may be the
+  /// wrong one (an older version confirmed it late), so it isn't kept.
+  DateTime? _ownBill(
+    TransactionRow header,
+    CategoryPlan plan,
+    PaySchedule? pay,
+  ) {
+    final d = parseDateKey(header.date);
+    final near = Budget.billDate(plan, d, pay: pay);
+    if (near == d) return d;
+    if (plan.repeats && isSharedRowId(header.id)) {
+      // A year either way, and a bill past it: a date is never moved
+      // further, and a plan can have thousands.
+      final from = DateTime(d.year - 1, d.month, d.day);
+      final until = DateTime(d.year + 1, d.month, d.day);
+      for (var n = 0; n < 5200; n++) {
+        final on = Budget.dueAfter(plan, n, pay: pay);
+        if (on.isAfter(until)) break;
+        if (on.isBefore(from)) continue;
+        if (header.id ==
+            sharedRowId('bill', '${plan.categoryId}|${dateKey(on)}')) {
+          return on;
+        }
+      }
+    }
+    return header.scheduled ? near : null;
+  }
+
+  /// The bill's date each of [rowIds] keeps ([billPaidKey], or with [part]
+  /// that category's [billPartKey]), by row.
+  Future<Map<int, DateTime>> _billsKept(
+    Iterable<int> rowIds, {
+    int? part,
+  }) async {
+    final ids = {
+      for (final id in rowIds)
+        part == null ? billPaidKey(id) : billPartKey(id, part): id,
+    };
+    if (ids.isEmpty) return const {};
+    final rows = await (select(
+      preferences,
+    )..where((p) => p.key.like('$billPaidPrefix%'))).get();
+    return {for (final r in rows) ?ids[r.key]: ?decodeBillPaid(r.value)?.date};
   }
 
   /// Moves [transactionId]'s side in [fromAccountId] to [toAccountId], for a
@@ -5521,8 +5648,31 @@ class AppDatabase extends _$AppDatabase {
     await setPreference(billNotItKey(billId), notIt);
     final made = <int>[], skipped = <int>[];
     final wrote = <String, String>{};
+    final record = part
+        ? billPartKey(foundId, planCategoryId)
+        : billPaidKey(foundId);
+    // The bill's own date, whatever day its row was moved to.
+    var own = (await _billsKept([billId]))[billId];
+    if (own == null && planCategoryId != null) {
+      final plan = await _datedPlan(planCategoryId);
+      if (plan != null) own = _ownBill(bill, plan.plan, plan.pay);
+    }
+    final due = own ?? parseDateKey(bill.date);
+    Future<void> keep() async {
+      wrote[record] = encodeBillPaid((
+        bill: billId,
+        date: due,
+        amount: rest == null ? null : was,
+        skipped: skipped,
+      ));
+      await setPreference(record, wrote[record]);
+    }
+
+    // Before the plan's next bill is looked for: a row dated nearer the
+    // next bill than this one still paid this one (#344).
+    await keep();
     if (planCategoryId != null) {
-      var after = parseDateKey(bill.date);
+      var after = due;
       for (var k = 1; k < bills; k++) {
         // The next bill after this one, scheduled already or now: paid
         // with it.
@@ -5540,16 +5690,8 @@ class AppDatabase extends _$AppDatabase {
       }
       made.addAll(await ensurePlanBills(today, only: planCategoryId));
     }
-    final record = part
-        ? billPartKey(foundId, planCategoryId)
-        : billPaidKey(foundId);
-    wrote[record] = encodeBillPaid((
-      bill: billId,
-      date: parseDateKey(bill.date),
-      amount: rest == null ? null : was,
-      skipped: skipped,
-    ));
-    await setPreference(record, wrote[record]);
+    // With the bills paid ahead with it.
+    if (skipped.isNotEmpty) await keep();
     final next = planCategoryId == null
         ? null
         : await _nextPlanBill(planCategoryId, null);
@@ -5622,14 +5764,16 @@ class AppDatabase extends _$AppDatabase {
   /// with [part], the one [planCategoryId]'s line of a split was
   /// ([billPartKey]), and the row's other payments stay. It is untied, and what the tie did is put back: the bill is to pay
   /// again in full, the bills skipped with it come back, and the bill
-  /// doesn't ask about the row again ([billNotItKey]). The plan's bills
-  /// are then kept scheduled. Returns what was scheduled, for undo.
+  /// doesn't ask about the row again ([billNotItKey]), unless [ask] (it was
+  /// filed elsewhere, and filed back it pays the bill again). The plan's
+  /// bills are then kept scheduled. Returns what was scheduled, for undo.
   Future<List<int>> notTheBill({
     required int rowId,
     required int? planCategoryId,
     required BillPaidRecord record,
     required DateTime today,
     bool part = false,
+    bool ask = false,
   }) => transaction(() async {
     if (planCategoryId != null && !part) await setPlanBill(rowId, null);
     if (record.amount case final was?) {
@@ -5654,15 +5798,17 @@ class AppDatabase extends _$AppDatabase {
     for (final s in record.skipped) {
       await setPreference(billSkippedKey(s), null);
     }
-    final key = billNotItKey(record.bill);
-    final before = await preference(key);
-    await setPreference(
-      key,
-      {
-        for (final p in (before ?? '').split(',')) ?int.tryParse(p),
-        rowId,
-      }.join(','),
-    );
+    if (!ask) {
+      final key = billNotItKey(record.bill);
+      final before = await preference(key);
+      await setPreference(
+        key,
+        {
+          for (final p in (before ?? '').split(',')) ?int.tryParse(p),
+          rowId,
+        }.join(','),
+      );
+    }
     await setPreference(
       part ? billPartKey(rowId, planCategoryId!) : billPaidKey(rowId),
       null,
@@ -5670,6 +5816,84 @@ class AppDatabase extends _$AppDatabase {
     return planCategoryId == null
         ? const <int>[]
         : ensurePlanBills(today, only: planCategoryId);
+  });
+
+  /// Files [transactionId], money moved to another budget or exchanged,
+  /// under [categoryId] ([spentAsKey]), or under none. A bill of another
+  /// category it was taken as paying is to pay again (#725): it is spent
+  /// there no more. Returns that bill's day ([owed]), and the undo and redo
+  /// of it all.
+  Future<
+    ({
+      ({int category, DateTime date})? owed,
+      Future<void> Function() undo,
+      Future<void> Function() redo,
+    })
+  >
+  fileMoved({
+    required int transactionId,
+    required int? categoryId,
+    required DateTime today,
+  }) => transaction(() async {
+    final key = spentAsKey(transactionId), paidKey = billPaidKey(transactionId);
+    final before = await preference(key);
+    final after = categoryId == null ? null : '$categoryId';
+    final row = await (select(
+      transactions,
+    )..where((t) => t.id.equals(transactionId))).getSingle();
+    final tied = row.planCategoryId;
+    final paid = await preference(paidKey);
+    final record = decodeBillPaid(paid);
+    if (tied == null ||
+        tied == categoryId ||
+        record == null ||
+        record.bill == transactionId) {
+      await setPreference(key, after);
+      return (
+        owed: null,
+        undo: () => setPreference(key, before),
+        redo: () => setPreference(key, after),
+      );
+    }
+    final skipped = {
+      for (final s in record.skipped)
+        billSkippedKey(s): await preference(billSkippedKey(s)),
+    };
+    final billBefore = await snapshot(record.bill);
+    final made = await notTheBill(
+      rowId: transactionId,
+      planCategoryId: tied,
+      record: record,
+      today: today,
+      ask: true,
+    );
+    final billAfter = await snapshot(record.bill);
+    await setPreference(key, after);
+    return (
+      owed: (category: tied, date: parseDateKey(billAfter.header.date)),
+      undo: () => transaction(() async {
+        await setPreference(key, before);
+        await dropPlanBills(made);
+        await restoreSnapshot(billBefore);
+        if (record.skipped.isNotEmpty) await softDeleteMany(record.skipped);
+        for (final e in skipped.entries) {
+          await setPreference(e.key, e.value);
+        }
+        await setPreference(paidKey, paid);
+        await setPlanBill(transactionId, tied);
+      }),
+      redo: () => transaction(() async {
+        await setPlanBill(transactionId, null);
+        await restoreSnapshot(billAfter);
+        if (record.skipped.isNotEmpty) await restoreMany(record.skipped);
+        for (final k in skipped.keys) {
+          await setPreference(k, null);
+        }
+        await setPreference(paidKey, null);
+        await bringBackPlanBills(made, tied);
+        await setPreference(key, after);
+      }),
+    );
   });
 
   /// Keeps each dated plan's next bill scheduled in the account it's paid
@@ -5794,18 +6018,22 @@ class AppDatabase extends _$AppDatabase {
       for (final d in gone) {
         if (Budget.over(plan, d, pay: pay)) continue;
         // A row already there for that bill, paid early perhaps.
-        final tied = [
-          ...await (select(transactions)..where(
-                (x) =>
-                    x.planCategoryId.equals(plan.categoryId) &
-                    x.deletedAt.isNull(),
-              ))
-              .get(),
-          ...await _partsPaying(plan.categoryId),
-        ];
-        final there = tied.any((x) {
+        final rows =
+            await (select(transactions)..where(
+                  (x) =>
+                      x.planCategoryId.equals(plan.categoryId) &
+                      x.deletedAt.isNull(),
+                ))
+                .get();
+        final parts = await _partsPaying(plan.categoryId);
+        final kept = {
+          ...await _billsKept(parts.map((x) => x.id), part: plan.categoryId),
+          ...await _billsKept(rows.map((x) => x.id)),
+        };
+        final there = [...rows, ...parts].any((x) {
           final on = parseDateKey(x.date);
-          return on == d || Budget.billDate(plan, on, pay: pay) == d;
+          return on == d ||
+              (kept[x.id] ?? Budget.billDate(plan, on, pay: pay)) == d;
         });
         if (!there) await schedule(d);
       }
@@ -5834,14 +6062,18 @@ class AppDatabase extends _$AppDatabase {
       }
       // Once: scheduled once, whatever became of it.
       if (!repeats && linked.isNotEmpty) continue;
-      // The bill each row was for: a scheduled one's date, else the
+      // The bill each row was for: the one it keeps (a late one confirmed
+      // on the day it was paid, #344), a scheduled one's date, else the
       // bill date nearest the day it was confirmed.
+      final kept = await _billsKept(linked.map((x) => x.id));
       DateTime? latest;
       for (final x in linked) {
         final d = parseDateKey(x.date);
-        final bill = x.scheduled
-            ? d
-            : Budget.billDate(plan, d, pay: pay, skipped: skipped);
+        final bill =
+            kept[x.id] ??
+            (x.scheduled
+                ? d
+                : Budget.billDate(plan, d, pay: pay, skipped: skipped));
         if (bill != null && (latest == null || bill.isAfter(latest))) {
           latest = bill;
         }
@@ -10392,6 +10624,14 @@ class AppDatabase extends _$AppDatabase {
                   e.cleared.equalsValue(Cleared.uncleared),
             ))
             .write(const EntriesCompanion(cleared: Value(Cleared.cleared)));
+      }
+      if (m.dateAfter case final to?) {
+        await _keepBill(
+          await (select(
+            transactions,
+          )..where((t) => t.id.equals(m.transactionId))).getSingle(),
+          to,
+        );
       }
       await (update(
         transactions,

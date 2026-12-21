@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/data/phone_sync.dart' show PhoneBillPaid, tieBill;
 import 'package:betterbudget/domain/account_move.dart';
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/budget_amounts.dart'
@@ -242,6 +243,165 @@ void main() {
       expect(b.notAssigned, b0.notAssigned);
       // The household's isn't touched by the business's category.
       expect((await november(null)).lines.keys, isNot(contains(fuel)));
+    });
+
+    test('money moved to the other budget and filed under a recurring payment '
+        'pays it: its scheduled row goes and the next comes (#725)', () async {
+      final fee = await db.createCategory('Office fee', budget: business);
+      await db.changeCategoryPlan(
+        fee,
+        CategoryPlan(
+          categoryId: fee,
+          kind: PlanKind.byDate,
+          amount: 20000000,
+          start: start,
+          due: DateTime(2026, 11, 12),
+          everyMonths: 1,
+          paidFrom: work,
+        ),
+        start,
+      );
+      Future<List<DateTime>> coming() async => [
+        for (final r in (await db.loadLedger()).registerFor(work).scheduled)
+          if (r.planCategoryId == fee) r.date,
+      ];
+      expect(await coming(), [DateTime(2026, 11, 12)]);
+      final id = await pay(work, home, 20000000);
+      // In no category yet, it is nobody's payment.
+      expect(billPayments(await db.loadLedger(), today), isEmpty);
+
+      await db.setPreference(spentAsKey(id), '$fee');
+      final found = billPayments(await db.loadLedger(), today).values.single;
+      expect(found.row.txnId, id);
+      expect(found.fit, BillFit.paid);
+      expect(billPaidPart(found), -20000000);
+      expect(billTiesRow(found.row, fee), isTrue);
+
+      final tied = await tieBill(
+        db,
+        PhoneBillPaid(found.bill, found.row),
+        today,
+      );
+      expect(await coming(), [DateTime(2026, 12, 12)]);
+      final b = await november(business);
+      expect(b.lines[fee]!.spent, 20000000);
+      expect(b.lines[fee]!.paidOn, DateTime(2026, 11, 10));
+      // "Not this payment" is there to say it wasn't.
+      final data = await db.loadLedger();
+      final row = data
+          .registerFor(work)
+          .posted
+          .singleWhere((r) => r.txnId == id);
+      expect(billTies(data.prefs, row).single.category, fee);
+
+      await tied.undo();
+      expect(await coming(), [DateTime(2026, 11, 12)]);
+      await tied.redo();
+      expect(await coming(), [DateTime(2026, 12, 12)]);
+    });
+
+    test('filed under another recurring payment after it paid one, the first '
+        'is to pay again and the second is paid by it (#725)', () async {
+      Future<int> monthly(String name, int day) async {
+        final id = await db.createCategory(name, budget: business);
+        await db.changeCategoryPlan(
+          id,
+          CategoryPlan(
+            categoryId: id,
+            kind: PlanKind.byDate,
+            amount: 20000000,
+            start: start,
+            due: DateTime(2026, 11, day),
+            everyMonths: 1,
+            paidFrom: work,
+          ),
+          start,
+        );
+        return id;
+      }
+
+      final fee = await monthly('Office fee', 12);
+      final tuition = await monthly('Tuition', 14);
+      Future<List<DateTime>> coming(int category) async => [
+        for (final r in (await db.loadLedger()).registerFor(work).scheduled)
+          if (r.planCategoryId == category) r.date,
+      ];
+      final id = await pay(work, home, 20000000);
+      Future<void> settle() async {
+        for (final p in billPayments(await db.loadLedger(), today).values) {
+          await tieBill(db, PhoneBillPaid(p.bill, p.row), today);
+        }
+      }
+
+      final first = await db.fileMoved(
+        transactionId: id,
+        categoryId: fee,
+        today: today,
+      );
+      expect(first.owed, isNull);
+      await settle();
+      expect(await coming(fee), [DateTime(2026, 12, 12)]);
+      expect(await coming(tuition), [DateTime(2026, 11, 14)]);
+
+      final second = await db.fileMoved(
+        transactionId: id,
+        categoryId: tuition,
+        today: today,
+      );
+      expect(second.owed, (category: fee, date: DateTime(2026, 11, 12)));
+      expect(await coming(fee), contains(DateTime(2026, 11, 12)));
+      final filed = (await db.loadLedger()).prefs;
+      await second.undo();
+      expect(await coming(fee), [DateTime(2026, 12, 12)]);
+      final back = (await db.loadLedger()).prefs;
+      expect(back[spentAsKey(id)], '$fee');
+      expect(back, contains(billPaidKey(id)));
+      await second.redo();
+      expect((await db.loadLedger()).prefs, filed);
+      expect(await coming(fee), contains(DateTime(2026, 11, 12)));
+
+      await settle();
+      expect(await coming(tuition), [DateTime(2026, 12, 14)]);
+      expect((await november(business)).lines[tuition]!.spent, 20000000);
+    });
+
+    test("money moved into the other budget's card and filed under a payment "
+        "of its own pays that, not the card's (#725)", () async {
+      final visa = await db.createAccount(
+        name: 'Business Visa',
+        type: AccountType.liability,
+        budget: business,
+      );
+      Future<int> monthly(String name, int day) async {
+        final id = await db.createCategory(name);
+        await db.changeCategoryPlan(
+          id,
+          CategoryPlan(
+            categoryId: id,
+            kind: PlanKind.byDate,
+            amount: 5000000,
+            start: start,
+            due: DateTime(2026, 11, day),
+            everyMonths: 1,
+            paidFrom: home,
+          ),
+          start,
+        );
+        return id;
+      }
+
+      final card = await monthly('Visa payment', 11);
+      final fee = await monthly('Club fee', 12);
+      await db.setPreference('${BudgetKeys.loanPrefix}$visa', '$card');
+      final id = await pay(home, visa, 5000000);
+      Future<List<int?>> paid() async => [
+        for (final p in billPayments(await db.loadLedger(), today).values)
+          if (p.row.txnId == id) p.bill.planCategoryId,
+      ];
+      // None picked: the card's payment, as it is spent under.
+      expect(await paid(), [card]);
+      await db.setPreference(spentAsKey(id), '$fee');
+      expect(await paid(), [fee]);
     });
 
     test('a category of the other budget, or in another currency, is not '

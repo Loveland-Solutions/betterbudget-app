@@ -837,6 +837,11 @@ String billSkippedValue(int categoryId, DateTime date) =>
 /// which bill, what it was for before a part payment left the rest
 /// (empty when it went), and the bills after it paid with it. "Not this
 /// bill" puts back exactly that.
+///
+/// A plan's own bill dated nearer another bill than itself (due 10.01,
+/// confirmed with the day it was really paid, 10.20) keeps its date here
+/// too, with itself as the bill (#344). That stays true of the row whatever
+/// is done to it, so nothing takes it off.
 String billPaidKey(int rowTxnId) => 'bill.paid.$rowTxnId';
 
 /// What every [billPaidKey] starts with.
@@ -854,9 +859,11 @@ String billPartKey(int rowTxnId, int categoryId) =>
 /// [billPartKey] and not as the row's own tie.
 typedef BillTie = ({int? category, bool part, BillPaidRecord record});
 
-/// The payments [r] was taken to have made, the row's own first.
+/// The payments [r] was taken to have made, the row's own first. A bill
+/// that only keeps its own date (#344) was taken as nothing.
 List<BillTie> billTies(Map<String, String> prefs, RegisterRow r) => [
-  if (decodeBillPaid(prefs[billPaidKey(r.txnId)]) case final record?)
+  if (decodeBillPaid(prefs[billPaidKey(r.txnId)]) case final record?
+      when record.bill != r.txnId)
     (category: r.planCategoryId, part: false, record: record),
   for (final id in <int>{
     ?r.categoryId,

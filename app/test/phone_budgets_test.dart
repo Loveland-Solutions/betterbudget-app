@@ -100,6 +100,7 @@ void main() {
     await actOnPrefs(
       db,
       PhoneSetPrefs({BudgetKeys.hadBefore(Currency.mnt): '5000000'}),
+      today,
       again,
     );
     await actOnPay(db, const PhoneNoPay(true), today, again);

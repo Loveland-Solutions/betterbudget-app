@@ -499,7 +499,7 @@ class ActingSource {
       case PhoneSetSpan():
         return actOnSpan(db, act, _after);
       case PhoneSetPrefs():
-        return actOnPrefs(db, act, _after);
+        return actOnPrefs(db, act, now(), _after);
       case PhoneOpenBudget():
         return actOnOpenBudget(db, act, _after);
       case PhoneNewBudget() || PhoneRenameBudget() || PhoneDeleteBudget():
