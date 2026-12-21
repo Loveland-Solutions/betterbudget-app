@@ -31,8 +31,7 @@ import '../../data/database.dart'
         PhoneTake,
         ReconcileDateException,
         ReconcileMismatchException,
-        SplitPart,
-        TxnSnapshot;
+        SplitPart;
 import '../../data/backup.dart' show RestoreCandidate, RestoreException;
 import '../../data/phone_ledger.dart' show SavedTo;
 import '../../data/phone_sync.dart'
@@ -271,8 +270,7 @@ class PhoneStore extends ChangeNotifier {
   /// Set by whoever keeps the ledger: edits a row of the register, and puts
   /// one back (#527). Null where there is no ledger (the preview).
   Future<PhoneEdited> Function(PhoneRowEdit edit)? editRowIn;
-  Future<PhoneSnapshot> Function(TxnSnapshot row, Remembered? remembered)?
-  restoreRowIn;
+  Future<PhoneSnapshot> Function(PhoneEdited done)? undoEditIn;
 
   /// Saves [edit] into the ledger. Returns what Undo and Redo put back, as
   /// [PhoneEdited]; throws what the ledger refuses.
@@ -429,12 +427,12 @@ class PhoneStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Puts a row back as it was ([editRow]'s Undo and Redo).
-  Future<void> restoreRow(TxnSnapshot row, {Remembered? remembered}) async {
-    final back = restoreRowIn;
+  /// Puts a row back as it was before [done] ([editRow]'s Undo).
+  Future<void> undoEdit(PhoneEdited done) async {
+    final back = undoEditIn;
     if (back == null) throw UnsupportedError('No ledger to edit');
     await settle?.call();
-    _snapshot = await back(row, remembered);
+    _snapshot = await back(done);
     _changes++;
     notifyListeners();
   }

@@ -515,13 +515,14 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
         if (source == null) throw StateError('The phone has no ledger open');
         return source.planImport(account, rows, keys);
       };
-      _store!.restoreRowIn = (row, remembered) async {
+      _store!.undoEditIn = (done) async {
         final source = _source;
         if (source == null) throw StateError('The phone has no ledger open');
         final snapshot = await source.restoreRow(
-          row,
+          done.before,
           widget.now(),
-          remembered: remembered,
+          remembered: done.remembered,
+          owed: done.owed,
         );
         unawaited(_load());
         return snapshot;

@@ -1630,6 +1630,51 @@ void main() {
     },
   );
 
+  test('a row filed elsewhere in its edit leaves the payment it had made to '
+      'pay, and Undo makes it paid again (#824)', () async {
+    final (:rent, :p) = await paidRent();
+    await phone.actOnRow(PhoneBillPaid(p.bill, p.row), tuesday);
+    final groceries = (await phone.db!.loadLedger()).categories
+        .firstWhere((c) => c.name == 'Groceries')
+        .id;
+    final done = await phone.editRow((
+      txn: p.row.txnId,
+      account: p.row.accountId,
+      date: p.row.date,
+      payee: 'Landlord',
+      memo: '',
+      counter: groceries,
+      amount: null,
+      splits: null,
+      remember: null,
+    ), tuesday);
+    expect(done.owed!.bills, [
+      (bill: p.bill.txnId, category: rent, date: p.bill.date),
+    ]);
+    expect(
+      (await billsOn(phone.db!, rent)).map((r) => r.txnId),
+      contains(p.bill.txnId),
+    );
+    // The computer sees it to pay again too.
+    await phone.look(drive.path, tuesday);
+    await mac.check(tuesday);
+    await mac.bringIn(tuesday);
+    expect(
+      (await billsOn(macDb, rent)).map((r) => r.txnId),
+      contains(p.bill.txnId),
+    );
+    await phone.restoreRow(done.before, tuesday, owed: done.owed);
+    expect(
+      (await billsOn(phone.db!, rent)).map((r) => r.txnId),
+      isNot(contains(p.bill.txnId)),
+    );
+    final row = (await phone.db!.loadLedger()).registerAll().posted.singleWhere(
+      (r) => r.txnId == p.row.txnId,
+    );
+    expect(row.categoryId, rent);
+    expect(row.planCategoryId, rent);
+  });
+
   test('No on a bill’s question keeps the bill and stops asking, with Undo '
       '(#527)', () async {
     final (:rent, :p) = await paidRent();

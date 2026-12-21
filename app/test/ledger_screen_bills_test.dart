@@ -1,9 +1,14 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
-import 'package:betterbudget/domain/budget.dart' show Budget, BudgetKeys;
+import 'package:betterbudget/data/phone_sync.dart' show PhoneBillPaid, tieBill;
+import 'package:betterbudget/domain/budget.dart'
+    show Budget, BudgetKeys, billPayments;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/ui/balance_header.dart' show ForecastPanel;
+import 'package:betterbudget/ui/data_words.dart' show billsOwedWords;
+import 'package:betterbudget/ui/language.dart' show lookupWords;
 import 'package:betterbudget/ui/ledger_screen.dart';
+import 'package:betterbudget/ui/register.dart' show CategoryChip;
 import 'package:betterbudget/ui/theme.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -430,6 +435,231 @@ void main() {
     await tapAndWait(tester, find.text('Undo'));
     await expectState([DateTime(2026, 10, 12)], fee);
     await tidy(tester, db);
+  });
+
+  group('a row filed elsewhere after it paid a payment (#824)', () {
+    // Two payments of the same amount, and the bank's row that paid the
+    // first.
+    Future<({AppDatabase db, int fee, int water, int paid})> paidFee(
+      WidgetTester tester,
+    ) async {
+      final db = await pumpLedger(tester);
+      final fee = await billPlan(
+        tester,
+        db,
+        'СӨХ',
+        9000000,
+        DateTime(2026, 9, 12),
+      );
+      final water = await billPlan(
+        tester,
+        db,
+        'Water',
+        9000000,
+        DateTime(2026, 9, 14),
+      );
+      late int paid;
+      await tester.runAsync(() async {
+        final today = DateTime(2026, 9, 16);
+        paid = await db.postSimple(
+          accountId: fee.checking,
+          date: DateTime(2026, 9, 14),
+          today: today,
+          payee: 'IB TRANSFER 0412',
+          counterAccountId: fee.category,
+          amount: -9000000,
+        );
+        final p = billPayments(await db.loadLedger(), today).values.single;
+        await tieBill(db, PhoneBillPaid(p.bill, p.row), today);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      return (db: db, fee: fee.category, water: water.category, paid: paid);
+    }
+
+    Future<List<DateTime>> coming(
+      WidgetTester tester,
+      AppDatabase db,
+      int category,
+    ) async => [
+      for (final x in (await tester.runAsync(db.loadLedger))!.txns)
+        if (x.planCategoryId == category && x.scheduled) x.date,
+    ]..sort();
+
+    final september12 = DateTime(2026, 9, 12);
+    final september14 = DateTime(2026, 9, 14);
+    final october12 = DateTime(2026, 10, 12);
+    final october14 = DateTime(2026, 10, 14);
+
+    testWidgets('from its Category list: the first payment is due again, the '
+        'row pays the second, and one popup says both', (tester) async {
+      final (:db, :fee, :water, :paid) = await paidFee(tester);
+      expect(await coming(tester, db, fee), [october12]);
+      expect(await coming(tester, db, water), [september14, october14]);
+
+      await tester.tap(find.widgetWithText(CategoryChip, 'СӨХ'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Water');
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      await settle(tester);
+      // The payment it makes is written after the row's own save.
+      await settle(tester);
+      await settle(tester);
+      expect(
+        find.text(
+          "Water paid. Next due 10.14. · Not the СӨХ payment. It's still due "
+          '09.12.',
+        ),
+        findsOneWidget,
+      );
+      expect(await coming(tester, db, fee), [september12, october12]);
+      expect(await coming(tester, db, water), [october14]);
+
+      await tapAndWrite(tester, find.text('Undo'));
+      expect(await coming(tester, db, water), [september14, october14]);
+      expect(await coming(tester, db, fee), [september12, october12]);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await coming(tester, db, fee), [october12]);
+      expect(find.widgetWithText(CategoryChip, 'СӨХ'), findsOneWidget);
+      await redo(tester);
+      expect(await coming(tester, db, fee), [september12, october12]);
+      // By the ledger: the payments asking above it push the row out of
+      // sight.
+      final row = (await tester.runAsync(db.loadLedger))!
+          .registerAll()
+          .posted
+          .singleWhere((r) => r.txnId == paid);
+      expect(row.categoryId, water);
+      await tidy(tester, db);
+    });
+
+    testWidgets('by Bulk actions: the payment is due again and the popup says '
+        'so, in the one Undo', (tester) async {
+      final (:db, :fee, water: _, :paid) = await paidFee(tester);
+      final x = tester.getCenter(find.byKey(const ValueKey('check-all'))).dx;
+      final y = tester.getCenter(find.text('IB TRANSFER 0412').last).dy;
+      await tester.tapAt(Offset(x, y));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bulk-actions')));
+      await tester.pumpAndSettle();
+      await tapAndWait(tester, find.text('Categorize 1 transaction…'));
+      await tapAndWait(
+        tester,
+        find.descendant(
+          of: find.byType(MenuItemButton),
+          matching: find.text('Groceries'),
+        ),
+      );
+      expect(
+        find.text(
+          '1 transaction filed under Groceries · Not the СӨХ payment. '
+          "It's still due 09.12.",
+        ),
+        findsOneWidget,
+      );
+      expect(await coming(tester, db, fee), [september12, october12]);
+      await tapAndWrite(tester, find.text('Undo'));
+      expect(await coming(tester, db, fee), [october12]);
+      final row = (await tester.runAsync(db.loadLedger))!.txns
+          .singleWhere((t) => t.id == paid);
+      expect(row.planCategoryId, fee);
+      await tidy(tester, db);
+    });
+
+    testWidgets('filed under Not categorized, no window asks whether it was '
+        'that payment; the payment\'s own line does', (tester) async {
+      final (:db, :fee, water: _, paid: _) = await paidFee(tester);
+      await tester.runAsync(() async {
+        await db.createCategory('Not categorized');
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(CategoryChip, 'СӨХ'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Not categorized');
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      for (var i = 0; i < 4; i++) {
+        await settle(tester);
+      }
+      expect(
+        find.text(
+          "Filed under Not categorized · Not the СӨХ payment. It's still due "
+          '09.12.',
+        ),
+        findsOneWidget,
+      );
+      expect(await coming(tester, db, fee), [september12, october12]);
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byKey(const ValueKey('looks-paid')), findsWidgets);
+      await tidy(tester, db);
+    });
+
+    test('the popup names one or two payments, counts more, and says the '
+        'earlier ones stay paid', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final fee = await db.createCategory('Internet');
+      final data = await db.loadLedger();
+      BillsOwed owed(int count, {bool earlier = false}) => (
+        bills: [
+          for (var i = 0; i < count; i++)
+            (bill: i, category: fee, date: DateTime(2026, 10 + i, 5)),
+        ],
+        earlierPaid: earlier,
+        undo: () async {},
+        redo: () async {},
+      );
+      final en = lookupWords(const Locale('en'));
+      final mn = lookupWords(const Locale('mn'));
+      expect(billsOwedWords(en, data, owed(0)), isEmpty);
+      expect(billsOwedWords(en, data, owed(1, earlier: true)), [
+        "Not the Internet payment. It's still due 10.05.",
+        'Earlier payments stay paid.',
+      ]);
+      expect(billsOwedWords(en, data, owed(2)), hasLength(2));
+      expect(billsOwedWords(en, data, owed(3)), ['3 payments are still due.']);
+      expect(billsOwedWords(mn, data, owed(3, earlier: true)), [
+        '3 төлбөр төлөгдөөгүй хэвээр байна.',
+        'Өмнөх төлбөрүүд төлөгдсөн хэвээр.',
+      ]);
+    });
+
+    testWidgets('in its Edit: the payment is due again, in the one Undo', (
+      tester,
+    ) async {
+      final (:db, :fee, water: _, paid: _) = await paidFee(tester);
+      await tapAndWait(tester, find.text('IB TRANSFER 0412'));
+      await tapAndWait(tester, find.text('Edit'));
+      await tester.enterText(
+        find.widgetWithText(TextField, 'СӨХ'),
+        'Groceries',
+      );
+      await tester.pumpAndSettle();
+      await tapAndWrite(tester, find.text('Save'));
+      expect(
+        find.text("Changes saved · Not the СӨХ payment. It's still due 09.12."),
+        findsOneWidget,
+      );
+      expect(await coming(tester, db, fee), [september12, october12]);
+      await tapAndWrite(tester, find.text('Undo'));
+      expect(await coming(tester, db, fee), [october12]);
+      await redo(tester);
+      expect(await coming(tester, db, fee), [september12, october12]);
+      await tidy(tester, db);
+    });
   });
 
   testWidgets('a split saved over two categories pays both their payments, '

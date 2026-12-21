@@ -49,6 +49,20 @@ String clearedName(Words t, Cleared s) => switch (s) {
 String accountLabel(Words t, AccountInfo a) =>
     a.deleted ? t.startDeletedAccount(a.name) : a.name;
 
+/// What a toast adds when rows were filed elsewhere and the payments they
+/// had made are to pay again ([AppDatabase.refiling], #824): each payment
+/// with its day, or past two only how many, and whether earlier ones of the
+/// same plan stay paid.
+List<String> billsOwedWords(Words t, LedgerData? data, BillsOwed owed) => [
+  if (owed.bills.length > 2)
+    t.ledgerBillsStillDue(owed.bills.length)
+  else
+    for (final b in owed.bills)
+      if (data?.accounts[b.category]?.name case final name?)
+        t.ledgerNotTheBill(name, sayDate(t, b.date)),
+  if (owed.earlierPaid) t.ledgerEarlierStayPaid,
+];
+
 /// The payee a row shows: "Opening balance" when an opening balance has
 /// none, "Reconcile adjustment" on one a reconcile posted, a deleted
 /// account's name marked so on a transfer.

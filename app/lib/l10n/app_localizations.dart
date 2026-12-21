@@ -10337,6 +10337,18 @@ abstract class Words {
   /// **'Payment on {date}'**
   String planPaymentComes(String date);
 
+  /// Added to a toast after rows were filed under another category at once: the recurring payments they had paid (three or more) are to pay again. One or two are named with ledgerNotTheBill instead.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment is still due.} other{{count} payments are still due.}}'**
+  String ledgerBillsStillDue(int count);
+
+  /// Added to a toast after several rows of one recurring payment were filed under another category at once, after 'Not the Internet payment. It's still due 12.05.': only that latest payment is to pay again, and the ones before it are left as paid.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier payments stay paid.'**
+  String get ledgerEarlierStayPaid;
+
   /// Popup after the phone's rows or a bank file: that many bills they paid.
   ///
   /// In en, this message translates to:

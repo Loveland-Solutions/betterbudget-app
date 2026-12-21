@@ -10906,6 +10906,19 @@
       }
     }
   },
+  "ledgerBillsStillDue": "{count, plural, =1{1 payment is still due.} other{{count} payments are still due.}}",
+  "@ledgerBillsStillDue": {
+    "description": "Added to a toast after rows were filed under another category at once: the recurring payments they had paid (three or more) are to pay again. One or two are named with ledgerNotTheBill instead.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ledgerEarlierStayPaid": "Earlier payments stay paid.",
+  "@ledgerEarlierStayPaid": {
+    "description": "Added to a toast after several rows of one recurring payment were filed under another category at once, after 'Not the Internet payment. It's still due 12.05.': only that latest payment is to pay again, and the ones before it are left as paid."
+  },
   "ledgerBillsPaidCount": "{count, plural, =1{1 payment made.} other{{count} payments made.}}",
   "@ledgerBillsPaidCount": {
     "description": "Popup after the phone's rows or a bank file: that many bills they paid.",

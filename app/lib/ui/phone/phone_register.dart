@@ -1665,15 +1665,19 @@ class _RegisterState extends State<_RegisterScreen>
 
           key: const ValueKey('row-saved'),
           backgroundColor: Mid.raised,
-          content: Text(t.ledgerEdited(name), style: onest(15, color: Mid.ink)),
+          content: Text(
+            [
+              t.ledgerEdited(name),
+              if (done.owed case final owed?) ...billsOwedWords(t, _data, owed),
+            ].join(' · '),
+            style: onest(15, color: Mid.ink),
+          ),
           action: SnackBarAction(
             label: t.ledgerUndo,
             textColor: Mid.blue,
             onPressed: () {
               _unlight();
-              unawaited(
-                store.restoreRow(done.before, remembered: done.remembered),
-              );
+              unawaited(store.undoEdit(done));
             },
           ),
         ),

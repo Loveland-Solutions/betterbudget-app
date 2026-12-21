@@ -3453,6 +3453,423 @@ void main() {
       );
     });
 
+    group('a row filed elsewhere after it paid a payment (#824)', () {
+      final paidOn = DateTime(2026, 10, 6);
+      final fifth = DateTime(2026, 10, 5);
+      late int internet, phone, groceries;
+
+      Future<int> monthly(String name, int day, {int amount = 5000000}) async {
+        final id = await db.createCategory(name);
+        await db.changeCategoryPlan(
+          id,
+          CategoryPlan(
+            categoryId: id,
+            kind: PlanKind.byDate,
+            amount: amount,
+            start: today,
+            due: DateTime(2026, 10, day),
+            everyMonths: 1,
+            paidFrom: checking,
+          ),
+          today,
+        );
+        return id;
+      }
+
+      Future<List<DateTime>> coming(int category) async => [
+        for (final r in (await db.loadLedger()).registerFor(checking).scheduled)
+          if (r.planCategoryId == category) r.date,
+      ];
+      Future<int> spend(int category, DateTime on, {int amount = 5000000}) =>
+          db.postSimple(
+            accountId: checking,
+            date: on,
+            today: on,
+            payee: 'Shop',
+            counterAccountId: category,
+            amount: -amount,
+          );
+      // Whatever rows pay a payment, as the app ties them after a save.
+      Future<void> settle(DateTime on, {bool keepRest = false}) async {
+        for (final p in billPayments(await db.loadLedger(), on).values) {
+          await tieBill(
+            db,
+            PhoneBillPaid(p.bill, p.row, keepRest: keepRest),
+            on,
+          );
+        }
+      }
+
+      Future<BillsOwed> file(
+        Iterable<int> rows,
+        int category, {
+        DateTime? on,
+      }) async => (await db.refiling(
+        rows,
+        () => db.setCategoryMany(
+          transactionIds: rows,
+          accountId: checking,
+          categoryId: category,
+        ),
+        today: on ?? paidOn,
+      )).owed;
+      List<(int, DateTime)> due(BillsOwed owed) => [
+        for (final b in owed.bills) (b.category, b.date),
+      ];
+      // The amount of the payment waiting on a day.
+      Future<int> waiting(int category, DateTime on) async =>
+          (await db.loadLedger())
+              .registerFor(checking)
+              .scheduled
+              .singleWhere((r) => r.planCategoryId == category && r.date == on)
+              .amount;
+      Future<void> undoFile(
+        BillsOwed owed,
+        Iterable<int> rows,
+        int from,
+      ) async {
+        await owed.undo();
+        await db.restoreCategories({for (final r in rows) r: from}, checking);
+      }
+
+      // What the ledger holds about payments, to compare after an undo.
+      Future<List<String>> state() async {
+        final ledger = await db.loadLedger();
+        return [
+          for (final t in ledger.txns)
+            '${t.id} ${t.date} ${t.scheduled} ${t.planCategoryId}',
+          for (final e in ledger.prefs.entries)
+            if (e.key.startsWith('bill.')) '$e',
+        ]..sort();
+      }
+
+      setUp(() async {
+        internet = await monthly('Internet', 5);
+        phone = await monthly('Phone', 8);
+        groceries = await db.createCategory('Groceries at home');
+      });
+
+      test('the first payment is to pay again, and the row can pay the '
+          'second; undone and done again', () async {
+        final row = await spend(internet, paidOn);
+        await settle(paidOn);
+        expect(await coming(internet), [DateTime(2026, 11, 5)]);
+        final before = await state();
+
+        final owed = await file([row], phone);
+        expect(due(owed), [(internet, fifth)]);
+        expect(await coming(internet), [fifth, DateTime(2026, 11, 5)]);
+        final after = await state();
+
+        await owed.undo();
+        await db.restoreCategories({row: internet}, checking);
+        expect(await state(), before);
+        await db.setCategoryMany(
+          transactionIds: [row],
+          accountId: checking,
+          categoryId: phone,
+        );
+        await owed.redo();
+        expect(await state(), after);
+
+        await settle(paidOn);
+        expect(await coming(phone), [DateTime(2026, 11, 8)]);
+        // Internet's is still to pay, and another row pays it.
+        expect(await coming(internet), contains(fifth));
+        await spend(internet, DateTime(2026, 10, 7));
+        await settle(DateTime(2026, 10, 7));
+        expect(await coming(internet), [DateTime(2026, 11, 5)]);
+      });
+
+      test('filed back, it pays the payment again', () async {
+        final row = await spend(internet, paidOn);
+        await settle(paidOn);
+        await file([row], groceries);
+        expect(await coming(internet), contains(fifth));
+        await file([row], internet);
+        await settle(paidOn);
+        expect(await coming(internet), [DateTime(2026, 11, 5)]);
+      });
+
+      test('an edit that leaves the category alone leaves the payment '
+          'paid', () async {
+        final row = await spend(internet, paidOn);
+        await settle(paidOn);
+        final before = await state();
+        final (done: _, :owed) = await db.refiling(
+          [row],
+          () => db.editTransaction(
+            transactionId: row,
+            accountId: checking,
+            date: paidOn,
+            today: paidOn,
+            payee: 'Unitel',
+            memo: 'October',
+            counterAccountId: internet,
+            amount: -5100000,
+          ),
+          today: paidOn,
+        );
+        expect(owed.bills, isEmpty);
+        expect(await state(), before);
+      });
+
+      test('of many moved at once only the latest is to pay again; one moved '
+          'alone always is', () async {
+        final rows = <int>[];
+        for (final month in [10, 11, 12]) {
+          final on = DateTime(2026, month, 6);
+          rows.add(await spend(internet, on));
+          await settle(on);
+        }
+        final december = DateTime(2026, 12, 20);
+        expect(await coming(internet), [DateTime(2027, 1, 5)]);
+        final before = await state();
+
+        final one = await file([rows.first], groceries, on: december);
+        expect(due(one), [(internet, fifth)]);
+        expect(one.earlierPaid, isFalse);
+        expect(await coming(internet), [fifth, DateTime(2027, 1, 5)]);
+        await undoFile(one, [rows.first], internet);
+        expect(await state(), before);
+
+        final all = await file(rows, groceries, on: december);
+        expect(due(all), [(internet, DateTime(2026, 12, 5))]);
+        expect(all.earlierPaid, isTrue);
+        expect(await coming(internet), [
+          DateTime(2026, 12, 5),
+          DateTime(2027, 1, 5),
+        ]);
+        // None of them is Internet's payment any more.
+        final after = await state();
+        expect(after.where((x) => x.contains('bill.paid.')), isEmpty);
+        await undoFile(all, rows, internet);
+        expect(await state(), before);
+        await db.setCategoryMany(
+          transactionIds: rows,
+          accountId: checking,
+          categoryId: groceries,
+        );
+        await all.redo();
+        expect(await state(), after);
+      });
+
+      test('two rows that paid one between them: moved together it is to pay '
+          'in full, once', () async {
+        final a = await spend(internet, paidOn, amount: 2000000);
+        await settle(paidOn, keepRest: true);
+        final b = await spend(internet, paidOn, amount: 3000000);
+        await settle(paidOn);
+        expect(await coming(internet), [DateTime(2026, 11, 5)]);
+        final before = await state();
+        final owed = await file([a, b], groceries);
+        expect(due(owed), [(internet, fifth)]);
+        expect(owed.earlierPaid, isFalse);
+        expect(await waiting(internet, fifth), -5000000);
+        await undoFile(owed, [a, b], internet);
+        expect(await state(), before);
+      });
+
+      test('two rows that paid one between them: moved one after the other, '
+          'whichever goes first, it is to pay in full', () async {
+        final a = await spend(internet, paidOn, amount: 2000000);
+        await settle(paidOn, keepRest: true);
+        final b = await spend(internet, paidOn, amount: 3000000);
+        await settle(paidOn);
+        final before = await state();
+        for (final (first, part, second) in [
+          (a, -2000000, b),
+          (b, -3000000, a),
+        ]) {
+          final one = await file([first], groceries);
+          expect(due(one), [(internet, fifth)]);
+          expect(await waiting(internet, fifth), part);
+          final two = await file([second], groceries);
+          expect(due(two), [(internet, fifth)]);
+          expect(await waiting(internet, fifth), -5000000);
+          await undoFile(two, [second], internet);
+          expect(await waiting(internet, fifth), part);
+          await undoFile(one, [first], internet);
+          expect(await state(), before);
+        }
+      });
+
+      test('two parts of one payment, the rest still to pay', () async {
+        final rows = <int>[];
+        for (final amount in [2500000, 1000000]) {
+          rows.add(await spend(internet, paidOn, amount: amount));
+          await settle(paidOn, keepRest: true);
+        }
+        expect(await waiting(internet, fifth), -1500000);
+        final one = await file([rows.first], groceries);
+        expect(await waiting(internet, fifth), -4000000);
+        await undoFile(one, [rows.first], internet);
+        expect(await waiting(internet, fifth), -1500000);
+        final both = await file(rows, groceries);
+        expect(due(both), [(internet, fifth)]);
+        expect(await waiting(internet, fifth), -5000000);
+      });
+
+      test('one row that paid two months: both are to pay again', () async {
+        final row = await spend(internet, paidOn, amount: 10000000);
+        final p = billPayments(await db.loadLedger(), paidOn).values.single;
+        await tieBill(db, PhoneBillPaid(p.bill, p.row, bills: 2), paidOn);
+        expect(await coming(internet), [DateTime(2026, 12, 5)]);
+        final before = await state();
+        final owed = await file([row], groceries);
+        expect(due(owed), [
+          (internet, fifth),
+          (internet, DateTime(2026, 11, 5)),
+        ]);
+        expect(await coming(internet), [
+          fifth,
+          DateTime(2026, 11, 5),
+          DateTime(2026, 12, 5),
+        ]);
+        await undoFile(owed, [row], internet);
+        expect(await state(), before);
+      });
+
+      test('with the plan on another day since, the old day\'s payment '
+          'doesn\'t come back beside the new one\'s', () async {
+        final row = await spend(internet, paidOn);
+        await settle(paidOn);
+        final plan = (await db.loadLedger()).plans[internet]!;
+        await db.changeCategoryPlan(
+          internet,
+          CategoryPlan(
+            categoryId: internet,
+            kind: PlanKind.byDate,
+            amount: plan.amount,
+            start: plan.start,
+            due: DateTime(2026, 10, 20),
+            everyMonths: 1,
+            paidFrom: checking,
+          ),
+          paidOn,
+        );
+        final now = await coming(internet);
+        final owed = await file([row], groceries);
+        expect(owed.bills, isEmpty);
+        expect(await coming(internet), now);
+        expect(now, [DateTime(2026, 10, 20)]);
+      });
+
+      test('a row filed elsewhere by an older version, which left its payment '
+          'tied, can pay another when it is filed again', () async {
+        final row = await spend(internet, paidOn);
+        await settle(paidOn);
+        // As 0.194.1 did it.
+        await db.setCategoryMany(
+          transactionIds: [row],
+          accountId: checking,
+          categoryId: groceries,
+        );
+        final owed = await file([row], phone);
+        expect(owed.bills, isEmpty);
+        await settle(paidOn);
+        expect(await coming(phone), [DateTime(2026, 11, 8)]);
+        expect(await coming(internet), [DateTime(2026, 11, 5)]);
+      });
+
+      test('a split whose line leaves the category: that payment is to pay '
+          'again, the other stays paid', () async {
+        final row = await db.postSplit(
+          accountId: checking,
+          date: paidOn,
+          today: paidOn,
+          payee: 'Unitel',
+          splits: [
+            (categoryId: internet, amount: -5000000),
+            (categoryId: phone, amount: -5000000),
+          ],
+        );
+        await settle(paidOn);
+        expect(await coming(internet), [DateTime(2026, 11, 5)]);
+        expect(await coming(phone), [DateTime(2026, 11, 8)]);
+        for (final (stays, leaves, day) in [
+          (internet, phone, 8),
+          (phone, internet, 5),
+        ]) {
+          final before = await state();
+          final was = await db.snapshot(row);
+          final (done: _, :owed) = await db.refiling(
+            [row],
+            () => db.editTransaction(
+              transactionId: row,
+              accountId: checking,
+              date: paidOn,
+              today: paidOn,
+              payee: 'Unitel',
+              splits: [
+                (categoryId: stays, amount: -5000000),
+                (categoryId: groceries, amount: -5000000),
+              ],
+            ),
+            today: paidOn,
+          );
+          expect(due(owed), [(leaves, DateTime(2026, 10, day))]);
+          expect(await coming(leaves), contains(DateTime(2026, 10, day)));
+          expect(await coming(stays), hasLength(1));
+          await owed.undo();
+          await db.restoreSnapshot(was);
+          expect(await state(), before);
+        }
+      });
+
+      test('one that paid part of it leaves the whole to pay', () async {
+        final row = await spend(internet, paidOn, amount: 2000000);
+        await settle(paidOn, keepRest: true);
+        expect(await waiting(internet, fifth), -3000000);
+        final owed = await file([row], groceries);
+        expect(due(owed), [(internet, fifth)]);
+        expect(await waiting(internet, fifth), -5000000);
+        await owed.undo();
+        expect(await waiting(internet, fifth), -3000000);
+      });
+
+      test('money paid into a card, changed to something bought: the card\'s '
+          'payment is to pay again', () async {
+        final visa = await db.createAccount(
+          name: 'Visa',
+          type: AccountType.liability,
+        );
+        await db.setPreference('${BudgetKeys.loanPrefix}$visa', '$internet');
+        final row = await db.postSimple(
+          accountId: checking,
+          date: paidOn,
+          today: paidOn,
+          payee: 'Visa',
+          counterAccountId: visa,
+          amount: -5000000,
+        );
+        await settle(paidOn);
+        expect(await coming(internet), [DateTime(2026, 11, 5)]);
+        final (done: _, :owed) = await db.refiling(
+          [row],
+          () => db.editTransaction(
+            transactionId: row,
+            accountId: checking,
+            date: paidOn,
+            today: paidOn,
+            counterAccountId: groceries,
+          ),
+          today: paidOn,
+        );
+        expect(due(owed), [(internet, fifth)]);
+        expect(await coming(internet), contains(fifth));
+      });
+
+      test('with the plan gone since, no payment comes back', () async {
+        final row = await spend(internet, paidOn);
+        await settle(paidOn);
+        await db.changeCategoryPlan(internet, null, paidOn);
+        final owed = await file([row], groceries);
+        expect(owed.bills, isEmpty);
+        expect(await coming(internet), isEmpty);
+      });
+    });
+
     group('a bill skipped further ahead (#357)', () {
       final october = DateTime(2026, 10, 1);
       final november = DateTime(2026, 11, 1);
