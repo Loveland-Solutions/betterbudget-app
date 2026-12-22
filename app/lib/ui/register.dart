@@ -26,6 +26,12 @@ enum RegisterFilter {
   uncategorized,
 }
 
+/// Whether a [row] with this mark is one of those the header's [line] stands
+/// for. Account Balance counts what has cleared, reconciled or not, so its
+/// line (and its tab) means both (owner, 2026-12-22, #836).
+bool onStatusLine(Cleared line, Cleared row) =>
+    row == line || line == Cleared.cleared && row == Cleared.reconciled;
+
 /// Column layout shared by the header, entry row and every register row.
 abstract final class Cols {
   /// A posted row's checkbox, for Bulk actions (#776), then the bank
@@ -637,7 +643,7 @@ class RegisterPanel extends StatelessWidget {
         .where(
           (r) => through == null
               ? (status == null ||
-                        r.cleared == status &&
+                        onStatusLine(status, r.cleared) &&
                             !(status == Cleared.uncleared &&
                                 cashIds.contains(r.accountId))) &&
                     (filter != RegisterFilter.uncategorized || waiting(r))
@@ -1052,6 +1058,33 @@ class RegisterPanel extends StatelessWidget {
               ),
             ),
           ),
+          // Account Balance's rows and the reconciled ones are reached from
+          // the header's lines; the tab shows only while it's the active
+          // filter, with a way back out. It keeps the plain ink chip and
+          // leads with its own glyph, so gold still says "done" on the
+          // reconciled lock while Scheduled wears gold (owner, 2026-11-07).
+          // On a line of its own: beside the others, "In Account Balance"
+          // drew every tab too small to read.
+          if (through == null &&
+              (filter == RegisterFilter.cleared ||
+                  filter == RegisterFilter.reconciled))
+            Padding(
+              key: const ValueKey('tab-status'),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _Tab(
+                  filter == RegisterFilter.cleared
+                      ? t.rowsTabInAccountBalance
+                      : clearedName(t, Cleared.reconciled),
+                  null,
+                  true,
+                  () => actions.onFilter(RegisterFilter.all),
+                  closable: true,
+                  leading: StatusGlyph(status!),
+                ),
+              ),
+            ),
           _HeaderRow(
             all: ticked.isEmpty
                 ? false
@@ -1129,11 +1162,6 @@ class _Tabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusTab = switch (filter) {
-      RegisterFilter.cleared => Cleared.cleared,
-      RegisterFilter.reconciled => Cleared.reconciled,
-      _ => null,
-    };
     final t = context.t;
     return Row(
       // Its natural width, so [Shrink] can draw it smaller when the row is
@@ -1171,20 +1199,6 @@ class _Tabs extends StatelessWidget {
             () => onFilter(RegisterFilter.uncategorized),
             hue: Mid.coral,
           ),
-        // Cleared and reconciled are reached from the header's key; show the
-        // tab only while it's the active filter, with a way back out. It
-        // keeps the plain ink chip and leads with its own glyph, so gold
-        // still says "done" on the reconciled diamond while Scheduled wears
-        // gold beside it (owner, 2026-11-07).
-        if (statusTab != null)
-          _Tab(
-            clearedName(t, statusTab),
-            null,
-            true,
-            () => onFilter(RegisterFilter.all),
-            closable: true,
-            leading: StatusGlyph(statusTab),
-          ),
       ],
     );
   }
@@ -1214,8 +1228,8 @@ class _Tab extends StatelessWidget {
   final bool closable;
 
   /// What this filter wears: blue for Uncleared, gold for Scheduled, coral
-  /// for Not categorized. None for All and for the closable Cleared and
-  /// Reconciled tab, which keep the page's quieter ink.
+  /// for Not categorized. None for All and for the closable In Account
+  /// Balance and Reconciled tab, which keep the page's quieter ink.
   final Color? hue;
 
   /// Drawn before the label: the closable tab's own cleared glyph.
@@ -2080,7 +2094,7 @@ class _PostedRow extends StatelessWidget {
       valueListenable: hoveredStatus,
       builder: (context, hovered, child) => AnimatedOpacity(
         duration: const Duration(milliseconds: 120),
-        opacity: hovered == null || hovered == r.cleared ? 1 : 0.35,
+        opacity: hovered == null || onStatusLine(hovered, r.cleared) ? 1 : 0.35,
         child: child,
       ),
       child: Padding(

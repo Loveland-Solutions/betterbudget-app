@@ -500,6 +500,7 @@
   "rowsColumnAccount": "Данс",
   "rowsTabAll": "Бүгд",
   "rowsTabUncleared": "Хүлээгдэж буй",
+  "rowsTabInAccountBalance": "Дансны үлдэгдэлд орсон",
   "rowsTabScheduled": "Товлосон",
   "ledgerRowLine": "{date} · {amount} · {payee}",
   "ledgerRowLineNoPayee": "{date} · {amount}",
