@@ -1071,6 +1071,15 @@ class WordsMn extends Words {
   String get planWorking => 'Үлдэгдэл';
 
   @override
+  String get planWorkingBalance => 'Үлдэгдэл';
+
+  @override
+  String get planAccountBalance => 'Дансны үлдэгдэл';
+
+  @override
+  String get planUnclearedTransactions => 'Хүлээгдэж буй гүйлгээ';
+
+  @override
   String get planOwed => 'Өр';
 
   @override

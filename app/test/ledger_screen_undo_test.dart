@@ -145,6 +145,12 @@ void main() {
     expect(find.text('₮640,200.00', findRichText: true), findsWidgets);
     expect(find.textContaining('Below zero'), findsNothing);
     expect(find.text('₮0 owed after 09.25'), findsOneWidget);
+    // A card's header is taller than a bank account's: the sum takes the
+    // height, and the strip with Reconcile stays at the foot, no taller.
+    final foot = tester.getRect(find.byKey(const ValueKey('sum-foot')));
+    final box = tester.getRect(find.byKey(const ValueKey('sum-box')));
+    expect(foot.height, 52);
+    expect(foot.bottom, box.bottom);
     expect(find.text('1 payment · ₮640,200 through 10.16'), findsOneWidget);
     await expectLater(
       find.byType(LedgerScreen),

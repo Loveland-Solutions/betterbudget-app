@@ -10101,3 +10101,71 @@ what?".
   has no Paid from: with one bank account its money is counted there; with several, the
   account pay goes into says the amount and asks for Paid from.
 - None on a card.
+
+## The header's balances are a sum on paper (owner, 2026-12-22)
+
+The owner, on the Ledger's account header: "I want it to show like regular math gets us
+to working balance… I want it show like a regular math problem", with Account Balance,
+plus or minus Uncleared Transactions, a line, and Working balance under it. And:
+"uncleared balance won't always be negative."
+
+Two mockups (<https://claude.ai/artifact/8t59biup5iJ4cEy1jB3Aj2>): **A**, all three
+amounts one size, every digit under the one above; **B**, the same sum with the answer
+much larger, its digits out of line. The owner chose **A**. This undoes "Working is first
+and largest" of 2026-11-10 (#421) on the computer, and its "the rule under the sum is
+gone".
+
+- **The words are the owner's**: Account Balance, Uncleared Transactions, Working
+  Balance. A credit card's or loan's total is still **Owed**. The register's tabs and
+  marks keep Cleared and Uncleared.
+- **The sign stands by itself** in front of the uncleared amount: − when more is waiting
+  to go out, + when more is waiting to come in, none at zero, where the line stays so
+  the sum keeps its shape.
+- **Too wide for the column, all three get smaller together**, never one alone. The bold
+  total's characters are given the plain ones' widths, so it stays in the columns.
+- Working Balance is still coral below zero and amber under the amount to be warned
+  under. A click on either line still shows those rows in the register.
+- **A cash account has no sum**, so its balance stays the one large number.
+- The phone's account page is as it was.
+- The Mongolian (Дансны үлдэгдэл, Хүлээгдэж буй гүйлгээ, Үлдэгдэл) is a draft
+  until Tanan checks it (#90).
+
+**The answer stands on blue (owner, the same day: "Make this look less plain").** Three
+mockups on the same canvas: **1**, Working Balance on a solid blue block right under the
+line, the check mark green and the clock blue, each on a small square of its color;
+**2**, a block per line with round − and = where they meet, the answer on green; **3**, a
+cream receipt with a torn edge. The owner chose **1**. The block is the sidebar's blue,
+lit, in every color scheme and dark in light mode too, so a balance below zero or under
+the amount to be warned under takes the colors made for dark.
+
+**In a box (owner, trying it in the app: "now it's just kind of floating there. I need
+some boundaries").** The whole left side is one outlined box, as tall as the card's
+inside: the two amounts, the blue answer from edge to edge, and "Last reconciled on"
+with Reconcile at its right end along the bottom.
+
+**The sum fills the box (owner, on their own account, where the forecast makes the card
+taller: "too much empty space, and those two little buttons are in the middle of
+nowhere").** Three mockups at that height: **1**, Reconcile right under Account Balance;
+**2**, Reconcile in a strip across the top; **3**, larger amounts, the sum taking all the
+height, and Reconcile in a slim strip right under the blue. The owner chose **3**. The
+amounts were 24 px (26 in the pane below) and the box about 35 px wider, taken from the chart.
+
+**No box: the sum is a pane of the card (owner, 2026-12-22: "We're getting somewhere.,
+but it just looks bad").** The design committee's reading: the blue block cut the box in
+two and looked like a button, stretched rows looked like a table, and there were boxes in
+boxes. Two mockups: **1**, the whole sum on a blue card of its own; **2**, no box, the
+sum on the card's left part with one rule before the forecast, only the line and Working
+Balance blue. The owner chose **2**, "but we need an icon next to working balance because
+the other two have icons". This replaces the block, the box and the squares above.
+
+- **The line is under the sign and figures only**, as on paper.
+- **Working Balance is the blue of the forecast's line**, which starts at that figure.
+  Still coral below zero and amber under the amount to be warned under.
+- **Its icon is a wallet**; what's owed on a card or loan has a bill.
+- **Extra height goes to the sum only until its rows would read as a table**; past that,
+  evenly above and below.
+- **Pointed at is a fill, chosen is a bar at the line's edge.** They shared one fill, so
+  two lines were lit at once.
+- Working Balance in Mongolian is Үлдэгдэл, the glossary's word; the first draft said
+  "available balance".
+

@@ -1554,11 +1554,29 @@ abstract class Words {
   /// **'{count} not cleared yet'**
   String planNotClearedYet(int count);
 
-  /// Account header, balance sum: name of the total (cleared + pending), the big number
+  /// The phone's account header: name of the total (cleared + pending), the big number
   ///
   /// In en, this message translates to:
   /// **'Working'**
   String get planWorking;
+
+  /// Account header on the computer, the answer of a sum written as on paper: planAccountBalance, plus or minus planUnclearedTransactions, a line, then this.
+  ///
+  /// In en, this message translates to:
+  /// **'Working Balance'**
+  String get planWorkingBalance;
+
+  /// Account header on the computer, first line of the sum: what has cleared at the bank.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Balance'**
+  String get planAccountBalance;
+
+  /// Account header on the computer, second line of the sum: transactions entered that haven't cleared at the bank yet, added or taken away.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncleared Transactions'**
+  String get planUnclearedTransactions;
 
   /// Account header, balance sum: name of the total on a credit card or loan
   ///

@@ -451,7 +451,7 @@ void main() {
       expect(searching(), isTrue);
       // A click on nothing in particular (on a Mac that takes focus out of
       // the field): it must not fall where the screen's keys can't hear it.
-      await tester.tapAt(const Offset(700, 80));
+      await tester.tapAt(const Offset(760, 70));
       await tester.pumpAndSettle();
       expect(searching(), isFalse);
       await chord(tester, LogicalKeyboardKey.keyF, meta: true);
@@ -526,7 +526,7 @@ void main() {
 
       // Untouched: a click on nothing in particular closes it.
       await edit();
-      await tester.tapAt(const Offset(700, 80));
+      await tester.tapAt(const Offset(760, 70));
       await tester.pumpAndSettle();
       expect(cancel, findsNothing);
 
@@ -543,7 +543,7 @@ void main() {
       // With a change it stays through a click away, and Cancel drops it.
       tester.testTextInput.enterText('Postpaid plan');
       await tester.pump();
-      await tester.tapAt(const Offset(700, 80));
+      await tester.tapAt(const Offset(760, 70));
       await tester.pumpAndSettle();
       expect(cancel, findsOneWidget);
       await tester.tap(cancel);
@@ -578,7 +578,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pump();
       expect(c.text, had);
-      await tester.tapAt(const Offset(700, 80));
+      await tester.tapAt(const Offset(760, 70));
       await tester.pumpAndSettle();
       expect(cancel, findsNothing);
       await tidy(tester, db);
