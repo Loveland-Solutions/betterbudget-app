@@ -37,6 +37,8 @@ class _Access extends FolderAccess {
       (path: token.substring('token:'.length), token: null);
 }
 
+final _phone = TargetPlatformVariant.only(TargetPlatform.android);
+
 void main() {
   setUpLedgerTests();
   final skip = drawingsFolder == null;
@@ -55,19 +57,6 @@ void main() {
     await tidy(tester, db);
   });
 
-  // As a Mac shows it: a test runs as another computer unless told.
-  testWidgets(
-    'the Ledger on a Mac',
-    skip: skip,
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-    (tester) async {
-      final db = await pumpLedger(tester);
-      await tester.pumpAndSettle();
-      await drawing(tester, 'ledger_mac');
-      await tidy(tester, db);
-    },
-  );
-
   testWidgets('the Payee and Category lists', skip: skip, (tester) async {
     final db = await pumpLedger(tester);
     await openEntry(tester);
@@ -81,6 +70,58 @@ void main() {
     await tester.tap(find.widgetWithText(TextField, 'Category'));
     await tester.pumpAndSettle();
     await drawing(tester, 'category_list');
+    await tidy(tester, db);
+  });
+
+  // The list a click on a row's category opens: not the entry row's. Its
+  // categories have an emoji, as people give them.
+  testWidgets('a row’s own Category list', skip: skip, (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final now = DateTime(2026, 9, 16, 10);
+    late AppDatabase db;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, now);
+      for (final (name, emoji) in [
+        ('Bank fees', '🏦'),
+        ('Childcare', '🧸'),
+        ('Clothing', '👔'),
+        ('Dining out', '🍽️'),
+        ('Entertainment', '🎬'),
+        ('Gifts', '🎁'),
+        ('Groceries', '🛒'),
+        ('Health', '💊'),
+        ('Household', '🧴'),
+        ('Housing', '🏠'),
+        ('Phone & internet', '📱'),
+        ('Transport', '🚌'),
+      ]) {
+        await db.customStatement(
+          'UPDATE accounts SET name = ? WHERE name = ?',
+          ['$emoji $name', name],
+        );
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(),
+          home: LedgerScreen(demo: true, db: db, clock: () => now),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('🍽️ Dining out').first);
+    await tester.pumpAndSettle();
+    if (find.byKey(const ValueKey('menu-find')).evaluate().isEmpty) {
+      await tester.tap(find.text('🍽️ Dining out').first);
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const ValueKey('menu-find')), findsOneWidget);
+    expect(find.text('Remember this category for this payee'), findsOneWidget);
+    await drawing(tester, 'row_category_list');
     await tidy(tester, db);
   });
 
@@ -218,7 +259,9 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('the phone’s own windows', skip: skip, (tester) async {
+  testWidgets('the phone’s own windows', skip: skip, variant: _phone, (
+    tester,
+  ) async {
     usePhoneColors();
     late AppDatabase db;
     late LedgerData data;
@@ -301,7 +344,9 @@ void main() {
     await drawing(tester, 'phone_archived_categories');
   });
 
-  testWidgets('the phone’s Custom… repeat', skip: skip, (tester) async {
+  testWidgets('the phone’s Custom… repeat', skip: skip, variant: _phone, (
+    tester,
+  ) async {
     usePhoneColors();
     await pumpPhone(tester);
     await toBudget(tester);

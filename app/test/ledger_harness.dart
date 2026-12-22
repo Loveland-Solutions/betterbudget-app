@@ -28,6 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher_platform_interface/link.dart' show LinkDelegate;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'drawings/recorder.dart' show commandKey, drawnAsMac;
+
 Future<void> _loadFont(String family, String path) async {
   final bytes = await File(path).readAsBytes();
   await (FontLoader(
@@ -180,9 +182,7 @@ Future<void> chord(
   bool shift = false,
   bool meta = false,
 }) => tester.runAsync(() async {
-  final mod = meta
-      ? LogicalKeyboardKey.metaLeft
-      : LogicalKeyboardKey.controlLeft;
+  final mod = meta ? LogicalKeyboardKey.metaLeft : commandKey;
   await tester.sendKeyDownEvent(mod);
   if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
   await tester.sendKeyEvent(key);
@@ -227,9 +227,15 @@ final payeeCell = find.byWidgetPredicate(
 
 Future<void> redo(WidgetTester tester) async {
   await tester.runAsync(() async {
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(commandKey);
+    if (drawnAsMac) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    } else {
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+    }
+    await tester.sendKeyUpEvent(commandKey);
     await Future<void>.delayed(const Duration(milliseconds: 300));
   });
   await settle(tester);

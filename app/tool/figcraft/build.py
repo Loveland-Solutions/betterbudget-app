@@ -125,34 +125,7 @@ def gradient(g):
 
 
 def screen(rec, shot):
-    d = json.load(open(f"{rec}/{shot}.json"))
-    as_mac(d["layers"])
-    return d
-
-
-def as_mac(layers):
-    """A test draws the search box's shortcut as Windows has it, "Ctrl F". On
-    a Mac it is the command sign, and the box's words have the room it leaves.
-    Nothing else on the Ledger differs (`ledger_mac` in scenes_test.dart)."""
-    for i, l in enumerate(layers):
-        kids = l.get("children", [])
-        if l["k"] != "frame" or not kids or [r["t"] for r in kids[0].get("runs", [])] != ["Ctrl "]:
-            as_mac(kids)
-            continue
-        ctrl, size = kids[0], 11.0
-        less = ctrl["w"] - size
-        l["x"], l["w"] = l["x"] + less, l["w"] - less
-        x, y = ctrl["x"] + less, ctrl["cy"] - size / 2
-        run = {**ctrl["runs"][0], "t": "\U000f0344", "f": "MaterialIcons", "s": size, "ls": 0.0}
-        ctrl.update(x=x, y=y, w=size, h=size, runs=[run], wide=size, longest=size, base=size,
-                    cx=x + size / 2, cy=y + size / 2, uw=size, uh=size)
-        for q in layers[i + 1:i + 2]:
-            if q["k"] == "text" and q.get("cut"):
-                q["w"] += less
-                q["uw"] += less
-                q["cx"] += less / 2
-                if q["wide"] <= q["w"]:
-                    q.update(cut=False, longest=q["wide"], y=q["y"] + 1, cy=q["cy"] + 1)
+    return json.load(open(f"{rec}/{shot}.json"))
 
 
 def first_words(l):

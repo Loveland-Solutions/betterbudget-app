@@ -13,9 +13,15 @@ Needs Python with `fonttools`, `pillow` and `numpy`, and `Onest-Variable.ttf` an
 fonts in a file).
 
 1. Record. Every golden, and every `drawing(tester, 'name')` in a test, is kept as
-   layers instead of compared. Run only the test files the session's screens are in:
+   layers instead of compared. Run only the test files the session's screens are in.
+   The computer's go with `FIGCRAFT_AS=mac`, or their menus, buttons and boxes come out
+   taller than on the owner's Mac; the phone's go without it:
 
-       FIGCRAFT_OUT=/some/folder flutter test test/drawings/scenes_test.dart test/ledger_screen_register_test.dart
+       FIGCRAFT_AS=mac FIGCRAFT_OUT=/some/folder flutter test test/drawings/scenes_test.dart test/ledger_screen_register_test.dart
+       FIGCRAFT_OUT=/some/folder flutter test test/phone_screen_ledger_test.dart
+
+   A few tests check something only a test's keyboard does and fail this way after their
+   screen is recorded; what matters is that every screen's `.json` is new.
 
 2. Build `plan.py`'s sessions, all or by name:
 

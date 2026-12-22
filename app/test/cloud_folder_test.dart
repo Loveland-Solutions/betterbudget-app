@@ -527,9 +527,9 @@ void main() {
 
         // Ctrl+Z (⌘Z on a Mac) brings the folder back.
         await tester.runAsync(() async {
-          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyDownEvent(commandKey);
           await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyUpEvent(commandKey);
           await Future<void>.delayed(const Duration(milliseconds: 400));
         });
         await tester.pump();
@@ -575,9 +575,9 @@ void main() {
         // ⌘Z doesn't reach it: that is for what the person did themselves
         // (here it takes the folder away again). The popup's own Undo does.
         await tester.runAsync(() async {
-          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyDownEvent(commandKey);
           await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyUpEvent(commandKey);
           await Future<void>.delayed(const Duration(milliseconds: 400));
           final rows = (await db.loadLedger()).txns.where(
             (t) => t.payee == 'From the phone',
@@ -1408,9 +1408,9 @@ void main() {
       // the pointer that clicked it is still on it.
       Future<void> undo() async {
         await tester.runAsync(() async {
-          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyDownEvent(commandKey);
           await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyUpEvent(commandKey);
           await Future<void>.delayed(const Duration(milliseconds: 900));
         });
         await tester.pump();
@@ -1530,11 +1530,11 @@ void main() {
 
       // Redo: on the folder again, with the ledger that is there now.
       await tester.runAsync(() async {
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyDownEvent(commandKey);
         await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyUpEvent(commandKey);
         await Future<void>.delayed(const Duration(milliseconds: 900));
         expect(await payees(db), containsAll(['Nomin', 'Sansar']));
       });
