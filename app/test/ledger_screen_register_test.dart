@@ -3,7 +3,7 @@ import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/ui/balance_header.dart';
 import 'package:betterbudget/ui/fit_window.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
-import 'package:betterbudget/ui/register.dart' show SmoothHeight;
+import 'package:betterbudget/ui/register.dart' show RegisterPanel, SmoothHeight;
 import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -775,6 +775,78 @@ void main() {
     expect(said('sum-account'), endsWith(',00'));
     expect(said('sum-uncleared'), endsWith(',50'));
     expect(said('sum-total'), endsWith(',50'));
+    await tidy(tester, db);
+  });
+
+  testWidgets('Account Balance shows every row in its amount, reconciled ones '
+      'too, under a tab of that name', (tester) async {
+    final db = await pumpLedger(tester);
+    int marks(Cleared c) => tester
+        .widgetList<StatusGlyph>(
+          find.descendant(
+            of: find.byType(RegisterPanel),
+            matching: find.byType(StatusGlyph),
+          ),
+        )
+        .where((g) => g.status == c)
+        .length;
+    double lit(Cleared c) => tester
+        .widget<AnimatedOpacity>(
+          find
+              .ancestor(
+                of: find.descendant(
+                  of: find.byType(RegisterPanel),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is StatusGlyph && w.status == c,
+                  ),
+                ),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        )
+        .opacity;
+    expect(marks(Cleared.uncleared), greaterThan(0));
+
+    // Pointing at it lights both kinds and dims the uncleared.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('Account Balance')));
+    await tester.pumpAndSettle();
+    expect(lit(Cleared.uncleared), lessThan(1));
+    expect(lit(Cleared.cleared), 1);
+    expect(lit(Cleared.reconciled), 1);
+    await mouse.moveTo(Offset.zero);
+    await mouse.removePointer();
+
+    final tab = tester.getRect(find.text('Uncleared'));
+    await tester.tap(find.text('Account Balance'));
+    await tester.pumpAndSettle();
+    expect(find.text('In Account Balance'), findsOneWidget);
+    // On its own line: the other tabs neither shrink nor move.
+    // ("All" is no longer bold, so by a hair.)
+    final after = tester.getRect(find.text('Uncleared'));
+    expect(after.left, closeTo(tab.left, 1));
+    expect(after.width, closeTo(tab.width, 1));
+    expect(find.text('Cleared'), findsNothing);
+    expect(marks(Cleared.uncleared), 0);
+    expect(marks(Cleared.cleared), greaterThan(1));
+    expect(marks(Cleared.reconciled), greaterThan(0));
+    await expectLater(
+      find.byType(LedgerScreen),
+      matchesGoldenFile('goldens/ledger_in_account_balance.png'),
+    );
+
+    // A click on the tab goes back to every row.
+    await tester.tap(find.text('In Account Balance'));
+    await tester.pumpAndSettle();
+    expect(marks(Cleared.uncleared), greaterThan(0));
+
+    // The date's line still shows the reconciled ones alone.
+    await tester.tap(find.text('Last reconciled on 09.10'));
+    await tester.pumpAndSettle();
+    expect(find.text('In Account Balance'), findsNothing);
+    expect(marks(Cleared.cleared), 0);
+    expect(marks(Cleared.reconciled), greaterThan(0));
     await tidy(tester, db);
   });
 

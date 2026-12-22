@@ -2242,6 +2242,9 @@ class WordsEn extends Words {
   String get rowsTabUncleared => 'Uncleared';
 
   @override
+  String get rowsTabInAccountBalance => 'In Account Balance';
+
+  @override
   String get rowsTabScheduled => 'Scheduled';
 
   @override

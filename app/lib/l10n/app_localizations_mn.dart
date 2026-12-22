@@ -2164,6 +2164,9 @@ class WordsMn extends Words {
   String get rowsTabUncleared => 'Хүлээгдэж буй';
 
   @override
+  String get rowsTabInAccountBalance => 'Дансны үлдэгдэлд орсон';
+
+  @override
   String get rowsTabScheduled => 'Товлосон';
 
   @override

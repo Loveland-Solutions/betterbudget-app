@@ -10169,3 +10169,10 @@ the other two have icons". This replaces the block, the box and the squares abov
 - Working Balance in Mongolian is Үлдэгдэл, the glossary's word; the first draft said
   "available balance".
 
+**Account Balance shows every row in its amount (owner, 2026-12-22, #836: "yes, show
+reconciled rows too and rename the tab").** A click on it lists the cleared rows and the
+reconciled ones; it used to leave the reconciled ones out, so right after a reconcile the
+list was empty. Pointing at it lights both. Its tab was **Cleared** and is **In Account
+Balance**. That tab, and **Reconciled** from "Last reconciled on", are on a line of their
+own under the buttons: beside the other tabs, the longer name drew all of them too small
+to read.

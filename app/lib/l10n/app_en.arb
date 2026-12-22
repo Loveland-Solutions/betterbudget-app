@@ -3274,6 +3274,10 @@
   "@rowsTabUncleared": {
     "description": "Register filter tab: transactions the bank hasn’t settled yet (pending)"
   },
+  "rowsTabInAccountBalance": "In Account Balance",
+  "@rowsTabInAccountBalance": {
+    "description": "Register filter tab, shown after a click on Account Balance (planAccountBalance) in the header: the transactions that amount is made of, cleared and reconciled"
+  },
   "rowsTabScheduled": "Scheduled",
   "@rowsTabScheduled": {
     "description": "Register filter tab: future bills and income not yet confirmed"

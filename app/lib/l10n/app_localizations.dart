@@ -3155,6 +3155,12 @@ abstract class Words {
   /// **'Uncleared'**
   String get rowsTabUncleared;
 
+  /// Register filter tab, shown after a click on Account Balance (planAccountBalance) in the header: the transactions that amount is made of, cleared and reconciled
+  ///
+  /// In en, this message translates to:
+  /// **'In Account Balance'**
+  String get rowsTabInAccountBalance;
+
   /// Register filter tab: future bills and income not yet confirmed
   ///
   /// In en, this message translates to:
