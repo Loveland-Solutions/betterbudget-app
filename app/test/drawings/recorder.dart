@@ -19,12 +19,23 @@ import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart' show WidgetTester;
 
 typedef _Layer = Map<String, Object?>;
 
 /// The folder drawings go in, or null when none are asked for.
 final String? drawingsFolder = Platform.environment['FIGCRAFT_OUT'];
+
+/// Whether the computer's screens are being drawn as a Mac draws them
+/// (`FIGCRAFT_AS=mac`): see `_MacDrawings` in `flutter_test_config.dart`.
+final bool drawnAsMac =
+    drawingsFolder != null && Platform.environment['FIGCRAFT_AS'] == 'mac';
+
+/// The key a test holds for undo and redo: a Mac takes ⌘ where others take Ctrl.
+final LogicalKeyboardKey commandKey = drawnAsMac
+    ? LogicalKeyboardKey.metaLeft
+    : LogicalKeyboardKey.controlLeft;
 
 /// Every widget class the app itself declares: a layer is named after one,
 /// so a change in a drawing leads back to the code.

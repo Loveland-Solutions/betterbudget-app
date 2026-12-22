@@ -59,7 +59,7 @@ accounts, reports, waiting, computer, first_launch, import, settings), helpers i
 
 The app's screens as FigCraft drawings (#831, [how](../app/tool/figcraft/README.md)):
 `test/drawings/recorder.dart` keeps what a test has on screen as layers (`drawing(tester,
-'name')`, and every golden through `flutter_test_config.dart`), only with `FIGCRAFT_OUT` set;
+'name')`, and every golden through `flutter_test_config.dart`), only with `FIGCRAFT_OUT` set, and as a Mac draws it with `FIGCRAFT_AS=mac`;
 `test/drawings/scenes_test.dart` opens the screens no other test does. `tool/figcraft/`:
 `plan.py` (which screens are in which session), `build.py` (the files), `check.py` (a drawing
 against the app's picture), `changes.py` (what the owner changed).

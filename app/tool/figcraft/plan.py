@@ -8,7 +8,7 @@ SESSIONS = {
         ("29. Toasts", [("confirm_early", "Saved, with Undo"), ("row_just_added", "A row just added"), ("two_combined", "From another computer"), ("failure_popup", "29a. Something failed")]),
     ],
     "02 Ledger rows and entry": [
-        ("9. Register", ["ledger", ("ledger_tabs_four", "Four tabs"), ("row_actions", "Right-click menu"), ("move_to", "Move to"), ("looks_paid", "Did this pay the bill?"), ("overdue_row", "Overdue"), ("stale_rows", "Old uncleared rows"), ("split_card", "A split's card"), ("ledger_smallest_window", "Smallest window")]),
+        ("9. Register", ["ledger", ("ledger_tabs_four", "Four tabs"), ("row_actions", "Right-click menu"), ("row_category_list", "A row's Category list"), ("move_to", "Move to"), ("looks_paid", "Did this pay the bill?"), ("overdue_row", "Overdue"), ("stale_rows", "Old uncleared rows"), ("split_card", "A split's card"), ("ledger_smallest_window", "Smallest window")]),
         ("10. Entry row", [("entry_open", "New"), ("edit_row", "Edit"), ("entry_needs", "What's missing"), ("date_picker", "Date"), ("entry_new_category", "Category list, new category"), ("entry_transfer", "Transfer"), ("entry_exchange", "Another currency"), ("split_at_top", "Split"), ("split_pays_two", "A split that pays two"), ("change_locked_amount", "Changing a reconciled row")]),
         ("10a. All accounts", [("all_accounts", "All accounts"), ("all_accounts_category", "One category's rows"), ("all_accounts_entry", "Entering a row")]),
         ("10b. Account with no rows", ["account_start"]),
@@ -96,7 +96,7 @@ KIT = [
     ("Chips", [("ledger", "CategoryChip"), ("ledger", "_KeyChip"), ("ledger", "_SpanChoice"), ("ledger", "_Tab")]),
     ("Sidebar pieces", [("ledger", "_BudgetSwitcher"), ("ledger", "_AccountTile"), ("ledger", "Wordmark")]),
     ("Fields", [("entry_open", "_Field"), ("entry_open", "DateField"), ("entry_open", "MoneyWaySwitch"), ("ledger", "_SearchField")]),
-    ("Lists", [("payee_list", "_Autocomplete", [0]), ("category_list", "_Autocomplete", [1])]),
+    ("Lists", [("payee_list", "_Autocomplete", [0]), ("category_list", "_Autocomplete", [1]), ("row_category_list", "CategoryMenu", [3])]),
     ("Calendar", [("date_picker", "Calendar")]),
     ("Rows", [("ledger", "_PostedRow"), ("ledger", "_ScheduledRow"), ("budget_plans", "_CategoryRow")]),
     ("Bars and rings", [("used_bar", "UsedBar", [0, 1, 4, 5])]),

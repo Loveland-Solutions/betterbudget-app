@@ -19,6 +19,7 @@ import 'drawings/recorder.dart';
 /// network and would be published in the goldens (#235). Anything else asked on
 /// the folder channel goes unanswered, as it does with no handler.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  if (drawnAsMac) _MacDrawings();
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('betterbudget/folder'), (
@@ -77,4 +78,26 @@ class _Drawings extends GoldenFileComparator {
 
   @override
   Future<void> update(Uri golden, Uint8List imageBytes) async {}
+}
+
+/// The computer's screens drawn as a Mac draws them: Flutter's menus, buttons and
+/// boxes are 8 shorter there than in a test, which runs as an Android phone.
+class _MacDrawings extends AutomatedTestWidgetsFlutterBinding {
+  @override
+  Future<void> runTest(
+    Future<void> Function() testBody,
+    VoidCallback invariantTester, {
+    String description = '',
+  }) => super.runTest(
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      try {
+        await testBody();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+    invariantTester,
+    description: description,
+  );
 }
