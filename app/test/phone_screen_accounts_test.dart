@@ -22,6 +22,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'phone_harness.dart';
 
 void main() {
@@ -671,6 +672,7 @@ void main() {
         ),
         findsOneWidget,
       );
+      await drawing(tester, 'phone_reconcile_adjust_ask');
       expect(find.text('Working will be ₮67,000.'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('reconcile-adjust-ask-cancel')),
@@ -1011,6 +1013,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Archived accounts'), findsOneWidget);
+    await drawing(tester, 'phone_accounts_archived');
     expect(find.text('₮300,000'), findsWidgets);
     await tester.tap(find.byKey(ValueKey('show-again-$old')));
     await tester.pump();

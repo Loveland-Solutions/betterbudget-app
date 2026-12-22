@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'ledger_harness.dart';
 
 void main() {
@@ -343,7 +344,10 @@ void main() {
       expect(find.textContaining('if spent now'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('forecast-worst-chip')));
       await tester.pumpAndSettle();
-      expect(find.text('Count the money put aside as spent today'), findsOneWidget);
+      expect(
+        find.text('Count the money put aside as spent today'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Car repairs: '), findsOneWidget);
       // The keyboard reaches the boxes: Tab to the first, Space ticks it.
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -1465,6 +1469,7 @@ void main() {
         expect(find.byKey(const ValueKey('stop-move-month')), findsOneWidget);
         expect(find.byKey(ValueKey('stop-move-$jenny')), findsOneWidget);
         expect(find.text('Every pay period · Jenny'), findsOneWidget);
+        await drawing(tester, 'pay_stop_window');
         await tester.runAsync(() async {
           await tester.tap(find.byKey(const ValueKey('stop-pay-confirm')));
           await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -1591,6 +1596,7 @@ void main() {
         // Cancel leaves everything as it was.
         await rightClick(jeff);
         expect(find.text('Delete…'), findsOneWidget);
+        await drawing(tester, 'pay_right_click');
         await tester.runAsync(() async {
           await tester.tap(find.byKey(ValueKey('pay-menu-delete-$jeff')));
           await Future<void>.delayed(const Duration(milliseconds: 200));

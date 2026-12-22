@@ -16,6 +16,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'ledger_harness.dart';
 
 void main() {
@@ -1815,6 +1816,7 @@ void main() {
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/confirm_short.png'),
     );
+    await drawing(tester, 'confirm_short', after: const Duration(seconds: 1));
     await tester.runAsync(() async {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await Future<void>.delayed(const Duration(milliseconds: 300));

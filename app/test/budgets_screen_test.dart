@@ -23,6 +23,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
+
 Future<void> _loadFont(String family, String path) async {
   await (FontLoader(
     family,
@@ -180,11 +182,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('budget-switcher')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('budget-new')), findsOneWidget);
+    await drawing(tester, 'budget_switcher_open');
     // Clicked, it opens the New budget window (it did nothing, owner
     // 2026-12-01); Cancel closes it with no budget made.
     await tester.tap(find.byKey(const ValueKey('budget-new')));
     await tester.pumpAndSettle();
     expect(find.text('New budget'), findsOneWidget);
+    await drawing(tester, 'budget_new_window');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('New budget'), findsNothing);
@@ -388,6 +392,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('menu-move-budget')));
     await tester.pumpAndSettle();
     expect(find.text('Move TDB Checking to Business?'), findsOneWidget);
+    await drawing(tester, 'account_move_budget');
     expect(find.textContaining('Its $rows rows go with it'), findsOneWidget);
     expect(find.textContaining('Business gets new categories'), findsOneWidget);
     await press(tester, 'warning-confirm');
@@ -678,6 +683,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('budget-trash-$business')));
     await tester.pumpAndSettle();
     expect(find.text('Delete Business?'), findsOneWidget);
+    await drawing(tester, 'budget_delete_window');
     expect(
       find.text('To confirm, type “Business” in the box below.'),
       findsOneWidget,

@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'ledger_harness.dart';
 
 void main() {
@@ -867,6 +868,7 @@ void main() {
       await tester.pumpAndSettle();
       final field = find.byKey(const ValueKey('edit-account-name'));
       expect(tester.widget<TextField>(field).controller!.text, 'Khan Savings');
+      await drawing(tester, 'account_edit');
       await tester.enterText(field, 'Khan Goal');
       await tester.tap(find.byKey(const ValueKey('edit-account-save')));
       await settle(tester);

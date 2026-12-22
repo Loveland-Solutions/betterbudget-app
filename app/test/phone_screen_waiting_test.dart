@@ -17,6 +17,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'phone_harness.dart';
 
 void main() {
@@ -321,6 +322,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('3 entries made on this phone'), findsOneWidget);
+    await drawing(tester, 'phone_apart');
     await tester.tap(find.byKey(const ValueKey('apart-keep-folder')));
     await tester.pumpAndSettle();
     expect(answers.single.keepFolder, isTrue);
@@ -571,9 +573,11 @@ void main() {
       ),
       findsOneWidget,
     );
+    await drawing(tester, 'phone_waiting_open_ask');
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('Not on your computer yet'), findsOneWidget);
+    await drawing(tester, 'phone_waiting');
     await tester.tap(row);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open'));

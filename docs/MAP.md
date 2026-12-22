@@ -57,6 +57,13 @@ are in `ledger_harness.dart`. The phone's screens are tested the same way, a
 accounts, reports, waiting, computer, first_launch, import, settings), helpers in
 `phone_harness.dart`. `database.dart` sections are in quotes.
 
+The app's screens as FigCraft drawings (#831, [how](../app/tool/figcraft/README.md)):
+`test/drawings/recorder.dart` keeps what a test has on screen as layers (`drawing(tester,
+'name')`, and every golden through `flutter_test_config.dart`), only with `FIGCRAFT_OUT` set;
+`test/drawings/scenes_test.dart` opens the screens no other test does. `tool/figcraft/`:
+`plan.py` (which screens are in which session), `build.py` (the files), `check.py` (a drawing
+against the app's picture), `changes.py` (what the owner changed).
+
 | Area | Domain / data | UI | Tests |
 | --- | --- | --- | --- |
 | Register, entry, edit | `domain/ledger.dart` (`RegisterRow`; `alreadyIn`, `billNotItKey`); `domain/budget.dart` (`billPayments`, `billFit`: a bill paid another way); `database.dart` "reads", "writes" (`payBill`, `notTheBill`, `_keepBill`: a bill dated nearer another keeps its own date, #344, `refiling`: around any change of a row's category, the payment it had made is to pay again, #824, `fileMoved`: the same for a transfer's category, #725, `_moveTies`: a category deleted or an account moved takes its rows' payments along or lets go of them, `MovedTies`, #826, `bringBackBill`: a bill skipped on the Budget page, `billSkippedDayKey`, `PlanLine.noBills`, #357) | `register.dart` (`_PaidAskLine`; `rowCategoryMenu`, a row's quick Category list), `entry_row.dart`; `category_lines.dart` (`categoryLines`: the lines of a row's Category list, the editor's and the quick one, #654; `transferLabel`: two accounts of one name carry their currency's code, #656, tested in `category_lines_test.dart`; the quick one narrows as you type, `CategoryMenu.typeToFind`: its box keeps the cursor under the pointer and takes letters typed on a line, `_typedOnLine`; the category's cell of a row's line is the one cell not shut out of the keys, `_TakesKeys` and `_onFirstLine` in `register.dart`, #696; a payee's Category, a cash count's and Delete category's lists have the box too); `_tieBill`, `_askBill`, `_BillQuestion`, `_settleTyped`, `_settleIncoming`, `_notThisBill`, `_noBill`, `_skipBill`, `_bringBackBill` in `ledger_screen.dart` | both ledger tests; `category_lines_test.dart` |

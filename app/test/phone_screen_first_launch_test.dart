@@ -25,6 +25,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'drawings/recorder.dart';
 import 'phone_harness.dart';
 
 void main() {
@@ -288,6 +289,7 @@ void main() {
         ),
         findsOneWidget,
       );
+      await drawing(tester, 'phone_restore_problem');
       expect(keys.kept, isNull);
       expect(File('${dir.path}/started-here').existsSync(), isFalse);
 
@@ -488,6 +490,7 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         await start(tester, keys: keys, folder: folder, dir: dir);
         expect(find.text('Where is your ledger?'), findsOneWidget);
+        await drawing(tester, 'phone_where_ledger');
         // A key is kept: no way back to the first screen.
         expect(find.byKey(const ValueKey('other-ways')), findsNothing);
       });
@@ -550,6 +553,7 @@ void main() {
           find.text('The ledger on this phone couldn’t be opened'),
           findsOneWidget,
         );
+        await drawing(tester, 'phone_own_wont_open');
         expect(find.text('Choose another folder'), findsNothing);
         expect(find.byKey(const ValueKey('report-problem')), findsOneWidget);
       });
@@ -629,11 +633,13 @@ void main() {
         find.text('That recovery key doesn’t open the ledger in this folder'),
         findsOneWidget,
       );
+      await drawing(tester, 'phone_wrong_key');
       expect(s.keys.kept, isNull);
       expect(find.byKey(const ValueKey('report-problem')), findsOneWidget);
       await tester.tap(find.text('Enter the key again'));
       await tester.pumpAndSettle();
       expect(find.text('Enter your recovery key'), findsOneWidget);
+      await drawing(tester, 'phone_enter_key');
       // Typing the key is no problem yet.
       expect(find.byKey(const ValueKey('report-problem')), findsNothing);
     });
@@ -712,6 +718,7 @@ void main() {
         find.text('This ledger was saved by a newer BetterBudget'),
         findsOneWidget,
       );
+      await drawing(tester, 'phone_newer');
       expect(find.text('Try again'), findsNothing);
       newer = false;
       folder.willPick = 'drive:Other';
@@ -729,6 +736,7 @@ void main() {
         ..ledger = null;
       await start(tester, keys: keys, folder: folder);
       expect(find.text('There is no ledger in that folder'), findsOneWidget);
+      await drawing(tester, 'phone_no_ledger');
       expect(find.textContaining('Ledger.betterbudget'), findsOneWidget);
 
       folder
@@ -905,6 +913,7 @@ void main() {
           find.text('The ledger in this folder couldn’t be read'),
           findsOneWidget,
         );
+        await drawing(tester, 'phone_cant_read_folder');
       });
     });
 

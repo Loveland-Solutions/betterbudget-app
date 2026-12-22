@@ -28,6 +28,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'drawings/recorder.dart';
 import 'phone_harness.dart';
 
 void main() {
@@ -223,6 +224,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('move-to-folder')));
       await tester.pumpAndSettle();
       expect(find.text('This folder already holds a ledger'), findsOneWidget);
+      await drawing(tester, 'phone_share_has_ledger');
       await tester.tap(find.byKey(const ValueKey('has-ledger-cancel')));
       await tester.pumpAndSettle();
       expect(fake.where, isNull);
@@ -252,6 +254,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('move-back')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('move-back-ask')), findsOneWidget);
+      await drawing(tester, 'phone_share_move_back');
       expect(
         find.textContaining('Tom’s MacBook will stop getting this phone’s'),
         findsOneWidget,
@@ -389,6 +392,7 @@ void main() {
       await tester.tap(today);
       await tester.pumpAndSettle();
       expect(find.text('Restore this backup?'), findsOneWidget);
+      await drawing(tester, 'phone_restore_ask');
       expect(fake.inspected, 1);
       await tester.tap(find.byKey(const ValueKey('restore-cancel')));
       await tester.pumpAndSettle();
@@ -762,6 +766,7 @@ void main() {
         find.text('No · this key doesn’t open this ledger'),
         findsOneWidget,
       );
+      await drawing(tester, 'phone_check_key');
       await tester.enterText(field, good.display);
       await tester.tap(find.byKey(const ValueKey('check-key-go')));
       await settle(tester);
@@ -779,6 +784,7 @@ void main() {
       await tapShown(tester, find.byKey(const ValueKey('start-over')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('erase-ask')), findsOneWidget);
+      await drawing(tester, 'phone_erase_ask');
       expect(find.text('$before transactions'), findsOneWidget);
       await tapShown(tester, find.byKey(const ValueKey('erase-cancel')));
       await tester.pumpAndSettle();

@@ -20,6 +20,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
+
 /// Stands in for the Mac's bookmarks: a token is the path it was made for,
 /// and [movedTo] says where that folder is found at the next launch.
 class _FakeAccess extends FolderAccess {
@@ -1436,6 +1438,7 @@ void main() {
       expect(find.text(keepOn), findsOneWidget);
       // It is the ledger in use, not a backup, and is called that.
       expect(find.text('Bring this ledger here?'), findsOneWidget);
+      await drawing(tester, 'bring_ledger_here');
       expect(find.text('Last changed'), findsOneWidget);
       expect(
         find.text(
