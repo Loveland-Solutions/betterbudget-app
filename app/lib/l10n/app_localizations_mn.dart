@@ -9883,6 +9883,21 @@ class WordsMn extends Words {
   }
 
   @override
+  String forecastPutAside(String amount, String names) {
+    return 'Энэ төсөөлөл дэх мөнгөний $amount нь дараа хэрэглэхээр хойш тавьсан мөнгө: $names.';
+  }
+
+  @override
+  String forecastPutAsideMore(String amount, String names, String account) {
+    return 'Дараа хэрэглэхээр хойш тавьсан $amount нь $account дансанд өнөөдөр байгаа мөнгөөс их байна: $names. Мөнгө нь өөр дансанд байгаа бол “Төлөх данс”-ыг солино уу.';
+  }
+
+  @override
+  String forecastPutAsideNoAccount(String amount, String name) {
+    return '$name ангилалд $amount хойш тавьсан байна. Энэ мөнгө аль дансанд байгааг харуулахын тулд тухайн ангиллын “Төлөх данс”-ыг сонгоно уу.';
+  }
+
+  @override
   String get planWorstFunds =>
       'Хойш тавьсан мөнгийг өнөөдөр зарцуулсан гэж тооцох';
 

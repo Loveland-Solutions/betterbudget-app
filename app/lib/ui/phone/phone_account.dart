@@ -567,6 +567,24 @@ class _AccountHeaderState extends State<_AccountHeader> {
                   ],
                 ),
               ),
+            // The money put aside for later that the line counts as there
+            // (#417), under the chart as on the computer.
+            if (builtUpIn(data, _a, today: widget.today, until: g.end)
+                case final b?)
+              Padding(
+                key: const ValueKey('forecast-put-aside'),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  builtUpSays(
+                    t,
+                    b,
+                    account: _a.name,
+                    holds: summary.working,
+                    money: money,
+                  ),
+                  style: onest(14, color: Mid.ink2),
+                ),
+              ),
             // The worst-case switches (#760), behind the day-to-day line as
             // on the computer they are behind its chip.
             if (offered)

@@ -10316,6 +10316,21 @@ class WordsEn extends Words {
   }
 
   @override
+  String forecastPutAside(String amount, String names) {
+    return '$amount of the money in this forecast is put aside for later: $names.';
+  }
+
+  @override
+  String forecastPutAsideMore(String amount, String names, String account) {
+    return '$amount is put aside for later in $names, more than $account holds today. If the money is in another account, change Paid from.';
+  }
+
+  @override
+  String forecastPutAsideNoAccount(String amount, String name) {
+    return '$amount is put aside in $name. To show which account holds that money, choose Paid from in $name.';
+  }
+
+  @override
   String get planWorstFunds => 'Count the money put aside as spent today';
 
   @override

@@ -389,6 +389,199 @@ List<({DateTime date, int amount})> projectFunds(
   return total == 0 ? const [] : [(date: start, amount: -total)];
 }
 
+/// Money put aside for later that an account's forecast counts as there
+/// ([builtUpIn]): how much and in which categories, largest first; and in
+/// [noAccount] a Safety net that has money and no Paid from, so nothing
+/// says which of several bank accounts holds it.
+typedef BuiltUp = ({
+  int amount,
+  List<String> names,
+  ({String name, int amount})? noAccount,
+});
+
+// A budget is slow to work out and the header asks on each build.
+final _builtUpMemo =
+    Expando<Map<(int, DateTime, DateTime, bool), (BuiltUp?,)>>();
+
+/// Money built up for later that the line of [account] still counts at
+/// [until] (#417): what the Safety net, the costs that come up, the savings
+/// goals and the dated costs being saved for hold today, less what the
+/// forecast already takes out of them by then, so no tugrik is both spent
+/// on the line and said to be kept. The line counts this money as there,
+/// which is true of the account and wrong about what can be spent. With the
+/// second worst-case switch on ([funds]; the ledger's choice when null) the
+/// money that switch spends today is left out. Null with none, and on a
+/// card, whose line is what's owed.
+///
+/// Which account holds the money is the category's Paid from: the budget
+/// doesn't follow it from one account to another, so a transfer changes
+/// nothing here. Money for something a card or a wallet pays is still in
+/// the bank account that fills them ([fundingAccount]), past what the
+/// wallet has in it. What is still to be put aside by [until] isn't in it.
+BuiltUp? builtUpIn(
+  LedgerData data,
+  AccountInfo account, {
+  required DateTime today,
+  required DateTime until,
+  bool? funds,
+}) {
+  if (account.isOwed) return null;
+  final start = dateOnly(today), end = dateOnly(until);
+  final withFunds = funds ?? ForecastWorst.funds(data);
+  final memo = _builtUpMemo[data] ??= {};
+  return (memo[(account.id, start, end, withFunds)] ??= (
+    _builtUp(data, account, start: start, end: end, withFunds: withFunds),
+  )).$1;
+}
+
+BuiltUp? _builtUp(
+  LedgerData data,
+  AccountInfo account, {
+  required DateTime start,
+  required DateTime end,
+  required bool withFunds,
+}) {
+  Map<int, int> keptBy(int? payer) => _keptBy(
+    data,
+    payer,
+    currency: account.currency,
+    start: start,
+    end: end,
+    withFunds: withFunds,
+  );
+  // A wallet holds no more than what is in it: the rest of what its
+  // categories have is still in the bank.
+  (Map<int, int> here, Map<int, int> rest) wallet(int id) {
+    var room = data.summaryFor(id).working;
+    final here = <int, int>{}, rest = <int, int>{};
+    for (final MapEntry(key: c, value: v) in keptBy(id).entries) {
+      final fits = room <= 0 ? 0 : (v < room ? v : room);
+      room -= fits;
+      if (fits > 0) here[c] = fits;
+      if (v > fits) rest[c] = v - fits;
+    }
+    return (here, rest);
+  }
+
+  final kept = <int, int>{};
+  ({String name, int amount})? noAccount;
+  if (account.isCash) {
+    kept.addAll(wallet(account.id).$1);
+  } else {
+    kept.addAll(keptBy(account.id));
+    if (fundingAccount(data, account.currency) == account.id) {
+      for (final a in data.openAccounts) {
+        if (a.currency != account.currency) continue;
+        if (a.isOwed) kept.addAll(keptBy(a.id));
+        if (a.isCash) kept.addAll(wallet(a.id).$2);
+      }
+      // A Safety net starts with no Paid from. With one bank account the
+      // money can only be there; with more, only the person knows.
+      final banks = data.openAccounts.where(
+        (a) =>
+            a.type == AccountType.asset &&
+            !a.isCash &&
+            a.currency == account.currency,
+      );
+      final net = keptBy(null);
+      if (banks.length < 2) {
+        kept.addAll(net);
+      } else if (net.entries.firstOrNull case final n?) {
+        noAccount = (name: data.accounts[n.key]!.name, amount: n.value);
+      }
+    }
+  }
+  if (kept.isEmpty && noAccount == null) return null;
+  final byAmount = kept.entries.toList()
+    ..sort((a, b) {
+      final o = b.value.compareTo(a.value);
+      return o != 0
+          ? o
+          : data.accounts[a.key]!.name.compareTo(data.accounts[b.key]!.name);
+    });
+  return (
+    amount: byAmount.fold(0, (a, e) => a + e.value),
+    names: [for (final e in byAmount) data.accounts[e.key]!.name],
+    noAccount: noAccount,
+  );
+}
+
+/// What each category paid from [payer] keeps for later, as [builtUpIn]
+/// counts it, by category; with [payer] null, the Safety net when it has no
+/// Paid from.
+Map<int, int> _keptBy(
+  LedgerData data,
+  int? payer, {
+  required Currency currency,
+  required DateTime start,
+  required DateTime end,
+  required bool withFunds,
+}) {
+  // What the savings goals take out by then, on their dates.
+  final goals = <int, int>{};
+  if (payer != null) {
+    for (final g in projectGoals(
+      data,
+      accountId: payer,
+      today: start,
+      until: end,
+      funds: withFunds,
+    )) {
+      goals.update(g.category, (v) => v - g.amount, ifAbsent: () => -g.amount);
+    }
+  }
+  final budgets = <(DateTime, DateTime), Budget>{};
+  final kept = <int, int>{};
+  for (final category in data.accounts.values) {
+    final id = category.id;
+    if (category.type != AccountType.expense ||
+        category.deleted ||
+        category.archived ||
+        category.currency != currency ||
+        data.paidFrom[id] != payer) {
+      continue;
+    }
+    final net = isSafetyNet(category);
+    if (payer == null && !net) continue;
+    final type = typeOf(data, id);
+    if (type == CategoryType.dayToDay) continue;
+    final own = data.payScheduleById(data.plans[id]?.payScheduleId);
+    final p = budgetPeriod(start, own);
+    final budget = budgets.putIfAbsent((
+      p.start,
+      p.end,
+    ), () => Budget.of(data, start: p.start, end: p.end, today: start));
+    final left = budget.lines[id]?.left ?? 0;
+    if (left <= 0) continue;
+    // Its rows still to come: all of them, and those the line takes out by
+    // [end]. Money coming back isn't put aside yet, and a late refund isn't
+    // on the line at all.
+    var scheduled = 0, by = 0;
+    for (final t in data.txns) {
+      if (!t.scheduled ||
+          (type == CategoryType.goal && t.planCategoryId == id)) {
+        continue;
+      }
+      for (final e in t.entries) {
+        if (e.accountId != id) continue;
+        scheduled += e.amount;
+        if (e.amount > 0 && !dateOnly(t.date).isAfter(end)) by += e.amount;
+      }
+    }
+    // What the second switch spends today, as [projectFunds] counts it.
+    final today =
+        withFunds &&
+            !net &&
+            (type == CategoryType.fund || type == CategoryType.goal) &&
+            left > scheduled
+        ? left - scheduled
+        : 0;
+    final amount = left - today - by - (goals[id] ?? 0);
+    if (amount > 0) kept[id] = amount;
+  }
+  return kept;
+}
+
 /// A savings goal's money as the forecast expects it spent (#418, the
 /// owner's pick of sketch A, 2026-12-19: "all of it on the Ready by date"):
 /// [date] is the goal's date, kept as it is when it has gone by, which the

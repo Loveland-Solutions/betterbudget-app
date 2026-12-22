@@ -10081,3 +10081,23 @@ only what its category holds, since its row has no button; a date no budget peri
 ever saved for is not expected; the words are the UX writer's ("more", so the figure
 is not read as the year's whole; "stopped expecting", which reads right after
 "Undone ·").
+
+## Money put aside for later, said under the forecast (owner, 2026-12-21, #417)
+
+The forecast's line counts money built up for later (the Safety net, car repairs) as
+there, which is true of the account and wrong about what can be spent. The owner took
+#417's first way, a sentence, over a floor drawn on the chart. The words are mine: "₮… of
+this is built up for later", as the issue had it, left a first-time reader asking "of
+what?".
+
+- Under the chart, on the computer and the phone: "₮1,000,000 of the money in this
+  forecast is put aside for later: Car repairs."
+- It counts what the Safety net, Costs that come up, Savings goals and dated costs being
+  saved for hold today, less what the line takes out of them by the last day drawn, a
+  zoomed stretch's own last day included. What is still to be put aside isn't in it.
+- The account is each category's Paid from. Money for what a card or a wallet pays is
+  said on the bank account that fills them, past what the wallet has in it.
+- More than the account holds is said as that, with where to change it. A new Safety net
+  has no Paid from: with one bank account its money is counted there; with several, the
+  account pay goes into says the amount and asks for Paid from.
+- None on a card.

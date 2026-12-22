@@ -13655,6 +13655,24 @@ abstract class Words {
   /// **'{names}: {amount} today, then each pay period\'s whole amount on its first day.'**
   String planWorstAtOncePay(String names, String amount);
 
+  /// Forecast, a gray sentence under the chart (#417), on the computer and the phone: money saved in the Safety net, Costs that come up, Savings goals and dated costs is still in the balance the line draws, although it isn't there to spend. names is a list of category names.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} of the money in this forecast is put aside for later: {names}.'**
+  String forecastPutAside(String amount, String names);
+
+  /// In place of forecastPutAside when the categories hold more than the account they are paid from has today (#417): the money may be in another account, or may have been spent. names is a list of category names.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is put aside for later in {names}, more than {account} holds today. If the money is in another account, change Paid from.'**
+  String forecastPutAsideMore(String amount, String names, String account);
+
+  /// Forecast, under the chart of the account pay goes into (#417): the Safety net has money and no Paid from account, and there are several bank accounts it could be in. Paid from is the field in the category's Edit. name is the Safety net's name.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is put aside in {name}. To show which account holds that money, choose Paid from in {name}.'**
+  String forecastPutAsideNoAccount(String amount, String name);
+
   /// Forecast, the box that opens from the Day-to-day chip: the second worst-case switch, a checkbox (#760). On, everything in Costs that come up and Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it.
   ///
   /// In en, this message translates to:

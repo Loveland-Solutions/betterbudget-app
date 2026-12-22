@@ -388,13 +388,15 @@ void main() {
     await tester.ensureVisible(line);
     await tester.pumpAndSettle();
     expect(find.textContaining('Money put aside −'), findsNothing);
+    // What the Fund holds is said under the chart (#417).
+    expect(find.byKey(const ValueKey('forecast-put-aside')), findsOneWidget);
     await tester.tap(line);
     await tester.pumpAndSettle();
     expect(
       find.text('Count the money put aside as spent today'),
       findsOneWidget,
     );
-    expect(find.textContaining('Car repairs'), findsOneWidget);
+    expect(find.text('Car repairs: ₮300,000.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('forecast-worst-funds')));
     await tester.pump();
     await tester.runAsync(
@@ -406,6 +408,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('forecast-worst-done')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Money put aside −'), findsOneWidget);
+    // Counted as spent now, so not said to be there as well.
+    expect(find.byKey(const ValueKey('forecast-put-aside')), findsNothing);
   });
 
   group('reconcile on the phone (#530)', () {
