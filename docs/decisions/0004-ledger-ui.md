@@ -10176,3 +10176,32 @@ list was empty. Pointing at it lights both. Its tab was **Cleared** and is **In 
 Balance**. That tab, and **Reconciled** from "Last reconciled on", are on a line of their
 own under the buttons: beside the other tabs, the longer name drew all of them too small
 to read.
+
+## Only budget what you have, and keep what's to come apart (owner, 2026-12-22, #830)
+
+After using the budget for a while, the owner: it is "lulling me into a false sense of
+security and making me think I have more money than I do", by "not telling me the
+difference between what money I have and what money I will have". It lets someone paid
+every two weeks budget a full month of groceries that the money there can't cover. The
+rule: "we should go back to the rule of only budget what you have, but then add the rule
+of like it's okay to show a forecast as long as you delineate between the two."
+
+**Not built.** It reverses "Income still to come counts from the period's first day" and
+"not the bank" (2026-11-14, "The budget counts income against outflow, not the bank").
+How Budget will show it wasn't discussed: the owner is on the Ledger page's forecast
+first. The open question there is theirs: a set amount on a date is easy to draw, money
+spent over time isn't, "unless you assume that they're going to spend it evenly over
+time, but people don't always do that".
+
+*Rejected* for the Ledger's top right ("I don't like any of those options"; no reason
+given yet), both cut in two at the next payday:
+
+- **A line for payments with a date, a block for day-to-day money**: the block stands on
+  today, the line starts under it as if that money were already spent, and what comes
+  after payday is dashed.
+- **No line**: a bar of day-to-day money that empties, and a list of the dated payments
+  with what's in the bank after each.
+
+Two drawings of the Budget page and the account from earlier the same day (a payday line
+down both pages; only today's money, with the rest a page away) were set aside with the
+Budget page. The owner didn't judge them.
