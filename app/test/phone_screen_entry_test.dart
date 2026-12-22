@@ -11,6 +11,7 @@ import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'phone_harness.dart';
 
 void main() {
@@ -349,6 +350,7 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     expect(find.text('Groceries is already a category'), findsOneWidget);
+    await drawing(tester, 'phone_category_name_taken');
     expect(store.made, isEmpty);
 
     await tester.enterText(
@@ -383,6 +385,7 @@ void main() {
     // The list, from the square: another one replaces it.
     await tester.tap(square);
     await tester.pumpAndSettle();
+    await drawing(tester, 'phone_emoji');
     await tester.tap(find.byKey(const ValueKey('emoji-💊')));
     await tester.pumpAndSettle();
     await openPaidFrom(tester);

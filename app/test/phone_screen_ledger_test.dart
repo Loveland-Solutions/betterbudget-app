@@ -28,6 +28,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'phone_harness.dart';
 
 void main() {
@@ -158,6 +159,7 @@ void main() {
       find.byKey(const ValueKey('phone-new-budget-name')),
       'Business',
     );
+    await drawing(tester, 'phone_new_budget');
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('phone-new-budget-add')));
     await settle();
@@ -1210,6 +1212,7 @@ void main() {
     };
     // Under the row that may have paid it, on the All tab.
     expect(find.text('Was this the Rent payment?'), findsOneWidget);
+    await drawing(tester, 'phone_paid_ask_line');
     // Under the bill, on the Scheduled tab.
     await tester.tap(find.byKey(const ValueKey('register-tab-scheduled')));
     await tester.pumpAndSettle();
@@ -1495,9 +1498,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('phone-budget-switcher')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('phone-budget-trash-null')), findsNothing);
+    await drawing(tester, 'phone_budget_switcher');
     await tester.tap(find.byKey(ValueKey('phone-budget-trash-$business')));
     await tester.pumpAndSettle();
     expect(find.text('Delete Side Work?'), findsOneWidget);
+    await drawing(tester, 'phone_budget_delete');
     // Delete works only once the name is typed.
     await tester.tap(find.byKey(const ValueKey('budget-delete-go')));
     await tester.pumpAndSettle();

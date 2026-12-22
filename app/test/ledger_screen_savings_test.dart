@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'ledger_harness.dart';
 
 void main() {
@@ -938,6 +939,7 @@ void main() {
     await tester.pumpAndSettle();
     await press(find.byKey(const ValueKey('goal-save')));
     expect(find.text('Type a name'), findsOneWidget);
+    await drawing(tester, 'goal_new_errors');
     // An example fills the name only.
     await press(find.byKey(const ValueKey('goal-example-0')));
     expect(find.byKey(const ValueKey('goal-wrong-name')), findsNothing);
@@ -957,6 +959,7 @@ void main() {
       tester.widget<Text>(find.byKey(const ValueKey('goal-will-ask'))).data,
       contains('₮750,000 a month'),
     );
+    await drawing(tester, 'goal_new');
     await press(find.byKey(const ValueKey('goal-save')));
     await settle(tester);
     expect(panel, findsNothing);
@@ -989,6 +992,7 @@ void main() {
       tester.widget<Text>(find.byKey(const ValueKey('goals-total-0'))).data,
       '₮1,050,000 this month to your goals',
     );
+    await drawing(tester, 'goals_two');
     await tester.runAsync(() async {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);

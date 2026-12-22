@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'ledger_harness.dart';
 
 void main() {
@@ -1193,6 +1194,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('count')));
       await tester.pumpAndSettle();
       expect(find.text('Count the cash'), findsOneWidget);
+      await drawing(tester, 'count_cash');
       // Save with nothing typed says what's missing.
       await tester.tap(find.byKey(const ValueKey('count-save')));
       await tester.pumpAndSettle();
@@ -1342,9 +1344,7 @@ void main() {
     });
 
     testWidgets('the rows in another category open in the Ledger from the '
-        'payee\'s card, and the Edit waits on the page (#135)', (
-      tester,
-    ) async {
+        'payee\'s card, and the Edit waits on the page (#135)', (tester) async {
       final db = await withRule(tester);
       await tester.tap(find.text('Unitel', findRichText: true));
       await tester.pumpAndSettle();

@@ -27,6 +27,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'phone_harness.dart';
 
 void main() {
@@ -215,6 +216,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pay-cancel')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('pay-leave-ask')), findsOneWidget);
+    await drawing(tester, 'phone_pay_leave_ask');
     await tester.tap(find.byKey(const ValueKey('pay-keep-editing')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('pay-page')), findsOneWidget);
@@ -233,6 +235,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pay-stop')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stop-pay-ask')), findsOneWidget);
+    await drawing(tester, 'phone_pay_stop_ask');
     expect(find.textContaining('Jenny’s job stops.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('stop-pay-cancel')));
     await tester.pumpAndSettle();
@@ -1057,6 +1060,7 @@ void main() {
       find.byKey(const ValueKey('category-new-group')),
       'Home',
     );
+    await drawing(tester, 'phone_new_group', after: const Duration(seconds: 1));
     await tester.tap(find.byKey(const ValueKey('category-new-group-ok')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('new-category-add')));
@@ -1505,6 +1509,7 @@ void main() {
       ),
       findsOneWidget,
     );
+    await drawing(tester, 'phone_goal_move');
     expect(find.byKey(const ValueKey('goal-move-needs')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('goal-move-cancel')));
     await tester.pumpAndSettle();

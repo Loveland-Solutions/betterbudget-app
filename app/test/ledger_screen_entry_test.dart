@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'ledger_harness.dart';
 
 void main() {
@@ -45,6 +46,7 @@ void main() {
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/entry_needs.png'),
       );
+      await drawing(tester, 'entry_needs', after: const Duration(seconds: 1));
       await enter(tester);
       expect(focused(tester, 'New transaction — payee'), isTrue);
       // And the popup says what's missing, as a person would.
@@ -1530,6 +1532,7 @@ void main() {
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/entry_transfer.png'),
     );
+    await drawing(tester, 'entry_transfer', after: const Duration(seconds: 1));
     await tester.tap(find.byKey(const ValueKey('transfer-swap')));
     await tester.pump();
     expect(find.widgetWithText(TextField, '640,200'), findsOneWidget);

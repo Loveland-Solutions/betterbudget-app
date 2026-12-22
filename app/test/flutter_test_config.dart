@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
+
 /// Runs before every test file. On GitHub (`.github/workflows/check.yml`) a golden
 /// may differ by up to `GOLDEN_TOLERANCE` (a fraction of its pixels): that Mac's
 /// macOS draws the edges of letters a little differently from the one the goldens
@@ -36,6 +38,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       tolerance,
     );
   }
+  // Drawing the screens for FigCraft (#831): each golden's window is recorded
+  // instead of compared.
+  if (drawingsFolder != null) goldenFileComparator = _Drawings();
   await testMain();
 }
 
@@ -61,4 +66,15 @@ class _Tolerant extends LocalFileComparator {
     result.dispose();
     throw FlutterError(error);
   }
+}
+
+class _Drawings extends GoldenFileComparator {
+  @override
+  Future<bool> compare(Uint8List imageBytes, Uri golden) async {
+    await recordDrawing(golden.pathSegments.last.replaceAll('.png', ''));
+    return true;
+  }
+
+  @override
+  Future<void> update(Uri golden, Uint8List imageBytes) async {}
 }

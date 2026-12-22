@@ -25,6 +25,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher_platform_interface/link.dart' show LinkDelegate;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'drawings/recorder.dart';
+
 class _FakeSecureStorage extends FlutterSecureStoragePlatform {
   final values = <String, String>{};
 
@@ -318,6 +320,7 @@ void main() {
       () =>
           shown(find.text('That key doesn’t open the ledger on this computer')),
     );
+    await drawing(tester, 'start_key_wrong', after: const Duration(seconds: 1));
     expect(
       find.text('That key doesn’t open the ledger on this computer'),
       findsOne,
@@ -344,6 +347,7 @@ void main() {
         find.textContaining('The key kept on this computer doesn’t open'),
         findsOne,
       );
+      await drawing(tester, 'start_enter_key');
       await tidy(tester);
     },
   );
@@ -363,6 +367,7 @@ void main() {
     await launch(tester);
     expect(failed, findsOne);
     expect(find.text('Couldn’t read the key kept on this computer'), findsOne);
+    await drawing(tester, 'start_couldnt_read_key');
     expect(find.text('Your ledger hasn’t been touched.'), findsOne);
     // The error itself waits behind a click.
     expect(find.textContaining('-25308'), findsNothing);
@@ -420,6 +425,7 @@ void main() {
       find.text('Your ledger was saved by a newer BetterBudget'),
       findsOne,
     );
+    await drawing(tester, 'start_newer');
     expect(
       find.text(
         'Nothing in it was changed. Update BetterBudget on this computer, or '
@@ -514,6 +520,7 @@ void main() {
     );
     await until(tester, () => shown(failed));
     expect(find.text('Couldn’t keep the key on this computer'), findsOne);
+    await drawing(tester, 'start_couldnt_keep_key');
     expect(find.text('Nothing was encrypted.'), findsOne);
     expect(storage.values, isEmpty);
     expect(await tester.runAsync(() => isPlainSqliteFile(file)), isTrue);
@@ -561,6 +568,7 @@ void main() {
         find.byKey(const ValueKey('recovery-key-generate-new')),
       );
       expect(find.text('Start a new ledger?'), findsOne);
+      await drawing(tester, 'start_new_ledger_ask');
       await tapAndWait(tester, find.byKey(const ValueKey('set-aside-confirm')));
       await until(tester, () => shown(find.byType(RecoveryKeySetupScreen)));
       expect(find.byType(RecoveryKeySetupScreen), findsOne);
@@ -601,6 +609,7 @@ void main() {
     // Three ways to start, and no key asked for until one that needs it is
     // chosen.
     expect(find.text('How do you want to start?'), findsOne);
+    await drawing(tester, 'start_choice');
     expect(find.text('My household is new to BetterBudget.'), findsOne);
     expect(find.byKey(const ValueKey('recovery-key-field')), findsNothing);
     // The one clicked opens where it is, with the key and its button.
@@ -630,6 +639,11 @@ void main() {
       find.textContaining('There’s no ledger in My Drive/Photos'),
       findsOne,
     );
+    await drawing(
+      tester,
+      'start_open_no_ledger',
+      after: const Duration(seconds: 1),
+    );
     expect(storage.values, isEmpty);
     expect(file.existsSync(), isFalse);
 
@@ -646,6 +660,7 @@ void main() {
     dialogs.openPath = backup;
     await typeKey(tester, RecoveryKey.generate());
     expect(find.textContaining('That key doesn’t open this backup'), findsOne);
+    await drawing(tester, 'start_restore');
     expect(storage.values, isEmpty);
     expect(file.existsSync(), isFalse);
 

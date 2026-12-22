@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'drawings/recorder.dart';
 import 'ledger_harness.dart';
 
 void main() {
@@ -503,6 +504,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await settle(tester);
       expect(find.text('Merge Gifts into Entertainment?'), findsOneWidget);
+      await drawing(tester, 'category_merge');
       await tapAndWait(tester, find.byKey(const ValueKey('warning-confirm')));
       expect(find.text('Gifts'), findsNothing);
       expect(find.text('Gifts merged into Entertainment'), findsOneWidget);

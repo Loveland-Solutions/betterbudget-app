@@ -17,3 +17,6 @@ BetterBudget recovery key*.txt
 # are kept (assets/logo/prepared/prepare.py reads them).
 assets/logo/Images/*
 !assets/logo/Images/*_Light_Mode.svg
+
+# Python, for the drawing tools in app/tool/figcraft.
+__pycache__/
