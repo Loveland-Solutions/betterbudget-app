@@ -1082,6 +1082,15 @@ class WordsEn extends Words {
   String get planWorking => 'Working';
 
   @override
+  String get planWorkingBalance => 'Working Balance';
+
+  @override
+  String get planAccountBalance => 'Account Balance';
+
+  @override
+  String get planUnclearedTransactions => 'Uncleared Transactions';
+
+  @override
   String get planOwed => 'Owed';
 
   @override

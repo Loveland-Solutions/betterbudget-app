@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
@@ -121,7 +122,6 @@ class BalanceHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(32, 22, 32, 20),
       // Lit from its top-left corner and lifted off the page: the header is
       // the page's one answer, so it is the one card that stands forward
       // (owner, 2026-11-10: "Can you make it pop?").
@@ -154,8 +154,13 @@ class BalanceHeader extends StatelessWidget {
             // their figures. As a `Flexible` the balances were offered half
             // the card and the half they didn't use went to nobody.
             if (reconcile case final r?)
-              Flexible(child: r)
-            else
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(32, 22, 18, 20),
+                  child: r,
+                ),
+              )
+            else ...[
               _Balances(
                 s: summary,
                 owed: owed,
@@ -167,29 +172,33 @@ class BalanceHeader extends StatelessWidget {
                 onCount: onCount,
                 lastCount: lastCount,
               ),
-            // No rule between them: the line begins beside the Working
-            // figure, and a wall stood exactly where now meets ahead.
-            const SizedBox(width: 44),
+              // The balances are a pane of the card, not a box on it: its
+              // edge is this one rule and the card's own (owner, 2026-12-22).
+              Container(width: 1, color: Mid.rule),
+            ],
             Expanded(
-              child: ForecastPanel(
-                forecast,
-                onOpen: onOpenScheduled,
-                onAddPay: onAddPay,
-                span: span,
-                payPeriodEnd: payPeriodEnd,
-                customEnd: customEnd,
-                onSpan: onSpan,
-                onCustomEnd: onCustomEnd,
-                shortAhead: shortAhead,
-                onShowShort: onShowShort,
-                budgeted: budgeted,
-                maybePaid: maybePaid,
-                onShowMaybePaid: onShowMaybePaid,
-                worstCase: worstCase,
-                warnUnder: warnUnder,
-                underAhead: underAhead,
-                onShowUnder: onShowUnder,
-                putAside: putAside,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(26, 22, 32, 20),
+                child: ForecastPanel(
+                  forecast,
+                  onOpen: onOpenScheduled,
+                  onAddPay: onAddPay,
+                  span: span,
+                  payPeriodEnd: payPeriodEnd,
+                  customEnd: customEnd,
+                  onSpan: onSpan,
+                  onCustomEnd: onCustomEnd,
+                  shortAhead: shortAhead,
+                  onShowShort: onShowShort,
+                  budgeted: budgeted,
+                  maybePaid: maybePaid,
+                  onShowMaybePaid: onShowMaybePaid,
+                  worstCase: worstCase,
+                  warnUnder: warnUnder,
+                  underAhead: underAhead,
+                  onShowUnder: onShowUnder,
+                  putAside: putAside,
+                ),
               ),
             ),
           ],
@@ -228,32 +237,46 @@ class _Balances extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     int shown(int v) => owed ? -v : v;
-    Widget reconciled() => Row(
-      // Only as wide as it is: the chart takes the rest of the card.
-      mainAxisSize: MainAxisSize.min,
+    // Cash has no statement to be checked against, so neither the line nor
+    // the button means anything on a wallet.
+    Widget reconciled(VoidCallback reconcile) => Row(
       children: [
-        // Cash has no statement to be checked against, so neither
-        // the line nor the button means anything on a wallet.
-        if (onReconcile case final reconcile?) ...[
-          _StatusLine(
-            status: Cleared.reconciled,
-            amount: null,
-            // When matters here, not how much: no amount column.
-            label: s.reconciledOn == null
-                ? t.planNeverReconciled
-                : t.planLastReconciled(sayDate(t, s.reconciledOn!)),
-            note: '',
-            hovered: hovered,
-            active: active == Cleared.reconciled,
-            onTap: () => onTap(Cleared.reconciled),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _StatusLine(
+              status: Cleared.reconciled,
+              // When matters here, not how much: no amount.
+              label: s.reconciledOn == null
+                  ? t.planNeverReconciled
+                  : t.planLastReconciled(sayDate(t, s.reconciledOn!)),
+              hovered: hovered,
+              active: active == Cleared.reconciled,
+              onTap: () => onTap(Cleared.reconciled),
+            ),
           ),
-          BarButton(
-            key: const ValueKey('reconcile'),
-            label: t.planReconcile,
-            onTap: reconcile,
-          ),
-        ],
+        ),
+        BarButton(
+          key: const ValueKey('reconcile'),
+          label: t.planReconcile,
+          onTap: reconcile,
+        ),
       ],
+    );
+    Widget pane({
+      Key? key,
+      required EdgeInsets padding,
+      required Widget child,
+    }) => Container(
+      key: key,
+      width: _Line.width(context) + 32,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Mid.isLight ? Color.lerp(Mid.card, Mid.ground, 0.5) : Mid.panel,
+        // Inside the card's own corners and border.
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(17)),
+      ),
+      child: child,
     );
     if (onCount case final count?) {
       // Cash: the balance, and the newest count's day and what was counted;
@@ -283,173 +306,389 @@ class _Balances extends StatelessWidget {
           ],
         ),
       );
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _TotalLine(amount: s.working, owed: false),
-              if (c != null) ...[
-                const SizedBox(height: 8),
-                KeyedSubtree(
-                  key: const ValueKey('count-last'),
-                  child: part(
-                    t.countHeaderCounted(sayDate(t, c.date)),
-                    c.counted,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: BarButton(
-              key: const ValueKey('count'),
-              label: t.countButton,
-              onTap: count,
-            ),
-          ),
-        ],
-      );
-    }
-    // The answer first and biggest, its two parts hung under it, and
-    // Reconcile on the card's foot (owner, 2026-11-10, sketch D). It was a
-    // receipt to decode: Cleared, Uncleared, a rule, and the figure people
-    // came for third. The parts still double as the key to the register's
-    // symbols.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Column(
+      return pane(
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _TotalLine(amount: shown(s.working), owed: owed, floor: floor),
-            const SizedBox(height: 8),
-            _StatusLine(
-              status: Cleared.cleared,
-              amount: shown(s.cleared),
-              note: '',
-              hovered: hovered,
-              active: active == Cleared.cleared,
-              onTap: () => onTap(Cleared.cleared),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _TotalLine(amount: s.working),
+                if (c != null) ...[
+                  const SizedBox(height: 8),
+                  KeyedSubtree(
+                    key: const ValueKey('count-last'),
+                    child: part(
+                      t.countHeaderCounted(sayDate(t, c.date)),
+                      c.counted,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            // No "2 not cleared yet" beside it: the Uncleared (2) button
-            // under the header holds the count.
-            _StatusLine(
-              status: Cleared.uncleared,
-              amount: shown(s.uncleared),
-              signed: true,
-              note: '',
-              hovered: hovered,
-              active: active == Cleared.uncleared,
-              onTap: () => onTap(Cleared.uncleared),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: BarButton(
+                key: const ValueKey('count'),
+                label: t.countButton,
+                onTap: count,
+              ),
             ),
           ],
         ),
-        Padding(padding: const EdgeInsets.only(top: 10), child: reconciled()),
+      );
+    }
+    // A sum as it's written on paper: the account balance, the uncleared
+    // transactions added or taken away, a line, and the working balance under
+    // it, every digit under the one above (owner, 2026-12-22: "I want it show
+    // like a regular math problem"). The two parts still double as the key to
+    // the register's symbols.
+    final look = _SumLook.of(context, [
+      shown(s.cleared),
+      shown(s.uncleared).abs(),
+    ], total: shown(s.working));
+    return pane(
+      key: const ValueKey('sum-box'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The sum takes the height the forecast beside it gives the card,
+          // up to where it would stop reading as a sum and look like a
+          // table; what's left over goes evenly above and below it.
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 214),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 4,
+                      child: _StatusLine(
+                        status: Cleared.cleared,
+                        label: t.planAccountBalance,
+                        amount: shown(s.cleared),
+                        look: look,
+                        hovered: hovered,
+                        active: active == Cleared.cleared,
+                        onTap: () => onTap(Cleared.cleared),
+                      ),
+                    ),
+                    // No "2 not cleared yet" beside it: the Uncleared (2)
+                    // button under the header holds the count.
+                    Expanded(
+                      flex: 4,
+                      child: _StatusLine(
+                        status: Cleared.uncleared,
+                        label: t.planUnclearedTransactions,
+                        amount: shown(s.uncleared),
+                        look: look,
+                        signed: true,
+                        hovered: hovered,
+                        active: active == Cleared.uncleared,
+                        onTap: () => onTap(Cleared.uncleared),
+                      ),
+                    ),
+                    // Under the sign and the figures only, as on paper.
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: _Line.inset),
+                        child: Container(
+                          key: const ValueKey('sum-line'),
+                          width: _Line._sign + _Line.amountWidth,
+                          height: 2,
+                          color: Mid.blue,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 5,
+                      child: _SumTotal(
+                        amount: shown(s.working),
+                        owed: owed,
+                        floor: floor,
+                        look: look,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (onReconcile case final reconcile?) ...[
+            Container(
+              height: 1,
+              margin: const EdgeInsets.symmetric(horizontal: _Line.inset),
+              color: Mid.rule,
+            ),
+            ConstrainedBox(
+              key: const ValueKey('sum-foot'),
+              constraints: const BoxConstraints(minHeight: 52),
+              // The button brings the inset at its right with it.
+              child: reconciled(reconcile),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// How the amounts of the balance sum are drawn, so its digits stand one
+/// under another: at one size, smaller for all three when one is too wide for
+/// the column, never for one alone.
+class _SumLook {
+  const _SumLook(this.size, {required this.cents});
+
+  factory _SumLook.of(
+    BuildContext context,
+    List<int> parts, {
+    required int total,
+  }) {
+    final scale = MediaQuery.textScalerOf(context).scale(_full) / _full;
+    final amounts = [...parts, total];
+    final currency = CurrencyScope.of(context);
+    final cents = !currency.style.whole || amounts.any(currency.hasCents);
+    final widest = [
+      for (final a in amounts) _wide(_say(context, a, cents), 400),
+    ].reduce(max);
+    // A pixel spare, or rounding leaves a shrunk amount a hair too wide.
+    final room = (_Line.amountWidth - 1) / scale;
+    return _SumLook(
+      widest <= room ? _full : _full * room / widest,
+      cents: cents,
+    );
+  }
+
+  static const _full = 26.0;
+
+  final double size;
+
+  /// Whether the amounts show cents. In a currency whose people leave out
+  /// `,00` (rupiah), all three show them as soon as one has some, or its
+  /// whole units would stand over another's cents.
+  final bool cents;
+
+  String say(BuildContext context, int minor) => _say(context, minor, cents);
+
+  static String _say(BuildContext context, int minor, bool cents) =>
+      moneyIn(context, minor, showCents: false) +
+      (cents ? formatCents(minor, CurrencyScope.of(context)) : '');
+
+  /// The width of [text] at [_full], measured ten times as large, since a
+  /// painter rounds to whole pixels.
+  static double _wide(String text, int weight) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: _style(_full * 10, weight)),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width / 10;
+    painter.dispose();
+    return width;
+  }
+
+  /// No kerning, which would pull some digits out of their columns, and a
+  /// spacing always given: a Text would take the theme's own, which the
+  /// painter in [_wide] can't see.
+  static TextStyle _style(double size, int weight, {double? spacing}) =>
+      onest(size, weight: weight, letterSpacing: spacing ?? 0).copyWith(
+        fontFeatures: const [
+          FontFeature.tabularFigures(),
+          FontFeature.disable('kern'),
+        ],
+      );
+
+  TextStyle get style => _style(size, 400);
+
+  /// [text] in bold, each character as wide as the plain one above it.
+  TextSpan bold(String text, Color color) => TextSpan(
+    children: [
+      for (final c in text.characters)
+        TextSpan(
+          text: c,
+          style: _style(
+            size,
+            700,
+            spacing: (_wide(c, 400) - _wide(c, 700)) * size / _full,
+          ).copyWith(color: color),
+        ),
+    ],
+  );
+}
+
+/// One line of the balance sum: symbol, name, sign, amount.
+class _Line extends StatelessWidget {
+  const _Line({
+    required this.status,
+    required this.label,
+    required this.amount,
+    required this.look,
+    required this.lit,
+    this.signed = false,
+  });
+
+  /// The marks' column, so every name starts at one left edge.
+  static const _mark = 26.0, _sign = 22.0;
+  static const amountWidth = 211.0;
+
+  /// From a line's edge, which shows when it's pointed at, to its words and
+  /// figures.
+  static const inset = 8.0;
+
+  /// The names column. Both languages' longest name fits it.
+  static const _label = 172.0;
+
+  static double width(BuildContext context) =>
+      inset * 2 + _mark + _label + _sign + amountWidth;
+
+  final Cleared status;
+  final String label;
+  final int amount;
+  final _SumLook look;
+  final bool lit;
+
+  /// The amount is added or taken away: its + or − stands by itself in front
+  /// (none at zero), as in a sum on paper.
+  final bool signed;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = look.style;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // The mark the register's rows carry.
+        SizedBox(
+          width: _mark,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox.square(
+              dimension: 16,
+              child: FittedBox(child: StatusGlyph(status)),
+            ),
+          ),
+        ),
+        SizedBox(
+          width: _label,
+          child: Shrink(
+            Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: onest(15, weight: 500, color: lit ? Mid.ink : Mid.ink2),
+            ),
+          ),
+        ),
+        SizedBox(
+          width: _sign + amountWidth,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (signed && amount != 0)
+                SizedBox(
+                  width: _sign,
+                  child: Text(amount < 0 ? '−' : '+', style: style),
+                ),
+              Text(
+                look.say(context, signed ? amount.abs() : amount),
+                key: ValueKey(signed ? 'sum-uncleared' : 'sum-account'),
+                maxLines: 1,
+                softWrap: false,
+                style: style,
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 }
 
-/// One line of the balance sum: symbol, name, amount, meaning. Amounts are
-/// right-aligned with their sign, so the lines add up like a receipt.
-class _Line extends StatelessWidget {
-  const _Line({
-    required this.glyph,
-    required this.label,
+/// The answer to the sum, in the blue of the forecast's line, which starts at
+/// this figure.
+class _SumTotal extends StatelessWidget {
+  const _SumTotal({
     required this.amount,
-    required this.note,
-    required this.lit,
-    this.signed = false,
+    required this.owed,
+    required this.floor,
+    required this.look,
   });
 
-  static const _glyph = 16.0, _gap = 6.0, _amount = 200.0;
+  final int amount;
+  final bool owed;
+  final int floor;
+  final _SumLook look;
 
-  /// The names column: "Баталгаажсан" and "Хүлээгдэж буй" need more room
-  /// than "Uncleared" to stay on one line.
-  static double _label(BuildContext context) =>
-      Localizations.localeOf(context).languageCode == 'mn' ? 112 : 84;
-
-  /// Where the amount column sits, for the rule drawn above the total.
-  static double amountLeft(BuildContext context) =>
-      _glyph + _gap + _label(context);
-  static const amountWidth = _amount;
-
-  final Widget glyph;
-  final String label;
-  final int? amount;
-  final String note;
-  final bool lit;
-
-  /// Show `+` on positive amounts too (the uncleared line can go either way).
-  final bool signed;
+  /// Coral below zero, amber under the amount to be warned under (#407);
+  /// what's owed on a card is neither, since owing on a card is normal.
+  Color get _color => owed
+      ? Mid.blue
+      : amount < 0
+      ? Mid.coral
+      : amount < floor
+      ? Mid.gold
+      : Mid.blue;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      SizedBox(
-        width: _glyph,
-        child: Center(child: glyph),
-      ),
-      const SizedBox(width: _gap),
-      SizedBox(
-        width: _label(context),
-        child: Text(label, style: onest(13, color: lit ? Mid.ink : Mid.ink3)),
-      ),
-      SizedBox(
-        width: _amount,
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: amount == null
-              ? Text('—', style: onest(13, color: Mid.ink3))
-              : Money(
-                  amount!,
-                  size: 13,
-                  color: Mid.ink,
-                  centsColor: Mid.ink,
-                  sign: signed
-                      ? MoneySign.plusForPositive
-                      : MoneySign.negativeOnly,
-                ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: _Line.inset),
+    child: Row(
+      children: [
+        // The two lines above have a mark, so the answer has one (owner,
+        // 2026-12-22): the wallet you have to spend from, or a bill for
+        // what's owed.
+        SizedBox(
+          width: _Line._mark,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Icon(
+              owed
+                  ? Icons.receipt_long_outlined
+                  : Icons.account_balance_wallet_outlined,
+              key: const ValueKey('sum-mark'),
+              size: 18,
+              color: _color,
+            ),
+          ),
         ),
-      ),
-      const SizedBox(width: 24),
-      Flexible(
-        child: Text(
-          note,
-          style: onest(13, color: lit ? Mid.ink2 : Mid.ink3),
+        Expanded(
+          child: Text(
+            owed ? context.t.planOwed : context.t.planWorkingBalance,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: onest(17, weight: 600),
+          ),
+        ),
+        Text.rich(
+          look.bold(look.say(context, amount), _color),
+          key: const ValueKey('sum-total'),
           maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          softWrap: false,
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 
-/// The answer to the sum: the working balance, and the header's one big number.
+/// A cash account's balance, the header's one big number: there's no sum,
+/// since nothing on cash waits to clear.
 class _TotalLine extends StatelessWidget {
-  const _TotalLine({required this.amount, required this.owed, this.floor = 0});
+  const _TotalLine({required this.amount});
   final int amount;
-
-  /// Amber below this, not yet below zero (#407).
-  final int floor;
-
-  /// "Owed" instead of "Working", and never coral: owing on a card is normal.
-  final bool owed;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: _Line.amountLeft(context) + _Line.amountWidth,
+    width: _Line.width(context),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          owed ? context.t.planOwed : context.t.planWorking,
+          context.t.planWorkingBalance,
           style: onest(13, weight: 500, color: Mid.ink2),
         ),
         // A balance in the hundreds of millions gets smaller, not cut.
@@ -460,13 +699,7 @@ class _TotalLine extends StatelessWidget {
             weight: 600,
             letterSpacing: -1.2,
             centsScale: 0.5,
-            color: owed
-                ? Mid.ink
-                : amount < 0
-                ? Mid.coral
-                : amount < floor
-                ? Mid.gold
-                : Mid.ink,
+            color: amount < 0 ? Mid.coral : Mid.ink,
           ),
         ),
       ],
@@ -477,22 +710,23 @@ class _TotalLine extends StatelessWidget {
 class _StatusLine extends StatelessWidget {
   const _StatusLine({
     required this.status,
-    required this.amount,
-    required this.note,
+    required this.label,
+    this.amount,
+    this.look,
     required this.hovered,
     required this.active,
     required this.onTap,
     this.signed = false,
-    this.label,
   });
 
   final Cleared status;
   final bool signed;
 
-  /// Replaces the name-and-amount columns with one line of text.
-  final String? label;
+  final String label;
+
+  /// Null: a line of text, not a line of the sum.
   final int? amount;
-  final String note;
+  final _SumLook? look;
   final ValueNotifier<Cleared?> hovered;
   final bool active;
   final VoidCallback onTap;
@@ -502,7 +736,8 @@ class _StatusLine extends StatelessWidget {
     return ValueListenableBuilder<Cleared?>(
       valueListenable: hovered,
       builder: (context, h, _) {
-        final lit = h == status || active;
+        final pointed = h == status;
+        final lit = pointed || active;
         return MouseRegion(
           cursor: SystemMouseCursors.click,
           onEnter: (_) => hovered.value = status,
@@ -511,42 +746,79 @@ class _StatusLine extends StatelessWidget {
           },
           child: GestureDetector(
             onTap: onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              transform: Matrix4.translationValues(-10, 0, 0),
-              padding: const EdgeInsets.fromLTRB(10, 5, 10, 5),
-              decoration: BoxDecoration(
-                color: lit ? Mid.raised : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: label != null
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: _Line._glyph,
-                          child: Center(child: StatusGlyph(status)),
+            child: Stack(
+              // The fill takes the line's whole height.
+              fit: StackFit.passthrough,
+              children: [
+                // Filled only while pointed at; the one chosen, whose rows
+                // the list shows, has a bar at its edge. With one fill for
+                // both, two lines were lit at once.
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: _Line.inset,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pointed ? Mid.raised : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: amount == null
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: _Line._mark,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: SizedBox.square(
+                                  dimension: 16,
+                                  child: FittedBox(child: StatusGlyph(status)),
+                                ),
+                              ),
+                            ),
+                            // Smaller, not cut, where text is set large.
+                            Flexible(
+                              child: Shrink(
+                                Text(
+                                  label,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: onest(
+                                    13,
+                                    color: lit ? Mid.ink : Mid.ink2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : _Line(
+                          signed: signed,
+                          status: status,
+                          label: label,
+                          amount: amount!,
+                          look: look!,
+                          lit: lit,
                         ),
-                        const SizedBox(width: _Line._gap),
-                        Text(
-                          label!,
-                          style: onest(13, color: lit ? Mid.ink : Mid.ink3),
+                ),
+                if (active)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: Container(
+                        width: 3,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: Mid.blue,
+                          borderRadius: BorderRadius.circular(2),
                         ),
-                      ],
-                    )
-                  : _Line(
-                      signed: signed,
-                      glyph: StatusGlyph(
-                        status,
-                        color: lit && status == Cleared.cleared
-                            ? Mid.ink
-                            : null,
                       ),
-                      label: clearedName(context.t, status),
-                      amount: amount,
-                      note: note,
-                      lit: lit,
                     ),
+                  ),
+              ],
             ),
           ),
         );

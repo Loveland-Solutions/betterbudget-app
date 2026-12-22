@@ -1,5 +1,6 @@
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
+import 'package:betterbudget/ui/balance_header.dart';
 import 'package:betterbudget/ui/fit_window.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/register.dart' show SmoothHeight;
@@ -22,7 +23,8 @@ void main() {
     expect(find.text('Money out −₮2,790,200'), findsOneWidget);
     expect(find.textContaining('Lowest'), findsNothing);
     // Header sum: cleared + uncleared = working; reconciled shows only when.
-    expect(find.text('−₮116,400.00', findRichText: true), findsOneWidget);
+    expect(find.text('−'), findsOneWidget); // the sum's sign, by itself
+    expect(find.text('₮116,400.00'), findsOneWidget);
     expect(find.text('Last reconciled on 09.10'), findsOneWidget);
     expect(find.text('Номин супермаркет'), findsOneWidget);
     await expectLater(
@@ -654,7 +656,16 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
-    expect(find.text('+₮383,600.00', findRichText: true), findsOneWidget);
+    // Its sign stands by itself in the header's sum.
+    expect(find.text('+'), findsOneWidget);
+    expect(find.text('₮383,600.00'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('sum-total')))
+          .textSpan!
+          .toPlainText(),
+      '₮4,682,450.00',
+    );
     await tidy(tester, db);
   });
 
@@ -663,11 +674,129 @@ void main() {
     expect(find.text('Uncleared'), findsWidgets);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(find.text('Uncleared').first));
+    await mouse.moveTo(tester.getCenter(find.text('Uncleared Transactions')));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/ledger_key_hover.png'),
+    );
+    await mouse.removePointer();
+    await tidy(tester, db);
+  });
+
+  testWidgets('a balance too wide for the sum shrinks all three amounts', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester);
+    double size(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).style!.fontSize!;
+    expect(size('sum-account'), 26);
+    await openEntry(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'New transaction — payee'),
+      'Refund',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Category'),
+      'Salary',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, '₮0.00'),
+      '+98765432109',
+    );
+    await tester.runAsync(() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    // Nothing overflows (that alone fails a test), and all three are one size.
+    expect(size('sum-account'), lessThan(26));
+    expect(size('sum-uncleared'), size('sum-account'));
+    final total =
+        tester.widget<Text>(find.byKey(const ValueKey('sum-total'))).textSpan!
+            as TextSpan;
+    expect(
+      (total.children!.first as TextSpan).style!.fontSize,
+      size('sum-account'),
+    );
+    expect(
+      tester.getRect(find.byKey(const ValueKey('sum-total'))).right,
+      closeTo(
+        tester.getRect(find.byKey(const ValueKey('sum-account'))).right,
+        0.01,
+      ),
+    );
+    await tidy(tester, db);
+  });
+
+  testWidgets('the balance sum lines up, digit under digit', (tester) async {
+    final db = await pumpLedger(tester);
+    Rect at(String key) => tester.getRect(find.byKey(ValueKey(key)));
+    // Two amounts of the same length start and end at the same place, the
+    // bold total included.
+    expect(at('sum-total').left, closeTo(at('sum-account').left, 1.01));
+    expect(at('sum-total').right, closeTo(at('sum-account').right, 0.01));
+    expect(at('sum-uncleared').right, closeTo(at('sum-account').right, 0.01));
+    expect(at('sum-line').right, closeTo(at('sum-account').right, 0.01));
+    expect(at('sum-account').top, lessThan(at('sum-uncleared').top));
+    expect(at('sum-uncleared').top, lessThan(at('sum-line').top));
+    expect(at('sum-line').top, lessThan(at('sum-total').top));
+    await tidy(tester, db);
+  });
+
+  testWidgets('in a currency that leaves out ,00 the sum shows cents on all '
+      'three amounts once one has some', (tester) async {
+    final db = await pumpLedger(tester);
+    String said(String key) {
+      final text = tester.widget<Text>(find.byKey(ValueKey(key)));
+      return text.data ?? text.textSpan!.toPlainText();
+    }
+
+    Future<void> run(String sql) async {
+      await tester.runAsync(() async {
+        await db.customUpdate(sql, updates: {db.accounts, db.entries});
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await run("UPDATE accounts SET currency = 'IDR'");
+    await run("UPDATE entries SET currency = 'IDR'");
+    const keys = ['sum-account', 'sum-uncleared', 'sum-total'];
+    for (final key in keys) {
+      expect(said(key), isNot(contains(',')));
+    }
+    // Fifty cents on one uncleared row.
+    await run(
+      'UPDATE entries SET amount_minor = amount_minor - 50 WHERE id = (SELECT e.id FROM '
+      'entries e JOIN accounts a ON a.id = e.account_id WHERE '
+      "a.name = 'TDB Checking' AND e.cleared = ${Cleared.uncleared.index} LIMIT 1)",
+    );
+    expect(said('sum-account'), endsWith(',00'));
+    expect(said('sum-uncleared'), endsWith(',50'));
+    expect(said('sum-total'), endsWith(',50'));
+    await tidy(tester, db);
+  });
+
+  testWidgets('the line chosen and the line pointed at look different; cash '
+      'has one number', (tester) async {
+    final db = await pumpLedger(tester);
+    await tester.tap(find.text('Uncleared Transactions'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('Account Balance')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(BalanceHeader),
+      matchesGoldenFile('goldens/header_chosen.png'),
+    );
+    await mouse.moveTo(Offset.zero);
+    await tester.tap(find.text('Cash wallet'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sum-box')), findsNothing);
+    await expectLater(
+      find.byType(BalanceHeader),
+      matchesGoldenFile('goldens/header_cash.png'),
     );
     await mouse.removePointer();
     await tidy(tester, db);

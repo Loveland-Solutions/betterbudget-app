@@ -1547,7 +1547,19 @@
   },
   "planWorking": "Working",
   "@planWorking": {
-    "description": "Account header, balance sum: name of the total (cleared + pending), the big number"
+    "description": "The phone's account header: name of the total (cleared + pending), the big number"
+  },
+  "planWorkingBalance": "Working Balance",
+  "@planWorkingBalance": {
+    "description": "Account header on the computer, the answer of a sum written as on paper: planAccountBalance, plus or minus planUnclearedTransactions, a line, then this."
+  },
+  "planAccountBalance": "Account Balance",
+  "@planAccountBalance": {
+    "description": "Account header on the computer, first line of the sum: what has cleared at the bank."
+  },
+  "planUnclearedTransactions": "Uncleared Transactions",
+  "@planUnclearedTransactions": {
+    "description": "Account header on the computer, second line of the sum: transactions entered that haven't cleared at the bank yet, added or taken away."
   },
   "planOwed": "Owed",
   "@planOwed": {
