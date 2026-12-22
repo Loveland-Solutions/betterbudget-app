@@ -79,6 +79,7 @@ import 'savings_words.dart';
 import 'budget_sum_words.dart';
 import 'copy_details.dart';
 import 'data_words.dart';
+import 'forecast_words.dart';
 import 'plan_form.dart';
 import 'theme.dart';
 
@@ -9231,6 +9232,21 @@ class _LedgerScreenState extends State<LedgerScreen>
                         until: until,
                       ),
                     ),
+              putAside: (until, money) => switch (builtUpIn(
+                data,
+                account,
+                today: today,
+                until: until,
+              )) {
+                final b? => builtUpSays(
+                  context.t,
+                  b,
+                  account: account.name,
+                  holds: summary.working,
+                  money: money,
+                ),
+                null => null,
+              },
               shortAhead: past,
               onShowShort: past == null ? null : () => _lookTo(past.date),
               underAhead: underPast,

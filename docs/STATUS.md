@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-21** · version 0.194.3 · schema v29 · 1794 tests pass
+**Last updated: 2026-12-22** · version 0.195.0 · schema v29 · 1804 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -11,6 +11,12 @@ feature. Keep it under about 20,000 characters. What this file said before is in
 not for reading unless the owner asks.
 
 ## Next step
+
+**The owner redraws every screen (#831).** The owner, 2026-12-22: "I need to rework every single screen", and "I want every screen meticulously and accurately recreated by you in FigCraft. Then, I will modify it, and we'll put the changes back in." Each session: draw that session's screens from the app as it is now (the demo ledger, never real data), the owner changes them in FigCraft, read back what changed, build it, show it in the app. #831 has the list of screens and the order of the sessions; session 0, every screen drawn once, comes first, and then the Kit. Don't propose layouts of our own for a screen the owner is redrawing.
+
+**Rework the forecast (#830)**, settled in the redraw's session 3 with the Ledger's header. The owner, 2026-12-21: "We need to rework this because it's a central part of the app, and it's confusing." The whole forecast, computer and phone: what it answers first, what comes off, and that spending all of the grocery money today can run an account out without the chart showing it. #830 has what is wrong, what the design committee agreed on, three sketches (none picked) and the questions to settle with the owner; start there, with the owner, before building.
+
+The forecast says how much of its money is put aside for later (#417, 0.195.0, computer and phone): a sentence under the chart, "₮1,000,000 of the money in this forecast is put aside for later: Car repairs.", for the Safety net, Costs that come up, Savings goals and dated costs being saved for, less what the line takes out by the last day drawn (ADR 0004, "Money put aside for later, said under the forecast"). A Safety net with no Paid from is asked for one where there are several bank accounts. #830 may move or reword it; the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
 A payment confirmed long after it was due stays its own month's (#344, 0.194.1): rent due 10.01 and confirmed 10.20 is October's, and November's is still scheduled, whether confirmed by hand, by a bank file or by a row taken as paying it, a transfer into a card or loan included. The bill's own date is kept on the row (`bill.paid.<row>`) when the row is dated nearer another. Money moved to another budget or exchanged and filed under a Recurring payment pays it (#725), and filed under another category afterwards, that payment is to pay again. The same now holds for any row whose category changes after it paid a payment (#824, 0.194.2: the Category list, Edit, Bulk actions, the phone's Edit); of several moved at once only the latest payment is to pay again. A category deleted into another, an account moved to another budget and "Not this payment" on one of two rows that paid one payment keep to the same rule (#826, 0.194.3): a payment made stays made, only what wasn't paid is due, and a row whose category is gone can pay another's. The phones have all of it with the next Play build.
 

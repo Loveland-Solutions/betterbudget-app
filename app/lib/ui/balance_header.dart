@@ -44,7 +44,12 @@ class BalanceHeader extends StatelessWidget {
     this.warnUnder,
     this.underAhead,
     this.onShowUnder,
+    this.putAside,
   });
+
+  /// The money put aside for later that the forecast counts (#417): see
+  /// [ForecastPanel].
+  final PutAsideSays? putAside;
 
   /// The forecast's worst-case switches (#760); null while a reconcile is
   /// open.
@@ -184,6 +189,7 @@ class BalanceHeader extends StatelessWidget {
                 warnUnder: warnUnder,
                 underAhead: underAhead,
                 onShowUnder: onShowUnder,
+                putAside: putAside,
               ),
             ),
           ],
@@ -639,8 +645,13 @@ class ForecastPanel extends StatelessWidget {
     this.warnUnder,
     this.underAhead,
     this.onShowUnder,
+    this.putAside,
   });
   final Forecast f;
+
+  /// The money put aside for later that the line counts as there, said in
+  /// a sentence (#417, [builtUpSays]); null with none.
+  final PutAsideSays? putAside;
 
   /// The amount to be warned under and how to change it (#407); null where
   /// the account has none to offer (a card, a wallet) or a reconcile is
@@ -877,6 +888,7 @@ class ForecastPanel extends StatelessWidget {
           Expanded(
             child: _KnownList(f: f, onOpen: onOpen, budgeted: budgeted),
           ),
+          _PutAside(putAside?.call(f.end, money)),
         ] else ...[
           // The switches' own shortfall is said above; the headline would
           // say the same day again in other words (code review, #760).
@@ -919,12 +931,38 @@ class ForecastPanel extends StatelessWidget {
               },
               worstCase: f.owed ? null : worstCase,
               warnUnder: f.owed ? null : warnUnder,
+              putAside: putAside,
             ),
           ),
         ],
       ],
     );
   }
+}
+
+/// The sentence about money put aside for later that the line counts up to
+/// a day ([builtUpSays]); null with none.
+typedef PutAsideSays = String? Function(
+  DateTime until,
+  String Function(int) money,
+);
+
+/// Under the chart, whose line counts this money as there (#417).
+class _PutAside extends StatelessWidget {
+  const _PutAside(this.says);
+  final String? says;
+
+  @override
+  Widget build(BuildContext context) => says == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            says!,
+            key: const ValueKey('forecast-put-aside'),
+            style: onest(12.5, color: Mid.ink2, tabular: true),
+          ),
+        );
 }
 
 /// The key to the chart, for [f]: the whole forecast, or the days zoomed
@@ -1003,8 +1041,10 @@ class _ForecastBody extends StatefulWidget {
     required this.partsOf,
     this.worstCase,
     this.warnUnder,
+    this.putAside,
   });
   final WarnUnder? warnUnder;
+  final PutAsideSays? putAside;
   final Forecast f;
   final ValueChanged<RegisterRow>? onOpen;
 
@@ -1142,6 +1182,11 @@ class _ForecastBodyState extends State<_ForecastBody> {
               band: widget.worstCase?.band,
             ),
           ),
+        ),
+        // By the end of the days drawn: a goal dated after a zoomed stretch
+        // still has its money in that line.
+        _PutAside(
+          widget.putAside?.call(f.end, (v) => roundedIn(context, v.abs())),
         ),
       ],
     );

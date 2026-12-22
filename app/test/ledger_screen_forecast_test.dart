@@ -105,6 +105,68 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('money put aside for later is said under the chart (#417)', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester);
+    final said = find.byKey(const ValueKey('forecast-put-aside'));
+    expect(said, findsNothing);
+    late int car;
+    Future<void> hold(int amount) => tester.runAsync(() async {
+      await db.setBudgetAmount(
+        car,
+        DateTime(2026, 9),
+        DateTime(2026, 9, 30),
+        amount,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.runAsync(() async {
+      final checking = (await db.loadLedger()).balanceSheetAccounts.first;
+      car = await db.createCategory('Car repairs');
+      await db.setCategoryPlan(
+        car,
+        CategoryPlan(
+          categoryId: car,
+          kind: PlanKind.each,
+          amount: 100000000,
+          start: DateTime(2026, 9),
+          spentEach: false,
+        ),
+      );
+      await db.setCategoryMoney(
+        car,
+        currency: Currency.mnt,
+        paidFrom: checking.id,
+      );
+    });
+    await hold(100000000);
+    await settle(tester);
+    expect(
+      find.text(
+        '₮1,000,000 of the money in this forecast is put aside for later: '
+        'Car repairs.',
+      ),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(ForecastPanel),
+      matchesGoldenFile('goldens/forecast_put_aside.png'),
+    );
+    // More than the account has is said as that.
+    await hold(900000000);
+    await settle(tester);
+    expect(
+      find.text(
+        '₮9,000,000 is put aside for later in Car repairs, more than '
+        'TDB Checking holds today. If the money is in another account, '
+        'change Paid from.',
+      ),
+      findsOneWidget,
+    );
+    await tidy(tester, db);
+  });
+
   testWidgets('a savings goal: its amount expected on its date, with no row '
       'to confirm (#418)', (tester) async {
     final db = await pumpLedger(tester);

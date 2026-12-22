@@ -109,6 +109,25 @@ import 'language.dart';
   return (headline: headline, detail: detail);
 }
 
+/// The money put aside for later that the forecast's line counts as there
+/// (#417), a sentence to a line: how much and in which categories, or that
+/// it is more than [account] has ([holds]); then a Safety net nothing says
+/// the account of.
+String builtUpSays(
+  Words t,
+  BuiltUp b, {
+  required String account,
+  required int holds,
+  required String Function(int) money,
+}) => [
+  if (b.amount > holds)
+    t.forecastPutAsideMore(money(b.amount), namesSaid(t, b.names), account)
+  else if (b.amount > 0)
+    t.forecastPutAside(money(b.amount), namesSaid(t, b.names)),
+  if (b.noAccount case final n?)
+    t.forecastPutAsideNoAccount(money(n.amount), n.name),
+].join('\n');
+
 /// Category names as the worst-case switches say them (#760): "Groceries",
 /// "Groceries and Gas", "Groceries, Gas and Household", then the first three
 /// and how many more.
