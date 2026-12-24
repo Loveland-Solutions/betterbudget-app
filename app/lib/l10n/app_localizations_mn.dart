@@ -5205,6 +5205,18 @@ class WordsMn extends Words {
   String get planLabelDueDate => 'Төлөх өдөр';
 
   @override
+  String get planAmountPerMonth => 'Сарын дүн';
+
+  @override
+  String get planSetAsideOften => 'Энэ мөнгийг хэр олон удаа тусгаарлах вэ';
+
+  @override
+  String get planDueOften => 'Энэ төлбөрийг хэр олон удаа төлөх вэ';
+
+  @override
+  String get planNeedOften => 'Энэ мөнгө хэр олон удаа хэрэгтэй вэ';
+
+  @override
   String get planHowOften => 'Давтамж';
 
   @override

@@ -130,23 +130,20 @@ class PlanAnswers {
 
   String _amountText(int a) => a <= 0 ? '' : money.typedAmount(a, currency);
 
-  /// Fills the answers from [p], or empties them. A new set amount starts
-  /// per [periodPayId], the period the budget is seen by.
+  /// Fills the answers from [p], or empties them. A new set amount is per
+  /// month (owner, 2026-12-24), whichever period the budget is seen by.
   /// [builtUp] starts a category with no plan yet on "Built up for
   /// something later": the Safety net is money put by, and starting it on
   /// the usual answer would have it draining the forecast the first time
   /// the owner gave it an amount (code review, #404).
-  void show(CategoryPlan? p, {int? periodPayId, bool builtUp = false}) {
+  void show(CategoryPlan? p, {bool builtUp = false}) {
     hasDate = p?.kind == PlanKind.byDate;
     amount.text = _amountText(p?.amount ?? 0);
     date.text = p?.due == null ? '' : fullDate(p!.due!);
     custom = false;
     weekend = p?.weekend ?? PayWeekend.keep;
     payScheduleId = p?.kind == PlanKind.byDate ? p?.payScheduleId : null;
-    // A set amount's own period: its own, or for a new one the period on
-    // screen (budget review, 2026-10-05: made while viewing by a pay, it
-    // shouldn't start as "each month · about ₮93,300 this pay period").
-    eachPayId = p?.kind == PlanKind.each ? p?.payScheduleId : periodPayId;
+    eachPayId = p?.kind == PlanKind.each ? p?.payScheduleId : null;
     final after = p?.daysAfterPay ?? 0;
     daysAfter.text = after == 0 ? '' : '$after';
     dates.text = p?.onDates == null

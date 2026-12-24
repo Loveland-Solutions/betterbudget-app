@@ -344,7 +344,7 @@ planUsageScheduled,"Budget page: usage on a category, scheduled transactions (jo
 planShowTheseRows,"Budget page: tooltip on a category’s usage, opens its transactions",Show these rows,Эдгээр гүйлгээг харуулах,,
 planArchive,"Budget page, Edit under a category's row: button that archives the category",Archive,Архивлах,,
 planDeleteMenu,"Budget page, a category's menu (⋯ or right-click): red, opens a confirmation when the category has rows",Delete…,Устгах…,,
-planCategoryName,"Budget page, new category form: field hint",Category Name,Ангиллын нэр,,
+planCategoryName,"Budget page, new category form: field hint",Category name,Ангиллын нэр,,
 planCancel,"Budget page, new category form and delete-category dialog: button",Cancel,Болих,,
 planAdd,"Budget page, New category window: button that adds the category and closes the window",Add,Нэмэх,,
 planAddAnother,"Budget page, New category window: button that adds this category and empties the window for the next one (the owner's words)",Add another,Өөр нэгийг нэмэх,,new
@@ -1178,9 +1178,12 @@ planPaidFromSaveHint,"Budget page, Edit under a category's row: beside Paid from
 planStopAt,"Budget page, Edit under a category's row: label of the optional cap on a category that carries over: what a fund holds at most",Most it holds,Хуримтлах дээд хэмжээ,,draft changed
 planNoLimit,"Budget page, Edit under a category's row: grey hint inside the empty cap field",no limit,хязгааргүй,,new
 planStopAtHint,"Budget page, Edit under a category's row: note beside the cap","When it holds this much, nothing more is set aside.",Энэ хэмжээнд хүрэхэд цааш хуваарилахаа болино.,,draft changed
-planAmount,"New category window and a category's Edit: label of the amount field, the same for all three types",Amount,Дүн,,new
+planAmount,"New category window and a category's Edit: label of the amount field, for Recurring payment and Savings goal",Amount,Дүн,,new
 planLabelDueDate,"Budget page, Edit under a category's row (Yes): label of the date field and the How often dropdown beside it",Due,Төлөх өдөр,,new
-planHowOften,"Budget page, Edit under a category's row (Yes): label of the dropdown Once · Every month … Every 3 years",How often,Давтамж,,new
+planAmountPerMonth,"New category window and a category's Edit, As needed: the amount's label",Amount per month,Сарын дүн,,new
+planSetAsideOften,"A category's Edit, As needed, only when it was saved with an amount per pay period: label of the dropdown Every month · Every pay period",How often you set this money aside,Энэ мөнгийг хэр олон удаа тусгаарлах вэ,,new
+planDueOften,"New category window and a category's Edit, Recurring payment: label of the dropdown Once · Every month …",How often this payment is due,Энэ төлбөрийг хэр олон удаа төлөх вэ,,new
+planNeedOften,"New category window and a category's Edit, Savings goal: label of the dropdown Once · Every month …",How often you need this money,Энэ мөнгө хэр олон удаа хэрэгтэй вэ,,new
 planOnce,"Budget page, Edit under a category's row (Yes): the first choice of how often, the amount is wanted one time",Once,Нэг удаа,,new
 planRepeatDays,"Budget page, Edit under a category's row (Yes): how often, by days","{count, plural, =1{Every day} other{Every {count} days}}","{count, plural, =1{Өдөр бүр} other{{count} өдөр тутам}}",,new
 planRepeatWeeks,"Budget page, Edit under a category's row (Yes): how often, by weeks","{count, plural, =1{Every week} other{Every {count} weeks}}","{count, plural, =1{Долоо хоног бүр} other{{count} долоо хоног тутам}}",,new

@@ -6470,6 +6470,11 @@ class _CategoryEditorState extends State<_CategoryEditor> {
 
   CategoryPlan? get _savedPlan => widget.data.plans[widget.category.id];
 
+  /// Saved with an amount per one pay's periods. New ones are per month
+  /// (owner, 2026-12-24); this one keeps its period until it's changed.
+  bool get _savedPerPay =>
+      _savedPlan?.kind == PlanKind.each && _savedPlan?.payScheduleId != null;
+
   /// The saved plan while it still means something: in another currency
   /// its amounts don't, so the plan starts over there.
   CategoryPlan? get _plan => _currency == _cat.currency ? _savedPlan : null;
@@ -6615,11 +6620,8 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   }
 
   /// Fills the plan's fields from [p], or empties them.
-  void _showPlan(CategoryPlan? p) => _p.show(
-    p,
-    periodPayId: widget.data.periodSchedule?.id,
-    builtUp: isSafetyNet(widget.category),
-  );
+  void _showPlan(CategoryPlan? p) =>
+      _p.show(p, builtUp: isSafetyNet(widget.category));
 
   /// The plan as typed. Null with a kind picked means something is missing.
   CategoryPlan? get _draft => _p.draft(
@@ -6874,7 +6876,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
           },
         ),
         _formRow(
-          t.planAmount,
+          _savedPerPay ? t.planAmount : t.planAmountPerMonth,
           amountField(
             _p.amount,
             _amountFocus,
@@ -6885,13 +6887,13 @@ class _CategoryEditorState extends State<_CategoryEditor> {
           ),
           aside: hasAmount ? null : t.planAmountVaries,
         ),
-        // Per month, or per one pay's periods (owner, 2026-10-05: Jeff
-        // and Jenny). Month is the default; without pay there's nothing
-        // else to pick, so it's only said: the label is just Amount. A pay
-        // since stopped stays pickable while the plan is on it.
-        if (data.paySchedules.isNotEmpty || _p.eachPayId != null)
+        // Per month: the amount's label says so (owner, 2026-12-24). Only a
+        // category saved per one pay's periods still says which, and can
+        // change it (owner, 2026-10-05: Jeff and Jenny). A pay since
+        // stopped stays pickable while the plan is on it.
+        if (_savedPerPay)
           _formRow(
-            t.planHowOften,
+            t.planSetAsideOften,
             menu(
               _eachMenu,
               key: 'plan-each-period',
@@ -6920,11 +6922,6 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                   ),
               ],
             ),
-          ),
-        if (data.paySchedules.isEmpty && _p.eachPayId == null)
-          _formRow(
-            t.planHowOften,
-            Text(t.planRepeatMonths(1), style: onest(13.5)),
           ),
         if (hasAmount && _p.onceStart != null)
           _onceRow(t, amountField, line: line),
@@ -7054,6 +7051,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
               : t.planAmountVaries,
         ),
         _HowOftenRows(
+          title: _isGoal ? t.planNeedOften : t.planDueOften,
           p: _p,
           data: widget.data,
           today: widget.today,
@@ -7739,55 +7737,37 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                             // The icon goes before the name, so it's asked
                             // above it (owner, 2026-12-24).
                             _emojiRow(t),
-                            // The name is the heading; the currency sits
-                            // quiet beside it, set once.
+                            // The name has a title and a box, as the other
+                            // fields do (owner, 2026-12-24); the currency
+                            // sits quiet beside it, in Edit.
                             Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                // As wide as a name needs, ending where the
-                                // amount's box ends below it (owner, 2026-12-24).
+                                SizedBox(
+                                  width: 214,
+                                  child: Text(
+                                    t.planCategoryName,
+                                    style: onest(13, color: Mid.ink2),
+                                  ),
+                                ),
+                                // As wide as a name needs.
                                 Flexible(
                                   child: ConstrainedBox(
                                     constraints: const BoxConstraints(
-                                      maxWidth: 384,
+                                      maxWidth: 340,
                                     ),
-                                    child: Tooltip(
-                                      message: t.planCategoryName,
-                                      waitDuration: const Duration(
-                                        milliseconds: 600,
-                                      ),
+                                    child: SizedBox(
+                                      height: 34,
                                       child: TextField(
                                         key: const ValueKey('edit-name'),
                                         controller: _name,
                                         focusNode: _nameFocus,
                                         autofocus: !widget.atPlan,
-                                        style: onest(19, weight: 700),
+                                        style: onest(13.5, weight: 600),
                                         onSubmitted: (_) => _save(),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          hintText: t.planCategoryName,
-                                          hintStyle: onest(19, color: Mid.ink3),
-                                          contentPadding:
-                                              const EdgeInsets.fromLTRB(
-                                                2,
-                                                6,
-                                                2,
-                                                6,
-                                              ),
-                                          enabledBorder: UnderlineInputBorder(
-                                            borderSide: BorderSide(
-                                              color:
-                                                  _tried &&
-                                                      _name.text.trim().isEmpty
-                                                  ? Mid.coral
-                                                  : Mid.rule,
-                                            ),
-                                          ),
-                                          focusedBorder: UnderlineInputBorder(
-                                            borderSide: BorderSide(
-                                              color: Mid.blue,
-                                            ),
-                                          ),
+                                        decoration: _fieldDecoration(
+                                          wrong:
+                                              _tried &&
+                                              _name.text.trim().isEmpty,
                                         ),
                                       ),
                                     ),
@@ -7799,14 +7779,17 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                             ),
                             if (nameNote != null)
                               Padding(
-                                padding: const EdgeInsets.only(top: 6),
+                                padding: const EdgeInsets.only(
+                                  top: 6,
+                                  left: 214,
+                                ),
                                 child: Text(
                                   nameNote,
                                   key: const ValueKey('edit-name-note'),
                                   style: onest(12.5, color: nameNoteColor),
                                 ),
                               ),
-                            const SizedBox(height: 22),
+                            SizedBox(height: widget.isNew ? 12 : 22),
                             // In Edit, under the name it heads.
                             if (cards != null && !widget.isNew) ...[
                               cards,

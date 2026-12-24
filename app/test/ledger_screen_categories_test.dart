@@ -790,14 +790,14 @@ void main() {
       // has a row that says what it is (owner, 2026-12-24).
       expect(
         tester.getSize(find.byKey(const ValueKey('edit-name'))).width,
-        384,
+        340,
       );
       expect(find.text('Category Icon'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Category Icon')).dy,
         lessThan(tester.getTopLeft(find.byKey(const ValueKey('edit-name'))).dy),
       );
-      expect(find.text('Category Name'), findsOneWidget);
+      expect(find.text('Category name'), findsOneWidget);
       expect(find.text('Account paid from:'), findsOneWidget);
       // The account says which currency the amount is in, so it's first.
       for (final k in ['bill', 'goal', 'dayToDay']) {
@@ -824,8 +824,16 @@ void main() {
       expect(find.byKey(const ValueKey('plan-type-fund')), findsNothing);
       // As needed, spent each month, to begin with; the window asks nothing that Edit keeps
       // for later.
+      expect(find.text('Amount per month'), findsOneWidget);
+      expect(find.text('Every month'), findsNothing);
+      // A label says what is asked without its dropdown.
+      await tap('plan-type-bill');
       expect(find.text('Amount'), findsOneWidget);
-      expect(find.text('Every month'), findsOneWidget);
+      expect(find.text('How often this payment is due'), findsOneWidget);
+      await tap('plan-type-goal');
+      expect(find.text('Amount'), findsOneWidget);
+      expect(find.text('How often you need this money'), findsOneWidget);
+      await tap('plan-type-dayToDay');
       expect(find.byKey(const ValueKey('plan-repeat')), findsNothing);
       expect(find.byKey(const ValueKey('category-note')), findsNothing);
       expect(find.byKey(const ValueKey('category-group')), findsNothing);

@@ -2351,10 +2351,10 @@ abstract class Words {
   /// **'Delete…'**
   String get planDeleteMenu;
 
-  /// Budget page, new category form: field hint
+  /// New category and a category's Edit: title of the name field
   ///
   /// In en, this message translates to:
-  /// **'Category Name'**
+  /// **'Category name'**
   String get planCategoryName;
 
   /// Budget page, new category form and delete-category dialog: button
@@ -7582,7 +7582,31 @@ abstract class Words {
   /// **'Due'**
   String get planLabelDueDate;
 
-  /// Budget page, Edit under a category's row (Yes): label of the dropdown Once · Every month … Every 3 years
+  /// New category window and a category's Edit, As needed: the amount's label. The other two types say Amount
+  ///
+  /// In en, this message translates to:
+  /// **'Amount per month'**
+  String get planAmountPerMonth;
+
+  /// A category's Edit, As needed, only when it was saved with an amount per pay period: label of the dropdown Every month · Every pay period
+  ///
+  /// In en, this message translates to:
+  /// **'How often you set this money aside'**
+  String get planSetAsideOften;
+
+  /// New category window and a category's Edit, Recurring payment: label of the dropdown Once · Every month … Every year
+  ///
+  /// In en, this message translates to:
+  /// **'How often this payment is due'**
+  String get planDueOften;
+
+  /// New category window and a category's Edit, Savings goal: label of the dropdown Once · Every month … Every year
+  ///
+  /// In en, this message translates to:
+  /// **'How often you need this money'**
+  String get planNeedOften;
+
+  /// Regular income form: label of the dropdown of how often it comes
   ///
   /// In en, this message translates to:
   /// **'How often'**

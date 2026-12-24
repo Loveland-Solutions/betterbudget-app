@@ -2428,9 +2428,9 @@
   "@planDeleteMenu": {
     "description": "Budget page, a category's menu (⋯ or right-click): red, opens a confirmation when the category has rows"
   },
-  "planCategoryName": "Category Name",
+  "planCategoryName": "Category name",
   "@planCategoryName": {
-    "description": "Budget page, new category form: field hint"
+    "description": "New category and a category's Edit: title of the name field"
   },
   "planCancel": "Cancel",
   "@planCancel": {
@@ -7896,9 +7896,25 @@
   "@planLabelDueDate": {
     "description": "Budget page, Edit under a category's row (Yes): label of the date field and the How often dropdown beside it"
   },
+  "planAmountPerMonth": "Amount per month",
+  "@planAmountPerMonth": {
+    "description": "New category window and a category's Edit, As needed: the amount's label. The other two types say Amount"
+  },
+  "planSetAsideOften": "How often you set this money aside",
+  "@planSetAsideOften": {
+    "description": "A category's Edit, As needed, only when it was saved with an amount per pay period: label of the dropdown Every month · Every pay period"
+  },
+  "planDueOften": "How often this payment is due",
+  "@planDueOften": {
+    "description": "New category window and a category's Edit, Recurring payment: label of the dropdown Once · Every month … Every year"
+  },
+  "planNeedOften": "How often you need this money",
+  "@planNeedOften": {
+    "description": "New category window and a category's Edit, Savings goal: label of the dropdown Once · Every month … Every year"
+  },
   "planHowOften": "How often",
   "@planHowOften": {
-    "description": "Budget page, Edit under a category's row (Yes): label of the dropdown Once · Every month … Every 3 years"
+    "description": "Regular income form: label of the dropdown of how often it comes"
   },
   "planOnce": "Once",
   "planRepeatDays": "{count, plural, =1{Every day} other{Every {count} days}}",

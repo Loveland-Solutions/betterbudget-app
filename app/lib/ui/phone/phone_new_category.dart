@@ -230,8 +230,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
 
   late PlanAnswers _p = widget.editing == null
       ? _fresh(widget.currency)
-      : (_fresh(widget.editing!.currency)
-          ..show(widget.editing!.plan, periodPayId: _data.periodSchedule?.id));
+      : (_fresh(widget.editing!.currency)..show(widget.editing!.plan));
 
   /// The account it's paid from (#180), as picked or as it was saved;
   /// null until then, unless its currency has only the one.
@@ -338,7 +337,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   PlanAnswers _fresh(Currency currency) =>
       PlanAnswers(today: widget.today, currency: currency)
         ..askStart = true
-        ..show(null, periodPayId: _data.periodSchedule?.id);
+        ..show(null);
 
   /// The ledger the computer last stored, or for made-up figures one
   /// with just the phone's accounts.
@@ -853,8 +852,17 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
     });
   }
 
+  /// Saved with an amount per one pay's periods. New ones are per month
+  /// (owner, 2026-12-24); this one keeps its period until it's changed.
+  bool get _savedPerPay =>
+      widget.editing?.plan?.kind == PlanKind.each &&
+      widget.editing?.plan?.payScheduleId != null;
+
+  /// The label over how often a payment is due, or a goal's money needed.
+  String _dateOften(Words t) => _goal ? t.planNeedOften : t.planDueOften;
+
   Future<void> _pickEachPeriod(Words t) async {
-    final picked = await _pick<int>(t.planHowOften, [
+    final picked = await _pick<int>(t.planSetAsideOften, [
       (0, t.planRepeatMonths(1)),
       for (final pay in _data.paySchedules)
         (pay.id, planEachPayLabel(t, _data, pay)),
@@ -874,7 +882,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
       PlanRepeat.every => '${a.unit.name}-${a.typedEveryN}',
     };
     final picked = await _pick<String>(
-      t.planHowOften,
+      _dateOften(t),
       [
         ('once', t.planOnce),
         ('weeks-1', t.planRepeatWeeks(1)),
@@ -1002,7 +1010,17 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            Text(label, style: onest(15, color: wrong ? Mid.coral : Mid.ink2)),
+            // Its own width up to a limit, then a second line: a label that
+            // is a whole phrase leaves the value room on a small phone.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.42,
+              ),
+              child: Text(
+                label,
+                style: onest(15, color: wrong ? Mid.coral : Mid.ink2),
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -1253,23 +1271,16 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
           paidRow,
           _fieldRow(
             'plan-amount',
-            t.planAmount,
+            _savedPerPay ? t.planAmount : t.planAmountPerMonth,
             a.amount,
             money: true,
             wrong: missing == PlanMissing.amount,
             hint: t.planNothingSet,
           ),
-          // Per month, or per one pay's periods. Without pay there's
-          // nothing else to pick, so it's only said.
-          if (_data.paySchedules.isEmpty)
-            _choiceRow(
-              'plan-each-period',
-              t.planHowOften,
-              t.planRepeatMonths(1),
-              null,
-            )
-          else
-            _choiceRow('plan-each-period', t.planHowOften, switch (_data
+          // Per month: the amount's label says so. Only a category saved per
+          // one pay's periods still says which, and can change it.
+          if (_savedPerPay)
+            _choiceRow('plan-each-period', t.planSetAsideOften, switch (_data
                 .payScheduleById(a.eachPayId)) {
               null => t.planRepeatMonths(1),
               final pay => planEachPayLabel(t, _data, pay),
@@ -1373,7 +1384,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         ),
         _choiceRow(
           'plan-repeat',
-          t.planHowOften,
+          _dateOften(t),
           planRepeatLabel(t, _data, a),
           () => _pickRepeat(t),
         ),
@@ -1697,20 +1708,29 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                               horizontal: 16,
                               vertical: 4,
                             ),
-                            child: TextField(
-                              key: const ValueKey('new-category-name'),
-                              controller: _name,
-                              // Changing a waiting one opens on what it
-                              // says, not under the keyboard.
-                              autofocus: widget.editing == null,
-                              textCapitalization: TextCapitalization.sentences,
-                              style: onest(18, weight: 600),
-                              cursorColor: Mid.blue,
-                              decoration: InputDecoration(
-                                border: InputBorder.none,
-                                hintText: t.planCategoryName,
-                                hintStyle: onest(18, color: Mid.ink3),
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 8),
+                                Text(
+                                  t.planCategoryName,
+                                  style: onest(15, color: Mid.ink2),
+                                ),
+                                TextField(
+                                  key: const ValueKey('new-category-name'),
+                                  controller: _name,
+                                  // Changing a waiting one opens on what it
+                                  // says, not under the keyboard.
+                                  autofocus: widget.editing == null,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  style: onest(18, weight: 600),
+                                  cursorColor: Mid.blue,
+                                  decoration: const InputDecoration(
+                                    border: InputBorder.none,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           if (offerCurrency)

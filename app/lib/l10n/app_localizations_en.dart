@@ -1700,7 +1700,7 @@ class WordsEn extends Words {
   String get planDeleteMenu => 'Delete…';
 
   @override
-  String get planCategoryName => 'Category Name';
+  String get planCategoryName => 'Category name';
 
   @override
   String get planCancel => 'Cancel';
@@ -5380,6 +5380,18 @@ class WordsEn extends Words {
 
   @override
   String get planLabelDueDate => 'Due';
+
+  @override
+  String get planAmountPerMonth => 'Amount per month';
+
+  @override
+  String get planSetAsideOften => 'How often you set this money aside';
+
+  @override
+  String get planDueOften => 'How often this payment is due';
+
+  @override
+  String get planNeedOften => 'How often you need this money';
 
   @override
   String get planHowOften => 'How often';
