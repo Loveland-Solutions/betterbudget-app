@@ -10379,11 +10379,15 @@ On the pictures of it: "Build it". Computer only; the phone keeps its card.
   only while there is money left to assign and a category to give it to; one button for
   every currency. On the phone a category tapped open has **Fill category · ₮400,000**. The
   first amount ever makes earlier spending count, and the button allows for it.
-- **Reduce category amounts** takes the same place, in gold, the color of Assigned, while
+- **Fix over-allocation** takes the same place, in gold, the color of Assigned, while
   it is Over-allocated, and its window has the same name. It was "Take from categories…",
   beside the number, until the owner saw it: "Take what from categories? That's a weird
   thing to say… It has to be a statement that stands on its own. Also, it's still in the
-  wrong place." So the top left holds only the label and the number. Moving money between
+  wrong place." Then "Reduce category amounts", and the owner asked: "What does reduce
+  category amounts mean?" The name uses the word already beside the number, and the window
+  says what to do: "Choose which categories get less money." The top left holds only the
+  number and its label, on one line ("let's not waste vertical space by putting
+  'over-allocated' above the number"). Moving money between
   categories wouldn't make the budget less short, so its window only takes: the categories
   with money left, a click on what one has fills in what is still needed, and the line
   under the title says what it still comes to. Payments not made yet are last in the list,

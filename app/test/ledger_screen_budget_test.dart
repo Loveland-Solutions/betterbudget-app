@@ -1651,7 +1651,7 @@ void main() {
     });
 
     testWidgets(
-      'Over-allocated: Reduce category amounts takes money back from the ones '
+      'Over-allocated: Fix over-allocation takes money back from the ones '
       'picked, with one undo (owner, 2026-12-24)',
       (tester) async {
         final db = await pumpLedger(tester, size: const Size(1440, 960));

@@ -7196,58 +7196,64 @@ abstract class Words {
   /// Budget page: the button beside Add category while the budget is over-allocated, and the title of the window it opens, where money assigned to categories is taken back
   ///
   /// In en, this message translates to:
-  /// **'Reduce category amounts'**
+  /// **'Fix over-allocation'**
   String get planReduce;
 
   /// The window's title when two currencies are over-allocated at once; {symbol} like $
   ///
   /// In en, this message translates to:
-  /// **'Reduce {symbol} category amounts'**
+  /// **'Fix {symbol} over-allocation'**
   String planReduceIn(String symbol);
 
-  /// Reduce category amounts window: how short the budget still is with the amounts typed so far
+  /// Fix over-allocation window: the one line under its title
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which categories get less money.'**
+  String get planFixHint;
+
+  /// Fix over-allocation window: how short the budget still is with the amounts typed so far
   ///
   /// In en, this message translates to:
   /// **'Still over-allocated by {amount}'**
   String planTakeShort(String amount);
 
-  /// Reduce category amounts window: the amounts typed cover all of it, exactly
+  /// Fix over-allocation window: the amounts typed cover all of it, exactly
   ///
   /// In en, this message translates to:
   /// **'No longer over-allocated'**
   String get planTakeEven;
 
-  /// Reduce category amounts window: the amounts typed are more than it was short, so this much is left to assign
+  /// Fix over-allocation window: the amounts typed are more than it was short, so this much is left to assign
   ///
   /// In en, this message translates to:
   /// **'Left to assign: {amount}'**
   String planTakeSpare(String amount);
 
-  /// Reduce category amounts window: what a category has left. A click fills in how much to take.
+  /// Fix over-allocation window: what a category has left. A click fills in how much to take.
   ///
   /// In en, this message translates to:
   /// **'{amount} left'**
   String planTakeLeft(String amount);
 
-  /// Tooltip on a category's amount left in the Reduce category amounts window
+  /// Tooltip on a category's amount left in the Fix over-allocation window
   ///
   /// In en, this message translates to:
   /// **'Reduce this category by what’s needed'**
   String get planTakeFill;
 
-  /// Reduce category amounts window, coral, under a category's name: more is typed than it has left
+  /// Fix over-allocation window, coral, under a category's name: more is typed than it has left
   ///
   /// In en, this message translates to:
   /// **'{amount} more than it has left'**
   String planTakePast(String amount);
 
-  /// Reduce category amounts window: the button that does it
+  /// Fix over-allocation window: the button that does it
   ///
   /// In en, this message translates to:
   /// **'Reduce by {amount}'**
   String planTakeConfirm(String amount);
 
-  /// Toast and undo history label after Reduce category amounts
+  /// Toast and undo history label after Fix over-allocation
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{Reduced 1 category by {amount}} other{Reduced {count} categories by {amount}}}'**

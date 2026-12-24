@@ -68,7 +68,7 @@ class _BudgetPage extends StatefulWidget {
   /// what undo calls it.
   final void Function(String key, String label) onWalkPass;
 
-  /// "Reduce category amounts", after its window: how much goes back from
+  /// "Fix over-allocation", after its window: how much goes back from
   /// each category in the period.
   final void Function(BudgetSpan, Map<AccountInfo, int>) onTakeBack;
 
@@ -1535,7 +1535,7 @@ class _BudgetPageState extends State<_BudgetPage> {
       }
     }
 
-    // Reduce category amounts, in the same place while a currency is
+    // Fix over-allocation, in the same place while a currency is
     // over-allocated (owner, 2026-12-24): the window that takes money back.
     Widget? reduceButton(BudgetPool p, {required bool several}) {
       final c = p.currency;
@@ -2121,16 +2121,14 @@ class _TopFigure extends StatelessWidget {
         : short
         ? (-amount + whole - 1) ~/ whole * whole
         : amount ~/ whole * whole;
-    return Column(
+    // On one line, the number first, so it reads as it's said (owner,
+    // 2026-12-24: "let's not waste vertical space by putting
+    // 'over-allocated' above the number").
+    return Row(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(
-          short ? t.planKeyOverMixed : t.planKeyNotAssigned,
-          key: ValueKey('top-label$tag'),
-          style: onest(15, color: Mid.ink2),
-        ),
-        const SizedBox(height: 4),
         _Highlightable(
           child: Text(
             formatShort(shown, currency: currency),
@@ -2148,6 +2146,12 @@ class _TopFigure extends StatelessWidget {
               tabular: true,
             ),
           ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          short ? t.planKeyOverMixed : t.planKeyNotAssigned,
+          key: ValueKey('top-label$tag'),
+          style: onest(16, color: Mid.ink2),
         ),
       ],
     );

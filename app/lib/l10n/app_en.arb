@@ -7469,18 +7469,22 @@
     "description": "Popup after Fill categories, when they are in more than one currency",
     "placeholders": {"count": {"type": "int"}}
   },
-  "planReduce": "Reduce category amounts",
+  "planReduce": "Fix over-allocation",
   "@planReduce": {
     "description": "Budget page: the button beside Add category while the budget is over-allocated, and the title of the window it opens, where money assigned to categories is taken back"
   },
-  "planReduceIn": "Reduce {symbol} category amounts",
+  "planReduceIn": "Fix {symbol} over-allocation",
   "@planReduceIn": {
     "description": "The window's title when two currencies are over-allocated at once; {symbol} like $",
     "placeholders": {"symbol": {"type": "String"}}
   },
+  "planFixHint": "Choose which categories get less money.",
+  "@planFixHint": {
+    "description": "Fix over-allocation window: the one line under its title"
+  },
   "planTakeShort": "Still over-allocated by {amount}",
   "@planTakeShort": {
-    "description": "Reduce category amounts window: how short the budget still is with the amounts typed so far",
+    "description": "Fix over-allocation window: how short the budget still is with the amounts typed so far",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -7489,11 +7493,11 @@
   },
   "planTakeEven": "No longer over-allocated",
   "@planTakeEven": {
-    "description": "Reduce category amounts window: the amounts typed cover all of it, exactly"
+    "description": "Fix over-allocation window: the amounts typed cover all of it, exactly"
   },
   "planTakeSpare": "Left to assign: {amount}",
   "@planTakeSpare": {
-    "description": "Reduce category amounts window: the amounts typed are more than it was short, so this much is left to assign",
+    "description": "Fix over-allocation window: the amounts typed are more than it was short, so this much is left to assign",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -7502,7 +7506,7 @@
   },
   "planTakeLeft": "{amount} left",
   "@planTakeLeft": {
-    "description": "Reduce category amounts window: what a category has left. A click fills in how much to take.",
+    "description": "Fix over-allocation window: what a category has left. A click fills in how much to take.",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -7511,11 +7515,11 @@
   },
   "planTakeFill": "Reduce this category by what’s needed",
   "@planTakeFill": {
-    "description": "Tooltip on a category's amount left in the Reduce category amounts window"
+    "description": "Tooltip on a category's amount left in the Fix over-allocation window"
   },
   "planTakePast": "{amount} more than it has left",
   "@planTakePast": {
-    "description": "Reduce category amounts window, coral, under a category's name: more is typed than it has left",
+    "description": "Fix over-allocation window, coral, under a category's name: more is typed than it has left",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -7524,7 +7528,7 @@
   },
   "planTakeConfirm": "Reduce by {amount}",
   "@planTakeConfirm": {
-    "description": "Reduce category amounts window: the button that does it",
+    "description": "Fix over-allocation window: the button that does it",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -7533,7 +7537,7 @@
   },
   "planTook": "{count, plural, =1{Reduced 1 category by {amount}} other{Reduced {count} categories by {amount}}}",
   "@planTook": {
-    "description": "Toast and undo history label after Reduce category amounts",
+    "description": "Toast and undo history label after Fix over-allocation",
     "placeholders": {
       "count": {
         "type": "int"

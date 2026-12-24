@@ -6820,7 +6820,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     );
   }
 
-  /// "Reduce category amounts": what each category in [amounts] gives back in
+  /// "Fix over-allocation": what each category in [amounts] gives back in
   /// [period], in one write and one undo. Its window said what it does to
   /// the figure at the top.
   Future<void> _takeBack(

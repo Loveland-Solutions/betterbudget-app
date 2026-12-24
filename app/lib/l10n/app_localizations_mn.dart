@@ -4937,12 +4937,15 @@ class WordsMn extends Words {
   }
 
   @override
-  String get planReduce => 'Ангиллын дүнг бууруулах';
+  String get planReduce => 'Хэт хуваарилалтыг засах';
 
   @override
   String planReduceIn(String symbol) {
-    return '$symbol ангиллын дүнг бууруулах';
+    return '$symbol хэт хуваарилалтыг засах';
   }
+
+  @override
+  String get planFixHint => 'Аль ангилалд бага мөнгө өгөхөө сонгоно уу.';
 
   @override
   String planTakeShort(String amount) {

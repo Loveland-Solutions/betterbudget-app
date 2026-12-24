@@ -1,6 +1,6 @@
 part of 'ledger_screen.dart';
 
-/// "Reduce category amounts", the button beside Add category on the Budget page
+/// "Fix over-allocation", the button beside Add category on the Budget page
 /// while it is short (owner, 2026-12-24): each category with money left,
 /// and how much of it goes back. Moving money from one category to another
 /// wouldn't make the budget less short, so this only takes. Clicking what a
@@ -114,6 +114,8 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
                     style: onest(17, weight: 600, letterSpacing: -0.2),
                   ),
                   const SizedBox(height: 6),
+                  Text(t.planFixHint, style: onest(13.5, color: Mid.ink2)),
+                  const SizedBox(height: 10),
                   Text(
                     after < 0
                         ? t.planTakeShort(money(-after))

@@ -5110,12 +5110,15 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planReduce => 'Reduce category amounts';
+  String get planReduce => 'Fix over-allocation';
 
   @override
   String planReduceIn(String symbol) {
-    return 'Reduce $symbol category amounts';
+    return 'Fix $symbol over-allocation';
   }
+
+  @override
+  String get planFixHint => 'Choose which categories get less money.';
 
   @override
   String planTakeShort(String amount) {
