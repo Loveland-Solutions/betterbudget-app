@@ -4847,7 +4847,16 @@ class WordsMn extends Words {
   String get planSumShortFromPay => 'Өмнөх орлогын үеийн дутагдал';
 
   @override
-  String get planKeyNotAssigned => 'Хуваарилах үлдсэн';
+  String get planSumOldDebt => 'Төлсөн хуучин карт, зээлийн өр';
+
+  @override
+  String get planSumLaterMonth => 'Дараагийн саруудад хуваарилсан';
+
+  @override
+  String get planSumLaterPay => 'Дараагийн цалингийн үеүдэд хуваарилсан';
+
+  @override
+  String get planKeyNotAssigned => 'Хуваарилаагүй';
 
   @override
   String get planKeyNotBegun =>
@@ -4887,7 +4896,7 @@ class WordsMn extends Words {
   String get planKeyOverCarriedPay => 'Өмнөх орлогын үеийн дутагдал үлдсэн';
 
   @override
-  String get planKeyOverMixed => 'Дутагдал';
+  String get planKeyOverMixed => 'Хэт хуваарилсан';
 
   @override
   String planKeyOverAssignedPart(String amount) {
@@ -4930,15 +4939,15 @@ class WordsMn extends Words {
 
   @override
   String planTakeShort(String amount) {
-    return '$amount дутсан хэвээр';
+    return 'Хэт хуваарилсан хэвээр: $amount';
   }
 
   @override
-  String get planTakeEven => 'Одоо дутагдалгүй';
+  String get planTakeEven => 'Одоо хэт хуваарилаагүй';
 
   @override
   String planTakeSpare(String amount) {
-    return 'Хуваарилах үлдсэн: $amount';
+    return 'Хуваарилаагүй: $amount';
   }
 
   @override
@@ -6198,7 +6207,7 @@ class WordsMn extends Words {
 
   @override
   String ledgerCombinedOverMixed(String amount) {
-    return 'Одоо төсөв $amount дутуу байна';
+    return 'Одоо төсөв $amount-өөр хэт хуваарилагдсан байна';
   }
 
   @override

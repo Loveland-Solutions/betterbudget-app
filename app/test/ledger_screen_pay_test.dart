@@ -1793,7 +1793,7 @@ void main() {
       // Back to Not assigned, only what Groceries has arrives: the rest
       // leaves it overspent, which comes off again (code review).
       expect(
-        onLine('none', 'then ${mnt(120490950 + has)} not assigned'),
+        onLine('none', 'then ${mnt(85490950 + has)} left to assign'),
         findsOneWidget,
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -1855,7 +1855,7 @@ void main() {
       expect(
         onLine(
           'none',
-          'stays ${mnt(120490950)}: this $covered came off when it was spent',
+          'stays ${mnt(85490950)}: this $covered came off when it was spent',
         ),
         findsOneWidget,
       );
@@ -1869,7 +1869,7 @@ void main() {
       expect(
         onLine(
           'none',
-          'then ${mnt(120490950 - (15000000 - short))} not assigned: '
+          'then ${mnt(85490950 - (15000000 - short))} left to assign: '
               '$covered of it came off when it was spent',
         ),
         findsOneWidget,
@@ -1911,7 +1911,7 @@ void main() {
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts(), {groceries: 90000000, health: 7000000, dining: short});
       expect(
-        find.textContaining('from Health back to not assigned'),
+        find.textContaining('from Health back to Left to assign'),
         findsOneWidget,
       );
       await chord(tester, LogicalKeyboardKey.keyZ);

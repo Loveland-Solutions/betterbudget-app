@@ -166,10 +166,11 @@ List<({DateTime date, int amount})> byPaychecks(
 
 /// What "Assign what's planned" gives in [period], as [assignWithin] says
 /// it, to [categories] of [currency] in the order the money should run out
-/// in: what's overspent first, then as they're listed. The first amount
+/// in. The first amount
 /// ever begins the budget, and from then on what was already spent counts,
 /// so it is worked out as it will be once that has happened: the button
-/// must not make the budget short itself.
+/// must not make the budget short itself, and gives nothing where beginning
+/// alone would.
 Map<int, int> assignPlannedWithin(
   LedgerData data,
   Budget budget,
@@ -194,12 +195,8 @@ Map<int, int> assignPlannedWithin(
           today: today,
         );
   final pool = b.pools.where((p) => p.currency == currency).firstOrNull;
-  if (pool == null) return const {};
-  bool short(int id) => (b.lines[id]?.left ?? 0) < 0;
-  return assignWithin(b, [
-    ...categories.where(short),
-    ...categories.where((id) => !short(id)),
-  ], pool.notAssigned);
+  if (pool == null || (begins && pool.notAssigned < 0)) return const {};
+  return assignWithin(b, categories, pool.notAssigned);
 }
 
 /// What a write into the period starting [start] does to the day the

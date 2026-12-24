@@ -417,7 +417,8 @@ class PlanLine {
 /// budget began. Never the bank: what will happen to an account is the
 /// Ledger's to say. The sum the page draws, which always adds up:
 /// [income] + [fromBefore] − what was assigned in the period
-/// (less what went back) − [overspent] − [loose] = [notAssigned]. Income
+/// (less what went back) − [overspent] − [loose] − [later] =
+/// [notAssigned]. Income
 /// that hasn't come ([toCome]) is no part of it.
 class BudgetPool {
   const BudgetPool({
@@ -430,6 +431,8 @@ class BudgetPool {
     this.fromBefore = 0,
     this.hadBefore = 0,
     this.exchanged = 0,
+    this.later = 0,
+    this.oldDebt = 0,
   });
   final Currency currency;
 
@@ -465,6 +468,18 @@ class BudgetPool {
   /// off it: that money went out with nothing behind it.
   final int notAssigned;
 
+  /// Money of this period that later periods were already given: taken off
+  /// [notAssigned], so it isn't offered twice (2026-12-24, along the
+  /// owner's rule that a budget never makes them think they have more
+  /// money than they do). When this period is over, what the ones since
+  /// have used of what it left.
+  final int later;
+
+  /// The part of [loose] that paid what a credit card or loan with no
+  /// payment category already owed when the budget began. It isn't waiting
+  /// for a category, so it is named on its own.
+  final int oldDebt;
+
   /// What this currency's overspent categories are over by at the
   /// period's end, together: the coral Left amounts of the list. Covering
   /// an overspend later moves nothing: Assigned goes up and this comes
@@ -486,6 +501,7 @@ class BudgetPool {
       exchanged -
       overspent -
       loose -
+      later -
       notAssigned;
 
   /// With [notAssigned] below zero, what made it, part by part (#470),
@@ -521,7 +537,7 @@ class BudgetPool {
         .clamp(0, short - carried - overdrawnPart)
         .toInt();
     final left = max(available - out, 0);
-    final past = (assigned + ahead - left)
+    final past = (assigned + later + ahead - left)
         .clamp(0, short - carried - overdrawnPart - exchangedPart)
         .toInt();
     final rest = short - carried - overdrawnPart - exchangedPart - past;
@@ -600,11 +616,12 @@ class ShortBy {
       'loose: $loose)';
 }
 
-/// What "Assign what's planned" gives each of [ids], in that order, as its
-/// new Assigned: its plan's amount for as long as there is [free] money,
-/// then what is left of it, then nothing (owner, 2026-12-24: the button
-/// stops when the money runs out). The part that covers an overspent
-/// category takes nothing from [free], since it already came off. A
+/// What "Assign what's planned" gives each of [ids], as its new Assigned
+/// (owner, 2026-12-24: the button stops when the money runs out). First
+/// each one's overspending is covered, which takes nothing from [free],
+/// since it already came off; then, in the order given, the rest of each
+/// plan for as long as there is money. So a small overspend covers itself
+/// and doesn't put the rest of that category's plan ahead of rent. A
 /// category whose amount wouldn't change is left out.
 Map<int, int> assignWithin(Budget budget, Iterable<int> ids, int free) {
   var left = max(free, 0);
@@ -612,11 +629,11 @@ Map<int, int> assignWithin(Budget budget, Iterable<int> ids, int free) {
   for (final id in ids) {
     final line = budget.lines[id];
     if (line == null || line.toAssign <= 0) continue;
-    final covers = max(-line.left, 0);
-    final give = min(line.toAssign, covers + left);
-    if (give <= 0) continue;
-    left -= max(give - covers, 0);
-    out[id] = line.assigned + give;
+    final covers = min(max(-line.left, 0), line.toAssign);
+    final more = min(line.toAssign - covers, left);
+    if (covers + more <= 0) continue;
+    left -= more;
+    out[id] = line.assigned + covers + more;
   }
   return out;
 }
@@ -739,6 +756,7 @@ class Budget {
     required this.cameInUncategorized,
     required this.pools,
     required this.unassignedSpent,
+    required this.oldDebts,
   });
 
   /// The budget's first currency: new categories start in it, and its
@@ -770,6 +788,12 @@ class Budget {
   /// end ([BudgetPool.notAssigned]). Negative when more was given out
   /// than came in.
   int get notAssigned => _main.notAssigned;
+
+  /// Each credit card or consumer loan with no payment category, by
+  /// account: how much of what it owed when the budget began is still
+  /// owed, and how much was paid off in the period. Paying that off is
+  /// money out with nothing behind it ([BudgetPool.oldDebt]).
+  final Map<int, ({int owed, int paid})> oldDebts;
 
   /// This period's spending since the budget began in categories nothing
   /// was assigned to: what the first-month offer names.
@@ -854,6 +878,17 @@ class Budget {
     required DateTime start,
     required DateTime end,
     required DateTime today,
+  }) => _of(whole, start: start, end: end, today: today, lookAhead: true);
+
+  /// [lookAhead]: take what later periods were given off this one's count
+  /// ([BudgetPool.later]). Off for those later periods themselves, whose
+  /// own counts it reads.
+  static Budget _of(
+    LedgerData whole, {
+    required DateTime start,
+    required DateTime end,
+    required DateTime today,
+    required bool lookAhead,
   }) {
     // The budget open on the screen, counted on its own (#675).
     final data = whole.budgetView();
@@ -931,8 +966,17 @@ class Budget {
     // paying the card counts in its payment category only for what the
     // card already owed when the budget began. Paid in date order, the
     // first payments pay that off; by transaction, the part that counts.
+    // A card or loan with no payment category counts the same part, as
+    // money out with nothing behind it: that money is gone (2026-12-24).
     final loanPart = <int, Map<int, int>>{};
-    for (final MapEntry(key: loan, value: _) in loans.entries) {
+    final stillOwed = <int, int>{}, oldPaid = <int, int>{};
+    final owing = [
+      ...loans.keys,
+      for (final a in data.accounts.values)
+        if (a.isOwed && !a.deleted && !isLongLoan(a) && loans[a.id] == null)
+          a.id,
+    ];
+    for (final loan in owing) {
       final c = data.accounts[loan]!.currency;
       final starts = beganFor(c);
       if (starts == null) continue;
@@ -972,6 +1016,7 @@ class Budget {
         owed -= part;
         parts[p.id] = (parts[p.id] ?? 0) + part;
       }
+      if (loans[loan] == null) stillOwed[loan] = max(owed, 0);
     }
 
     final spent = <int, int>{}, spentCounted = <int, int>{};
@@ -1075,6 +1120,7 @@ class Budget {
     // income, and no spending counts yet, in a category or out of one.
     final incomeBefore = <Currency, int>{}, incomeIn = <Currency, int>{};
     final looseBefore = <Currency, int>{}, looseIn = <Currency, int>{};
+    final oldDebtIn = <Currency, int>{};
     // Money exchanged from one currency to another: gone from the one,
     // come into the other (owner, 2026-11-17, #461). Signed, in is plus.
     final exchBefore = <Currency, int>{}, exchIn = <Currency, int>{};
@@ -1223,6 +1269,20 @@ class Budget {
           // A long loan with no category, paid by a plain transfer: it
           // left all the same (owner, 2026-10-27).
           tally(looseBefore, looseIn, x.currency, d, x.amount, out: true);
+        } else if (loanPart[a.id] case final parts?
+            when loans[a.id] == null && x.amount > 0 && fromMoney(x.currency)) {
+          // A credit card or consumer loan with no payment category: only
+          // the part paying what it owed when the budget began. The rest
+          // was counted when it was bought.
+          final part = min(x.amount, parts[t.id] ?? 0);
+          if (part > 0) {
+            parts[t.id] = parts[t.id]! - part;
+            tally(looseBefore, looseIn, x.currency, d, part, out: true);
+            if (within(d)) {
+              oldDebtIn[x.currency] = (oldDebtIn[x.currency] ?? 0) + part;
+              oldPaid[a.id] = (oldPaid[a.id] ?? 0) + part;
+            }
+          }
         }
       }
     }
@@ -1339,6 +1399,41 @@ class Budget {
     // (owner, 2026-12-22 and 2026-12-24: only budget what you have); this
     // took the place of counting it from the period's first day.
     final toCome = periodPay(data, start: s, end: e, today: today).toCome;
+    // The periods after this one that were given money, whose counts say
+    // how much of this one's is really still there. A period that is over
+    // is read against today's too: what it left may have been given since.
+    final finished = e.isBefore(dateOnly(today));
+    final after = <DateTime, BudgetSpan>{};
+    if (lookAhead) {
+      for (final b in data.budgetAmounts) {
+        final d = dateOnly(b.date);
+        if (!d.isAfter(e) || !envelopes.contains(b.categoryId)) continue;
+        final p = budgetPeriod(d, by);
+        after[p.start] = p;
+      }
+      if (finished) {
+        final p = budgetPeriod(dateOnly(today), by);
+        after[p.start] = p;
+      }
+    }
+    final afterCounts = [
+      for (final p in after.values)
+        _of(whole, start: p.start, end: p.end, today: today, lookAhead: false),
+    ];
+    // How much of [raw], this period's count in [c], the later ones used.
+    int laterOf(Currency c, int raw) {
+      final starts = beganFor(c);
+      if (starts == null || starts.isAfter(e)) return 0;
+      if (finished && raw <= 0) return 0;
+      var least = raw;
+      for (final b in afterCounts) {
+        for (final p in b.pools) {
+          if (p.currency == c) least = min(least, p.notAssigned);
+        }
+      }
+      return raw - (finished ? max(least, 0) : least);
+    }
+
     final pools = [
       for (final c in currencies)
         () {
@@ -1362,6 +1457,15 @@ class Budget {
               (looseBefore[c] ?? 0);
           final income = incomeIn[c] ?? 0;
           final loose = looseIn[c] ?? 0, exchanged = exchIn[c] ?? 0;
+          final raw =
+              before +
+              income +
+              hadIn +
+              exchanged -
+              loose -
+              (spentThrough[c] ?? 0) -
+              (heldThen[c] ?? 0);
+          final later = laterOf(c, raw);
           return BudgetPool(
             currency: c,
             income: income,
@@ -1372,16 +1476,11 @@ class Budget {
             // A shortfall carries: nothing here is reset at a period's
             // end (owner, 2026-11-14: "If you overspend, you have to make
             // up for it. Otherwise, what is the point of a budget??").
-            notAssigned:
-                before +
-                income +
-                hadIn +
-                exchanged -
-                loose -
-                (spentThrough[c] ?? 0) -
-                (heldThen[c] ?? 0),
+            notAssigned: raw - later,
+            later: later,
             overspent: overThen[c] ?? 0,
             loose: loose,
+            oldDebt: oldDebtIn[c] ?? 0,
           );
         }(),
     ];
@@ -1394,6 +1493,10 @@ class Budget {
       cameInUncategorized: cameInUncategorized,
       pools: pools,
       unassignedSpent: (count: unassignedCount, amount: unassignedAmount),
+      oldDebts: {
+        for (final MapEntry(key: id, value: owed) in stillOwed.entries)
+          id: (owed: owed, paid: oldPaid[id] ?? 0),
+      },
     );
   }
 

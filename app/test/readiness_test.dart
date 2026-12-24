@@ -1156,6 +1156,30 @@ void main() {
       today,
     );
     expect(r.spokenFor, 90000);
+    // ₮300.00 of the ₮500.00 paid this month came off Left to assign when
+    // it was paid: only the rest is kept back, and once all of it is paid,
+    // nothing.
+    LedgerData paid(int amount) {
+      final d = budgetedWith(
+        prefs: {ReadyKeys.pay(visa): '50000'},
+        amounts: [
+          BudgetAmount(categoryId: food, date: DateTime(2026, 9), amount: 1000),
+        ],
+      );
+      return LedgerData(
+        prefs: d.prefs,
+        plans: d.plans.values.toList(),
+        accounts: d.accounts.values.toList(),
+        txns: [
+          ...d.txns,
+          move(DateTime(today.year, today.month), checking, visa, amount),
+        ],
+        budgetAmounts: d.budgetAmounts,
+      );
+    }
+
+    expect(Readiness.of(paid(30000), today).spokenFor, 20000);
+    expect(Readiness.of(paid(50000), today).spokenFor, 0);
   });
 
   test('pay still to come is not offered to the safety net', () {

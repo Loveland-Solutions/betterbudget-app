@@ -11,15 +11,19 @@ class _TakeBackWindow extends StatefulWidget {
     required this.short,
     required this.currency,
     required this.from,
+    required this.soon,
   });
 
   /// How far below zero the top figure is.
   final int short;
   final Currency currency;
 
-  /// The categories with money left, in the page's order; [due] is when a
-  /// payment not paid yet needs it.
+  /// The categories with money left, in the page's order, payments not
+  /// made yet last; [due] is when one needs it.
   final List<({AccountInfo category, int left, DateTime? due})> from;
+
+  /// The period's last day: a payment due by then has its date in ink.
+  final DateTime soon;
 
   @override
   State<_TakeBackWindow> createState() => _TakeBackWindowState();
@@ -187,7 +191,10 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
                 else if (due != null)
                   Text(
                     t.phoneDue(sayDate(t, due)),
-                    style: onest(12, color: Mid.ink3),
+                    style: onest(
+                      12,
+                      color: due.isAfter(widget.soon) ? Mid.ink3 : Mid.ink,
+                    ),
                   ),
               ],
             ),

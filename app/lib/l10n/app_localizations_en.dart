@@ -4350,7 +4350,7 @@ class WordsEn extends Words {
 
   @override
   String planMoneyBack(String amount, String category) {
-    return '$amount assigned to $category goes back to not assigned';
+    return '$amount assigned to $category goes back to Left to assign';
   }
 
   @override
@@ -4853,11 +4853,11 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planNoCarry => 'what’s left goes back to not assigned';
+  String get planNoCarry => 'what’s left goes back to Left to assign';
 
   @override
   String planWentBack(String amount) {
-    return '$amount left last month went back to not assigned';
+    return '$amount left last month went back to Left to assign';
   }
 
   @override
@@ -5020,6 +5020,15 @@ class WordsEn extends Words {
   String get planSumShortFromPay => 'Short from the pay period before';
 
   @override
+  String get planSumOldDebt => 'Old card and loan debt paid';
+
+  @override
+  String get planSumLaterMonth => 'Assigned to later months';
+
+  @override
+  String get planSumLaterPay => 'Assigned to later pay periods';
+
+  @override
   String get planKeyNotAssigned => 'Left to assign';
 
   @override
@@ -5060,7 +5069,7 @@ class WordsEn extends Words {
   String get planKeyOverCarriedPay => 'Still short from the pay period before';
 
   @override
-  String get planKeyOverMixed => 'Short';
+  String get planKeyOverMixed => 'Over-allocated';
 
   @override
   String planKeyOverAssignedPart(String amount) {
@@ -5103,11 +5112,11 @@ class WordsEn extends Words {
 
   @override
   String planTakeShort(String amount) {
-    return 'Still short $amount';
+    return 'Still over-allocated by $amount';
   }
 
   @override
-  String get planTakeEven => 'No longer short';
+  String get planTakeEven => 'No longer over-allocated';
 
   @override
   String planTakeSpare(String amount) {
@@ -5177,17 +5186,17 @@ class WordsEn extends Words {
 
   @override
   String planWentBackPay(String amount) {
-    return '$amount left last pay period went back to not assigned';
+    return '$amount left last pay period went back to Left to assign';
   }
 
   @override
   String planWentBackOn(String amount, String date) {
-    return '$amount went back to not assigned on $date';
+    return '$amount went back to Left to assign on $date';
   }
 
   @override
   String planReturns(String amount, String category) {
-    return '$amount that went back returns to $category, so not assigned goes down by that much';
+    return '$amount that went back returns to $category, so what’s left to assign goes down by that much';
   }
 
   @override
@@ -5205,12 +5214,12 @@ class WordsEn extends Words {
 
   @override
   String planMoneyChange(String amount) {
-    return 'Changing the currency sends the $amount assigned to it back to not assigned and removes its plan';
+    return 'Changing the currency sends the $amount assigned to it back to Left to assign and removes its plan';
   }
 
   @override
   String planMoneyChangeAmount(String amount) {
-    return 'Changing the currency sends the $amount assigned to it back to not assigned';
+    return 'Changing the currency sends the $amount assigned to it back to Left to assign';
   }
 
   @override
@@ -5232,9 +5241,9 @@ class WordsEn extends Words {
       count,
       locale: localeName,
       other:
-          '$amount in $count rows isn’t counted here (this category is in $symbol); it came out of $other not assigned',
+          '$amount in $count rows isn’t counted here (this category is in $symbol); it came out of the $other left to assign',
       one:
-          '$amount in 1 row isn’t counted here (this category is in $symbol); it came out of $other not assigned',
+          '$amount in 1 row isn’t counted here (this category is in $symbol); it came out of the $other left to assign',
     );
     return '$_temp0';
   }
@@ -5342,11 +5351,11 @@ class WordsEn extends Words {
 
   @override
   String get planRolloverTip =>
-      'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.';
+      'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.';
 
   @override
   String get planRolloverTipPay =>
-      'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the pay period ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.';
+      'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the pay period ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.';
 
   @override
   String get planPaidFromNoneSpend =>
@@ -6399,7 +6408,7 @@ class WordsEn extends Words {
 
   @override
   String ledgerCombinedOverMixed(String amount) {
-    return 'The budget is $amount short now';
+    return 'The budget is over-allocated by $amount now';
   }
 
   @override
@@ -7569,7 +7578,7 @@ class WordsEn extends Words {
 
   @override
   String planMoveWarnNotAssigned(String amount, String over) {
-    return 'Only $amount is not assigned. After this, you will have assigned $over too much.';
+    return 'Only $amount is left to assign. After this, you will have assigned $over too much.';
   }
 
   @override
@@ -7589,12 +7598,12 @@ class WordsEn extends Words {
 
   @override
   String planMovedBack(String amount, String category) {
-    return 'Moved $amount from $category back to not assigned';
+    return 'Moved $amount from $category back to Left to assign';
   }
 
   @override
   String planMoveBackUndo(String amount, String category) {
-    return 'Move $amount from $category back to not assigned';
+    return 'Move $amount from $category back to Left to assign';
   }
 
   @override
@@ -7625,7 +7634,7 @@ class WordsEn extends Words {
 
   @override
   String planMoveThenNotAssigned(String amount) {
-    return 'then $amount not assigned';
+    return 'then $amount left to assign';
   }
 
   @override
@@ -7668,7 +7677,7 @@ class WordsEn extends Words {
 
   @override
   String planMoveThenNotAssignedPart(String amount, String covered) {
-    return 'then $amount not assigned: $covered of it came off when it was spent';
+    return 'then $amount left to assign: $covered of it came off when it was spent';
   }
 
   @override

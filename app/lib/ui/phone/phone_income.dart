@@ -233,7 +233,7 @@ class _IncomePage extends StatelessWidget {
 }
 
 /// The period's income in one currency, as the sum at the top counts it:
-/// what has come and what is still to come.
+/// what has come. What is still to come is said under it, never added.
 class _IncomeFigure extends StatelessWidget {
   const _IncomeFigure(this.pool);
   final BudgetPool pool;
@@ -243,7 +243,6 @@ class _IncomeFigure extends StatelessWidget {
     final t = context.t;
     final c = pool.currency;
     String short(int v) => formatShort(v, currency: c);
-    final total = pool.income + pool.toCome;
     return Container(
       key: ValueKey('income-figure-${c.code}'),
       margin: const EdgeInsets.only(bottom: 8),
@@ -257,7 +256,7 @@ class _IncomeFigure extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            short(total),
+            short(pool.income),
             style: onest(
               26,
               weight: 700,

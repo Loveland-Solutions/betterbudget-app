@@ -1497,7 +1497,7 @@ class _BudgetPageState extends State<_BudgetPage> {
 
     // Assign what's planned, in the order the money should run out in: the
     // payments by their date, then what's spent as needed, then goals, and
-    // the Safety net last; what's overspent goes before them all.
+    // the Safety net last.
     List<AccountInfo> fillOrder(Currency c) {
       final xs = spending.where((x) => x.currency == c).toList();
       final billsByDue =
@@ -1524,7 +1524,8 @@ class _BudgetPageState extends State<_BudgetPage> {
       if (finished) return null;
       final c = p.currency;
       final tag = c == budget.currency ? '' : '-${c.code}';
-      if (p.notAssigned > 0) {
+      // At ₮0 it can still cover what's overspent: that takes no more.
+      if (p.notAssigned >= 0) {
         final order = fillOrder(c);
         final give = assignPlannedWithin(data, budget, period, c, [
           for (final x in order) x.id,
@@ -1542,8 +1543,7 @@ class _BudgetPageState extends State<_BudgetPage> {
           },
         );
       }
-      if (p.notAssigned == 0) return null;
-      final from = [
+      final found = [
         for (final x in [
           ...spending,
           ...data.archivedCategories.where((x) => !spending.contains(x)),
@@ -1556,7 +1556,14 @@ class _BudgetPageState extends State<_BudgetPage> {
               due: l.paidOn == null && isBill(x) ? l.plan?.due : null,
             ),
       ];
-      if (from.isEmpty) return null;
+      if (found.isEmpty) return null;
+      // Payments not made yet come last, the soonest at the very end: that
+      // money is the least free to take.
+      final from = [
+        ...found.where((x) => x.due == null),
+        ...found.where((x) => x.due != null).toList()
+          ..sort((a, b) => b.due!.compareTo(a.due!)),
+      ];
       return _TopButton(
         key: ValueKey('take-back$tag'),
         label: t.planTakeFrom,
@@ -1565,8 +1572,12 @@ class _BudgetPageState extends State<_BudgetPage> {
           setState(() => _editing = null);
           final took = await showDialog<Map<AccountInfo, int>>(
             context: context,
-            builder: (_) =>
-                _TakeBackWindow(short: -p.notAssigned, currency: c, from: from),
+            builder: (_) => _TakeBackWindow(
+              short: -p.notAssigned,
+              currency: c,
+              from: from,
+              soon: period.end,
+            ),
           );
           if (took == null || took.isEmpty) return;
           widget.onTakeBack(period, took);
@@ -1631,7 +1642,7 @@ class _BudgetPageState extends State<_BudgetPage> {
 
       return Padding(
         key: const ValueKey('budget-key'),
-        padding: const EdgeInsets.only(bottom: 2),
+        padding: const EdgeInsets.only(bottom: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -2071,6 +2082,17 @@ class _TopFigure extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final short = amount < 0;
+    // Whole tugriks, never better than it is: up while over-allocated, down
+    // while there is some left. Its size is for reading at a glance, and
+    // two more digits doubled its width (owner, 2026-12-24: "the 'short'
+    // font is huge"). The rows and the window the button opens have the
+    // rest.
+    const whole = 100;
+    final shown = currency != Currency.mnt
+        ? amount.abs()
+        : short
+        ? (-amount + whole - 1) ~/ whole * whole
+        : amount ~/ whole * whole;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2078,33 +2100,45 @@ class _TopFigure extends StatelessWidget {
         Text(
           short ? t.planKeyOverMixed : t.planKeyNotAssigned,
           key: ValueKey('top-label$tag'),
-          style: onest(14, color: Mid.ink2),
+          style: onest(15, color: Mid.ink2),
         ),
-        const SizedBox(height: 2),
-        Wrap(
-          spacing: 32,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _Highlightable(
-              child: Text(
-                formatShort(amount.abs(), currency: currency),
-                key: ValueKey(short ? 'assigned-over$tag' : 'not-assigned$tag'),
-                style: onest(
-                  44,
-                  weight: 700,
-                  letterSpacing: -0.5,
-                  color: short
-                      ? Mid.coral
-                      : amount > 0
-                      ? Mid.green
-                      : null,
-                  tabular: true,
+        const SizedBox(height: 4),
+        // As tall as the button, with one or without, so two currencies'
+        // figures are level.
+        SizedBox(
+          height: _TopButton.height,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Up a little: the digits' middle is level with the button's.
+              Transform.translate(
+                offset: const Offset(0, -4),
+                child: _Highlightable(
+                  child: Text(
+                    formatShort(shown, currency: currency),
+                    key: ValueKey(
+                      short ? 'assigned-over$tag' : 'not-assigned$tag',
+                    ),
+                    style: onest(
+                      32,
+                      weight: 700,
+                      letterSpacing: -0.4,
+                      color: short
+                          ? Mid.coral
+                          : shown > 0
+                          ? Mid.green
+                          : null,
+                      tabular: true,
+                    ),
+                  ),
                 ),
               ),
-            ),
-            ?button,
-          ],
+              if (button case final button?) ...[
+                const SizedBox(width: 32),
+                button,
+              ],
+            ],
+          ),
         ),
       ],
     );
@@ -2124,11 +2158,15 @@ class _TopButton extends StatelessWidget {
   final bool filled;
   final VoidCallback onTap;
 
+  static const double height = 40;
+
   @override
   Widget build(BuildContext context) => Hoverable(
     onTap: onTap,
     builder: (hover) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      height: height,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
       decoration: BoxDecoration(
         color: filled
             ? (hover

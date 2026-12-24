@@ -79,7 +79,7 @@ String spentWords(
   required bool isCurrent,
   required String month,
 }) {
-  final c = sum.pool.currency, loose = sum.pool.loose;
+  final c = sum.pool.currency, loose = sum.pool.loose - sum.pool.oldDebt;
   final s = formatShort(sum.spent, currency: c);
   final l = formatShort(loose, currency: c);
   if (loose > 0) {

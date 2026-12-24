@@ -4,7 +4,7 @@
 /// locked, and any step can be set aside. Pure Dart: no database, no Flutter.
 library;
 
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'budget.dart';
 import 'goals.dart';
@@ -642,8 +642,11 @@ class Readiness {
       if (line.toAssign > covers) spokenFor += line.toAssign - covers;
     }
     // A card or loan paid by transfer, with no category its payments come
-    // out of, never comes off Not assigned: its month's payment (typed on
-    // Savings, else what was paid lately) is kept back.
+    // out of: its month's payment (typed on Savings, else what was paid
+    // lately) is kept back. Since the budget began, only what it already
+    // owed then, less what was paid this period: that came off Not
+    // assigned when it was paid, and what was bought on it since came out
+    // of its categories.
     final payments = {
       for (final a in open)
         if (a.isOwed) a.id: ?_payment(data, a),
@@ -658,7 +661,9 @@ class Readiness {
       if (c != null && !(data.accounts[c]?.deleted ?? true)) continue;
       final pays =
           payments[d.account.id]?.amount ?? paidLately[d.account.id] ?? 0;
-      spokenFor += pays < d.owed ? pays : d.owed;
+      final old = nowBudget.oldDebts[d.account.id];
+      final owed = old == null ? d.owed : min(old.owed, d.owed);
+      spokenFor += max(0, min(pays - (old?.paid ?? 0), owed));
     }
     final there = keptIn.fold(0, (s, a) => s + data.balanceOf(a.id));
     return Readiness._(

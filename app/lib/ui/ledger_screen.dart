@@ -8779,7 +8779,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                         folderLoaded: _cloud.loaded,
                         now: widget.clock,
                         onSelect: _openAccount,
-                        waiting: setup ? 0 : _waiting(budgetData),
+                        waiting: setup ? 0 : _waiting(data),
                         onWaiting: _openWaiting,
                         allActive: _all && !_newAccount,
                         onAll: () => _openAll(),

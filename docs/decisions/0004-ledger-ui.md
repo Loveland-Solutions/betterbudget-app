@@ -10363,7 +10363,7 @@ do." And of what belongs there: "Showing more information than they need is not 
 On the pictures of it: "Build it". Computer only; the phone keeps its card.
 
 - **The top holds the period, one number and one button.** **Left to assign** in green, in
-  ordinary ink at ₮0, or **Short** in coral, whatever made it short. "Not assigned" is
+  ordinary ink at ₮0, or **Over-allocated** in coral, whatever made it so. "Not assigned" is
   gone as a name, on the phone too. A currency beside the budget's own has its own number
   and button.
 - **Only money that has arrived counts** (this builds "Only budget what you have" above).
@@ -10372,13 +10372,15 @@ On the pictures of it: "Build it". Computer only; the phone keeps its card.
   to come. This takes back "Income still to come counts from the period's first day"
   (2026-11-14). It is still income, never the bank's balance.
 - **Assign what's planned** has no amounts and no warning in it, because it stops when the
-  money runs out: what's overspent first, then the payments by their date, then As needed,
-  then Savings goals, then the Safety net. The first amount ever makes earlier spending
+  money runs out: the payments by their date, then As needed, then Savings goals, then the
+  Safety net. What a category is overspent by is covered whatever is left, even at ₮0,
+  because it came off the number when it was spent. The first amount ever makes earlier spending
   count, and the button allows for it. No button with nothing it could do.
-- **Take from categories…** is the button while it is Short. Moving money between
+- **Take from categories…** is the button while it is Over-allocated. Moving money between
   categories wouldn't make the budget less short, so its window only takes: the categories
   with money left, a click on what one has fills in what is still needed, and the line
-  under the title says how short it still is. Taking past what one has is said, not
+  under the title says what it still comes to. Payments not made yet are last in the list,
+  the soonest at the end. Taking past what one has is said, not
   stopped, and doesn't count toward it. One Undo.
 - **What left the top went to where it's fixed.** Overspent is said on the row, in coral.
   How far along the Safety net is is on its own row, "₮700,000 of ₮1,800,000", in today's
@@ -10388,6 +10390,23 @@ On the pictures of it: "Build it". Computer only; the phone keeps its card.
   total is coral.
 - A new budget still gets the start question and the first steps under the number, until
   they're answered.
+- **Seen with their own amounts, the first build was sent back** (owner, the same day:
+  "This isn't what you showed on the mockup. Things are now disjointed, the 'short' font is
+  huge (change 'short' to 'Over-allocated')"). The pictures had ₮350,000; millions with
+  hundredths at 44 points ran half as wide again, and the button sat off its line. The
+  number is 32 points, in whole tugriks (up while over-allocated, down while some is left,
+  so it never reads better than it is), its digits' middle level with the button's. A mockup
+  is drawn with amounts as long as real ones, and the built page is put beside it before
+  the owner sees it.
+- **Money a later period was already given is not left in this one** (2026-12-24, settled
+  along the owner's rule, not asked): ₮500,000 of December's given to January leaves
+  December ₮500,000 less, below zero too. A month that is over shows only what is still
+  there. The phone's sum has a line for it. Figured, never stored.
+- **Paying off what a card or loan already owed when the budget began takes it off the
+  number** (the same), when no category pays it; paying for what was bought since doesn't,
+  since that was counted when it was bought. As for a category that pays a card (#461), the
+  first payments pay the old debt. The phone's sum names it "Old card and loan debt paid",
+  and Savings keeps back only what is left of the month's payment.
 
 Rejected: A, one number over the old sum; B, a bar, solid for the money here and dashed for
 the money to come ("B is confusing"); C, a short sum; D, You have now and Coming in two

@@ -6265,7 +6265,7 @@
       }
     }
   },
-  "planMoneyBack": "{amount} assigned to {category} goes back to not assigned",
+  "planMoneyBack": "{amount} assigned to {category} goes back to Left to assign",
   "@planMoneyBack": {
     "description": "Toast after deleting a category, or changing it to income, that held money in the budget",
     "placeholders": {
@@ -7013,11 +7013,11 @@
       }
     }
   },
-  "planNoCarry": "what’s left goes back to not assigned",
+  "planNoCarry": "what’s left goes back to Left to assign",
   "@planNoCarry": {
     "description": "Budget page: part of the note under a category's name, after the amount and a dot"
   },
-  "planWentBack": "{amount} left last month went back to not assigned",
+  "planWentBack": "{amount} left last month went back to Left to assign",
   "@planWentBack": {
     "description": "Budget page: part of the note under a category's name; what the period before left unspent, returned to the money not assigned",
     "placeholders": {
@@ -7324,6 +7324,18 @@
   "@planSumShortFromPay": {
     "description": "Budget page, the top card's sum (#461): Income + From October − Assigned − Saved − Overspent = Not assigned. As planSumShortFromMonth, when the Budget page is by pay period."
   },
+  "planSumOldDebt": "Old card and loan debt paid",
+  "@planSumOldDebt": {
+    "description": "Phone's Budget, a term of the sum: paid this period on what a credit card or loan with no category already owed when the budget began"
+  },
+  "planSumLaterMonth": "Assigned to later months",
+  "@planSumLaterMonth": {
+    "description": "Phone's Budget, a term of the sum: this month's money already given to categories in later months"
+  },
+  "planSumLaterPay": "Assigned to later pay periods",
+  "@planSumLaterPay": {
+    "description": "The same, when the budget runs by pay period"
+  },
   "planKeyNotAssigned": "Left to assign",
   "@planKeyNotAssigned": {
     "description": "Budget page, the key card, the result row's label under the rule: what's free to assign (You have less Assigned). Short."
@@ -7387,7 +7399,7 @@
   "@planKeyOverCarriedPay": {
     "description": "Like planKeyOverCarriedMonth, by paycheck (#470). Short."
   },
-  "planKeyOverMixed": "Short",
+  "planKeyOverMixed": "Over-allocated",
   "@planKeyOverMixed": {
     "description": "Budget page, the top card's result, coral, in place of Not assigned when two or more things made it short (#470). Under the figure, a line gives each part by its box's name, joined with ' · ': planKeyOverCarriedMonthPart or planKeyOverCarriedPayPart, planKeyOverAssignedPart, planKeyOverSpentPart, planKeyOverLoosePart."
   },
@@ -7460,7 +7472,7 @@
   "@planTakeTitle": {
     "description": "Title of the window that Take from categories… opens"
   },
-  "planTakeShort": "Still short {amount}",
+  "planTakeShort": "Still over-allocated by {amount}",
   "@planTakeShort": {
     "description": "Take from categories window: how short the budget still is with the amounts typed so far",
     "placeholders": {
@@ -7469,7 +7481,7 @@
       }
     }
   },
-  "planTakeEven": "No longer short",
+  "planTakeEven": "No longer over-allocated",
   "@planTakeEven": {
     "description": "Take from categories window: the amounts typed cover all of it, exactly"
   },
@@ -7564,7 +7576,7 @@
       }
     }
   },
-  "planWentBackPay": "{amount} left last pay period went back to not assigned",
+  "planWentBackPay": "{amount} left last pay period went back to Left to assign",
   "@planWentBackPay": {
     "description": "Budget page: note under a category's name, for a set amount per pay period; what the period before left unspent, returned to the money not assigned",
     "placeholders": {
@@ -7573,7 +7585,7 @@
       }
     }
   },
-  "planWentBackOn": "{amount} went back to not assigned on {date}",
+  "planWentBackOn": "{amount} went back to Left to assign on {date}",
   "@planWentBackOn": {
     "description": "Budget page: note under a category's name, seen by another period than its own (a per-pay amount by the month, or a monthly one by a pay): what went back at its last period end in the span, on that day",
     "placeholders": {
@@ -7585,7 +7597,7 @@
       }
     }
   },
-  "planReturns": "{amount} that went back returns to {category}, so not assigned goes down by that much",
+  "planReturns": "{amount} that went back returns to {category}, so what’s left to assign goes down by that much",
   "@planReturns": {
     "description": "Budget page: gold line in a category's plan before saving, and part of the toast after, when changing or removing a plan that didn't carry over brings back what earlier periods returned",
     "placeholders": {
@@ -7622,7 +7634,7 @@
       }
     }
   },
-  "planMoneyChange": "Changing the currency sends the {amount} assigned to it back to not assigned and removes its plan",
+  "planMoneyChange": "Changing the currency sends the {amount} assigned to it back to Left to assign and removes its plan",
   "@planMoneyChange": {
     "description": "Budget page, a category's currency and accounts: gold line before Save, and part of the toast after, when the currency is changed on a category that has amounts and a plan",
     "placeholders": {
@@ -7631,7 +7643,7 @@
       }
     }
   },
-  "planMoneyChangeAmount": "Changing the currency sends the {amount} assigned to it back to not assigned",
+  "planMoneyChangeAmount": "Changing the currency sends the {amount} assigned to it back to Left to assign",
   "@planMoneyChangeAmount": {
     "description": "The same line, for a category with amounts and no plan",
     "placeholders": {
@@ -7662,7 +7674,7 @@
       }
     }
   },
-  "planOtherRows": "{count, plural, =1{{amount} in 1 row isn’t counted here (this category is in {symbol}); it came out of {other} not assigned} other{{amount} in {count} rows isn’t counted here (this category is in {symbol}); it came out of {other} not assigned}}",
+  "planOtherRows": "{count, plural, =1{{amount} in 1 row isn’t counted here (this category is in {symbol}); it came out of the {other} left to assign} other{{amount} in {count} rows isn’t counted here (this category is in {symbol}); it came out of the {other} left to assign}}",
   "@planOtherRows": {
     "description": "Budget page: gold note under a category's name; rows in the other currency are filed under it. It stays until they're fixed; clicking shows them",
     "placeholders": {
@@ -7827,11 +7839,11 @@
   "@planRollover": {
     "description": "New category window and a category's Edit, As needed: Yes or No, whether what a month leaves unspent stays in the category"
   },
-  "planRolloverTip": "Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.",
+  "planRolloverTip": "Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.",
   "@planRolloverTip": {
     "description": "Tooltip on Rollover?, explaining what it is"
   },
-  "planRolloverTipPay": "Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the pay period ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.",
+  "planRolloverTipPay": "Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the pay period ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.",
   "@planRolloverTipPay": {
     "description": "Tooltip on Rollover?, for a category saved with an amount per pay period"
   },
@@ -9238,7 +9250,7 @@
       }
     }
   },
-  "ledgerCombinedOverMixed": "The budget is {amount} short now",
+  "ledgerCombinedOverMixed": "The budget is over-allocated by {amount} now",
   "@ledgerCombinedOverMixed": {
     "description": "Like ledgerCombinedOverAssigned, when two or more things made it short, or only what the period before left short (#470). {amount} is the figure the Budget page shows as Short.",
     "placeholders": {
@@ -10999,7 +11011,7 @@
       }
     }
   },
-  "planMoveWarnNotAssigned": "Only {amount} is not assigned. After this, you will have assigned {over} too much.",
+  "planMoveWarnNotAssigned": "Only {amount} is left to assign. After this, you will have assigned {over} too much.",
   "@planMoveWarnNotAssigned": {
     "description": "Budget page, move box: more is taken from Not assigned than it holds (it still moves)",
     "placeholders": {
@@ -11053,7 +11065,7 @@
       }
     }
   },
-  "planMovedBack": "Moved {amount} from {category} back to not assigned",
+  "planMovedBack": "Moved {amount} from {category} back to Left to assign",
   "@planMovedBack": {
     "description": "Toast after moving money from a category to Not assigned",
     "placeholders": {
@@ -11065,7 +11077,7 @@
       }
     }
   },
-  "planMoveBackUndo": "Move {amount} from {category} back to not assigned",
+  "planMoveBackUndo": "Move {amount} from {category} back to Left to assign",
   "@planMoveBackUndo": {
     "description": "Undo history label for moving money from a category to Not assigned",
     "placeholders": {
@@ -11121,7 +11133,7 @@
       }
     }
   },
-  "planMoveThenNotAssigned": "then {amount} not assigned",
+  "planMoveThenNotAssigned": "then {amount} left to assign",
   "@planMoveThenNotAssigned": {
     "description": "Budget page, the list under a row that moves money (#764): at the end of the Not assigned line, what will be not assigned once this line is clicked.",
     "placeholders": {
@@ -11212,7 +11224,7 @@
       }
     }
   },
-  "planMoveThenNotAssignedPart": "then {amount} not assigned: {covered} of it came off when it was spent",
+  "planMoveThenNotAssignedPart": "then {amount} left to assign: {covered} of it came off when it was spent",
   "@planMoveThenNotAssignedPart": {
     "description": "Like planMoveStaysNotAssigned, when more is moved than the row is overspent: only the rest comes off Not assigned, which will read {amount}. {covered} is what the row was overspent.",
     "placeholders": {

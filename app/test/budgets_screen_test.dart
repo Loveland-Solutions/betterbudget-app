@@ -448,6 +448,15 @@ void main() {
     await pick(tester, 'budget-pick-$business');
     await tester.tap(find.text('Business bank').first);
     await tester.pumpAndSettle();
+    // Money gone to another budget waits for a category too, and the count
+    // beside Ledger has it (#852).
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('waiting-count')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     // The row's chip, not the tab of rows waiting, which it now counts.
     expect(find.byKey(const ValueKey('tab-uncategorized')), findsWidgets);
     await tester.tap(find.widgetWithText(CategoryChip, 'Not categorized'));
