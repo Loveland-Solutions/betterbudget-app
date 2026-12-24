@@ -2122,26 +2122,25 @@ class _TopFigure extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Up a little: the digits' middle is level with the button's.
-              Transform.translate(
-                offset: const Offset(0, -4),
-                child: _Highlightable(
-                  child: Text(
-                    formatShort(shown, currency: currency),
-                    key: ValueKey(
-                      short ? 'assigned-over$tag' : 'not-assigned$tag',
-                    ),
-                    style: onest(
-                      32,
-                      weight: 700,
-                      letterSpacing: -0.4,
-                      color: short
-                          ? Mid.coral
-                          : shown > 0
-                          ? Mid.green
-                          : null,
-                      tabular: true,
-                    ),
+              _Highlightable(
+                child: Text(
+                  formatShort(shown, currency: currency),
+                  key: ValueKey(
+                    short ? 'assigned-over$tag' : 'not-assigned$tag',
+                  ),
+                  style: onest(
+                    32,
+                    // No taller than the row the button stands in, and
+                    // the digits' middle is level with the button's.
+                    height: 1.2,
+                    weight: 700,
+                    letterSpacing: -0.4,
+                    color: short
+                        ? Mid.coral
+                        : shown > 0
+                        ? Mid.green
+                        : null,
+                    tabular: true,
                   ),
                 ),
               ),
