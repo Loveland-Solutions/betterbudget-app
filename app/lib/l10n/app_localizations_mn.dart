@@ -5055,9 +5055,6 @@ class WordsMn extends Words {
   String get planEdit => 'Засах';
 
   @override
-  String get planEditName => 'Нэр';
-
-  @override
   String get emojiChoose => 'Эможи сонгох';
 
   @override
@@ -5465,6 +5462,9 @@ class WordsMn extends Words {
   String planTakeOut(String amount, String date) {
     return '$date-ны дотор ойролцоогоор $amount бэлнээр авах хэрэгтэй';
   }
+
+  @override
+  String get planAccountPaidFrom => 'Төлөх данс:';
 
   @override
   String get planLabelPaidFrom => 'Төлөх данс';

@@ -161,7 +161,7 @@ void main() {
       find.text(
         '₮9,000,000 is put aside for later in Car repairs, more than '
         'TDB Checking holds today. If the money is in another account, '
-        'change Paid from.',
+        'change “Account paid from”.',
       ),
       findsOneWidget,
     );

@@ -936,7 +936,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
 
   Future<void> _pickAccounts(Words t) async {
     final picked = await _pick<int?>(
-      t.planLabelPaidFrom,
+      t.planAccountPaidFrom,
       [for (final a in _accounts) (a.id, a.name)],
       chosen: _paidFromId,
       keyPrefix: 'money-account',
@@ -984,7 +984,8 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
               child: Text(
                 value,
                 textAlign: TextAlign.end,
-                maxLines: 1,
+                // Two: a long account name beside its label isn't cut.
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: onest(16, weight: 500, tabular: true),
               ),
@@ -1151,7 +1152,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
     final goalName = _name.text.trim();
     final paidRow = _choiceRow(
       'money-accounts',
-      t.planLabelPaidFrom,
+      t.planAccountPaidFrom,
       _data.accounts[_paidFromId]?.name ?? t.planPaidFromChoose,
       () => _pickAccounts(t),
       wrong: _tried && _wantsPaidFrom,
@@ -1223,6 +1224,9 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
       final capRow = a.rollover && hasAmount && (fund || _capWas);
       return [
         _card([
+          // Above the amount: the account says which currency it is in
+          // (owner, 2026-12-24).
+          paidRow,
           _fieldRow(
             'plan-amount',
             t.planAmount,
@@ -1248,6 +1252,18 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
             }, () => _pickEachPeriod(t)),
         ]),
         if (!hasAmount) _aside(t.planAmountVaries),
+        // What This money is means for the account, as on the computer.
+        if (hasAmount)
+          switch (_data.accounts[_paidFrom]) {
+            final acc? when a.spentEach => _aside(
+              t.planPaidFromSpendHint(acc.name),
+            ),
+            final acc? when a.rollover => _aside(
+              t.planPaidFromSaveHint(acc.name),
+            ),
+            null when a.spentEach => _aside(t.planPaidFromNoneSpend),
+            _ => const SizedBox.shrink(),
+          },
         const SizedBox(height: 14),
         _card([
           _asked(
@@ -1300,21 +1316,8 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
               wrong: missing == PlanMissing.upTo,
               hint: t.planNoLimit,
             ),
-          paidRow,
         ]),
         if (capRow) _aside(t.planStopAtHint),
-        // What This money is means for the account, as on the computer.
-        if (hasAmount)
-          switch (_data.accounts[_paidFrom]) {
-            final acc? when a.spentEach => _aside(
-              t.planPaidFromSpendHint(acc.name),
-            ),
-            final acc? when a.rollover => _aside(
-              t.planPaidFromSaveHint(acc.name),
-            ),
-            null when a.spentEach => _aside(t.planPaidFromNoneSpend),
-            _ => const SizedBox.shrink(),
-          },
       ];
     }
     final paidAccount = _data.accounts[_paidFrom];
@@ -1336,6 +1339,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
     }
     return [
       _card([
+        paidRow,
         _fieldRow(
           'plan-amount',
           t.planAmount,
@@ -1445,7 +1449,6 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
       ],
       const SizedBox(height: 14),
       _card([
-        paidRow,
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
           child: Padding(
@@ -1632,27 +1635,6 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                       key: ValueKey('new-category-$_round'),
                       children: [
                         _card([
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 4,
-                            ),
-                            child: TextField(
-                              key: const ValueKey('new-category-name'),
-                              controller: _name,
-                              // Changing a waiting one opens on what it
-                              // says, not under the keyboard.
-                              autofocus: widget.editing == null,
-                              textCapitalization: TextCapitalization.sentences,
-                              style: onest(18, weight: 600),
-                              cursorColor: Mid.blue,
-                              decoration: InputDecoration(
-                                border: InputBorder.none,
-                                hintText: t.planCategoryName,
-                                hintStyle: onest(18, color: Mid.ink3),
-                              ),
-                            ),
-                          ),
                           // A row that says what the + is for, as on the
                           // computer (owner, 2026-12-24).
                           Padding(
@@ -1682,6 +1664,27 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                                 const SizedBox(width: 12),
                                 _emojiSquare(),
                               ],
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            child: TextField(
+                              key: const ValueKey('new-category-name'),
+                              controller: _name,
+                              // Changing a waiting one opens on what it
+                              // says, not under the keyboard.
+                              autofocus: widget.editing == null,
+                              textCapitalization: TextCapitalization.sentences,
+                              style: onest(18, weight: 600),
+                              cursorColor: Mid.blue,
+                              decoration: InputDecoration(
+                                border: InputBorder.none,
+                                hintText: t.planCategoryName,
+                                hintStyle: onest(18, color: Mid.ink3),
+                              ),
                             ),
                           ),
                           if (offerCurrency)

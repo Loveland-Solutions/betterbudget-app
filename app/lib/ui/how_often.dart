@@ -468,7 +468,8 @@ class _HowOftenRows extends StatelessWidget {
                         focusNode: dateFocus,
                         today: today,
                         small: true,
-                        // Beside, not under: under it are Paid from and Save.
+                        // Beside, not under: under it are the rest of
+                        // the form and Save.
                         calendarBeside: true,
                         wanted: wrongDate,
                         onSubmitted: onSave,

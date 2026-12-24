@@ -2354,7 +2354,7 @@ abstract class Words {
   /// Budget page, new category form: field hint
   ///
   /// In en, this message translates to:
-  /// **'Category name'**
+  /// **'Category Name'**
   String get planCategoryName;
 
   /// Budget page, new category form and delete-category dialog: button
@@ -2642,7 +2642,7 @@ abstract class Words {
   /// Savings page, safety net step: guidance when the category uses every account; Edit and Paid from are the Budget page’s own words
   ///
   /// In en, this message translates to:
-  /// **'Keeping it in a savings account? On the Budget page, open {category}’s Edit and set Paid from to that account. This step then shows how much you’ve moved there.'**
+  /// **'Keeping it in a savings account? On the Budget page, open {category}’s Edit and set “Account paid from” to that account. This step then shows how much you’ve moved there.'**
   String planFundSetPaidFrom(String category);
 
   /// Savings page, safety net step: money not assigned in the budget, above a button offering to assign it to the safety net
@@ -7312,12 +7312,6 @@ abstract class Words {
   /// **'Edit'**
   String get planEdit;
 
-  /// Budget page, Edit under a category's row: label over the field with the category's name
-  ///
-  /// In en, this message translates to:
-  /// **'Name'**
-  String get planEditName;
-
   /// The square before a category's name (Budget page row, Edit, New category): a click opens the emoji list (#486)
   ///
   /// In en, this message translates to:
@@ -7977,7 +7971,13 @@ abstract class Words {
   /// **'You’ll need to take out about {amount} by {date}'**
   String planTakeOut(String amount, String date);
 
-  /// Budget page, Edit under a category's row, both answers: label of the dropdown of checkboxes over the accounts in the category's currency (cash, bank and cards), all checked to begin with; a dated plan's bill is scheduled in the one account left checked
+  /// New category window and a category's Edit, all three types: label of the dropdown of accounts, above Amount, since the account says the currency
+  ///
+  /// In en, this message translates to:
+  /// **'Account paid from:'**
+  String get planAccountPaidFrom;
+
+  /// Phone, the entry screen: label of the row with the account a transaction is paid from
   ///
   /// In en, this message translates to:
   /// **'Paid from'**
@@ -13652,13 +13652,13 @@ abstract class Words {
   /// In place of forecastPutAside when the categories hold more than the account they are paid from has today (#417): the money may be in another account, or may have been spent. names is a list of category names.
   ///
   /// In en, this message translates to:
-  /// **'{amount} is put aside for later in {names}, more than {account} holds today. If the money is in another account, change Paid from.'**
+  /// **'{amount} is put aside for later in {names}, more than {account} holds today. If the money is in another account, change “Account paid from”.'**
   String forecastPutAsideMore(String amount, String names, String account);
 
   /// Forecast, under the chart of the account pay goes into (#417): the Safety net has money and no Paid from account, and there are several bank accounts it could be in. Paid from is the field in the category's Edit. name is the Safety net's name.
   ///
   /// In en, this message translates to:
-  /// **'{amount} is put aside in {name}. To show which account holds that money, choose Paid from in {name}.'**
+  /// **'{amount} is put aside in {name}. To show which account holds that money, choose “Account paid from” in {name}.'**
   String forecastPutAsideNoAccount(String amount, String name);
 
   /// Forecast, the box that opens from the “Spending” chip: the second worst-case switch, a checkbox (#760). On, everything in As needed categories built up for something later and in Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it.

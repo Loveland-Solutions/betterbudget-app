@@ -2428,7 +2428,7 @@
   "@planDeleteMenu": {
     "description": "Budget page, a category's menu (⋯ or right-click): red, opens a confirmation when the category has rows"
   },
-  "planCategoryName": "Category name",
+  "planCategoryName": "Category Name",
   "@planCategoryName": {
     "description": "Budget page, new category form: field hint"
   },
@@ -2782,7 +2782,7 @@
       }
     }
   },
-  "planFundSetPaidFrom": "Keeping it in a savings account? On the Budget page, open {category}’s Edit and set Paid from to that account. This step then shows how much you’ve moved there.",
+  "planFundSetPaidFrom": "Keeping it in a savings account? On the Budget page, open {category}’s Edit and set “Account paid from” to that account. This step then shows how much you’ve moved there.",
   "@planFundSetPaidFrom": {
     "description": "Savings page, safety net step: guidance when the category uses every account; Edit and Paid from are the Budget page’s own words",
     "placeholders": {
@@ -7688,7 +7688,6 @@
   "@planEdit": {
     "description": "Budget page, a category's menu (⋯ or right-click): opens everything about the category under its row; a double-click on the row does the same"
   },
-  "planEditName": "Name",
   "emojiChoose": "Choose an emoji",
   "@emojiChoose": {
     "description": "The square before a category's name (Budget page row, Edit, New category): a click opens the emoji list (#486)"
@@ -8180,9 +8179,6 @@
   "@planRowWillRead": {
     "description": "Budget page, Edit under a category's row: small caption over the category's row drawn as it will look after Save"
   },
-  "@planEditName": {
-    "description": "Budget page, Edit under a category's row: label over the field with the category's name"
-  },
   "planPaidFromChoose": "Choose an account",
   "@planPaidFromChoose": {
     "description": "Category Edit and New category, Paid from: the button before an account is chosen."
@@ -8230,9 +8226,13 @@
       }
     }
   },
+  "planAccountPaidFrom": "Account paid from:",
+  "@planAccountPaidFrom": {
+    "description": "New category window and a category's Edit, all three types: label of the dropdown of accounts, above Amount, since the account says the currency"
+  },
   "planLabelPaidFrom": "Paid from",
   "@planLabelPaidFrom": {
-    "description": "Budget page, Edit under a category's row, both answers: label of the dropdown of checkboxes over the accounts in the category's currency (cash, bank and cards), all checked to begin with; a dated plan's bill is scheduled in the one account left checked"
+    "description": "Phone, the entry screen: label of the row with the account a transaction is paid from"
   },
   "planUpTo": "up to {amount}",
   "@planUpTo": {
@@ -14707,9 +14707,9 @@
   "@planWorstAtOncePay": {"description": "As planWorstAtOnceMonth, for a budget that runs by paycheck rather than by month.", "placeholders": {"names": {"type": "String"}, "amount": {"type": "String"}}},
   "forecastPutAside": "{amount} of the money in this forecast is put aside for later: {names}.",
   "@forecastPutAside": {"description": "Forecast, a gray sentence under the chart (#417), on the computer and the phone: money saved in the Safety net, As needed categories built up for something later, Savings goals and dated costs is still in the balance the line draws, although it isn't there to spend. names is a list of category names.", "placeholders": {"amount": {"type": "String"}, "names": {"type": "String"}}},
-  "forecastPutAsideMore": "{amount} is put aside for later in {names}, more than {account} holds today. If the money is in another account, change Paid from.",
+  "forecastPutAsideMore": "{amount} is put aside for later in {names}, more than {account} holds today. If the money is in another account, change “Account paid from”.",
   "@forecastPutAsideMore": {"description": "In place of forecastPutAside when the categories hold more than the account they are paid from has today (#417): the money may be in another account, or may have been spent. names is a list of category names.", "placeholders": {"amount": {"type": "String"}, "names": {"type": "String"}, "account": {"type": "String"}}},
-  "forecastPutAsideNoAccount": "{amount} is put aside in {name}. To show which account holds that money, choose Paid from in {name}.",
+  "forecastPutAsideNoAccount": "{amount} is put aside in {name}. To show which account holds that money, choose “Account paid from” in {name}.",
   "@forecastPutAsideNoAccount": {"description": "Forecast, under the chart of the account pay goes into (#417): the Safety net has money and no Paid from account, and there are several bank accounts it could be in. Paid from is the field in the category's Edit. name is the Safety net's name.", "placeholders": {"amount": {"type": "String"}, "name": {"type": "String"}}},
   "planWorstFunds": "Count the money put aside as spent today",
   "@planWorstFunds": {"description": "Forecast, the box that opens from the “Spending” chip: the second worst-case switch, a checkbox (#760). On, everything in As needed categories built up for something later and in Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it."},

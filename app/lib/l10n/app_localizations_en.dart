@@ -1700,7 +1700,7 @@ class WordsEn extends Words {
   String get planDeleteMenu => 'Delete…';
 
   @override
-  String get planCategoryName => 'Category name';
+  String get planCategoryName => 'Category Name';
 
   @override
   String get planCancel => 'Cancel';
@@ -1921,7 +1921,7 @@ class WordsEn extends Words {
 
   @override
   String planFundSetPaidFrom(String category) {
-    return 'Keeping it in a savings account? On the Budget page, open $category’s Edit and set Paid from to that account. This step then shows how much you’ve moved there.';
+    return 'Keeping it in a savings account? On the Budget page, open $category’s Edit and set “Account paid from” to that account. This step then shows how much you’ve moved there.';
   }
 
   @override
@@ -5232,9 +5232,6 @@ class WordsEn extends Words {
   String get planEdit => 'Edit';
 
   @override
-  String get planEditName => 'Name';
-
-  @override
   String get emojiChoose => 'Choose an emoji';
 
   @override
@@ -5644,6 +5641,9 @@ class WordsEn extends Words {
   String planTakeOut(String amount, String date) {
     return 'You’ll need to take out about $amount by $date';
   }
+
+  @override
+  String get planAccountPaidFrom => 'Account paid from:';
 
   @override
   String get planLabelPaidFrom => 'Paid from';
@@ -10313,12 +10313,12 @@ class WordsEn extends Words {
 
   @override
   String forecastPutAsideMore(String amount, String names, String account) {
-    return '$amount is put aside for later in $names, more than $account holds today. If the money is in another account, change Paid from.';
+    return '$amount is put aside for later in $names, more than $account holds today. If the money is in another account, change “Account paid from”.';
   }
 
   @override
   String forecastPutAsideNoAccount(String amount, String name) {
-    return '$amount is put aside in $name. To show which account holds that money, choose Paid from in $name.';
+    return '$amount is put aside in $name. To show which account holds that money, choose “Account paid from” in $name.';
   }
 
   @override

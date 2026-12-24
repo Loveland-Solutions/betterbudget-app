@@ -6848,6 +6848,31 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     final fund = _asksType && type == CategoryType.fund;
     return [
       if (!_p.hasDate) ...[
+        // Above the amount: the account says which currency it is in
+        // (owner, 2026-12-24).
+        _accountsRow(
+          t,
+          // What This money is means for this account: spent within its
+          // period, the forecast takes it out a day at a time (#179);
+          // built up for later, it stays there (#404).
+          aside: switch (widget.data.accounts[_paidFrom]) {
+            final a? when _p.kind == PlanKind.each =>
+              _p.spentEach
+                  ? t.planPaidFromSpendHint(a.name)
+                  // Built up and swept back each period: it does not sit
+                  // in the account, so don't say it does (budget-app
+                  // review). The sentence is only for money that stays.
+                  : _p.rollover
+                  ? t.planPaidFromSaveHint(a.name)
+                  : null,
+            // With no account there is nothing for the forecast to take
+            // the money from, so the category changes no chart at all and
+            // nothing on screen would say why (#404).
+            null when _p.kind == PlanKind.each && _p.spentEach =>
+              t.planPaidFromNoneSpend,
+            _ => null,
+          },
+        ),
         _formRow(
           t.planAmount,
           amountField(
@@ -6970,30 +6995,50 @@ class _CategoryEditorState extends State<_CategoryEditor> {
               aside: t.planStopAtHint,
             ),
         ],
+      ] else ...[
         _accountsRow(
           t,
-          // What This money is means for this account: spent within its
-          // period, the forecast takes it out a day at a time (#179);
-          // built up for later, it stays there (#404).
-          aside: switch (widget.data.accounts[_paidFrom]) {
-            final a? when _p.kind == PlanKind.each =>
-              _p.spentEach
-                  ? t.planPaidFromSpendHint(a.name)
-                  // Built up and swept back each period: it does not sit
-                  // in the account, so don't say it does (budget-app
-                  // review). The sentence is only for money that stays.
-                  : _p.rollover
-                  ? t.planPaidFromSaveHint(a.name)
-                  : null,
-            // With no account there is nothing for the forecast to take
-            // the money from, so the category changes no chart at all and
-            // nothing on screen would say why (#404).
-            null when _p.kind == PlanKind.each && _p.spentEach =>
-              t.planPaidFromNoneSpend,
+          aside: switch ((paidAccount, dueText)) {
+            // A savings goal has no payment to confirm: the forecast
+            // expects its money on the date (#418).
+            (final a?, final due?)
+                when type == CategoryType.goal && draft != null =>
+              () {
+                final amount = formatRounded(draft.amount, currency: _currency);
+                // A card's forecast is what is owed, which goes up.
+                return switch ((a.isOwed, goalName.isEmpty)) {
+                  (true, true) => t.planGoalPaidFromHintOwedNoName(
+                    a.name,
+                    amount,
+                    due,
+                  ),
+                  (true, false) => t.planGoalPaidFromHintOwed(
+                    a.name,
+                    amount,
+                    due,
+                    goalName,
+                  ),
+                  (false, true) => t.planGoalPaidFromHintNoName(
+                    a.name,
+                    amount,
+                    due,
+                  ),
+                  (false, false) => t.planGoalPaidFromHint(
+                    a.name,
+                    amount,
+                    due,
+                    goalName,
+                  ),
+                };
+              }(),
+            (final a?, _) when type == CategoryType.goal =>
+              t.planGoalPaidFromHintNone(a.name),
+            (final a?, final due?) => t.planPaidFromHint(a.name, due),
+            // No date yet: what's left to do (#163).
+            (final a?, null) => t.planPaidFromHintNone(a.name),
             _ => null,
           },
         ),
-      ] else ...[
         _formRow(
           t.planAmount,
           amountField(
@@ -7037,49 +7082,6 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                 .where((s) => s.id == draft?.payScheduleId)
                 .firstOrNull,
           ),
-        ),
-        _accountsRow(
-          t,
-          aside: switch ((paidAccount, dueText)) {
-            // A savings goal has no payment to confirm: the forecast
-            // expects its money on the date (#418).
-            (final a?, final due?)
-                when type == CategoryType.goal && draft != null =>
-              () {
-                final amount = formatRounded(draft.amount, currency: _currency);
-                // A card's forecast is what is owed, which goes up.
-                return switch ((a.isOwed, goalName.isEmpty)) {
-                  (true, true) => t.planGoalPaidFromHintOwedNoName(
-                    a.name,
-                    amount,
-                    due,
-                  ),
-                  (true, false) => t.planGoalPaidFromHintOwed(
-                    a.name,
-                    amount,
-                    due,
-                    goalName,
-                  ),
-                  (false, true) => t.planGoalPaidFromHintNoName(
-                    a.name,
-                    amount,
-                    due,
-                  ),
-                  (false, false) => t.planGoalPaidFromHint(
-                    a.name,
-                    amount,
-                    due,
-                    goalName,
-                  ),
-                };
-              }(),
-            (final a?, _) when type == CategoryType.goal =>
-              t.planGoalPaidFromHintNone(a.name),
-            (final a?, final due?) => t.planPaidFromHint(a.name, due),
-            // No date yet: what's left to do (#163).
-            (final a?, null) => t.planPaidFromHintNone(a.name),
-            _ => null,
-          },
         ),
         _formRow(
           eachLabel,
@@ -7408,7 +7410,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     final chosen = widget.data.accounts[_paidFrom];
     final missing = _tried && _wantsPaidFrom;
     return _formRow(
-      t.planLabelPaidFrom,
+      t.planAccountPaidFrom,
       SizedBox(
         height: 34,
         child: MenuAnchor(
@@ -7459,9 +7461,14 @@ class _CategoryEditorState extends State<_CategoryEditor> {
               color: missing ? Mid.coral : null,
               trailing: Icons.expand_more_rounded,
               active: _accountsMenu.isOpen,
-              onTap: () => _accountsMenu.isOpen
-                  ? _accountsMenu.close()
-                  : _accountsMenu.open(),
+              onTap: () {
+                // The date's calendar steps aside, as for the other
+                // dropdowns.
+                if (_dateFocus.hasFocus) _panelFocus.requestFocus();
+                _accountsMenu.isOpen
+                    ? _accountsMenu.close()
+                    : _accountsMenu.open();
+              },
             ),
           ),
         ),
@@ -7705,6 +7712,9 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                               cards,
                               const SizedBox(height: 20),
                             ],
+                            // The icon goes before the name, so it's asked
+                            // above it (owner, 2026-12-24).
+                            _emojiRow(t),
                             // The name is the heading; the currency sits
                             // quiet beside it, set once.
                             Row(
@@ -7718,7 +7728,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                                       maxWidth: 384,
                                     ),
                                     child: Tooltip(
-                                      message: t.planEditName,
+                                      message: t.planCategoryName,
                                       waitDuration: const Duration(
                                         milliseconds: 600,
                                       ),
@@ -7731,7 +7741,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                                         onSubmitted: (_) => _save(),
                                         decoration: InputDecoration(
                                           isDense: true,
-                                          hintText: t.planEditName,
+                                          hintText: t.planCategoryName,
                                           hintStyle: onest(19, color: Mid.ink3),
                                           contentPadding:
                                               const EdgeInsets.fromLTRB(
@@ -7773,7 +7783,6 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                                 ),
                               ),
                             const SizedBox(height: 22),
-                            _emojiRow(t),
                             // In Edit, under the name it heads.
                             if (cards != null && !widget.isNew) ...[
                               cards,

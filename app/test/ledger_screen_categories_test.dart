@@ -453,7 +453,10 @@ void main() {
         ),
         '50000',
       );
-      await reveal(tester, find.byKey(const ValueKey('money-accounts')));
+      // The panel scrolls itself into view a moment after it grows.
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      await shown(tester, find.byKey(const ValueKey('money-accounts')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('money-accounts')));
       await tester.pumpAndSettle();
@@ -467,6 +470,7 @@ void main() {
         ),
         findsOneWidget,
       );
+      await shown(tester, find.byKey(const ValueKey('edit-save')));
       await tapAndWait(tester, find.byKey(const ValueKey('edit-save')));
       await reload();
       expect(data.accounts[gifts]!.name, 'Presents');
@@ -691,10 +695,11 @@ void main() {
       final tdb = (await load()).balanceSheetAccounts
           .firstWhere((a) => a.name == 'TDB Checking')
           .id;
-      await reveal(tester, find.byKey(const ValueKey('money-accounts')));
+      await shown(tester, find.byKey(const ValueKey('money-accounts')));
       await tester.pumpAndSettle();
       await tap('money-accounts');
       await tap('money-account-$tdb');
+      await shown(tester, find.byKey(const ValueKey('new-category-another')));
       await tap('new-category-another');
 
       // The window stays, empty for the next, and says what went in. The
@@ -788,6 +793,22 @@ void main() {
         384,
       );
       expect(find.text('Category Icon'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Category Icon')).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('edit-name'))).dy),
+      );
+      expect(find.text('Category Name'), findsOneWidget);
+      expect(find.text('Account paid from:'), findsOneWidget);
+      // The account says which currency the amount is in, so it's first.
+      for (final k in ['bill', 'goal', 'dayToDay']) {
+        await tap('plan-type-$k');
+        expect(
+          tester.getTopLeft(find.byKey(const ValueKey('money-accounts'))).dy,
+          lessThan(
+            tester.getTopLeft(find.byKey(const ValueKey('plan-amount'))).dy,
+          ),
+        );
+      }
       // The amount can vary, except on a goal.
       const varies =
           'It’s okay if the amount varies. You can update the amount later.';
@@ -916,14 +937,14 @@ void main() {
           .data!;
       // One dollar account: it's named.
       await editCategory(tester, 'Car insurance');
-      await reveal(tester, find.byKey(const ValueKey('money-accounts')));
+      await shown(tester, find.byKey(const ValueKey('money-accounts')));
       await tester.pumpAndSettle();
       expect(paidFrom(), 'AFCU Checking');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       // Several tugrik accounts: the one it's paid from (#180).
       await editCategory(tester, 'Groceries');
-      await reveal(tester, find.byKey(const ValueKey('money-accounts')));
+      await shown(tester, find.byKey(const ValueKey('money-accounts')));
       await tester.pumpAndSettle();
       expect(paidFrom(), 'TDB Checking');
       await tidy(tester, db);
