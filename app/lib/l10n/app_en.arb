@@ -7469,17 +7469,18 @@
     "description": "Popup after Fill categories, when they are in more than one currency",
     "placeholders": {"count": {"type": "int"}}
   },
-  "planTakeFrom": "Take from categories…",
-  "@planTakeFrom": {
-    "description": "Budget page: the button beside Short. Opens a window to pick which categories give money back."
+  "planReduce": "Reduce category amounts",
+  "@planReduce": {
+    "description": "Budget page: the button beside Add category while the budget is over-allocated, and the title of the window it opens, where money assigned to categories is taken back"
   },
-  "planTakeTitle": "Take from categories",
-  "@planTakeTitle": {
-    "description": "Title of the window that Take from categories… opens"
+  "planReduceIn": "Reduce {symbol} category amounts",
+  "@planReduceIn": {
+    "description": "The same button when two currencies are over-allocated at once; {symbol} like $",
+    "placeholders": {"symbol": {"type": "String"}}
   },
   "planTakeShort": "Still over-allocated by {amount}",
   "@planTakeShort": {
-    "description": "Take from categories window: how short the budget still is with the amounts typed so far",
+    "description": "Reduce category amounts window: how short the budget still is with the amounts typed so far",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -7488,11 +7489,11 @@
   },
   "planTakeEven": "No longer over-allocated",
   "@planTakeEven": {
-    "description": "Take from categories window: the amounts typed cover all of it, exactly"
+    "description": "Reduce category amounts window: the amounts typed cover all of it, exactly"
   },
   "planTakeSpare": "Left to assign: {amount}",
   "@planTakeSpare": {
-    "description": "Take from categories window: the amounts typed are more than it was short, so this much is left to assign",
+    "description": "Reduce category amounts window: the amounts typed are more than it was short, so this much is left to assign",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -7501,38 +7502,38 @@
   },
   "planTakeLeft": "{amount} left",
   "@planTakeLeft": {
-    "description": "Take from categories window: what a category has left. A click fills in how much to take.",
+    "description": "Reduce category amounts window: what a category has left. A click fills in how much to take.",
     "placeholders": {
       "amount": {
         "type": "String"
       }
     }
   },
-  "planTakeFill": "Take what’s needed from here",
+  "planTakeFill": "Reduce this category by what’s needed",
   "@planTakeFill": {
-    "description": "Tooltip on a category's amount left in the Take from categories window"
+    "description": "Tooltip on a category's amount left in the Reduce category amounts window"
   },
   "planTakePast": "{amount} more than it has left",
   "@planTakePast": {
-    "description": "Take from categories window, coral, under a category's name: more is typed than it has left",
+    "description": "Reduce category amounts window, coral, under a category's name: more is typed than it has left",
     "placeholders": {
       "amount": {
         "type": "String"
       }
     }
   },
-  "planTakeConfirm": "Take {amount}",
+  "planTakeConfirm": "Reduce by {amount}",
   "@planTakeConfirm": {
-    "description": "Take from categories window: the button that does it",
+    "description": "Reduce category amounts window: the button that does it",
     "placeholders": {
       "amount": {
         "type": "String"
       }
     }
   },
-  "planTook": "{count, plural, =1{Took {amount} from 1 category} other{Took {amount} from {count} categories}}",
+  "planTook": "{count, plural, =1{Reduced 1 category by {amount}} other{Reduced {count} categories by {amount}}}",
   "@planTook": {
-    "description": "Toast and undo history label after Take from categories…",
+    "description": "Toast and undo history label after Reduce category amounts",
     "placeholders": {
       "count": {
         "type": "int"
@@ -13331,7 +13332,7 @@
   "@phoneWalkAssignNoPay": {"description": "Phone's walkthrough band, the assign step, before any money is there and with no regular income."},
   "phoneWalkDone": "“{step}” done",
   "@phoneWalkDone": {"description": "Phone snack bar after That’s all my bills or That’s all my everyday spending on the walkthrough band, with Undo. step is the step's name, such as Bills.", "placeholders": {"step": {"type": "String"}}},
-  "walkAssignShort": "You’ve assigned more than you have. Take some back from a category, or wait for more money to come in.",
+  "walkAssignShort": "You’ve assigned more than you have. Reduce a category’s amount, or wait for more money to come in.",
   "@walkAssignShort": {"description": "Walkthrough band, the assign step, when more is assigned than there is (Not assigned below zero). Both computer and phone."},
   "phoneStartRestoreNote": "I have a backup file, saved with Back up to… in Settings. This phone gets its own copy.",
   "@phoneStartRestoreNote": {

@@ -1651,7 +1651,7 @@ void main() {
     });
 
     testWidgets(
-      'Over-allocated: Take from categories… takes money back from the ones '
+      'Over-allocated: Reduce category amounts takes money back from the ones '
       'picked, with one undo (owner, 2026-12-24)',
       (tester) async {
         final db = await pumpLedger(tester, size: const Size(1440, 960));
@@ -1687,6 +1687,13 @@ void main() {
         );
 
         final button = find.byKey(const ValueKey('take-back'));
+        // Beside Add category, where Fill categories is while there's money
+        // left (owner, 2026-12-24).
+        expect(
+          tester.getRect(find.byKey(const ValueKey('add-category'))).left -
+              tester.getRect(button).right,
+          10,
+        );
         Finder left(int c) => find.byKey(ValueKey('take-back-left-$c'));
         String after() => tester
             .widget<Text>(find.byKey(const ValueKey('take-back-after')))
@@ -1740,7 +1747,7 @@ void main() {
 
         expect(await given(gifts), 17825900);
         expect(await given(tuition), 140000000);
-        expect(find.text('Took ₮350,000 from 2 categories'), findsOneWidget);
+        expect(find.text('Reduced 2 categories by ₮350,000'), findsOneWidget);
         expect(find.text('Left to assign'), findsOneWidget);
         expect(button, findsNothing);
         expect(colorOf('left-$gifts'), Mid.green);

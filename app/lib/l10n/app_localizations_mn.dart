@@ -4937,10 +4937,12 @@ class WordsMn extends Words {
   }
 
   @override
-  String get planTakeFrom => 'Ангиллаас буцаан авах…';
+  String get planReduce => 'Ангиллын дүнг бууруулах';
 
   @override
-  String get planTakeTitle => 'Ангиллаас буцаан авах';
+  String planReduceIn(String symbol) {
+    return '$symbol ангиллын дүнг бууруулах';
+  }
 
   @override
   String planTakeShort(String amount) {
@@ -4961,7 +4963,7 @@ class WordsMn extends Words {
   }
 
   @override
-  String get planTakeFill => 'Хэрэгтэйг эндээс авах';
+  String get planTakeFill => 'Энэ ангиллыг хэрэгтэй хэмжээгээр бууруулах';
 
   @override
   String planTakePast(String amount) {
@@ -4970,7 +4972,7 @@ class WordsMn extends Words {
 
   @override
   String planTakeConfirm(String amount) {
-    return '$amount авах';
+    return '$amount-өөр бууруулах';
   }
 
   @override
@@ -4978,7 +4980,7 @@ class WordsMn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count ангиллаас $amount авлаа',
+      other: '$count ангиллыг $amount-өөр бууруулсан',
     );
     return '$_temp0';
   }

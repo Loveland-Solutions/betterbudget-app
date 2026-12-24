@@ -68,7 +68,7 @@ class _BudgetPage extends StatefulWidget {
   /// what undo calls it.
   final void Function(String key, String label) onWalkPass;
 
-  /// "Take from categories…", after its window: how much goes back from
+  /// "Reduce category amounts", after its window: how much goes back from
   /// each category in the period.
   final void Function(BudgetSpan, Map<AccountInfo, int>) onTakeBack;
 
@@ -1535,9 +1535,9 @@ class _BudgetPageState extends State<_BudgetPage> {
       }
     }
 
-    // The one button beside a currency's figure, while it's over-allocated.
-    Widget? topButton(BudgetPool p) {
-      if (finished || p.notAssigned >= 0) return null;
+    // Reduce category amounts, in the same place while a currency is
+    // over-allocated (owner, 2026-12-24): the window that takes money back.
+    Widget? reduceButton(BudgetPool p, {required bool several}) {
       final c = p.currency;
       final tag = c == budget.currency ? '' : '-${c.code}';
       final found = [
@@ -1561,9 +1561,14 @@ class _BudgetPageState extends State<_BudgetPage> {
         ...found.where((x) => x.due != null).toList()
           ..sort((a, b) => b.due!.compareTo(a.due!)),
       ];
-      return _TopButton(
+      return _PrimaryButton(
         key: ValueKey('take-back$tag'),
-        label: t.planTakeFrom,
+        // Two currencies over at once: each button says which it is for.
+        label: several ? t.planReduceIn(c.prefix) : t.planReduce,
+        icon: Icons.north_rounded,
+        color: Mid.gold,
+        ink: Mid.onAccent,
+        tooltip: '',
         onTap: () async {
           setState(() => _editing = null);
           final took = await showDialog<Map<AccountInfo, int>>(
@@ -1581,10 +1586,14 @@ class _BudgetPageState extends State<_BudgetPage> {
       );
     }
 
+    final over = finished
+        ? const <BudgetPool>[]
+        : budget.pools.where((p) => p.notAssigned < 0).toList();
+
     // The page's top (owner, 2026-12-24: "This is cluttered and confusing,
     // and there's too much text", then: "Showing more information than they
-    // need is not helpful"): the period and one number, with one button
-    // while it's over-allocated. What
+    // need is not helpful"): the period and one number. Its buttons
+    // stand by the list they change, beside Add category. What
     // made the number is on the rows below. Each currency has its own.
     Widget keyCard() {
       final shown = [
@@ -1654,7 +1663,6 @@ class _BudgetPageState extends State<_BudgetPage> {
                     tag: p.currency == budget.currency
                         ? ''
                         : '-${p.currency.code}',
-                    button: topButton(p),
                   ),
               ],
             ),
@@ -2049,6 +2057,12 @@ class _BudgetPageState extends State<_BudgetPage> {
                                   ),
                                   const SizedBox(width: 10),
                                 ],
+                                for (final p in over)
+                                  if (reduceButton(p, several: over.length > 1)
+                                      case final button?) ...[
+                                    button,
+                                    const SizedBox(width: 10),
+                                  ],
                                 _PrimaryButton(
                                   key: const ValueKey('add-category'),
                                   label: t.planAddCategory,
@@ -2073,7 +2087,7 @@ class _BudgetPageState extends State<_BudgetPage> {
 
 const double _amountWidth = 136;
 
-/// One currency's figure at the top of the Budget page, and its button:
+/// One currency's figure at the top of the Budget page:
 /// what's left to assign, green; nothing left, ordinary ink; or how far
 /// short it is, coral.
 class _TopFigure extends StatelessWidget {
@@ -2081,14 +2095,12 @@ class _TopFigure extends StatelessWidget {
     required this.amount,
     required this.currency,
     required this.tag,
-    required this.button,
   });
   final int amount;
   final Currency currency;
 
   /// Ends the keys of a currency that isn't the budget's own.
   final String tag;
-  final Widget? button;
 
   @override
   Widget build(BuildContext context) {
@@ -2097,8 +2109,8 @@ class _TopFigure extends StatelessWidget {
     // Whole tugriks, never better than it is: up while over-allocated, down
     // while there is some left. Its size is for reading at a glance, and
     // two more digits doubled its width (owner, 2026-12-24: "the 'short'
-    // font is huge"). The rows and the window the button opens have the
-    // rest.
+    // font is huge"). The rows and the window that reduces amounts
+    // have the rest.
     const whole = 100;
     final shown = currency != Currency.mnt
         ? amount.abs()
@@ -2115,73 +2127,27 @@ class _TopFigure extends StatelessWidget {
           style: onest(15, color: Mid.ink2),
         ),
         const SizedBox(height: 4),
-        // As tall as the button, with one or without, so two currencies'
-        // figures are level.
-        SizedBox(
-          height: _TopButton.height,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _Highlightable(
-                child: Text(
-                  formatShort(shown, currency: currency),
-                  key: ValueKey(
-                    short ? 'assigned-over$tag' : 'not-assigned$tag',
-                  ),
-                  style: onest(
-                    32,
-                    // No taller than the row the button stands in, and
-                    // the digits' middle is level with the button's.
-                    height: 1.2,
-                    weight: 700,
-                    letterSpacing: -0.4,
-                    color: short
-                        ? Mid.coral
-                        : shown > 0
-                        ? Mid.green
-                        : null,
-                    tabular: true,
-                  ),
-                ),
-              ),
-              if (button case final button?) ...[
-                const SizedBox(width: 32),
-                button,
-              ],
-            ],
+        _Highlightable(
+          child: Text(
+            formatShort(shown, currency: currency),
+            key: ValueKey(short ? 'assigned-over$tag' : 'not-assigned$tag'),
+            style: onest(
+              32,
+              height: 1.2,
+              weight: 700,
+              letterSpacing: -0.4,
+              color: short
+                  ? Mid.coral
+                  : shown > 0
+                  ? Mid.green
+                  : null,
+              tabular: true,
+            ),
           ),
         ),
       ],
     );
   }
-}
-
-/// The one button beside the figure at the top of the Budget page, while
-/// some money has to come back.
-class _TopButton extends StatelessWidget {
-  const _TopButton({super.key, required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  static const double height = 40;
-
-  @override
-  Widget build(BuildContext context) => Hoverable(
-    onTap: onTap,
-    builder: (hover) => Container(
-      height: height,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      decoration: BoxDecoration(
-        color: hover ? Mid.raised : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: Mid.ink2.withValues(alpha: hover ? 0.9 : 0.6),
-        ),
-      ),
-      child: Text(label, style: onest(14, weight: 600, color: Mid.ink)),
-    ),
-  );
 }
 
 /// Where the tabs end and the panel's top edge is: the chosen tab is one

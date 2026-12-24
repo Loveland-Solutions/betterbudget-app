@@ -5110,10 +5110,12 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planTakeFrom => 'Take from categories…';
+  String get planReduce => 'Reduce category amounts';
 
   @override
-  String get planTakeTitle => 'Take from categories';
+  String planReduceIn(String symbol) {
+    return 'Reduce $symbol category amounts';
+  }
 
   @override
   String planTakeShort(String amount) {
@@ -5134,7 +5136,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planTakeFill => 'Take what’s needed from here';
+  String get planTakeFill => 'Reduce this category by what’s needed';
 
   @override
   String planTakePast(String amount) {
@@ -5143,7 +5145,7 @@ class WordsEn extends Words {
 
   @override
   String planTakeConfirm(String amount) {
-    return 'Take $amount';
+    return 'Reduce by $amount';
   }
 
   @override
@@ -5151,8 +5153,8 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Took $amount from $count categories',
-      one: 'Took $amount from 1 category',
+      other: 'Reduced $count categories by $amount',
+      one: 'Reduced 1 category by $amount',
     );
     return '$_temp0';
   }
@@ -9181,7 +9183,7 @@ class WordsEn extends Words {
 
   @override
   String get walkAssignShort =>
-      'You’ve assigned more than you have. Take some back from a category, or wait for more money to come in.';
+      'You’ve assigned more than you have. Reduce a category’s amount, or wait for more money to come in.';
 
   @override
   String get phoneStartRestoreNote =>

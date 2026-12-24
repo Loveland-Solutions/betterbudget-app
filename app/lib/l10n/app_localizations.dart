@@ -7193,64 +7193,64 @@ abstract class Words {
   /// **'Filled {count} categories'**
   String planFilledCount(int count);
 
-  /// Budget page: the button beside Short. Opens a window to pick which categories give money back.
+  /// Budget page: the button beside Add category while the budget is over-allocated, and the title of the window it opens, where money assigned to categories is taken back
   ///
   /// In en, this message translates to:
-  /// **'Take from categories…'**
-  String get planTakeFrom;
+  /// **'Reduce category amounts'**
+  String get planReduce;
 
-  /// Title of the window that Take from categories… opens
+  /// The same button when two currencies are over-allocated at once; {symbol} like $
   ///
   /// In en, this message translates to:
-  /// **'Take from categories'**
-  String get planTakeTitle;
+  /// **'Reduce {symbol} category amounts'**
+  String planReduceIn(String symbol);
 
-  /// Take from categories window: how short the budget still is with the amounts typed so far
+  /// Reduce category amounts window: how short the budget still is with the amounts typed so far
   ///
   /// In en, this message translates to:
   /// **'Still over-allocated by {amount}'**
   String planTakeShort(String amount);
 
-  /// Take from categories window: the amounts typed cover all of it, exactly
+  /// Reduce category amounts window: the amounts typed cover all of it, exactly
   ///
   /// In en, this message translates to:
   /// **'No longer over-allocated'**
   String get planTakeEven;
 
-  /// Take from categories window: the amounts typed are more than it was short, so this much is left to assign
+  /// Reduce category amounts window: the amounts typed are more than it was short, so this much is left to assign
   ///
   /// In en, this message translates to:
   /// **'Left to assign: {amount}'**
   String planTakeSpare(String amount);
 
-  /// Take from categories window: what a category has left. A click fills in how much to take.
+  /// Reduce category amounts window: what a category has left. A click fills in how much to take.
   ///
   /// In en, this message translates to:
   /// **'{amount} left'**
   String planTakeLeft(String amount);
 
-  /// Tooltip on a category's amount left in the Take from categories window
+  /// Tooltip on a category's amount left in the Reduce category amounts window
   ///
   /// In en, this message translates to:
-  /// **'Take what’s needed from here'**
+  /// **'Reduce this category by what’s needed'**
   String get planTakeFill;
 
-  /// Take from categories window, coral, under a category's name: more is typed than it has left
+  /// Reduce category amounts window, coral, under a category's name: more is typed than it has left
   ///
   /// In en, this message translates to:
   /// **'{amount} more than it has left'**
   String planTakePast(String amount);
 
-  /// Take from categories window: the button that does it
+  /// Reduce category amounts window: the button that does it
   ///
   /// In en, this message translates to:
-  /// **'Take {amount}'**
+  /// **'Reduce by {amount}'**
   String planTakeConfirm(String amount);
 
-  /// Toast and undo history label after Take from categories…
+  /// Toast and undo history label after Reduce category amounts
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Took {amount} from 1 category} other{Took {amount} from {count} categories}}'**
+  /// **'{count, plural, =1{Reduced 1 category by {amount}} other{Reduced {count} categories by {amount}}}'**
   String planTook(int count, String amount);
 
   /// Sidebar: tooltip on the count beside Ledger; a click lists them
@@ -12394,7 +12394,7 @@ abstract class Words {
   /// Walkthrough band, the assign step, when more is assigned than there is (Not assigned below zero). Both computer and phone.
   ///
   /// In en, this message translates to:
-  /// **'You’ve assigned more than you have. Take some back from a category, or wait for more money to come in.'**
+  /// **'You’ve assigned more than you have. Reduce a category’s amount, or wait for more money to come in.'**
   String get walkAssignShort;
 
   /// Phone app, first launch with no ledger: under Restore from backup.

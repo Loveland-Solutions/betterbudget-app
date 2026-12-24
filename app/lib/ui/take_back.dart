@@ -1,6 +1,6 @@
 part of 'ledger_screen.dart';
 
-/// "Take from categories…", the one button at the top of the Budget page
+/// "Reduce category amounts", the button beside Add category on the Budget page
 /// while it is short (owner, 2026-12-24): each category with money left,
 /// and how much of it goes back. Moving money from one category to another
 /// wouldn't make the budget less short, so this only takes. Clicking what a
@@ -104,7 +104,7 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.planTakeTitle,
+                    t.planReduce,
                     style: onest(17, weight: 600, letterSpacing: -0.2),
                   ),
                   const SizedBox(height: 6),
