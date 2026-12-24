@@ -684,10 +684,10 @@ void main() {
           await tester.runAsync<String?>(() => db.preference(key));
       expect(await pref(BudgetKeys.hadBefore(Currency.mnt)), '50000000');
       expect(find.byKey(const ValueKey('had-before-done')), findsOneWidget);
-      // What it made of Not assigned, so a figure mistyped shows at once.
+      // What it made of Left to assign, so a figure mistyped shows at once.
       expect(
         find.textContaining(
-          'Had before the budget: ₮500,000.00 · Not assigned is now ',
+          'Had before the budget: ₮500,000.00 · Left to assign is now ',
         ),
         findsOneWidget,
       );

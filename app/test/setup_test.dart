@@ -1052,9 +1052,7 @@ void main() {
   }
 
   testWidgets('after setup, Budget walks through bills, a credit card’s '
-      'bill, day-to-day and Assign, then gives way to Savings (#475)', (
-    tester,
-  ) async {
+      'bill, day-to-day and Assign, then is gone (#475)', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await open(tester, db);
     await add(tester, 'setup-add-bank', 'TDB Checking', '1,000,000');
@@ -1149,23 +1147,23 @@ void main() {
     );
     await press(tester, 'walk-add-day');
     expect(find.byKey(const ValueKey('plan-date')), findsNothing);
-    await addCategory(tester, 'Groceries', '400,000', paidFrom: tdb.id);
+    await addCategory(tester, 'Groceries', '200,000', paidFrom: tdb.id);
     await press(tester, 'walk-pass');
-    // Assign points to the button above rather than being a second one.
+    // Assign points to the button below rather than being a second one.
     expect(
       find.text(
-        'Now give each category its money: Assign what’s planned, above, '
+        'Now give each category its money: Fill categories, below, '
         'gives each one its plan’s amount.',
       ),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const ValueKey('assign-planned')));
+    await tester.tap(find.byKey(const ValueKey('fill-categories')));
     await settle(tester);
     await settle(tester);
-    // Every plan has its money: the walk is done, and Savings takes the
-    // spot.
+    // Every plan has its money: the walk is done, and nothing takes its
+    // place (owner, 2026-12-24).
     expect(find.byKey(const ValueKey('walk-band')), findsNothing);
-    expect(find.byKey(const ValueKey('step-band')), findsOneWidget);
+    expect(find.byKey(const ValueKey('budget-next')), findsNothing);
     await tidy(tester, db);
   });
 

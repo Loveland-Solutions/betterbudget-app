@@ -562,8 +562,8 @@ void main() {
     expect(find.text('From September'), findsNothing);
   });
 
-  testWidgets('a category on Budget takes an Assigned amount, Assign what’s '
-      'planned and Clear Assigned, each with Undo (#528)', (tester) async {
+  testWidgets('a category on Budget takes an Assigned amount, Fill '
+      'category and Clear Assigned, each with Undo (#528)', (tester) async {
     late AppDatabase db;
     late LedgerData data;
     late int groceries;
@@ -632,7 +632,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle();
     expect(assigned(), before);
-    // Assign what's planned sets it to its plan's amount, Undo undoes it.
+    // Fill category sets it to its plan's amount, Undo undoes it.
     await tester.tap(find.byKey(ValueKey('open-planned-$groceries')));
     await settle();
     expect(assigned(), 30000000);

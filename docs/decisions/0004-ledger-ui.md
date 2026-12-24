@@ -10187,7 +10187,7 @@ every two weeks budget a full month of groceries that the money there can't cove
 rule: "we should go back to the rule of only budget what you have, but then add the rule
 of like it's okay to show a forecast as long as you delineate between the two."
 
-**Not built.** It reverses "Income still to come counts from the period's first day" and
+**Built for the Budget page in 0.200.0** ("The top of Budget: the pay period, one number, one button", below); the forecast is still #830. It reverses "Income still to come counts from the period's first day" and
 "not the bank" (2026-11-14, "The budget counts income against outflow, not the bank").
 How Budget will show it wasn't discussed: the owner is on the Ledger page's forecast
 first. The open question there is theirs: a set amount on a date is easy to draw, money
@@ -10353,3 +10353,74 @@ screen and from the budget screen. It clutters things up."
   (owner, the same day: "remove the 'move money' function"), on the computer or the phone.
   A click on Left still opens the list that moves money, and on the phone Move money is
   still in a row tapped open. "₮8,000 under plan" in gray stays.
+
+## The top of Budget: the pay period, one number, one button (owner, 2026-12-24)
+
+The owner, of the sum on end and the card beside it: "This is cluttered and confusing, and
+there's too much text. We want an intuitive interface." Then, of the sketches: "the
+absolute worst think a budget can do is to make them think they have more money than they
+do." And of what belongs there: "Showing more information than they need is not helpful."
+On the pictures of it: "Build it". Computer only; the phone keeps its card.
+
+- **The top holds the period, one number and one button.** **Left to assign** in green, in
+  ordinary ink at ₮0, or **Over-allocated** in coral, whatever made it so. "Not assigned" is
+  gone as a name, on the phone too. A currency beside the budget's own has its own number
+  and button.
+- **Only money that has arrived counts** (this builds "Only budget what you have" above).
+  Regular income still to come is no part of the number, on the computer or the phone,
+  even once its day has passed, until it is in the ledger. The Income tab still says what's
+  to come. This takes back "Income still to come counts from the period's first day"
+  (2026-11-14). It is still income, never the bank's balance.
+- **Fill categories** gives each category its plan's amount, and stops when the money runs
+  out: the payments by their date, then As needed, then Savings goals, then the Safety net.
+  It was **Assign what's planned**, green, beside the number, until the owner saw it: "I
+  don't like the 'Assign what's planned' button. Let's think of a better title, and put it
+  next to the add category button in a different color." It is blue, left of Add category,
+  only while there is money left to assign and a category to give it to; one button for
+  every currency. On the phone a category tapped open has **Fill category · ₮400,000**. The
+  first amount ever makes earlier spending count, and the button allows for it.
+- **Fix over-allocation** takes the same place, in gold, the color of Assigned, while
+  it is Over-allocated, and its window has the same name. It was "Take from categories…",
+  beside the number, until the owner saw it: "Take what from categories? That's a weird
+  thing to say… It has to be a statement that stands on its own. Also, it's still in the
+  wrong place." Then "Reduce category amounts", and the owner asked: "What does reduce
+  category amounts mean?" The name uses the word already beside the number, and the window
+  says what to do: "Choose which categories get less money." The top left holds only the
+  number and its label, on one line ("let's not waste vertical space by putting
+  'over-allocated' above the number"). Moving money between
+  categories wouldn't make the budget less short, so its window only takes: the categories
+  with money left, a click on what one has fills in what is still needed, and the line
+  under the title says what it still comes to. Payments not made yet are last in the list,
+  the soonest at the end. Taking past what one has is said, not
+  stopped, and doesn't count toward it. One Undo.
+- **What left the top went to where it's fixed.** Overspent is said on the row, in coral.
+  How far along the Safety net is is on its own row, "₮700,000 of ₮1,800,000", in today's
+  period; assigning to it is on Savings. The Total row has Left, and counts the Safety net,
+  so it stands last. Transactions with no category are a count beside **Ledger** in the
+  sidebar, and a click lists them. While the budget is short, no Left is green, and its
+  total is coral.
+- A new budget still gets the start question and the first steps under the number, until
+  they're answered.
+- **Seen with their own amounts, the first build was sent back** (owner, the same day:
+  "This isn't what you showed on the mockup. Things are now disjointed, the 'short' font is
+  huge (change 'short' to 'Over-allocated')"). The pictures had ₮350,000; millions with
+  hundredths at 44 points ran half as wide again, and the button sat off its line. The
+  number is 32 points, in whole tugriks (up while over-allocated, down while some is left,
+  so it never reads better than it is). A mockup
+  is drawn with amounts as long as real ones, and the built page is put beside it before
+  the owner sees it.
+- **Money a later period was already given is not left in this one** (2026-12-24, settled
+  along the owner's rule, not asked): ₮500,000 of December's given to January leaves
+  December ₮500,000 less, below zero too. A month that is over shows only what is still
+  there. The phone's sum has a line for it. Figured, never stored.
+- **Paying off what a card or loan already owed when the budget began takes it off the
+  number** (the same), when no category pays it; paying for what was bought since doesn't,
+  since that was counted when it was bought. As for a category that pays a card (#461), the
+  first payments pay the old debt. The phone's sum names it "Old card and loan debt paid",
+  and Savings keeps back only what is left of the month's payment.
+
+Rejected: A, one number over the old sum; B, a bar, solid for the money here and dashed for
+the money to come ("B is confusing"); C, a short sum; D, You have now and Coming in two
+boxes; E, only the money now, with Coming beside it. Gone with them: the sum's lines, the
+Spent sentence and card (2026-11-26, the Total row says it), and the Savings step's band
+(2026-11-17), with the button on it that offered a debt's extra payment.

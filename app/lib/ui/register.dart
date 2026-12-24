@@ -619,13 +619,12 @@ class RegisterPanel extends StatelessWidget {
               r.cleared == Cleared.uncleared && !cashIds.contains(r.accountId),
         )
         .length;
-    // A transfer into another budget with no category yet waits too
-    // (#675, piece 4): it's spent here with none.
-    bool waiting(RegisterRow r) =>
-        ((uncategorizedId != null && r.categoryId == uncategorizedId) ||
-            _spendsWithNone(r)) &&
-        !(uncategorizedFrom?.isAfter(r.date) ?? false) &&
-        !(uncategorizedTo?.isBefore(r.date) ?? false);
+    bool waiting(RegisterRow r) => waitsForCategory(
+      r,
+      uncategorizedId: uncategorizedId,
+      from: uncategorizedFrom,
+      to: uncategorizedTo,
+    );
     final uncategorized = posted.where(waiting).length;
     // The last one categorized: the tab goes, and so does its filter.
     final filter =
@@ -1816,6 +1815,21 @@ class _BulkActionsState extends State<_BulkActions> {
     );
   }
 }
+
+/// Whether [r] waits for a category, on a day from [from] to [to]: one in
+/// Not categorized, or a transfer into another budget with none (#675,
+/// piece 4), which is spent here all the same. What the Not categorized tab
+/// lists, and the count beside Ledger in the sidebar.
+bool waitsForCategory(
+  RegisterRow r, {
+  required int? uncategorizedId,
+  required DateTime? from,
+  required DateTime? to,
+}) =>
+    ((uncategorizedId != null && r.categoryId == uncategorizedId) ||
+        (r.betweenBudgets && r.amount < 0 && r.spentAs == null)) &&
+    !(from?.isAfter(r.date) ?? false) &&
+    !(to?.isBefore(r.date) ?? false);
 
 /// An outlined button, so it reads as a button and not a label.
 class BarButton extends StatelessWidget {

@@ -4,7 +4,7 @@
 /// locked, and any step can be set aside. Pure Dart: no database, no Flutter.
 library;
 
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'budget.dart';
 import 'goals.dart';
@@ -478,8 +478,6 @@ class Readiness {
     required this.notAssigned,
     required this.overAssigned,
     required this.spokenFor,
-    required this.toCome,
-    required this.paidFromCategory,
     required this.currency,
     required this.reached,
     required this.fundAssigned,
@@ -644,8 +642,11 @@ class Readiness {
       if (line.toAssign > covers) spokenFor += line.toAssign - covers;
     }
     // A card or loan paid by transfer, with no category its payments come
-    // out of, never comes off Not assigned: its month's payment (typed on
-    // Savings, else what was paid lately) is kept back.
+    // out of: its month's payment (typed on Savings, else what was paid
+    // lately) is kept back. Since the budget began, only what it already
+    // owed then, less what was paid this period: that came off Not
+    // assigned when it was paid, and what was bought on it since came out
+    // of its categories.
     final payments = {
       for (final a in open)
         if (a.isOwed) a.id: ?_payment(data, a),
@@ -660,7 +661,9 @@ class Readiness {
       if (c != null && !(data.accounts[c]?.deleted ?? true)) continue;
       final pays =
           payments[d.account.id]?.amount ?? paidLately[d.account.id] ?? 0;
-      spokenFor += pays < d.owed ? pays : d.owed;
+      final old = nowBudget.oldDebts[d.account.id];
+      final owed = old == null ? d.owed : min(old.owed, d.owed);
+      spokenFor += max(0, min(pays - (old?.paid ?? 0), owed));
     }
     final there = keptIn.fold(0, (s, a) => s + data.balanceOf(a.id));
     return Readiness._(
@@ -714,24 +717,6 @@ class Readiness {
       notAssigned: free > 0 ? free : 0,
       overAssigned: free < 0 ? -free : 0,
       spokenFor: spokenFor,
-      paidFromCategory: {
-        for (final d in consumer)
-          if (data.accounts[Budget.loanCategory(data, d.account.id)]
-              case final c?
-              when !c.deleted && !c.archived && c.currency == main)
-            d.account.id: (
-              category: c,
-              // What the month asks of it, when it has a plan; and what
-              // it has been given, this calendar month and in the period
-              // the Budget page is on today.
-              planned: budget.lines[c.id]?.plan?.planned,
-              assigned: budget.lines[c.id]?.assigned ?? 0,
-              assignedNow: nowBudget.lines[c.id]?.assigned ?? 0,
-            ),
-      },
-      toCome: nowBudget.pools
-          .where((p) => p.currency == main)
-          .fold(0, (s, p) => s + p.toCome),
       currency: main,
       reached: {
         for (final s in const [ReadyStep.oneMonth, ReadyStep.moreMonths])
@@ -797,13 +782,8 @@ class Readiness {
   /// payment on a card or loan that no category pays.
   final int spokenFor;
 
-  /// Pay the period still expects: it counts in Not assigned before it
-  /// has come, and the safety net must be money that is there.
-  final int toCome;
-
   /// What [step]'s Assign offers the safety net: what's not assigned less
-  /// what is spoken for or hasn't come yet, whichever is more (pay to come
-  /// can cover the plans), no more than fills it; 0 while a month isn't
+  /// what is spoken for, no more than fills it; 0 while a month isn't
   /// known.
   int offerFor(ReadyStep step) {
     final toGo = targetOf(step) - fundLeft;
@@ -817,49 +797,9 @@ class Readiness {
     return spare <= 0 ? 0 : spare - spare % currency.scale;
   }
 
-  /// What of Not assigned is really spare: not spoken for, and not pay
-  /// still to come.
-  int get _spare => notAssigned - (spokenFor > toCome ? spokenFor : toCome);
-
-  /// For each debt to pay off whose payments come out of a category: the
-  /// category, what its plan asks this calendar month (null with no
-  /// plan), and what it has been assigned this month and in the period
-  /// the Budget page is on today.
-  final Map<
-    int,
-    ({AccountInfo category, int? planned, int assigned, int assignedNow})
-  >
-  paidFromCategory;
-
-  /// Step 2 on the Budget page (#487): this month's extra, offered to the
-  /// category that pays the debt extra goes to first. What that category
-  /// still wants this calendar month is its payment (its plan's ask, else
-  /// the payment typed on Savings) and the extra on top, no more than is
-  /// owed; of that, what is really spare is offered, in whole units.
-  /// [total] is the category's new amount in the period the Budget page is
-  /// on today. Null with no extra typed, no category paying that debt, no
-  /// payment known, or nothing to offer.
-  ({AccountInfo category, Debt debt, int offer, int total})? get extraOffer {
-    if (extra <= 0) return null;
-    final debt = debtsInOrder.firstOrNull;
-    final from = debt == null ? null : paidFromCategory[debt.account.id];
-    if (debt == null || from == null) return null;
-    final payment = from.planned ?? payments[debt.account.id]?.amount;
-    if (payment == null) return null;
-    var want = payment + extra;
-    if (want > debt.owed) want = debt.owed;
-    final need = want - from.assigned;
-    final spare = _spare;
-    if (need <= 0 || spare <= 0) return null;
-    final offer = spare >= need ? need : spare - spare % currency.scale;
-    if (offer <= 0) return null;
-    return (
-      category: from.category,
-      debt: debt,
-      offer: offer,
-      total: from.assignedNow + offer,
-    );
-  }
+  /// What of Not assigned is really spare: not spoken for. Pay still to
+  /// come isn't in it.
+  int get _spare => notAssigned - spokenFor;
 
   /// The currency Savings counts in ([savingsCurrency]).
   final Currency currency;

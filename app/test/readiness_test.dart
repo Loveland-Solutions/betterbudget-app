@@ -1156,12 +1156,36 @@ void main() {
       today,
     );
     expect(r.spokenFor, 90000);
+    // ₮300.00 of the ₮500.00 paid this month came off Left to assign when
+    // it was paid: only the rest is kept back, and once all of it is paid,
+    // nothing.
+    LedgerData paid(int amount) {
+      final d = budgetedWith(
+        prefs: {ReadyKeys.pay(visa): '50000'},
+        amounts: [
+          BudgetAmount(categoryId: food, date: DateTime(2026, 9), amount: 1000),
+        ],
+      );
+      return LedgerData(
+        prefs: d.prefs,
+        plans: d.plans.values.toList(),
+        accounts: d.accounts.values.toList(),
+        txns: [
+          ...d.txns,
+          move(DateTime(today.year, today.month), checking, visa, amount),
+        ],
+        budgetAmounts: d.budgetAmounts,
+      );
+    }
+
+    expect(Readiness.of(paid(30000), today).spokenFor, 20000);
+    expect(Readiness.of(paid(50000), today).spokenFor, 0);
   });
 
   test('pay still to come is not offered to the safety net', () {
     // Paid ₮1,500,000 on the 10th and the 25th, budgeting by month. On
-    // 11.14 the 10th's pay has come and the 25th's hasn't: Not assigned
-    // counts both, and the net is offered only what is there.
+    // 11.14 the 10th's pay has come and the 25th's hasn't: only what has
+    // come is left to assign, so only that is offered.
     const income = 9;
     const pay = PaySchedule(
       id: 1,
@@ -1193,87 +1217,9 @@ void main() {
       ],
     );
     final r = Readiness.of(d, day);
-    expect(r.toCome, 150000000);
-    expect(r.notAssigned, greaterThan(150000000));
-    expect(r.offerFor(ReadyStep.oneMonth), r.notAssigned - r.toCome - 0);
+    expect(r.notAssigned, greaterThan(149000000));
+    expect(r.offerFor(ReadyStep.oneMonth), r.notAssigned - r.spokenFor);
     expect(r.offerFor(ReadyStep.oneMonth) % Currency.mnt.scale, 0);
-  });
-
-  test('step 2: this month\'s extra is offered to the category that pays '
-      'the debt', () {
-    // The net is full (a month typed at 50,000.00), Visa owes 9,000.00
-    // and its payments come out of Rent's row here, renamed in the mind
-    // to "Visa payment": 1,000.00 a month by plan, 500.00 extra typed.
-    LedgerData at({
-      int assigned = 0,
-      String extra = 'MNT:50000',
-      int owed = 900000,
-      bool linked = true,
-    }) {
-      final data = ledger(
-        owedOnVisa: owed,
-        prefs: {
-          ReadyKeys.month: 'MNT:5000000',
-          ReadyKeys.extra: extra,
-          if (linked) '${BudgetKeys.loanPrefix}$visa': '$rent',
-        },
-      );
-      return LedgerData(
-        accounts: [
-          ...data.accounts.values,
-          acct(9, 'Income', AccountType.income),
-        ],
-        // Pay in hand this month, so there is something to assign.
-        txns: [
-          ...data.txns,
-          move(DateTime(2026, 9, 2), 9, checking, 100000000),
-        ],
-        prefs: data.prefs,
-        budgetAmounts: [
-          ...data.budgetAmounts,
-          if (assigned > 0)
-            BudgetAmount(
-              categoryId: rent,
-              date: DateTime(2026, 9),
-              amount: assigned,
-            ),
-        ],
-        plans: [
-          CategoryPlan(
-            categoryId: rent,
-            kind: PlanKind.each,
-            amount: 100000,
-            start: DateTime(2026, 9),
-          ),
-        ],
-      );
-    }
-
-    var r = Readiness.of(at(), today);
-    expect(r.current, ReadyStep.consumerDebt);
-    expect(r.paidFromCategory[visa]!.category.id, rent);
-    expect(r.paidFromCategory[visa]!.planned, 100000);
-    // Whatever is spare, the offer is never more than the payment and the
-    // extra together, and its total is this period's amount with it.
-    final spare =
-        r.notAssigned - (r.spokenFor > r.toCome ? r.spokenFor : r.toCome);
-    expect(spare, greaterThan(150000));
-    final offer = r.extraOffer!;
-    expect(offer.category.id, rent);
-    expect(offer.debt.account.id, visa);
-    expect(offer.offer, 150000);
-    expect(offer.total, 150000);
-    // The payment is in: what is offered is the extra, on top of it.
-    final extraOnly = Readiness.of(at(assigned: 100000), today).extraOffer!;
-    expect(extraOnly.offer, 50000);
-    expect(extraOnly.total, 150000);
-    // The payment and the extra are in already: nothing more is asked.
-    expect(Readiness.of(at(assigned: 150000), today).extraOffer, isNull);
-    // No extra typed, or no category paying it: nothing to offer.
-    expect(Readiness.of(at(extra: ''), today).extraOffer, isNull);
-    expect(Readiness.of(at(linked: false), today).extraOffer, isNull);
-    // It owes less than the payment and the extra: no more than is owed.
-    expect(Readiness.of(at(owed: 120000), today).extraOffer!.offer, 120000);
   });
 
   test('a full step stays done while its month grows by under a tenth', () {

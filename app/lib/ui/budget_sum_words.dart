@@ -4,8 +4,8 @@ import '../domain/money.dart' show formatShort;
 import 'language.dart';
 
 /// What the sum's result is called when it is below zero, and the parts
-/// under it when more than one thing made it short (#470): the same words
-/// on the computer's Budget page and the phone's (#528).
+/// under it when more than one thing made it short (#470), on the phone.
+/// The computer's Budget page says only Short (owner, 2026-12-24).
 ///
 /// One cause is named by its own box; more than one is Short, with each
 /// part named. Spending alone, overspent or not categorized or both, is
@@ -70,8 +70,8 @@ String cashBankLabel(Words t, LedgerData data) {
 }
 
 /// The line under the sum (#668): what went out in the period, and how
-/// much of it has no category yet, on the computer's Budget page and the
-/// phone's. [isCurrent] is today's period; [month] names a month's.
+/// much of it has no category yet, on the phone's Budget. [isCurrent] is
+/// today's period; [month] names a month's.
 String spentWords(
   Words t,
   BudgetSum sum, {
@@ -79,7 +79,7 @@ String spentWords(
   required bool isCurrent,
   required String month,
 }) {
-  final c = sum.pool.currency, loose = sum.pool.loose;
+  final c = sum.pool.currency, loose = sum.pool.loose - sum.pool.oldDebt;
   final s = formatShort(sum.spent, currency: c);
   final l = formatShort(loose, currency: c);
   if (loose > 0) {

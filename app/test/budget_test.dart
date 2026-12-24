@@ -195,9 +195,10 @@ void main() {
     // the bank, a card purchase used to raise it until the card was paid.)
     expect(after.notAssigned, before.notAssigned);
 
-    // Paying the card is what takes it out of the bank. Not assigned
-    // doesn't move, and the category it was bought in doesn't move again:
-    // the spending was counted when it was bought.
+    // Paying the card is what takes it out of the bank. The category it
+    // was bought in doesn't move again: the spending was counted when it
+    // was bought. This card still owes from before the budget, though, and
+    // payments pay that off first: that money is gone (2026-12-24).
     final paid = of(
       ledger(
         amounts: amounts,
@@ -208,7 +209,8 @@ void main() {
       ),
       oct,
     );
-    expect(paid.notAssigned, before.notAssigned);
+    expect(paid.notAssigned, before.notAssigned - 8800000);
+    expect(paid.pools.first.oldDebt, 8800000);
     expect(paid.lines[food]!.left, after.lines[food]!.left);
   });
 
@@ -393,21 +395,142 @@ void main() {
     expect(of(d, oct).notAssigned, -90000000);
   });
 
-  test('a later period already given to counts in its own period', () {
+  test('money a later period was given is no longer left in this one', () {
     final d = ledger(
       amounts: [put(food, oct.start, 90000000), put(food, nov.start, 90000000)],
     );
     expect(of(d, oct).lines[food]!.left, 90000000);
-    // October's count stops at October's end; November carries it on.
-    expect(of(d, oct).notAssigned, -90000000);
+    // November was given ₮900,000 too: October has that much less.
+    final o = of(d, oct).pools.first;
+    expect((o.later, o.notAssigned), (90000000, -180000000));
+    expect(o.assigned, 90000000);
+    expect(o.shortBy(), const ShortBy(assigned: 180000000));
     final n = of(d, nov);
     expect(n.pools.first.fromBefore, -90000000);
     expect(n.notAssigned, -180000000);
   });
 
+  group('money given to a later period (2026-12-24)', () {
+    final pay = move(DateTime(2026, 10, 10), salary, checking, 100000000);
+
+    test('all of it given to November leaves nothing in October', () {
+      final d = ledger(
+        amounts: [
+          put(food, oct.start, 50000000),
+          put(xmas, nov.start, 50000000),
+        ],
+        rows: [pay],
+      );
+      final o = of(d, oct).pools.first;
+      expect((o.later, o.notAssigned), (50000000, 0));
+      // Each period's own count is as it was.
+      final n = of(d, nov).pools.first;
+      expect((n.fromBefore, n.later, n.notAssigned), (50000000, 0, 0));
+    });
+
+    test('money going back at the month\'s end is not a false Short', () {
+      // Groceries doesn't roll over: its ₮1,000,000 goes back on 10.31,
+      // and November is given ₮400,000 of that.
+      final d = ledger(
+        amounts: [
+          put(food, oct.start, 100000000),
+          put(xmas, nov.start, 40000000),
+        ],
+        rows: [pay],
+        plans: [
+          CategoryPlan(
+            categoryId: food,
+            kind: PlanKind.each,
+            amount: 100000000,
+            spentEach: true,
+            rollover: false,
+            start: oct.start,
+          ),
+        ],
+      );
+      expect(of(d, nov).notAssigned, 60000000);
+      final o = of(d, oct).pools.first;
+      expect((o.later, o.notAssigned), (0, 0));
+    });
+
+    test('a month that is over shows only what is still there', () {
+      final d = ledger(
+        amounts: [
+          put(food, oct.start, 20000000),
+          put(xmas, nov.start, 50000000),
+        ],
+        rows: [pay],
+      );
+      Budget at(DateTime day) =>
+          Budget.of(d, start: oct.start, end: oct.end, today: day);
+      expect(at(DateTime(2026, 11, 5)).notAssigned, 30000000);
+      // November gave out more than there was: November is short, and
+      // October, which wasn't, reads ₮0.
+      final over = ledger(
+        amounts: [
+          put(food, oct.start, 20000000),
+          put(xmas, nov.start, 95000000),
+        ],
+        rows: [pay],
+      );
+      expect(of(over, nov).notAssigned, -15000000);
+      expect(
+        Budget.of(
+          over,
+          start: oct.start,
+          end: oct.end,
+          today: DateTime(2026, 11, 5),
+        ).notAssigned,
+        0,
+      );
+    });
+  });
+
+  group('a card with no payment category (2026-12-24)', () {
+    test('paying off what it owed when the budget began is money gone', () {
+      // ₮1,000,000 came in, ₮100,000 went to Groceries and was spent on the
+      // card, which already owed ₮860,000. ₮900,000 paid on it: ₮860,000
+      // was the old debt, and ₮40,000 is Groceries, counted when bought.
+      final d = ledger(
+        amounts: [put(food, oct.start, 10000000)],
+        rows: [
+          move(DateTime(2026, 10, 2), salary, checking, 100000000),
+          move(DateTime(2026, 10, 5), visa, food, 10000000),
+          move(DateTime(2026, 10, 12), checking, visa, 30000000),
+          move(DateTime(2026, 10, 25), checking, visa, 60000000),
+        ],
+      );
+      final b = of(d, oct);
+      final p = b.pools.first;
+      expect(
+        (p.loose, p.oldDebt, p.notAssigned),
+        (86000000, 86000000, 4000000),
+      );
+      expect(b.oldDebts[visa], (owed: 0, paid: 86000000));
+      expect(p.assigned, 10000000);
+      // November starts from what is left.
+      final n = of(d, nov).pools.first;
+      expect((n.oldDebt, n.fromBefore, n.notAssigned), (0, 4000000, 4000000));
+    });
+
+    test('paying for what was bought since counts nothing twice', () {
+      final d = ledger(
+        amounts: [put(food, oct.start, 10000000)],
+        rows: [
+          move(DateTime(2026, 9, 1), checking, visa, 86000000),
+          move(DateTime(2026, 10, 5), visa, food, 10000000),
+          move(DateTime(2026, 10, 25), checking, visa, 10000000),
+        ],
+      );
+      final p = of(d, oct).pools.first;
+      expect((p.loose, p.notAssigned), (0, -10000000));
+    });
+  });
+
   test('what a period leaves, short or spare, is the next one\'s start', () {
     // October: ₮4,200,000 came in and ₮900,000 went to Groceries, so
-    // ₮3,300,000 is left. November gives out ₮5,000,000 against no income:
+    // ₮3,300,000 is left for November, which has used it all by the time
+    // October is looked at (2026-12-24). November gives out ₮5,000,000 against no income:
     // the ₮3,300,000 from October covers part, and it is ₮1,700,000 short.
     // December brings ₮1,000,000 and gives out nothing: still ₮700,000
     // short, since a shortfall has to be made up (owner, 2026-11-14).
@@ -423,8 +546,8 @@ void main() {
     );
     final o = of(d, oct).pools.first;
     expect(
-      (o.fromBefore, o.income, o.assigned, o.notAssigned),
-      (0, 420000000, 90000000, 330000000),
+      (o.fromBefore, o.income, o.assigned, o.later, o.notAssigned),
+      (0, 420000000, 90000000, 500000000, -170000000),
     );
     final n = of(d, nov).pools.first;
     expect(
@@ -873,9 +996,45 @@ void main() {
     expect((o.income, o.toCome, o.notAssigned), (150000000, 0, 149999900));
     final n = on(nov).pools.first;
     expect(n.fromBefore, 149999900);
-    // November's own pay, on the 25th, is still to come.
+    // November's own pay, on the 25th, is still to come: named, and not
+    // money to assign until it is here.
     expect((n.income, n.toCome), (0, 150000000));
-    expect(n.notAssigned, 299999900);
+    expect(n.notAssigned, 149999900);
+  });
+
+  test('what’s planned is assigned in order until the money runs out', () {
+    CategoryPlan each(int id, int amount) => CategoryPlan(
+      categoryId: id,
+      kind: PlanKind.each,
+      amount: amount,
+      start: oct.start,
+    );
+    // Food was given 100 and spent 400: 300 of its 1,000 covers what it
+    // overspent, which already came off what there is.
+    final d = ledger(
+      plans: [each(food, 1000), each(dining, 500), each(xmas, 500)],
+      amounts: [put(food, oct.start, 100)],
+      rows: [
+        move(DateTime(2026, 10, 2), salary, checking, 2000),
+        move(DateTime(2026, 10, 3), checking, food, 400),
+      ],
+    );
+    final b = of(d, oct);
+    expect(b.lines[food]!.left, -300);
+    expect(assignWithin(b, [food, dining, xmas], 5000), {
+      food: 1000,
+      dining: 500,
+      xmas: 500,
+    });
+    // 600 goes to Food, the 300 left to Dining, nothing to the last.
+    expect(assignWithin(b, [food, dining, xmas], 900), {
+      food: 1000,
+      dining: 300,
+    });
+    expect(assignWithin(b, [dining, food], 500), {dining: 500, food: 400});
+    // With nothing left, only overspending can be covered.
+    expect(assignWithin(b, [dining, food], 0), {food: 400});
+    expect(assignWithin(b, [dining], -100), isEmpty);
   });
 
   test('money out in a currency its category isn\'t in still went out', () {
@@ -2877,8 +3036,8 @@ void main() {
         expect(l.plan!.wentBack, 15000000);
         expect(l.plan!.wentBackOn, DateTime(2026, 10, 9));
         // ₮130,000 spent and ₮120,000 held; the ₮1 pay still to come on
-        // 10.23 counts already.
-        expect(o.notAssigned, -13000000 - 12000000 + 100);
+        // 10.23 isn't money yet.
+        expect(o.notAssigned, -13000000 - 12000000);
         expect(o.pools.first.toCome, 100);
         // Its plan by the month: 10.09's ₮200,000 whole, 10.23's 9 of 14
         // days (to ₮100), and 09.25's already in before the month; each

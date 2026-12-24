@@ -798,8 +798,7 @@ void main() {
           .data!
           .split('\n');
       expect(said.first, '1 looks the same as one already here');
-      expect(said.last, startsWith('The budget is ₮'));
-      expect(said.last, endsWith(' short now'));
+      expect(said.last, startsWith('The budget is over-allocated by '));
       expect(find.text('Undo'), findsNothing);
       expect(find.text('Show'), findsOneWidget);
       expect(

@@ -1730,6 +1730,23 @@ class LedgerData {
     holdCurrencies: _viewOf == null,
   ).._carry(this);
 
+  /// This ledger with [more] among its settings: what one of them would do
+  /// before it's saved.
+  LedgerData withPrefs(Map<String, String> more) => LedgerData(
+    accounts: accounts.values.toList(),
+    txns: txns,
+    reconciliations: reconciliations,
+    paySchedules: paySchedules,
+    payeeRules: payeeRules,
+    stoppedPaySchedules: stoppedPaySchedules,
+    prefs: {...prefs, ...more},
+    budgetAmounts: budgetAmounts,
+    paidFrom: paidFrom,
+    plans: plans.values.toList(),
+    otherBudgets: _others,
+    holdCurrencies: _viewOf == null,
+  ).._carry(this);
+
   /// This ledger without [categories]' amounts dated [start]–[end]: what
   /// clearing that period's Assigned would leave (#100), worked out before
   /// it's done.

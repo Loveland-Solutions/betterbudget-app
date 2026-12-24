@@ -793,8 +793,13 @@ class _RoomMoney extends StatelessWidget {
     required this.room,
     this.spokenFor = false,
     this.ahead = false,
+    this.short = false,
   });
   final int minor;
+
+  /// The budget is short in this currency: what a category has left isn't
+  /// all there, so it isn't green, as on the computer.
+  final bool short;
 
   /// Past this paycheck's part, which its month still covers: not red
   /// (#468).
@@ -845,6 +850,8 @@ class _RoomMoney extends StatelessWidget {
             ? Mid.ink
             : minor == 0
             ? Mid.ink3
+            : short
+            ? Mid.ink2
             : Mid.green,
       ),
     );
@@ -2140,6 +2147,9 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                     final category = item as PhoneCategory;
                     return _CategoryRow(
                       category: category,
+                      short: snapshot.sums.any(
+                        (s) => s.over && s.pool.currency == category.currency,
+                      ),
                       byPay: snapshot.periodEnd != null,
                       month: monthName(t, today.month),
                       onBudget: true,
@@ -2346,7 +2356,7 @@ class _PhoneSum extends StatelessWidget {
           line(
             '',
             t.planFitIncome,
-            p.income + p.toCome,
+            p.income,
             hue: p.income > 0 ? Mid.green : null,
             key: 'sum-income',
             note: p.toCome > 0 ? t.planFitToCome(short(p.toCome)) : null,
@@ -2411,13 +2421,23 @@ class _PhoneSum extends StatelessWidget {
               hue: Mid.coral,
               key: 'sum-overspent',
             ),
-          if (p.loose > 0)
+          if (p.loose > p.oldDebt)
             line(
               '−',
               t.rowsTabUncategorized,
-              p.loose,
+              p.loose - p.oldDebt,
               hue: Mid.coral,
               key: 'sum-loose',
+            ),
+          if (p.oldDebt > 0)
+            line('−', t.planSumOldDebt, p.oldDebt, key: 'sum-old-debt'),
+          if (p.later > 0)
+            line(
+              '−',
+              byPay ? t.planSumLaterPay : t.planSumLaterMonth,
+              p.later,
+              hue: Mid.gold,
+              key: 'sum-later',
             ),
           Divider(height: 14, color: Mid.rule),
           line(
@@ -2970,12 +2990,16 @@ class _CategoryRow extends StatelessWidget {
     this.month = '',
     this.open,
     this.onBudget = false,
+    this.short = false,
     this.onGoalDone,
     this.today,
   });
 
   /// Budget's today, for "this year" and "next year" (#425).
   final DateTime? today;
+
+  /// The budget is short in this category's currency ([_RoomMoney.short]).
+  final bool short;
   final PhoneCategory category;
 
   /// "I'm done spending on Christmas this year" (#425): opens the sheet
@@ -3115,6 +3139,7 @@ class _CategoryRow extends StatelessWidget {
                             room: room,
                             spokenFor: category.due != null,
                             ahead: !category.overAt(left),
+                            short: short,
                           ),
                         ],
                       ],
@@ -5090,6 +5115,9 @@ class _CategoryMenuState extends State<_CategoryMenu> {
               room: 160,
               spokenFor: c.due != null,
               ahead: !c.overAt(leftNow(c, store.waiting)),
+              short: store.snapshot.sums.any(
+                (s) => s.over && s.pool.currency == c.currency,
+              ),
             ),
       onPressed: () => widget.onPicked(c),
     );
