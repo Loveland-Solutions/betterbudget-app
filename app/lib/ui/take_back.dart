@@ -12,6 +12,7 @@ class _TakeBackWindow extends StatefulWidget {
     required this.currency,
     required this.from,
     required this.soon,
+    required this.several,
   });
 
   /// How far below zero the top figure is.
@@ -24,6 +25,9 @@ class _TakeBackWindow extends StatefulWidget {
 
   /// The period's last day: a payment due by then has its date in ink.
   final DateTime soon;
+
+  /// Another currency is over-allocated too: the title says which this is.
+  final bool several;
 
   @override
   State<_TakeBackWindow> createState() => _TakeBackWindowState();
@@ -104,7 +108,9 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.planReduce,
+                    widget.several
+                        ? t.planReduceIn(currency.prefix)
+                        : t.planReduce,
                     style: onest(17, weight: 600, letterSpacing: -0.2),
                   ),
                   const SizedBox(height: 6),

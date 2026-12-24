@@ -1563,8 +1563,7 @@ class _BudgetPageState extends State<_BudgetPage> {
       ];
       return _PrimaryButton(
         key: ValueKey('take-back$tag'),
-        // Two currencies over at once: each button says which it is for.
-        label: several ? t.planReduceIn(c.prefix) : t.planReduce,
+        label: t.planReduce,
         icon: Icons.north_rounded,
         color: Mid.gold,
         ink: Mid.onAccent,
@@ -1578,6 +1577,7 @@ class _BudgetPageState extends State<_BudgetPage> {
               currency: c,
               from: from,
               soon: period.end,
+              several: several,
             ),
           );
           if (took == null || took.isEmpty) return;
@@ -1586,9 +1586,15 @@ class _BudgetPageState extends State<_BudgetPage> {
       );
     }
 
-    final over = finished
-        ? const <BudgetPool>[]
-        : budget.pools.where((p) => p.notAssigned < 0).toList();
+    // One button, however many currencies are over: it opens on the first
+    // of them with money to take back, and stays for the next.
+    Widget? reduce;
+    if (!finished) {
+      final over = budget.pools.where((p) => p.notAssigned < 0).toList();
+      for (final p in over) {
+        reduce ??= reduceButton(p, several: over.length > 1);
+      }
+    }
 
     // The page's top (owner, 2026-12-24: "This is cluttered and confusing,
     // and there's too much text", then: "Showing more information than they
@@ -2057,12 +2063,10 @@ class _BudgetPageState extends State<_BudgetPage> {
                                   ),
                                   const SizedBox(width: 10),
                                 ],
-                                for (final p in over)
-                                  if (reduceButton(p, several: over.length > 1)
-                                      case final button?) ...[
-                                    button,
-                                    const SizedBox(width: 10),
-                                  ],
+                                if (reduce case final button?) ...[
+                                  button,
+                                  const SizedBox(width: 10),
+                                ],
                                 _PrimaryButton(
                                   key: const ValueKey('add-category'),
                                   label: t.planAddCategory,

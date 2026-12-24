@@ -7199,7 +7199,7 @@ abstract class Words {
   /// **'Reduce category amounts'**
   String get planReduce;
 
-  /// The same button when two currencies are over-allocated at once; {symbol} like $
+  /// The window's title when two currencies are over-allocated at once; {symbol} like $
   ///
   /// In en, this message translates to:
   /// **'Reduce {symbol} category amounts'**

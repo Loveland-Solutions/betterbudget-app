@@ -7475,7 +7475,7 @@
   },
   "planReduceIn": "Reduce {symbol} category amounts",
   "@planReduceIn": {
-    "description": "The same button when two currencies are over-allocated at once; {symbol} like $",
+    "description": "The window's title when two currencies are over-allocated at once; {symbol} like $",
     "placeholders": {"symbol": {"type": "String"}}
   },
   "planTakeShort": "Still over-allocated by {amount}",
