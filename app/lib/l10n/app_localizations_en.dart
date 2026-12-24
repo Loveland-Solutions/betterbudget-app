@@ -5320,12 +5320,6 @@ class WordsEn extends Words {
   String get planYes => 'Yes';
 
   @override
-  String get planSetAsideMonth => 'Set aside each month';
-
-  @override
-  String get planSetAsidePay => 'Set aside each pay period';
-
-  @override
   String get planNothingSet => 'nothing set';
 
   @override
@@ -5598,15 +5592,6 @@ class WordsEn extends Words {
   String planPaidFromHintNone(String account) {
     return 'Enter the date and the payment shows in $account’s forecast.';
   }
-
-  @override
-  String get planEnterAmountDays => 'Enter the amount and two different days';
-
-  @override
-  String get planEnterAmountDate => 'Enter the amount and the date';
-
-  @override
-  String get planNothingMore => 'nothing more to set aside';
 
   @override
   String get planRowWillRead => 'The row will read';

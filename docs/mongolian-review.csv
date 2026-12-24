@@ -1161,8 +1161,6 @@ planInMonthYesMeans,"Budget page, Edit: note beside In a month of expenses? whil
 planInMonthNoMeans,"Budget page, Edit: note beside In a month of expenses? while No is picked; one example of a category to leave out","Left out, like a card's payment when what's bought on the card is in its own categories.","Тооцохгүй, жишээ нь картаар авсан зүйл өөрийн ангилалд орсон бол картын төлбөр.",,new
 planNo,"Budget page, Edit under a category's row: the first answer to ""Is there a due date?""",No,Үгүй,,new
 planYes,"Budget page, Edit under a category's row: the second answer to ""Is there a due date?""",Yes,Тийм,,new
-planSetAsideMonth,"Budget page, Edit under a category's row: label of the amount field (No), and of the worked-out amount (Yes), when the budget runs by month",Set aside each month,Сар бүр хуваарилах,,new
-planSetAsidePay,"Budget page, Edit under a category's row: the same, when the budget runs by pay period",Set aside each pay period,Орлогын үе бүрт хуваарилах,,draft changed
 planNothingSet,"Budget page, Edit under a category's row: grey hint inside the empty monthly amount; empty means no plan",nothing set,тогтоогоогүй,,new
 planAmountVaries,"New category window and a category's Edit, As needed and Recurring payment: note beside the amount while it is empty",It’s okay if the amount varies. You can update the amount later.,Дүн нь өөрчлөгддөг байсан ч зүгээр. Дараа нь засаж болно.,,new
 planRollover,"New category window and a category's Edit, As needed: Yes or No, whether what a month leaves unspent stays in the category",Rollover?,Үлдсэн мөнгө шилжих үү?,,new
@@ -1228,9 +1226,6 @@ planWeekendBefore,"Budget page, Edit under a category's row (Yes): weekend rule:
 planWeekendAfter,"Budget page, Edit under a category's row (Yes): weekend rule: a Saturday or Sunday date moves to the Monday",After a weekend,Амралтын өдрийн дараа,,new
 planPaidFromHint,"Budget page, Edit under a category's row (Yes): note beside Paid from once an account is chosen","The bill shows in {account}’s forecast on {date}. When it’s paid, you confirm it there.","Төлбөр {account} дансны төсөөлөлд харагдана, огноо: {date}. Төлөгдсөн үед нь та тэнд бүртгэнэ.",,new
 planPaidFromHintNone,"Budget page, Edit under a category's row (Yes): note beside Paid from while more than one account, or none, is checked (the bill is scheduled only in a single account)",Enter the date and the bill shows in {account}’s forecast.,Огноогоо оруулбал төлбөр {account} дансны төсөөлөлд харагдана.,,new
-planEnterAmountDays,"Category Edit, a bill twice a month: what Set aside each month says until the amount and both days are typed",Enter the amount and two different days,Дүн болон хоёр өөр өдрөө оруулна уу,,new
-planEnterAmountDate,"Budget page, Edit under a category's row (Yes): in place of the worked-out amount until both are typed",Enter the amount and the date,Дүн болон өдрөө оруулна уу,,new
-planNothingMore,"Budget page, Edit under a category's row (Yes): in place of the worked-out amount when the plan has all it needs",nothing more to set aside,өөр хуваарилах зүйлгүй,,new
 planRowWillRead,"Budget page, Edit under a category's row: small caption over the category's row drawn as it will look after Save",The row will read,Мөр ингэж харагдана,,new
 planPaidFromChoose,"Category Edit and New category, Paid from: the button before an account is chosen.",Choose an account,Данс сонгох,,new
 planPaidFromWanted,"Category Edit and New category, beside Paid from in coral, when Save was clicked before an account was chosen.",Choose the account it’s paid from. Any account in its currency can still pay it.,Аль данснаас төлөхийг сонгоно уу. Ижил валютын аль ч данс төлж болно.,,new

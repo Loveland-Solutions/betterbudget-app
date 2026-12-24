@@ -7468,18 +7468,6 @@ abstract class Words {
   /// **'Yes'**
   String get planYes;
 
-  /// Budget page, Edit under a category's row: label of the worked-out amount of a Recurring payment or a Savings goal, when the budget runs by month
-  ///
-  /// In en, this message translates to:
-  /// **'Set aside each month'**
-  String get planSetAsideMonth;
-
-  /// Budget page, Edit under a category's row: the same, when the budget runs by pay period
-  ///
-  /// In en, this message translates to:
-  /// **'Set aside each pay period'**
-  String get planSetAsidePay;
-
   /// Budget page, Edit under a category's row: grey hint inside the empty monthly amount; empty means no plan
   ///
   /// In en, this message translates to:
@@ -7898,24 +7886,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Enter the date and the payment shows in {account}’s forecast.'**
   String planPaidFromHintNone(String account);
-
-  /// Category Edit, a bill twice a month: what Set aside each month says until the amount and both days are typed
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the amount and two different days'**
-  String get planEnterAmountDays;
-
-  /// Budget page, Edit under a category's row (Yes): in place of the worked-out amount until both are typed
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the amount and the date'**
-  String get planEnterAmountDate;
-
-  /// Budget page, Edit under a category's row (Yes): in place of the worked-out amount when the plan has all it needs
-  ///
-  /// In en, this message translates to:
-  /// **'nothing more to set aside'**
-  String get planNothingMore;
 
   /// Budget page, Edit under a category's row: small caption over the category's row drawn as it will look after Save
   ///

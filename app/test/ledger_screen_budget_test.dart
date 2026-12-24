@@ -1049,8 +1049,12 @@ void main() {
       expect(data.plans[tuition], isNull);
       await type('plan-day1', '1');
       await type('plan-day2', '15');
-      // The window keeps up as they're typed.
-      expect(find.text('Enter the amount and the date'), findsNothing);
+      // The window keeps up as they're typed: what each month sets aside
+      // is on the row's own line, nowhere else (owner, 2026-12-24).
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('plan-preview'))).data,
+        '₮500,000 due 09.01 · ₮1,000,000 this month',
+      );
       await expectLater(
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/budget_plan_twice.png'),

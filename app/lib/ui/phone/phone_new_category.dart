@@ -1364,16 +1364,6 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         : due.year == widget.today.year
         ? sayDate(t, due)
         : sayFullDate(t, due);
-    final String part;
-    if (draft == null) {
-      part = a.repeat == PlanRepeat.twice
-          ? t.planEnterAmountDays
-          : t.planEnterAmountDate;
-    } else if ((line?.plan?.each ?? 0) > 0) {
-      part = money(line!.plan!.each);
-    } else {
-      part = t.planNothingMore;
-    }
     return [
       _card([
         paidRow,
@@ -1484,44 +1474,6 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
             ),
         ]),
       ],
-      const SizedBox(height: 14),
-      _card([
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                // The amount has the room; the label goes to two lines.
-                Expanded(
-                  child: Text(
-                    byPay ? t.planSetAsidePay : t.planSetAsideMonth,
-                    style: onest(15, color: Mid.ink2),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                // The biggest amount: smaller rather than cut.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 170),
-                  child: Shrink(
-                    end: true,
-                    Text(
-                      part,
-                      key: const ValueKey('plan-part'),
-                      style: onest(
-                        16,
-                        weight: 500,
-                        color: draft == null ? Mid.ink3 : Mid.ink,
-                        tabular: true,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ]),
       if (paidAccount != null)
         _aside(switch (dueText) {
           // A savings goal has no payment to confirm: the forecast expects

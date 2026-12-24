@@ -6827,19 +6827,6 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     );
     // A set amount's wording follows its own period, not the view's.
     final byPay = _p.eachPayId != null;
-    final eachLabel = byPay ? t.planSetAsidePay : t.planSetAsideMonth;
-    // What a dated plan comes to each period: the amount alone (owner,
-    // 2026-10-22: "Remove 'worked out from the date'").
-    final String part;
-    if (draft == null) {
-      part = _p.repeat == PlanRepeat.twice
-          ? t.planEnterAmountDays
-          : t.planEnterAmountDate;
-    } else if ((line?.plan?.each ?? 0) > 0) {
-      part = money(line!.plan!.each);
-    } else {
-      part = t.planNothingMore;
-    }
     final due = line?.plan?.due ?? draft?.due ?? _p.typedDate;
     // A goal's two lines name it (#418).
     final goalName = _name.text.trim();
@@ -7057,18 +7044,6 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             pay: widget.data.paySchedules
                 .where((s) => s.id == draft?.payScheduleId)
                 .firstOrNull,
-          ),
-        ),
-        _formRow(
-          eachLabel,
-          Text(
-            part,
-            key: const ValueKey('plan-part'),
-            style: onest(
-              13.5,
-              color: draft == null ? Mid.ink3 : Mid.ink,
-              tabular: true,
-            ),
           ),
         ),
       ],

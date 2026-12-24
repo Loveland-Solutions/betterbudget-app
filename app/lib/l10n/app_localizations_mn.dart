@@ -5144,12 +5144,6 @@ class WordsMn extends Words {
   String get planYes => 'Тийм';
 
   @override
-  String get planSetAsideMonth => 'Сар бүр хуваарилах';
-
-  @override
-  String get planSetAsidePay => 'Орлогын үе бүрт хуваарилах';
-
-  @override
   String get planNothingSet => 'тогтоогоогүй';
 
   @override
@@ -5419,15 +5413,6 @@ class WordsMn extends Words {
   String planPaidFromHintNone(String account) {
     return 'Огноогоо оруулбал төлбөр $account дансны төсөөлөлд харагдана.';
   }
-
-  @override
-  String get planEnterAmountDays => 'Дүн болон хоёр өөр өдрөө оруулна уу';
-
-  @override
-  String get planEnterAmountDate => 'Дүн болон өдрөө оруулна уу';
-
-  @override
-  String get planNothingMore => 'өөр хуваарилах зүйлгүй';
 
   @override
   String get planRowWillRead => 'Мөр ингэж харагдана';
