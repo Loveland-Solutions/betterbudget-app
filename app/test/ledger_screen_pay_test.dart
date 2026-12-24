@@ -1056,7 +1056,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('period-prev')));
         await tester.pumpAndSettle();
       }
-      expect(find.byKey(const ValueKey('assign-planned')), findsNothing);
+      expect(find.byKey(const ValueKey('fill-categories')), findsNothing);
       await tidy(tester, db);
     });
 

@@ -7460,9 +7460,14 @@
       }
     }
   },
-  "planFill": "Assign what’s planned",
+  "planFill": "Fill categories",
   "@planFill": {
-    "description": "Budget page: the filled button beside Left to assign. Gives each category its plan's amount, and stops when the money runs out."
+    "description": "Budget page: the blue button beside Add category. Gives each category its plan's amount, and stops when the money runs out."
+  },
+  "planFilledCount": "Filled {count} categories",
+  "@planFilledCount": {
+    "description": "Popup after Fill categories, when they are in more than one currency",
+    "placeholders": {"count": {"type": "int"}}
   },
   "planTakeFrom": "Take from categories…",
   "@planTakeFrom": {
@@ -7761,7 +7766,7 @@
   "@emojiNone": {
     "description": "At the foot of the emoji list: takes the category's emoji off its name (#486)"
   },
-  "planFundOverAssigned": "Your budget has assigned {amount} too much.",
+  "planFundOverAssigned": "Your budget is over-allocated by {amount}.",
   "@planFundOverAssigned": {
     "description": "Savings, step 1, under the safety net's figures: the Budget page has assigned more than there is in cash and bank, so the safety net's money may not all be there. The step keeps its check (owner, 2026-10-26)",
     "placeholders": {
@@ -12968,7 +12973,7 @@
   "@phoneBudgetAddTransaction": {
     "description": "Phone Budget: button in a category's open row; starts an entry in that category."
   },
-  "phoneAssignPlanned": "Assign what’s planned · {amount}",
+  "phoneAssignPlanned": "Fill category · {amount}",
   "@phoneAssignPlanned": {
     "description": "Phone Budget, a category's open row: sets its Assigned to what its plan asks this period. {amount} is that amount.",
     "placeholders": {
@@ -13310,19 +13315,19 @@
   "@walkAddDay": {"description": "Walkthrough band button: opens New category on its As needed card."},
   "walkAllDay": "That’s all my everyday spending",
   "@walkAllDay": {"description": "Walkthrough band button: the day-to-day step is done."},
-  "walkAssign": "Now give each category its money: Assign what’s planned, above, gives each one its plan’s amount.",
+  "walkAssign": "Now give each category its money: Fill categories, below, gives each one its plan’s amount.",
   "@walkAssign": {"description": "Walkthrough band, the assign step, when there is money to give out."},
-  "walkAssignWait": "Your regular income is due {date}. Then Assign what’s planned, above, gives each category its money.",
+  "walkAssignWait": "Your regular income is due {date}. Then Fill categories, below, gives each category its money.",
   "@walkAssignWait": {"description": "Walkthrough band, the assign step, before any money is there to give out. date is the next payday.", "placeholders": {"date": {"type": "String"}}},
-  "walkAssignNoPay": "When money comes in, Assign what’s planned, above, gives each category its money.",
+  "walkAssignNoPay": "When money comes in, Fill categories, below, gives each category its money.",
   "@walkAssignNoPay": {"description": "Walkthrough band, the assign step, before any money is there and with no regular income."},
   "setupHadMore": "That’s {amount} more than your accounts hold today, so your budget would start with money that isn’t there.",
   "@setupHadMore": {"description": "Setup, Money you have: warning when Some of it is more than the accounts hold. amount is the difference.", "placeholders": {"amount": {"type": "String"}}},
-  "phoneWalkAssign": "Now give each category its money: tap one, then Assign what’s planned gives it its plan’s amount.",
-  "@phoneWalkAssign": {"description": "Phone's walkthrough band, the assign step. Assign what’s planned is in a category's open row on the phone, not above."},
-  "phoneWalkAssignWait": "Your regular income is due {date}. Then tap a category, and Assign what’s planned gives it its money.",
+  "phoneWalkAssign": "Now give each category its money: tap one, then Fill category gives it its plan’s amount.",
+  "@phoneWalkAssign": {"description": "Phone's walkthrough band, the assign step. Fill category is in a category's open row on the phone, not above."},
+  "phoneWalkAssignWait": "Your regular income is due {date}. Then tap a category, and Fill category gives it its money.",
   "@phoneWalkAssignWait": {"description": "Phone's walkthrough band, the assign step, before any money is there to give out. date is the next payday.", "placeholders": {"date": {"type": "String"}}},
-  "phoneWalkAssignNoPay": "When money comes in, tap a category, and Assign what’s planned gives it its money.",
+  "phoneWalkAssignNoPay": "When money comes in, tap a category, and Fill category gives it its money.",
   "@phoneWalkAssignNoPay": {"description": "Phone's walkthrough band, the assign step, before any money is there and with no regular income."},
   "phoneWalkDone": "“{step}” done",
   "@phoneWalkDone": {"description": "Phone snack bar after That’s all my bills or That’s all my everyday spending on the walkthrough band, with Undo. step is the step's name, such as Bills.", "placeholders": {"step": {"type": "String"}}},

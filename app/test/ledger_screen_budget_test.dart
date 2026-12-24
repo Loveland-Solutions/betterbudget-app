@@ -528,7 +528,7 @@ void main() {
       }
 
       // No plans yet: nothing to assign at the top.
-      expect(find.byKey(const ValueKey('assign-planned')), findsNothing);
+      expect(find.byKey(const ValueKey('fill-categories')), findsNothing);
 
       // Groceries, spent through the month: Edit in its menu opens it
       // under the row, with no plan to begin with; the line says what a
@@ -604,7 +604,7 @@ void main() {
       await save();
 
       // The top button does it, in one undo; no amounts in it.
-      expect(find.text('Assign what’s planned'), findsOneWidget);
+      expect(find.text('Fill categories'), findsOneWidget);
       // Back to the top of the list: opening Tuition's plan scrolled it.
       await tester.drag(
         find.byKey(ValueKey('category-row-$groceries')),
@@ -628,14 +628,14 @@ void main() {
       expect(find.text('Cash & bank'), findsNothing);
       expect(find.text('In categories'), findsNothing);
       expect(find.textContaining('16,868,950'), findsNothing);
-      // The button stands beside the number.
-      final assignAll = tester.getRect(
-        find.byKey(const ValueKey('assign-planned')),
+      // The button stands beside Add category, level with it (owner,
+      // 2026-12-24).
+      final fill = tester.getRect(
+        find.byKey(const ValueKey('fill-categories')),
       );
-      final number = tester.getRect(find.byKey(const ValueKey('not-assigned')));
-      expect(assignAll.left, greaterThan(number.right));
-      // Its digits, which sit low in their line, level with the button.
-      expect(assignAll.center.dy - number.center.dy, 4);
+      final add = tester.getRect(find.byKey(const ValueKey('add-category')));
+      expect(add.left - fill.right, 10);
+      expect((fill.top, fill.bottom), (add.top, add.bottom));
       // What the month's recurring payments still ask, beside their
       // heading (owner, 2026-12-02).
       expect(
@@ -646,7 +646,7 @@ void main() {
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/budget_plans.png'),
       );
-      await click('assign-planned');
+      await click('fill-categories');
       await reload();
       expect(
         {for (final b in data.budgetAmounts) b.categoryId: b.amount},
@@ -658,7 +658,7 @@ void main() {
         },
       );
       expect(find.text('Assigned ₮600,000 to 3 categories'), findsOneWidget);
-      expect(find.byKey(const ValueKey('assign-planned')), findsNothing);
+      expect(find.byKey(const ValueKey('fill-categories')), findsNothing);
       // A bill on track says nothing: one line, a word only when it matters
       // (#365).
       expect(find.byKey(ValueKey('plan-state-$tuition')), findsNothing);
@@ -1605,7 +1605,7 @@ void main() {
       },
     );
 
-    testWidgets('Assign what’s planned stops when the money runs out, and ⌘Z '
+    testWidgets('Fill categories stops when the money runs out, and ⌘Z '
         'takes it back (owner, 2026-12-24)', (tester) async {
       final db = await pumpLedger(tester, size: const Size(1440, 960));
       final data = (await tester.runAsync(db.loadLedger))!;
@@ -1632,7 +1632,7 @@ void main() {
               .where((b) => b.categoryId == groceries)
               .fold<int>(0, (sum, b) => sum + b.amount);
       await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('assign-planned')));
+        await tester.tap(find.byKey(const ValueKey('fill-categories')));
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await settle(tester);
@@ -1642,11 +1642,11 @@ void main() {
       expect(await given(), 250000000 - 29509050 - 35000000);
       expect(find.byKey(const ValueKey('assigned-over')), findsNothing);
       // Nothing is left for the button to do.
-      expect(find.byKey(const ValueKey('assign-planned')), findsNothing);
+      expect(find.byKey(const ValueKey('fill-categories')), findsNothing);
       await chord(tester, LogicalKeyboardKey.keyZ);
       await settle(tester);
       expect(await given(), 0);
-      expect(find.byKey(const ValueKey('assign-planned')), findsOneWidget);
+      expect(find.byKey(const ValueKey('fill-categories')), findsOneWidget);
       await tidy(tester, db);
     });
 
@@ -1675,7 +1675,7 @@ void main() {
             .data!;
         expect(find.text('Over-allocated'), findsOneWidget);
         expect(over(), '₮350,000');
-        expect(find.byKey(const ValueKey('assign-planned')), findsNothing);
+        expect(find.byKey(const ValueKey('fill-categories')), findsNothing);
         // Left isn't all there: gray on the rows, coral in the total.
         Color? colorOf(String key) =>
             tester.widget<Money>(find.byKey(ValueKey(key))).color;

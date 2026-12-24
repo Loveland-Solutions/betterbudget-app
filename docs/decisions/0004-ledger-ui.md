@@ -10371,11 +10371,14 @@ On the pictures of it: "Build it". Computer only; the phone keeps its card.
   even once its day has passed, until it is in the ledger. The Income tab still says what's
   to come. This takes back "Income still to come counts from the period's first day"
   (2026-11-14). It is still income, never the bank's balance.
-- **Assign what's planned** has no amounts and no warning in it, because it stops when the
-  money runs out: the payments by their date, then As needed, then Savings goals, then the
-  Safety net. What a category is overspent by is covered whatever is left, even at ₮0,
-  because it came off the number when it was spent. The first amount ever makes earlier spending
-  count, and the button allows for it. No button with nothing it could do.
+- **Fill categories** gives each category its plan's amount, and stops when the money runs
+  out: the payments by their date, then As needed, then Savings goals, then the Safety net.
+  It was **Assign what's planned**, green, beside the number, until the owner saw it: "I
+  don't like the 'Assign what's planned' button. Let's think of a better title, and put it
+  next to the add category button in a different color." It is blue, left of Add category,
+  only while there is money left to assign and a category to give it to; one button for
+  every currency. On the phone a category tapped open has **Fill category · ₮400,000**. The
+  first amount ever makes earlier spending count, and the button allows for it.
 - **Take from categories…** is the button while it is Over-allocated. Moving money between
   categories wouldn't make the budget less short, so its window only takes: the categories
   with money left, a click on what one has fills in what is still needed, and the line

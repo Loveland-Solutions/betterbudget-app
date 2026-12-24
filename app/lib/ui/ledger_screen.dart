@@ -6774,14 +6774,14 @@ class _LedgerScreenState extends State<LedgerScreen>
 
     if (!await _accountWrite(write, what: 'category')) return;
     final moved = _beganMoved(began);
-    final filled = t.planFilled(
-      amounts.length,
-      formatShort(
-        total,
-        // One currency's button: its categories are all in it.
-        currency: amounts.keys.first.currency,
-      ),
-    );
+    final currencies = {for (final c in amounts.keys) c.currency};
+    // Two currencies' amounts don't add up to one figure.
+    final filled = currencies.length > 1
+        ? t.planFilledCount(amounts.length)
+        : t.planFilled(
+            amounts.length,
+            formatShort(total, currency: currencies.single),
+          );
     _did(
       filled,
       message: moved == null ? null : '$filled · $moved',

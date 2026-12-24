@@ -7181,11 +7181,17 @@ abstract class Words {
   /// **'{amount} short from the pay period before'**
   String planKeyOverCarriedPayPart(String amount);
 
-  /// Budget page: the filled button beside Left to assign. Gives each category its plan's amount, and stops when the money runs out.
+  /// Budget page: the blue button beside Add category. Gives each category its plan's amount, and stops when the money runs out.
   ///
   /// In en, this message translates to:
-  /// **'Assign what’s planned'**
+  /// **'Fill categories'**
   String get planFill;
+
+  /// Popup after Fill categories, when they are in more than one currency
+  ///
+  /// In en, this message translates to:
+  /// **'Filled {count} categories'**
+  String planFilledCount(int count);
 
   /// Budget page: the button beside Short. Opens a window to pick which categories give money back.
   ///
@@ -7441,7 +7447,7 @@ abstract class Words {
   /// Savings, step 1, under the safety net's figures: the Budget page has assigned more than there is in cash and bank, so the safety net's money may not all be there. The step keeps its check (owner, 2026-10-26)
   ///
   /// In en, this message translates to:
-  /// **'Your budget has assigned {amount} too much.'**
+  /// **'Your budget is over-allocated by {amount}.'**
   String planFundOverAssigned(String amount);
 
   /// Savings, step 1, under “A month of expenses: ₮2,000,000, as you typed it” when the Budget page now holds more than a tenth more for this month. The typed figure stays
@@ -11935,7 +11941,7 @@ abstract class Words {
   /// Phone Budget, a category's open row: sets its Assigned to what its plan asks this period. {amount} is that amount.
   ///
   /// In en, this message translates to:
-  /// **'Assign what’s planned · {amount}'**
+  /// **'Fill category · {amount}'**
   String phoneAssignPlanned(String amount);
 
   /// Phone Budget, a category's open row: takes its Assigned this period back to Not assigned.
@@ -12340,19 +12346,19 @@ abstract class Words {
   /// Walkthrough band, the assign step, when there is money to give out.
   ///
   /// In en, this message translates to:
-  /// **'Now give each category its money: Assign what’s planned, above, gives each one its plan’s amount.'**
+  /// **'Now give each category its money: Fill categories, below, gives each one its plan’s amount.'**
   String get walkAssign;
 
   /// Walkthrough band, the assign step, before any money is there to give out. date is the next payday.
   ///
   /// In en, this message translates to:
-  /// **'Your regular income is due {date}. Then Assign what’s planned, above, gives each category its money.'**
+  /// **'Your regular income is due {date}. Then Fill categories, below, gives each category its money.'**
   String walkAssignWait(String date);
 
   /// Walkthrough band, the assign step, before any money is there and with no regular income.
   ///
   /// In en, this message translates to:
-  /// **'When money comes in, Assign what’s planned, above, gives each category its money.'**
+  /// **'When money comes in, Fill categories, below, gives each category its money.'**
   String get walkAssignNoPay;
 
   /// Setup, Money you have: warning when Some of it is more than the accounts hold. amount is the difference.
@@ -12361,22 +12367,22 @@ abstract class Words {
   /// **'That’s {amount} more than your accounts hold today, so your budget would start with money that isn’t there.'**
   String setupHadMore(String amount);
 
-  /// Phone's walkthrough band, the assign step. Assign what’s planned is in a category's open row on the phone, not above.
+  /// Phone's walkthrough band, the assign step. Fill category is in a category's open row on the phone, not above.
   ///
   /// In en, this message translates to:
-  /// **'Now give each category its money: tap one, then Assign what’s planned gives it its plan’s amount.'**
+  /// **'Now give each category its money: tap one, then Fill category gives it its plan’s amount.'**
   String get phoneWalkAssign;
 
   /// Phone's walkthrough band, the assign step, before any money is there to give out. date is the next payday.
   ///
   /// In en, this message translates to:
-  /// **'Your regular income is due {date}. Then tap a category, and Assign what’s planned gives it its money.'**
+  /// **'Your regular income is due {date}. Then tap a category, and Fill category gives it its money.'**
   String phoneWalkAssignWait(String date);
 
   /// Phone's walkthrough band, the assign step, before any money is there and with no regular income.
   ///
   /// In en, this message translates to:
-  /// **'When money comes in, tap a category, and Assign what’s planned gives it its money.'**
+  /// **'When money comes in, tap a category, and Fill category gives it its money.'**
   String get phoneWalkAssignNoPay;
 
   /// Phone snack bar after That’s all my bills or That’s all my everyday spending on the walkthrough band, with Undo. step is the step's name, such as Bills.

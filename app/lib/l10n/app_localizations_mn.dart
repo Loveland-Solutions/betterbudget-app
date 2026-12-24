@@ -4929,7 +4929,12 @@ class WordsMn extends Words {
   }
 
   @override
-  String get planFill => 'Төлөвлөснийг хуваарилах';
+  String get planFill => 'Ангиллуудыг дүүргэх';
+
+  @override
+  String planFilledCount(int count) {
+    return '$count ангиллыг дүүргэлээ';
+  }
 
   @override
   String get planTakeFrom => 'Ангиллаас буцаан авах…';
@@ -5122,7 +5127,7 @@ class WordsMn extends Words {
 
   @override
   String planFundOverAssigned(String amount) {
-    return 'Төсөвт хэт их хуваарилсан дүн: $amount.';
+    return 'Таны төсөв $amount-өөр хэт хуваарилагдсан байна.';
   }
 
   @override
@@ -8532,7 +8537,7 @@ class WordsMn extends Words {
 
   @override
   String phoneAssignPlanned(String amount) {
-    return 'Төлөвлөснийг хуваарилах · $amount';
+    return 'Ангиллыг дүүргэх · $amount';
   }
 
   @override
@@ -8834,16 +8839,16 @@ class WordsMn extends Words {
 
   @override
   String get walkAssign =>
-      'Одоо ангилал бүрд мөнгийг нь өгөөрэй: дээрх «Төлөвлөснийг хуваарилах» нь тус бүрд төлөвлөсөн дүнг нь өгнө.';
+      'Одоо ангилал бүрд мөнгийг нь өгөөрэй: доорх «Ангиллуудыг дүүргэх» нь тус бүрд төлөвлөсөн дүнг нь өгнө.';
 
   @override
   String walkAssignWait(String date) {
-    return 'Таны тогтмол орлого $date-нд орж ирнэ. Дараа нь дээрх «Төлөвлөснийг хуваарилах» нь ангилал бүрд мөнгийг нь өгнө.';
+    return 'Таны тогтмол орлого $date-нд орж ирнэ. Дараа нь доорх «Ангиллуудыг дүүргэх» нь ангилал бүрд мөнгийг нь өгнө.';
   }
 
   @override
   String get walkAssignNoPay =>
-      'Мөнгө орж ирэхэд дээрх «Төлөвлөснийг хуваарилах» нь ангилал бүрд мөнгийг нь өгнө.';
+      'Мөнгө орж ирэхэд доорх «Ангиллуудыг дүүргэх» нь ангилал бүрд мөнгийг нь өгнө.';
 
   @override
   String setupHadMore(String amount) {
@@ -8852,16 +8857,16 @@ class WordsMn extends Words {
 
   @override
   String get phoneWalkAssign =>
-      'Одоо ангилал бүрд мөнгийг нь өгөөрэй: нэгийг нь товшоод «Төлөвлөснийг хуваарилах» нь төлөвлөсөн дүнг нь өгнө.';
+      'Одоо ангилал бүрд мөнгийг нь өгөөрэй: нэгийг нь товшоод «Ангиллыг дүүргэх» нь төлөвлөсөн дүнг нь өгнө.';
 
   @override
   String phoneWalkAssignWait(String date) {
-    return 'Таны тогтмол орлого $date-нд орж ирнэ. Дараа нь ангилал товшоод «Төлөвлөснийг хуваарилах» нь мөнгийг нь өгнө.';
+    return 'Таны тогтмол орлого $date-нд орж ирнэ. Дараа нь ангилал товшоод «Ангиллыг дүүргэх» нь мөнгийг нь өгнө.';
   }
 
   @override
   String get phoneWalkAssignNoPay =>
-      'Мөнгө орж ирэхэд ангилал товшоод «Төлөвлөснийг хуваарилах» нь мөнгийг нь өгнө.';
+      'Мөнгө орж ирэхэд ангилал товшоод «Ангиллыг дүүргэх» нь мөнгийг нь өгнө.';
 
   @override
   String phoneWalkDone(String step) {

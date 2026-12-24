@@ -1518,31 +1518,28 @@ class _BudgetPageState extends State<_BudgetPage> {
       }.toList();
     }
 
-    // The one button beside a currency's figure, or none when there's
-    // nothing it could do: a period that's over only shows what happened.
-    Widget? topButton(BudgetPool p) {
-      if (finished) return null;
-      final c = p.currency;
-      final tag = c == budget.currency ? '' : '-${c.code}';
-      // At ₮0 it can still cover what's overspent: that takes no more.
-      if (p.notAssigned >= 0) {
-        final order = fillOrder(c);
-        final give = assignPlannedWithin(data, budget, period, c, [
+    // Fill categories, beside Add category (owner, 2026-12-24): what's
+    // planned, in every currency with money left, for as long as there is
+    // money. Empty when there's nothing it could do.
+    final toFill = <AccountInfo, int>{};
+    if (!finished) {
+      for (final p in budget.pools) {
+        if (p.notAssigned <= 0) continue;
+        final order = fillOrder(p.currency);
+        final give = assignPlannedWithin(data, budget, period, p.currency, [
           for (final x in order) x.id,
         ], today: widget.today);
-        if (give.isEmpty) return null;
-        return _TopButton(
-          key: ValueKey('assign-planned$tag'),
-          label: t.planFill,
-          filled: true,
-          onTap: () {
-            setState(() => _editing = null);
-            widget.onAssignPlanned(period, {
-              for (final x in order) x: ?give[x.id],
-            });
-          },
-        );
+        for (final x in order) {
+          if (give[x.id] case final amount?) toFill[x] = amount;
+        }
       }
+    }
+
+    // The one button beside a currency's figure, while it's over-allocated.
+    Widget? topButton(BudgetPool p) {
+      if (finished || p.notAssigned >= 0) return null;
+      final c = p.currency;
+      final tag = c == budget.currency ? '' : '-${c.code}';
       final found = [
         for (final x in [
           ...spending,
@@ -1567,7 +1564,6 @@ class _BudgetPageState extends State<_BudgetPage> {
       return _TopButton(
         key: ValueKey('take-back$tag'),
         label: t.planTakeFrom,
-        filled: false,
         onTap: () async {
           setState(() => _editing = null);
           final took = await showDialog<Map<AccountInfo, int>>(
@@ -1587,7 +1583,8 @@ class _BudgetPageState extends State<_BudgetPage> {
 
     // The page's top (owner, 2026-12-24: "This is cluttered and confusing,
     // and there's too much text", then: "Showing more information than they
-    // need is not helpful"): the period, one number and one button. What
+    // need is not helpful"): the period and one number, with one button
+    // while it's over-allocated. What
     // made the number is on the rows below. Each currency has its own.
     Widget keyCard() {
       final shown = [
@@ -2037,6 +2034,21 @@ class _BudgetPageState extends State<_BudgetPage> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                if (toFill.isNotEmpty) ...[
+                                  _PrimaryButton(
+                                    key: const ValueKey('fill-categories'),
+                                    label: t.planFill,
+                                    icon: Icons.south_rounded,
+                                    color: Mid.blue,
+                                    ink: Mid.onAccent,
+                                    tooltip: '',
+                                    onTap: () {
+                                      setState(() => _editing = null);
+                                      widget.onAssignPlanned(period, toFill);
+                                    },
+                                  ),
+                                  const SizedBox(width: 10),
+                                ],
                                 _PrimaryButton(
                                   key: const ValueKey('add-category'),
                                   label: t.planAddCategory,
@@ -2145,17 +2157,11 @@ class _TopFigure extends StatelessWidget {
   }
 }
 
-/// The one button at the top of the Budget page: filled when there's money
-/// to give out, outlined when some has to come back.
+/// The one button beside the figure at the top of the Budget page, while
+/// some money has to come back.
 class _TopButton extends StatelessWidget {
-  const _TopButton({
-    super.key,
-    required this.label,
-    required this.filled,
-    required this.onTap,
-  });
+  const _TopButton({super.key, required this.label, required this.onTap});
   final String label;
-  final bool filled;
   final VoidCallback onTap;
 
   static const double height = 40;
@@ -2168,25 +2174,13 @@ class _TopButton extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 18),
       decoration: BoxDecoration(
-        color: filled
-            ? (hover
-                  ? Color.alphaBlend(
-                      Mid.onFill.withValues(alpha: 0.12),
-                      Mid.fill,
-                    )
-                  : Mid.fill)
-            : (hover ? Mid.raised : Colors.transparent),
+        color: hover ? Mid.raised : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: filled
-              ? Colors.transparent
-              : Mid.ink2.withValues(alpha: hover ? 0.9 : 0.6),
+          color: Mid.ink2.withValues(alpha: hover ? 0.9 : 0.6),
         ),
       ),
-      child: Text(
-        label,
-        style: onest(14, weight: 600, color: filled ? Mid.onFill : Mid.ink),
-      ),
+      child: Text(label, style: onest(14, weight: 600, color: Mid.ink)),
     ),
   );
 }

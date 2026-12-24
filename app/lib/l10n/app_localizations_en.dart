@@ -5102,7 +5102,12 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planFill => 'Assign what’s planned';
+  String get planFill => 'Fill categories';
+
+  @override
+  String planFilledCount(int count) {
+    return 'Filled $count categories';
+  }
 
   @override
   String get planTakeFrom => 'Take from categories…';
@@ -5300,7 +5305,7 @@ class WordsEn extends Words {
 
   @override
   String planFundOverAssigned(String amount) {
-    return 'Your budget has assigned $amount too much.';
+    return 'Your budget is over-allocated by $amount.';
   }
 
   @override
@@ -8833,7 +8838,7 @@ class WordsEn extends Words {
 
   @override
   String phoneAssignPlanned(String amount) {
-    return 'Assign what’s planned · $amount';
+    return 'Fill category · $amount';
   }
 
   @override
@@ -9140,16 +9145,16 @@ class WordsEn extends Words {
 
   @override
   String get walkAssign =>
-      'Now give each category its money: Assign what’s planned, above, gives each one its plan’s amount.';
+      'Now give each category its money: Fill categories, below, gives each one its plan’s amount.';
 
   @override
   String walkAssignWait(String date) {
-    return 'Your regular income is due $date. Then Assign what’s planned, above, gives each category its money.';
+    return 'Your regular income is due $date. Then Fill categories, below, gives each category its money.';
   }
 
   @override
   String get walkAssignNoPay =>
-      'When money comes in, Assign what’s planned, above, gives each category its money.';
+      'When money comes in, Fill categories, below, gives each category its money.';
 
   @override
   String setupHadMore(String amount) {
@@ -9158,16 +9163,16 @@ class WordsEn extends Words {
 
   @override
   String get phoneWalkAssign =>
-      'Now give each category its money: tap one, then Assign what’s planned gives it its plan’s amount.';
+      'Now give each category its money: tap one, then Fill category gives it its plan’s amount.';
 
   @override
   String phoneWalkAssignWait(String date) {
-    return 'Your regular income is due $date. Then tap a category, and Assign what’s planned gives it its money.';
+    return 'Your regular income is due $date. Then tap a category, and Fill category gives it its money.';
   }
 
   @override
   String get phoneWalkAssignNoPay =>
-      'When money comes in, tap a category, and Assign what’s planned gives it its money.';
+      'When money comes in, tap a category, and Fill category gives it its money.';
 
   @override
   String phoneWalkDone(String step) {
