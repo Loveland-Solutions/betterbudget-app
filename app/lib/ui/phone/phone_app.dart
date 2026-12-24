@@ -986,9 +986,9 @@ class _SectionMark {
 }
 
 /// Budget's categories in the computer's sections (owner, 2026-12-15, #426:
-/// "phone should be the same"): Day-to-day (those in no group, then each
-/// group under its name, A to Z, #100), Costs that come up, Recurring
-/// payments, Savings goals, then Saved. A lone section has no heading, but
+/// "phone should be the same"): As needed (those in no group, then each
+/// group under its name, A to Z, #100), Recurring payments, Savings goals,
+/// then Saved. A lone section has no heading, but
 /// Recurring payments always does, as it carries what is still to assign.
 /// A string is a group's heading.
 List<Object> _inSections(List<PhoneCategory> categories) {
@@ -996,7 +996,10 @@ List<Object> _inSections(List<PhoneCategory> categories) {
     for (final c in categories)
       if (!c.saved && c.kind == type) c,
   ];
-  final spend = of(CategoryType.dayToDay);
+  final spend = [
+    for (final c in categories)
+      if (!c.saved && isAsNeeded(c.kind)) c,
+  ];
   // One heading whatever the case, as first spelt.
   final groups = <String, String>{
     for (final g in [for (final c in spend.reversed) ?c.group])
@@ -1014,7 +1017,6 @@ List<Object> _inSections(List<PhoneCategory> categories) {
         ],
       ],
     ),
-    (CategoryType.fund, of(CategoryType.fund)),
     (CategoryType.bill, _byRepeat(of(CategoryType.bill))),
     (CategoryType.goal, _goalsByDate(of(CategoryType.goal))),
     (
@@ -1126,8 +1128,8 @@ class _SectionHeading extends StatelessWidget {
           header: true,
           child: Text(
             switch (type) {
-              CategoryType.dayToDay => context.t.planTypeDay,
-              CategoryType.fund => context.t.planFunds,
+              CategoryType.dayToDay ||
+              CategoryType.fund => context.t.planTypeDay,
               CategoryType.bill => context.t.phoneBills,
               CategoryType.goal => context.t.goalsTitle,
               null => context.t.planSaved,
@@ -2126,9 +2128,9 @@ class _BudgetScreenState extends State<_BudgetScreen> {
         ?band,
         ..._inSections(store.categories),
       ];
-      // "+ New category" ends Day-to-day, near the top of the list.
+      // "+ New category" ends As needed, near the top of the list.
       final after = listed.indexWhere(
-        (x) => x is _SectionMark && x.type != CategoryType.dayToDay,
+        (x) => x is _SectionMark && !isAsNeeded(x.type),
       );
       final newAt = after < 0 ? listed.length : after;
       return Padding(
@@ -3289,6 +3291,13 @@ extension on _CategoryRow {
         ? null
         : goalPair(t, after.plan, after.goneBy, after.next, day);
     return [
+      // As on the computer's row: what it holds isn't this month's to spend.
+      if (category.buildingUp && left >= 0)
+        Text(
+          t.planBuildingUp,
+          key: ValueKey('building-up-${category.id}'),
+          style: onest(12, color: Mid.green),
+        ),
       if (r != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),

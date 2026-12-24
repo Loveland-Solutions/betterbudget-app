@@ -362,7 +362,6 @@ void main() {
       double top(Key k) => tester.getTopLeft(find.byKey(k)).dy;
       final order = [
         const ValueKey('budget-section-dayToDay'),
-        const ValueKey('budget-section-fund'),
         ValueKey('category-row-$fund'),
         const ValueKey('budget-section-bill'),
         ValueKey('category-row-$internet'),
@@ -381,16 +380,18 @@ void main() {
         );
       }
       expect(
+        tester.getTopLeft(find.byKey(order[0])).dx,
         tester.getTopLeft(find.byKey(order[1])).dx,
-        tester.getTopLeft(find.byKey(order[2])).dx,
       );
       expect(top(order[1]), lessThan(top(order[2])));
       expect(top(order[2]), lessThan(top(order[3])));
       // No line under a name says what its Left is (#482).
       expect(find.textContaining('Left is what'), findsNothing);
-      // A fund has no Group to pick: groups are Day-to-day's.
+      // Money built up says so on its row, and has a Group as any As
+      // needed category does.
+      expect(find.text('building up'), findsWidgets);
       await editCategory(tester, 'Car repairs');
-      expect(find.byKey(const ValueKey('category-group')), findsNothing);
+      expect(find.byKey(const ValueKey('category-group')), findsOneWidget);
       await tidy(tester, db);
     });
 
@@ -727,7 +728,7 @@ void main() {
       // The list at its top, where no section's name is stuck over rows.
       await shown(tester, find.byKey(ValueKey('category-row-$groceries')));
       double top(Key k) => tester.getTopLeft(find.byKey(k)).dy;
-      // In sections by type (#469): Day-to-day, then Recurring payments,
+      // In sections by type (#469): As needed, then Recurring payments,
       // grouped by how often (owner, 2026-12-02): Tuition, every year,
       // before Clothing, once, which comes last. No funds or goals: no
       // heading.
@@ -817,11 +818,31 @@ void main() {
       // about the plan moves with it, so a Save that only noticed the
       // other answers wrote nothing at all and the row snapped back
       // (#404, code review).
+      // A limit typed while it was Built up stays in view on the way back:
+      // it would still apply, unseen (both reviews, 2026-12-24).
+      await editCategory(tester, 'Groceries');
+      await shown(tester, find.byKey(const ValueKey('plan-built-up')));
+      await tester.tap(find.byKey(const ValueKey('plan-built-up')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('plan-up-to')),
+          matching: find.byType(EditableText),
+          matchRoot: true,
+        ),
+        '300000',
+      );
+      await shown(tester, find.byKey(const ValueKey('plan-spent-each')));
+      await tester.tap(find.byKey(const ValueKey('plan-spent-each')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('plan-up-to')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       await editCategory(tester, 'Groceries');
       expect(data.plans[groceries]!.spentEach, isTrue);
-      await reveal(tester, find.byKey(const ValueKey('plan-type-fund')));
+      await reveal(tester, find.byKey(const ValueKey('plan-built-up')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('plan-type-fund')));
+      await tester.tap(find.byKey(const ValueKey('plan-built-up')));
       await tester.pumpAndSettle();
       await save();
       await reload();
@@ -830,9 +851,9 @@ void main() {
       // And back again, which is the way the Safety net has to come after
       // the v25 upgrade decided for it.
       await editCategory(tester, 'Groceries');
-      await reveal(tester, find.byKey(const ValueKey('plan-type-dayToDay')));
+      await reveal(tester, find.byKey(const ValueKey('plan-spent-each')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('plan-type-dayToDay')));
+      await tester.tap(find.byKey(const ValueKey('plan-spent-each')));
       await tester.pumpAndSettle();
       await save();
       await reload();
@@ -1245,8 +1266,8 @@ void main() {
       await editCategory(tester, 'Gifts');
       // With the step band over the tabs (#487) the list is two rows
       // shorter, and the card can sit under the section's name.
-      await shown(tester, find.byKey(const ValueKey('plan-type-fund')));
-      await tester.tap(find.byKey(const ValueKey('plan-type-fund')));
+      await shown(tester, find.byKey(const ValueKey('plan-built-up')));
+      await tester.tap(find.byKey(const ValueKey('plan-built-up')));
       await tester.pumpAndSettle();
       await type('plan-amount', '50000');
       await type('plan-up-to', '200000');

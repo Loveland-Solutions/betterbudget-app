@@ -273,7 +273,7 @@ Walk? walkOf(LedgerData data, Budget budget, DateTime today) {
       WalkStep.assign,
     ],
     bills: countOf(CategoryType.bill),
-    days: countOf(CategoryType.dayToDay),
+    days: countOf(CategoryType.dayToDay) + countOf(CategoryType.fund),
     debt: unpaid.isEmpty
         ? null
         : (account: unpaid.first, owes: -data.balanceOf(unpaid.first.id)),

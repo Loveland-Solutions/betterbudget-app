@@ -10205,3 +10205,43 @@ given yet), both cut in two at the next payday:
 Two drawings of the Budget page and the account from earlier the same day (a payday line
 down both pages; only today's money, with the rest a page away) were set aside with the
 Budget page. The owner didn't judge them.
+
+## Three cards: As needed, Recurring payment, Savings goal (owner, 2026-12-24)
+
+The owner looked at the four type cards' pictures again ("I think we can do better than
+this"), and then at two of the cards: "What's the difference between these two? Do we
+really need two seperate category types? Can't they both serve the same purpose?"
+Day-to-day and Costs that come up are counted the same way in the budget: an amount each
+period, and what's left stays. The one real difference is the forecast's, which takes
+day-to-day money out a bit each day and leaves money built up in the account.
+
+- **One card, As needed**: "For things like groceries, gas and car repairs. Spent as you
+  need it." The form asks the difference under the amount, in the words the Safety net's
+  Edit already had: **This money is · Spent each month | Built up for something later**.
+  It starts on Spent each month: missed, the forecast shows too little money rather than
+  too much. The first answer asks what's left at month's end, the second the most it
+  holds. Another card and back keeps the answer.
+- **One section on Budget**, on the computer and the phone. A category built up says
+  **building up** after its name, so what it holds isn't read as this month's to spend.
+  It can be in a group, as any As needed category can. Move money's list has the same
+  sections and says building up too. An overspent one doesn't say it.
+- **A limit typed under Most it holds stays in view** after a change to Spent each
+  month, since it still applies.
+- **The forecast's chip is Spending**, and so is the band's name. It was first built as
+  Spent each month, but the figure adds up the whole range: with Groceries at
+  ₮1,200,000 a month it read "Spent each month −₮2,400,000" (the owner chose Spending,
+  2026-12-24). The band's name keeps clear of the balances, or it reads as naming the
+  figure beside it, and is left out where there is no clear place.
+- **Nothing in a ledger changed.** `CategoryType` still has both, worked out from the
+  plan as before; only the screens join them (`isAsNeeded`).
+- **The pictures are two things the money is spent on**, flat, in ink and the logo's
+  green as the Savings pictures are: a grocery bag and a gas pump; a house and a calendar
+  with one day marked; a laptop and a present. This replaces the small charts of
+  2026-11-13 ("A small chart of its money").
+- **Rejected** for the first card: coins going into a shopping bag, a calendar of small
+  amounts, a stack going down, stops along a road, a wallet, receipts, payday to payday,
+  a shopping cart. A car with a wrench and a first aid kit was drawn for Costs that come
+  up and went with it.
+- This replaces the names in "The four kinds of category have names" and "The kinds are
+  Costs that come up and Savings goal" for these two. The Mongolian words wait for Tanan
+  (#90).

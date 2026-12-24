@@ -1833,7 +1833,7 @@ abstract class Words {
   /// Forecast, the ⓘ beside the word Forecast: the band between the line and the dashed line above it, shown only while there is one. Groceries, transport and the rest come out a day at a time rather than on a date, so they get no tick on the rail (#398).
   ///
   /// In en, this message translates to:
-  /// **'The shaded band is the budget’s day-to-day spending, spread over the days.'**
+  /// **'The shaded band is the budget’s money that is spent each month, spread over the days.'**
   String get planForecastWhatBand;
 
   /// Forecast tooltip, second paragraph, second sentence. Points at the row of how-far-ahead buttons at the top right of the card.
@@ -1965,7 +1965,7 @@ abstract class Words {
   /// Forecast, the line under the chart: what the budget plans to spend from this account before the end — groceries, transport and the rest, spread a day at a time rather than dated. It has no tick on the rail; it is the band between the line and the dashed one above it. Money out keeps its minus, as everywhere else in the app.
   ///
   /// In en, this message translates to:
-  /// **'Day-to-day −{amount}'**
+  /// **'Spending −{amount}'**
   String planRailSpend(String amount);
 
   /// Forecast, the line under the chart: what arrives before the end that the person did not already own — a salary, a refund. Money taken from one of their own other accounts is NOT in this; that is planRailMoveIn.
@@ -2656,12 +2656,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Saved'**
   String get planSaved;
-
-  /// Budget page, Spending tab: heading over the categories saved for with no date (#469). The same words as planTypeFund (owner, 2026-12-15).
-  ///
-  /// In en, this message translates to:
-  /// **'Costs that come up'**
-  String get planFunds;
 
   /// Budget page, Spending tab: the first line of the tooltip on a bill's Left while it holds money, above the Move money tip (#482). It replaces the line that sat under the Bills heading.
   ///
@@ -11363,59 +11357,29 @@ abstract class Words {
   /// **'{amount} a month now goes to your goals. If it comes out of the extra, these dates come later.'**
   String goalsFromExtraMany(String amount);
 
-  /// New category window and a category's Edit: heading over the four type cards (#429)
+  /// New category window and a category's Edit: heading over the three type cards (#429)
   ///
   /// In en, this message translates to:
   /// **'How will this money be spent?'**
   String get planTypeQ;
 
-  /// Type card: a category spent a little at a time each month (groceries, fuel). Same word as the forecast's chip
+  /// Type card, and the heading of its section on Budget: a category with no date, spent each month (groceries, gas) or built up for something later (car repairs)
   ///
   /// In en, this message translates to:
-  /// **'Day-to-day'**
+  /// **'As needed'**
   String get planTypeDay;
 
-  /// Day-to-day card, under its name, when the category is set aside by month
+  /// Budget page, on the row of an As needed category answered “Built up for something later” (car repairs): what it holds is kept for later, not this month's to spend. Lowercase, after the name.
   ///
   /// In en, this message translates to:
-  /// **'You spend it a little at a time, every month.'**
+  /// **'building up'**
+  String get planBuildingUp;
+
+  /// As needed card, under its name: examples of both, then what it means
+  ///
+  /// In en, this message translates to:
+  /// **'For things like groceries, gas and car repairs. Spent as you need it.'**
   String get planTypeDayMeans;
-
-  /// Day-to-day card, under its name, when the category is set aside by pay period
-  ///
-  /// In en, this message translates to:
-  /// **'You spend it a little at a time, every pay period.'**
-  String get planTypeDayMeansPay;
-
-  /// Day-to-day card: examples, under what it means
-  ///
-  /// In en, this message translates to:
-  /// **'Groceries, fuel'**
-  String get planTypeDayFor;
-
-  /// Type card: money saved a little each month, with no date, and spent when something comes up (car repairs). A space that doesn't break keeps 'come up' together where the phone's card wraps.
-  ///
-  /// In en, this message translates to:
-  /// **'Costs that come up'**
-  String get planTypeFund;
-
-  /// Fund card, under its name, by month
-  ///
-  /// In en, this message translates to:
-  /// **'You save a little each month and spend it when something comes up.'**
-  String get planTypeFundMeans;
-
-  /// Fund card, under its name, by pay period
-  ///
-  /// In en, this message translates to:
-  /// **'You save a little each pay period and spend it when something comes up.'**
-  String get planTypeFundMeansPay;
-
-  /// Fund card: examples
-  ///
-  /// In en, this message translates to:
-  /// **'Car repairs, the doctor'**
-  String get planTypeFundFor;
 
   /// Type card: an amount paid to someone else, all at once, on a set date (rent)
   ///
@@ -12397,10 +12361,10 @@ abstract class Words {
   /// **'Each one gets an amount to spend, and this page shows what’s left of it.'**
   String get walkDayWhy;
 
-  /// Walkthrough band button: opens New category on its Day-to-day card.
+  /// Walkthrough band button: opens New category on its As needed card.
   ///
   /// In en, this message translates to:
-  /// **'Add a day-to-day category'**
+  /// **'Add an As needed category'**
   String get walkAddDay;
 
   /// Walkthrough band button: the day-to-day step is done.
@@ -13652,16 +13616,16 @@ abstract class Words {
   /// Forecast, the key above the chart, while the first worst-case switch is on (#760): what's left in day-to-day categories (groceries, gas, household) goes out at once, today and on the first day of each later month, not a day at a time. Same chip as planRailSpend; the words say the switch is on so it can't be forgotten.
   ///
   /// In en, this message translates to:
-  /// **'Day-to-day −{amount}, all at once'**
+  /// **'Spending −{amount}, all at once'**
   String planRailSpendAtOnce(String amount);
 
-  /// Forecast, the key above the chart, only while the second worst-case switch is on (#760): everything in the categories of two types, Costs that come up and Savings goals, paid from this account (car repairs, Tsagaan Sar) counted as spent today.
+  /// Forecast, the key above the chart, only while the second worst-case switch is on (#760): everything in As needed categories built up for something later and in Savings goals, paid from this account (car repairs, Tsagaan Sar) counted as spent today.
   ///
   /// In en, this message translates to:
   /// **'Money put aside −{amount}, all at once'**
   String planRailFunds(String amount);
 
-  /// Forecast, the box that opens from the Day-to-day chip: the first worst-case switch, a checkbox (#760). On, everything left in day-to-day categories comes out today instead of a little each day. Read as what happens, not an order.
+  /// Forecast, the box that opens from the “Spending” chip: the first worst-case switch, a checkbox (#760). On, everything left in day-to-day categories comes out today instead of a little each day. Read as what happens, not an order.
   ///
   /// In en, this message translates to:
   /// **'Spend what\'s left today'**
@@ -13679,7 +13643,7 @@ abstract class Words {
   /// **'{names}: {amount} today, then each pay period\'s whole amount on its first day.'**
   String planWorstAtOncePay(String names, String amount);
 
-  /// Forecast, a gray sentence under the chart (#417), on the computer and the phone: money saved in the Safety net, Costs that come up, Savings goals and dated costs is still in the balance the line draws, although it isn't there to spend. names is a list of category names.
+  /// Forecast, a gray sentence under the chart (#417), on the computer and the phone: money saved in the Safety net, As needed categories built up for something later, Savings goals and dated costs is still in the balance the line draws, although it isn't there to spend. names is a list of category names.
   ///
   /// In en, this message translates to:
   /// **'{amount} of the money in this forecast is put aside for later: {names}.'**
@@ -13697,7 +13661,7 @@ abstract class Words {
   /// **'{amount} is put aside in {name}. To show which account holds that money, choose Paid from in {name}.'**
   String forecastPutAsideNoAccount(String amount, String name);
 
-  /// Forecast, the box that opens from the Day-to-day chip: the second worst-case switch, a checkbox (#760). On, everything in Costs that come up and Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it.
+  /// Forecast, the box that opens from the “Spending” chip: the second worst-case switch, a checkbox (#760). On, everything in As needed categories built up for something later and in Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it.
   ///
   /// In en, this message translates to:
   /// **'Count the money put aside as spent today'**
@@ -13733,22 +13697,22 @@ abstract class Words {
   /// **'Runs out on {date}, if you spend it all today'**
   String planRunsOutZeroIfAllNow(String date);
 
-  /// Forecast chart: the name written inside the shaded band where it is widest, the same name as the Day-to-day chip in the key (#760: a first-time reader could not tell what the band was).
+  /// Forecast chart: the name written inside the shaded band where it is widest, the same name as the “Spending” chip in the key (#760: a first-time reader could not tell what the band was).
   ///
   /// In en, this message translates to:
-  /// **'Day-to-day'**
+  /// **'Spending'**
   String get planBandName;
 
   /// Forecast, the ⓘ beside the word Forecast, in place of planForecastWhatBand while the first worst-case switch is on (#760).
   ///
   /// In en, this message translates to:
-  /// **'The shaded band is the budget’s day-to-day spending, all of what\'s left going out at once.'**
+  /// **'The shaded band is the budget’s money that is spent each month, all of what’s left going out at once.'**
   String get planForecastWhatBandAtOnce;
 
   /// Forecast chart: the small card shown while the pointer is on the shaded band (#760), listing what makes it up, each category with its amount. date is the forecast's last day.
   ///
   /// In en, this message translates to:
-  /// **'Day-to-day before {date}'**
+  /// **'Spending, before {date}'**
   String planBandCardTitle(String date);
 
   /// The phone's worst-case sheet (#760): closes it. Each tick is already saved.

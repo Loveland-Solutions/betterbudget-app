@@ -99,12 +99,12 @@ Future<_EditDone?> _openEditCategory(
                 id != null &&
                 data != null &&
                 Budget.loanOfCategory(data, id) != null,
-            // Groups are inside Day-to-day, and the Safety net has none
+            // Groups are inside As needed, and the Safety net has none
             // (#469); it is neither archived nor deleted.
             groupable:
                 account != null &&
                 !isSafetyNet(account) &&
-                typeOf(data!, account.id) == CategoryType.dayToDay,
+                isAsNeeded(typeOf(data!, account.id)),
             guarded: account == null || isSafetyNet(account),
             groups: [
               if (data != null)
@@ -165,7 +165,7 @@ class _NewCategoryPage extends StatefulWidget {
   /// The credit card or loan the walkthrough's bill pays (#475).
   final AccountInfo? paying;
 
-  /// Edit of a ledger category: a Group when it is Day-to-day, the groups
+  /// Edit of a ledger category: a Group when it is As needed, the groups
   /// there are, how many rows are filed under it (and how many of those are
   /// scheduled) and where they can move. [guarded]: the Safety net, which
   /// is neither archived nor deleted.
@@ -319,8 +319,8 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
 
   void _setType(CategoryType type) {
     final dated = type == CategoryType.bill || type == CategoryType.goal;
+    // As needed keeps its own answer to "This money is".
     _p.hasDate = dated;
-    if (!dated) _p.spentEach = type == CategoryType.dayToDay;
     if (dated) _goal = type == CategoryType.goal;
     // A new one's How often starts where its type usually is: a bill
     // every month, a goal once. Until How often is picked.
@@ -1088,8 +1088,13 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                   child: Semantics(
                     selected: on,
                     button: true,
-                    child: SizedBox(
-                      height: 44,
+                    // A long answer takes a second line and its height.
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
                       child: Center(
                         child: Text(
                           label,
@@ -1235,6 +1240,27 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         if (!hasAmount) _aside(byPay ? t.planEmptyHintPay : t.planEmptyHint),
         const SizedBox(height: 14),
         _card([
+          _asked(
+            t.planMoneyIs,
+            _segments([
+              (
+                'plan-spent-each',
+                byPay ? t.planSpentEachPay : t.planSpentEachMonth,
+                a.spentEach,
+                // A limit typed stays in view: it still applies.
+                () => setState(() {
+                  _capWas = _capWas || a.upTo.text.trim().isNotEmpty;
+                  a.spentEach = true;
+                }),
+              ),
+              (
+                'plan-built-up',
+                t.planBuiltUp,
+                !a.spentEach,
+                () => setState(() => a.spentEach = false),
+              ),
+            ]),
+          ),
           // A fund keeps what's left: the question is a day-to-day
           // category's, and a fund's only while it says otherwise.
           if (!fund || !a.rollover)
@@ -1267,6 +1293,18 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
           paidRow,
         ]),
         if (capRow) _aside(t.planStopAtHint),
+        // What This money is means for the account, as on the computer.
+        if (hasAmount)
+          switch (_data.accounts[_paidFrom]) {
+            final acc? when a.spentEach => _aside(
+              t.planPaidFromSpendHint(acc.name),
+            ),
+            final acc? when a.rollover => _aside(
+              t.planPaidFromSaveHint(acc.name),
+            ),
+            null when a.spentEach => _aside(t.planPaidFromNoneSpend),
+            _ => const SizedBox.shrink(),
+          },
       ];
     }
     final paidAccount = _data.accounts[_paidFrom];
@@ -1631,12 +1669,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                                 : Mid.ink2,
                           ),
                         const SizedBox(height: 14),
-                        TypeCards(
-                          type: _type,
-                          byPay: _p.eachPayId != null,
-                          columns: 2,
-                          onPick: _pickType,
-                        ),
+                        TypeCards(type: _type, columns: 2, onPick: _pickType),
                         const SizedBox(height: 14),
                         ..._planRows(t, line: line),
                         if (_inLedger && widget.bills.isNotEmpty) ...[
@@ -1734,6 +1767,15 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                                   color: name.isEmpty ? Mid.ink3 : Mid.ink,
                                 ),
                               ),
+                              if (!_p.hasDate &&
+                                  !_p.spentEach &&
+                                  _p.rollover &&
+                                  (widget.editing == null || !widget.guarded))
+                                Text(
+                                  t.planBuildingUp,
+                                  key: const ValueKey('preview-building-up'),
+                                  style: onest(12, color: Mid.green),
+                                ),
                               if (preview != null)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),

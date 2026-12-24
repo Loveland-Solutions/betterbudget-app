@@ -935,7 +935,7 @@ class ForecastPanel extends StatelessWidget {
   final ({DateTime date, int low})? underAhead;
   final VoidCallback? onShowUnder;
 
-  /// The worst-case switches behind the Day-to-day chip (#760); null while
+  /// The worst-case switches behind the Spending chip (#760); null while
   /// a reconcile is open, or where nothing offers them.
   final WorstCase? worstCase;
 
@@ -1566,9 +1566,9 @@ class WorstCase {
   /// switches, and the balance that day.
   final ({DateTime date, int low})? short;
 
-  /// The Day-to-day chip is there to hold the switches: the account pays
+  /// The Spending chip is there to hold the switches: the account pays
   /// some day-to-day category, or fills a wallet or card that does. An
-  /// account with Funds alone has no such chip, and "Day-to-day −₮0" would
+  /// account with Funds alone has no such chip, and "Spending −₮0" would
   /// be noise (code review); the choice is the ledger's, so any other
   /// account's chip reaches it.
   bool get offered => today.dayToDay.isNotEmpty;
@@ -1859,7 +1859,7 @@ class _WarnUnderCardState extends State<_WarnUnderCard> {
   }
 }
 
-/// The Day-to-day chip as the worst-case switch (owner, 2026-12-15, #760,
+/// The Spending chip as the worst-case switch (owner, 2026-12-15, #760,
 /// sketch A: "the switch sits on the thing it changes"): a click opens two
 /// checkboxes under it, each saying what it takes, by name and amount.
 /// A tick redraws the chart behind it at once; Esc or a click away closes.
@@ -2698,7 +2698,7 @@ class _BillsLink extends StatefulWidget {
   /// Which part of the key the pointer is on, shared with the chart.
   final ValueNotifier<_Part?> lit;
 
-  /// The Day-to-day chip opens the worst-case switches (#760); the rest of
+  /// The Spending chip opens the worst-case switches (#760); the rest of
   /// the line still opens the bill list.
   final WorstCase? worstCase;
 
@@ -4218,92 +4218,12 @@ class _ForecastPainter extends CustomPainter {
           _closedDown(barePath, w, h),
           _closedDown(path, w, h),
         ),
-        // Quiet until the key's Day-to-day is pointed at.
+        // Quiet until the key's chip is pointed at.
         Paint()
           ..color = Mid.ink3.withValues(
             alpha: lit.value == _Part.spend ? 0.5 : 0.26,
           ),
       );
-      // On an account the key's chip carries a sample of it, its name and
-      // its figure, and pointing at the chip lights it up, so it isn't named
-      // here. A card has no such chip (its line is a sentence of charges
-      // and payments), so there the band keeps its name on the chart.
-      // Named where it is widest, in the band's own ink: the figure sits
-      // between the two lines, so what it measures is unmistakable.
-      if (bandLabel case final text?) {
-        // The widest point, but kept out of the last stretch, where the
-        // end balance and the final marker already sit.
-        // The band's top and foot at [x]: the last step at or before it.
-        (double, double)? edges(double x) {
-          var i = -1;
-          for (var k = 0; k < f.steps.length; k++) {
-            if (g.xs[k] <= x) i = k;
-          }
-          if (i < 0) return null;
-          final a = y(g.bare[i]), b = y(f.steps[i].balance);
-          return a < b ? (a, b) : (b, a);
-        }
-
-        // The place with the most room round the name, across all of it:
-        // never across a drop in the line (#760: all at once, the widest
-        // point is a step, and the name sat on it), and kept out of the
-        // last stretch, where the end balance and the final marker sit.
-        final half = _measure(text).width / 2;
-        double? bestX, bestY;
-        var bestRoom = 0.0;
-        for (var x = half + 4; x <= w * 0.72 && x <= w - half - 4; x += 6) {
-          final at = edges(x);
-          if (at == null) continue;
-          final mid = (at.$1 + at.$2) / 2;
-          var room = double.infinity;
-          for (var dx = -half; dx <= half; dx += 4) {
-            final e = edges(x + dx);
-            if (e == null) {
-              room = 0;
-              break;
-            }
-            final r = [mid - e.$1, e.$2 - mid].reduce((p, q) => p < q ? p : q);
-            if (r < room) room = r;
-          }
-          if (room > bestRoom) {
-            bestRoom = room;
-            bestX = x;
-            bestY = mid;
-          }
-        }
-        // Inside the band where it fits without crowding either line;
-        // a band too thin for that has it just over its top edge, where
-        // it is widest, so it is never left unnamed.
-        if (bestX != null && bestY != null && bestRoom >= 10) {
-          _label(
-            canvas,
-            text,
-            Offset(bestX, bestY - 7),
-            Mid.ink3,
-            center: true,
-          );
-        } else {
-          double? overX;
-          (double, double)? over;
-          var widest = 0.0;
-          for (var x = half + 4; x <= w * 0.72 && x <= w - half - 4; x += 6) {
-            final e = edges(x);
-            if (e == null || e.$2 - e.$1 <= widest) continue;
-            widest = e.$2 - e.$1;
-            overX = x;
-            over = e;
-          }
-          if (overX != null && over != null && widest >= 3) {
-            // Over the band when there's room above it, else just under
-            // the line.
-            final y0 = over.$1 > 16 ? over.$1 - 16 : over.$2 + 4;
-            if (y0 + 14 <= h) {
-              _label(canvas, text, Offset(overX, y0), Mid.ink3, center: true);
-            }
-          }
-        }
-      }
-
       // Its top edge, dashed: nothing is scheduled up there, it is only
       // where the money would have stayed.
       final dash = Paint()
@@ -4912,6 +4832,91 @@ class _ForecastPainter extends CustomPainter {
       if (at.any((v) => v.$1 > v.$2 && v.$1 > 0)) {
         name(words.planToComeName, Mid.blue, (k) => pts[k].dy, mineY);
       }
+    }
+
+    // The band's name, last, so it keeps clear of every figure: a word
+    // beside "₮2,000,000" read as that much spent (budget app review).
+    // With no clear place, an account's chart leaves it out, since the
+    // key's chip names the band; a card has no chip, and its name carries
+    // the band's own figure, so there it is always drawn.
+    if (bandLabel case final text? when f.bandTotal > 0) {
+      // The band's top and foot at [x]: the last step at or before it.
+      (double, double)? edges(double x) {
+        var i = -1;
+        for (var k = 0; k < f.steps.length; k++) {
+          if (g.xs[k] <= x) i = k;
+        }
+        if (i < 0) return null;
+        final a = y(g.bare[i]), b = y(f.steps[i].balance);
+        return a < b ? (a, b) : (b, a);
+      }
+
+      final size = _measure(text).size;
+      final half = size.width / 2;
+
+      // The name's top center, or null with no place for it.
+      Offset? place({required bool clear}) {
+        bool free(Offset top) {
+          final r = Rect.fromLTWH(
+            top.dx - half,
+            top.dy,
+            size.width,
+            size.height,
+          );
+          return !clear ||
+              !placed.any(
+                (o) => Rect.fromLTRB(
+                  o.left - 72,
+                  o.top - 3,
+                  o.right + 72,
+                  o.bottom + 3,
+                ).overlaps(r),
+              );
+        }
+
+        // Inside the band, with the most room round the name across all
+        // of it: never across a drop in the line (#760), and kept out of
+        // the last stretch, where the final marker sits.
+        Offset? best;
+        var bestRoom = 10.0;
+        for (var x = half + 4; x <= w * 0.72 && x <= w - half - 4; x += 6) {
+          final at = edges(x);
+          if (at == null) continue;
+          final mid = (at.$1 + at.$2) / 2;
+          var room = double.infinity;
+          for (var dx = -half; dx <= half; dx += 4) {
+            final e = edges(x + dx);
+            if (e == null) {
+              room = 0;
+              break;
+            }
+            final r = [mid - e.$1, e.$2 - mid].reduce((p, q) => p < q ? p : q);
+            if (r < room) room = r;
+          }
+          final top = Offset(x, mid - 7);
+          if (room >= bestRoom && (best == null || room > bestRoom)) {
+            if (!free(top)) continue;
+            bestRoom = room;
+            best = top;
+          }
+        }
+        if (best != null) return best;
+        // A band too thin for that has it just over its top edge, where
+        // it is widest; under the line with no room above.
+        var widest = 0.0;
+        for (var x = half + 4; x <= w * 0.72 && x <= w - half - 4; x += 6) {
+          final e = edges(x);
+          if (e == null || e.$2 - e.$1 < 3 || e.$2 - e.$1 <= widest) continue;
+          final top = Offset(x, e.$1 > 16 ? e.$1 - 16 : e.$2 + 4);
+          if (top.dy + 14 > h || !free(top)) continue;
+          widest = e.$2 - e.$1;
+          best = top;
+        }
+        return best;
+      }
+
+      final at = place(clear: true) ?? (f.owed ? place(clear: false) : null);
+      if (at != null) _label(canvas, text, at, Mid.ink3, center: true);
     }
 
     // Just dates: where it starts, the dip, and where it stops. The dip's

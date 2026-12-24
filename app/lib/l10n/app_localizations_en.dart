@@ -1298,7 +1298,7 @@ class WordsEn extends Words {
 
   @override
   String get planForecastWhatBand =>
-      'The shaded band is the budget’s day-to-day spending, spread over the days.';
+      'The shaded band is the budget’s money that is spent each month, spread over the days.';
 
   @override
   String get planForecastWhatFour =>
@@ -1402,7 +1402,7 @@ class WordsEn extends Words {
 
   @override
   String planRailSpend(String amount) {
-    return 'Day-to-day −$amount';
+    return 'Spending −$amount';
   }
 
   @override
@@ -1931,9 +1931,6 @@ class WordsEn extends Words {
 
   @override
   String get planSaved => 'Saved';
-
-  @override
-  String get planFunds => 'Costs that come up';
 
   @override
   String get planBillLeftTip => 'Put aside for its next payment.';
@@ -8276,32 +8273,14 @@ class WordsEn extends Words {
   String get planTypeQ => 'How will this money be spent?';
 
   @override
-  String get planTypeDay => 'Day-to-day';
+  String get planTypeDay => 'As needed';
+
+  @override
+  String get planBuildingUp => 'building up';
 
   @override
   String get planTypeDayMeans =>
-      'You spend it a little at a time, every month.';
-
-  @override
-  String get planTypeDayMeansPay =>
-      'You spend it a little at a time, every pay period.';
-
-  @override
-  String get planTypeDayFor => 'Groceries, fuel';
-
-  @override
-  String get planTypeFund => 'Costs that come up';
-
-  @override
-  String get planTypeFundMeans =>
-      'You save a little each month and spend it when something comes up.';
-
-  @override
-  String get planTypeFundMeansPay =>
-      'You save a little each pay period and spend it when something comes up.';
-
-  @override
-  String get planTypeFundFor => 'Car repairs, the doctor';
+      'For things like groceries, gas and car repairs. Spent as you need it.';
 
   @override
   String get planTypeBill => 'Recurring payment';
@@ -9178,7 +9157,7 @@ class WordsEn extends Words {
       'Each one gets an amount to spend, and this page shows what’s left of it.';
 
   @override
-  String get walkAddDay => 'Add a day-to-day category';
+  String get walkAddDay => 'Add an As needed category';
 
   @override
   String get walkAllDay => 'That’s all my everyday spending';
@@ -10306,7 +10285,7 @@ class WordsEn extends Words {
 
   @override
   String planRailSpendAtOnce(String amount) {
-    return 'Day-to-day −$amount, all at once';
+    return 'Spending −$amount, all at once';
   }
 
   @override
@@ -10371,15 +10350,15 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planBandName => 'Day-to-day';
+  String get planBandName => 'Spending';
 
   @override
   String get planForecastWhatBandAtOnce =>
-      'The shaded band is the budget’s day-to-day spending, all of what\'s left going out at once.';
+      'The shaded band is the budget’s money that is spent each month, all of what’s left going out at once.';
 
   @override
   String planBandCardTitle(String date) {
-    return 'Day-to-day before $date';
+    return 'Spending, before $date';
   }
 
   @override

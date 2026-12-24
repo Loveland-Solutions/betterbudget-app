@@ -19,6 +19,7 @@ import 'package:flutter/gestures.dart' show kDoubleTapMinTime;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // The yellow-and-black stripe Flutter draws where something is wider than its
@@ -425,10 +426,10 @@ void main() {
         await tap(
           find.descendant(
             of: find.byKey(const ValueKey('plan-type-bill')),
-            matching: find.byType(CustomPaint),
+            matching: find.byType(SvgPicture),
           ),
         );
-        // Under the four cards: on a small phone, a scroll away.
+        // Under the three cards: on a small phone, a scroll away.
         await tester.dragUntilVisible(
           find.byKey(const ValueKey('plan-amount')),
           find.byType(ListView).last,

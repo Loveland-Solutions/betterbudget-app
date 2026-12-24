@@ -230,6 +230,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(edit, findsNothing);
       await doubleClick();
+      await shown(tester, find.byKey(const ValueKey('plan-type-bill')));
       await tester.tap(find.byKey(const ValueKey('plan-type-bill')));
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -780,10 +781,11 @@ void main() {
 
       await tap('add-category');
       expect(find.text('How will this money be spent?'), findsOneWidget);
-      for (final k in ['dayToDay', 'fund', 'bill', 'goal']) {
+      for (final k in ['dayToDay', 'bill', 'goal']) {
         expect(find.byKey(ValueKey('plan-type-$k')), findsOneWidget);
       }
-      // Day-to-day to begin with; the window asks nothing that Edit keeps
+      expect(find.byKey(const ValueKey('plan-type-fund')), findsNothing);
+      // As needed, spent each month, to begin with; the window asks nothing that Edit keeps
       // for later.
       expect(find.text('Set aside each month'), findsOneWidget);
       expect(find.byKey(const ValueKey('plan-repeat')), findsNothing);
@@ -794,7 +796,10 @@ void main() {
 
       // A fund asks what it holds at most, not what's left at month's end.
       await type('edit-name', 'Car repairs');
-      await tap('plan-type-fund');
+      await tap('plan-built-up');
+      // Its answer stays through another card and back.
+      await tap('plan-type-bill');
+      await tap('plan-type-dayToDay');
       await tap('money-accounts');
       await tap('money-account-$tdb');
       await type('plan-amount', '100000');

@@ -1890,7 +1890,7 @@
   "@planForecastWhatThree": {
     "description": "Forecast tooltip, second paragraph, first sentence. The owner's own wording (2026-11-08). 'working balance' is the Working line in the balances beside this card."
   },
-  "planForecastWhatBand": "The shaded band is the budget’s day-to-day spending, spread over the days.",
+  "planForecastWhatBand": "The shaded band is the budget’s money that is spent each month, spread over the days.",
   "@planForecastWhatBand": {
     "description": "Forecast, the \u24d8 beside the word Forecast: the band between the line and the dashed line above it, shown only while there is one. Groceries, transport and the rest come out a day at a time rather than on a date, so they get no tick on the rail (#398)."
   },
@@ -1979,7 +1979,7 @@
     "description": "Forecast chart: the label inside the shaded band, at the point where it is widest, naming what the budget plans to spend. Without it a dashed line over a shaded band reads as a second scenario — a balance the household might have — rather than as their own money leaving (#398).",
     "placeholders": { "amount": { "type": "String" } }
   },
-  "planRailSpend": "Day-to-day −{amount}",
+  "planRailSpend": "Spending −{amount}",
   "@planRailSpend": {
     "description": "Forecast, the line under the chart: what the budget plans to spend from this account before the end — groceries, transport and the rest, spread a day at a time rather than dated. It has no tick on the rail; it is the band between the line and the dashed one above it. Money out keeps its minus, as everywhere else in the app.",
     "placeholders": { "amount": { "type": "String" } }
@@ -2804,10 +2804,6 @@
   "planSaved": "Saved",
   "@planSaved": {
     "description": "Budget page: quiet heading above the safety net’s category, under the spending categories"
-  },
-  "planFunds": "Costs that come up",
-  "@planFunds": {
-    "description": "Budget page, Spending tab: heading over the categories saved for with no date (#469). The same words as planTypeFund (owner, 2026-12-15)."
   },
   "planBillLeftTip": "Put aside for its next payment.",
   "@planBillLeftTip": {
@@ -12272,39 +12268,19 @@
   },
   "planTypeQ": "How will this money be spent?",
   "@planTypeQ": {
-    "description": "New category window and a category's Edit: heading over the four type cards (#429)"
+    "description": "New category window and a category's Edit: heading over the three type cards (#429)"
   },
-  "planTypeDay": "Day-to-day",
+  "planTypeDay": "As needed",
   "@planTypeDay": {
-    "description": "Type card: a category spent a little at a time each month (groceries, fuel). Same word as the forecast's chip"
+    "description": "Type card, and the heading of its section on Budget: a category with no date, spent each month (groceries, gas) or built up for something later (car repairs)"
   },
-  "planTypeDayMeans": "You spend it a little at a time, every month.",
+  "planBuildingUp": "building up",
+  "@planBuildingUp": {
+    "description": "Budget page, on the row of an As needed category answered “Built up for something later” (car repairs): what it holds is kept for later, not this month's to spend. Lowercase, after the name."
+  },
+  "planTypeDayMeans": "For things like groceries, gas and car repairs. Spent as you need it.",
   "@planTypeDayMeans": {
-    "description": "Day-to-day card, under its name, when the category is set aside by month"
-  },
-  "planTypeDayMeansPay": "You spend it a little at a time, every pay period.",
-  "@planTypeDayMeansPay": {
-    "description": "Day-to-day card, under its name, when the category is set aside by pay period"
-  },
-  "planTypeDayFor": "Groceries, fuel",
-  "@planTypeDayFor": {
-    "description": "Day-to-day card: examples, under what it means"
-  },
-  "planTypeFund": "Costs that come\u00a0up",
-  "@planTypeFund": {
-    "description": "Type card: money saved a little each month, with no date, and spent when something comes up (car repairs). A space that doesn't break keeps 'come up' together where the phone's card wraps."
-  },
-  "planTypeFundMeans": "You save a little each month and spend it when something comes up.",
-  "@planTypeFundMeans": {
-    "description": "Fund card, under its name, by month"
-  },
-  "planTypeFundMeansPay": "You save a little each pay period and spend it when something comes up.",
-  "@planTypeFundMeansPay": {
-    "description": "Fund card, under its name, by pay period"
-  },
-  "planTypeFundFor": "Car repairs, the doctor",
-  "@planTypeFundFor": {
-    "description": "Fund card: examples"
+    "description": "As needed card, under its name: examples of both, then what it means"
   },
   "planTypeBill": "Recurring payment",
   "@planTypeBill": {
@@ -13412,8 +13388,8 @@
   "@walkDay": {"description": "Walkthrough band, the day-to-day step."},
   "walkDayWhy": "Each one gets an amount to spend, and this page shows what’s left of it.",
   "@walkDayWhy": {"description": "Walkthrough band, under the day-to-day step's sentence."},
-  "walkAddDay": "Add a day-to-day category",
-  "@walkAddDay": {"description": "Walkthrough band button: opens New category on its Day-to-day card."},
+  "walkAddDay": "Add an As needed category",
+  "@walkAddDay": {"description": "Walkthrough band button: opens New category on its As needed card."},
   "walkAllDay": "That’s all my everyday spending",
   "@walkAllDay": {"description": "Walkthrough band button: the day-to-day step is done."},
   "walkAssign": "Now give each category its money: Assign what’s planned, above, gives each one its plan’s amount.",
@@ -14719,24 +14695,24 @@
   "@entryMoneyIn": {
     "description": "The other side of the Money out | Money in switch: a refund (money back to a spending category) or income. Mongolian: Орсон, not Орлого, which is the Income category's name: someone recording a refund would then pick Income in the list."
   },
-  "planRailSpendAtOnce": "Day-to-day −{amount}, all at once",
+  "planRailSpendAtOnce": "Spending −{amount}, all at once",
   "@planRailSpendAtOnce": {"description": "Forecast, the key above the chart, while the first worst-case switch is on (#760): what's left in day-to-day categories (groceries, gas, household) goes out at once, today and on the first day of each later month, not a day at a time. Same chip as planRailSpend; the words say the switch is on so it can't be forgotten.", "placeholders": {"amount": {"type": "String"}}},
   "planRailFunds": "Money put aside −{amount}, all at once",
-  "@planRailFunds": {"description": "Forecast, the key above the chart, only while the second worst-case switch is on (#760): everything in the categories of two types, Costs that come up and Savings goals, paid from this account (car repairs, Tsagaan Sar) counted as spent today.", "placeholders": {"amount": {"type": "String"}}},
+  "@planRailFunds": {"description": "Forecast, the key above the chart, only while the second worst-case switch is on (#760): everything in As needed categories built up for something later and in Savings goals, paid from this account (car repairs, Tsagaan Sar) counted as spent today.", "placeholders": {"amount": {"type": "String"}}},
   "planWorstAtOnce": "Spend what's left today",
-  "@planWorstAtOnce": {"description": "Forecast, the box that opens from the Day-to-day chip: the first worst-case switch, a checkbox (#760). On, everything left in day-to-day categories comes out today instead of a little each day. Read as what happens, not an order."},
+  "@planWorstAtOnce": {"description": "Forecast, the box that opens from the “Spending” chip: the first worst-case switch, a checkbox (#760). On, everything left in day-to-day categories comes out today instead of a little each day. Read as what happens, not an order."},
   "planWorstAtOnceMonth": "{names}: {amount} today, then each month's whole amount on its 1st.",
   "@planWorstAtOnceMonth": {"description": "Forecast, under planWorstAtOnce: which categories it takes and how much today; later months go out whole on their first day. names is a list of category names.", "placeholders": {"names": {"type": "String"}, "amount": {"type": "String"}}},
   "planWorstAtOncePay": "{names}: {amount} today, then each pay period's whole amount on its first day.",
   "@planWorstAtOncePay": {"description": "As planWorstAtOnceMonth, for a budget that runs by paycheck rather than by month.", "placeholders": {"names": {"type": "String"}, "amount": {"type": "String"}}},
   "forecastPutAside": "{amount} of the money in this forecast is put aside for later: {names}.",
-  "@forecastPutAside": {"description": "Forecast, a gray sentence under the chart (#417), on the computer and the phone: money saved in the Safety net, Costs that come up, Savings goals and dated costs is still in the balance the line draws, although it isn't there to spend. names is a list of category names.", "placeholders": {"amount": {"type": "String"}, "names": {"type": "String"}}},
+  "@forecastPutAside": {"description": "Forecast, a gray sentence under the chart (#417), on the computer and the phone: money saved in the Safety net, As needed categories built up for something later, Savings goals and dated costs is still in the balance the line draws, although it isn't there to spend. names is a list of category names.", "placeholders": {"amount": {"type": "String"}, "names": {"type": "String"}}},
   "forecastPutAsideMore": "{amount} is put aside for later in {names}, more than {account} holds today. If the money is in another account, change Paid from.",
   "@forecastPutAsideMore": {"description": "In place of forecastPutAside when the categories hold more than the account they are paid from has today (#417): the money may be in another account, or may have been spent. names is a list of category names.", "placeholders": {"amount": {"type": "String"}, "names": {"type": "String"}, "account": {"type": "String"}}},
   "forecastPutAsideNoAccount": "{amount} is put aside in {name}. To show which account holds that money, choose Paid from in {name}.",
   "@forecastPutAsideNoAccount": {"description": "Forecast, under the chart of the account pay goes into (#417): the Safety net has money and no Paid from account, and there are several bank accounts it could be in. Paid from is the field in the category's Edit. name is the Safety net's name.", "placeholders": {"amount": {"type": "String"}, "name": {"type": "String"}}},
   "planWorstFunds": "Count the money put aside as spent today",
-  "@planWorstFunds": {"description": "Forecast, the box that opens from the Day-to-day chip: the second worst-case switch, a checkbox (#760). On, everything in Costs that come up and Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it."},
+  "@planWorstFunds": {"description": "Forecast, the box that opens from the “Spending” chip: the second worst-case switch, a checkbox (#760). On, everything in As needed categories built up for something later and in Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it."},
   "planWorstFundsSay": "{names}: {amount}.",
   "@planWorstFundsSay": {"description": "Forecast, under planWorstFunds: the categories it takes and what is in them now. names is a list of category names.", "placeholders": {"names": {"type": "String"}, "amount": {"type": "String"}}},
   "planNamesMore": "{names} and {count} more",
@@ -14747,11 +14723,11 @@
   "@planRunsOutIfAllNow": {"description": "Sidebar, tooltip on Runs out under an account, when only the forecast's worst-case switches make it run out (#760). Otherwise planRunsOutBy.", "placeholders": {"date": {"type": "String"}, "amount": {"type": "String"}}},
   "planRunsOutZeroIfAllNow": "Runs out on {date}, if you spend it all today",
   "@planRunsOutZeroIfAllNow": {"description": "As planRunsOutIfAllNow when the balance lands exactly on zero that day.", "placeholders": {"date": {"type": "String"}}},
-  "planBandName": "Day-to-day",
-  "@planBandName": {"description": "Forecast chart: the name written inside the shaded band where it is widest, the same name as the Day-to-day chip in the key (#760: a first-time reader could not tell what the band was)."},
-  "planForecastWhatBandAtOnce": "The shaded band is the budget’s day-to-day spending, all of what's left going out at once.",
+  "planBandName": "Spending",
+  "@planBandName": {"description": "Forecast chart: the name written inside the shaded band where it is widest, the same name as the “Spending” chip in the key (#760: a first-time reader could not tell what the band was)."},
+  "planForecastWhatBandAtOnce": "The shaded band is the budget’s money that is spent each month, all of what’s left going out at once.",
   "@planForecastWhatBandAtOnce": {"description": "Forecast, the ⓘ beside the word Forecast, in place of planForecastWhatBand while the first worst-case switch is on (#760)."},
-  "planBandCardTitle": "Day-to-day before {date}",
+  "planBandCardTitle": "Spending, before {date}",
   "@planBandCardTitle": {"description": "Forecast chart: the small card shown while the pointer is on the shaded band (#760), listing what makes it up, each category with its amount. date is the forecast's last day.", "placeholders": {"date": {"type": "String"}}},
   "planWorstDone": "Done",
   "@planWorstDone": {"description": "The phone's worst-case sheet (#760): closes it. Each tick is already saved."},

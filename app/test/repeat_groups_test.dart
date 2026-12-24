@@ -143,4 +143,46 @@ void main() {
     };
     expect(groups, containsAll([RepeatGroup.month, RepeatGroup.years]));
   });
+
+  test('the phone says building up where the computer does: not when what is '
+      'left goes back each month, and not for the Safety net', () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final today = DateTime(2026, 10, 7);
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await seedDemoIfEmpty(db, today);
+    Future<int> made(
+      String name, {
+      required bool spentEach,
+      bool rollover = true,
+    }) async {
+      final id = await db.createCategory(name);
+      await db.setCategoryPlan(
+        id,
+        CategoryPlan(
+          categoryId: id,
+          kind: PlanKind.each,
+          amount: 5000000,
+          start: DateTime(2026, 10, 1),
+          spentEach: spentEach,
+          rollover: rollover,
+        ),
+      );
+      return id;
+    }
+
+    final repairs = await made('Car repairs', spentEach: false);
+    final swept = await made('Swept', spentEach: false, rollover: false);
+    final food = await made('Food', spentEach: true);
+    final data = await db.loadLedger();
+    final snap = snapshotOf(data, today: today, madeAt: today);
+    bool said(int id) =>
+        snap.categories.firstWhere((c) => c.id == '$id').buildingUp;
+    expect(said(repairs), isTrue);
+    expect(said(swept), isFalse);
+    expect(said(food), isFalse);
+    for (final c in snap.categories.where((c) => c.saved)) {
+      expect(c.buildingUp, isFalse);
+    }
+  });
 }
