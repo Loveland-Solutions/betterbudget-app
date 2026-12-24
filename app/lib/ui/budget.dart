@@ -6854,7 +6854,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         // (owner, 2026-12-24).
         _accountsRow(
           t,
-          // What This money is means for this account: spent within its
+          // What the amount does to this account: spent within its
           // period, the forecast takes it out a day at a time (#179);
           // built up for later, it stays there (#404).
           aside: switch (widget.data.accounts[_paidFrom]) {
@@ -7023,6 +7023,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         ),
         _HowOftenRows(
           title: _isGoal ? t.planNeedOften : t.planDueOften,
+          paydays: paydaysOffered(widget.data, _savedPlan),
           p: _p,
           data: widget.data,
           today: widget.today,

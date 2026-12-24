@@ -1,6 +1,7 @@
 import 'package:betterbudget/domain/budget.dart' show BudgetKeys;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
+import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:flutter/gestures.dart';
@@ -927,6 +928,66 @@ void main() {
       await settle(tester);
       expect(find.byKey(ValueKey('category-editor-${car.id}')), findsOneWidget);
       expect(find.byKey(const ValueKey('plan-carry-off')), findsOneWidget);
+      await tidy(tester, db);
+    });
+
+    testWidgets('Every payday is not offered, and a category saved with it '
+        'keeps it', (tester) async {
+      final db = await pumpLedger(tester);
+      late int pay, gifts;
+      await tester.runAsync(() async {
+        final data = await db.loadLedger();
+        final checking = data.balanceSheetAccounts
+            .firstWhere((a) => a.name == 'TDB Checking')
+            .id;
+        gifts = data.categories.firstWhere((c) => c.name == 'Gifts').id;
+        final today = DateTime(2026, 9, 16);
+        pay = (await db.savePaySchedule(
+          accountId: checking,
+          amount: 250000000,
+          rule: PayRule.monthly,
+          day1: 25,
+          today: today,
+        )).after.id;
+        await db.changeCategoryPlan(
+          gifts,
+          CategoryPlan(
+            categoryId: gifts,
+            kind: PlanKind.byDate,
+            amount: 5000000,
+            start: today,
+            payScheduleId: pay,
+          ),
+          today,
+        );
+        await db.setPreference(ReadyKeys.goal(gifts), 'yes');
+      });
+      await settle(tester);
+      await openBudget(tester);
+      final payday = find.byKey(ValueKey('plan-repeat-pay-$pay'));
+      Future<void> tap(String key) async {
+        await shown(tester, find.byKey(ValueKey(key)));
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('add-category');
+      for (final type in ['bill', 'goal']) {
+        await tap('plan-type-$type');
+        await tap('plan-repeat');
+        expect(find.text('Every year'), findsOneWidget);
+        expect(payday, findsNothing);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      await editCategory(tester, 'Gifts');
+      await tap('plan-repeat');
+      expect(payday, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       await tidy(tester, db);
     });
 

@@ -318,7 +318,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
 
   void _setType(CategoryType type) {
     final dated = type == CategoryType.bill || type == CategoryType.goal;
-    // As needed keeps its own answer to "This money is".
+    // As needed keeps its own answer to Rollover?.
     _p.hasDate = dated;
     if (dated) _goal = type == CategoryType.goal;
     // A new one's How often starts where its type usually is: a bill
@@ -892,7 +892,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         ('months-3', t.planRepeatMonths(3)),
         ('years-1', t.planRepeatYears(1)),
         // Payday by payday: only with pay set up.
-        for (final pay in _data.paySchedules)
+        for (final pay in paydaysOffered(_data, widget.editing?.plan))
           ('pay-${pay.id}', planPaydayLabel(t, _data, pay)),
         ('custom', t.planEveryCustom),
         ('dates', t.planOnDates),
@@ -1312,7 +1312,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
             }, () => _pickEachPeriod(t)),
         ]),
         if (!hasAmount) _aside(t.planAmountVaries),
-        // What This money is means for the account, as on the computer.
+        // What the amount does to the account, as on the computer.
         if (hasAmount)
           switch (_data.accounts[_paidFrom]) {
             final acc? when a.spentEach => _aside(

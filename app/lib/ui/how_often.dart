@@ -104,7 +104,7 @@ class _HowOftenRows extends StatelessWidget {
     this.onMenuOpen,
     this.wrongDate = false,
     this.offerOnce = true,
-    this.offerPayday = true,
+    this.paydays = const [],
     this.extra = const [],
     this.dateLabel,
     this.showRest = true,
@@ -151,9 +151,10 @@ class _HowOftenRows extends StatelessWidget {
   /// A dropdown is about to open: the date's calendar steps aside.
   final VoidCallback? onMenuOpen;
 
-  /// "Once" and "Every payday of …" are a category's; an income has neither.
+  /// "Once" and "Every payday of …", one for each of [paydays], are a
+  /// category's; an income has neither.
   final bool offerOnce;
-  final bool offerPayday;
+  final List<PaySchedule> paydays;
 
   /// Choices a form adds to the end of the list.
   final List<({String key, String label, bool on, VoidCallback onTap})> extra;
@@ -347,19 +348,18 @@ class _HowOftenRows extends StatelessWidget {
                       onTap: () => setState(() => p.preset(n, unit)),
                     ),
                   // Payday by payday: only with pay set up.
-                  if (offerPayday)
-                    for (final pay in data.paySchedules)
-                      item(
-                        'plan-repeat-pay-${pay.id}',
-                        planPaydayLabel(t, data, pay),
-                        on:
-                            p.repeat == PlanRepeat.payday &&
-                            p.payScheduleId == pay.id,
-                        onTap: () => setState(() {
-                          p.repeat = PlanRepeat.payday;
-                          p.payScheduleId = pay.id;
-                        }),
-                      ),
+                  for (final pay in paydays)
+                    item(
+                      'plan-repeat-pay-${pay.id}',
+                      planPaydayLabel(t, data, pay),
+                      on:
+                          p.repeat == PlanRepeat.payday &&
+                          p.payScheduleId == pay.id,
+                      onTap: () => setState(() {
+                        p.repeat = PlanRepeat.payday;
+                        p.payScheduleId = pay.id;
+                      }),
+                    ),
                   item(
                     'plan-repeat-custom',
                     t.planEveryCustom,
