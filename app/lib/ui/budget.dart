@@ -6849,25 +6849,21 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     return [
       if (!_p.hasDate) ...[
         _formRow(
-          eachLabel,
+          t.planAmount,
           amountField(
             _p.amount,
             _amountFocus,
             key: 'plan-amount',
             wrong: wrongAmount,
             autofocus: widget.atPlan,
-            // No hint: the note beside it says what empty means (#163).
+            // No hint: the note beside it says enough.
           ),
-          aside: hasAmount
-              ? null
-              : byPay
-              ? t.planEmptyHintPay
-              : t.planEmptyHint,
+          aside: hasAmount ? null : t.planAmountVaries,
         ),
         // Per month, or per one pay's periods (owner, 2026-10-05: Jeff
         // and Jenny). Month is the default; without pay there's nothing
-        // else to pick, so no row. A pay since stopped stays pickable
-        // while the plan is on it.
+        // else to pick, so it's only said: the label is just Amount. A pay
+        // since stopped stays pickable while the plan is on it.
         if (data.paySchedules.isNotEmpty || _p.eachPayId != null)
           _formRow(
             t.planHowOften,
@@ -6899,6 +6895,11 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                   ),
               ],
             ),
+          ),
+        if (data.paySchedules.isEmpty && _p.eachPayId == null)
+          _formRow(
+            t.planHowOften,
+            Text(t.planRepeatMonths(1), style: onest(13.5)),
           ),
         if (hasAmount && _p.onceStart != null)
           _onceRow(t, amountField, line: line),
@@ -6994,8 +6995,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         ),
       ] else ...[
         _formRow(
-          // Nothing is owed on a goal: it's an amount to have ready.
-          type == CategoryType.goal ? t.planAmountReady : t.planAmountDue,
+          t.planAmount,
           amountField(
             _p.amount,
             _amountFocus,
@@ -7003,6 +7003,10 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             wrong: wrongAmount,
             autofocus: widget.atPlan,
           ),
+          // A light bill is never the same twice; a goal is one amount.
+          aside: type == CategoryType.goal || hasAmount
+              ? null
+              : t.planAmountVaries,
         ),
         _HowOftenRows(
           p: _p,
@@ -7296,6 +7300,20 @@ class _CategoryEditorState extends State<_CategoryEditor> {
           ),
       ],
     ),
+  );
+
+  /// The name's emoji (#486): picked here or typed at the start of the
+  /// name. A labelled row, since a bare + beside the name didn't say what
+  /// it was for (owner, 2026-12-24).
+  Widget _emojiRow(Words t) => _formRow(
+    t.planEmoji,
+    EmojiButton(
+      key: const ValueKey('edit-emoji'),
+      emoji: _d.emoji,
+      size: 34,
+      onPick: (e) => setState(() => _d.emoji = e),
+    ),
+    aside: _d.emoji == null ? t.planEmojiHint : null,
   );
 
   /// What the person wants to remember about it, under its name (#100).
@@ -7692,54 +7710,49 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                // The name's emoji (#486): picked here or
-                                // typed at the start of the name.
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 2),
-                                  child: EmojiButton(
-                                    key: const ValueKey('edit-emoji'),
-                                    emoji: _d.emoji,
-                                    size: 34,
-                                    onPick: (e) => setState(() => _d.emoji = e),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Tooltip(
-                                    message: t.planEditName,
-                                    waitDuration: const Duration(
-                                      milliseconds: 600,
+                                // As wide as a name needs, ending where the
+                                // amount's box ends below it (owner, 2026-12-24).
+                                Flexible(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 384,
                                     ),
-                                    child: TextField(
-                                      key: const ValueKey('edit-name'),
-                                      controller: _name,
-                                      focusNode: _nameFocus,
-                                      autofocus: !widget.atPlan,
-                                      style: onest(19, weight: 700),
-                                      onSubmitted: (_) => _save(),
-                                      decoration: InputDecoration(
-                                        isDense: true,
-                                        hintText: t.planEditName,
-                                        hintStyle: onest(19, color: Mid.ink3),
-                                        contentPadding:
-                                            const EdgeInsets.fromLTRB(
-                                              2,
-                                              6,
-                                              2,
-                                              6,
+                                    child: Tooltip(
+                                      message: t.planEditName,
+                                      waitDuration: const Duration(
+                                        milliseconds: 600,
+                                      ),
+                                      child: TextField(
+                                        key: const ValueKey('edit-name'),
+                                        controller: _name,
+                                        focusNode: _nameFocus,
+                                        autofocus: !widget.atPlan,
+                                        style: onest(19, weight: 700),
+                                        onSubmitted: (_) => _save(),
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          hintText: t.planEditName,
+                                          hintStyle: onest(19, color: Mid.ink3),
+                                          contentPadding:
+                                              const EdgeInsets.fromLTRB(
+                                                2,
+                                                6,
+                                                2,
+                                                6,
+                                              ),
+                                          enabledBorder: UnderlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color:
+                                                  _tried &&
+                                                      _name.text.trim().isEmpty
+                                                  ? Mid.coral
+                                                  : Mid.rule,
                                             ),
-                                        enabledBorder: UnderlineInputBorder(
-                                          borderSide: BorderSide(
-                                            color:
-                                                _tried &&
-                                                    _name.text.trim().isEmpty
-                                                ? Mid.coral
-                                                : Mid.rule,
                                           ),
-                                        ),
-                                        focusedBorder: UnderlineInputBorder(
-                                          borderSide: BorderSide(
-                                            color: Mid.blue,
+                                          focusedBorder: UnderlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color: Mid.blue,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -7760,6 +7773,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                                 ),
                               ),
                             const SizedBox(height: 22),
+                            _emojiRow(t),
                             // In Edit, under the name it heads.
                             if (cards != null && !widget.isNew) ...[
                               cards,

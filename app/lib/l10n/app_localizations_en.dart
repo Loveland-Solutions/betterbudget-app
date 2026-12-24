@@ -5332,12 +5332,8 @@ class WordsEn extends Words {
   String get planNothingSet => 'nothing set';
 
   @override
-  String get planEmptyHint =>
-      'Leave it empty and you choose each month how much to assign.';
-
-  @override
-  String get planEmptyHintPay =>
-      'Leave it empty and you choose each pay period how much to assign.';
+  String get planAmountVaries =>
+      'It’s okay if the amount varies. You can update the amount later.';
 
   @override
   String get planLeftMonthEnd => 'What’s left at month’s end';
@@ -5383,7 +5379,7 @@ class WordsEn extends Words {
       'When it holds this much, nothing more is set aside.';
 
   @override
-  String get planAmountDue => 'Amount due';
+  String get planAmount => 'Amount';
 
   @override
   String get planLabelDueDate => 'Due';
@@ -8270,7 +8266,14 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planTypeQ => 'How will this money be spent?';
+  String get planEmoji => 'Category Icon';
+
+  @override
+  String get planEmojiHint =>
+      'A small icon to show before the name (optional).';
+
+  @override
+  String get planTypeQ => 'Choose a budget category type:';
 
   @override
   String get planTypeDay => 'As needed';
@@ -8301,9 +8304,6 @@ class WordsEn extends Words {
 
   @override
   String get planTypeGoalFor => 'A laptop, Christmas every year';
-
-  @override
-  String get planAmountReady => 'Amount to have ready';
 
   @override
   String get planReadyBy => 'Ready by';

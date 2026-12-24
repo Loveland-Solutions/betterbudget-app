@@ -196,7 +196,7 @@ class _NewCategoryPage extends StatefulWidget {
 const _pageCategoryId = -1;
 
 class _NewCategoryPageState extends State<_NewCategoryPage> {
-  /// The name's words; its emoji is [_emoji], in the square before them
+  /// The name's words; its emoji is [_emoji], in the Category Icon row
   /// (#486).
   late final _name = TextEditingController(text: splitEmoji(widget.name).rest);
   late String? _emoji = splitEmoji(widget.name).emoji;
@@ -387,7 +387,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   FocusNode _focus(String key) =>
       _focuses.putIfAbsent(key, () => FocusNode(debugLabel: key));
 
-  /// The square before the name (#486): its emoji, or a + to pick one;
+  /// The square in the Category Icon row (#486): its emoji, or a + to pick one;
   /// a tap opens the list from the bottom.
   Widget _emojiSquare() {
     final t = context.t;
@@ -966,7 +966,8 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
     String key,
     String label,
     String value,
-    VoidCallback onTap, {
+    // Null when there's nothing to pick: the row only says it.
+    VoidCallback? onTap, {
     bool wrong = false,
   }) => InkWell(
     key: ValueKey(key),
@@ -988,8 +989,10 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                 style: onest(16, weight: 500, tabular: true),
               ),
             ),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right_rounded, color: Mid.ink3),
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, color: Mid.ink3),
+            ],
           ],
         ),
       ),
@@ -1222,22 +1225,29 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         _card([
           _fieldRow(
             'plan-amount',
-            byPay ? t.planSetAsidePay : t.planSetAsideMonth,
+            t.planAmount,
             a.amount,
             money: true,
             wrong: missing == PlanMissing.amount,
             hint: t.planNothingSet,
           ),
           // Per month, or per one pay's periods. Without pay there's
-          // nothing else to pick, so no row.
-          if (_data.paySchedules.isNotEmpty)
+          // nothing else to pick, so it's only said.
+          if (_data.paySchedules.isEmpty)
+            _choiceRow(
+              'plan-each-period',
+              t.planHowOften,
+              t.planRepeatMonths(1),
+              null,
+            )
+          else
             _choiceRow('plan-each-period', t.planHowOften, switch (_data
                 .payScheduleById(a.eachPayId)) {
               null => t.planRepeatMonths(1),
               final pay => planEachPayLabel(t, _data, pay),
             }, () => _pickEachPeriod(t)),
         ]),
-        if (!hasAmount) _aside(byPay ? t.planEmptyHintPay : t.planEmptyHint),
+        if (!hasAmount) _aside(t.planAmountVaries),
         const SizedBox(height: 14),
         _card([
           _asked(
@@ -1328,8 +1338,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
       _card([
         _fieldRow(
           'plan-amount',
-          // Nothing is owed on a goal: it's an amount to have ready.
-          _isGoal ? t.planAmountReady : t.planAmountDue,
+          t.planAmount,
           a.amount,
           money: true,
           wrong: missing == PlanMissing.amount,
@@ -1371,6 +1380,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
               : t.planReadyByNote(goalName),
           key: 'plan-ready-note',
         ),
+      if (!_isGoal && !hasAmount) _aside(t.planAmountVaries),
       if (a.repeat == PlanRepeat.payday && a.daysAfterNow == 0)
         _aside(t.planOnPayday),
       if (a.startNote(t, draft, money, old: widget.editing?.plan)
@@ -1627,28 +1637,50 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                               horizontal: 16,
                               vertical: 4,
                             ),
+                            child: TextField(
+                              key: const ValueKey('new-category-name'),
+                              controller: _name,
+                              // Changing a waiting one opens on what it
+                              // says, not under the keyboard.
+                              autofocus: widget.editing == null,
+                              textCapitalization: TextCapitalization.sentences,
+                              style: onest(18, weight: 600),
+                              cursorColor: Mid.blue,
+                              decoration: InputDecoration(
+                                border: InputBorder.none,
+                                hintText: t.planCategoryName,
+                                hintStyle: onest(18, color: Mid.ink3),
+                              ),
+                            ),
+                          ),
+                          // A row that says what the + is for, as on the
+                          // computer (owner, 2026-12-24).
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
                             child: Row(
                               children: [
-                                _emojiSquare(),
-                                const SizedBox(width: 10),
                                 Expanded(
-                                  child: TextField(
-                                    key: const ValueKey('new-category-name'),
-                                    controller: _name,
-                                    // Changing a waiting one opens on what it
-                                    // says, not under the keyboard.
-                                    autofocus: widget.editing == null,
-                                    textCapitalization:
-                                        TextCapitalization.sentences,
-                                    style: onest(18, weight: 600),
-                                    cursorColor: Mid.blue,
-                                    decoration: InputDecoration(
-                                      border: InputBorder.none,
-                                      hintText: t.planCategoryName,
-                                      hintStyle: onest(18, color: Mid.ink3),
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        t.planEmoji,
+                                        style: onest(15, color: Mid.ink2),
+                                      ),
+                                      if (_emoji == null)
+                                        Text(
+                                          t.planEmojiHint,
+                                          style: onest(13, color: Mid.ink3),
+                                        ),
+                                    ],
                                   ),
                                 ),
+                                const SizedBox(width: 12),
+                                _emojiSquare(),
                               ],
                             ),
                           ),

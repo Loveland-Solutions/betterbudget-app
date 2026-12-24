@@ -780,14 +780,31 @@ void main() {
           .id;
 
       await tap('add-category');
-      expect(find.text('How will this money be spent?'), findsOneWidget);
+      expect(find.text('Choose a budget category type:'), findsOneWidget);
+      // The name is as wide as a name needs, not the window, and the emoji
+      // has a row that says what it is (owner, 2026-12-24).
+      expect(
+        tester.getSize(find.byKey(const ValueKey('edit-name'))).width,
+        384,
+      );
+      expect(find.text('Category Icon'), findsOneWidget);
+      // The amount can vary, except on a goal.
+      const varies =
+          'It’s okay if the amount varies. You can update the amount later.';
+      expect(find.text(varies), findsOneWidget);
+      await tap('plan-type-bill');
+      expect(find.text(varies), findsOneWidget);
+      await tap('plan-type-goal');
+      expect(find.text(varies), findsNothing);
+      await tap('plan-type-dayToDay');
       for (final k in ['dayToDay', 'bill', 'goal']) {
         expect(find.byKey(ValueKey('plan-type-$k')), findsOneWidget);
       }
       expect(find.byKey(const ValueKey('plan-type-fund')), findsNothing);
       // As needed, spent each month, to begin with; the window asks nothing that Edit keeps
       // for later.
-      expect(find.text('Set aside each month'), findsOneWidget);
+      expect(find.text('Amount'), findsOneWidget);
+      expect(find.text('Every month'), findsOneWidget);
       expect(find.byKey(const ValueKey('plan-repeat')), findsNothing);
       expect(find.byKey(const ValueKey('category-note')), findsNothing);
       expect(find.byKey(const ValueKey('category-group')), findsNothing);
@@ -819,12 +836,12 @@ void main() {
       // every month. Moving between them keeps what's typed.
       await type('edit-name', 'Christmas');
       await tap('plan-type-goal');
-      expect(find.text('Amount to have ready'), findsOneWidget);
+      expect(find.text('Amount'), findsOneWidget);
       expect(find.text('Ready by'), findsOneWidget);
       expect(find.text('Once'), findsOneWidget);
       await type('plan-amount', '7000000');
       await tap('plan-type-bill');
-      expect(find.text('Amount due'), findsOneWidget);
+      expect(find.text('Amount'), findsOneWidget);
       expect(find.text('Every month'), findsOneWidget);
       await tap('plan-type-goal');
       expect(find.text('Once'), findsOneWidget);

@@ -10245,3 +10245,30 @@ day-to-day money out a bit each day and leaves money built up in the account.
 - This replaces the names in "The four kinds of category have names" and "The kinds are
   Costs that come up and Savings goal" for these two. The Mongolian words wait for Tanan
   (#90).
+
+## New category: its heading, name, emoji and amount note (owner, 2026-12-24)
+
+The owner, going down the New category form:
+
+- **The heading over the cards is "Choose a budget category type:"** (owner's words), in
+  place of "How will this money be spent?", on the computer and the phone.
+- **The name field is 384 points at most**, ending where the amount's box ends below it.
+  "I don't like that the name field goes across the entire screen. We should have a name
+  field with a reasonable limitation." A longer name still fits; it scrolls.
+- **The emoji has a row of its own, labelled Category Icon** (owner's
+  words), under the name, with "A small
+  icon to show before the name (optional)." (owner's words) beside it until one is picked. "I
+  don't really know what it's for until I click on it. Maybe we should have it on a
+  separate row so that we can have a text label on it." This replaces the square before
+  the name in Edit and New category (#486), on the computer and the phone.
+- **Beside an empty amount: "It's okay if the amount varies. You can update the amount
+  later."** (owner's words), for As needed and Recurring payment, on the computer and the
+  phone; not for a Savings goal. It replaces "Leave it empty and you choose each month how
+  much to assign." Leaving an As needed amount empty still works as before.
+- **The amount is labelled "Amount" on all three types**, in place of "Set aside each
+  month", "Amount due" and "Amount to have ready" ("a better phrase that fits all three
+  category types. Don't be clever, be intuitive and efficient"). How often under it says
+  when, so with no regular income set up, where there is nothing to pick, the row stays
+  and says Every month. A payment's and a goal's worked-out line keeps "Set aside each
+  month".
+- Edit is the same form, so it has all five.

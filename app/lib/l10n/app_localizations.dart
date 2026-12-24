@@ -7474,7 +7474,7 @@ abstract class Words {
   /// **'Yes'**
   String get planYes;
 
-  /// Budget page, Edit under a category's row: label of the amount field (No), and of the worked-out amount (Yes), when the budget runs by month
+  /// Budget page, Edit under a category's row: label of the worked-out amount of a Recurring payment or a Savings goal, when the budget runs by month
   ///
   /// In en, this message translates to:
   /// **'Set aside each month'**
@@ -7492,17 +7492,11 @@ abstract class Words {
   /// **'nothing set'**
   String get planNothingSet;
 
-  /// Budget page, Edit under a category's row: note beside the empty monthly amount
+  /// New category window and a category's Edit, As needed and Recurring payment: note beside the amount while it is empty
   ///
   /// In en, this message translates to:
-  /// **'Leave it empty and you choose each month how much to assign.'**
-  String get planEmptyHint;
-
-  /// Budget page, Edit under a category's row: the same, by pay period
-  ///
-  /// In en, this message translates to:
-  /// **'Leave it empty and you choose each pay period how much to assign.'**
-  String get planEmptyHintPay;
+  /// **'It’s okay if the amount varies. You can update the amount later.'**
+  String get planAmountVaries;
 
   /// Budget page, Edit under a category's row: label of the carry-over choice, by month
   ///
@@ -7582,11 +7576,11 @@ abstract class Words {
   /// **'When it holds this much, nothing more is set aside.'**
   String get planStopAtHint;
 
-  /// Budget page, Edit under a category's row (Yes): label of the amount field
+  /// New category window and a category's Edit: label of the amount field, the same for all three types; How often is under it
   ///
   /// In en, this message translates to:
-  /// **'Amount due'**
-  String get planAmountDue;
+  /// **'Amount'**
+  String get planAmount;
 
   /// Budget page, Edit under a category's row (Yes): label of the date field and the How often dropdown beside it
   ///
@@ -11357,10 +11351,22 @@ abstract class Words {
   /// **'{amount} a month now goes to your goals. If it comes out of the extra, these dates come later.'**
   String goalsFromExtraMany(String amount);
 
+  /// New category window and a category's Edit: label of the row whose button opens the emoji list
+  ///
+  /// In en, this message translates to:
+  /// **'Category Icon'**
+  String get planEmoji;
+
+  /// New category window and a category's Edit: beside the empty emoji button; gone once one is picked
+  ///
+  /// In en, this message translates to:
+  /// **'A small icon to show before the name (optional).'**
+  String get planEmojiHint;
+
   /// New category window and a category's Edit: heading over the three type cards (#429)
   ///
   /// In en, this message translates to:
-  /// **'How will this money be spent?'**
+  /// **'Choose a budget category type:'**
   String get planTypeQ;
 
   /// Type card, and the heading of its section on Budget: a category with no date, spent each month (groceries, gas) or built up for something later (car repairs)
@@ -11416,12 +11422,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'A laptop, Christmas every year'**
   String get planTypeGoalFor;
-
-  /// A goal's form: label of its amount (a bill's is Amount due; nothing is owed on a goal)
-  ///
-  /// In en, this message translates to:
-  /// **'Amount to have ready'**
-  String get planAmountReady;
 
   /// A goal's form: label of its date (a bill's is Due)
   ///

@@ -1284,7 +1284,7 @@ void main() {
         await tester.pumpAndSettle();
         // Made while viewing by Jenny, it starts per Jenny's pay (a
         // default, not a question); Every month is one click away.
-        expect(find.text('Set aside each pay period'), findsOneWidget);
+        expect(find.text('Amount'), findsOneWidget);
         expect(find.text('Every pay period · Jenny'), findsOneWidget);
         await shown(tester, find.byKey(const ValueKey('plan-each-period')));
         await tester.tap(find.byKey(const ValueKey('plan-each-period')));
@@ -1297,7 +1297,7 @@ void main() {
             .id;
         await tester.tap(find.byKey(ValueKey('plan-each-pay-$jeff')));
         await tester.pumpAndSettle();
-        expect(find.text('Set aside each pay period'), findsOneWidget);
+        expect(find.text('Amount'), findsOneWidget);
         expect(find.text('What’s left at the period’s end'), findsOneWidget);
         final preview = tester
             .widget<Text>(find.byKey(const ValueKey('plan-preview')))

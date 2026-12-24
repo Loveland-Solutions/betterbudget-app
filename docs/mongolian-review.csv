@@ -1165,8 +1165,7 @@ planYes,"Budget page, Edit under a category's row: the second answer to ""Is the
 planSetAsideMonth,"Budget page, Edit under a category's row: label of the amount field (No), and of the worked-out amount (Yes), when the budget runs by month",Set aside each month,Сар бүр хуваарилах,,new
 planSetAsidePay,"Budget page, Edit under a category's row: the same, when the budget runs by pay period",Set aside each pay period,Орлогын үе бүрт хуваарилах,,draft changed
 planNothingSet,"Budget page, Edit under a category's row: grey hint inside the empty monthly amount; empty means no plan",nothing set,тогтоогоогүй,,new
-planEmptyHint,"Budget page, Edit under a category's row: note beside the empty monthly amount",Leave it empty and you choose each month how much to assign.,Хоосон үлдээвэл хэдийг хуваарилахаа сар бүр өөрөө шийднэ.,,new
-planEmptyHintPay,"Budget page, Edit under a category's row: the same, by pay period",Leave it empty and you choose each pay period how much to assign.,Хоосон үлдээвэл хэдийг хуваарилахаа орлогын үе бүрт өөрөө шийднэ.,,draft changed
+planAmountVaries,"New category window and a category's Edit, As needed and Recurring payment: note beside the amount while it is empty",It’s okay if the amount varies. You can update the amount later.,Дүн нь өөрчлөгддөг байсан ч зүгээр. Дараа нь засаж болно.,,new
 planLeftMonthEnd,"Budget page, Edit under a category's row: label of the carry-over choice, by month",What’s left at month’s end,Сарын эцэст үлдсэн нь,,new
 planLeftPeriodEnd,"Budget page, Edit under a category's row: label of the carry-over choice, by pay period",What’s left at the period’s end,Үеийн эцэст үлдсэн нь,,new
 planStaysHere,"Budget page, Edit under a category's row: the first carry-over answer, the default: what the category didn't spend stays in it",Stays here,Энд үлдэнэ,,new
@@ -1180,7 +1179,7 @@ planPaidFromSaveHint,"Budget page, Edit under a category's row: beside Paid from
 planStopAt,"Budget page, Edit under a category's row: label of the optional cap on a category that carries over: what a fund holds at most",Most it holds,Хуримтлах дээд хэмжээ,,draft changed
 planNoLimit,"Budget page, Edit under a category's row: grey hint inside the empty cap field",no limit,хязгааргүй,,new
 planStopAtHint,"Budget page, Edit under a category's row: note beside the cap","When it holds this much, nothing more is set aside.",Энэ хэмжээнд хүрэхэд цааш хуваарилахаа болино.,,draft changed
-planAmountDue,"Budget page, Edit under a category's row (Yes): label of the amount field",Amount due,Төлөх дүн,,new
+planAmount,"New category window and a category's Edit: label of the amount field, the same for all three types",Amount,Дүн,,new
 planLabelDueDate,"Budget page, Edit under a category's row (Yes): label of the date field and the How often dropdown beside it",Due,Төлөх өдөр,,new
 planHowOften,"Budget page, Edit under a category's row (Yes): label of the dropdown Once · Every month … Every 3 years",How often,Давтамж,,new
 planOnce,"Budget page, Edit under a category's row (Yes): the first choice of how often, the amount is wanted one time",Once,Нэг удаа,,new
@@ -1740,7 +1739,9 @@ goalGoesOnBudget,New goal panel: under the amount it will ask,"It goes on Budget
 goalAddButton,New goal panel: the button that makes it,Add goal,Нэмэх,,new
 goalsFromExtraOne,"Savings page, step 2: under the payoff while a goal asks money each month","{amount} a month now goes to {name}. If it comes out of the extra, these dates come later.",Одоо сард {amount} «{name}» руу орж байна. Хэрэв илүү төлбөрөөс гарвал эдгээр огноо хойшилно.,,new
 goalsFromExtraMany,"Savings page, step 2: same, with two or more goals asking money","{amount} a month now goes to your goals. If it comes out of the extra, these dates come later.",Одоо сард {amount} зорилгууд руу орж байна. Хэрэв илүү төлбөрөөс гарвал эдгээр огноо хойшилно.,,new
-planTypeQ,New category window and a category's Edit: heading over the four type cards (#429),How will this money be spent?,Энэ мөнгийг хэрхэн зарцуулах вэ?,,new
+planEmoji,New category window and a category's Edit: label of the row whose button opens the emoji list,Category Icon,Ангиллын дүрс,,new
+planEmojiHint,New category window and a category's Edit: beside the empty emoji button,A small icon to show before the name (optional).,Нэрийн өмнө харуулах жижиг дүрс (заавал биш).,,new
+planTypeQ,New category window and a category's Edit: heading over the three type cards (#429),Choose a budget category type:,Төсвийн ангиллын төрлийг сонгоно уу:,,new
 planTypeDay,"Type card: a category spent a little at a time each month (groceries, fuel). Same word as the forecast's chip",Day-to-day,Өдөр тутмын зардал,,new
 planTypeDayMeans,"Day-to-day card, under its name, when the category is set aside by month","You spend it a little at a time, every month.",Сар бүр бага багаар зарцуулна.,,new
 planTypeDayMeansPay,"Day-to-day card, under its name, when the category is set aside by pay period","You spend it a little at a time, every pay period.",Орлогын үе бүрт бага багаар зарцуулна.,,new
@@ -1755,7 +1756,6 @@ planTypeBillFor,Bill card: examples,"Rent, insurance, school fees","Түрээс
 planTypeGoal,"Type card: the household's own money, wanted ready by a date and then spent by the household; once or every year",Goal,Зорилго,,new
 planTypeGoalMeans,"Goal card, under its name","You save it up by a date, then spend it yourself.","Тодорхой өдөр гэхэд хуримтлуулаад, дараа нь өөрөө зарцуулна.",,new
 planTypeGoalFor,Goal card: examples,"A laptop, Christmas every year","Зөөврийн компьютер, жил бүрийн Шинэ жил",,new
-planAmountReady,A goal's form: label of its amount (a bill's is Amount due; nothing is owed on a goal),Amount to have ready,Бэлэн байх дүн,,new
 planReadyBy,A goal's form: label of its date (a bill's is Due),Ready by,Бэлэн болох өдөр,,new
 planAddToBudget,New category window: the button that makes the category,Add to the budget,Төсөвт нэмэх,,new
 planAddThenAnother,New category window: makes the category and empties the window for the next one,"Add, then start another","Нэмээд, дараагийнхыг эхлүүлэх",,new

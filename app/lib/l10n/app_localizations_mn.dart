@@ -5156,12 +5156,8 @@ class WordsMn extends Words {
   String get planNothingSet => 'тогтоогоогүй';
 
   @override
-  String get planEmptyHint =>
-      'Хоосон үлдээвэл хэдийг хуваарилахаа сар бүр өөрөө шийднэ.';
-
-  @override
-  String get planEmptyHintPay =>
-      'Хоосон үлдээвэл хэдийг хуваарилахаа орлогын үе бүрт өөрөө шийднэ.';
+  String get planAmountVaries =>
+      'Дүн нь өөрчлөгддөг байсан ч зүгээр. Дараа нь засаж болно.';
 
   @override
   String get planLeftMonthEnd => 'Сарын эцэст үлдсэн нь';
@@ -5206,7 +5202,7 @@ class WordsMn extends Words {
   String get planStopAtHint => 'Энэ хэмжээнд хүрэхэд цааш хуваарилахаа болино.';
 
   @override
-  String get planAmountDue => 'Төлөх дүн';
+  String get planAmount => 'Дүн';
 
   @override
   String get planLabelDueDate => 'Төлөх өдөр';
@@ -7994,7 +7990,13 @@ class WordsMn extends Words {
   }
 
   @override
-  String get planTypeQ => 'Энэ мөнгийг хэрхэн зарцуулах вэ?';
+  String get planEmoji => 'Ангиллын дүрс';
+
+  @override
+  String get planEmojiHint => 'Нэрийн өмнө харуулах жижиг дүрс (заавал биш).';
+
+  @override
+  String get planTypeQ => 'Төсвийн ангиллын төрлийг сонгоно уу:';
 
   @override
   String get planTypeDay => 'Хэрэгцээгээр зарцуулах';
@@ -8024,9 +8026,6 @@ class WordsMn extends Words {
 
   @override
   String get planTypeGoalFor => 'Зөөврийн компьютер, жил бүрийн Шинэ жил';
-
-  @override
-  String get planAmountReady => 'Бэлэн байх дүн';
 
   @override
   String get planReadyBy => 'Бэлэн болох өдөр';

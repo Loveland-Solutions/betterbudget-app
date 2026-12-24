@@ -20,7 +20,7 @@ import 'theme.dart';
 bool isAsNeeded(CategoryType? type) =>
     type == CategoryType.dayToDay || type == CategoryType.fund;
 
-/// "How will this money be spent?" and the three cards under it.
+/// "Choose a budget category type:" and the three cards under it.
 class TypeCards extends StatelessWidget {
   const TypeCards({
     super.key,

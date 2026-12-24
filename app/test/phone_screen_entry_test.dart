@@ -441,7 +441,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('budget-new-category')));
     await tester.pumpAndSettle();
     // One page, as on the computer: the name, then the three type cards.
-    expect(find.text('How will this money be spent?'), findsOneWidget);
+    expect(find.text('Choose a budget category type:'), findsOneWidget);
     for (final type in [
       CategoryType.dayToDay,
       CategoryType.bill,
@@ -507,7 +507,7 @@ void main() {
       'Laptop',
     );
     await pickType(tester, CategoryType.goal);
-    expect(find.text('Amount to have ready'), findsOneWidget);
+    expect(find.text('Amount'), findsOneWidget);
     expect(find.text('Ready by'), findsOneWidget);
     expect(find.text('Once'), findsOneWidget);
     await tester.enterText(

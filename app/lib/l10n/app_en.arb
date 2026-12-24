@@ -7822,7 +7822,7 @@
   },
   "planSetAsideMonth": "Set aside each month",
   "@planSetAsideMonth": {
-    "description": "Budget page, Edit under a category's row: label of the amount field (No), and of the worked-out amount (Yes), when the budget runs by month"
+    "description": "Budget page, Edit under a category's row: label of the worked-out amount of a Recurring payment or a Savings goal, when the budget runs by month"
   },
   "planSetAsidePay": "Set aside each pay period",
   "@planSetAsidePay": {
@@ -7832,13 +7832,9 @@
   "@planNothingSet": {
     "description": "Budget page, Edit under a category's row: grey hint inside the empty monthly amount; empty means no plan"
   },
-  "planEmptyHint": "Leave it empty and you choose each month how much to assign.",
-  "@planEmptyHint": {
-    "description": "Budget page, Edit under a category's row: note beside the empty monthly amount"
-  },
-  "planEmptyHintPay": "Leave it empty and you choose each pay period how much to assign.",
-  "@planEmptyHintPay": {
-    "description": "Budget page, Edit under a category's row: the same, by pay period"
+  "planAmountVaries": "It’s okay if the amount varies. You can update the amount later.",
+  "@planAmountVaries": {
+    "description": "New category window and a category's Edit, As needed and Recurring payment: note beside the amount while it is empty"
   },
   "planLeftMonthEnd": "What’s left at month’s end",
   "@planLeftMonthEnd": {
@@ -7893,9 +7889,9 @@
   "@planStopAtHint": {
     "description": "Budget page, Edit under a category's row: note beside the cap"
   },
-  "planAmountDue": "Amount due",
-  "@planAmountDue": {
-    "description": "Budget page, Edit under a category's row (Yes): label of the amount field"
+  "planAmount": "Amount",
+  "@planAmount": {
+    "description": "New category window and a category's Edit: label of the amount field, the same for all three types; How often is under it"
   },
   "planLabelDueDate": "Due",
   "@planLabelDueDate": {
@@ -12266,7 +12262,15 @@
       }
     }
   },
-  "planTypeQ": "How will this money be spent?",
+  "planEmoji": "Category Icon",
+  "@planEmoji": {
+    "description": "New category window and a category's Edit: label of the row whose button opens the emoji list"
+  },
+  "planEmojiHint": "A small icon to show before the name (optional).",
+  "@planEmojiHint": {
+    "description": "New category window and a category's Edit: beside the empty emoji button; gone once one is picked"
+  },
+  "planTypeQ": "Choose a budget category type:",
   "@planTypeQ": {
     "description": "New category window and a category's Edit: heading over the three type cards (#429)"
   },
@@ -12305,10 +12309,6 @@
   "planTypeGoalFor": "A laptop, Christmas every year",
   "@planTypeGoalFor": {
     "description": "Goal card: examples"
-  },
-  "planAmountReady": "Amount to have ready",
-  "@planAmountReady": {
-    "description": "A goal's form: label of its amount (a bill's is Amount due; nothing is owed on a goal)"
   },
   "planReadyBy": "Ready by",
   "@planReadyBy": {
