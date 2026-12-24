@@ -6935,30 +6935,6 @@ abstract class Words {
   /// **'{amount} short'**
   String planShort(String amount);
 
-  /// Budget page: link at the end of the note under a category's name; sets Assigned to what the plan wants this period
-  ///
-  /// In en, this message translates to:
-  /// **'Assign {amount}'**
-  String planAssignThis(String amount);
-
-  /// Budget page: the link after a category's name when the plan wants more assigned this period and some already is, so it can't read as replacing what's there (#483). {amount} is what it adds, like ₮100,000.
-  ///
-  /// In en, this message translates to:
-  /// **'Assign {amount} more'**
-  String planAssignMore(String amount);
-
-  /// Budget page: the last line of the tooltip on a row's Assign link, saying where the money comes from before the click (#483).
-  ///
-  /// In en, this message translates to:
-  /// **'Assigns {amount} from not assigned.'**
-  String planAssignLinkTip(String amount);
-
-  /// Like planAssignLinkTip, when some is already assigned: {total} is what the Assigned column will read after the click.
-  ///
-  /// In en, this message translates to:
-  /// **'Assigns {amount} more from not assigned, which makes Assigned {total}.'**
-  String planAssignMoreLinkTip(String amount, String total);
-
   /// Budget page: a warning after a category's name, a few words that fit in about 120 points and must not be cut: the account it's paid from was archived or deleted. The whole sentence, planPaidFromGone, shows when it's pointed at; a click opens Edit (#483).
   ///
   /// In en, this message translates to:
@@ -10511,23 +10487,11 @@ abstract class Words {
   /// **'After this, {category} will have {ready} of {amount} ready.'**
   String planMoveWarnReady(String category, String ready, String amount);
 
-  /// Budget page: the tooltip's last line on the Assign link of a row that is overspent (#764). Overspending is already taken off Not assigned at the top of the page, so the click changes Assigned and Left on the row and nothing at the top.
-  ///
-  /// In en, this message translates to:
-  /// **'Assigns {amount} to cover what was spent. Not assigned stays the same: this spending already came off it.'**
-  String planAssignOverspentTip(String amount);
-
   /// Budget page, on a recurring payment's row (#764): the payment's date has gone by and no row for it is in the ledger. Lower case: it follows the payment's amount on the row, as 'paid 12.05' does.
   ///
   /// In en, this message translates to:
   /// **'not paid yet'**
   String get planNotPaidYet;
-
-  /// Budget page: the Assign link on a recurring payment's row that stands on an earlier payment not paid yet (#764). The link is for the next payment, named by its date, e.g. 'Assign ₮500,000 for 02.20'.
-  ///
-  /// In en, this message translates to:
-  /// **'Assign {amount} for {date}'**
-  String planAssignFor(String amount, String date);
 
   /// Budget page, in gray after a category's bar (#764): Assigned is this much less than the category's plan for the period, with money already in it. Said quietly, with no link, so a category that money was moved out of doesn't ask for it back all month.
   ///

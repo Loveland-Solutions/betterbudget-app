@@ -3,6 +3,7 @@ import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/readiness.dart';
+import 'package:betterbudget/ui/entry_row.dart' show Calendar;
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -989,6 +990,39 @@ void main() {
       expect(payday, findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
+      await tidy(tester, db);
+    });
+
+    testWidgets('an open calendar leaves Cancel and Add in reach', (
+      tester,
+    ) async {
+      final db = await pumpLedger(tester, size: const Size(1360, 1000));
+      await openBudget(tester);
+      await tester.tap(find.byKey(const ValueKey('add-category')));
+      await tester.pumpAndSettle();
+      for (final type in ['plan-type-bill', 'plan-type-goal']) {
+        await tester.tap(find.byKey(ValueKey(type)));
+        await tester.pumpAndSettle();
+        // August 2027 has six weeks, the tallest a month gets.
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey('plan-date')),
+            matching: find.byType(EditableText),
+            matchRoot: true,
+          ),
+          '2027.08.31',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('plan-date')));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.byType(Calendar)).bottom,
+          lessThan(tester.getRect(find.text('Cancel')).top),
+          reason: type,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      }
       await tidy(tester, db);
     });
 

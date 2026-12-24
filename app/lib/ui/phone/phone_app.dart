@@ -1679,9 +1679,6 @@ class _BudgetScreen extends StatefulWidget {
 class _BudgetScreenState extends State<_BudgetScreen> {
   PhoneStore get store => widget.store;
 
-  /// Rows whose Assign is being saved: a second tap waits for the first,
-  /// so a quick double tap can't cover an overspent row twice.
-  final Set<String> _asking = {};
   DateTime Function() get now => widget.now;
   ProblemLog? get problems => widget.problems;
   Future<void> Function()? get onRefresh => widget.onRefresh;
@@ -1689,13 +1686,11 @@ class _BudgetScreenState extends State<_BudgetScreen> {
   /// The category whose row is open where it is (#528), one at a time.
   String? _open;
 
-  /// What a Budget row asks for (#774, as the computer's row, #764): while
-  /// Not assigned covers what it needs, "Assign ₮90,000", one tap: a
-  /// plan's part sets Assigned, overspending is covered from Not assigned
-  /// (which it already came off). When Not assigned can't, and some
-  /// category has money to give, "Move ₮8,000 here…", which opens the
-  /// sheet. A payment the row stands on, from before, asks for the next
-  /// by its date.
+  /// What a Budget row asks for (#774, as the computer's row, #764): when
+  /// Not assigned can't cover what it needs and some category has money to
+  /// give, "Move ₮8,000 here…", which opens the sheet. While Not assigned
+  /// covers it the row says nothing (owner, 2026-12-24): tapped open, it
+  /// has Assign what's planned.
   ({String label, VoidCallback onTap})? _askOf(PhoneCategory c) {
     final t = context.t;
     final need = c.needMinor;
@@ -1722,81 +1717,13 @@ class _BudgetScreenState extends State<_BudgetScreen> {
               int.tryParse(o.id) != null &&
               leftNow(o, store.waiting) > 0,
         );
-    final money = formatShort(need, currency: c.currency);
-    if (!covered && givers) {
-      return (
-        label: t.planMoveHere(money),
-        onTap: () => unawaited(
-          _openMove(context, store: store, category: c, inward: true),
-        ),
-      );
-    }
-    final owedFor = c.ready?.unpaid != null && c.due != null;
+    if (covered || !givers) return null;
     return (
-      label: owedFor
-          ? t.planAssignFor(money, shortDate(c.due!))
-          // "more" once some is in, so it can't read as replacing it.
-          : c.assignedMinor > 0
-          ? t.planAssignMore(money)
-          : t.planAssignThis(money),
-      onTap: () {
-        if (!_asking.add(c.id)) return;
-        unawaited(
-          (c.planNeedMinor > 0
-                  ? _assign(c, c.assignedMinor + need)
-                  : _cover(c, need))
-              .whenComplete(() => _asking.remove(c.id)),
-        );
-      },
+      label: t.planMoveHere(formatShort(need, currency: c.currency)),
+      onTap: () => unawaited(
+        _openMove(context, store: store, category: c, inward: true),
+      ),
     );
-  }
-
-  /// Covers [c]'s overspending from Not assigned, as the computer's Assign
-  /// on an overspent row does: a move, which lands in the right paycheck
-  /// of a month. Said with Undo.
-  Future<void> _cover(PhoneCategory c, int amount) async {
-    final t = context.t;
-    final messenger = ScaffoldMessenger.of(context);
-    final PhoneActed done;
-    try {
-      done = await store.actRow(PhoneMove(null, int.parse(c.id), amount));
-    } catch (e) {
-      debugPrint('Covering on the phone failed: $e');
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            persist: false,
-            duration: phoneSnackTime,
-            key: const ValueKey('assign-refused'),
-            backgroundColor: Mid.raised,
-            content: Text(
-              t.ledgerCouldntSave,
-              style: onest(15, color: Mid.ink),
-            ),
-          ),
-        );
-      return;
-    }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          persist: false,
-          duration: phoneSnackTime,
-          key: const ValueKey('move-done'),
-          backgroundColor: Mid.raised,
-          content: Text(
-            t.planMovedMore(formatMoney(amount, currency: c.currency), c.name),
-            style: onest(15, color: Mid.ink),
-          ),
-          action: SnackBarAction(
-            label: t.ledgerUndo,
-            textColor: Mid.blue,
-            onPressed: () => unawaited(store.replay(done.undo)),
-          ),
-        ),
-      );
   }
 
   /// "I'm done spending on Christmas this year" (#425): a sheet says
@@ -3358,7 +3285,8 @@ extension on _CategoryRow {
             child: Text(a.label),
           ),
         )
-      else if (category.underPlanMinor case final u?)
+      else if (category.underPlanMinor case final u?
+          when category.needMinor <= 0)
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Text(

@@ -4766,26 +4766,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String planAssignThis(String amount) {
-    return '$amount хуваарилах';
-  }
-
-  @override
-  String planAssignMore(String amount) {
-    return '$amount нэмж хуваарилах';
-  }
-
-  @override
-  String planAssignLinkTip(String amount) {
-    return 'Хуваарилаагүй мөнгөнөөс $amount хуваарилна.';
-  }
-
-  @override
-  String planAssignMoreLinkTip(String amount, String total) {
-    return 'Хуваарилаагүй мөнгөнөөс $amount нэмж хуваарилж, Хуваарилсан нь $total болно.';
-  }
-
-  @override
   String get planPaidFromGoneShort => 'Төлдөг дансыг архивласан';
 
   @override
@@ -7399,17 +7379,7 @@ class WordsMn extends Words {
   }
 
   @override
-  String planAssignOverspentTip(String amount) {
-    return 'Зарцуулсныг нөхөхөөр $amount хуваарилна. Хуваарилаагүй мөнгө өөрчлөгдөхгүй: энэ зарлагыг түүнээс аль хэдийн хассан.';
-  }
-
-  @override
   String get planNotPaidYet => 'төлөөгүй байна';
-
-  @override
-  String planAssignFor(String amount, String date) {
-    return '$date-ны төлбөрт $amount хуваарилах';
-  }
 
   @override
   String planUnderPlan(String amount) {

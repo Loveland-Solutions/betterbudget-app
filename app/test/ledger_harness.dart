@@ -146,6 +146,25 @@ Future<void> tidy(WidgetTester tester, AppDatabase db) async {
   });
 }
 
+/// Types [amount] into a Budget row's Assigned and presses Enter.
+Future<void> assignOnRow(
+  WidgetTester tester,
+  int category,
+  String amount,
+) async {
+  final cell = find.byKey(ValueKey('assigned-$category'));
+  await reveal(tester, cell);
+  await tester.pumpAndSettle();
+  await tester.tap(cell);
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const ValueKey('assign-field')), amount);
+  await tester.runAsync(() async {
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+  });
+  await settle(tester);
+}
+
 /// The new-transaction row opens from the Add button.
 Future<void> openEntry(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('add-transaction')));

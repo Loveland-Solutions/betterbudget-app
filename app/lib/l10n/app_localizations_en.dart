@@ -4940,26 +4940,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String planAssignThis(String amount) {
-    return 'Assign $amount';
-  }
-
-  @override
-  String planAssignMore(String amount) {
-    return 'Assign $amount more';
-  }
-
-  @override
-  String planAssignLinkTip(String amount) {
-    return 'Assigns $amount from not assigned.';
-  }
-
-  @override
-  String planAssignMoreLinkTip(String amount, String total) {
-    return 'Assigns $amount more from not assigned, which makes Assigned $total.';
-  }
-
-  @override
   String get planPaidFromGoneShort => 'Its account is archived';
 
   @override
@@ -7648,17 +7628,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String planAssignOverspentTip(String amount) {
-    return 'Assigns $amount to cover what was spent. Not assigned stays the same: this spending already came off it.';
-  }
-
-  @override
   String get planNotPaidYet => 'not paid yet';
-
-  @override
-  String planAssignFor(String amount, String date) {
-    return 'Assign $amount for $date';
-  }
 
   @override
   String planUnderPlan(String amount) {

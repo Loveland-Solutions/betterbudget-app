@@ -10332,5 +10332,22 @@ The owner, going down the New category form:
   ₮400,000 a month"). "Enter the amount and the date" went with it: Add marks what's
   missing. In a payment's last month the line says all that month has to find, not the
   usual month's part.
-- The date's calendar opens a row higher than its field, since Due now sits a row lower
-  and the calendar covered Cancel; opening the account's list closes it.
+- Every date's calendar in the form opens well above its field, so it never covers Cancel
+  and Add; opening the account's list closes it.
+
+## No Assign link on a Budget row (owner, 2026-12-24)
+
+The owner, on the New category form's picture: "remove the 'Assign ₮400,000' from this
+screen and from the budget screen. It clutters things up."
+
+- **The form's preview** says the plan's line alone: "₮2,000,000 due 2027.01.15 ·
+  ₮400,000 a month".
+- **No Budget row says "Assign ₮…"**, "Assign ₮… more" or "Assign ₮… for 02.20", on the
+  computer or the phone. This takes back that part of #764 and #774. The name's column has
+  more room, so a payment's count shows in full more often.
+- **What does its job:** **Assign what's planned** at the top fills every row at once;
+  Assigned is typed in, and pointed at it says what the plan asks for; a click on Left, or
+  **Move money**, brings in what the row needs. On the phone a row tapped open has Assign
+  what's planned.
+- **"Move ₮8,000 here…" stays**, since it is only there when Not assigned can't cover the
+  row, and so does "₮8,000 under plan" in gray.

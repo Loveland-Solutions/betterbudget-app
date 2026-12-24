@@ -474,9 +474,10 @@ class _HowOftenRows extends StatelessWidget {
                         focusNode: dateFocus,
                         today: today,
                         small: true,
-                        // Beside, not under: under it are the rest of
-                        // the form and Save.
+                        // Beside and well up, not under: under it are the
+                        // rest of the form and Save.
                         calendarBeside: true,
+                        calendarRise: 170,
                         wanted: wrongDate,
                         onSubmitted: onSave,
                         onPicked: () {},
@@ -520,6 +521,7 @@ class _HowOftenRows extends StatelessWidget {
                   today: today,
                   small: true,
                   calendarBeside: true,
+                  calendarRise: 170,
                   wanted: wrongDate,
                   onSubmitted: onSave,
                   onPicked: () {},
