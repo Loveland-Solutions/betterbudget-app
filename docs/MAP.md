@@ -221,7 +221,7 @@ search for the marker. Keys for the `Preferences` table are defined in the domai
   one, capture `find.byType(MaterialApp)`. `test/goldens/` is committed;
   `test/failures/` is ignored output. They load Onest and Manrope explicitly; border and
   fade animations need an extra `pump()` before capture.
-- **A Mac draws buttons 8 shorter** (Flutter's compact density on desktop), and goldens
+- **A Mac draws buttons and text boxes 8 shorter** (Flutter's compact density on desktop), and goldens
   are drawn as the tests' platform draws. A button beside text can look right in every
   golden and sit wrong in the app: give it `visualDensity: VisualDensity.standard`, or
   test it with `variant: TargetPlatformVariant.only(TargetPlatform.macOS)`. The same
