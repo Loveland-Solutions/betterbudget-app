@@ -478,7 +478,8 @@ void main() {
       find.byType(ListView).last,
       const Offset(0, -200),
     );
-    expect(find.textContaining('₮45,000 due 10.15'), findsOneWidget);
+    // What it comes to each month is on that line (owner, 2026-12-24).
+    expect(find.text('₮45,000 due 10.15 · ₮45,000 this month'), findsOneWidget);
     await expectLater(
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_new_category.png'),

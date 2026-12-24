@@ -57,7 +57,7 @@ class FakeDialogs extends FileSelectorPlatform {
 }
 
 /// A plan's sentence isn't on a Budget row (#483): it is said when the
-/// row's name, its state word or its Assign link is pointed at. Finds the
+/// row's name, its state word or its Assigned is pointed at. Finds the
 /// tooltips with [text] as one of their lines.
 Finder saidOnPoint(String text) => find.byWidgetPredicate(
   (w) => w is Tooltip && (w.message ?? '').split('\n').contains(text),
@@ -144,6 +144,25 @@ Future<void> tidy(WidgetTester tester, AppDatabase db) async {
     await db.close();
     await Future<void>.delayed(const Duration(milliseconds: 50));
   });
+}
+
+/// Types [amount] into a Budget row's Assigned and presses Enter.
+Future<void> assignOnRow(
+  WidgetTester tester,
+  int category,
+  String amount,
+) async {
+  final cell = find.byKey(ValueKey('assigned-$category'));
+  await reveal(tester, cell);
+  await tester.pumpAndSettle();
+  await tester.tap(cell);
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const ValueKey('assign-field')), amount);
+  await tester.runAsync(() async {
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+  });
+  await settle(tester);
 }
 
 /// The new-transaction row opens from the Add button.

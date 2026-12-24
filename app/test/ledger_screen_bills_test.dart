@@ -1169,7 +1169,7 @@ void main() {
     // The row says so in its one spot; November asks nothing now.
     expect(find.byKey(ValueKey('plan-state-$id')), findsOneWidget);
     expect(find.text('Skipped'), findsOneWidget);
-    expect(find.byKey(ValueKey('plan-assign-$id')), findsNothing);
+    expect(find.textContaining('Assign ₮'), findsNothing);
     await expectLater(
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/budget_bill_skipped.png'),
@@ -1279,22 +1279,20 @@ void main() {
       await settle(tester);
     }
 
-    // Nothing in yet: the bare bar, the count, and Assign for September's
-    // third. Nothing says a part is in.
+    // Nothing in yet: the bare bar and the count, with no Assign link
+    // (owner, 2026-12-24). Nothing says a part is in.
     await show();
     expect(words(), '₮0 of ₮1,500,000 ready');
     expect(bar().left, 0);
-    expect(find.text('Assign ₮500,000'), findsOneWidget);
+    expect(find.textContaining('Assign ₮'), findsNothing);
     expect(find.byKey(ValueKey('plan-part-in-$id')), findsNothing);
     expect(find.byKey(ValueKey('ready-tick-$id')), findsNothing);
 
     // September's part: a third of the bar, in gold, and the row says so.
-    await tapAndWait(tester, find.byKey(ValueKey('plan-assign-$id')));
-    await settle(tester);
+    await assignOnRow(tester, id, '500000');
     expect(words(), '₮500,000 of ₮1,500,000 ready');
     expect(bar().left, closeTo(1 / 3, 0.001));
     expect(find.text('September’s part is in'), findsOneWidget);
-    expect(find.byKey(ValueKey('plan-assign-$id')), findsNothing);
 
     // Its bar starts where a day-to-day category's does.
     await assign(groceries, '900000');
@@ -1360,7 +1358,7 @@ void main() {
   });
 
   testWidgets('a payment whose date passed with no row entered: the next '
-      'month’s row stays on it, “not paid yet”, and Assign names the next '
+      'month’s row stays on it, “not paid yet” '
       '(#764)', (tester) async {
     final db = await pumpLedger(tester, size: const Size(1728, 1000));
     // Water, ₮100,000 on the 20th of each month from August; today is
@@ -1406,14 +1404,10 @@ void main() {
     // September's row is still August's payment: its date, all of it
     // ready, no tick beside a date that's past, and what it's waiting on.
     expect(tester.widget<Text>(find.byKey(ValueKey('due-$id'))).data, '08.20');
-    // With From August's column on the page the row is full: the bar,
-    // whole, says it is all ready, and the count gives way to the amount.
     expect(tester.widget<UsedBar>(find.byKey(ValueKey('used-$id'))).left, 1);
-    expect(text('plan-note'), '₮100,000');
+    expect(text('plan-note'), 'All ₮100,000 ready');
     expect(find.byKey(ValueKey('ready-tick-$id')), findsNothing);
     expect(text('plan-state'), 'not paid yet');
-    // September's own payment is still asked for, by its date.
-    expect(text('plan-assign'), 'Assign ₮100,000 for 09.20');
     expect(find.byKey(ValueKey('plan-part-in-$id')), findsNothing);
     await expectLater(
       find.byType(LedgerScreen),
@@ -1447,7 +1441,6 @@ void main() {
     expect(tester.widget<Text>(find.byKey(ValueKey('due-$id'))).data, '09.20');
     expect(text('plan-note'), '₮0 of ₮100,000 ready');
     expect(find.byKey(ValueKey('plan-state-$id')), findsNothing);
-    expect(text('plan-assign'), 'Assign ₮100,000');
     await tidy(tester, db);
   });
 

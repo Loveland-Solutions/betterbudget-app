@@ -5567,7 +5567,8 @@ On 11.02 the owner put a monthly bill on 11.01 and the app moved it to 12.01 ("I
   repeating bill's minus is added to the bill after it; a once-only one is asked for once.
 - **On these dates** keeps a date gone by this month; one from an earlier month is next
   year's, or a list typed in November would schedule May's.
-- The row says all its last period has to find; **Set aside each month** says the usual.
+- The row says all its last period has to find. (**Set aside each month**, which said the
+  usual, went on 2026-12-24.)
 
 ## A bill twice a month (owner, 2026-11-02, #351)
 
@@ -10269,8 +10270,7 @@ The owner, going down the New category form:
   much to assign." Leaving an As needed amount empty still works as before.
 - **The amount is labelled "Amount"**, in place of "Set aside each month", "Amount due" and
   "Amount to have ready" ("a better phrase that fits all three category types. Don't be
-  clever, be intuitive and efficient"). A payment's and a goal's worked-out line keeps "Set
-  aside each month". As needed then became **Amount per month**, next.
+  clever, be intuitive and efficient"). As needed then became **Amount per month**, next.
 - **As needed asks only how much per month.** The owner: "Pay period doesn't really work
   because they might have multiple jobs or sources of income. We may still display in the
   budget by pay period, but let's leave that out. Let's just ask how much per month for
@@ -10326,5 +10326,30 @@ The owner, going down the New category form:
 - **On a Mac, a form's text boxes line up with the labels and buttons beside them**
   (0.199.2): Flutter drew them 8 shorter, at the top of their place. The register's own
   row is as it was.
-- The date's calendar opens a row higher than its field, since Due now sits a row lower
-  and the calendar covered Cancel; opening the account's list closes it.
+- **No "Set aside each month" on Recurring payment and Savings goal**, on the computer and
+  the phone: it "looks like it shouldn't be there". It was a figure among the questions,
+  and the line under "The row will read" already says it ("₮2,000,000 due 2027.01.15 ·
+  ₮400,000 a month"). "Enter the amount and the date" went with it: Add marks what's
+  missing. In a payment's last month the line says all that month has to find, not the
+  usual month's part.
+- Every date's calendar in the form opens well above its field, so it never covers Cancel
+  and Add; opening the account's list closes it.
+
+## No Assign link on a Budget row (owner, 2026-12-24)
+
+The owner, on the New category form's picture: "remove the 'Assign ₮400,000' from this
+screen and from the budget screen. It clutters things up."
+
+- **The form's preview** says the plan's line alone: "₮2,000,000 due 2027.01.15 ·
+  ₮400,000 a month".
+- **No Budget row says "Assign ₮…"**, "Assign ₮… more" or "Assign ₮… for 02.20", on the
+  computer or the phone. This takes back that part of #764 and #774. The name's column has
+  more room, so a payment's count shows in full more often.
+- **What does its job:** **Assign what's planned** at the top fills every row at once;
+  Assigned is typed in, and pointed at it says what the plan asks for; a click on Left
+  brings in what the row needs. On the phone a row tapped open has Assign
+  what's planned.
+- **No "Move ₮8,000 here…" either, nor "Move money" at the end of the row pointed at**
+  (owner, the same day: "remove the 'move money' function"), on the computer or the phone.
+  A click on Left still opens the list that moves money, and on the phone Move money is
+  still in a row tapped open. "₮8,000 under plan" in gray stays.

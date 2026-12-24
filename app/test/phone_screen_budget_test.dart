@@ -819,23 +819,23 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/phone_budget_ready.png'),
     );
-    // Rent has ₮500,000 in and asks for the rest of its part: "more", so it
-    // can't read as replacing it, and one tap adds it.
+    // Rent has ₮500,000 in and still wants the rest of its part, but
+    // Not assigned covers it, so the row says nothing (owner, 2026-12-24:
+    // an Assign link "clutters things up"). Tapped open, it has Assign
+    // what's planned.
     final rentNeed = rentRow.needMinor;
     expect(rentNeed, greaterThan(0));
-    expect(
-      find.descendant(
-        of: find.byKey(ValueKey('ask-$rent')),
-        matching: find.textContaining('more'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byKey(ValueKey('ask-$rent')), findsNothing);
+    expect(find.textContaining('Assign ₮'), findsNothing);
     int assigned(int id) => snapshotOf(
       data,
       today: phoneNow,
       madeAt: phoneNow,
     ).categories.firstWhere((c) => c.id == '$id').assignedMinor;
-    await tester.tap(find.byKey(ValueKey('ask-$rent')));
+    await tester.tap(find.text('Rent').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(ValueKey('open-planned-$rent')));
+    await tester.tap(find.byKey(ValueKey('open-planned-$rent')));
     await settle();
     expect(assigned(rent), 50000000 + rentNeed);
     await tester.tap(find.text('Undo'));
@@ -845,36 +845,20 @@ void main() {
         .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
         .removeCurrentSnackBar();
     await tester.pumpAndSettle();
-    // Dining out is overspent: its row asks, and the ask covers it or
-    // opens the sheet.
+    // Dining out is overspent: Move money in its opened row.
     final diningRow = store.categories.firstWhere((c) => c.id == '$dining');
     expect(diningRow.needMinor, greaterThan(0));
     await tester.scrollUntilVisible(
-      find.byKey(ValueKey('ask-$dining')),
+      find.text('Dining out'),
       -200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    // The sheet, from the row's own Move money.
-    await tester.tap(find.byKey(ValueKey('ask-$dining')).first);
+    await tester.tap(find.text('Dining out').first);
     await tester.pumpAndSettle();
-    if (find.byKey(const ValueKey('move-into')).evaluate().isEmpty) {
-      // Not assigned covered it with one tap: Undo, then open the sheet.
-      await settle();
-      await tester.tap(find.text('Undo'));
-      await settle();
-      tester
-          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
-          .removeCurrentSnackBar();
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Dining out').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Dining out').first);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(ValueKey('open-move-$dining')));
-      await tester.tap(find.byKey(ValueKey('open-move-$dining')));
-      await tester.pumpAndSettle();
-    }
+    await tester.ensureVisible(find.byKey(ValueKey('open-move-$dining')));
+    await tester.tap(find.byKey(ValueKey('open-move-$dining')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('move-into')), findsOneWidget);
     // What a tap does, with the amount, before anything is tapped.
     expect(

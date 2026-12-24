@@ -4940,26 +4940,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String planAssignThis(String amount) {
-    return 'Assign $amount';
-  }
-
-  @override
-  String planAssignMore(String amount) {
-    return 'Assign $amount more';
-  }
-
-  @override
-  String planAssignLinkTip(String amount) {
-    return 'Assigns $amount from not assigned.';
-  }
-
-  @override
-  String planAssignMoreLinkTip(String amount, String total) {
-    return 'Assigns $amount more from not assigned, which makes Assigned $total.';
-  }
-
-  @override
   String get planPaidFromGoneShort => 'Its account is archived';
 
   @override
@@ -5320,12 +5300,6 @@ class WordsEn extends Words {
   String get planYes => 'Yes';
 
   @override
-  String get planSetAsideMonth => 'Set aside each month';
-
-  @override
-  String get planSetAsidePay => 'Set aside each pay period';
-
-  @override
   String get planNothingSet => 'nothing set';
 
   @override
@@ -5598,15 +5572,6 @@ class WordsEn extends Words {
   String planPaidFromHintNone(String account) {
     return 'Enter the date and the payment shows in $account’s forecast.';
   }
-
-  @override
-  String get planEnterAmountDays => 'Enter the amount and two different days';
-
-  @override
-  String get planEnterAmountDate => 'Enter the amount and the date';
-
-  @override
-  String get planNothingMore => 'nothing more to set aside';
 
   @override
   String get planRowWillRead => 'The row will read';
@@ -7608,11 +7573,6 @@ class WordsEn extends Words {
   String get planMoveInTip => 'Click to move money in from another category';
 
   @override
-  String planMoveHere(String amount) {
-    return 'Move $amount here…';
-  }
-
-  @override
   String planMoveInto(String category) {
     return 'Into $category';
   }
@@ -7663,17 +7623,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String planAssignOverspentTip(String amount) {
-    return 'Assigns $amount to cover what was spent. Not assigned stays the same: this spending already came off it.';
-  }
-
-  @override
   String get planNotPaidYet => 'not paid yet';
-
-  @override
-  String planAssignFor(String amount, String date) {
-    return 'Assign $amount for $date';
-  }
 
   @override
   String planUnderPlan(String amount) {

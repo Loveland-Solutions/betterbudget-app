@@ -4766,26 +4766,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String planAssignThis(String amount) {
-    return '$amount хуваарилах';
-  }
-
-  @override
-  String planAssignMore(String amount) {
-    return '$amount нэмж хуваарилах';
-  }
-
-  @override
-  String planAssignLinkTip(String amount) {
-    return 'Хуваарилаагүй мөнгөнөөс $amount хуваарилна.';
-  }
-
-  @override
-  String planAssignMoreLinkTip(String amount, String total) {
-    return 'Хуваарилаагүй мөнгөнөөс $amount нэмж хуваарилж, Хуваарилсан нь $total болно.';
-  }
-
-  @override
   String get planPaidFromGoneShort => 'Төлдөг дансыг архивласан';
 
   @override
@@ -5144,12 +5124,6 @@ class WordsMn extends Words {
   String get planYes => 'Тийм';
 
   @override
-  String get planSetAsideMonth => 'Сар бүр хуваарилах';
-
-  @override
-  String get planSetAsidePay => 'Орлогын үе бүрт хуваарилах';
-
-  @override
   String get planNothingSet => 'тогтоогоогүй';
 
   @override
@@ -5419,15 +5393,6 @@ class WordsMn extends Words {
   String planPaidFromHintNone(String account) {
     return 'Огноогоо оруулбал төлбөр $account дансны төсөөлөлд харагдана.';
   }
-
-  @override
-  String get planEnterAmountDays => 'Дүн болон хоёр өөр өдрөө оруулна уу';
-
-  @override
-  String get planEnterAmountDate => 'Дүн болон өдрөө оруулна уу';
-
-  @override
-  String get planNothingMore => 'өөр хуваарилах зүйлгүй';
 
   @override
   String get planRowWillRead => 'Мөр ингэж харагдана';
@@ -7359,11 +7324,6 @@ class WordsMn extends Words {
   String get planMoveInTip => 'Дарж өөр ангиллаас мөнгө шилжүүлж авах';
 
   @override
-  String planMoveHere(String amount) {
-    return '$amount энд шилжүүлэх…';
-  }
-
-  @override
   String planMoveInto(String category) {
     return '$category ангилал руу';
   }
@@ -7414,17 +7374,7 @@ class WordsMn extends Words {
   }
 
   @override
-  String planAssignOverspentTip(String amount) {
-    return 'Зарцуулсныг нөхөхөөр $amount хуваарилна. Хуваарилаагүй мөнгө өөрчлөгдөхгүй: энэ зарлагыг түүнээс аль хэдийн хассан.';
-  }
-
-  @override
   String get planNotPaidYet => 'төлөөгүй байна';
-
-  @override
-  String planAssignFor(String amount, String date) {
-    return '$date-ны төлбөрт $amount хуваарилах';
-  }
 
   @override
   String planUnderPlan(String amount) {

@@ -792,24 +792,6 @@ class _BudgetPageState extends State<_BudgetPage> {
 
       final canMove = line != null && choices.isNotEmpty;
       final need = needOf(c);
-      // A row that needs money says so (#764). While Not assigned can give
-      // it, Assign does that in one click: a plan's part it covers, or
-      // overspending, which already came off Not assigned, while that
-      // isn't below zero. Otherwise the money has to come from another
-      // category, and the row says "Move ₮8,000 here…", which opens the
-      // list of where from.
-      final notAssigned = pool.isEmpty ? 0 : pool.first.notAssigned;
-      // What the need would take from Not assigned: all of it, less what
-      // the row is overspent, which is off it already.
-      final overspent = line != null && line.left < 0 ? -line.left : 0;
-      final takes = need > overspent ? need - overspent : 0;
-      final covered = takes > 0 ? notAssigned >= takes : notAssigned >= 0;
-      // Offered only while some category, or Not assigned, has money to
-      // give: with none anywhere the list would be empty, and Assign says
-      // what it does to Not assigned.
-      final askHere =
-          canMove && need > 0 && !covered && choices.any((x) => x.left > 0);
-      final assignNeed = need > 0 && !askHere && line != null;
       final moving = _moving?.id == c.id && canMove ? _moving!.inward : null;
       // How used up it is (#241), which colors its bar; not under Saved,
       // which fills rather than empties (how far along is the Savings
@@ -938,10 +920,6 @@ class _BudgetPageState extends State<_BudgetPage> {
             ? (share: toward / whole, all: allReady && !notPaid)
             : null,
         underPlan: under && need == 0 ? planMoney(toAssign, currency) : null,
-        // The link is for the payment after the one the row stands on.
-        assignFor: owed != null && planLine?.due != null
-            ? shortDate(planLine!.due!)
-            : null,
         readyWords: !saving
             ? null
             : allReady
@@ -978,24 +956,10 @@ class _BudgetPageState extends State<_BudgetPage> {
                   : t.planPartInMonth(monthName(t, period.start.month)))
             : null,
         planNote: note,
-        // Not while the row's list is open: the list is the way then.
-        assignPlanned: assignNeed && moving == null
-            ? planMoney(need, currency)
-            : null,
-        // Covering what's overspent takes nothing from Not assigned, and
-        // the link's sentence says so.
-        assignCovers: planNeedOf(c) == 0,
-        moveHere: askHere ? planMoney(need, currency) : null,
         moving: moving,
         onMoveOpen: canMove
             ? (inward) => moveMoney(c.id, inward: inward)
             : null,
-        // A plan's part brings Assigned to what the plan wants. What's
-        // overspent comes from Not assigned as a move does, which lands
-        // in the right paycheck of a month.
-        onAssignPlanned: () => planNeedOf(c) > 0
-            ? widget.onSetAmount(c, period, line!.assigned + need)
-            : widget.onMove(period, null, c, need),
         // A bill that comes again, due in this period and not paid yet,
         // in a period not over, or one still waiting in the ledger from a
         // month that's over (#363): a bill further ahead is skipped from
@@ -1018,9 +982,6 @@ class _BudgetPageState extends State<_BudgetPage> {
               },
         dueQuiet:
             line?.paidOn != null || (planLine?.noBills.isNotEmpty ?? false),
-        assignTotal: line == null
-            ? null
-            : planMoney(line.assigned + need, currency),
         billBehind: (line?.short ?? 0) > 0,
         open: _open == c.id,
         onOpen: () => open(c.id),
@@ -3561,9 +3522,6 @@ class _CategoryRow extends StatefulWidget {
     this.ahead,
     this.planNote,
     this.readyShorter,
-    this.assignPlanned,
-    this.onAssignPlanned,
-    this.assignTotal,
     this.billState,
     this.dueDay,
     this.dueQuiet = false,
@@ -3571,10 +3529,7 @@ class _CategoryRow extends StatefulWidget {
     this.flags = const [],
     this.onMoveOpen,
     this.moving,
-    this.moveHere,
-    this.assignCovers = false,
     this.underPlan,
-    this.assignFor,
     this.bar,
     this.usedWords,
     this.bill = false,
@@ -3609,22 +3564,9 @@ class _CategoryRow extends StatefulWidget {
   /// going out; null, it's closed.
   final bool? moving;
 
-  /// "₮8,000" when the row needs money Not assigned can't give in one
-  /// click (overspent, or its plan's part): the row says "Move ₮8,000
-  /// here…", which opens the list with money coming in.
-  final String? moveHere;
-
-  /// The Assign link covers overspending, which is off Not assigned
-  /// already.
-  final bool assignCovers;
-
   /// "₮8,000 under plan": Assigned is short of the plan's part by this,
   /// with money already in it. Said in gray, with no link.
   final String? underPlan;
-
-  /// The date of the payment the Assign link is for, when the row stands
-  /// on an earlier one not paid yet: "Assign ₮500,000 for 02.20".
-  final String? assignFor;
 
   /// It's open in Edit under the row.
   final bool open;
@@ -3647,15 +3589,6 @@ class _CategoryRow extends StatefulWidget {
 
   /// [readyWords] without the goal's name, for a row short of room (#425).
   final String? readyShorter;
-
-  /// "₮200,000" when the plan wants more assigned this period than is;
-  /// clicking it assigns that.
-  final String? assignPlanned;
-  final VoidCallback? onAssignPlanned;
-
-  /// What Assigned will be once [assignPlanned] is clicked, for the
-  /// link's tooltip.
-  final String? assignTotal;
 
   /// A bill's one spot (#365): "Late", "Skipped", "paid 10.13", "₮200,000
   /// short"; null says nothing. [billBehind] (short) is in full ink. Its
@@ -3754,8 +3687,7 @@ class _CategoryRowState extends State<_CategoryRow> {
     final planText = (note?.text ?? '').isEmpty ? null : note!.text;
     // What the row says after its name, in the order it reads; `rank` is
     // which is kept when there's room for one: a warning, then Late, then
-    // the Assign link, then any other word (the committee, 2026-11-16).
-    final some = (widget.line?.assigned ?? 0) > 0;
+    // any other word (the committee, 2026-11-16).
     final state = oneLine ? widget.billState : note?.state;
     final said = <_Said>[
       if (widget.buildingUp)
@@ -3823,45 +3755,6 @@ class _CategoryRowState extends State<_CategoryRow> {
           tip: planText,
           onTap: null,
           rank: state == t.planBillLate ? 1 : 3,
-          tick: false,
-          shorter: null,
-        ),
-      // It needs money from somewhere (#764): where is asked in the list
-      // this opens, and nothing moves until a line there is clicked.
-      if (widget.moveHere case final amount?)
-        if (widget.moving != true)
-          (
-            key: ValueKey('move-here-${c.id}'),
-            text: t.planMoveHere(amount),
-            style: onest(12, weight: 500, color: Mid.blue, tabular: true),
-            tip: [?planText, t.planMoveInTip].join('\n'),
-            onTap: () => widget.onMoveOpen?.call(true),
-            rank: 2,
-            tick: false,
-            shorter: null,
-          ),
-      if (widget.assignPlanned case final amount?)
-        (
-          key: ValueKey('plan-assign-${c.id}'),
-          // "more" once some is in, so it can't read as replacing it.
-          text: switch (widget.assignFor) {
-            final date? => t.planAssignFor(amount, date),
-            null => some ? t.planAssignMore(amount) : t.planAssignThis(amount),
-          },
-          style: onest(12, weight: 500, color: Mid.blue, tabular: true),
-          // The plan it's toward, then where the money comes from and
-          // what Assigned will be: two whole sentences, a line each.
-          tip: [
-            ?planText,
-            if (widget.assignCovers)
-              t.planAssignOverspentTip(amount)
-            else if (some && widget.assignTotal != null)
-              t.planAssignMoreLinkTip(amount, widget.assignTotal!)
-            else
-              t.planAssignLinkTip(amount),
-          ].join('\n'),
-          onTap: widget.onAssignPlanned,
-          rank: 2,
           tick: false,
           shorter: null,
         ),
@@ -3961,19 +3854,6 @@ class _CategoryRowState extends State<_CategoryRow> {
                           : widget.bar,
                       usedWords: oneLine ? planText : widget.usedWords,
                       said: said,
-                      // On the row the pointer is on, while there's
-                      // something to trade with.
-                      onMove:
-                          _hover &&
-                              widget.onMoveOpen != null &&
-                              widget.moving == null
-                          ? () => widget.onMoveOpen!(
-                              (widget.line?.left ?? 0) <= 0,
-                            )
-                          : null,
-                      moveTip: (widget.line?.left ?? 0) <= 0
-                          ? t.planMoveInTip
-                          : t.planMoveOutTip,
                     ),
                   ),
                   if (widget.line case final line?) ...[
@@ -4015,6 +3895,7 @@ class _CategoryRowState extends State<_CategoryRow> {
                           editing: widget.editing,
                           onEdit: widget.onEdit,
                           onDone: widget.onAssign,
+                          planText: planText,
                         ),
                       ),
                     ),
@@ -4156,7 +4037,7 @@ typedef _MoveChoice = ({
 /// After the name: the bar, then what [said] holds. When there isn't room
 /// for all of it, the lowest `rank` stays and the bar is the first to go,
 /// so at the window's smallest the spot holds a warning if there is one,
-/// otherwise the Assign link, otherwise the bar. A payment's bar is how
+/// otherwise the bar. A payment's bar is how
 /// much of it is ready (#764), so it stays ahead of the payment's amount
 /// and anything less needed. A long name is cut, never wrapped, and the
 /// note the person wrote is a mark after it; each says the whole of
@@ -4170,14 +4051,7 @@ class _NameAndSpot extends StatelessWidget {
     required this.bar,
     required this.usedWords,
     required this.said,
-    this.onMove,
-    this.moveTip,
   });
-
-  /// "Move money", at the end of the row's words while the pointer is on
-  /// the row (#764): a click opens the list under the row. Null: not shown.
-  final VoidCallback? onMove;
-  final String? moveTip;
 
   final AccountInfo category;
 
@@ -4279,7 +4153,7 @@ class _NameAndSpot extends StatelessWidget {
                       dueWide)
                   .clamp(0.0, width);
         final cut = nameWide > cell + 0.5;
-        var room = (width - cell - 12 - 20).clamp(0.0, width);
+        final room = (width - cell - 12 - 20).clamp(0.0, width);
         // What fits, the most needed first.
         final byRank = [for (final (i, s) in said.indexed) (i, s)]
           ..sort(
@@ -4290,23 +4164,6 @@ class _NameAndSpot extends StatelessWidget {
         final kept = <int>{};
         final shorter = <int>{};
         var used = 0.0;
-        // "Move money" on the row the pointer is on: at the end, with what
-        // is least needed giving way to it. Its room is taken once the
-        // warnings and links are in, so pointing at a row never takes
-        // away the link the pointer is going for (code review).
-        final moveStyle = onest(12.5, weight: 500, color: Mid.blue);
-        final moveWide = onMove == null
-            ? 0.0
-            : wide(context.t.planMoveMoney, moveStyle) + 1 + 12;
-        var showMove = false;
-        var moveAsked = false;
-        void fitMove() {
-          if (moveAsked) return;
-          moveAsked = true;
-          showMove = onMove != null && used + moveWide <= room;
-          if (showMove) room -= moveWide;
-        }
-
         // Every bar on the page is one length (#465), shorter in a
         // narrower window.
         final barLong = ((width + dueWide) * _barShare).clamp(_barMin, _barMax);
@@ -4332,7 +4189,6 @@ class _NameAndSpot extends StatelessWidget {
 
         for (final (i, s) in byRank) {
           if (s.rank >= 4) {
-            fitMove();
             // A payment's bar comes before its amount (#764): how much
             // is ready is what the row is asked. Any other row's bar is
             // the first thing to go.
@@ -4355,7 +4211,6 @@ class _NameAndSpot extends StatelessWidget {
             missed = true;
           }
         }
-        fitMove();
         fitBar();
         // Not even one fits: the most needed shows anyway, cut, with its
         // sentence when pointed at. A payment's bar alone is enough.
@@ -4431,26 +4286,6 @@ class _NameAndSpot extends StatelessWidget {
                   ? Flexible(child: say(said[i]))
                   : say(said[i], short: shorter.contains(i)),
             ],
-            if (showMove) ...[
-              const Spacer(),
-              Tooltip(
-                message: moveTip ?? '',
-                waitDuration: const Duration(milliseconds: 600),
-                child: Hoverable(
-                  key: ValueKey('move-label-${c.id}'),
-                  onTap: onMove,
-                  builder: (hover) => Text(
-                    context.t.planMoveMoney,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: moveStyle.copyWith(
-                      decoration: hover ? TextDecoration.underline : null,
-                      decorationColor: Mid.blue,
-                    ),
-                  ),
-                ),
-              ),
-            ],
             const SizedBox(width: 20),
           ],
         );
@@ -4482,8 +4317,8 @@ class _MoveLeft extends StatelessWidget {
   final String? says;
 
   /// The pointer is on its row: outlined, so it's found without hunting
-  /// (owner, 2026-10-23: "it's a hidden feature"). "Move money", which
-  /// was beside it, is at the end of the row's words (#764).
+  /// (owner, 2026-10-23: "it's a hidden feature"). It's the one way in:
+  /// the row's "Move money" went on 2026-12-24.
   final bool rowHover;
 
   /// Its list is open under the row.
@@ -5702,11 +5537,15 @@ class _AssignField extends StatefulWidget {
     required this.editing,
     required this.onEdit,
     required this.onDone,
+    this.planText,
   });
   final int amount;
   final Currency currency;
   final bool editing;
   final VoidCallback onEdit;
+
+  /// The plan's sentence, said when the amount is pointed at.
+  final String? planText;
 
   /// [next] is 1 for the row after, -1 for the row before, 0 to stay.
   final void Function(int? amount, {required int next}) onDone;
@@ -5847,7 +5686,8 @@ class _AssignFieldState extends State<_AssignField> {
       );
     }
     return Tooltip(
-      message: t.planAssignTip,
+      // What the plan asks for, beside where it's typed in.
+      message: [?widget.planText, t.planAssignTip].join('\n'),
       waitDuration: const Duration(milliseconds: 600),
       child: Hoverable(
         focusNode: _cell,
@@ -6827,19 +6667,6 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     );
     // A set amount's wording follows its own period, not the view's.
     final byPay = _p.eachPayId != null;
-    final eachLabel = byPay ? t.planSetAsidePay : t.planSetAsideMonth;
-    // What a dated plan comes to each period: the amount alone (owner,
-    // 2026-10-22: "Remove 'worked out from the date'").
-    final String part;
-    if (draft == null) {
-      part = _p.repeat == PlanRepeat.twice
-          ? t.planEnterAmountDays
-          : t.planEnterAmountDate;
-    } else if ((line?.plan?.each ?? 0) > 0) {
-      part = money(line!.plan!.each);
-    } else {
-      part = t.planNothingMore;
-    }
     final due = line?.plan?.due ?? draft?.due ?? _p.typedDate;
     // A goal's two lines name it (#418).
     final goalName = _name.text.trim();
@@ -7057,18 +6884,6 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             pay: widget.data.paySchedules
                 .where((s) => s.id == draft?.payScheduleId)
                 .firstOrNull,
-          ),
-        ),
-        _formRow(
-          eachLabel,
-          Text(
-            part,
-            key: const ValueKey('plan-part'),
-            style: onest(
-              13.5,
-              color: draft == null ? Mid.ink3 : Mid.ink,
-              tabular: true,
-            ),
           ),
         ),
       ],
@@ -7824,52 +7639,21 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                                             padding: const EdgeInsets.only(
                                               top: 2,
                                             ),
-                                            child: Row(
-                                              children: [
-                                                // The plan's whole
-                                                // sentence, wrapped: Edit
-                                                // is where it's said in
-                                                // full (#483).
-                                                Flexible(
-                                                  child: Text(
-                                                    preview,
-                                                    key: const ValueKey(
-                                                      'plan-preview',
-                                                    ),
-                                                    style: onest(
-                                                      12.5,
-                                                      color: note!.behind
-                                                          ? Mid.ink
-                                                          : Mid.ink2,
-                                                      tabular: true,
-                                                    ),
-                                                  ),
-                                                ),
-                                                if ((line?.toAssign ?? 0) > 0)
-                                                  Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                          left: 10,
-                                                        ),
-                                                    child: Text(
-                                                      t.planAssignThis(
-                                                        formatShort(
-                                                          line!.toAssign,
-                                                          currency: _currency,
-                                                        ),
-                                                      ),
-                                                      // The row as it will
-                                                      // read, but not a link
-                                                      // here: it does nothing
-                                                      // until saved (#163).
-                                                      style: onest(
-                                                        12.5,
-                                                        color: Mid.ink3,
-                                                        tabular: true,
-                                                      ),
-                                                    ),
-                                                  ),
-                                              ],
+                                            // The plan's whole sentence,
+                                            // wrapped: Edit is where it's
+                                            // said in full (#483).
+                                            child: Text(
+                                              preview,
+                                              key: const ValueKey(
+                                                'plan-preview',
+                                              ),
+                                              style: onest(
+                                                12.5,
+                                                color: note!.behind
+                                                    ? Mid.ink
+                                                    : Mid.ink2,
+                                                tabular: true,
+                                              ),
                                             ),
                                           ),
                                         if (_d.note.text.trim() case final note

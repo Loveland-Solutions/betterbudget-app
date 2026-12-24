@@ -422,8 +422,11 @@ void main() {
         matching: find.byType(Text),
         matchRoot: true,
       );
-      // Nothing in yet: the row offers the whole part in one click.
-      expect(tester.widget<Text>(words('plan-assign')).data, 'Assign ₮900,000');
+      // Nothing in yet: the row says nothing more (owner, 2026-12-24: an
+      // Assign link "clutters things up"); Assigned, pointed at, says the
+      // plan.
+      expect(find.textContaining('Assign ₮'), findsNothing);
+      expect(saidOnPoint('Planned ₮900,000 a month'), findsWidgets);
       expect(find.byKey(ValueKey('plan-under-$groceries')), findsNothing);
       // ₮892,000 of it assigned, as after ₮8,000 moved to another
       // category: the rest isn't asked back in blue all month.
@@ -438,8 +441,6 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await settle(tester);
-      expect(find.byKey(ValueKey('plan-assign-$groceries')), findsNothing);
-      expect(find.byKey(ValueKey('move-here-$groceries')), findsNothing);
       expect(
         tester.widget<Text>(words('plan-under')).data,
         '₮8,000 under plan',
@@ -553,12 +554,11 @@ void main() {
       // from the Assigned beside it (#467).
       expect(saidOnPoint('Planned ₮900,000 a month'), findsWidgets);
 
-      // Its own Assign fills just that line, quietly. Then Assigned says
-      // what the line said, so the line goes (#467).
-      await click('plan-assign-$groceries');
+      // Once the plan's part is in, Assigned says what the line said, so
+      // the line goes (#467).
+      await assignOnRow(tester, groceries, '900000');
       await reload();
       expect(data.budgetAmounts.single.amount, 90000000);
-      expect(find.byKey(ValueKey('plan-assign-$groceries')), findsNothing);
       expect(find.byKey(ValueKey('plan-note-$groceries')), findsNothing);
       expect(find.textContaining('₮900,000 a month'), findsNothing);
 
@@ -571,6 +571,8 @@ void main() {
       expect(find.byKey(ValueKey('category-editor-$tuition')), findsOneWidget);
       await type('plan-date', '2027.01.15');
       expect(preview(), '₮2,000,000 by 2027.01.15 · ₮400,000 a month');
+      // Nothing else beside it: no "Assign ₮400,000" (owner, 2026-12-24).
+      expect(find.textContaining('Assign ₮'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('plan-repeat')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('plan-repeat-12')));
@@ -1049,8 +1051,12 @@ void main() {
       expect(data.plans[tuition], isNull);
       await type('plan-day1', '1');
       await type('plan-day2', '15');
-      // The window keeps up as they're typed.
-      expect(find.text('Enter the amount and the date'), findsNothing);
+      // The window keeps up as they're typed: what each month sets aside
+      // is on the row's own line, nowhere else (owner, 2026-12-24).
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('plan-preview'))).data,
+        '₮500,000 due 09.01 · ₮1,000,000 this month',
+      );
       await expectLater(
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/budget_plan_twice.png'),
@@ -2303,13 +2309,12 @@ void main() {
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/budget_goal_after_date.png'),
     );
-    expect(words(), '₮0 of ₮7,000,000 ready for next year');
+    expect(words(), '₮0 of ₮7,000,000 ready for Christmas next year');
     expect(
       tester.widget<Text>(left).data,
       '₮500,000 left to spend on Christmas this year',
     );
     expect(find.text('I\'m done spending on Christmas this year'), findsOne);
-    expect(find.text('Assign ₮583,334'), findsOneWidget);
 
     // The message: what moves, the new part. Esc changes nothing.
     await tester.tap(done);
@@ -2353,14 +2358,13 @@ void main() {
     await show();
     expect(left, findsNothing);
     expect(words(), '₮500,000 of ₮7,000,000 ready');
-    expect(find.text('Assign ₮541,667'), findsOneWidget);
 
     // Undo puts it back; redo moves it again.
     await chord(tester, LogicalKeyboardKey.keyZ);
     await settle(tester);
     await show();
     expect(left, findsOneWidget);
-    expect(words(), '₮0 of ₮7,000,000 ready for next year');
+    expect(words(), '₮0 of ₮7,000,000 ready for Christmas next year');
     await redo(tester);
     await show();
     expect(left, findsNothing);
