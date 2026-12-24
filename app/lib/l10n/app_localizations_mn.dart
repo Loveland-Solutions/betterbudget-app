@@ -7324,11 +7324,6 @@ class WordsMn extends Words {
   String get planMoveInTip => 'Дарж өөр ангиллаас мөнгө шилжүүлж авах';
 
   @override
-  String planMoveHere(String amount) {
-    return '$amount энд шилжүүлэх…';
-  }
-
-  @override
   String planMoveInto(String category) {
     return '$category ангилал руу';
   }

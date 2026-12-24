@@ -1704,7 +1704,6 @@
   "planMoveBackUndo": "{category} ангиллаас {amount} хуваарилаагүй мөнгө рүү буцаах",
   "planMoveOutTip": "Дарж энэ мөнгийг өөр ангилал руу шилжүүлэх",
   "planMoveInTip": "Дарж өөр ангиллаас мөнгө шилжүүлж авах",
-  "planMoveHere": "{amount} энд шилжүүлэх…",
   "planMoveInto": "{category} ангилал руу",
   "planMoveOutOf": "{category} ангиллаас",
   "planMoveThenLeft": "дараа нь {amount} үлдэнэ",

@@ -441,7 +441,6 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await settle(tester);
-      expect(find.byKey(ValueKey('move-here-$groceries')), findsNothing);
       expect(
         tester.widget<Text>(words('plan-under')).data,
         '₮8,000 under plan',

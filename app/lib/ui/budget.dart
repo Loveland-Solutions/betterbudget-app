@@ -792,21 +792,6 @@ class _BudgetPageState extends State<_BudgetPage> {
 
       final canMove = line != null && choices.isNotEmpty;
       final need = needOf(c);
-      // A row that needs money Not assigned can't give says so (#764):
-      // "Move ₮8,000 here…", which opens the list of where from. While
-      // Not assigned covers it the row says nothing (owner, 2026-12-24):
-      // Assigned is typed in, Assign what's planned does them all, and
-      // Left opens the list.
-      final notAssigned = pool.isEmpty ? 0 : pool.first.notAssigned;
-      // What the need would take from Not assigned: all of it, less what
-      // the row is overspent, which is off it already.
-      final overspent = line != null && line.left < 0 ? -line.left : 0;
-      final takes = need > overspent ? need - overspent : 0;
-      final covered = takes > 0 ? notAssigned >= takes : notAssigned >= 0;
-      // Offered only while some category, or Not assigned, has money to
-      // give: with none anywhere the list would be empty.
-      final askHere =
-          canMove && need > 0 && !covered && choices.any((x) => x.left > 0);
       final moving = _moving?.id == c.id && canMove ? _moving!.inward : null;
       // How used up it is (#241), which colors its bar; not under Saved,
       // which fills rather than empties (how far along is the Savings
@@ -971,7 +956,6 @@ class _BudgetPageState extends State<_BudgetPage> {
                   : t.planPartInMonth(monthName(t, period.start.month)))
             : null,
         planNote: note,
-        moveHere: askHere ? planMoney(need, currency) : null,
         moving: moving,
         onMoveOpen: canMove
             ? (inward) => moveMoney(c.id, inward: inward)
@@ -3545,7 +3529,6 @@ class _CategoryRow extends StatefulWidget {
     this.flags = const [],
     this.onMoveOpen,
     this.moving,
-    this.moveHere,
     this.underPlan,
     this.bar,
     this.usedWords,
@@ -3580,11 +3563,6 @@ class _CategoryRow extends StatefulWidget {
   /// That list is open under the row, with money coming in (true) or
   /// going out; null, it's closed.
   final bool? moving;
-
-  /// "₮8,000" when the row needs money Not assigned can't give in one
-  /// click (overspent, or its plan's part): the row says "Move ₮8,000
-  /// here…", which opens the list with money coming in.
-  final String? moveHere;
 
   /// "₮8,000 under plan": Assigned is short of the plan's part by this,
   /// with money already in it. Said in gray, with no link.
@@ -3709,7 +3687,7 @@ class _CategoryRowState extends State<_CategoryRow> {
     final planText = (note?.text ?? '').isEmpty ? null : note!.text;
     // What the row says after its name, in the order it reads; `rank` is
     // which is kept when there's room for one: a warning, then Late, then
-    // the Move link, then any other word (the committee, 2026-11-16).
+    // any other word (the committee, 2026-11-16).
     final state = oneLine ? widget.billState : note?.state;
     final said = <_Said>[
       if (widget.buildingUp)
@@ -3780,20 +3758,6 @@ class _CategoryRowState extends State<_CategoryRow> {
           tick: false,
           shorter: null,
         ),
-      // It needs money from somewhere (#764): where is asked in the list
-      // this opens, and nothing moves until a line there is clicked.
-      if (widget.moveHere case final amount?)
-        if (widget.moving != true)
-          (
-            key: ValueKey('move-here-${c.id}'),
-            text: t.planMoveHere(amount),
-            style: onest(12, weight: 500, color: Mid.blue, tabular: true),
-            tip: [?planText, t.planMoveInTip].join('\n'),
-            onTap: () => widget.onMoveOpen?.call(true),
-            rank: 2,
-            tick: false,
-            shorter: null,
-          ),
       if (widget.underPlan case final amount?)
         (
           key: ValueKey('plan-under-${c.id}'),
@@ -3890,19 +3854,6 @@ class _CategoryRowState extends State<_CategoryRow> {
                           : widget.bar,
                       usedWords: oneLine ? planText : widget.usedWords,
                       said: said,
-                      // On the row the pointer is on, while there's
-                      // something to trade with.
-                      onMove:
-                          _hover &&
-                              widget.onMoveOpen != null &&
-                              widget.moving == null
-                          ? () => widget.onMoveOpen!(
-                              (widget.line?.left ?? 0) <= 0,
-                            )
-                          : null,
-                      moveTip: (widget.line?.left ?? 0) <= 0
-                          ? t.planMoveInTip
-                          : t.planMoveOutTip,
                     ),
                   ),
                   if (widget.line case final line?) ...[
@@ -4086,7 +4037,7 @@ typedef _MoveChoice = ({
 /// After the name: the bar, then what [said] holds. When there isn't room
 /// for all of it, the lowest `rank` stays and the bar is the first to go,
 /// so at the window's smallest the spot holds a warning if there is one,
-/// otherwise the Assign link, otherwise the bar. A payment's bar is how
+/// otherwise the bar. A payment's bar is how
 /// much of it is ready (#764), so it stays ahead of the payment's amount
 /// and anything less needed. A long name is cut, never wrapped, and the
 /// note the person wrote is a mark after it; each says the whole of
@@ -4100,14 +4051,7 @@ class _NameAndSpot extends StatelessWidget {
     required this.bar,
     required this.usedWords,
     required this.said,
-    this.onMove,
-    this.moveTip,
   });
-
-  /// "Move money", at the end of the row's words while the pointer is on
-  /// the row (#764): a click opens the list under the row. Null: not shown.
-  final VoidCallback? onMove;
-  final String? moveTip;
 
   final AccountInfo category;
 
@@ -4209,7 +4153,7 @@ class _NameAndSpot extends StatelessWidget {
                       dueWide)
                   .clamp(0.0, width);
         final cut = nameWide > cell + 0.5;
-        var room = (width - cell - 12 - 20).clamp(0.0, width);
+        final room = (width - cell - 12 - 20).clamp(0.0, width);
         // What fits, the most needed first.
         final byRank = [for (final (i, s) in said.indexed) (i, s)]
           ..sort(
@@ -4220,23 +4164,6 @@ class _NameAndSpot extends StatelessWidget {
         final kept = <int>{};
         final shorter = <int>{};
         var used = 0.0;
-        // "Move money" on the row the pointer is on: at the end, with what
-        // is least needed giving way to it. Its room is taken once the
-        // warnings and links are in, so pointing at a row never takes
-        // away the link the pointer is going for (code review).
-        final moveStyle = onest(12.5, weight: 500, color: Mid.blue);
-        final moveWide = onMove == null
-            ? 0.0
-            : wide(context.t.planMoveMoney, moveStyle) + 1 + 12;
-        var showMove = false;
-        var moveAsked = false;
-        void fitMove() {
-          if (moveAsked) return;
-          moveAsked = true;
-          showMove = onMove != null && used + moveWide <= room;
-          if (showMove) room -= moveWide;
-        }
-
         // Every bar on the page is one length (#465), shorter in a
         // narrower window.
         final barLong = ((width + dueWide) * _barShare).clamp(_barMin, _barMax);
@@ -4262,7 +4189,6 @@ class _NameAndSpot extends StatelessWidget {
 
         for (final (i, s) in byRank) {
           if (s.rank >= 4) {
-            fitMove();
             // A payment's bar comes before its amount (#764): how much
             // is ready is what the row is asked. Any other row's bar is
             // the first thing to go.
@@ -4285,7 +4211,6 @@ class _NameAndSpot extends StatelessWidget {
             missed = true;
           }
         }
-        fitMove();
         fitBar();
         // Not even one fits: the most needed shows anyway, cut, with its
         // sentence when pointed at. A payment's bar alone is enough.
@@ -4361,26 +4286,6 @@ class _NameAndSpot extends StatelessWidget {
                   ? Flexible(child: say(said[i]))
                   : say(said[i], short: shorter.contains(i)),
             ],
-            if (showMove) ...[
-              const Spacer(),
-              Tooltip(
-                message: moveTip ?? '',
-                waitDuration: const Duration(milliseconds: 600),
-                child: Hoverable(
-                  key: ValueKey('move-label-${c.id}'),
-                  onTap: onMove,
-                  builder: (hover) => Text(
-                    context.t.planMoveMoney,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: moveStyle.copyWith(
-                      decoration: hover ? TextDecoration.underline : null,
-                      decorationColor: Mid.blue,
-                    ),
-                  ),
-                ),
-              ),
-            ],
             const SizedBox(width: 20),
           ],
         );
@@ -4412,8 +4317,8 @@ class _MoveLeft extends StatelessWidget {
   final String? says;
 
   /// The pointer is on its row: outlined, so it's found without hunting
-  /// (owner, 2026-10-23: "it's a hidden feature"). "Move money", which
-  /// was beside it, is at the end of the row's words (#764).
+  /// (owner, 2026-10-23: "it's a hidden feature"). It's the one way in:
+  /// the row's "Move money" went on 2026-12-24.
   final bool rowHover;
 
   /// Its list is open under the row.

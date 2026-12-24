@@ -10346,8 +10346,10 @@ screen and from the budget screen. It clutters things up."
   computer or the phone. This takes back that part of #764 and #774. The name's column has
   more room, so a payment's count shows in full more often.
 - **What does its job:** **Assign what's planned** at the top fills every row at once;
-  Assigned is typed in, and pointed at it says what the plan asks for; a click on Left, or
-  **Move money**, brings in what the row needs. On the phone a row tapped open has Assign
+  Assigned is typed in, and pointed at it says what the plan asks for; a click on Left
+  brings in what the row needs. On the phone a row tapped open has Assign
   what's planned.
-- **"Move ₮8,000 here…" stays**, since it is only there when Not assigned can't cover the
-  row, and so does "₮8,000 under plan" in gray.
+- **No "Move ₮8,000 here…" either, nor "Move money" at the end of the row pointed at**
+  (owner, the same day: "remove the 'move money' function"), on the computer or the phone.
+  A click on Left still opens the list that moves money, and on the phone Move money is
+  still in a row tapped open. "₮8,000 under plan" in gray stays.

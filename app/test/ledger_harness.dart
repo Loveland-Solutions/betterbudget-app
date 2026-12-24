@@ -57,7 +57,7 @@ class FakeDialogs extends FileSelectorPlatform {
 }
 
 /// A plan's sentence isn't on a Budget row (#483): it is said when the
-/// row's name, its state word or its Assign link is pointed at. Finds the
+/// row's name, its state word or its Assigned is pointed at. Finds the
 /// tooltips with [text] as one of their lines.
 Finder saidOnPoint(String text) => find.byWidgetPredicate(
   (w) => w is Tooltip && (w.message ?? '').split('\n').contains(text),

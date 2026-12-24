@@ -1696,9 +1696,8 @@ void main() {
         }
       }
 
-      // Pointing anywhere on a row says "Move money" at the end of its words
-      // (owner, 2026-10-23: "it's a hidden feature").
-      expect(find.byKey(ValueKey('move-label-$groceries')), findsNothing);
+      // Pointing anywhere on a row outlines its Left, and says no "Move
+      // money" (owner, 2026-12-24).
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       await mouse.moveTo(
@@ -1706,8 +1705,7 @@ void main() {
             const Offset(60, 20),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Move money'), findsOneWidget);
-      expect(find.byKey(ValueKey('move-label-$groceries')), findsOneWidget);
+      expect(find.text('Move money'), findsNothing);
       await expectLater(
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/budget_move_hover.png'),
@@ -1830,7 +1828,6 @@ void main() {
           .widget<Money>(find.byKey(ValueKey('left-$dining')))
           .minor;
       expect(short, greaterThan(0));
-      expect(find.byKey(ValueKey('move-here-$dining')), findsNothing);
       // Typed into Assigned, it's covered, and Not assigned stays where it
       // was: the spending had already come off it. ⌘Z takes it back.
       String notAssigned() =>
@@ -2034,8 +2031,8 @@ void main() {
       await tidy(tester, db);
     });
 
-    testWidgets('a row short of money that Not assigned can’t give asks '
-        'for it: “Move … here…” opens the list, one click moves it (#764)', (
+    testWidgets('a row short of money that Not assigned can’t give: Left '
+        'opens the list, filled in, and one click moves it (#764)', (
       tester,
     ) async {
       final db = await pumpLedger(tester, size: const Size(1728, 1000));
@@ -2045,7 +2042,6 @@ void main() {
           data.categories.firstWhere((c) => c.name == name).id;
       final groceries = id('Groceries'), dining = id('Dining out');
       String mnt(int minor) => formatMoney(minor, currency: Currency.mnt);
-      expect(find.byKey(ValueKey('move-here-$dining')), findsNothing);
       // Everything, and more, goes to Groceries: nothing is left to assign.
       await tester.tap(find.byKey(ValueKey('assigned-$groceries')));
       await tester.pumpAndSettle();
@@ -2062,21 +2058,10 @@ void main() {
           .widget<Money>(find.byKey(ValueKey('left-$dining')))
           .minor;
       expect(short, greaterThan(0));
-      final door = find.byKey(ValueKey('move-here-$dining'));
-      expect(
-        find.descendant(
-          of: door,
-          matching: find.text(
-            'Move ${formatShort(short, currency: Currency.mnt)} here…',
-          ),
-        ),
-        findsOneWidget,
-      );
-      await expectLater(
-        find.byType(LedgerScreen),
-        matchesGoldenFile('goldens/budget_move_here.png'),
-      );
-      // The link opens the list under the row, the amount filled in.
+      // The row has no link of its own (owner, 2026-12-24); its Left opens
+      // the list under it, the amount filled in.
+      expect(find.textContaining('here…'), findsNothing);
+      final door = find.byKey(ValueKey('move-left-$dining'));
       await shown(tester, door);
       await tester.tap(door);
       await tester.pumpAndSettle();
@@ -2090,8 +2075,6 @@ void main() {
             .text,
         typedAmount(short, Currency.mnt),
       );
-      // While the list is open the row doesn't ask twice.
-      expect(door, findsNothing);
       // Nothing is left to assign, so Not assigned isn't on the list;
       // Groceries is, with what it will have.
       expect(find.byKey(const ValueKey('move-choice-none')), findsNothing);
@@ -2109,7 +2092,7 @@ void main() {
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/budget_move_here_open.png'),
       );
-      // One click on the line moves it, and the row stops asking.
+      // One click on the line moves it.
       await tester.runAsync(() async {
         await tester.tap(find.byKey(ValueKey('move-choice-$groceries')));
         await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -2121,17 +2104,15 @@ void main() {
       };
       expect(amounts(), {groceries: 230000000 - short, dining: short});
       expect(find.byKey(const ValueKey('move-strip')), findsNothing);
-      expect(find.byKey(ValueKey('move-here-$dining')), findsNothing);
       expect(
         find.textContaining('Moved ${mnt(short)} from Groceries to Dining out'),
         findsOneWidget,
       );
-      // ⌘Z puts it back, and the row asks again.
+      // ⌘Z puts it back.
       await chord(tester, LogicalKeyboardKey.keyZ);
       await settle(tester);
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts(), {groceries: 230000000});
-      expect(find.byKey(ValueKey('move-here-$dining')), findsOneWidget);
       await tidy(tester, db);
     });
   });

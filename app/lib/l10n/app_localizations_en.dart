@@ -7573,11 +7573,6 @@ class WordsEn extends Words {
   String get planMoveInTip => 'Click to move money in from another category';
 
   @override
-  String planMoveHere(String amount) {
-    return 'Move $amount here…';
-  }
-
-  @override
   String planMoveInto(String category) {
     return 'Into $category';
   }

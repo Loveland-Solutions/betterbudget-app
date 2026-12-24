@@ -1686,46 +1686,6 @@ class _BudgetScreenState extends State<_BudgetScreen> {
   /// The category whose row is open where it is (#528), one at a time.
   String? _open;
 
-  /// What a Budget row asks for (#774, as the computer's row, #764): when
-  /// Not assigned can't cover what it needs and some category has money to
-  /// give, "Move ₮8,000 here…", which opens the sheet. While Not assigned
-  /// covers it the row says nothing (owner, 2026-12-24): tapped open, it
-  /// has Assign what's planned.
-  ({String label, VoidCallback onTap})? _askOf(PhoneCategory c) {
-    final t = context.t;
-    final need = c.needMinor;
-    if (need <= 0 || c.madeHere || int.tryParse(c.id) == null) return null;
-    final left = leftNow(c, store.waiting);
-    final notAssigned =
-        store.snapshot.sums
-            .where((s) => s.pool.currency == c.currency)
-            .map((s) => s.pool.notAssigned)
-            .firstOrNull ??
-        0;
-    final overspent = left < 0 ? -left : 0;
-    final takes = need > overspent ? need - overspent : 0;
-    final covered = takes > 0 ? notAssigned >= takes : notAssigned >= 0;
-    final givers =
-        notAssigned > 0 ||
-        store.categories.any(
-          (o) =>
-              o.id != c.id &&
-              !o.transfer &&
-              !o.isIncome &&
-              !o.madeHere &&
-              o.currency == c.currency &&
-              int.tryParse(o.id) != null &&
-              leftNow(o, store.waiting) > 0,
-        );
-    if (covered || !givers) return null;
-    return (
-      label: t.planMoveHere(formatShort(need, currency: c.currency)),
-      onTap: () => unawaited(
-        _openMove(context, store: store, category: c, inward: true),
-      ),
-    );
-  }
-
   /// "I'm done spending on Christmas this year" (#425): a sheet says
   /// what moves and the new part, then Move or Cancel; a snack bar with
   /// Undo after, as the computer's toast.
@@ -2183,7 +2143,6 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                       byPay: snapshot.periodEnd != null,
                       month: monthName(t, today.month),
                       onBudget: true,
-                      ask: _askOf(category),
                       today: today,
                       onGoalDone:
                           (category.goalAfter?.left ?? 0) > 0 ||
@@ -3011,7 +2970,6 @@ class _CategoryRow extends StatelessWidget {
     this.month = '',
     this.open,
     this.onBudget = false,
-    this.ask,
     this.onGoalDone,
     this.today,
   });
@@ -3026,14 +2984,9 @@ class _CategoryRow extends StatelessWidget {
   final int left;
   final VoidCallback onTap;
 
-  /// On Budget: a payment's bar and how much of it is ready, and what the
-  /// row asks for (#774, the computer's #764). Not in the list a category
-  /// is picked from.
+  /// On Budget: a payment's bar and how much of it is ready (#774, the
+  /// computer's #764). Not in the list a category is picked from.
   final bool onBudget;
-
-  /// What the row asks for, a link under its name: "Assign ₮90,000", or
-  /// "Move ₮8,000 here…" when Not assigned can't give it.
-  final ({String label, VoidCallback onTap})? ask;
 
   /// What shows under the row while it is open (Budget, #528).
   final Widget? open;
@@ -3201,8 +3154,8 @@ class _CategoryRow extends StatelessWidget {
 extension on _CategoryRow {
   /// Under the name on Budget (#774, the owner's pick A, 2026-12-15): a
   /// payment's bar and "₮500,000 of ₮1,500,000 ready", or "All ₮60,000
-  /// ready" with a tick; "December's part is in"; then the row's ask, or
-  /// "₮8,000 under plan" in gray when it doesn't ask. The computer's row
+  /// ready" with a tick; "December's part is in"; "₮8,000 under plan" in
+  /// gray when it needs nothing more. The computer's row
   /// says the same (#764).
   List<Widget> _says(BuildContext context) {
     final t = context.t;
@@ -3268,25 +3221,7 @@ extension on _CategoryRow {
             style: onest(12, color: Mid.ink2),
           ),
         ),
-      if (ask case final a?)
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: TextButton(
-            key: ValueKey('ask-${category.id}'),
-            onPressed: a.onTap,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(44, 40),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              alignment: Alignment.centerLeft,
-              foregroundColor: Mid.blue,
-              textStyle: onest(15, weight: 500),
-            ),
-            child: Text(a.label),
-          ),
-        )
-      else if (category.underPlanMinor case final u?
-          when category.needMinor <= 0)
+      if (category.underPlanMinor case final u? when category.needMinor <= 0)
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Text(

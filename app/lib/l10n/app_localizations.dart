@@ -10421,12 +10421,6 @@ abstract class Words {
   /// **'Click to move money in from another category'**
   String get planMoveInTip;
 
-  /// Budget page, Spending tab (#764): a link after a category's name when it needs money that Not assigned can't give (it is overspent, or its plan's part for this period isn't in). A click opens the list under the row that says where the money can come from; nothing moves until a line there is clicked. {amount} is what the row needs, like ₮8,000.
-  ///
-  /// In en, this message translates to:
-  /// **'Move {amount} here…'**
-  String planMoveHere(String amount);
-
   /// Budget page, the list under a row that moves money (#764): one of two choices after the heading Move money. Chosen, the list below is where the money comes from. {category} is the row's category, like Rent.
   ///
   /// In en, this message translates to:
