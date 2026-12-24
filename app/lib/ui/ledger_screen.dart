@@ -11292,12 +11292,12 @@ class _SectionHeaderState extends State<_SectionHeader> {
                 child: Hoverable(
                   key: const ValueKey('waiting-count'),
                   onTap: widget.onCount,
+                  // A circle for one digit, wider only for more (owner,
+                  // 2026-12-24).
                   builder: (hover) => Container(
-                    constraints: const BoxConstraints(minWidth: 22),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
+                    height: 20,
+                    constraints: const BoxConstraints(minWidth: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: hover
@@ -11306,7 +11306,7 @@ class _SectionHeaderState extends State<_SectionHeader> {
                               Mid.coral,
                             )
                           : Mid.coral,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       '${widget.count}',

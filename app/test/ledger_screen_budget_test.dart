@@ -1790,6 +1790,8 @@ void main() {
         find.descendant(of: count, matching: find.text('2')),
         findsOneWidget,
       );
+      // A circle, not stretched to the row (owner, 2026-12-24).
+      expect(tester.getSize(count), const Size(20, 20));
       // The page says nothing about them itself.
       expect(find.text('Not categorized'), findsNothing);
       await tester.tap(count);
