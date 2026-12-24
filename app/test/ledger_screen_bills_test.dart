@@ -4,7 +4,6 @@ import 'package:betterbudget/data/phone_sync.dart' show PhoneBillPaid, tieBill;
 import 'package:betterbudget/domain/budget.dart'
     show Budget, BudgetKeys, billPayments;
 import 'package:betterbudget/domain/ledger.dart';
-import 'package:betterbudget/ui/balance_header.dart' show ForecastPanel;
 import 'package:betterbudget/ui/data_words.dart' show billsOwedWords;
 import 'package:betterbudget/ui/language.dart' show lookupWords;
 import 'package:betterbudget/ui/ledger_screen.dart';
@@ -203,18 +202,21 @@ void main() {
     expect(find.text('due 7 days ago · not in Working yet'), findsOneWidget);
     expect(find.text('· 1 more overdue'), findsOneWidget);
 
-    // Asked on the bill's row, without opening it, and under the forecast.
+    // Asked on the bill's row, without opening it, and on the Forecast page
+    // (below).
     expect(find.text('Paid on 09.10? Mobicom, −₮41,500.00'), findsOneWidget);
+    await expectLater(
+      find.byType(LedgerScreen),
+      matchesGoldenFile('goldens/looks_paid.png'),
+    );
+    await openSection(tester, 'forecast');
     expect(
       find.text(
         "A payment may already be made. It's counted until you say yes.",
       ),
       findsOneWidget,
     );
-    await expectLater(
-      find.byType(LedgerScreen),
-      matchesGoldenFile('goldens/looks_paid.png'),
-    );
+    await openSection(tester, 'ledger');
     // Opening it to confirm asks the same.
     await tapAndWait(tester, find.text('Confirm'));
     expect(find.byKey(const ValueKey('looks-paid')), findsOneWidget);
@@ -224,7 +226,6 @@ void main() {
     expect(find.text('due 4 days ago · not in Working yet'), findsOneWidget);
     expect(find.byKey(const ValueKey('overdue-count')), findsNothing);
     expect(find.byKey(const ValueKey('looks-paid')), findsNothing);
-    expect(find.byKey(const ValueKey('forecast-maybe-paid')), findsNothing);
 
     await tapAndWait(tester, find.text('Undo'));
     expect(find.text('due 7 days ago · not in Working yet'), findsOneWidget);
@@ -939,6 +940,8 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Paid on 09.15? Univision, −₮60,000.00'), findsOneWidget);
+    await reveal(tester, find.byKey(const ValueKey('looks-paid-yes')));
+    await tester.pumpAndSettle();
     await tapAndWrite(tester, find.byKey(const ValueKey('looks-paid-yes')));
     expect(find.text('Интернэт paid. Next due 10.12.'), findsOneWidget);
     expect(await coming(), [(DateTime(2026, 10, 12), -12000000)]);
@@ -1748,25 +1751,18 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
-    expect(find.text('30 days'), findsOneWidget);
-    // The amount and how late, not a name or a date that reads like money.
-    expect(find.text('+₮2,500,000 in, 2 days late'), findsOneWidget);
-    expect(find.text(' · not counted'), findsOneWidget);
-    // Only the header: the register below isn't what this is about.
+    await openSection(tester, 'forecast');
+    // In no bar until it arrives; the rent is counted today, and says how
+    // late it is.
+    expect(find.textContaining('+₮2,500,000'), findsNothing);
+    expect(
+      find.textContaining('due 22 days ago', findRichText: true),
+      findsOneWidget,
+    );
     await expectLater(
-      find.byType(ForecastPanel),
+      find.byType(LedgerScreen),
       matchesGoldenFile('goldens/forecast_late_income.png'),
     );
-
-    // The bill list says which bills are past due and counted as today.
-    await tester.tap(find.byKey(const ValueKey('forecast-bills')));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(' · due 22 days ago'),
-      findsOneWidget,
-    ); // rent, in the list
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
 
     // Clicking the note opens the salary, ready to confirm.
     await tester.tap(find.byKey(const ValueKey('forecast-late')));

@@ -17,7 +17,7 @@ import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/schemes.dart';
 import 'package:betterbudget/ui/theme.dart';
 import 'package:betterbudget/ui/window_title_area.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/foundation.dart';
@@ -162,6 +162,27 @@ Future<void> assignOnRow(
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await Future<void>.delayed(const Duration(milliseconds: 300));
   });
+  await settle(tester);
+}
+
+/// Opens a page from the sidebar, scrolled to first: with the accounts
+/// unfolded under Ledger, the pages below them can be out of view.
+Future<void> openSection(WidgetTester tester, String name) async {
+  final item = find.byKey(ValueKey('section-$name'));
+  await tester.ensureVisible(item);
+  await tester.pumpAndSettle();
+  await tester.tap(item);
+  await tester.pumpAndSettle();
+}
+
+/// TDB Checking as a wallet. A bank account's forecast is the Forecast
+/// page's bars (#405); the chart beside the balances is a wallet's and a
+/// card's, and the demo's rows are in TDB Checking.
+Future<void> asWallet(WidgetTester tester, AppDatabase db) async {
+  await tester.runAsync(
+    () => (db.update(db.accounts)..where((a) => a.name.equals('TDB Checking')))
+        .write(const AccountsCompanion(sidebarGroup: Value(LedgerGroups.cash))),
+  );
   await settle(tester);
 }
 

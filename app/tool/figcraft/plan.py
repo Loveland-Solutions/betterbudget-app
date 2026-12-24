@@ -15,8 +15,9 @@ SESSIONS = {
         ("10c. The bill question", [("bill_question_part", "Part of it"), ("confirm_open", "Confirm"), ("confirm_early", "Confirm early"), ("confirm_short", "Confirm, less than due")]),
     ],
     "03 Ledger header and forecast": [
-        ("6. Header and forecast", [("ledger", "Two paychecks"), ("ledger_card", "A credit card"), ("forecast_span_90", "90 days"), ("forecast_under_water", "Runs out"), ("forecast_put_aside", "Put aside for later"), ("forecast_savings_goal", "A savings goal"), ("forecast_late_income", "Late income")]),
-        ("6. Its popups", [("forecast_card", "Pointing at a day"), ("forecast_bills", "The bills before its end"), ("forecast_span_custom", "Custom…"), ("forecast_worst_case", "Day-to-day, worst case"), ("forecast_warn_under", "Warn under"), ("forecast_budgeted_card", "Day-to-day before a date"), ("forecast_zoom_pick", "Dragging to zoom"), ("forecast_zoomed", "Zoomed")]),
+        ("6. Header and forecast", [("ledger", "Two paychecks"), ("ledger_card", "A credit card"), ("forecast_span_90", "90 days"), ("forecast_under_water", "Runs out")]),
+        ("6. The Forecast page", [("forecast_page", "Before each payday"), ("forecast_page_short", "Runs out"), ("forecast_page_warn", "Warn under"), ("forecast_late_income", "Late income")]),
+        ("6. Its popups", [("forecast_card", "Pointing at a day"), ("forecast_bills", "The bills before its end"), ("forecast_span_custom", "Custom…"), ("forecast_worst_case", "Day-to-day, worst case"), ("forecast_budgeted_card", "Day-to-day before a date"), ("forecast_zoom_pick", "Dragging to zoom"), ("forecast_zoomed", "Zoomed")]),
         ("7. Reconcile", ["reconcile"]),
         ("8. Count", ["count_cash"]),
     ],

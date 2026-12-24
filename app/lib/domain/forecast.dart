@@ -186,6 +186,11 @@ List<RegisterRow> projectScheduled(
   return out;
 }
 
+/// One day's share of one category's money, or of what one wallet or card
+/// takes from the bank: the account it is for, the day and how much,
+/// positive.
+typedef SpendDay = void Function(int id, DateTime date, int amount);
+
 /// What the budget expects spent from [accountId], day by day, from [today]
 /// through [until] (owner, 2026-10-27, #179: the forecast "should also take
 /// out what's budgeted for groceries, transport and the rest"; "you'd
@@ -205,6 +210,14 @@ List<RegisterRow> projectScheduled(
 /// out today, every later period's whole amount on its first day, and the
 /// pace no longer caps it: all of what's left, not the days' share.
 /// [byCategory], when given, gets what each category comes to.
+///
+/// [wholeLeft] (the Forecast page's bars, #830): all of what this period
+/// still has is spent by its end, however far behind the pace the
+/// household is, so an underspent month doesn't read as money to spare.
+/// It also counts what the line above leaves out: money assigned past the
+/// plan, or short of it, a category with money and no plan, and one with
+/// no Paid from, out of the account pay goes into.
+/// [each], when given, gets every day's share of every category.
 List<({DateTime date, int amount})> projectSpending(
   LedgerData data, {
   required int accountId,
@@ -212,6 +225,8 @@ List<({DateTime date, int amount})> projectSpending(
   required DateTime until,
   bool? atOnce,
   Map<int, int>? byCategory,
+  bool wholeLeft = false,
+  SpendDay? each,
 }) {
   final allAtOnce = atOnce ?? ForecastWorst.atOnce(data);
   final account = data.accounts[accountId];
@@ -238,6 +253,7 @@ List<({DateTime date, int amount})> projectSpending(
         if (byCategory != null) {
           byCategory[spreading] = (byCategory[spreading] ?? 0) + share;
         }
+        each?.call(spreading, d, share);
       }
     }
   }
@@ -251,15 +267,50 @@ List<({DateTime date, int amount})> projectSpending(
       1;
   // One budget per period the categories run by, for what each has left.
   final budgets = <(DateTime, DateTime), Budget>{};
-  for (final MapEntry(key: id, value: paidFrom) in data.paidFrom.entries) {
-    if (paidFrom != accountId) continue;
+  final paidHere = [
+    for (final MapEntry(:key, :value) in data.paidFrom.entries)
+      if (value == accountId) key,
+    if (wholeLeft && fundingAccount(data, account.currency) == accountId)
+      for (final c in data.categories)
+        if (c.type == AccountType.expense && !data.paidFrom.containsKey(c.id))
+          c.id,
+  ];
+  for (final id in paidHere) {
     final category = data.accounts[id];
     final plan = data.plans[id];
     if (category == null ||
         category.deleted ||
         category.archived ||
-        category.currency != account.currency ||
-        plan == null ||
+        category.currency != account.currency) {
+      continue;
+    }
+    if (wholeLeft &&
+        plan == null &&
+        typeOf(data, id) == CategoryType.dayToDay) {
+      // Money given to it and no plan: what it has goes by the period's
+      // end. Nothing says what a later period will have.
+      spreading = id;
+      final p = budgetPeriod(start, null);
+      final line = budgets.putIfAbsent(
+        (p.start, p.end),
+        () => Budget.of(data, start: p.start, end: p.end, today: start),
+      ).lines[id];
+      var due = 0;
+      for (final t in data.txns) {
+        if (!t.scheduled || dateOnly(t.date).isAfter(p.end)) continue;
+        for (final e in t.entries) {
+          if (e.accountId == id) due += e.amount;
+        }
+      }
+      spread(
+        (line?.left ?? 0) - (due > 0 ? due : 0),
+        start,
+        p.end.isAfter(end) ? end : p.end,
+        daysIn(start, p.end),
+      );
+      continue;
+    }
+    if (plan == null ||
         plan.kind != PlanKind.each ||
         // Money built up for something later sits in the account until a
         // bill or a row spends it; only what goes out within its period
@@ -299,9 +350,18 @@ List<({DateTime date, int amount})> projectSpending(
     // had another month's worth taken off the line, out of what September
     // left behind (code review, #404).
     final left0 = line == null ? 0 : plan.amountIn(p.start) - line.counted;
-    final has = line != null && line.assigned != 0
-        ? (line.left < left0 ? line.left : left0)
-        : left0;
+    final int has;
+    if (line == null || line.assigned == 0) {
+      has = left0;
+    } else if (wholeLeft) {
+      // The plan or what was assigned, whichever is more: a category half
+      // assigned is still going to cost its plan, and one given more than
+      // its plan was given it to spend.
+      final given = line.assigned - line.counted;
+      has = given > left0 ? given : left0;
+    } else {
+      has = line.left < left0 ? line.left : left0;
+    }
     // Not before the plan began.
     final begun = !p.end.isBefore(dateOnly(plan.start));
     if (allAtOnce) {
@@ -310,7 +370,8 @@ List<({DateTime date, int amount})> projectSpending(
       // money from the line.
       if (begun) spread(has - scheduledIn(start, p.end), start, start, 1);
     } else {
-      final now = (pace < has ? pace : has) - scheduledIn(start, p.end);
+      final now =
+          (wholeLeft || pace >= has ? has : pace) - scheduledIn(start, p.end);
       if (begun) spread(now, start, p.end.isAfter(end) ? end : p.end, left);
     }
     for (var walked = 0; walked < 400; walked++) {
@@ -883,6 +944,8 @@ List<({DateTime date, int amount})> projectFunding(
   bool? atOnce,
   bool? funds,
   Map<int, int>? byAccount,
+  bool wholeLeft = false,
+  SpendDay? each,
 }) {
   final withFunds = funds ?? ForecastWorst.funds(data);
   final here = data.accounts[accountId];
@@ -901,6 +964,7 @@ List<({DateTime date, int amount})> projectFunding(
         today: start,
         until: end,
         atOnce: atOnce,
+        wholeLeft: wholeLeft,
       ),
       // A Fund paid from the wallet or a card reaches the bank the same
       // way (code review, #760).
@@ -916,12 +980,32 @@ List<({DateTime date, int amount})> projectFunding(
       ))
         (date: g.date.isBefore(start) ? start : g.date, amount: g.amount),
     ];
-    if (days.isEmpty) continue;
+    // With every later copy of its bills, for the bars (code review, #405):
+    // only the next of each is scheduled.
+    final rows = data.registerFor(a.id).scheduled;
+    final bills = !wholeLeft
+        ? const <RegisterRow>[]
+        : [
+            for (final r in rows)
+              if (r.kind == RowKind.transfer ||
+                  r.amount < 0 ||
+                  r.date.isAfter(start))
+                r,
+            ...projectScheduled(
+              rows,
+              until: end,
+              payById: data.payScheduleById,
+              planOf: (id) =>
+                  data.accounts[id]?.deleted ?? false ? null : data.plans[id],
+              skipped: (plan) => Budget.skippedBills(data, plan),
+            ),
+          ];
+    if (days.isEmpty && bills.isEmpty) continue;
     if (a.isCash) {
       // The wallet as it goes, with what's scheduled in it: what would take
       // it below zero is taken out of the bank that day.
       final events = <DateTime, int>{};
-      for (final r in data.registerFor(a.id).scheduled) {
+      for (final r in wholeLeft ? bills : rows) {
         // Not the payment an older version scheduled for a goal.
         if (r.planCategoryId case final id?
             when typeOf(data, id) == CategoryType.goal) {
@@ -939,6 +1023,7 @@ List<({DateTime date, int amount})> projectFunding(
         if (bal < 0) {
           byDay[d] = (byDay[d] ?? 0) + bal;
           if (byAccount != null) byAccount[a.id] = (byAccount[a.id] ?? 0) - bal;
+          each?.call(a.id, d, -bal);
           bal = 0;
         }
       }
@@ -947,6 +1032,24 @@ List<({DateTime date, int amount})> projectFunding(
         byDay[x.date] = (byDay[x.date] ?? 0) + x.amount;
         if (byAccount != null) {
           byAccount[a.id] = (byAccount[a.id] ?? 0) - x.amount;
+        }
+        each?.call(a.id, x.date, -x.amount);
+      }
+      // What is charged to the card on a date reaches the bank too.
+      if (isCard(a)) {
+        for (final r in bills) {
+          if (r.amount >= 0) continue;
+          if (r.planCategoryId case final id?
+              when typeOf(data, id) == CategoryType.goal) {
+            continue;
+          }
+          final d = r.date.isBefore(start) ? start : dateOnly(r.date);
+          if (d.isAfter(end)) continue;
+          byDay[d] = (byDay[d] ?? 0) + r.amount;
+          if (byAccount != null) {
+            byAccount[a.id] = (byAccount[a.id] ?? 0) - r.amount;
+          }
+          each?.call(a.id, d, -r.amount);
         }
       }
     }
@@ -966,6 +1069,33 @@ int? fundingAccount(LedgerData data, Currency currency) {
     if (a != null && !a.archived && !a.deleted && bank(a)) return a.id;
   }
   return data.openAccounts.where(bank).firstOrNull?.id;
+}
+
+/// A credit card, not a loan.
+bool isCard(AccountInfo a) => a.isOwed && a.group == LedgerGroups.credit;
+
+/// What the cards the bank account [accountId] pays for owe today with
+/// nothing scheduled to pay it: in no forecast, so the Forecast page says so.
+List<({AccountInfo card, int amount})> cardsNotCounted(
+  LedgerData data,
+  int accountId,
+) {
+  final here = data.accounts[accountId];
+  if (here == null || fundingAccount(data, here.currency) != accountId) {
+    return const [];
+  }
+  return [
+    for (final a in data.openAccounts)
+      if (isCard(a) && a.currency == here.currency && !_paidByBill(data, a.id))
+        if (-data.summaryFor(a.id).working -
+                data
+                    .registerFor(a.id)
+                    .scheduled
+                    .where((r) => r.amount > 0)
+                    .fold<int>(0, (sum, r) => sum + r.amount)
+            case final owed when owed > 0)
+          (card: a, amount: owed),
+  ];
 }
 
 /// A card a dated bill pays: its category, or any dated plan scheduled to
@@ -1771,6 +1901,8 @@ List<({DateTime date, int amount})> forecastSpending(
   DateTime? until,
   bool? atOnce,
   bool? funds,
+  bool wholeLeft = false,
+  SpendDay? each,
 }) {
   final to = until ?? today.add(const Duration(days: 120));
   return [
@@ -1780,6 +1912,8 @@ List<({DateTime date, int amount})> forecastSpending(
       today: today,
       until: to,
       atOnce: atOnce,
+      wholeLeft: wholeLeft,
+      each: each,
     ),
     ...projectFunding(
       data,
@@ -1788,6 +1922,8 @@ List<({DateTime date, int amount})> forecastSpending(
       until: to,
       atOnce: atOnce,
       funds: funds,
+      wholeLeft: wholeLeft,
+      each: each,
     ),
   ]..sort((a, b) => a.date.compareTo(b.date));
 }
@@ -1935,6 +2071,11 @@ Forecast forecastOf(
   /// is there anyway. [spending] is not used when [atOnce] is given.
   bool? atOnce,
   bool? funds,
+
+  /// The day it runs to, whatever the ledger's choice, with [spendingGiven]
+  /// as the budget's spending: the Forecast page's bars.
+  DateTime? to,
+  List<({DateTime date, int amount})>? spendingGiven,
 }) {
   // The payment an older version scheduled on a goal's date is not
   // counted beside what is expected of the goal (#418): the computer takes
@@ -1954,11 +2095,12 @@ Forecast forecastOf(
     data.prefs[ForecastSpan.customEndKey],
     today,
   );
-  final until = chosen.endFrom(today, customEnd: customEnd);
+  final until = to ?? chosen.endFrom(today, customEnd: customEnd);
   // A day picked with Custom… is a day something has to be paid, so money
   // due that day isn't counted as arrived (#410). Without a day picked,
   // Custom… looks 30 days ahead, and that end is nobody's deadline.
-  final untilChosen = chosen == ForecastSpan.custom && customEnd != null;
+  final untilChosen =
+      to == null && chosen == ForecastSpan.custom && customEnd != null;
   return buildForecast(
     floor: ForecastFloor.of(data, account),
     working: data.summaryFor(account.id).working,
@@ -1991,6 +2133,7 @@ Forecast forecastOf(
     // period; the forecast stops at its own end. The account pay goes into
     // also pays out for the wallet and a card nothing scheduled pays.
     spending:
+        spendingGiven ??
         (atOnce == null ? spending?.call(until) : null) ??
         forecastSpending(
           data,

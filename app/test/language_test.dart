@@ -374,6 +374,7 @@ void main() {
     // longer fits (an overflow fails the test).
     final sections = {
       'budget': find.byIcon(Icons.pie_chart_outline_rounded),
+      'forecast_page': find.byIcon(Icons.trending_up_rounded),
       'savings': find.byIcon(Icons.savings_outlined),
       'ledger': find.text(mn.ledgerSectionLedger),
     };
@@ -388,7 +389,9 @@ void main() {
 
     // The forecast's Custom… calendar, in the language whose words are
     // longest: the row of buttons shrinks to fit, and the calendar hanging
-    // off it must not shrink with it (#397).
+    // off it must not shrink with it (#397). A wallet has the chart.
+    await tester.tap(find.text('Cash wallet').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('forecast-span-custom')));
     await tester.pumpAndSettle();
     expect(
@@ -400,6 +403,9 @@ void main() {
       matchesGoldenFile('goldens/forecast_calendar_mn.png'),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('TDB Checking').first);
     await tester.pumpAndSettle();
 
     // The longest phrases: the reconcile panel and pay setup.

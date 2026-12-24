@@ -10424,3 +10424,41 @@ the money to come ("B is confusing"); C, a short sum; D, You have now and Coming
 boxes; E, only the money now, with Coming beside it. Gone with them: the sum's lines, the
 Spent sentence and card (2026-11-26, the Total row says it), and the Savings step's band
 (2026-11-17), with the button on it that offered a debt's extra payment.
+
+## The Forecast page: a bar before each payday (owner, 2026-12-24, #405)
+
+"I'm starting to think that maybe the forecast should be on its own page." Shown three
+mockups, the owner picked the bars: "I like the bar graphs. It takes the confusion out of
+the grocery and gas money, yeah?", and said yes to a page of their own with the forecast
+off Ledger. It answers part of #830: what is planned can no longer look like money to spare.
+The computer only; the phone keeps its line, so the two can differ.
+
+- **One bank account at a time**, picked at the top, with Warn under (#407) beside it. The
+  page opens on the account that runs out first. The sidebar says "Runs out 11.05" beside
+  Forecast on every page, and the account's own "Runs out on 11.05" is a click to it.
+- **A bar is what is left the day before money comes in.** Every date money is expected
+  in starts a new one, so within a bar the balance only falls and no dip hides behind a
+  later one. Where nothing comes in for longer than a month, bars end with the month.
+  Everything planned for the stretch is taken out, whatever day it is spent on; a monthly
+  amount is shared between paydays by days.
+- **It errs low, never high** (the owner's rule: "the absolute worst thing a budget can do
+  is to make them think they have more money than they do"). Late pay, and money due to be
+  moved in by today, are in no bar until they are here, and a line says so. A category
+  takes its plan or what was assigned, whichever is more; one with money and no plan, or
+  with no Paid from, counts too; bills paid from a card or the wallet reach the bank. A
+  card's debt with no payment scheduled isn't in the bars, and a line says that.
+- A bill due on payday counts after the pay; one only that pay can cover is named.
+- The first figure is how short the account will be, or the least it will hold, with its
+  label on the same line. Under the bars, the picked bar is a sum: what there was, each
+  thing in and out, and what is left. A click on a line opens its row.
+- Blue is expected, gray is what was, coral short, gold under the amount to be warned
+  under. Nothing is green: none of it is here yet.
+- A shortfall past the bars, up to a year, is said in a line under the first figure.
+
+It replaces, for a bank account: the forecast in the Ledger's header (rule 2), today's
+money in gray and the gold dot (#803), the zoom (#805), the range buttons and the worst
+case's switches (#760), which the bars ignore. The header's sum has the card to itself. A
+card's forecast, what will be owed, and a wallet's stay beside their balances as they were
+(settled for now; the owner hasn't said whether they use the card's).
+
+Rejected: B, a list of what comes and goes; C, a calendar.

@@ -35,6 +35,7 @@ import '../domain/account_move.dart';
 import '../domain/budget_amounts.dart';
 import '../domain/combine.dart' show Ask, AskKind, AskSide, Pick;
 import '../domain/forecast.dart';
+import '../domain/forecast_bars.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import '../domain/pay.dart';
@@ -80,6 +81,7 @@ import 'savings_words.dart';
 import 'budget_sum_words.dart';
 import 'copy_details.dart';
 import 'data_words.dart';
+import 'forecast_page.dart';
 import 'forecast_words.dart';
 import 'plan_form.dart';
 import 'theme.dart';
@@ -109,7 +111,15 @@ bool get _isMac =>
 /// Top-level sections. Savings holds the steps to getting financially
 /// prepared (rule 25). Settings opens from the gear
 /// under Net worth, not from a section header.
-enum AppSection { ledger, budget, savings, payees, spending, settings }
+enum AppSection {
+  ledger,
+  budget,
+  forecast,
+  savings,
+  payees,
+  spending,
+  settings,
+}
 
 class LedgerScreen extends StatefulWidget {
   const LedgerScreen({
@@ -189,6 +199,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     with TickerProviderStateMixin {
   late final Stream<LedgerData> _ledger;
   var _section = AppSection.ledger;
+
+  /// The account the Forecast page shows, picked there or from a warning;
+  /// null until then.
+  int? _forecastAccountId;
 
   /// The Budget page, for a key that reaches the screen while it has a
   /// category open in Edit.
@@ -2488,15 +2502,11 @@ class _LedgerScreenState extends State<LedgerScreen>
     LedgerData data,
     AccountInfo account, {
     ForecastSpan? span,
-    bool? atOnce,
-    bool? funds,
   }) => forecastOf(
     data,
     account,
     today: today,
     span: span,
-    atOnce: atOnce,
-    funds: funds,
     spending: (until) => (_spending[data] ??= {}).putIfAbsent((
       account.id,
       until,
@@ -2642,22 +2652,6 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
   }
 
-  /// Whether the worst-case switches alone make [a] run out by [span]'s end
-  /// (#760): with them off it holds up. Then a shortfall is said as theirs.
-  bool _onlyIfAllNow(LedgerData data, AccountInfo a, ForecastSpan? span) {
-    if (!ForecastWorst.atOnce(data) && !ForecastWorst.funds(data)) {
-      return false;
-    }
-    final plain = _forecastFor(
-      data,
-      a,
-      span: span,
-      atOnce: false,
-      funds: false,
-    );
-    return !plain.isShort;
-  }
-
   /// A day was picked in Custom…'s calendar: the day is kept and the span
   /// goes with it, so the forecast redraws to that day. A view, like the
   /// lengths: no undo step, no toast.
@@ -2674,42 +2668,6 @@ class _LedgerScreenState extends State<LedgerScreen>
     _keysBack();
   }
 
-  /// The day an account's balance first goes to zero or below, and the
-  /// balance that day, or null when it doesn't (or is below zero already,
-  /// which its balance says). An account pay goes into is looked at a
-  /// year of paychecks ahead, whatever span is on screen (the owner's
-  /// "paychecks tracked for that account"); any other account only as far
-  /// as its forecast shows, since nothing feeds it there but transfers
-  /// (budget review, 2026-10-05).
-  ({DateTime date, int low})? _shortAhead(LedgerData data, AccountInfo a) {
-    if (a.isOwed) return null;
-    final paidInto = data.paySchedules.any((p) => p.accountId == a.id);
-    final f = paidInto
-        ? _forecastFor(data, a, span: ForecastSpan.year)
-        : _forecastFor(data, a);
-    if (!f.isShort || f.shortNow) return null;
-    return (date: f.firstShort!, low: f.firstShortBalance);
-  }
-
-  /// As [_shortAhead], for the sidebar: the first day within
-  /// [forecastWarnSpan] (owner, 2026-11-14: "my MNT is forecast to dip
-  /// below zero within 60 days") that an account's balance goes to zero or
-  /// below, every account looked at the same distance ahead; `shortSoon`,
-  /// which the phone's Accounts page calls too.
-  ({DateTime date, int low, bool ifAllNow})? _shortSoon(
-    LedgerData data,
-    AccountInfo a,
-  ) => shortSoon(
-    data,
-    a,
-    today: today,
-    spending: (until) => (_spending[data] ??= {}).putIfAbsent((
-      a.id,
-      until,
-      dateOnly(today),
-    ), () => forecastSpending(data, a, today: today, until: until)),
-  );
-
   /// Accounts whose balance goes to zero or below within 60 days: the
   /// sidebar says so under the account's balance, in words, from anywhere
   /// in the app (owner's request, 2026-10-05; a dot with its words in a
@@ -2719,7 +2677,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// balance in coral there instead.
   Map<int, ({String line, String more, bool amber})> _runsOut(LedgerData data) {
     // Worked out once per ledger snapshot (and language), not on every
-    // hover or keystroke: it's a year's projection per account.
+    // hover or keystroke: it's months of projection per account.
     final t = context.t;
     if (identical(_runsOutFor, data) && _runsOutWords == t) {
       return _runsOutCache;
@@ -2727,120 +2685,91 @@ class _LedgerScreenState extends State<LedgerScreen>
     _runsOutFor = data;
     _runsOutWords = t;
     return _runsOutCache = {
-      for (final a in data.openAccounts)
-        if (_shortSoon(data, a) case final s?)
-          // Only the worst-case switches make it run out (#760): the line
-          // itself says so, so a switch left on can't pass for a real
-          // warning, and a real one is said plainly.
-          a.id: s.ifAllNow
-              ? (
-                  amber: false,
-                  line: s.date == today
-                      ? t.planRunsOutTodayIfSpent
-                      : t.planRunsOutIfSpent(sayDate(t, s.date)),
-                  more: s.low == 0
-                      ? (s.date == today
-                            ? t.planRunsOutTodayIfSpent
-                            : t.planRunsOutZeroIfAllNow(sayDate(t, s.date)))
-                      : s.date == today
-                      ? t.planRunsOutTodayIfAllNow(
-                          roundedIn(context, s.low.abs()),
-                        )
-                      : t.planRunsOutIfAllNow(
-                          sayDate(t, s.date),
-                          roundedIn(context, s.low.abs()),
-                        ),
-                )
-              // With late bills counted as due today, the day can be today:
-              // "Runs out today", not today's date.
-              : s.date == today
-              ? (
-                  amber: false,
-                  line: t.planRunsOutToday,
-                  more: s.low == 0
-                      ? t.planRunsOutToday
-                      : t.planRunsOutTodayBy(roundedIn(context, s.low.abs())),
-                )
-              : (
-                  amber: false,
-                  line: t.planRunsOutZero(sayDate(t, s.date)),
-                  more: s.low == 0
-                      ? t.planRunsOutZero(sayDate(t, s.date))
-                      : t.planRunsOutBy(
-                          sayDate(t, s.date),
-                          roundedIn(context, s.low.abs()),
-                        ),
-                )
-        // Under the amount the person set, and not running out (#407):
-        // amber, the day it gets there.
-        else if (_underSoon(data, a) case final u?)
-          a.id: (
-            amber: true,
-            // In the account's own currency, not the page's.
-            line: u.date == dateOnly(today)
-                ? t.forecastUnderToday(
-                    formatRounded(
-                      ForecastFloor.of(data, a),
-                      currency: a.currency,
+      for (final a in _forecastAccounts(data))
+        if (forecastBars(data, a, today: today) case final bars)
+          if (bars.shortSoon case final s?)
+            // With late bills counted as due today, the day can be today:
+            // "Runs out today", not today's date.
+            a.id: (
+              amber: false,
+              line: s.date == dateOnly(today)
+                  ? t.planRunsOutToday
+                  : t.planRunsOutZero(sayDate(t, s.date)),
+              more: s.date == dateOnly(today)
+                  ? s.low == 0
+                        ? t.planRunsOutToday
+                        : t.planRunsOutTodayBy(_short(a, s.low))
+                  : s.low == 0
+                  ? t.planRunsOutZero(sayDate(t, s.date))
+                  : t.planRunsOutBy(sayDate(t, s.date), _short(a, s.low)),
+            )
+          // Under the amount the person set, and not running out (#407):
+          // amber, the day it gets there.
+          else if (bars.underSoon(ForecastFloor.of(data, a)) case final u?)
+            a.id: (
+              amber: true,
+              line: u.date == dateOnly(today)
+                  ? t.forecastUnderToday(_short(a, ForecastFloor.of(data, a)))
+                  : t.forecastUnderOn(
+                      _short(a, ForecastFloor.of(data, a)),
+                      sayDate(t, u.date),
                     ),
-                  )
-                : t.forecastUnderOn(
-                    formatRounded(
-                      ForecastFloor.of(data, a),
-                      currency: a.currency,
-                    ),
-                    sayDate(t, u.date),
-                  ),
-            more: t.forecastUnderOnTip(
-              sayDate(t, u.date),
-              formatRounded(
-                ForecastFloor.of(data, a) - u.low,
-                currency: a.currency,
+              more: t.forecastUnderOnTip(
+                sayDate(t, u.date),
+                _short(a, ForecastFloor.of(data, a) - u.low),
+                _short(a, ForecastFloor.of(data, a)),
               ),
-              formatRounded(ForecastFloor.of(data, a), currency: a.currency),
             ),
-          ),
     };
   }
 
-  /// As [_shortSoon], for the amount the person asked to be warned under
-  /// (#407): `underSoon`, which the phone's Accounts page calls too.
-  ({DateTime date, int low})? _underSoon(LedgerData data, AccountInfo a) =>
-      underSoon(
-        data,
-        a,
-        today: today,
-        spending: (until) => (_spending[data] ??= {}).putIfAbsent((
-          a.id,
-          until,
-          dateOnly(today),
-        ), () => forecastSpending(data, a, today: today, until: until)),
-      );
+  /// In the account's own currency, not the page's.
+  static String _short(AccountInfo a, int amount) =>
+      formatRounded(amount.abs(), currency: a.currency);
 
-  /// As [_shortAhead], for the amount the person set (#407): the first day
-  /// the balance goes under it, looked at as far as [_shortAhead] looks.
-  ({DateTime date, int low})? _underAhead(LedgerData data, AccountInfo a) {
-    final floor = ForecastFloor.of(data, a);
-    if (floor == 0) return null;
-    final paidInto = data.paySchedules.any((p) => p.accountId == a.id);
-    final f = paidInto
-        ? _forecastFor(data, a, span: ForecastSpan.year)
-        : _forecastFor(data, a);
-    if (f.shortNow || f.startBalance < floor) return null;
-    final u = f.firstUnder(floor);
-    return u == null ? null : (date: u.date, low: u.balance);
+  /// The accounts the Forecast page has: banks. A card's forecast, what
+  /// will be owed, and a wallet's are in their own headers.
+  static List<AccountInfo> _forecastAccounts(LedgerData data) => [
+    for (final a in data.openAccounts)
+      if (hasForecastBars(a)) a,
+  ];
+
+  /// The account the Forecast page shows: the one picked; else the first to
+  /// run out, which is what the sidebar warns of; else the one open in the
+  /// Ledger; else the one pay goes into.
+  AccountInfo? _forecastAccount(LedgerData data) {
+    final all = _forecastAccounts(data);
+    AccountInfo? of(int? id) => all.where((a) => a.id == id).firstOrNull;
+    return of(_forecastAccountId) ??
+        of(_firstOut(data)?.id) ??
+        of(_all ? null : _accountId) ??
+        of(fundingAccount(data, mainCurrency(data))) ??
+        all.firstOrNull;
   }
 
-  /// The shortest length that reaches [date], for a click on a warning
-  /// about a day past the view: never a payday or the day the person picked.
-  void _lookTo(DateTime date) => _setSpan(
-    ForecastSpan.values
-        .where((s) => s.endFrom(today) != null && s != ForecastSpan.custom)
-        .firstWhere(
-          (s) => !s.endFrom(today)!.isBefore(date),
-          orElse: () => ForecastSpan.year,
-        ),
-  );
+  /// The bank account that runs out first within sixty days, and the day.
+  ({int id, DateTime date})? _firstOut(LedgerData data) {
+    ({int id, DateTime date})? first;
+    for (final a in _forecastAccounts(data)) {
+      final s = forecastBars(data, a, today: today).shortSoon;
+      if (s != null && (first == null || s.date.isBefore(first.date))) {
+        first = (id: a.id, date: s.date);
+      }
+    }
+    return first;
+  }
+
+  /// The Forecast page on [accountId], from its warning in the sidebar;
+  /// with none, on the account [_forecastAccount] says.
+  void _openForecast([int? accountId]) {
+    if (!_mayLeave()) return;
+    setState(() {
+      _endReconcile();
+      _section = AppSection.forecast;
+      _selected = null;
+      _forecastAccountId = accountId;
+    });
+  }
 
   /// The amount [a]'s forecast warns under, typed in the box under "Warn
   /// under" (#407); 0 takes it away. A setting the person changed: a toast,
@@ -8761,7 +8690,19 @@ class _LedgerScreenState extends State<LedgerScreen>
                         onNewBudget: _newBudget,
                         onDeleteBudget: _deleteBudget,
                         section: _section,
+                        firstOut: switch (setup ? null : _firstOut(data)) {
+                          final s? when s.date == dateOnly(today) =>
+                            context.t.planRunsOutToday,
+                          final s? => context.t.forecastRunsOutTag(
+                            sayDate(context.t, s.date),
+                          ),
+                          null => null,
+                        },
+                        onForecast: _openForecast,
                         onSection: (sec) {
+                          if (sec == AppSection.forecast) {
+                            return _openForecast();
+                          }
                           if (!_mayLeave()) return;
                           setState(() {
                             if (sec != _section) _endReconcile();
@@ -9012,6 +8953,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                   onUnarchive: (c) =>
                                       _archiveCategory(c, false),
                                 ),
+                                AppSection.forecast => _forecastBody(data),
                                 AppSection.spending => _SpendingPage(
                                   data: data,
                                   today: today,
@@ -9129,13 +9071,52 @@ class _LedgerScreenState extends State<LedgerScreen>
     );
   }
 
+  /// Bills of [account] a row already in may have paid: still counted, on
+  /// its forecast, until the person says.
+  List<RegisterRow> _maybePaid(LedgerData data, AccountInfo account) => [
+    for (final p in _payments(data).values)
+      if (p.bill.accountId == account.id) p.bill,
+  ]..sort((a, b) => a.date.compareTo(b.date));
+
+  Widget _forecastBody(LedgerData data) {
+    final account = _forecastAccount(data);
+    final maybePaid = account == null
+        ? const <RegisterRow>[]
+        : _maybePaid(data, account);
+    return ForecastPage(
+      data: data,
+      today: dateOnly(today),
+      accounts: _forecastAccounts(data),
+      account: account,
+      runsOut: {
+        for (final MapEntry(:key, :value) in _runsOut(data).entries)
+          if (!value.amber) key: value.line,
+      },
+      onAccount: (id) => setState(() => _forecastAccountId = id),
+      onOpenRow: (r) => _showIn(account!.id, r.txnId, scheduled: true),
+      onOpenAccount: _openAccount,
+      // Asked until there's pay anywhere, or "I don't have regular pay".
+      onAddPay:
+          account == null ||
+              data.paySchedules.isNotEmpty ||
+              data.prefs[noRegularPayKey] == '1'
+          ? null
+          : () => _openPaySetup(account: account),
+      onWarnUnder: (v) => _setFloor(account!, v),
+      maybePaid: maybePaid.length,
+      onShowMaybePaid: maybePaid.isEmpty
+          ? null
+          : () => _showIn(
+              maybePaid.first.accountId,
+              maybePaid.first.txnId,
+              scheduled: true,
+            ),
+    );
+  }
+
   Widget _body(LedgerData data, AccountInfo account) {
     final summary = data.summaryFor(account.id);
-    // Bills here a row already in may have paid: still counted.
-    final maybePaid = [
-      for (final p in _payments(data).values)
-        if (p.bill.accountId == account.id) p.bill,
-    ]..sort((a, b) => a.date.compareTo(b.date));
+    final maybePaid = _maybePaid(data, account);
     final register = data.registerFor(account.id);
     // Nothing in it yet: ask what's in it first.
     final fresh =
@@ -9153,57 +9134,18 @@ class _LedgerScreenState extends State<LedgerScreen>
       _editing = null;
       _dropEditor(e);
     }
-    final forecast = _forecastFor(data, account);
+    // A bank account's forecast is the Forecast page's (#405); a card's and
+    // a wallet's stay beside their balances.
+    final forecast = hasForecastBars(account)
+        ? null
+        : _forecastFor(data, account);
     // The pay-period choice is named by its date: the date that forecast
     // would run to, worked out when another span is on.
     final span = _span(data);
-    final byPay = span == ForecastSpan.payPeriod
+    final byPay = forecast == null || span == ForecastSpan.payPeriod
         ? forecast
         : _forecastFor(data, account, span: ForecastSpan.payPeriod);
-    final payPeriodEnd = byPay.payday != null ? byPay.end : null;
-    // Trouble past this view: said above the forecast, and a click picks
-    // the shortest span that shows it. Within the view, the headline
-    // already says it.
-    final ahead = _shortAhead(data, account);
-    var beyond = ahead != null && ahead.date.isAfter(forecast.end)
-        ? ahead
-        : null;
-    // A shortfall only the worst-case switches make (#760) is said as
-    // theirs, in place of the plain one: in this view, else past it.
-    ({DateTime date, int low})? worstShort;
-    if (!account.isOwed) {
-      final plain = ForecastWorst.atOnce(data) || ForecastWorst.funds(data)
-          ? _forecastFor(data, account, atOnce: false, funds: false)
-          : null;
-      // Theirs when the switches alone make it, or make it come sooner
-      // than the shortfall that comes anyway (code review, #760).
-      if (plain != null &&
-          forecast.isShort &&
-          !forecast.shortNow &&
-          (!plain.isShort ||
-              forecast.firstShort!.isBefore(plain.firstShort!))) {
-        worstShort = (
-          date: forecast.firstShort!,
-          low: forecast.firstShortBalance,
-        );
-      } else if (beyond != null &&
-          _onlyIfAllNow(
-            data,
-            account,
-            data.paySchedules.any((p) => p.accountId == account.id)
-                ? ForecastSpan.year
-                : null,
-          )) {
-        worstShort = beyond;
-        beyond = null;
-      }
-    }
-    final past = beyond;
-    // Under the amount the person set, past this view (#407).
-    final underPast = switch (_underAhead(data, account)) {
-      final u? when u.date.isAfter(forecast.end) => u,
-      _ => null,
-    };
+    final payPeriodEnd = byPay?.payday != null ? byPay!.end : null;
     final activeStatus = switch (_filter) {
       RegisterFilter.uncleared => Cleared.uncleared,
       RegisterFilter.cleared => Cleared.cleared,
@@ -9257,6 +9199,7 @@ class _LedgerScreenState extends State<LedgerScreen>
               owed: account.isOwed,
               summary: summary,
               forecast: forecast,
+              floor: ForecastFloor.of(data, account),
               // A category in use with a plan or an amount assigned; one
               // archived or deleted isn't the budget any more.
               maybePaid: maybePaid.length,
@@ -9279,7 +9222,7 @@ class _LedgerScreenState extends State<LedgerScreen>
               customEnd: _customEnd(data),
               onSpan: _setSpan,
               onCustomEnd: _setCustomEnd,
-              worstCase: _reconcile != null
+              worstCase: _reconcile != null || forecast == null
                   ? null
                   : WorstCase(
                       today: (_worstToday[data] ??= {}).putIfAbsent(
@@ -9288,7 +9231,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                       ),
                       fundsOn: ForecastWorst.funds(data),
                       onChange: _setWorst,
-                      short: worstShort,
                       band: (until) => forecastBand(
                         data,
                         account,
@@ -9311,21 +9253,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                 ),
                 null => null,
               },
-              shortAhead: past,
-              onShowShort: past == null ? null : () => _lookTo(past.date),
-              underAhead: underPast,
-              onShowUnder: underPast == null
-                  ? null
-                  : () => _lookTo(underPast.date),
-              warnUnder:
-                  _reconcile != null || !ForecastFloor.offeredFor(account)
-                  ? null
-                  : WarnUnder(
-                      amount: ForecastFloor.of(data, account),
-                      currency: account.currency,
-                      accountName: account.name,
-                      onChange: (v) => _setFloor(account, v),
-                    ),
               hoveredStatus: _hoveredStatus,
               activeStatus: activeStatus,
               onOpenScheduled: _reconcile == null ? _openScheduled : null,
@@ -9577,6 +9504,8 @@ class _Sidebar extends StatelessWidget {
     required this.allActive,
     required this.onAll,
     required this.runsOut,
+    required this.firstOut,
+    required this.onForecast,
     required this.onReportProblem,
     required this.openBudget,
     required this.onOpenBudget,
@@ -9609,6 +9538,13 @@ class _Sidebar extends StatelessWidget {
   /// Accounts whose forecast goes below zero within 60 days, each with
   /// the warning's line and its tooltip.
   final Map<int, ({String line, String more, bool amber})> runsOut;
+
+  /// Beside Forecast, on every page: the first day a bank account runs
+  /// out; null while none does.
+  final String? firstOut;
+
+  /// The Forecast page on one account, from its warning.
+  final ValueChanged<int> onForecast;
 
   /// For the right-click menu on each account.
   final _AccountActions Function(AccountInfo) actionsFor;
@@ -9666,6 +9602,7 @@ class _Sidebar extends StatelessWidget {
           expanded: section == sec,
           onTap: () => onSection(sec),
           count: sec == AppSection.ledger ? waiting : 0,
+          tag: sec == AppSection.forecast ? firstOut : null,
           countTip: t.ledgerWaitingTip(waiting),
           onCount: onWaiting,
         );
@@ -9769,6 +9706,7 @@ class _Sidebar extends StatelessWidget {
                                         child: _AccountTile(
                                           account: a,
                                           runsOut: runsOut[a.id],
+                                          onRunsOut: () => onForecast(a.id),
                                           floor: ForecastFloor.of(data, a),
                                           balance: data.balanceOf(a.id),
                                           active: a.id == selected,
@@ -9793,6 +9731,12 @@ class _Sidebar extends StatelessWidget {
                                 AppSection.budget,
                                 Icons.pie_chart_outline_rounded,
                                 t.ledgerSectionBudget,
+                              ),
+                              const SizedBox(height: 2),
+                              header(
+                                AppSection.forecast,
+                                Icons.trending_up_rounded,
+                                t.planForecast,
                               ),
                               // Savings is the first budget's only
                               // (owner's pick, #675).
@@ -11243,7 +11187,11 @@ class _SectionHeader extends StatefulWidget {
     required this.count,
     required this.countTip,
     required this.onCount,
+    this.tag,
   });
+
+  /// A warning at the row's end, in words; null with none.
+  final String? tag;
   final IconData icon;
   final String label;
   final bool expanded;
@@ -11284,6 +11232,24 @@ class _SectionHeaderState extends State<_SectionHeader> {
                 color: on ? Mid.sideInk : Mid.sideInk2,
               ),
             ),
+            if (widget.tag case final tag?) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Shrink(
+                    Text(
+                      tag,
+                      key: const ValueKey('section-tag'),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: onest(12.5, color: Mid.sideCoral, tabular: true),
+                    ),
+                    end: true,
+                  ),
+                ),
+              ),
+            ],
             if (widget.count > 0) ...[
               const Spacer(),
               Tooltip(
@@ -11415,6 +11381,7 @@ class _AccountTile extends StatefulWidget {
     required this.onTap,
     required this.actions,
     this.runsOut,
+    this.onRunsOut,
     this.floor = 0,
   });
   final AccountInfo account;
@@ -11429,6 +11396,9 @@ class _AccountTile extends StatefulWidget {
   /// Its forecast goes below zero within 60 days: what the line under its
   /// balance says, and that line's tooltip.
   final ({String line, String more, bool amber})? runsOut;
+
+  /// A click on that warning: the forecast it comes from.
+  final VoidCallback? onRunsOut;
 
   @override
   State<_AccountTile> createState() => _AccountTileState();
@@ -11512,16 +11482,23 @@ class _AccountTileState extends State<_AccountTile> {
               Tooltip(
                 message: why.more,
                 waitDuration: const Duration(milliseconds: 400),
-                child: Text(
-                  why.line,
-                  key: ValueKey('runs-out-${widget.account.id}'),
-                  // An amount and a date: a second line rather than cut.
-                  maxLines: why.amber ? 2 : 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: onest(
-                    12.5,
-                    color: why.amber ? Mid.sun : Mid.sideCoral,
-                    tabular: true,
+                child: Hoverable(
+                  onTap: widget.onRunsOut,
+                  builder: (over) => Text(
+                    why.line,
+                    key: ValueKey('runs-out-${widget.account.id}'),
+                    // An amount and a date: a second line rather than cut.
+                    maxLines: why.amber ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        onest(
+                          12.5,
+                          color: why.amber ? Mid.sun : Mid.sideCoral,
+                          tabular: true,
+                        ).copyWith(
+                          decoration: over ? TextDecoration.underline : null,
+                          decorationColor: why.amber ? Mid.sun : Mid.sideCoral,
+                        ),
                   ),
                 ),
               ),

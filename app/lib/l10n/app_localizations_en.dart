@@ -1253,11 +1253,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String planShortAheadTip(String date) {
-    return 'Look as far as $date';
-  }
-
-  @override
   String get planSpanNextPay => 'Next paycheck';
 
   @override
@@ -10307,16 +10302,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String planRunsOutIfAllNow(String date, String amount) {
-    return 'Runs out on $date · $amount short, if you spend it all today';
-  }
-
-  @override
-  String planRunsOutZeroIfAllNow(String date) {
-    return 'Runs out on $date, if you spend it all today';
-  }
-
-  @override
   String get planBandName => 'Spending';
 
   @override
@@ -10338,11 +10323,6 @@ class WordsEn extends Words {
 
   @override
   String get planRunsOutTodayIfSpent => 'Runs out today if spent now';
-
-  @override
-  String planRunsOutTodayIfAllNow(String amount) {
-    return 'Runs out today · $amount short, if you spend it all today';
-  }
 
   @override
   String planWorstShortFunds(String amount, String date) {
@@ -10679,5 +10659,98 @@ class WordsEn extends Words {
     String date,
   ) {
     return '$account’s forecast adds $amount to what is owed on $date, less each purchase you enter in this category.';
+  }
+
+  @override
+  String forecastRunsOutTag(String date) {
+    return 'Runs out $date';
+  }
+
+  @override
+  String barsShortOn(String date) {
+    return 'Short on $date, if you spend everything you planned';
+  }
+
+  @override
+  String barsShortBy(String date, String end) {
+    return 'Short on $end, if you spend everything you planned. Runs out on $date.';
+  }
+
+  @override
+  String barsLeast(String date) {
+    return 'Least left in the bank, on $date, if you spend everything you planned';
+  }
+
+  @override
+  String get barsByPayday => 'Left in the bank before each payday';
+
+  @override
+  String get barsByMoneyIn => 'Left in the bank before more money comes in';
+
+  @override
+  String get barsByMonth => 'Left in the bank at the end of each month';
+
+  @override
+  String get barsWas => 'What was left';
+
+  @override
+  String get barsExpected => 'Expected';
+
+  @override
+  String get barsToday => 'Working Balance today';
+
+  @override
+  String barsLeftOn(String date) {
+    return 'Left on $date';
+  }
+
+  @override
+  String barsSpending(String names) {
+    return 'Spending: $names';
+  }
+
+  @override
+  String barsLate(String name, String amount, String date) {
+    return '$name, $amount, was due on $date. It isn’t counted until you confirm that it arrived.';
+  }
+
+  @override
+  String get barsNoBank =>
+      'The forecast needs a bank account. Add one to see what will be left in it before each payday.';
+
+  @override
+  String get barsAddPay =>
+      'Add your regular income to see what is left before each payday';
+
+  @override
+  String get barsWarnHow =>
+      'A bar below this amount turns amber on the Forecast page, and the sidebar names the day.';
+
+  @override
+  String barsNothingLeft(String date) {
+    return 'Left on $date, if you spend everything you planned';
+  }
+
+  @override
+  String get barsOnDates => 'Left in the bank on these dates';
+
+  @override
+  String barsWallet(String name) {
+    return 'Cash for $name';
+  }
+
+  @override
+  String barsCard(String name) {
+    return 'Spending on $name';
+  }
+
+  @override
+  String barsCardOwed(String name, String amount) {
+    return '$name: $amount owed isn’t counted, because no payment is scheduled.';
+  }
+
+  @override
+  String barsNeedsPay(String name, String date) {
+    return '$name on $date can only be paid after that day’s income arrives.';
   }
 }

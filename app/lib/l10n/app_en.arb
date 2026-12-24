@@ -1827,15 +1827,6 @@
       }
     }
   },
-  "planShortAheadTip": "Look as far as {date}",
-  "@planShortAheadTip": {
-    "description": "Account header, forecast panel: tooltip on the coral line above the Forecast title; clicking it widens the forecast's span to include that day",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "planSpanNextPay": "Next paycheck",
   "@planSpanNextPay": {
     "description": "Forecast, how-far-ahead buttons: run to the next payday, its pay drawn arriving. Beside 'Two paychecks'; the chart's end date says the date."
@@ -14617,10 +14608,6 @@
   "@planNamesMore": {"description": "A list of category names cut short: the first three, then how many more. Used inside planWorstAtOnceMonth, planWorstAtOncePay and planWorstFundsSay.", "placeholders": {"names": {"type": "String"}, "count": {"type": "int"}}},
   "planWorstShort": "Short {amount} on {date} if you spend it all today.",
   "@planWorstShort": {"description": "Forecast, in coral above the card's title, only when the worst-case switches are what make the balance go to zero or below (without them it holds up) (#760). A real shortfall says planShortAhead instead.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
-  "planRunsOutIfAllNow": "Runs out on {date} · {amount} short, if you spend it all today",
-  "@planRunsOutIfAllNow": {"description": "Sidebar, tooltip on Runs out under an account, when only the forecast's worst-case switches make it run out (#760). Otherwise planRunsOutBy.", "placeholders": {"date": {"type": "String"}, "amount": {"type": "String"}}},
-  "planRunsOutZeroIfAllNow": "Runs out on {date}, if you spend it all today",
-  "@planRunsOutZeroIfAllNow": {"description": "As planRunsOutIfAllNow when the balance lands exactly on zero that day.", "placeholders": {"date": {"type": "String"}}},
   "planBandName": "Spending",
   "@planBandName": {"description": "Forecast chart: the name written inside the shaded band where it is widest, the same name as the “Spending” chip in the key (#760: a first-time reader could not tell what the band was)."},
   "planForecastWhatBandAtOnce": "The shaded band is the budget’s money that is spent each month, all of what’s left going out at once.",
@@ -14633,8 +14620,6 @@
   "@planRunsOutIfSpent": {"description": "Sidebar and the phone's Accounts, under an account, when only the forecast's worst-case switches make it run out (#760): the line itself says so, so a switch left on can't pass for a real warning.", "placeholders": {"date": {"type": "String"}}},
   "planRunsOutTodayIfSpent": "Runs out today if spent now",
   "@planRunsOutTodayIfSpent": {"description": "As planRunsOutIfSpent when that day is today."},
-  "planRunsOutTodayIfAllNow": "Runs out today · {amount} short, if you spend it all today",
-  "@planRunsOutTodayIfAllNow": {"description": "Sidebar tooltip, as planRunsOutIfAllNow when that day is today.", "placeholders": {"amount": {"type": "String"}}},
   "planWorstShortFunds": "Short {amount} on {date} if the money put aside is spent today.",
   "@planWorstShortFunds": {"description": "As planWorstShort when only the second switch (the money put aside) is on.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
   "planNamesAnd": "{names} and {last}",
@@ -14903,5 +14888,49 @@
   "planGoalPaidFromHintOwed": "{account}’s forecast adds {amount} to what is owed on {date}, less each purchase you enter in {name}.",
   "@planGoalPaidFromHintOwed": {"description": "As planGoalPaidFromHint, when Paid from is a credit card or loan: its forecast is what is owed, which goes up. {account} is like Golomt Visa.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}, "name": {"type": "String"}}},
   "planGoalPaidFromHintOwedNoName": "{account}’s forecast adds {amount} to what is owed on {date}, less each purchase you enter in this category.",
-  "@planGoalPaidFromHintOwedNoName": {"description": "As planGoalPaidFromHintOwed, before the category has a name.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}}
+  "@planGoalPaidFromHintOwedNoName": {"description": "As planGoalPaidFromHintOwed, before the category has a name.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}},
+  "forecastRunsOutTag": "Runs out {date}",
+  "@forecastRunsOutTag": {"description": "Sidebar, beside Forecast, when a bank account runs out within 60 days. Short: it shares the line. {date} is like 11.10.", "placeholders": {"date": {"type": "String"}}},
+  "barsShortOn": "Short on {date}, if you spend everything you planned",
+  "@barsShortOn": {"description": "Forecast page, over the amount short, when one payment takes the account below zero. {date} is like 11.10.", "placeholders": {"date": {"type": "String"}}},
+  "barsShortBy": "Short on {end}, if you spend everything you planned. Runs out on {date}.",
+  "@barsShortBy": {"description": "Forecast page, over the amount short by the end of the bar, when the account goes on falling after the day it runs out. {date} and {end} are like 11.10.", "placeholders": {"date": {"type": "String"}, "end": {"type": "String"}}},
+  "barsLeast": "Least left in the bank, on {date}, if you spend everything you planned",
+  "@barsLeast": {"description": "Forecast page, over the lowest bar's amount when the account doesn't run out.", "placeholders": {"date": {"type": "String"}}},
+  "barsByPayday": "Left in the bank before each payday",
+  "@barsByPayday": {"description": "Forecast page, the title of the bars: each is what is left the day before pay comes in.", "placeholders": {}},
+  "barsByMoneyIn": "Left in the bank before more money comes in",
+  "@barsByMoneyIn": {"description": "As barsByPayday, when money moved in from another account or a refund is among what comes in.", "placeholders": {}},
+  "barsByMonth": "Left in the bank at the end of each month",
+  "@barsByMonth": {"description": "As barsByPayday, for an account no money is expected in.", "placeholders": {}},
+  "barsWas": "What was left",
+  "@barsWas": {"description": "Forecast page, over the gray bars: what really was in the account.", "placeholders": {}},
+  "barsExpected": "Expected",
+  "@barsExpected": {"description": "Forecast page, over the blue bars: what the forecast expects.", "placeholders": {}},
+  "barsToday": "Working Balance today",
+  "@barsToday": {"description": "Forecast page, the first line of the sum under the bars, for the bar that starts today.", "placeholders": {}},
+  "barsLeftOn": "Left on {date}",
+  "@barsLeftOn": {"description": "Forecast page, the first and last line of a bar's sum. {date} is like 10.31.", "placeholders": {"date": {"type": "String"}}},
+  "barsSpending": "Spending: {names}",
+  "@barsSpending": {"description": "Forecast page, a line of a bar's sum: what is planned for the categories money is spent from as needed. {names} is a list like Groceries, Transport.", "placeholders": {"names": {"type": "String"}}},
+  "barsLate": "{name}, {amount}, was due on {date}. It isn’t counted until you confirm that it arrived.",
+  "@barsLate": {"description": "Forecast page, under the amount at the top: pay that is late, so in no bar. A click opens the row.", "placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}},
+  "barsNoBank": "The forecast needs a bank account. Add one to see what will be left in it before each payday.",
+  "@barsNoBank": {"description": "Forecast page, when the budget has no bank account.", "placeholders": {}},
+  "barsAddPay": "Add your regular income to see what is left before each payday",
+  "@barsAddPay": {"description": "Forecast page, a link under the amount at the top, until the ledger has regular income.", "placeholders": {}},
+  "barsWarnHow": "A bar below this amount turns amber on the Forecast page, and the sidebar names the day.",
+  "@barsWarnHow": {"description": "Forecast page, in the box under Warn under…: what the amount does. The phone, whose forecast is a line, has forecastWarnUnderHow.", "placeholders": {}},
+  "barsNothingLeft": "Left on {date}, if you spend everything you planned",
+  "@barsNothingLeft": {"description": "Forecast page, beside a zero: the account is down to nothing on {date}, and not below it.", "placeholders": {"date": {"type": "String"}}},
+  "barsOnDates": "Left in the bank on these dates",
+  "@barsOnDates": {"description": "As barsByPayday, when some bars end with a month and others the day before money comes in.", "placeholders": {}},
+  "barsWallet": "Cash for {name}",
+  "@barsWallet": {"description": "Forecast page, a line of a bar's sum: what the bank has to give a cash wallet for what is planned from it. {name} is like Cash wallet.", "placeholders": {"name": {"type": "String"}}},
+  "barsCard": "Spending on {name}",
+  "@barsCard": {"description": "Forecast page, a line of a bar's sum: what is planned to go on a credit card. {name} is like Golomt Visa.", "placeholders": {"name": {"type": "String"}}},
+  "barsCardOwed": "{name}: {amount} owed isn’t counted, because no payment is scheduled.",
+  "@barsCardOwed": {"description": "Forecast page, under the amount at the top: a card's debt that is in no bar. A click opens the card.", "placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "barsNeedsPay": "{name} on {date} can only be paid after that day’s income arrives.",
+  "@barsNeedsPay": {"description": "Forecast page, under the amount at the top: a bill due on a payday that what was left the day before can't pay. A click opens the row.", "placeholders": {"name": {"type": "String"}, "date": {"type": "String"}}}
 }

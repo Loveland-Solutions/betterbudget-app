@@ -15,13 +15,11 @@ import 'ledger_harness.dart';
 void main() {
   setUpLedgerTests();
 
-  testWidgets('ledger renders balances, forecast and register', (tester) async {
+  testWidgets('ledger renders balances and register', (tester) async {
     final db = await pumpLedger(tester);
     expect(find.text('TDB Checking'), findsWidgets);
-    // No headline sentence: the chart carries the figures, and the line
-    // under it is the key to its rail.
-    expect(find.text('Money out −₮2,790,200'), findsOneWidget);
-    expect(find.textContaining('Lowest'), findsNothing);
+    // The forecast is on its own page (#405).
+    expect(find.byKey(const ValueKey('forecast-events')), findsNothing);
     // Header sum: cleared + uncleared = working; reconciled shows only when.
     expect(find.text('−'), findsOneWidget); // the sum's sign, by itself
     expect(find.text('₮116,400.00'), findsOneWidget);
@@ -388,23 +386,26 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    // A card is reconciled and has its forecast beside it.
+    await tester.tap(find.text('Golomt Visa').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reconcile')));
     await tester.pumpAndSettle();
-    final rent = find.byKey(const ValueKey('forecast-event-2026.09.20'));
+    final payment = find.byKey(const ValueKey('forecast-event-2026.09.25'));
     final card = find.byKey(const ValueKey('forecast-bill-card'));
     // The chart still reads: the bill still shows under the pointer.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(rent));
+    await mouse.moveTo(tester.getCenter(payment));
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: card, matching: find.text('Zaisan Residence')),
+      find.descendant(of: card, matching: find.text('Card payment')),
       findsOneWidget,
     );
     // A click there goes nowhere, and nothing is reported: the register
     // hides scheduled rows while reconciling, so there was nothing to
     // offer in the first place (#395).
-    await tester.tapAt(tester.getCenter(rent));
+    await tester.tapAt(tester.getCenter(payment));
     await tester.pumpAndSettle();
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
@@ -414,16 +415,17 @@ void main() {
     // The bill list still unfolds, and its lines lead nowhere either.
     await tester.tap(find.byKey(const ValueKey('forecast-bills')));
     await tester.pumpAndSettle();
-    expect(find.text('Balance after'), findsOneWidget);
+    expect(find.text('Owed after'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('forecast-bill-line')).first);
     await tester.pumpAndSettle();
     expect(find.text('Edit'), findsNothing);
-    expect(find.text('Balance after'), findsOneWidget);
+    expect(find.text('Owed after'), findsOneWidget);
     await tidy(tester, db);
   });
 
   testWidgets('the forecast chart snaps to the nearest event', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final card = find.byKey(const ValueKey('forecast-bill-card'));
     final rent = tester
         .getCenter(find.byKey(const ValueKey('forecast-event-2026.09.20')))
@@ -473,6 +475,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final card = find.byKey(const ValueKey('forecast-bill-card'));
     // Tab onto it lands on the first event, so the keyboard alone shows
     // where focus is (#394).
@@ -515,6 +518,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     expect(find.byKey(const ValueKey('forecast-bills')), findsOneWidget);
     // Opened from the keyboard, Esc comes back to the line, not to the
     // register (#394).
@@ -537,6 +541,7 @@ void main() {
 
   testWidgets('forecast events show their bill and open it', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final dot = find.byKey(const ValueKey('forecast-event-2026.09.20'));
     expect(find.text('Balance after'), findsNothing);
 
@@ -567,6 +572,7 @@ void main() {
 
   testWidgets('the bill count lists every bill before payday', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final link = find.byKey(const ValueKey('forecast-bills'));
     expect(find.text('Money out −₮2,790,200'), findsOneWidget);
     await tester.tap(link);

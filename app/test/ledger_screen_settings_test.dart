@@ -425,8 +425,7 @@ void main() {
     ) async {
       Mid.palette = Palette.light;
       final db = await pumpLedger(tester);
-      await tester.tap(find.text('Savings'));
-      await tester.pumpAndSettle();
+      await openSection(tester, 'savings');
       expect(find.byType(SavingsPicture), findsNWidgets(4));
       await expectLater(
         find.byType(LedgerScreen),

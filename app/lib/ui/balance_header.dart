@@ -21,6 +21,7 @@ class BalanceHeader extends StatelessWidget {
     super.key,
     required this.summary,
     required this.forecast,
+    this.floor = 0,
     required this.hoveredStatus,
     required this.activeStatus,
     required this.onStatusTap,
@@ -34,17 +35,12 @@ class BalanceHeader extends StatelessWidget {
     this.customEnd,
     this.onSpan,
     this.onCustomEnd,
-    this.shortAhead,
-    this.onShowShort,
     this.budgeted = false,
     this.maybePaid = 0,
     this.onShowMaybePaid,
     this.onCount,
     this.lastCount,
     this.worstCase,
-    this.warnUnder,
-    this.underAhead,
-    this.onShowUnder,
     this.putAside,
   });
 
@@ -55,12 +51,6 @@ class BalanceHeader extends StatelessWidget {
   /// The forecast's worst-case switches (#760); null while a reconcile is
   /// open.
   final WorstCase? worstCase;
-
-  /// The amount to be warned under (#407), and trouble with it past this
-  /// view: see [ForecastPanel].
-  final WarnUnder? warnUnder;
-  final ({DateTime date, int low})? underAhead;
-  final VoidCallback? onShowUnder;
 
   /// A cash account (#119): Count the cash… where Reconcile is on a bank
   /// account, and the sum says the last count and what came since, in
@@ -84,12 +74,6 @@ class BalanceHeader extends StatelessWidget {
   final ValueChanged<ForecastSpan>? onSpan;
   final ValueChanged<DateTime>? onCustomEnd;
 
-  /// The balance goes to zero or below past what the forecast shows: the
-  /// day and how low. A coral line above the forecast says so; a click
-  /// looks that far.
-  final ({DateTime date, int low})? shortAhead;
-  final VoidCallback? onShowShort;
-
   /// A credit account: every amount here is what's owed, positive.
   final bool owed;
 
@@ -111,7 +95,14 @@ class BalanceHeader extends StatelessWidget {
   /// then, so the forecast offers no clicks into them (#395).
   final ValueChanged<RegisterRow>? onOpenScheduled;
   final AccountSummary summary;
-  final Forecast forecast;
+
+  /// Null on a bank account, whose forecast has its own page (owner,
+  /// 2026-12-24, #405): the balances have the card to themselves. A card's,
+  /// what will be owed, and a wallet's stay here.
+  final Forecast? forecast;
+
+  /// The amount to be warned under (#407): Working is amber below it.
+  final int floor;
 
   /// Shared with the register: hovering a line here lights up matching rows,
   /// hovering a row's symbol lights up its line here.
@@ -161,46 +152,46 @@ class BalanceHeader extends StatelessWidget {
                 ),
               )
             else ...[
-              _Balances(
-                s: summary,
-                owed: owed,
-                floor: forecast.floor,
-                hovered: hoveredStatus,
-                active: activeStatus,
-                onTap: onStatusTap,
-                onReconcile: onReconcile,
-                onCount: onCount,
-                lastCount: lastCount,
+              Expanded(
+                flex: forecast == null ? 1 : 0,
+                child: _Balances(
+                  s: summary,
+                  owed: owed,
+                  floor: floor,
+                  wide: forecast == null,
+                  hovered: hoveredStatus,
+                  active: activeStatus,
+                  onTap: onStatusTap,
+                  onReconcile: onReconcile,
+                  onCount: onCount,
+                  lastCount: lastCount,
+                ),
               ),
               // The balances are a pane of the card, not a box on it: its
               // edge is this one rule and the card's own (owner, 2026-12-22).
-              Container(width: 1, color: Mid.rule),
+              if (forecast != null) Container(width: 1, color: Mid.rule),
             ],
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(26, 22, 32, 20),
-                child: ForecastPanel(
-                  forecast,
-                  onOpen: onOpenScheduled,
-                  onAddPay: onAddPay,
-                  span: span,
-                  payPeriodEnd: payPeriodEnd,
-                  customEnd: customEnd,
-                  onSpan: onSpan,
-                  onCustomEnd: onCustomEnd,
-                  shortAhead: shortAhead,
-                  onShowShort: onShowShort,
-                  budgeted: budgeted,
-                  maybePaid: maybePaid,
-                  onShowMaybePaid: onShowMaybePaid,
-                  worstCase: worstCase,
-                  warnUnder: warnUnder,
-                  underAhead: underAhead,
-                  onShowUnder: onShowUnder,
-                  putAside: putAside,
+            if (forecast case final forecast?)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(26, 22, 32, 20),
+                  child: ForecastPanel(
+                    forecast,
+                    onOpen: onOpenScheduled,
+                    onAddPay: onAddPay,
+                    span: span,
+                    payPeriodEnd: payPeriodEnd,
+                    customEnd: customEnd,
+                    onSpan: onSpan,
+                    onCustomEnd: onCustomEnd,
+                    budgeted: budgeted,
+                    maybePaid: maybePaid,
+                    onShowMaybePaid: onShowMaybePaid,
+                    worstCase: worstCase,
+                    putAside: putAside,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -211,6 +202,7 @@ class BalanceHeader extends StatelessWidget {
 class _Balances extends StatelessWidget {
   const _Balances({
     this.floor = 0,
+    this.wide = false,
     required this.s,
     required this.hovered,
     required this.active,
@@ -225,6 +217,10 @@ class _Balances extends StatelessWidget {
   final ({DateTime date, int counted})? lastCount;
   final AccountSummary s;
   final bool owed;
+
+  /// The whole card's width, with no forecast beside it: the sum at the
+  /// left, and Reconcile at the other end of its last line.
+  final bool wide;
 
   /// The amount to be warned under (#407): Working is amber below it.
   final int floor;
@@ -243,7 +239,7 @@ class _Balances extends StatelessWidget {
       children: [
         Expanded(
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: wide ? Alignment.centerRight : Alignment.centerLeft,
             child: _StatusLine(
               status: Cleared.reconciled,
               // When matters here, not how much: no amount.
@@ -256,6 +252,7 @@ class _Balances extends StatelessWidget {
             ),
           ),
         ),
+        if (wide) const SizedBox(width: 6),
         BarButton(
           key: const ValueKey('reconcile'),
           label: t.planReconcile,
@@ -349,6 +346,85 @@ class _Balances extends StatelessWidget {
       shown(s.cleared),
       shown(s.uncleared).abs(),
     ], total: shown(s.working));
+    final sum = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 4,
+          child: _StatusLine(
+            status: Cleared.cleared,
+            label: t.planAccountBalance,
+            amount: shown(s.cleared),
+            look: look,
+            hovered: hovered,
+            active: active == Cleared.cleared,
+            onTap: () => onTap(Cleared.cleared),
+          ),
+        ),
+        // No "2 not cleared yet" beside it: the Uncleared (2)
+        // button under the header holds the count.
+        Expanded(
+          flex: 4,
+          child: _StatusLine(
+            status: Cleared.uncleared,
+            label: t.planUnclearedTransactions,
+            amount: shown(s.uncleared),
+            look: look,
+            signed: true,
+            hovered: hovered,
+            active: active == Cleared.uncleared,
+            onTap: () => onTap(Cleared.uncleared),
+          ),
+        ),
+        // Under the sign and the figures only, as on paper.
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.only(right: _Line.inset),
+            child: Container(
+              key: const ValueKey('sum-line'),
+              width: _Line._sign + _Line.amountWidth,
+              height: 2,
+              color: Mid.blue,
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 5,
+          child: _SumTotal(
+            amount: shown(s.working),
+            owed: owed,
+            floor: floor,
+            look: look,
+          ),
+        ),
+      ],
+    );
+    if (wide) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 20, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            SizedBox(
+              key: const ValueKey('sum-box'),
+              width: _Line.width(context),
+              height: 150 * MediaQuery.textScalerOf(context).scale(10) / 10,
+              child: sum,
+            ),
+            const SizedBox(width: 24),
+            if (onReconcile case final reconcile?)
+              Expanded(
+                child: SizedBox(
+                  key: const ValueKey('sum-foot'),
+                  height: 52,
+                  child: reconciled(reconcile),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     return pane(
       key: const ValueKey('sum-box'),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -362,60 +438,7 @@ class _Balances extends StatelessWidget {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 214),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      flex: 4,
-                      child: _StatusLine(
-                        status: Cleared.cleared,
-                        label: t.planAccountBalance,
-                        amount: shown(s.cleared),
-                        look: look,
-                        hovered: hovered,
-                        active: active == Cleared.cleared,
-                        onTap: () => onTap(Cleared.cleared),
-                      ),
-                    ),
-                    // No "2 not cleared yet" beside it: the Uncleared (2)
-                    // button under the header holds the count.
-                    Expanded(
-                      flex: 4,
-                      child: _StatusLine(
-                        status: Cleared.uncleared,
-                        label: t.planUnclearedTransactions,
-                        amount: shown(s.uncleared),
-                        look: look,
-                        signed: true,
-                        hovered: hovered,
-                        active: active == Cleared.uncleared,
-                        onTap: () => onTap(Cleared.uncleared),
-                      ),
-                    ),
-                    // Under the sign and the figures only, as on paper.
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: _Line.inset),
-                        child: Container(
-                          key: const ValueKey('sum-line'),
-                          width: _Line._sign + _Line.amountWidth,
-                          height: 2,
-                          color: Mid.blue,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 5,
-                      child: _SumTotal(
-                        amount: shown(s.working),
-                        owed: owed,
-                        floor: floor,
-                        look: look,
-                      ),
-                    ),
-                  ],
-                ),
+                child: sum,
               ),
             ),
           ),
@@ -908,15 +931,10 @@ class ForecastPanel extends StatelessWidget {
     this.customEnd,
     this.onSpan,
     this.onCustomEnd,
-    this.shortAhead,
-    this.onShowShort,
     this.budgeted = false,
     this.maybePaid = 0,
     this.onShowMaybePaid,
     this.worstCase,
-    this.warnUnder,
-    this.underAhead,
-    this.onShowUnder,
     this.putAside,
   });
   final Forecast f;
@@ -924,16 +942,6 @@ class ForecastPanel extends StatelessWidget {
   /// The money put aside for later that the line counts as there, said in
   /// a sentence (#417, [builtUpSays]); null with none.
   final PutAsideSays? putAside;
-
-  /// The amount to be warned under and how to change it (#407); null where
-  /// the account has none to offer (a card, a wallet) or a reconcile is
-  /// open.
-  final WarnUnder? warnUnder;
-
-  /// Past this view, the balance goes under the amount the person set
-  /// (#407): said in amber above the title, as [shortAhead] is in coral.
-  final ({DateTime date, int low})? underAhead;
-  final VoidCallback? onShowUnder;
 
   /// The worst-case switches behind the Spending chip (#760); null while
   /// a reconcile is open, or where nothing offers them.
@@ -948,13 +956,6 @@ class ForecastPanel extends StatelessWidget {
   /// even so, "Nothing has been budgeted" would be wrong, and the line
   /// above already says there are none.
   final bool budgeted;
-
-  /// Past this view, the balance goes to zero or below: said in coral above
-  /// the title, and a click looks that far (owner, 2026-10-05: "if at any
-  /// point in the paychecks tracked for that account, the balance drops to
-  /// or below zero, we need to let the user know").
-  final ({DateTime date, int low})? shortAhead;
-  final VoidCallback? onShowShort;
 
   /// Bills a row already in may have paid: counted until the person says,
   /// so a line says so, and a click shows the first.
@@ -1017,74 +1018,6 @@ class ForecastPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Trouble past this view, said before anything else.
-        if (shortAhead case final s?) ...[
-          Hoverable(
-            key: const ValueKey('forecast-short-ahead'),
-            onTap: onShowShort,
-            builder: (hover) => Tooltip(
-              message: t.planShortAheadTip(sayDate(t, s.date)),
-              waitDuration: const Duration(milliseconds: 500),
-              child: Text(
-                s.low == 0
-                    ? t.planShortAheadZero(
-                        sayDate(t, f.end),
-                        sayDate(t, s.date),
-                      )
-                    : t.planShortAhead(
-                        sayDate(t, f.end),
-                        sayDate(t, s.date),
-                        money(s.low),
-                      ),
-                // Wraps rather than cut the amount short.
-                style: onest(12.5, color: Mid.coral, tabular: true).copyWith(
-                  decoration: hover && onShowShort != null
-                      ? TextDecoration.underline
-                      : null,
-                  decorationColor: Mid.coral,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-        ],
-        // Under the amount the person set, past this view (#407): amber,
-        // and only while nothing worse is said above it.
-        if (underAhead case final u? when shortAhead == null) ...[
-          Hoverable(
-            key: const ValueKey('forecast-under-ahead'),
-            onTap: onShowUnder,
-            builder: (hover) => Text(
-              t.forecastUnderAhead(
-                sayDate(t, f.end),
-                money(f.floor),
-                sayDate(t, u.date),
-              ),
-              style: onest(12.5, color: Mid.gold, tabular: true).copyWith(
-                decoration: hover && onShowUnder != null
-                    ? TextDecoration.underline
-                    : null,
-                decorationColor: Mid.gold,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-        ],
-        // A shortfall the worst-case switches alone make (#760): said as
-        // theirs, so it isn't taken for one that is coming anyway.
-        if (worstCase?.short case final s?) ...[
-          Text(
-            worstShortSays(
-              t,
-              atOnce: f.spendingAtOnce,
-              amount: money(s.low),
-              date: sayDate(t, s.date),
-            ),
-            key: const ValueKey('forecast-worst-short'),
-            style: onest(12.5, color: Mid.coral, tabular: true),
-          ),
-          const SizedBox(height: 6),
-        ],
         // A bill counted that may be paid already: a shortfall may not be.
         if (maybePaid > 0) ...[
           Hoverable(
@@ -1162,9 +1095,7 @@ class ForecastPanel extends StatelessWidget {
           ),
           _PutAside(putAside?.call(f.end, money)),
         ] else ...[
-          // The switches' own shortfall is said above; the headline would
-          // say the same day again in other words (code review, #760).
-          if (sayIt && worstCase?.short == null) ...[
+          if (sayIt) ...[
             const SizedBox(height: 4),
             // An amount and a date: smaller rather than cut.
             Shrink(
@@ -1202,7 +1133,6 @@ class ForecastPanel extends StatelessWidget {
                     : rail;
               },
               worstCase: f.owed ? null : worstCase,
-              warnUnder: f.owed ? null : warnUnder,
               putAside: putAside,
             ),
           ),
@@ -1312,10 +1242,8 @@ class _ForecastBody extends StatefulWidget {
     required this.detailOf,
     required this.partsOf,
     this.worstCase,
-    this.warnUnder,
     this.putAside,
   });
-  final WarnUnder? warnUnder;
   final PutAsideSays? putAside;
   final Forecast f;
   final ValueChanged<RegisterRow>? onOpen;
@@ -1396,26 +1324,10 @@ class _ForecastBodyState extends State<_ForecastBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // The amount to be warned under follows the key (#407), and goes to
-        // a line of its own when the row has no room: height can be given
-        // up, width can't.
         Row(
           children: [
             Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: widget.warnUnder == null
-                    ? key
-                    : Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          key,
-                          _WarnUnderChip(warn: widget.warnUnder!),
-                        ],
-                      ),
-              ),
+              child: Align(alignment: Alignment.centerLeft, child: key),
             ),
             // Which days are drawn, and the way back, on the chips' row and
             // not over the plot, where the line's high end runs (code review).
@@ -1546,14 +1458,13 @@ class _KeyChip extends StatelessWidget {
 
 /// The forecast's worst-case switches (#760), as the ledger hands them to
 /// the card: what each would take today, whether the Funds one is on, how
-/// to change them, a shortfall only they make, and what the band holds.
+/// to change them, and what the band holds.
 class WorstCase {
   const WorstCase({
     required this.today,
     required this.fundsOn,
     required this.onChange,
     required this.band,
-    this.short,
   });
   final WorstToday today;
   final bool fundsOn;
@@ -1561,10 +1472,6 @@ class WorstCase {
 
   /// What the band is made of through a day: pointing at it lists it.
   final List<({String name, int amount})> Function(DateTime until) band;
-
-  /// The first day the balance goes to zero or below only because of the
-  /// switches, and the balance that day.
-  final ({DateTime date, int low})? short;
 
   /// The Spending chip is there to hold the switches: the account pays
   /// some day-to-day category, or fills a wallet or card that does. An
@@ -1592,15 +1499,15 @@ class WarnUnder {
 /// "Warn under ₮500,000" at the end of the chips' row (owner, 2026-12-19,
 /// #407, sketch A): a click opens a box under it to type the amount; Save
 /// or Enter keeps it, Cancel, Esc or a click away leaves it as it was.
-class _WarnUnderChip extends StatefulWidget {
-  const _WarnUnderChip({required this.warn});
+class WarnUnderChip extends StatefulWidget {
+  const WarnUnderChip({super.key, required this.warn});
   final WarnUnder warn;
 
   @override
-  State<_WarnUnderChip> createState() => _WarnUnderChipState();
+  State<WarnUnderChip> createState() => _WarnUnderChipState();
 }
 
-class _WarnUnderChipState extends State<_WarnUnderChip> {
+class _WarnUnderChipState extends State<WarnUnderChip> {
   final _portal = OverlayPortalController();
   final _link = LayerLink();
   FocusNode? _returnFocus;
@@ -1793,7 +1700,7 @@ class _WarnUnderCardState extends State<_WarnUnderCard> {
               ),
               const SizedBox(height: 4),
               Text(
-                t.forecastWarnUnderHow,
+                t.barsWarnHow,
                 style: onest(12, color: Mid.ink2, height: 1.4),
               ),
               const SizedBox(height: 10),
