@@ -128,6 +128,25 @@ class PlanAnswers {
   /// (null). Owner, 2026-10-05: each category says how it's budgeted.
   int? eachPayId;
 
+  /// Whether No to Rollover? is what made [spentEach] true.
+  bool _wasBuiltUp = false;
+
+  /// Rollover? answered (owner, 2026-12-24: the one question about it). Yes
+  /// keeps what's left in the category, No sends it back to not assigned.
+  /// Whether the forecast takes the money out day by day isn't asked: it
+  /// does, except in a category saved as built up for later, which stays
+  /// one until it's answered No.
+  void rollOver(bool on) {
+    rollover = on;
+    if (!on && !spentEach) {
+      spentEach = true;
+      _wasBuiltUp = true;
+    } else if (on && _wasBuiltUp) {
+      spentEach = false;
+      _wasBuiltUp = false;
+    }
+  }
+
   String _amountText(int a) => a <= 0 ? '' : money.typedAmount(a, currency);
 
   /// Fills the answers from [p], or empties them. A new set amount is per
@@ -194,6 +213,7 @@ class PlanAnswers {
     if (p != null && (p.weekdays != null || p.nth != null)) custom = true;
     rollover = p?.rollover ?? true;
     spentEach = p?.spentEach ?? !builtUp;
+    _wasBuiltUp = false;
     upTo.text = _amountText(p?.upTo ?? 0);
     showOnce(p);
   }

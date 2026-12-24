@@ -6390,7 +6390,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   /// The answers [type] stands for, as its card sets them.
   void _applyType(CategoryType type) {
     final dated = type == CategoryType.bill || type == CategoryType.goal;
-    // As needed keeps its own answer to "This money is".
+    // As needed keeps its own answer to Rollover?.
     _p.hasDate = dated;
     if (dated) _goal = type == CategoryType.goal;
     // A new one's How often starts where its type usually is: a bill
@@ -6843,7 +6843,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         : due.year == widget.today.year
         ? sayDate(t, due)
         : sayFullDate(t, due);
-    // The type cards ask what "Is there a due date?", "This money is" and
+    // The type cards ask what "Is there a due date?" and
     // "Show on Savings as a goal?" asked, in one go (#429). Each type gets
     // only its own questions.
     final type = _type;
@@ -6928,57 +6928,28 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         // Shown whether or not an amount is typed: it answers "do we
         // ever zero it out?" (owner, 2026-10-05).
         ...[
-          // Whether the money goes out within its period: the one fact
-          // the forecast was missing, which the carry-over answer below
-          // doesn't carry (#404).
           _formRow(
-            t.planMoneyIs,
+            t.planRollover,
+            tip: byPay ? t.planRolloverTipPay : t.planRolloverTip,
             _Segmented(
               items: [
                 (
-                  'plan-spent-each',
-                  byPay ? t.planSpentEachPay : t.planSpentEachMonth,
-                  _p.spentEach,
-                  // A limit typed stays in view: it still applies.
-                  () => setState(() {
-                    _capWas = _capWas || _p.upTo.text.trim().isNotEmpty;
-                    _p.spentEach = true;
-                  }),
+                  'plan-carry-on',
+                  t.planYes,
+                  _p.rollover,
+                  () => setState(() => _p.rollOver(true)),
                 ),
                 (
-                  'plan-built-up',
-                  t.planBuiltUp,
-                  !_p.spentEach,
-                  () => setState(() => _p.spentEach = false),
+                  'plan-carry-off',
+                  t.planNo,
+                  !_p.rollover,
+                  () => setState(() => _p.rollOver(false)),
                 ),
               ],
             ),
           ),
-          // A fund keeps what's left: the question is a day-to-day
-          // category's, and a fund's only while it says otherwise.
-          if (!fund || !_p.rollover)
-            _formRow(
-              byPay ? t.planLeftPeriodEnd : t.planLeftMonthEnd,
-              _Segmented(
-                items: [
-                  (
-                    'plan-carry-on',
-                    t.planStaysHere,
-                    _p.rollover,
-                    () => setState(() => _p.rollover = true),
-                  ),
-                  (
-                    'plan-carry-off',
-                    t.planGoesBack,
-                    !_p.rollover,
-                    () => setState(() => _p.rollover = false),
-                  ),
-                ],
-              ),
-            ),
-          // What a fund holds at most. A day-to-day category is spent each
-          // month, so it isn't asked, but one that has a cap keeps it in
-          // view.
+          // What one saved as built up for later holds at most. Another
+          // isn't asked, but one that has a cap keeps it in view.
           if (_p.rollover && hasAmount && (fund || !_asksType || _capWas))
             _formRow(
               t.planStopAt,

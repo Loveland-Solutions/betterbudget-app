@@ -822,8 +822,18 @@ void main() {
         expect(find.byKey(ValueKey('plan-type-$k')), findsOneWidget);
       }
       expect(find.byKey(const ValueKey('plan-type-fund')), findsNothing);
-      // As needed, spent each month, to begin with; the window asks nothing that Edit keeps
-      // for later.
+      // As needed to begin with; the window asks nothing that Edit keeps for
+      // later. One question about what a month leaves, Yes to begin with.
+      expect(find.text('Rollover?'), findsOneWidget);
+      expect(find.text('This money is'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Tooltip &&
+              (w.message ?? '').startsWith('Rollover keeps unspent money'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Amount per month'), findsOneWidget);
       expect(find.text('Every month'), findsNothing);
       // A label says what is asked without its dropdown.
@@ -840,26 +850,30 @@ void main() {
       expect(find.byKey(const ValueKey('plan-in-month-yes')), findsNothing);
       expect(find.text('Add to the budget'), findsOneWidget);
 
-      // A fund asks what it holds at most, not what's left at month's end.
+      // Rollover? stays as answered through another card and back.
       await type('edit-name', 'Car repairs');
-      await tap('plan-built-up');
-      // Its answer stays through another card and back.
+      await tap('plan-carry-off');
       await tap('plan-type-bill');
       await tap('plan-type-dayToDay');
       await tap('money-accounts');
       await tap('money-account-$tdb');
       await type('plan-amount', '100000');
-      expect(find.text('Most it holds'), findsOneWidget);
-      expect(find.byKey(const ValueKey('plan-carry-off')), findsNothing);
-      // With no amount it's still a fund (warn, don't block): its mark
-      // says so, since there's no plan to.
-      await type('plan-amount', '');
       await tap('new-category-another');
       var data = await load();
       final car = data.categories.firstWhere((c) => c.name == 'Car repairs');
-      expect(data.plans[car.id], isNull);
-      expect(data.prefs[BudgetKeys.fund(car.id)], 'yes');
+      expect(data.plans[car.id]!.rollover, isFalse);
+      expect(data.plans[car.id]!.spentEach, isTrue);
       expect(isGoal(data, car.id), isFalse);
+      // The next one starts on Yes again.
+      await type('edit-name', 'Gas');
+      await tap('money-accounts');
+      await tap('money-account-$tdb');
+      await type('plan-amount', '50000');
+      await tap('new-category-another');
+      data = await load();
+      final gas = data.categories.firstWhere((c) => c.name == 'Gas');
+      expect(data.plans[gas.id]!.rollover, isTrue);
+      expect(data.plans[gas.id]!.spentEach, isTrue);
 
       // A goal asks for an amount to have ready, once; a bill's starts
       // every month. Moving between them keeps what's typed.
@@ -904,8 +918,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(tester);
 
-      // Car repairs opens on Fund: its Edit asks what it holds at most
-      // once there's an amount, and nothing about month's end.
+      // Its Edit asks the same question.
       await reveal(tester, find.text('Car repairs'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Car repairs'));
@@ -913,7 +926,7 @@ void main() {
       await tester.tap(find.text('Car repairs'));
       await settle(tester);
       expect(find.byKey(ValueKey('category-editor-${car.id}')), findsOneWidget);
-      expect(find.byKey(const ValueKey('plan-carry-off')), findsNothing);
+      expect(find.byKey(const ValueKey('plan-carry-off')), findsOneWidget);
       await tidy(tester, db);
     });
 

@@ -1163,12 +1163,37 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   );
 
   /// A question's label over its answers.
-  Widget _asked(String label, Widget answers) => Column(
+  /// [tip] opens from an ⓘ after the label, at a tap.
+  Widget _asked(String label, Widget answers, {String? tip}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: Text(label, style: onest(15, color: Mid.ink2)),
+        child: Row(
+          children: [
+            Flexible(
+              child: Text(label, style: onest(15, color: Mid.ink2)),
+            ),
+            if (tip != null)
+              Tooltip(
+                message: tip,
+                triggerMode: TooltipTriggerMode.tap,
+                showDuration: const Duration(seconds: 12),
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Icon(
+                    Icons.info_outline_rounded,
+                    size: 18,
+                    color: Mid.ink3,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
       answers,
     ],
@@ -1302,46 +1327,23 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         const SizedBox(height: 14),
         _card([
           _asked(
-            t.planMoneyIs,
+            t.planRollover,
+            tip: byPay ? t.planRolloverTipPay : t.planRolloverTip,
             _segments([
               (
-                'plan-spent-each',
-                byPay ? t.planSpentEachPay : t.planSpentEachMonth,
-                a.spentEach,
-                // A limit typed stays in view: it still applies.
-                () => setState(() {
-                  _capWas = _capWas || a.upTo.text.trim().isNotEmpty;
-                  a.spentEach = true;
-                }),
+                'plan-carry-on',
+                t.planYes,
+                a.rollover,
+                () => setState(() => a.rollOver(true)),
               ),
               (
-                'plan-built-up',
-                t.planBuiltUp,
-                !a.spentEach,
-                () => setState(() => a.spentEach = false),
+                'plan-carry-off',
+                t.planNo,
+                !a.rollover,
+                () => setState(() => a.rollOver(false)),
               ),
             ]),
           ),
-          // A fund keeps what's left: the question is a day-to-day
-          // category's, and a fund's only while it says otherwise.
-          if (!fund || !a.rollover)
-            _asked(
-              byPay ? t.planLeftPeriodEnd : t.planLeftMonthEnd,
-              _segments([
-                (
-                  'plan-carry-on',
-                  t.planStaysHere,
-                  a.rollover,
-                  () => setState(() => a.rollover = true),
-                ),
-                (
-                  'plan-carry-off',
-                  t.planGoesBack,
-                  !a.rollover,
-                  () => setState(() => a.rollover = false),
-                ),
-              ]),
-            ),
           if (capRow)
             _fieldRow(
               'plan-up-to',

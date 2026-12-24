@@ -5157,28 +5157,15 @@ class WordsMn extends Words {
       'Дүн нь өөрчлөгддөг байсан ч зүгээр. Дараа нь засаж болно.';
 
   @override
-  String get planLeftMonthEnd => 'Сарын эцэст үлдсэн нь';
+  String get planRollover => 'Үлдсэн мөнгө шилжих үү?';
 
   @override
-  String get planLeftPeriodEnd => 'Үеийн эцэст үлдсэн нь';
+  String get planRolloverTip =>
+      'Зарцуулаагүй мөнгө ангилалдаа үлдэх эсэх. Жишээ нь, сар дуусахад Хүнс ангилалд ₮20,000 үлджээ. Тийм: ₮20,000 Хүнс ангилалд үлдэнэ. Үгүй: ₮20,000 хуваарилаагүй мөнгө рүү буцна.';
 
   @override
-  String get planStaysHere => 'Энд үлдэнэ';
-
-  @override
-  String get planGoesBack => 'Хуваарилаагүй мөнгө рүү буцна';
-
-  @override
-  String get planMoneyIs => 'Энэ мөнгө';
-
-  @override
-  String get planSpentEachMonth => 'Сар бүр зарцуулагдана';
-
-  @override
-  String get planSpentEachPay => 'Цалингийн үе бүрт зарцуулагдана';
-
-  @override
-  String get planBuiltUp => 'Хожим зарцуулахаар хуримтлагдана';
+  String get planRolloverTipPay =>
+      'Зарцуулаагүй мөнгө ангилалдаа үлдэх эсэх. Жишээ нь, орлогын үе дуусахад Хүнс ангилалд ₮20,000 үлджээ. Тийм: ₮20,000 Хүнс ангилалд үлдэнэ. Үгүй: ₮20,000 хуваарилаагүй мөнгө рүү буцна.';
 
   @override
   String get planPaidFromNoneSpend =>

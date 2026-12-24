@@ -1337,7 +1337,7 @@ void main() {
         await tester.tap(find.byKey(ValueKey('plan-each-pay-$jeff')));
         await tester.pumpAndSettle();
         expect(find.text('Amount'), findsOneWidget);
-        expect(find.text('What’s left at the period’s end'), findsOneWidget);
+        expect(find.text('Rollover?'), findsOneWidget);
         final preview = tester
             .widget<Text>(find.byKey(const ValueKey('plan-preview')))
             .data!;

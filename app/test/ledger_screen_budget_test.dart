@@ -814,59 +814,53 @@ void main() {
       await reload();
       expect(data.plans[gifts]!.kind, PlanKind.each);
 
-      // This money is, on its own, is a change worth saving: nothing else
-      // about the plan moves with it, so a Save that only noticed the
-      // other answers wrote nothing at all and the row snapped back
-      // (#404, code review).
-      // A limit typed while it was Built up stays in view on the way back:
-      // it would still apply, unseen (both reviews, 2026-12-24).
-      await editCategory(tester, 'Groceries');
-      await shown(tester, find.byKey(const ValueKey('plan-built-up')));
-      await tester.tap(find.byKey(const ValueKey('plan-built-up')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(const ValueKey('plan-up-to')),
-          matching: find.byType(EditableText),
-          matchRoot: true,
+      // Rollover? is the one question about what a month leaves (owner,
+      // 2026-12-24). A category saved before then as built up for later
+      // stays one when its Edit is saved, with its limit in view: nothing
+      // asks about it, so nothing may change it unseen.
+      await tester.runAsync(
+        () => db.changeCategoryPlan(
+          groceries,
+          CategoryPlan(
+            categoryId: groceries,
+            kind: PlanKind.each,
+            amount: 90000000,
+            start: data.plans[groceries]!.start,
+            spentEach: false,
+            upTo: 300000000,
+          ),
+          DateTime(2026, 9, 16),
         ),
-        '300000',
       );
-      await shown(tester, find.byKey(const ValueKey('plan-spent-each')));
-      await tester.tap(find.byKey(const ValueKey('plan-spent-each')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('plan-up-to')), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await editCategory(tester, 'Groceries');
-      expect(data.plans[groceries]!.spentEach, isTrue);
-      await reveal(tester, find.byKey(const ValueKey('plan-built-up')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('plan-built-up')));
-      await tester.pumpAndSettle();
-      await save();
-      await reload();
-      expect(data.plans[groceries]!.spentEach, isFalse);
-      expect(data.plans[groceries]!.amount, 90000000);
-      // And back again, which is the way the Safety net has to come after
-      // the v25 upgrade decided for it.
-      await editCategory(tester, 'Groceries');
-      await reveal(tester, find.byKey(const ValueKey('plan-spent-each')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('plan-spent-each')));
-      await tester.pumpAndSettle();
-      await save();
-      await reload();
-      expect(data.plans[groceries]!.spentEach, isTrue);
+      await settle(tester);
+      Future<void> press(String key) async {
+        await reveal(tester, find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
 
-      // Groceries no longer carries over; Esc on another leaves it alone.
       await editCategory(tester, 'Groceries');
-      await reveal(tester, find.byKey(const ValueKey('plan-carry-off')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('plan-carry-off')));
-      await tester.pumpAndSettle();
+      expect(find.text('Rollover?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('plan-up-to')), findsOneWidget);
+      // No and back to Yes leaves it as it was.
+      await press('plan-carry-off');
+      await press('plan-carry-on');
+      await type('plan-amount', '800000');
       await save();
       await reload();
+      expect(data.plans[groceries]!.amount, 80000000);
+      expect(data.plans[groceries]!.spentEach, isFalse);
+      expect(data.plans[groceries]!.rollover, isTrue);
+
+      // No: it goes back when the month ends, so the forecast takes it out
+      // day by day. Yes again keeps it, and the forecast still does.
+      await editCategory(tester, 'Groceries');
+      await press('plan-carry-off');
+      await type('plan-amount', '900000');
+      await save();
+      await reload();
+      expect(data.plans[groceries]!.spentEach, isTrue);
       expect(data.plans[groceries]!.rollover, isFalse);
       // Assigned already says ₮900,000: only what the plan adds (#467).
       expect(
@@ -1262,13 +1256,15 @@ void main() {
       expect(data.plans[tuition], isNull);
       expect(bills(), isEmpty);
 
-      // Gifts, a fund: a set amount up to what it holds at most.
+      // Gifts, saved as built up for later: a set amount up to what it holds
+      // at most.
+      await tester.runAsync(
+        () => db.setPreference(BudgetKeys.fund(gifts), 'yes'),
+      );
+      await settle(tester);
       await editCategory(tester, 'Gifts');
       // With the step band over the tabs (#487) the list is two rows
       // shorter, and the card can sit under the section's name.
-      await shown(tester, find.byKey(const ValueKey('plan-built-up')));
-      await tester.tap(find.byKey(const ValueKey('plan-built-up')));
-      await tester.pumpAndSettle();
       await type('plan-amount', '50000');
       await type('plan-up-to', '200000');
       await save();

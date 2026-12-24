@@ -7492,53 +7492,23 @@ abstract class Words {
   /// **'It’s okay if the amount varies. You can update the amount later.'**
   String get planAmountVaries;
 
-  /// Budget page, Edit under a category's row: label of the carry-over choice, by month
+  /// New category window and a category's Edit, As needed: Yes or No, whether what a month leaves unspent stays in the category
   ///
   /// In en, this message translates to:
-  /// **'What’s left at month’s end'**
-  String get planLeftMonthEnd;
+  /// **'Rollover?'**
+  String get planRollover;
 
-  /// Budget page, Edit under a category's row: label of the carry-over choice, by pay period
+  /// Tooltip on Rollover?, explaining what it is
   ///
   /// In en, this message translates to:
-  /// **'What’s left at the period’s end'**
-  String get planLeftPeriodEnd;
+  /// **'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.'**
+  String get planRolloverTip;
 
-  /// Budget page, Edit under a category's row: the first carry-over answer, the default: what the category didn't spend stays in it
+  /// Tooltip on Rollover?, for a category saved with an amount per pay period
   ///
   /// In en, this message translates to:
-  /// **'Stays here'**
-  String get planStaysHere;
-
-  /// Budget page, Edit under a category's row: the second carry-over answer: when a period ends, what wasn't spent returns to the money not assigned
-  ///
-  /// In en, this message translates to:
-  /// **'Goes back to not assigned'**
-  String get planGoesBack;
-
-  /// Budget page, Edit under a category's row: label of the choice between money spent within each period and money built up for later (#404)
-  ///
-  /// In en, this message translates to:
-  /// **'This money is'**
-  String get planMoneyIs;
-
-  /// Budget page, Edit under a category's row: the first answer to This money is, the default, by month: groceries, gas, household — it goes out within the month it is assigned in
-  ///
-  /// In en, this message translates to:
-  /// **'Spent each month'**
-  String get planSpentEachMonth;
-
-  /// Budget page, Edit under a category's row: the same answer for a category budgeted by pay period
-  ///
-  /// In en, this message translates to:
-  /// **'Spent each pay period'**
-  String get planSpentEachPay;
-
-  /// Budget page, Edit under a category's row: the second answer to This money is: car repairs, a new fridge — the money sits in the account instead of going out this period
-  ///
-  /// In en, this message translates to:
-  /// **'Built up for something later'**
-  String get planBuiltUp;
+  /// **'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the pay period ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.'**
+  String get planRolloverTipPay;
 
   /// Budget page, Edit under a category's row: beside Paid from with no account chosen, for a set amount spent each period. Without an account the forecast has nowhere to take the money from, so the category changes no chart at all (#404).
   ///
@@ -7546,7 +7516,7 @@ abstract class Words {
   /// **'Choose an account and this spending comes out of its forecast a day at a time.'**
   String get planPaidFromNoneSpend;
 
-  /// Budget page, Edit under a category's row: beside Paid from, what Built up for something later means for that account's forecast
+  /// Budget page, Edit under a category's row: beside Paid from, what a category saved as built up for later means for that account's forecast
   ///
   /// In en, this message translates to:
   /// **'It sits in {account} until a payment or a row spends it, so the forecast leaves it there.'**
@@ -11399,7 +11369,7 @@ abstract class Words {
   /// **'As needed'**
   String get planTypeDay;
 
-  /// Budget page, on the row of an As needed category answered “Built up for something later” (car repairs): what it holds is kept for later, not this month's to spend. Lowercase, after the name.
+  /// Budget page, on the row of an As needed category saved as built up for later (car repairs): what it holds is kept for later, not this month's to spend. Lowercase, after the name.
   ///
   /// In en, this message translates to:
   /// **'building up'**

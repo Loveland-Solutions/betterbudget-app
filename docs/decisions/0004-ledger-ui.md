@@ -10295,5 +10295,19 @@ The owner, going down the New category form:
   money** (Savings goal). The owner: "the labels should stand alone. 'How often' only
   makes sense if I then go to the drop down." Rejected: "Recurrence" (theirs, withdrawn)
   and one label for all three. The regular income form still says How often.
+- **Rollover?**, Yes or No, with an ⓘ that says what it is, is the one question As needed
+  asks about a month's leftovers, on the computer and the phone. It replaces "This money
+  is · Spent each month | Built up for something later" (that morning's) and "What's left
+  at month's end · Stays here | Goes back to not assigned". The owner: "This label doesn't
+  standalone. We can maybe just call it 'Rollover?' and put a tooltip explaining what
+  rollover is", and of the other, "This seems unnecessary." Offered as a second question
+  beside it, "Spent every month?", and turned down. It starts on Yes, as what's left did.
+- **The forecast takes an As needed amount out day by day, Yes or No.** With one question it
+  can't tell groceries that roll over from money kept for car repairs, so it takes the side
+  already chosen: too little money rather than too much. Money kept for something later is a
+  Savings goal. A new As needed category isn't asked Most it holds and never says building
+  up.
+- **A category saved as built up for later stays one**: its Edit shows Rollover? on Yes and
+  Most it holds, and saves unchanged. Answered No, it is spent each month like the others.
 - The date's calendar opens a row higher than its field, since Due now sits a row lower
   and the calendar covered Cancel; opening the account's list closes it.

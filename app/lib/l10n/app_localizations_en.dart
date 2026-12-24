@@ -5333,28 +5333,15 @@ class WordsEn extends Words {
       'It’s okay if the amount varies. You can update the amount later.';
 
   @override
-  String get planLeftMonthEnd => 'What’s left at month’s end';
+  String get planRollover => 'Rollover?';
 
   @override
-  String get planLeftPeriodEnd => 'What’s left at the period’s end';
+  String get planRolloverTip =>
+      'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.';
 
   @override
-  String get planStaysHere => 'Stays here';
-
-  @override
-  String get planGoesBack => 'Goes back to not assigned';
-
-  @override
-  String get planMoneyIs => 'This money is';
-
-  @override
-  String get planSpentEachMonth => 'Spent each month';
-
-  @override
-  String get planSpentEachPay => 'Spent each pay period';
-
-  @override
-  String get planBuiltUp => 'Built up for something later';
+  String get planRolloverTipPay =>
+      'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the pay period ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.';
 
   @override
   String get planPaidFromNoneSpend =>
