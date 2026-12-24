@@ -751,6 +751,14 @@ String planNthLabel(Words t, int n) => switch (n) {
 String planWeekdayName(Words t, int wd) =>
     t.planWeekdayNames.split('|')[wd - 1];
 
+/// The pays "Every payday" is offered for: only the one a category was saved
+/// with, which keeps it. It isn't offered to another (owner, 2026-12-24:
+/// "That can be confusing").
+List<PaySchedule> paydaysOffered(LedgerData data, CategoryPlan? saved) => [
+  for (final pay in data.paySchedules)
+    if (saved?.kind == PlanKind.byDate && saved?.payScheduleId == pay.id) pay,
+];
+
 /// "Every payday", or which pay when there's more than one.
 String planPaydayLabel(Words t, LedgerData data, PaySchedule s) {
   if (data.paySchedules.length < 2) return t.planEveryPayday;

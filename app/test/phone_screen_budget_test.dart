@@ -33,6 +33,46 @@ import 'phone_harness.dart';
 void main() {
   setUpPhoneTests();
 
+  testWidgets('Every payday is not offered', (tester) async {
+    final data = (await tester.runAsync(() async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final payroll = await db.addAccount(
+        name: 'Payroll',
+        type: AccountType.asset,
+      );
+      await db.savePaySchedule(
+        accountId: payroll,
+        amount: 105000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        name: 'Salary',
+        today: phoneNow,
+      );
+      final data = await db.loadLedger();
+      await db.close();
+      return data;
+    }))!;
+    await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    await toBudget(tester);
+    final add = find.byKey(const ValueKey('budget-new-category'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    final payday = find.textContaining('payday');
+    for (final type in [CategoryType.bill, CategoryType.goal]) {
+      await pickType(tester, type);
+      await scrollTo(tester, const ValueKey('plan-repeat'));
+      await tester.tap(find.byKey(const ValueKey('plan-repeat')));
+      await tester.pumpAndSettle();
+      expect(payday, findsNothing);
+      await tester.tap(find.text('Every year').last);
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('the sum\'s Income line opens a page of the period\'s paydays by '
       'date, each came, still to come or didn\'t come (#528)', (tester) async {
     final data = (await tester.runAsync(() async {

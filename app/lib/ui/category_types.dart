@@ -13,8 +13,9 @@ import 'theme.dart';
 //
 // As needed is two types underneath: [CategoryType.dayToDay], spent each
 // month, and [CategoryType.fund], built up for something later. The budget
-// counts them alike and the forecast doesn't, so the form asks which under
-// the amount ("This money is") rather than with a card of its own.
+// counts them alike and the forecast doesn't. The form no longer asks which
+// (owner, 2026-12-24): a new one is spent each month, and one saved as
+// built up stays so.
 
 /// Whether [type] is on the As needed card and in its section on Budget.
 bool isAsNeeded(CategoryType? type) =>

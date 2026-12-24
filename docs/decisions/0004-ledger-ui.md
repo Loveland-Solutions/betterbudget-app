@@ -10314,5 +10314,10 @@ The owner, going down the New category form:
   phones and maps everywhere; the chimney was the Western part. Weighed against an
   apartment building, nearer to how people live in Ulaanbaatar, which at this size could be
   an office or a bank.
+- **Every payday isn't offered** under How often you need this money or How often this
+  payment is due, on the computer and the phone (0.199.1). The owner, of a Savings goal's
+  menu: "Let's take Payday out of this. That can be confusing." The Recurring payment's
+  follows, to keep the two menus the same. A category saved with it keeps it, and its Edit
+  still lists it.
 - The date's calendar opens a row higher than its field, since Due now sits a row lower
   and the calendar covered Cancel; opening the account's list closes it.

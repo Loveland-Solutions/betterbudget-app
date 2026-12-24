@@ -711,7 +711,6 @@ class _PayFormState extends State<_PayForm> {
                   onChanged: _howChanged,
                   dateFocus: _dateFocus,
                   offerOnce: false,
-                  offerPayday: false,
                   labelWidth: _payLabelWidth,
                   howOftenTip: _noDay
                       ? t.payTipNoSetDay
