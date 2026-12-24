@@ -4,6 +4,7 @@ import 'package:betterbudget/domain/forecast.dart' show goalStillExpected;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/readiness.dart';
+import 'package:betterbudget/ui/entry_row.dart' show Calendar;
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/gestures.dart';
@@ -1135,6 +1136,15 @@ void main() {
         // The right year: nothing to say.
         await type('plan-end-date', '2030.03.16');
         expect(note, findsNothing);
+        // A calendar beside it, on the month typed, as Due has: a day
+        // clicked fills it in and closes it.
+        expect(find.text('March 2030'), findsOneWidget);
+        await tester.tap(
+          find.descendant(of: find.byType(Calendar), matching: find.text('20')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(Calendar), findsNothing);
+        expect(find.text('2030.03.20'), findsOneWidget);
         // Warn, don't block: it saves as typed.
         await type('plan-end-date', '2029.03.16');
         await reveal(tester, find.byKey(const ValueKey('edit-save')));

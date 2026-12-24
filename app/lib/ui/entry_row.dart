@@ -3014,6 +3014,7 @@ class DateField extends StatefulWidget {
     this.allowFuture = true,
     this.small = false,
     this.calendarBeside = false,
+    this.calendarRise = 46,
     this.hint,
   });
 
@@ -3037,6 +3038,10 @@ class DateField extends StatefulWidget {
   /// The calendar opens to the right of the field instead of under it:
   /// in a form, under it is where the next rows are.
   final bool calendarBeside;
+
+  /// How far above the field a calendar beside it starts: a row, so its
+  /// foot stays off the form's buttons. More for a field nearer to them.
+  final double calendarRise;
 
   @override
   State<DateField> createState() => _DateFieldState();
@@ -3099,8 +3104,7 @@ class _DateFieldState extends State<DateField> {
               ? Alignment.topRight
               : Alignment.bottomLeft,
           offset: widget.calendarBeside
-              // A row up, so its foot stays off the form's buttons.
-              ? const Offset(10, -46)
+              ? Offset(10, -widget.calendarRise)
               : const Offset(0, 6),
           child: Align(
             alignment: Alignment.topLeft,

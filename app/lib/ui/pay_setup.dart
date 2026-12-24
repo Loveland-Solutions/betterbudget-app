@@ -167,6 +167,7 @@ class _PayFormState extends State<_PayForm> {
   late final PlanAnswers _how = _initialHow();
   final _menus = _HowOftenMenus();
   final _dateFocus = FocusNode(debugLabel: 'pay-date');
+  final _endFocus = FocusNode(debugLabel: 'pay-end-date');
   final _amountFocus = FocusNode(debugLabel: 'pay-amount');
   List<int> _history = const [];
 
@@ -227,6 +228,7 @@ class _PayFormState extends State<_PayForm> {
     }
     _how.dispose();
     _dateFocus.dispose();
+    _endFocus.dispose();
     _amountFocus.dispose();
     super.dispose();
   }
@@ -710,6 +712,7 @@ class _PayFormState extends State<_PayForm> {
                   onSave: _save,
                   onChanged: _howChanged,
                   dateFocus: _dateFocus,
+                  endFocus: _endFocus,
                   offerOnce: false,
                   labelWidth: _payLabelWidth,
                   howOftenTip: _noDay

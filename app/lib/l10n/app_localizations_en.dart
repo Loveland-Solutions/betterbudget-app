@@ -5513,9 +5513,6 @@ class WordsEn extends Words {
   String get planEndsTimes => 'times';
 
   @override
-  String get planEndDateHint => 'YYYY.MM.DD';
-
-  @override
   String planEndsBeforeFirst(String end, String first) {
     return 'This ends on $end, before the first payment on $first, so no payments will be scheduled.';
   }

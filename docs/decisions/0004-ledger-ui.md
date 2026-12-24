@@ -10319,5 +10319,9 @@ The owner, going down the New category form:
   menu: "Let's take Payday out of this. That can be confusing." The Recurring payment's
   follows, to keep the two menus the same. A category saved with it keeps it, and its Edit
   still lists it.
+- **Ends, On a date, opens the same calendar as Due** (0.199.2; the owner: "The ends field
+  should have a date picker like 'due' does"), in the regular income form too; typing still
+  works. It opens higher than Due's, so its foot stays off the buttons. The phone already
+  picked it from a calendar.
 - The date's calendar opens a row higher than its field, since Due now sits a row lower
   and the calendar covered Cancel; opening the account's list closes it.
