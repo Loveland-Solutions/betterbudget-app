@@ -10309,5 +10309,10 @@ The owner, going down the New category form:
   up.
 - **A category saved as built up for later stays one**: its Edit shows Rollover? on Yes and
   Most it holds, and saves unchanged. Answered No, it is spent each month like the others.
+- **The house on Recurring payment has no chimney.** The owner: "Is this home symbol
+  universal or just American?" A plain house with a pointed roof is the home sign on
+  phones and maps everywhere; the chimney was the Western part. Weighed against an
+  apartment building, nearer to how people live in Ulaanbaatar, which at this size could be
+  an office or a bank.
 - The date's calendar opens a row higher than its field, since Due now sits a row lower
   and the calendar covered Cancel; opening the account's list closes it.

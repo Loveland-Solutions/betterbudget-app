@@ -223,12 +223,12 @@ String _picture(CategoryType kind) {
             'd="M0 -7C4 -2 5.5 0 5.5 2.5a5.5 5.5 0 0 1 -11 0'
             'C-5.5 0 -4 -2 0 -7Z"/>',
           ),
-    // A house, and a calendar with one day marked.
+    // A house, with no chimney: the home sign people know everywhere. And a
+    // calendar with one day marked.
     CategoryType.bill =>
       at(
             24,
             7,
-            '${bar(38, 7, 7, 16, ink, 1)}'
             '<path d="M26 4L51 27H45V53Q45 55 43 55H9Q7 55 7 53V27H1Z" '
             'fill="$ink" stroke="$ink" stroke-width="3" '
             'stroke-linejoin="round"/>'
