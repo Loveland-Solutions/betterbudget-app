@@ -4573,21 +4573,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String planFillOverBy(String amount, String over) {
-    return 'Зөвхөн $amount хуваарилаагүй байгаа тул $over-ийг хэт их хуваарилна';
-  }
-
-  @override
-  String planFillOverNone(String over) {
-    return 'Бүгд хуваарилагдсан тул $over-ийг хэт их хуваарилна';
-  }
-
-  @override
-  String planFillOverMore(String over) {
-    return 'Хуваарилах мөнгө үлдээгүй тул энэ нь $over илүү хуваарилна';
-  }
-
-  @override
   String planSplitOnce(String month) {
     return '$monthаас хойшхи хуваарилсан мөнгийг одоо цалин бүрээр хадгалж байгаа тул цалин бүр өөрийн хэсгийг харуулна. Сарын нийт дүн өөрчлөгдөөгүй. Өмнөх дэвтрийн хуулбар Нөөц хуулбарт байна.';
   }
@@ -4777,21 +4762,6 @@ class WordsMn extends Words {
   String get planEditTip => 'Дарж төлөвлөгөөг өөрчлөх';
 
   @override
-  String planFill(int count, String amount) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Төлөвлөснийг хуваарилах · $count ангилалд $amount',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String planFillOver(String amount) {
-    return 'Зөвхөн $amount хуваарилаагүй байна';
-  }
-
-  @override
   String get planKeyBank => 'Банк';
 
   @override
@@ -4877,7 +4847,7 @@ class WordsMn extends Words {
   String get planSumShortFromPay => 'Өмнөх орлогын үеийн дутагдал';
 
   @override
-  String get planKeyNotAssigned => 'Хуваарилаагүй';
+  String get planKeyNotAssigned => 'Хуваарилах үлдсэн';
 
   @override
   String get planKeyNotBegun =>
@@ -4947,6 +4917,66 @@ class WordsMn extends Words {
   @override
   String planKeyOverCarriedPayPart(String amount) {
     return 'Өмнөх орлогын үеийн дутагдал $amount';
+  }
+
+  @override
+  String get planFill => 'Төлөвлөснийг хуваарилах';
+
+  @override
+  String get planTakeFrom => 'Ангиллаас буцаан авах…';
+
+  @override
+  String get planTakeTitle => 'Ангиллаас буцаан авах';
+
+  @override
+  String planTakeShort(String amount) {
+    return '$amount дутсан хэвээр';
+  }
+
+  @override
+  String get planTakeEven => 'Одоо дутагдалгүй';
+
+  @override
+  String planTakeSpare(String amount) {
+    return 'Хуваарилах үлдсэн: $amount';
+  }
+
+  @override
+  String planTakeLeft(String amount) {
+    return '$amount үлдсэн';
+  }
+
+  @override
+  String get planTakeFill => 'Хэрэгтэйг эндээс авах';
+
+  @override
+  String planTakePast(String amount) {
+    return 'Үлдсэнээс $amount-өөр их';
+  }
+
+  @override
+  String planTakeConfirm(String amount) {
+    return '$amount авах';
+  }
+
+  @override
+  String planTook(int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ангиллаас $amount авлаа',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ledgerWaitingTip(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count гүйлгээнд ангилал сонгоогүй байна',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8104,16 +8134,6 @@ class WordsMn extends Words {
   String get planBandNoMonth => 'Энэ бол тусад нь хадгалсан нэг сарын зардал.';
 
   @override
-  String planBandFull(String category, String amount) {
-    return '«$category» бүрдлээ: $amount, нэг сарын зардал.';
-  }
-
-  @override
-  String planBandFullMonths(String category, String amount, int months) {
-    return '«$category» бүрдлээ: $amount, $months сарын зардал.';
-  }
-
-  @override
   String ledgerRestoreShared(String folder) {
     return '$folder хавтсыг хуваалцаж буй бусад компьютер, утсанд ч энэ нөөц очно. Нөөц хийснээс хойш тэдний өөрчилсөн бөгөөд энэ компьютерт аль хэдийн ирсэн зүйл нөөцөд байгаагаар нь буцна.';
   }
@@ -8841,7 +8861,7 @@ class WordsMn extends Words {
 
   @override
   String get walkAssignShort =>
-      'Та байгаа мөнгөнөөсөө илүүг хуваарилсан байна, дээрх дүнд харагдаж байгаа шиг. Аль нэг ангиллаас буцааж авах эсвэл илүү мөнгө орж ирэхийг хүлээгээрэй.';
+      'Та байгаа мөнгөнөөсөө илүүг хуваарилсан байна. Аль нэг ангиллаас буцааж авах эсвэл илүү мөнгө орж ирэхийг хүлээгээрэй.';
 
   @override
   String get phoneStartRestoreNote =>
@@ -9659,25 +9679,6 @@ class WordsMn extends Words {
   ) {
     return '$category-н тогтмол төлбөрийг мөн $budget руу шилжүүлж, $account-аас төлсөөр байх';
   }
-
-  @override
-  String planSpentInMonth(String month) {
-    return '$monthын зарлага';
-  }
-
-  @override
-  String get planSpentInThisPay => 'Энэ орлогын үеийн зарлага';
-
-  @override
-  String get planSpentInPay => 'Тэр орлогын үеийн зарлага';
-
-  @override
-  String planSpentLooseOf(String loose) {
-    return 'Үүнээс $loose нь ангилалгүй';
-  }
-
-  @override
-  String get planSpentShow => 'Эдгээр гүйлгээг харуулах';
 
   @override
   String get rowsBulkActions => 'Бөөнөөр';

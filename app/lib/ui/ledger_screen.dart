@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert' show jsonDecode;
 import 'dart:io'
     show Directory, File, FileSystemEntityType, FileSystemException;
+import 'dart:math' show min;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:file_selector/file_selector.dart';
@@ -94,11 +95,11 @@ part 'payees.dart';
 part 'register_settings.dart';
 part 'rows_dialog.dart';
 part 'savings.dart';
-part 'savings_band.dart';
 part 'savings_goals.dart';
 part 'savings_payoff.dart';
 part 'setup.dart';
 part 'spending.dart';
+part 'take_back.dart';
 part 'walk_band.dart';
 
 bool get _isMac =>
@@ -5288,6 +5289,32 @@ class _LedgerScreenState extends State<LedgerScreen>
   int? _uncategorizedId(LedgerData data) =>
       data.categories.where(isUncategorized).firstOrNull?.id;
 
+  /// How many rows wait for a category: the ones the Not categorized tab
+  /// on All accounts lists, for the count beside Ledger in the sidebar
+  /// (owner, 2026-12-24).
+  int _waiting(LedgerData data) {
+    final id = _uncategorizedId(data);
+    final from = _uncategorizedFrom(data, today);
+    final to = budgetPeriod(today, data.periodSchedule).end;
+    return data
+        .registerAll()
+        .posted
+        .where(
+          (r) => waitsForCategory(r, uncategorizedId: id, from: from, to: to),
+        )
+        .length;
+  }
+
+  /// That count, clicked: those rows.
+  void _openWaiting() {
+    if (!_mayLeave()) return;
+    _openAll();
+    setState(() {
+      _filter = RegisterFilter.uncategorized;
+      _search.clear();
+    });
+  }
+
   Widget _allBody(LedgerData data) {
     final t = context.t;
     final filter = data.accounts[_categoryFilter];
@@ -6714,10 +6741,9 @@ class _LedgerScreenState extends State<LedgerScreen>
     );
   }
 
-  /// "Assign what's planned": each category in [amounts] gets its plan's
-  /// amount for [period], in one write and one undo. It's allowed past the
-  /// money there is; the page says by how much first, and the top line
-  /// turns coral.
+  /// "Assign what's planned": each category in [amounts] gets its new
+  /// Assigned for [period], in one write and one undo. The page stopped it
+  /// where the money runs out ([assignWithin]).
   Future<void> _assignPlanned(
     BudgetSpan period,
     Map<AccountInfo, int> amounts,
@@ -6790,6 +6816,62 @@ class _LedgerScreenState extends State<LedgerScreen>
     _did(
       done,
       undo: () => db.restoreBudgetAmountsOf(before, start, end),
+      redo: write,
+    );
+  }
+
+  /// "Take from categories…": what each category in [amounts] gives back in
+  /// [period], in one write and one undo. Its window said what it does to
+  /// the figure at the top.
+  Future<void> _takeBack(
+    BudgetSpan period,
+    Map<AccountInfo, int> amounts,
+  ) async {
+    if (amounts.isEmpty) return;
+    final t = context.t;
+    final data = _data!;
+    final began = beganBy(
+      data,
+      period.start,
+      amounts.keys.map((c) => c.currency),
+    );
+    final start = period.start, end = period.end;
+    final b = Budget.of(data, start: start, end: end, today: today);
+    final byId = {
+      for (final e in amounts.entries)
+        ...moveRows(
+          data,
+          b,
+          period,
+          from: e.key,
+          to: null,
+          amount: e.value,
+          today: today,
+        ),
+    };
+    late Map<int, List<BudgetAmount>> before;
+    Future<void> write() async {
+      before = await db.setBudgetAmounts(byId, start, end);
+      await _writeBegan(began);
+    }
+
+    if (!await _accountWrite(write, what: 'category')) return;
+    final moved = _beganMoved(began);
+    final took = t.planTook(
+      amounts.length,
+      formatShort(
+        amounts.values.fold(0, (s, v) => s + v),
+        // One currency's button: its categories are all in it.
+        currency: amounts.keys.first.currency,
+      ),
+    );
+    _did(
+      took,
+      message: moved == null ? null : '$took · $moved',
+      undo: () async {
+        await db.restoreBudgetAmountsOf(before, start, end);
+        await _writeBegan(began, back: true);
+      },
       redo: write,
     );
   }
@@ -8697,6 +8779,8 @@ class _LedgerScreenState extends State<LedgerScreen>
                         folderLoaded: _cloud.loaded,
                         now: widget.clock,
                         onSelect: _openAccount,
+                        waiting: setup ? 0 : _waiting(budgetData),
+                        onWaiting: _openWaiting,
                         allActive: _all && !_newAccount,
                         onAll: () => _openAll(),
                         addingAccount: _newAccount,
@@ -8895,27 +8979,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                   onSetAmount: _setBudgetAmount,
                                   onGoalMoved: (key, value, label) =>
                                       _setPref(key, value, label, toast: true),
-                                  // In the period today is in, where the
-                                  // band read Not assigned and the net.
-                                  onAssignStep: (category, total, undo, full) =>
-                                      _setBudgetAmount(
-                                        category,
-                                        budgetPeriod(
-                                          dateOnly(widget.clock()),
-                                          data.periodSchedule,
-                                        ),
-                                        total,
-                                        label: undo,
-                                        done: full,
-                                      ),
-                                  onShowSavings: () {
-                                    if (!_mayLeave()) return;
-                                    setState(() {
-                                      _endReconcile();
-                                      _section = AppSection.savings;
-                                      _selected = null;
-                                    });
-                                  },
+                                  onTakeBack: _takeBack,
                                   onAddPaying: _addCategoryPaying,
                                   onWalkPass: (key, label) =>
                                       _setPref(key, 'yes', label),
@@ -9508,6 +9572,8 @@ class _Sidebar extends StatelessWidget {
     required this.addingAccount,
     required this.onAddAccount,
     required this.actionsFor,
+    required this.waiting,
+    required this.onWaiting,
     required this.allActive,
     required this.onAll,
     required this.runsOut,
@@ -9532,6 +9598,11 @@ class _Sidebar extends StatelessWidget {
   /// Setup is on the page: the accounts and what they come to, and nothing
   /// to go to, since there is nothing behind the sections yet.
   final bool setup;
+
+  /// Rows with no category yet, counted beside Ledger, and what a click on
+  /// the count opens.
+  final int waiting;
+  final VoidCallback onWaiting;
   final bool allActive;
   final VoidCallback onAll;
 
@@ -9594,6 +9665,9 @@ class _Sidebar extends StatelessWidget {
           label: label,
           expanded: section == sec,
           onTap: () => onSection(sec),
+          count: sec == AppSection.ledger ? waiting : 0,
+          countTip: t.ledgerWaitingTip(waiting),
+          onCount: onWaiting,
         );
 
     // Tab goes down the sidebar, then on to the page.
@@ -11166,11 +11240,19 @@ class _SectionHeader extends StatefulWidget {
     required this.label,
     required this.expanded,
     required this.onTap,
+    required this.count,
+    required this.countTip,
+    required this.onCount,
   });
   final IconData icon;
   final String label;
   final bool expanded;
   final VoidCallback onTap;
+
+  /// Things waiting there, in a badge at the row's end; none at 0.
+  final int count;
+  final String countTip;
+  final VoidCallback onCount;
 
   @override
   State<_SectionHeader> createState() => _SectionHeaderState();
@@ -11202,6 +11284,43 @@ class _SectionHeaderState extends State<_SectionHeader> {
                 color: on ? Mid.sideInk : Mid.sideInk2,
               ),
             ),
+            if (widget.count > 0) ...[
+              const Spacer(),
+              Tooltip(
+                message: widget.countTip,
+                waitDuration: const Duration(milliseconds: 400),
+                child: Hoverable(
+                  key: const ValueKey('waiting-count'),
+                  onTap: widget.onCount,
+                  builder: (hover) => Container(
+                    constraints: const BoxConstraints(minWidth: 22),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: hover
+                          ? Color.alphaBlend(
+                              Mid.onAccent.withValues(alpha: 0.15),
+                              Mid.coral,
+                            )
+                          : Mid.coral,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Text(
+                      '${widget.count}',
+                      style: onest(
+                        12,
+                        weight: 600,
+                        color: Mid.onAccent,
+                        tabular: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

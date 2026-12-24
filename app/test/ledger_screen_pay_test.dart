@@ -120,35 +120,17 @@ void main() {
         ),
         findsOneWidget,
       );
-      // The line adds up the way the sum at the top does: 09.11 went by
+      // 09.11 went by
       // with nothing into Cash wallet, so only 09.25 is still to come
       // (#461).
       expect(
         find.text('₮2,500,000 received · ₮2,100,000 still to come'),
         findsOneWidget,
       );
-      expect(find.textContaining('₮2,100,000 still to come'), findsNWidgets(2));
-      // At the top it is a quiet note under Income's name, on one line,
-      // inside the sum (#753).
-      final note = find.descendant(
-        of: find.byKey(const ValueKey('budget-sum')),
-        matching: find.text('₮2,100,000 still to come'),
-      );
-      expect(note, findsOneWidget);
-      expect(tester.getSize(note).height, lessThan(22));
-      expect(
-        tester.getTopLeft(note).dy,
-        greaterThan(
-          tester
-              .getTopLeft(
-                find.descendant(
-                  of: find.byKey(const ValueKey('budget-sum')),
-                  matching: find.text('Income'),
-                ),
-              )
-              .dy,
-        ),
-      );
+      expect(find.textContaining('₮2,100,000 still to come'), findsOneWidget);
+      // At the top it isn't counted, or said: it isn't here yet (owner,
+      // 2026-12-24).
+      expect(find.byKey(const ValueKey('budget-sum')), findsNothing);
       await expectLater(
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/budget_income_pay.png'),
@@ -1022,15 +1004,8 @@ void main() {
       );
       expect(saidOnPoint('₮900,000 a month'), findsWidgets);
       // A big shop early in the paycheck, past its ₮420,000 while
-      // September still covers it: not red, said under Left, and on the
-      // card counted with Assigned, not Overspent (owner, 2026-11-16).
-      String? overText() =>
-          find.byKey(const ValueKey('sum-overspent')).evaluate().isEmpty
-          ? null
-          : tester
-                .widget<Text>(find.byKey(const ValueKey('sum-overspent')))
-                .data;
-      final overBefore = overText();
+      // September still covers it: not red, said under Left, and the row
+      // isn't Overspent (owner, 2026-11-16).
       await tester.runAsync(() async {
         final data = await db.loadLedger();
         final checking = data.balanceSheetAccounts.first.id;
@@ -1058,7 +1033,13 @@ void main() {
         tester.widget<Money>(find.byKey(ValueKey('left-$groceries'))).color,
         isNot(Mid.coral),
       );
-      expect(overText(), overBefore);
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('category-row-$groceries')),
+          matching: find.text('Overspent'),
+        ),
+        findsNothing,
+      );
       // A paycheck that runs into October: each month's part by its name.
       // September's last 6 days are held already, so only October's first
       // 8 of 31 are said (budget app review).

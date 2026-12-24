@@ -1,5 +1,5 @@
 import 'package:betterbudget/data/database.dart';
-import 'package:betterbudget/domain/budget.dart' show Budget, BudgetKeys;
+import 'package:betterbudget/domain/budget.dart' show Budget, isUncategorized;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/readiness.dart';
@@ -234,316 +234,67 @@ void main() {
     },
   );
 
-  testWidgets('budget: a month that is over says what was spent, in the card '
-      'beside the sum (#753)', (tester) async {
+  testWidgets('budget: the Safety net’s own row says how far along it is, in '
+      'the period today is in (owner, 2026-12-24)', (tester) async {
     final db = await pumpLedger(tester);
+    late int net;
     await tester.runAsync(() async {
-      final ledger = await db.loadLedger();
-      final checking = ledger.balanceSheetAccounts.first.id;
-      final groceries = ledger.categories
-          .firstWhere((c) => c.name == 'Groceries')
-          .id;
-      await db.postTransaction(
-        date: DateTime(2026, 8, 10),
-        lines: [
-          (accountId: checking, amount: -5000000, cleared: Cleared.cleared),
-          (accountId: groceries, amount: 5000000, cleared: Cleared.cleared),
-        ],
+      // A month typed on Savings, so the numbers don't hang on the demo's
+      // dates.
+      await db.setPreference(ReadyKeys.month, 'MNT:200000000');
+      final data = await db.loadLedger();
+      net = data.categories.firstWhere((c) => c.name == 'Safety net').id;
+      await db.setBudgetAmount(
+        net,
+        DateTime(2026, 9),
+        DateTime(2026, 9, 30),
+        70000000,
       );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await settle(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
-    // September has things to offer: the card holds them, and what was
-    // spent is the sentence under the sum.
-    expect(find.byKey(const ValueKey('budget-next')), findsOneWidget);
-    expect(find.byKey(const ValueKey('budget-spent')), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('period-prev')));
-    await tester.pumpAndSettle();
-    // August is over, with nothing left to offer: the card says what was
-    // spent, and the sentence under the sum is gone.
-    final card = find.byKey(const ValueKey('budget-spent'));
-    expect(card, findsOneWidget);
-    expect(find.byKey(const ValueKey('budget-next')), findsNothing);
-    expect(
-      find.descendant(of: card, matching: find.text('Spent in August')),
-      findsOneWidget,
-    );
-    expect(
-      tester.widget<Text>(find.byKey(const ValueKey('spent-figure'))).data,
-      '₮50,000',
-    );
-    // The same figure as the Total row's Spent.
-    expect(
-      tester
-          .widget<Money>(
-            find.descendant(
-              of: find.byKey(const ValueKey('total-spent-MNT')),
-              matching: find.byType(Money),
-            ),
+    // Nothing of the Savings steps at the top of the page.
+    expect(find.byKey(const ValueKey('step-band')), findsNothing);
+    final toward = find.byKey(ValueKey('toward-$net'));
+    await tester.scrollUntilVisible(
+      toward,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
           )
-          .minor,
-      5000000,
+          .first,
     );
-    // Beside the sum, not under it.
-    final sum = tester.getRect(find.byKey(const ValueKey('budget-sum')));
-    final beside = tester.getRect(card);
-    expect(beside.left, greaterThan(sum.right));
-    expect(beside.top, lessThan(sum.bottom));
-    await expectLater(
-      find.byType(LedgerScreen),
-      matchesGoldenFile('goldens/budget_spent_card.png'),
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(toward).data, '₮700,000 of ₮2,000,000');
+    expect(find.byKey(ValueKey('used-$net')), findsOneWidget);
+    // The Total under it counts it too.
+    final left = tester.widget<Money>(
+      find.byKey(const ValueKey('total-left-MNT')),
     );
-    // Its link opens August's rows.
-    await tester.tap(find.byKey(const ValueKey('sum-spent')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('period-chip')), findsOneWidget);
-    expect(find.text('August 2026'), findsOneWidget);
-    await tidy(tester, db);
-  });
-
-  testWidgets('budget: the step band says the step, assigns what is spare '
-      'and opens Savings (#487)', (tester) async {
-    final db = await pumpLedger(tester);
-    final day = DateTime(2026, 9, 16);
-    // A month typed on Savings, so the numbers don't hang on the demo's
-    // dates.
-    await tester.tap(find.text('Savings'));
-    await tester.pumpAndSettle();
-    await settle(tester);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('month-edit')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('month-field')),
-      '2000000',
-    );
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await settle(tester);
-
-    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('section-budget')));
-    await tester.pumpAndSettle();
-    // The step they're on, by its name and marks, in the card beside the
-    // sum.
-    final band = find.byKey(const ValueKey('step-band'));
-    expect(band, findsOneWidget);
+    final data = (await tester.runAsync(db.loadLedger))!;
+    final lines = Budget.of(
+      data,
+      start: DateTime(2026, 9),
+      end: DateTime(2026, 9, 30),
+      today: DateTime(2026, 9, 16),
+    ).lines;
     expect(
-      find.descendant(of: band, matching: find.text('Build a safety net')),
-      findsOneWidget,
+      left.minor,
+      data.categories
+          .where((c) => !c.isIncome && !isUncategorized(c))
+          .where((c) => c.currency == Currency.mnt)
+          .fold<int>(0, (sum, c) => sum + (lines[c.id]?.left ?? 0)),
     );
-    expect(
-      find.descendant(of: band, matching: find.byType(SavingsPicture)),
-      findsOneWidget,
-    );
-    // Nothing is assigned yet, so no plan has spoken for rent: the step
-    // and its progress, and no button.
-    expect(find.byKey(const ValueKey('step-band-assign')), findsNothing);
-    var data = (await tester.runAsync(db.loadLedger))!;
-    final groceries = data.categories.firstWhere((c) => c.name == 'Groceries');
-    await tester.tap(find.byKey(ValueKey('assigned-${groceries.id}')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('assign-field')),
-      '300000',
-    );
-    await tester.runAsync(() async {
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    });
-    await settle(tester);
-    // The first amount asks when the budget starts; one thing is asked at
-    // a time, so the band waits under it.
-    expect(find.byKey(const ValueKey('start-offer')), findsOneWidget);
-    expect(band, findsNothing);
-    await tester.tap(find.byKey(const ValueKey('start-keep')));
-    await settle(tester);
-    expect(band, findsOneWidget);
-    // The popup from the month typed on Savings has gone by now.
-    await tester.pump(const Duration(seconds: 10));
-    await tester.pumpAndSettle();
-    data = (await tester.runAsync(db.loadLedger))!;
-    var r = Readiness.of(data, day);
-    expect(r.current, ReadyStep.oneMonth);
-    // What's spare after every plan has its share, no more than fills it:
-    // the same figure Savings offers.
-    final offer = r.offerFor(ReadyStep.oneMonth);
-    expect(offer, greaterThan(0));
-    expect(offer, lessThanOrEqualTo(r.notAssigned - r.spokenFor));
-    final words =
-        'Assign ${formatShort(offer, currency: Currency.mnt)} to Safety net';
-    expect(find.descendant(of: band, matching: find.text(words)), findsOne);
-    await expectLater(
-      find.byType(LedgerScreen),
-      matchesGoldenFile('goldens/budget_step_band.png'),
-    );
-
-    final had = r.fund;
-    await tester.tap(find.byKey(const ValueKey('step-band-assign')));
-    await settle(tester);
-    await settle(tester);
-    await settle(tester);
-    await settle(tester);
-    await tester.pumpAndSettle();
-    data = (await tester.runAsync(db.loadLedger))!;
-    r = Readiness.of(data, day);
-    expect(r.fund, had + offer);
-    // Nothing more is spare, or it's full: the button goes.
-    expect(find.byKey(const ValueKey('step-band-assign')), findsNothing);
-
-    // One ⌘Z takes it back, and the offer with it.
-    await tester.runAsync(() async {
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await settle(tester);
-    await tester.pumpAndSettle();
-    data = (await tester.runAsync(db.loadLedger))!;
-    expect(Readiness.of(data, day).fund, had);
-    expect(find.text(words), findsOneWidget);
-
-    // A month that's over only shows what happened: no band.
+    // Another month doesn't say it: the steps count what it holds today.
     await tester.tap(find.byKey(const ValueKey('period-prev')));
     await tester.pumpAndSettle();
-    expect(band, findsNothing);
-    // Nothing was spent in it either, so there's no card beside the sum.
-    expect(find.byKey(const ValueKey('budget-next')), findsNothing);
-    expect(find.byKey(const ValueKey('budget-spent')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('period-today')));
-    await tester.pumpAndSettle();
-    // The month after: the step and its progress, with nothing to click
-    // but its name, since the step counts what the net holds today.
-    await tester.tap(find.byKey(const ValueKey('period-next')));
-    await tester.pumpAndSettle();
-    expect(band, findsOneWidget);
-    expect(find.byKey(const ValueKey('step-band-assign')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('period-today')));
-    await tester.pumpAndSettle();
-
-    // Its name opens Savings.
-    await tester.tap(find.byKey(const ValueKey('step-band-title')));
-    await tester.pumpAndSettle();
-    expect(find.text('Now'), findsOneWidget);
-    await tidy(tester, db);
-  });
-
-  testWidgets('budget: on step 2 the band offers the month\'s extra to the '
-      'category that pays the debt (#487)', (tester) async {
-    final db = await pumpLedger(tester);
-    final day = DateTime(2026, 9, 16);
-    // A month of ₮1,000,000, so one click on the band fills the net.
-    await tester.tap(find.text('Savings'));
-    await tester.pumpAndSettle();
-    await settle(tester);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('month-edit')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('month-field')),
-      '1000000',
-    );
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await settle(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('section-budget')));
-    await tester.pumpAndSettle();
-    var data = (await tester.runAsync(db.loadLedger))!;
-    final groceries = data.categories.firstWhere((c) => c.name == 'Groceries');
-    final gifts = data.categories.firstWhere((c) => c.name == 'Gifts');
-    await tester.tap(find.byKey(ValueKey('assigned-${groceries.id}')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('assign-field')),
-      '300000',
-    );
-    await tester.runAsync(() async {
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    });
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('start-keep')));
-    await settle(tester);
-    expect(find.text('Assign ₮1,000,000 to Safety net'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('step-band-assign')));
-    for (var i = 0; i < 4; i++) {
-      await settle(tester);
-    }
-    // It filled the step: said once, as a fact, and the app notes what the
-    // net covered.
-    expect(
-      find.text('Safety net is full: ₮1,000,000, a month of expenses.'),
-      findsOneWidget,
-    );
-    data = (await tester.runAsync(db.loadLedger))!;
-    expect(data.prefs[ReadyKeys.reached(ReadyStep.oneMonth)], '100000000');
-    var r = Readiness.of(data, day);
-    expect(r.current, ReadyStep.consumerDebt);
-
-    // The band is on step 2 now: what is owed, and nothing to click but
-    // its name while no extra is typed.
-    final band = find.byKey(const ValueKey('step-band'));
-    expect(
-      find.descendant(of: band, matching: find.text('Eliminate debt')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('step-band-assign')), findsNothing);
-    expect(find.byKey(const ValueKey('step-band-extra')), findsNothing);
-
-    // ₮100,000 extra a month; the first debt is paid ₮200,000 a month out
-    // of Gifts' row.
-    final debt = r.debtsInOrder.first;
-    await tester.runAsync(() async {
-      await db.setPreference(ReadyKeys.extra, 'MNT:10000000');
-      await db.setPreference(ReadyKeys.pay(debt.account.id), '20000000');
-      await db.setPreference(
-        '${BudgetKeys.loanPrefix}${debt.account.id}',
-        '${gifts.id}',
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    for (var i = 0; i < 3; i++) {
-      await settle(tester);
-    }
-    await tester.pump(const Duration(seconds: 10));
-    await tester.pumpAndSettle();
-    data = (await tester.runAsync(db.loadLedger))!;
-    r = Readiness.of(data, day);
-    final offer = r.extraOffer!;
-    expect(offer.category.id, gifts.id);
-    expect(
-      find.descendant(
-        of: band,
-        matching: find.text(
-          'Assign ${formatShort(offer.offer, currency: Currency.mnt)} to Gifts',
-        ),
-      ),
-      findsOneWidget,
-    );
-    await expectLater(
-      find.byType(LedgerScreen),
-      matchesGoldenFile('goldens/budget_step_band_debt.png'),
-    );
-    await tester.tap(find.byKey(const ValueKey('step-band-extra')));
-    for (var i = 0; i < 4; i++) {
-      await settle(tester);
-    }
-    data = (await tester.runAsync(db.loadLedger))!;
-    expect(
-      Budget.of(
-        data,
-        start: DateTime(2026, 9),
-        end: DateTime(2026, 9, 30),
-        today: day,
-      ).lines[gifts.id]!.assigned,
-      offer.total,
-    );
+    expect(toward, findsNothing);
     await tidy(tester, db);
   });
 

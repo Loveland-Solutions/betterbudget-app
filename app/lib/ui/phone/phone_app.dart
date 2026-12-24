@@ -2346,7 +2346,7 @@ class _PhoneSum extends StatelessWidget {
           line(
             '',
             t.planFitIncome,
-            p.income + p.toCome,
+            p.income,
             hue: p.income > 0 ? Mid.green : null,
             key: 'sum-income',
             note: p.toCome > 0 ? t.planFitToCome(short(p.toCome)) : null,

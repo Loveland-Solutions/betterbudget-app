@@ -141,7 +141,7 @@ void main() {
       await tidy(tester, db);
     });
 
-    testWidgets("a figure of the Budget page's sum can be highlighted with "
+    testWidgets("the figure at the top of Budget can be highlighted with "
         'the mouse and copied; a click elsewhere lets go of it (owner, '
         '2026-12-01)', (tester) async {
       final db = await pumpLedger(tester);
@@ -166,7 +166,7 @@ void main() {
       expect(copied, [words]);
       // A click on the page's name lets go: nothing is left to copy, and
       // the page's keys are the screen's again.
-      await tester.tapAt(tester.getCenter(find.text('Not assigned')));
+      await tester.tapAt(tester.getCenter(find.text('Left to assign')));
       await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'register');
       await chord(tester, LogicalKeyboardKey.keyC);
@@ -189,7 +189,7 @@ void main() {
           tester.widget<Text>(find.byKey(const ValueKey('not-assigned'))).data!;
       final before = notAssigned();
       expect(before, startsWith('₮'));
-      expect(find.text('Not assigned'), findsOneWidget);
+      expect(find.text('Left to assign'), findsOneWidget);
       expect(find.text('September 2026'), findsOneWidget);
 
       // Type Groceries' amount, Tab to the next category, type, Enter.
@@ -603,61 +603,36 @@ void main() {
       expect(preview(), '₮600,000 by 12.31 · ₮150,000 a month');
       await save();
 
-      // The top button names what it will do, then does it, in one undo.
-      expect(
-        find.text('Assign what’s planned · ₮600,000 in 3 categories'),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('assign-planned-over')), findsNothing);
+      // The top button does it, in one undo; no amounts in it.
+      expect(find.text('Assign what’s planned'), findsOneWidget);
       // Back to the top of the list: opening Tuition's plan scrolled it.
       await tester.drag(
         find.byKey(ValueKey('category-row-$groceries')),
         const Offset(0, 400),
       );
       await tester.pumpAndSettle();
-      // The top is one sum standing on end, a line per term (#461, #753):
-      // September's income, less what was assigned and what categories
-      // overspent, is Not assigned. No bank figure is in it: ₮16,868,950
-      // sits in the accounts, and it isn't on this page.
-      String figure(String key) =>
-          tester.widget<Text>(find.byKey(ValueKey(key))).data!;
-      // One line has cents, so every line shows them: the column adds
-      // up by eye.
-      expect(figure('sum-income'), '₮2,500,000.00');
-      expect(figure('sum-assigned'), '₮900,000.00');
-      expect(figure('sum-overspent'), '₮295,090.50');
-      expect(find.text('Assigned'), findsWidgets);
-      expect(find.text('Overspent'), findsOneWidget);
-      // Each line under the one before, the result under them all.
-      double lineTop(String key) =>
-          tester.getTopLeft(find.byKey(ValueKey(key))).dy;
-      expect(lineTop('sum-assigned'), greaterThan(lineTop('sum-income')));
-      expect(lineTop('sum-overspent'), greaterThan(lineTop('sum-assigned')));
-      expect(lineTop('not-assigned'), greaterThan(lineTop('sum-overspent')));
+      // The top is one number: September's income, less what was assigned
+      // and what categories overspent. No bank figure is in it: ₮16,868,950
+      // sits in the accounts, and it isn't on this page. What made it is on
+      // the rows (owner, 2026-12-24).
+      expect(find.byKey(const ValueKey('budget-sum')), findsNothing);
+      expect(find.text('Overspent'), findsWidgets);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('not-assigned'))).data,
         '₮1,304,909.50',
       );
       expect(find.text('Income'), findsWidgets);
-      expect(find.byKey(const ValueKey('sum-from')), findsNothing);
       expect(find.byKey(const ValueKey('you-have')), findsNothing);
       expect(find.text('Cash & bank'), findsNothing);
       expect(find.text('In categories'), findsNothing);
       expect(find.textContaining('16,868,950'), findsNothing);
-      // Beside the sum, in the card: Assign what's planned (#753).
+      // The button stands beside the number.
       final assignAll = tester.getRect(
         find.byKey(const ValueKey('assign-planned')),
       );
-      final sum = tester.getRect(find.byKey(const ValueKey('budget-sum')));
-      expect(assignAll.left, greaterThan(sum.right));
-      expect(assignAll.top, lessThan(sum.bottom));
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('budget-next')),
-          matching: find.byKey(const ValueKey('assign-planned')),
-        ),
-        findsOneWidget,
-      );
+      final number = tester.getRect(find.byKey(const ValueKey('not-assigned')));
+      expect(assignAll.left, greaterThan(number.right));
+      expect((assignAll.center.dy - number.center.dy).abs(), lessThan(4));
       // What the month's recurring payments still ask, beside their
       // heading (owner, 2026-12-02).
       expect(
@@ -726,8 +701,11 @@ void main() {
       expect(find.byKey(ValueKey('used-$tuition')), findsOneWidget);
       expect(bar(clothing).share, closeTo(0.25, 1e-9));
       expect(find.text('₮150,000 of ₮600,000 ready'), findsOneWidget);
-      // Nor the safety net under Saved: it fills rather than empties.
-      expect(find.byKey(ValueKey('used-${id('Safety net')}')), findsNothing);
+      // The safety net's fills: how far along it is, said beside it.
+      expect(
+        find.byKey(ValueKey('toward-${id('Safety net')}')),
+        findsOneWidget,
+      );
       // The list at its top, where no section's name is stuck over rows.
       await shown(tester, find.byKey(ValueKey('category-row-$groceries')));
       double top(Key k) => tester.getTopLeft(find.byKey(k)).dy;
@@ -1480,7 +1458,7 @@ void main() {
         await reload();
         int assigned() => data.budgetAmounts
             .where((b) => !b.date.isBefore(sep) && b.date.month == 9)
-            .fold(0, (sum, b) => sum + b.amount);
+            .fold<int>(0, (sum, b) => sum + b.amount);
         final before = assigned();
         expect(before, greaterThan(0));
         // On the Total row, beside the Assigned total it empties (#762).
@@ -1515,7 +1493,7 @@ void main() {
         );
         expect(
           find.text(
-            'Not assigned goes up ₮50,000.00; ₮100,000.00 was covering what '
+            'Left to assign goes up ₮50,000.00; ₮100,000.00 was covering what '
             'was already spent.',
           ),
           findsOneWidget,
@@ -1613,7 +1591,7 @@ void main() {
         final data = (await tester.runAsync(db.loadLedger))!;
         int assigned(int id) => data.budgetAmounts
             .where((b) => b.categoryId == id && b.date.month == 9)
-            .fold(0, (sum, b) => sum + b.amount);
+            .fold<int>(0, (sum, b) => sum + b.amount);
         expect(assigned(travel), 0);
         expect(assigned(gifts), 0);
         // The tugrik's Assigned is untouched, and its Clear still there.
@@ -1624,8 +1602,8 @@ void main() {
       },
     );
 
-    testWidgets('Assign what’s planned says inside the button when the plans '
-        'are more than is not assigned', (tester) async {
+    testWidgets('Assign what’s planned stops when the money runs out, and ⌘Z '
+        'takes it back (owner, 2026-12-24)', (tester) async {
       final db = await pumpLedger(tester, size: const Size(1440, 960));
       final data = (await tester.runAsync(db.loadLedger))!;
       final groceries = data.categories
@@ -1646,26 +1624,166 @@ void main() {
       );
       await openBudget(tester);
       await settle(tester);
-      final button = find.byKey(const ValueKey('assign-planned'));
-      final warning = find.byKey(const ValueKey('assign-planned-over'));
-      // The warning names the figure the card shows as Not assigned, and
-      // sits inside the button's own outline, under its words (owner,
-      // 2026-11-14: "How would the user know what that text is referring
-      // to?").
-      // And what the click does to it (#468).
-      expect(
-        tester.widget<Text>(warning).data,
-        'Only ₮2,500,000.00 is not assigned, so this makes ₮17,500,000.00 '
-        'assigned too much',
-      );
-      expect(find.descendant(of: button, matching: warning), findsOneWidget);
-      final box = tester.getRect(button), line = tester.getRect(warning);
-      expect(box.contains(line.topLeft), isTrue);
-      expect(box.contains(line.bottomRight), isTrue);
+      Future<int> given() async =>
+          (await tester.runAsync(db.loadLedger))!.budgetAmounts
+              .where((b) => b.categoryId == groceries)
+              .fold<int>(0, (sum, b) => sum + b.amount);
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('assign-planned')));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      // Never more than there is: the ₮2,500,000 less the ₮295,090.50 other
+      // categories had already spent, which counts from the first amount.
+      expect(await given(), 250000000 - 29509050);
+      expect(find.byKey(const ValueKey('assigned-over')), findsNothing);
+      // Nothing is left for the button to do.
+      expect(find.byKey(const ValueKey('assign-planned')), findsNothing);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await given(), 0);
+      expect(find.byKey(const ValueKey('assign-planned')), findsOneWidget);
+      await tidy(tester, db);
+    });
+
+    testWidgets('Short: Take from categories… takes money back from the ones '
+        'picked, with one undo (owner, 2026-12-24)', (tester) async {
+      final db = await pumpLedger(tester, size: const Size(1440, 960));
+      var data = (await tester.runAsync(db.loadLedger))!;
+      int id(String name) =>
+          data.categories.firstWhere((c) => c.name == name).id;
+      final gifts = id('Gifts'), tuition = id('Tuition');
+      final sep = DateTime(2026, 9, 1), end = DateTime(2026, 9, 30);
+      // ₮2,500,000 came in; ₮2,278,259 is given out and ₮571,741
+      // overspent.
+      await tester.runAsync(() async {
+        await db.setPreference(BudgetKeys.began, '2026-09-01');
+        await db.setBudgetAmount(tuition, sep, end, 200000000);
+        await db.setBudgetAmount(gifts, sep, end, 27825900);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await openBudget(tester);
+      await settle(tester);
+      String over() => tester
+          .widget<Text>(find.byKey(const ValueKey('assigned-over')))
+          .data!;
+      expect(find.text('Short'), findsOneWidget);
+      expect(over(), '₮350,000');
+      expect(find.byKey(const ValueKey('assign-planned')), findsNothing);
+      // Left isn't all there: gray on the rows, coral in the total.
+      Color? colorOf(String key) =>
+          tester.widget<Money>(find.byKey(ValueKey(key))).color;
+      expect(colorOf('left-$gifts'), Mid.ink2);
+      expect(colorOf('total-left-MNT'), Mid.coral);
       await expectLater(
         find.byType(LedgerScreen),
-        matchesGoldenFile('goldens/budget_assign_over.png'),
+        matchesGoldenFile('goldens/budget_short.png'),
       );
+
+      final button = find.byKey(const ValueKey('take-back'));
+      Finder left(int c) => find.byKey(ValueKey('take-back-left-$c'));
+      String after() => tester
+          .widget<Text>(find.byKey(const ValueKey('take-back-after')))
+          .data!;
+      // Cancel changes nothing.
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(after(), 'Still short ₮350,000');
+      await tester.tap(find.byKey(const ValueKey('take-back-cancel')));
+      await tester.pumpAndSettle();
+      expect(over(), '₮350,000');
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      // Only what has money left, never one at zero.
+      expect(left(id('Health')), findsNothing);
+      // Past what it has is said, not stopped, and counts only as far as
+      // what it has.
+      await tester.enterText(
+        find.byKey(ValueKey('take-back-$gifts')),
+        '900000',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('₮621,741 more than it has left'), findsOneWidget);
+      expect(after(), 'Still short ₮71,741');
+      await tester.enterText(
+        find.byKey(ValueKey('take-back-$gifts')),
+        '100000',
+      );
+      await tester.pumpAndSettle();
+      expect(after(), 'Still short ₮250,000');
+      // A click on what Tuition has fills in the rest.
+      await tester.tap(left(tuition));
+      await tester.pumpAndSettle();
+      expect(after(), 'No longer short');
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/budget_take_back.png'),
+      );
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('take-back-confirm')));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      Future<int> given(int c) async {
+        data = (await tester.runAsync(db.loadLedger))!;
+        return data.budgetAmounts
+            .where((b) => b.categoryId == c)
+            .fold<int>(0, (sum, b) => sum + b.amount);
+      }
+
+      expect(await given(gifts), 17825900);
+      expect(await given(tuition), 175000000);
+      expect(find.text('Took ₮350,000 from 2 categories'), findsOneWidget);
+      expect(find.text('Left to assign'), findsOneWidget);
+      expect(button, findsNothing);
+      expect(colorOf('left-$gifts'), Mid.green);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await given(gifts), 27825900);
+      expect(await given(tuition), 200000000);
+      expect(over(), '₮350,000');
+      await tidy(tester, db);
+    });
+
+    testWidgets('transactions with no category are counted beside Ledger, and '
+        'the count opens them (owner, 2026-12-24)', (tester) async {
+      final db = await pumpLedger(tester);
+      await openBudget(tester);
+      final count = find.byKey(const ValueKey('waiting-count'));
+      expect(count, findsNothing);
+      await tester.runAsync(() async {
+        final data = await db.loadLedger();
+        final none = await db.createAccount(
+          name: 'Not categorized',
+          type: AccountType.expense,
+        );
+        final checking = data.balanceSheetAccounts.first.id;
+        for (final (day, payee) in [(12, 'Nomin'), (13, 'Taxi')]) {
+          await db.postTransaction(
+            date: DateTime(2026, 9, day),
+            payee: payee,
+            lines: [
+              (accountId: checking, amount: -1800000, cleared: Cleared.cleared),
+              (accountId: none, amount: 1800000, cleared: Cleared.cleared),
+            ],
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(
+        find.descendant(of: count, matching: find.text('2')),
+        findsOneWidget,
+      );
+      // The page says nothing about them itself.
+      expect(find.text('Not categorized'), findsNothing);
+      await tester.tap(count);
+      await tester.pumpAndSettle();
+      expect(find.text('All accounts'), findsWidgets);
+      expect(find.text('Nomin'), findsOneWidget);
+      expect(find.text('Taxi'), findsOneWidget);
+      expect(find.text('Sakura Coffee'), findsNothing);
       await tidy(tester, db);
     });
 
@@ -1736,7 +1854,7 @@ void main() {
     });
 
     testWidgets('a bar: a little over is whole and coral, untouched is '
-        'whole and green; the sum over its income (#460, #465)', (
+        'whole and green; more given out than came in (#460, #465)', (
       tester,
     ) async {
       final db = await pumpLedger(tester, size: const Size(1440, 960));
@@ -1790,9 +1908,8 @@ void main() {
         tester.getSize(find.byKey(ValueKey('used-$groceries'))).width,
       );
       // ₮5,276,000 given out against September's ₮2,500,000, and
-      // categories overspent besides: the result takes Not assigned's
-      // place in the sum (#461): Short (#470). No line of its parts under
-      // it: the lines above it are the parts (#753).
+      // categories overspent besides: Short takes Left to assign's place,
+      // whatever made it (owner, 2026-12-24).
       Future<ShortBy> short() async {
         final now = (await tester.runAsync(db.loadLedger))!;
         return Budget.of(
@@ -1809,13 +1926,8 @@ void main() {
       expect(both.spent, greaterThan(65050));
       expect(both.carried, 0);
       expect(find.text('Short'), findsOneWidget);
-      expect(find.text('Not assigned'), findsNothing);
+      expect(find.text('Left to assign'), findsNothing);
       expect(find.byKey(const ValueKey('assigned-over')), findsOneWidget);
-      expect(find.textContaining('assigned too much'), findsNothing);
-      expect(
-        tester.widget<Text>(find.byKey(const ValueKey('sum-overspent'))).data,
-        tg(both.spent),
-      );
       // Gifts given ₮10 less than there is: what was assigned fits, and
       // the overspending is what's short. It isn't named assigning (the
       // first-time reader: "The problem is spending, not assigning").
@@ -1832,8 +1944,7 @@ void main() {
       final loose = rest < both.loose ? rest : both.loose;
       expect(await short(), ShortBy(spent: rest - loose, loose: loose));
       expect(loose, 0, reason: 'the demo has nothing uncategorized');
-      expect(find.text('Over budget'), findsOneWidget);
-      expect(find.text('Assigned too much'), findsNothing);
+      expect(find.text('Short'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('assigned-over'))).data,
         tg(rest),
@@ -1958,8 +2069,8 @@ void main() {
       // The tugrik line is its own: no dollars in it.
       expect(text('not-assigned'), startsWith('₮'));
 
-      // More assigned than came in: never a minus beside Not assigned;
-      // Assigned too much takes its place, in that currency's sum only.
+      // More assigned than came in: never a minus beside Left to assign;
+      // Short takes its place, for that currency only.
       Future<void> assign(String amount) async {
         await tester.tap(find.byKey(ValueKey('assigned-$insurance')));
         await tester.pumpAndSettle();
@@ -1974,14 +2085,13 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      expect(find.text('Assigned too much'), findsNothing);
+      expect(find.text('Short'), findsNothing);
       await assign('3000');
-      // Dollars are over: no Not assigned for them, since Assigned too
-      // much says it (owner, 2026-11-14).
+      // Dollars are short: no Left to assign for them.
       expect(find.byKey(const ValueKey('not-assigned-USD')), findsNothing);
       expect(text('assigned-over-USD'), r'$500');
-      expect(find.text('Assigned too much'), findsOneWidget);
-      expect(find.text('Not assigned'), findsOneWidget);
+      expect(find.text('Short'), findsOneWidget);
+      expect(find.text('Left to assign'), findsOneWidget);
       expect(find.byKey(const ValueKey('assigned-over')), findsNothing);
       expect(text('not-assigned'), startsWith('₮'));
       // Money still to give out is green, and what was assigned too
@@ -1991,7 +2101,7 @@ void main() {
       expect(inkOf('not-assigned'), Mid.green);
       expect(inkOf('assigned-over-USD'), Mid.coral);
       await assign('120');
-      expect(find.text('Assigned too much'), findsNothing);
+      expect(find.text('Short'), findsNothing);
       expect(text('not-assigned-USD'), r'$2,380');
       expect(inkOf('not-assigned-USD'), Mid.green);
 
@@ -2086,27 +2196,13 @@ void main() {
         const Offset(0, 400),
       );
       await tester.pumpAndSettle();
-      // Two currencies are two columns of one sum (#753): the dollars'
-      // Income on the tugriks' line, to its right, and every name on
-      // one line.
-      final mnt = tester.getRect(find.byKey(const ValueKey('sum-income')));
-      final usd = tester.getRect(find.byKey(const ValueKey('sum-income-USD')));
+      // Two currencies are two figures side by side, each with its name.
+      final mnt = tester.getRect(find.byKey(const ValueKey('not-assigned')));
+      final usd = tester.getRect(
+        find.byKey(const ValueKey('not-assigned-USD')),
+      );
       expect(usd.left, greaterThan(mnt.right));
-      expect((usd.center.dy - mnt.center.dy).abs(), lessThan(1));
-      for (final name in ['Income', 'Assigned', 'Overspent']) {
-        expect(
-          tester
-              .getSize(
-                find.descendant(
-                  of: find.byKey(const ValueKey('budget-sum')),
-                  matching: find.text(name),
-                ),
-              )
-              .height,
-          lessThan(24),
-          reason: name,
-        );
-      }
+      expect((usd.center.dy - mnt.center.dy).abs(), lessThan(2));
       await expectLater(
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/budget_currencies.png'),

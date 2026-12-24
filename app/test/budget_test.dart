@@ -873,9 +873,45 @@ void main() {
     expect((o.income, o.toCome, o.notAssigned), (150000000, 0, 149999900));
     final n = on(nov).pools.first;
     expect(n.fromBefore, 149999900);
-    // November's own pay, on the 25th, is still to come.
+    // November's own pay, on the 25th, is still to come: named, and not
+    // money to assign until it is here.
     expect((n.income, n.toCome), (0, 150000000));
-    expect(n.notAssigned, 299999900);
+    expect(n.notAssigned, 149999900);
+  });
+
+  test('what’s planned is assigned in order until the money runs out', () {
+    CategoryPlan each(int id, int amount) => CategoryPlan(
+      categoryId: id,
+      kind: PlanKind.each,
+      amount: amount,
+      start: oct.start,
+    );
+    // Food was given 100 and spent 400: 300 of its 1,000 covers what it
+    // overspent, which already came off what there is.
+    final d = ledger(
+      plans: [each(food, 1000), each(dining, 500), each(xmas, 500)],
+      amounts: [put(food, oct.start, 100)],
+      rows: [
+        move(DateTime(2026, 10, 2), salary, checking, 2000),
+        move(DateTime(2026, 10, 3), checking, food, 400),
+      ],
+    );
+    final b = of(d, oct);
+    expect(b.lines[food]!.left, -300);
+    expect(assignWithin(b, [food, dining, xmas], 5000), {
+      food: 1000,
+      dining: 500,
+      xmas: 500,
+    });
+    // 600 goes to Food, the 300 left to Dining, nothing to the last.
+    expect(assignWithin(b, [food, dining, xmas], 900), {
+      food: 1000,
+      dining: 300,
+    });
+    expect(assignWithin(b, [dining, food], 500), {dining: 500, food: 400});
+    // With nothing left, only overspending can be covered.
+    expect(assignWithin(b, [dining, food], 0), {food: 400});
+    expect(assignWithin(b, [dining], -100), isEmpty);
   });
 
   test('money out in a currency its category isn\'t in still went out', () {
@@ -2877,8 +2913,8 @@ void main() {
         expect(l.plan!.wentBack, 15000000);
         expect(l.plan!.wentBackOn, DateTime(2026, 10, 9));
         // ₮130,000 spent and ₮120,000 held; the ₮1 pay still to come on
-        // 10.23 counts already.
-        expect(o.notAssigned, -13000000 - 12000000 + 100);
+        // 10.23 isn't money yet.
+        expect(o.notAssigned, -13000000 - 12000000);
         expect(o.pools.first.toCome, 100);
         // Its plan by the month: 10.09's ₮200,000 whole, 10.23's 9 of 14
         // days (to ₮100), and 09.25's already in before the month; each

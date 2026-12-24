@@ -6815,36 +6815,6 @@
       }
     }
   },
-  "planFillOverBy": "Only {amount} is not assigned, so this makes {over} assigned too much",
-  "@planFillOverBy": {
-    "description": "Budget page, inside Assign what's planned, coral: the plans are more than Not assigned; says what the click does. amount is Not assigned as the card shows it; over is how far past it the click goes (#468).",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "over": {
-        "type": "String"
-      }
-    }
-  },
-  "planFillOverNone": "Everything is assigned, so this makes {over} assigned too much",
-  "@planFillOverNone": {
-    "description": "Budget page, inside Assign what's planned, coral, when Not assigned is zero: what the click does (#468).",
-    "placeholders": {
-      "over": {
-        "type": "String"
-      }
-    }
-  },
-  "planFillOverMore": "Nothing is left to assign, so this assigns {over} too much",
-  "@planFillOverMore": {
-    "description": "Budget page, inside Assign what's planned, coral, when the card's result is already below zero, whatever made it (#468, #470).",
-    "placeholders": {
-      "over": {
-        "type": "String"
-      }
-    }
-  },
   "planSplitOnce": "Your Assigned from {month} on is now kept by paycheck, so each paycheck shows its own part. Month totals didn’t change. A copy of your ledger from before is in Backups.",
   "@planSplitOnce": {
     "description": "Popup once, at the first launch that keeps a month's Assigned by paycheck (#468): what the app did to amounts already there. month is a month name (monthNames).",
@@ -7205,27 +7175,6 @@
   "@planEditTip": {
     "description": "Budget page: tooltip on the note under a category's name; clicking it opens Edit with the cursor in the plan's amount"
   },
-  "planFill": "{count, plural, =1{Assign what’s planned · {amount} in 1 category} other{Assign what’s planned · {amount} in {count} categories}}",
-  "@planFill": {
-    "description": "Budget page: button under the top line; assigns every plan's amount that isn't assigned yet this period",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "planFillOver": "Only {amount} is not assigned",
-  "@planFillOver": {
-    "description": "Budget page, the key card: the second line inside the button \"Assign what's planned · ₮5,300,000 in 5 categories\", coral, when the plans come to more than the card's Not assigned figure. {amount} is that Not assigned figure, as the card shows it. Said before the click; the same sentence opens the Move money box's warning (planMoveWarnNotAssigned).",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "planKeyBank": "Bank",
   "@planKeyBank": {
     "description": "Budget page, the key card, first row's label when the ledger has bank accounts but no cash account. Matches the sidebar group."
@@ -7375,7 +7324,7 @@
   "@planSumShortFromPay": {
     "description": "Budget page, the top card's sum (#461): Income + From October − Assigned − Saved − Overspent = Not assigned. As planSumShortFromMonth, when the Budget page is by pay period."
   },
-  "planKeyNotAssigned": "Not assigned",
+  "planKeyNotAssigned": "Left to assign",
   "@planKeyNotAssigned": {
     "description": "Budget page, the key card, the result row's label under the rule: what's free to assign (You have less Assigned). Short."
   },
@@ -7496,6 +7445,92 @@
     "placeholders": {
       "amount": {
         "type": "String"
+      }
+    }
+  },
+  "planFill": "Assign what’s planned",
+  "@planFill": {
+    "description": "Budget page: the filled button beside Left to assign. Gives each category its plan's amount, and stops when the money runs out."
+  },
+  "planTakeFrom": "Take from categories…",
+  "@planTakeFrom": {
+    "description": "Budget page: the button beside Short. Opens a window to pick which categories give money back."
+  },
+  "planTakeTitle": "Take from categories",
+  "@planTakeTitle": {
+    "description": "Title of the window that Take from categories… opens"
+  },
+  "planTakeShort": "Still short {amount}",
+  "@planTakeShort": {
+    "description": "Take from categories window: how short the budget still is with the amounts typed so far",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planTakeEven": "No longer short",
+  "@planTakeEven": {
+    "description": "Take from categories window: the amounts typed cover all of it, exactly"
+  },
+  "planTakeSpare": "Left to assign: {amount}",
+  "@planTakeSpare": {
+    "description": "Take from categories window: the amounts typed are more than it was short, so this much is left to assign",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planTakeLeft": "{amount} left",
+  "@planTakeLeft": {
+    "description": "Take from categories window: what a category has left. A click fills in how much to take.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planTakeFill": "Take what’s needed from here",
+  "@planTakeFill": {
+    "description": "Tooltip on a category's amount left in the Take from categories window"
+  },
+  "planTakePast": "{amount} more than it has left",
+  "@planTakePast": {
+    "description": "Take from categories window, coral, under a category's name: more is typed than it has left",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planTakeConfirm": "Take {amount}",
+  "@planTakeConfirm": {
+    "description": "Take from categories window: the button that does it",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planTook": "{count, plural, =1{Took {amount} from 1 category} other{Took {amount} from {count} categories}}",
+  "@planTook": {
+    "description": "Toast and undo history label after Take from categories…",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerWaitingTip": "{count, plural, =1{1 transaction has no category} other{{count} transactions have no category}}",
+  "@ledgerWaitingTip": {
+    "description": "Sidebar: tooltip on the count beside Ledger; a click lists them",
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   },
@@ -11472,11 +11507,11 @@
       }
     }
   },
-  "planClearBack": "It all goes back to Not assigned.",
+  "planClearBack": "It all goes back to Left to assign.",
   "@planClearBack": {
     "description": "Window before clearing: none of it was covering spending."
   },
-  "planClearPart": "Not assigned goes up {freed}; {covering} was covering what was already spent.",
+  "planClearPart": "Left to assign goes up {freed}; {covering} was covering what was already spent.",
   "@planClearPart": {
     "description": "Window before clearing: only part comes back to Not assigned, because overspent categories' Assigned was covering their spending.",
     "placeholders": {
@@ -12467,38 +12502,6 @@
   "@planBandNoMonth": {
     "description": "Budget page, the band under the sum, under the step's name Build a safety net, while a month of expenses isn't known yet so there is no amount to show: what the safety net is"
   },
-  "planBandFull": "{category} is full: {amount}, a month of expenses.",
-  "@planBandFull": {
-    "description": "A popup after the band's Assign button on the Budget page filled the Safety net category to a month of expenses (Savings step 1). A fact, not praise",
-    "placeholders": {
-      "category": {
-        "type": "String",
-        "example": "Safety net"
-      },
-      "amount": {
-        "type": "String",
-        "example": "₮2,000,000"
-      }
-    }
-  },
-  "planBandFullMonths": "{category} is full: {amount}, {months} months of expenses.",
-  "@planBandFullMonths": {
-    "description": "A popup after the band's Assign button on the Budget page filled the Safety net category to three to six months of expenses (Savings step 3). A fact, not praise",
-    "placeholders": {
-      "category": {
-        "type": "String",
-        "example": "Safety net"
-      },
-      "amount": {
-        "type": "String",
-        "example": "₮12,000,000"
-      },
-      "months": {
-        "type": "int",
-        "example": "6"
-      }
-    }
-  },
   "ledgerRestoreShared": "The other computers and phones that share {folder} get this backup too. What they changed since it was made, and this computer has already brought in, goes back to how the backup has it.",
   "@ledgerRestoreShared": {
     "description": "Restore dialog, a line under its note when this ledger is shared in a synced folder. folder is the folder’s last two parts, such as “My Drive/BetterBudget”.",
@@ -13311,7 +13314,7 @@
   "@phoneWalkAssignNoPay": {"description": "Phone's walkthrough band, the assign step, before any money is there and with no regular income."},
   "phoneWalkDone": "“{step}” done",
   "@phoneWalkDone": {"description": "Phone snack bar after That’s all my bills or That’s all my everyday spending on the walkthrough band, with Undo. step is the step's name, such as Bills.", "placeholders": {"step": {"type": "String"}}},
-  "walkAssignShort": "You’ve assigned more than you have, as the sum above says. Take some back from a category, or wait for more money to come in.",
+  "walkAssignShort": "You’ve assigned more than you have. Take some back from a category, or wait for more money to come in.",
   "@walkAssignShort": {"description": "Walkthrough band, the assign step, when more is assigned than there is (Not assigned below zero). Both computer and phone."},
   "phoneStartRestoreNote": "I have a backup file, saved with Back up to… in Settings. This phone gets its own copy.",
   "@phoneStartRestoreNote": {
@@ -13730,7 +13733,7 @@
       }
     }
   },
-  "settingsHadBeforeSetLeft": "Had before the budget: {amount} · Not assigned is now {left}",
+  "settingsHadBeforeSetLeft": "Had before the budget: {amount} · Left to assign is now {left}",
   "@settingsHadBeforeSetLeft": {
     "description": "Phone Settings: toast after Had before the budget is saved; left is the budget's Not assigned after it, such as ₮2,500,000 or −₮300,000.",
     "placeholders": {
@@ -14461,36 +14464,6 @@
         "type": "String"
       }
     }
-  },
-  "planSpentInMonth": "Spent in {month}",
-  "@planSpentInMonth": {
-    "description": "Budget page, the card beside the top's sum when it has nothing to offer, such as a month that is over (#753): the small label over the large figure of what went out in the period. {month} is the month's name, like November.",
-    "placeholders": {
-      "month": {
-        "type": "String"
-      }
-    }
-  },
-  "planSpentInThisPay": "Spent this pay period",
-  "@planSpentInThisPay": {
-    "description": "As planSpentInMonth, when the Budget page is by pay period and the one shown is today's."
-  },
-  "planSpentInPay": "Spent in that pay period",
-  "@planSpentInPay": {
-    "description": "As planSpentInThisPay, for a pay period that isn't today's."
-  },
-  "planSpentLooseOf": "{loose} of it not yet in a category",
-  "@planSpentLooseOf": {
-    "description": "Budget page, the same card, under the large figure of what was spent: the part of it still in Not categorized. {loose} is an amount.",
-    "placeholders": {
-      "loose": {
-        "type": "String"
-      }
-    }
-  },
-  "planSpentShow": "Show these transactions",
-  "@planSpentShow": {
-    "description": "Budget page, the same card: the link under the figure, which opens the period's transactions in the ledger."
   },
   "rowsBulkActions": "Bulk actions",
   "@rowsBulkActions": {

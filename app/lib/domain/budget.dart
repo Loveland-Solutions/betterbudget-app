@@ -416,8 +416,9 @@ class PlanLine {
 /// (owner, 2026-11-14, #461): income in, less money out, from the day the
 /// budget began. Never the bank: what will happen to an account is the
 /// Ledger's to say. The sum the page draws, which always adds up:
-/// [income] + [toCome] + [fromBefore] − what was assigned in the period
-/// (less what went back) − [overspent] − [loose] = [notAssigned].
+/// [income] + [fromBefore] − what was assigned in the period
+/// (less what went back) − [overspent] − [loose] = [notAssigned]. Income
+/// that hasn't come ([toCome]) is no part of it.
 class BudgetPool {
   const BudgetPool({
     required this.currency,
@@ -448,7 +449,9 @@ class BudgetPool {
   final int income;
 
   /// Regular income the schedules still expect in the period, from today
-  /// on: counted before it arrives.
+  /// on. Not counted in [notAssigned] until it arrives, late or not (owner,
+  /// 2026-12-24: "the absolute worst" a budget can do "is to make them
+  /// think they have more money than they do").
   final int toCome;
 
   /// What the periods before left: income since the budget began that
@@ -478,7 +481,6 @@ class BudgetPool {
   /// assigned in it, less what went back to not assigned inside it.
   int get assigned =>
       income +
-      toCome +
       fromBefore +
       hadBefore +
       exchanged -
@@ -509,8 +511,7 @@ class BudgetPool {
     // budget's first period, which had no October. This period's income
     // covers it first.
     final od = hadBefore < 0 ? -hadBefore : 0;
-    final there =
-        income + toCome + fromBefore + hadBefore + exchanged + out + od;
+    final there = income + fromBefore + hadBefore + exchanged + out + od;
     final carried = there < 0 ? min(-there, short) : 0;
     final overdrawnPart = (od - max(there, 0))
         .clamp(0, short - carried)
@@ -599,6 +600,27 @@ class ShortBy {
       'loose: $loose)';
 }
 
+/// What "Assign what's planned" gives each of [ids], in that order, as its
+/// new Assigned: its plan's amount for as long as there is [free] money,
+/// then what is left of it, then nothing (owner, 2026-12-24: the button
+/// stops when the money runs out). The part that covers an overspent
+/// category takes nothing from [free], since it already came off. A
+/// category whose amount wouldn't change is left out.
+Map<int, int> assignWithin(Budget budget, Iterable<int> ids, int free) {
+  var left = max(free, 0);
+  final out = <int, int>{};
+  for (final id in ids) {
+    final line = budget.lines[id];
+    if (line == null || line.toAssign <= 0) continue;
+    final covers = max(-line.left, 0);
+    final give = min(line.toAssign, covers + left);
+    if (give <= 0) continue;
+    left -= max(give - covers, 0);
+    out[id] = line.assigned + give;
+  }
+  return out;
+}
+
 /// Spent ahead (owner, 2026-11-16, #468: "Say it's ahead, not red"): by a
 /// paycheck, a monthly category spent past its part while its month still
 /// has money took it from the month's next part. Not red, and the top
@@ -628,7 +650,7 @@ Map<int, int> spentAhead(
 
 /// One currency's sum on the Budget page as its boxes read (#461, #470),
 /// worked out once so the computer's page and the phone's show the same
-/// figures and both add up: income and what is still to come, less what
+/// figures and both add up: the income that has come, less what
 /// was [given] (Assigned, with spent ahead counted in), put [aside]
 /// (Saved) and [overspent], is [BudgetPool.notAssigned].
 class BudgetSum {
@@ -1313,23 +1335,10 @@ class Budget {
         currencies.add(a.currency);
       }
     }
-    // Regular income still expected in the period counts from its first
-    // day (owner, 2026-11-14: "The inconvenience of the situation
-    // shouldn't change how a budget should work"); for a period ahead of
-    // today, so does what's expected before it begins.
-    final day = dateOnly(today);
+    // Regular income still expected in the period is said, never counted
+    // (owner, 2026-12-22 and 2026-12-24: only budget what you have); this
+    // took the place of counting it from the period's first day.
     final toCome = periodPay(data, start: s, end: e, today: today).toCome;
-    // From the start of today's own period, so pay that came early in it
-    // is known to have come and isn't expected again (code review).
-    final nowStart = budgetPeriod(day, by).start;
-    final toComeBefore = s.isAfter(nowStart)
-        ? periodPay(
-            data,
-            start: nowStart,
-            end: DateTime(s.year, s.month, s.day - 1),
-            today: today,
-          ).toCome
-        : const <Currency, int>{};
     final pools = [
       for (final c in currencies)
         () {
@@ -1348,16 +1357,15 @@ class Budget {
           }
           final before =
               (incomeBefore[c] ?? 0) +
-              (toComeBefore[c] ?? 0) +
               (exchBefore[c] ?? 0) +
               hadEarlier -
               (looseBefore[c] ?? 0);
-          final income = incomeIn[c] ?? 0, ahead = toCome[c] ?? 0;
+          final income = incomeIn[c] ?? 0;
           final loose = looseIn[c] ?? 0, exchanged = exchIn[c] ?? 0;
           return BudgetPool(
             currency: c,
             income: income,
-            toCome: ahead,
+            toCome: toCome[c] ?? 0,
             fromBefore: before - (givenBefore[c] ?? 0),
             hadBefore: hadIn,
             exchanged: exchanged,
@@ -1367,7 +1375,6 @@ class Budget {
             notAssigned:
                 before +
                 income +
-                ahead +
                 hadIn +
                 exchanged -
                 loose -
