@@ -934,14 +934,38 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
     if (picked != null && mounted) setState(() => _p.weekend = picked);
   }
 
+  /// For a new category made on Budget, the accounts of every currency:
+  /// the one picked sets it. The currency's code tells them apart.
   Future<void> _pickAccounts(Words t) async {
+    final accounts =
+        widget.editing == null && !widget.forEntry && widget.paying == null
+        ? [
+            for (final a in _data.openAccounts)
+              if (Budget.spendable(a, a.currency)) a,
+          ]
+        : _accounts;
+    final several = accounts.map((a) => a.currency).toSet().length > 1;
     final picked = await _pick<int?>(
       t.planAccountPaidFrom,
-      [for (final a in _accounts) (a.id, a.name)],
+      [
+        for (final a in accounts)
+          (a.id, several ? '${a.name} · ${a.currency.code}' : a.name),
+      ],
       chosen: _paidFromId,
       keyPrefix: 'money-account',
     );
-    if (picked != null && mounted) setState(() => _picked = picked);
+    if (picked == null || !mounted) return;
+    final currency = accounts.firstWhere((a) => a.id == picked).currency;
+    setState(() {
+      if (currency != _currency) {
+        _p.currency = currency;
+        // The amounts were in the other currency: typed again.
+        _p.amount.clear();
+        _p.upTo.clear();
+        _tried = false;
+      }
+      _picked = picked;
+    });
   }
 
   // ---------- the page ----------
@@ -1583,8 +1607,10 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
             note?.text ??
             (_tried && _name.text.trim().isEmpty ? t.planEnterName : null);
         // Not once an entry is filed in it: that entry's money is in its
-        // account's currency.
+        // account's currency. A new one's comes with the account picked
+        // (owner, 2026-12-24).
         final offerCurrency =
+            widget.editing != null &&
             !widget.forEntry &&
             widget.paying == null &&
             !_inLedger &&

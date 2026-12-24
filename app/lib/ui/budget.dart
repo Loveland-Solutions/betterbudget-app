@@ -7357,11 +7357,13 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   );
 
   /// The currency, when there are accounts in more than one: before the
-  /// type, whose amount is in it.
+  /// type, whose amount is in it. Only in Edit: a new category's comes with
+  /// the account picked (owner, 2026-12-24).
   List<Widget> _currencyChoice(Words t) {
     final c = widget.category;
-    if (widget.currencies.length < 2 &&
-        widget.currencies.contains(c.currency)) {
+    if (widget.isNew ||
+        widget.currencies.length < 2 &&
+            widget.currencies.contains(c.currency)) {
       return const [];
     }
     return [
@@ -7401,12 +7403,34 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     ];
   }
 
+  /// The accounts offered under Account paid from: for a new category,
+  /// those of every currency it can be in, since the one picked sets it.
+  List<AccountInfo> get _payAccounts => widget.isNew
+      ? [
+          for (final a in widget.data.openAccounts)
+            if (widget.currencies.contains(a.currency) &&
+                Budget.spendable(a, a.currency))
+              a,
+        ]
+      : categoryAccounts(widget.data, _currency).toList();
+
+  void _pickPaidFrom(AccountInfo a) => setState(() {
+    if (a.currency != _currency) {
+      _currency = a.currency;
+      _tried = false;
+      // The amounts were in the other currency: typed again.
+      _p.amount.clear();
+      _p.upTo.clear();
+    }
+    _paidFrom = a.id;
+  });
+
   /// Paid from (#180): one account in its currency, picked from a
   /// dropdown with each one's balance. The one row for both the account its
   /// bills and its forecast spending come out of; any account in its
   /// currency can still pay it.
   Widget _accountsRow(Words t, {String? aside}) {
-    final accounts = categoryAccounts(widget.data, _currency).toList();
+    final accounts = _payAccounts;
     final chosen = widget.data.accounts[_paidFrom];
     final missing = _tried && _wantsPaidFrom;
     return _formRow(
@@ -7424,7 +7448,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             for (final a in accounts)
               MenuItemButton(
                 key: ValueKey('money-account-${a.id}'),
-                onPressed: () => setState(() => _paidFrom = a.id),
+                onPressed: () => _pickPaidFrom(a),
                 style: ButtonStyle(
                   minimumSize: const WidgetStatePropertyAll(Size(320, 34)),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,

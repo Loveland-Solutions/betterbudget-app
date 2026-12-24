@@ -10273,6 +10273,11 @@ The owner, going down the New category form:
   month".
 - **The account is labelled "Account paid from:"** (owner's words) **and is above Amount** on all three types, on the computer and the phone: "the
   account should be above the amount since the account determines the currency."
-- Edit is the same form, so it has all of these.
+- **The account picked sets a new category's currency.** The Currency menu beside the name
+  is gone from New category: Account paid from: lists the accounts of every currency, and
+  one in another currency empties an amount already typed. From a row, only accounts in
+  the row's currency are offered. Edit keeps its Currency menu, so nothing changes a
+  category that already exists.
+- Edit is the same form, so it has the rest of these.
 - The date's calendar opens a row higher than its field, since Due now sits a row lower
   and the calendar covered Cancel; opening the account's list closes it.
