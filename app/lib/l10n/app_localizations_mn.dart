@@ -5055,9 +5055,6 @@ class WordsMn extends Words {
   String get planEdit => 'Засах';
 
   @override
-  String get planEditName => 'Нэр';
-
-  @override
   String get emojiChoose => 'Эможи сонгох';
 
   @override
@@ -5156,36 +5153,19 @@ class WordsMn extends Words {
   String get planNothingSet => 'тогтоогоогүй';
 
   @override
-  String get planEmptyHint =>
-      'Хоосон үлдээвэл хэдийг хуваарилахаа сар бүр өөрөө шийднэ.';
+  String get planAmountVaries =>
+      'Дүн нь өөрчлөгддөг байсан ч зүгээр. Дараа нь засаж болно.';
 
   @override
-  String get planEmptyHintPay =>
-      'Хоосон үлдээвэл хэдийг хуваарилахаа орлогын үе бүрт өөрөө шийднэ.';
+  String get planRollover => 'Үлдсэн мөнгө шилжих үү?';
 
   @override
-  String get planLeftMonthEnd => 'Сарын эцэст үлдсэн нь';
+  String get planRolloverTip =>
+      'Зарцуулаагүй мөнгө ангилалдаа үлдэх эсэх. Жишээ нь, сар дуусахад Хүнс ангилалд ₮20,000 үлджээ. Тийм: ₮20,000 Хүнс ангилалд үлдэнэ. Үгүй: ₮20,000 хуваарилаагүй мөнгө рүү буцна.';
 
   @override
-  String get planLeftPeriodEnd => 'Үеийн эцэст үлдсэн нь';
-
-  @override
-  String get planStaysHere => 'Энд үлдэнэ';
-
-  @override
-  String get planGoesBack => 'Хуваарилаагүй мөнгө рүү буцна';
-
-  @override
-  String get planMoneyIs => 'Энэ мөнгө';
-
-  @override
-  String get planSpentEachMonth => 'Сар бүр зарцуулагдана';
-
-  @override
-  String get planSpentEachPay => 'Цалингийн үе бүрт зарцуулагдана';
-
-  @override
-  String get planBuiltUp => 'Хожим зарцуулахаар хуримтлагдана';
+  String get planRolloverTipPay =>
+      'Зарцуулаагүй мөнгө ангилалдаа үлдэх эсэх. Жишээ нь, орлогын үе дуусахад Хүнс ангилалд ₮20,000 үлджээ. Тийм: ₮20,000 Хүнс ангилалд үлдэнэ. Үгүй: ₮20,000 хуваарилаагүй мөнгө рүү буцна.';
 
   @override
   String get planPaidFromNoneSpend =>
@@ -5206,10 +5186,22 @@ class WordsMn extends Words {
   String get planStopAtHint => 'Энэ хэмжээнд хүрэхэд цааш хуваарилахаа болино.';
 
   @override
-  String get planAmountDue => 'Төлөх дүн';
+  String get planAmount => 'Дүн';
 
   @override
   String get planLabelDueDate => 'Төлөх өдөр';
+
+  @override
+  String get planAmountPerMonth => 'Сарын дүн';
+
+  @override
+  String get planSetAsideOften => 'Энэ мөнгийг хэр олон удаа тусгаарлах вэ';
+
+  @override
+  String get planDueOften => 'Энэ төлбөрийг хэр олон удаа төлөх вэ';
+
+  @override
+  String get planNeedOften => 'Энэ мөнгө хэр олон удаа хэрэгтэй вэ';
 
   @override
   String get planHowOften => 'Давтамж';
@@ -5469,6 +5461,9 @@ class WordsMn extends Words {
   String planTakeOut(String amount, String date) {
     return '$date-ны дотор ойролцоогоор $amount бэлнээр авах хэрэгтэй';
   }
+
+  @override
+  String get planAccountPaidFrom => 'Төлөх данс:';
 
   @override
   String get planLabelPaidFrom => 'Төлөх данс';
@@ -7994,7 +7989,13 @@ class WordsMn extends Words {
   }
 
   @override
-  String get planTypeQ => 'Энэ мөнгийг хэрхэн зарцуулах вэ?';
+  String get planEmoji => 'Ангиллын дүрс';
+
+  @override
+  String get planEmojiHint => 'Нэрийн өмнө харуулах жижиг дүрс (заавал биш).';
+
+  @override
+  String get planTypeQ => 'Төсвийн ангиллын төрлийг сонгоно уу:';
 
   @override
   String get planTypeDay => 'Хэрэгцээгээр зарцуулах';
@@ -8024,9 +8025,6 @@ class WordsMn extends Words {
 
   @override
   String get planTypeGoalFor => 'Зөөврийн компьютер, жил бүрийн Шинэ жил';
-
-  @override
-  String get planAmountReady => 'Бэлэн байх дүн';
 
   @override
   String get planReadyBy => 'Бэлэн болох өдөр';

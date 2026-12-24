@@ -243,6 +243,46 @@ void main() {
     expect(find.text('→ Dollars'), findsNothing);
   });
 
+  testWidgets('a new category is in the currency of the account it is paid '
+      'from (owner, 2026-12-24)', (tester) async {
+    final base = previewSnapshot(DateTime(2026, 10, 7, 8, 10));
+    final store = await pumpPhone(
+      tester,
+      snapshot: PhoneSnapshot(
+        madeAt: base.madeAt,
+        categories: base.categories,
+        accounts: [
+          ...base.accounts.take(2),
+          const PhoneAccount(
+            id: 'usd',
+            name: 'Dollars',
+            balanceMinor: 50000,
+            currency: Currency.usd,
+          ),
+        ],
+      ),
+    );
+    await toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('budget-new-category')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('money-currency')), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('new-category-name')),
+      'Trip',
+    );
+    await scrollTo(tester, const ValueKey('money-accounts'));
+    await tester.tap(find.byKey(const ValueKey('money-accounts')));
+    await tester.pumpAndSettle();
+    expect(find.text('TDB Checking · MNT'), findsOneWidget);
+    await tester.tap(find.text('Dollars · USD'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('plan-amount')), '20');
+    await tester.tap(find.byKey(const ValueKey('new-category-add')));
+    await tester.pumpAndSettle();
+    expect(store.made.single.currency, Currency.usd);
+    expect(store.made.single.plan!.amount, 2000);
+  });
+
   testWidgets('a refund to an overspent category says what it leaves', (
     tester,
   ) async {

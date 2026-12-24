@@ -111,6 +111,7 @@ class _HowOftenRows extends StatelessWidget {
     this.labelWidth = 214,
     this.repeatLabel,
     this.daysLabel,
+    this.title,
     this.howOftenTip,
     this.dateTip,
     this.weekendTip,
@@ -171,6 +172,9 @@ class _HowOftenRows extends StatelessWidget {
 
   /// What the dropdown says when [extra]'s choice is the one picked.
   final String? repeatLabel;
+
+  /// The dropdown's label; null: How often, an income's.
+  final String? title;
 
   /// What an ⓘ beside each of these says; null: no ⓘ there (a category's
   /// Edit has none). The date's is not shown for twice a month or dates,
@@ -275,7 +279,7 @@ class _HowOftenRows extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         formRow(
-          t.planHowOften,
+          title ?? t.planHowOften,
           tip: howOftenTip,
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -468,7 +472,8 @@ class _HowOftenRows extends StatelessWidget {
                         focusNode: dateFocus,
                         today: today,
                         small: true,
-                        // Beside, not under: under it are Paid from and Save.
+                        // Beside, not under: under it are the rest of
+                        // the form and Save.
                         calendarBeside: true,
                         wanted: wrongDate,
                         onSubmitted: onSave,

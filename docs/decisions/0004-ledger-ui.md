@@ -10245,3 +10245,74 @@ day-to-day money out a bit each day and leaves money built up in the account.
 - This replaces the names in "The four kinds of category have names" and "The kinds are
   Costs that come up and Savings goal" for these two. The Mongolian words wait for Tanan
   (#90).
+
+## New category: its heading, name, emoji and amount note (owner, 2026-12-24)
+
+The owner, going down the New category form:
+
+- **The heading over the cards is "Choose a budget category type:"** (owner's words), in
+  place of "How will this money be spent?", on the computer and the phone.
+- **The name has a title, "Category name"** (owner's words), and a box, on the computer and
+  the phone: "I don't like how every field has a title except for this one." This replaces
+  the name as a large heading with only a hint in it, in Edit too.
+- **The name field is 340 points at most.**
+  "I don't like that the name field goes across the entire screen. We should have a name
+  field with a reasonable limitation." A longer name still fits; it scrolls.
+- **The emoji has a row of its own, labelled Category Icon** (owner's words),
+  above the name it goes before, with "A small icon to show before the name (optional)."
+  (owner's words) beside it until one is picked. "I don't really know what it's for until I click on it. Maybe we should have it on a
+  separate row so that we can have a text label on it." This replaces the square before
+  the name in Edit and New category (#486), on the computer and the phone.
+- **Beside an empty amount: "It's okay if the amount varies. You can update the amount
+  later."** (owner's words), for As needed and Recurring payment, on the computer and the
+  phone; not for a Savings goal. It replaces "Leave it empty and you choose each month how
+  much to assign." Leaving an As needed amount empty still works as before.
+- **The amount is labelled "Amount"**, in place of "Set aside each month", "Amount due" and
+  "Amount to have ready" ("a better phrase that fits all three category types. Don't be
+  clever, be intuitive and efficient"). A payment's and a goal's worked-out line keeps "Set
+  aside each month". As needed then became **Amount per month**, next.
+- **As needed asks only how much per month.** The owner: "Pay period doesn't really work
+  because they might have multiple jobs or sources of income. We may still display in the
+  budget by pay period, but let's leave that out. Let's just ask how much per month for
+  now. Unless the committee thinks that a mistake." The budget expert, UX writer,
+  interaction designer and first-time user all said it isn't one. With nothing left to
+  pick, the row under the amount is gone and the label says the month. This replaces, for
+  new amounts, the choice of 2026-10-05 (Jeff and Jenny) and starting on the period on
+  screen. Seen by paycheck, a monthly amount shows its share by days, as before. Not
+  possible any more for a new category: exactly the same amount every paycheck.
+- **A category already saved per pay period keeps it.** Its Edit still has the period, as
+  **How often you set this money aside**, and saves unchanged unless it's changed there.
+- **The account is labelled "Account paid from:"** (owner's words) **and is above Amount** on all three types, on the computer and the phone: "the
+  account should be above the amount since the account determines the currency."
+- **The account picked sets a new category's currency.** The Currency menu beside the name
+  is gone from New category: Account paid from: lists the accounts of every currency, and
+  one in another currency empties an amount already typed. From a row, only accounts in
+  the row's currency are offered. Edit keeps its Currency menu, so nothing changes a
+  category that already exists.
+- Edit is the same form, so it has the rest of these.
+- **A label for each type replaces "How often"**, on the computer and the phone:
+  **How often this payment is due** (Recurring payment) and **How often you need this
+  money** (Savings goal). The owner: "the labels should stand alone. 'How often' only
+  makes sense if I then go to the drop down." Rejected: "Recurrence" (theirs, withdrawn)
+  and one label for all three. The regular income form still says How often.
+- **Rollover?**, Yes or No, with an ⓘ that says what it is, is the one question As needed
+  asks about a month's leftovers, on the computer and the phone. It replaces "This money
+  is · Spent each month | Built up for something later" (that morning's) and "What's left
+  at month's end · Stays here | Goes back to not assigned". The owner: "This label doesn't
+  standalone. We can maybe just call it 'Rollover?' and put a tooltip explaining what
+  rollover is", and of the other, "This seems unnecessary." Offered as a second question
+  beside it, "Spent every month?", and turned down. It starts on Yes, as what's left did.
+- **The forecast takes an As needed amount out day by day, Yes or No.** With one question it
+  can't tell groceries that roll over from money kept for car repairs, so it takes the side
+  already chosen: too little money rather than too much. Money kept for something later is a
+  Savings goal. A new As needed category isn't asked Most it holds and never says building
+  up.
+- **A category saved as built up for later stays one**: its Edit shows Rollover? on Yes and
+  Most it holds, and saves unchanged. Answered No, it is spent each month like the others.
+- **The house on Recurring payment has no chimney.** The owner: "Is this home symbol
+  universal or just American?" A plain house with a pointed roof is the home sign on
+  phones and maps everywhere; the chimney was the Western part. Weighed against an
+  apartment building, nearer to how people live in Ulaanbaatar, which at this size could be
+  an office or a bank.
+- The date's calendar opens a row higher than its field, since Due now sits a row lower
+  and the calendar covered Cancel; opening the account's list closes it.

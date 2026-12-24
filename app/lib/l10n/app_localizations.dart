@@ -2351,7 +2351,7 @@ abstract class Words {
   /// **'Delete…'**
   String get planDeleteMenu;
 
-  /// Budget page, new category form: field hint
+  /// New category and a category's Edit: title of the name field
   ///
   /// In en, this message translates to:
   /// **'Category name'**
@@ -2642,7 +2642,7 @@ abstract class Words {
   /// Savings page, safety net step: guidance when the category uses every account; Edit and Paid from are the Budget page’s own words
   ///
   /// In en, this message translates to:
-  /// **'Keeping it in a savings account? On the Budget page, open {category}’s Edit and set Paid from to that account. This step then shows how much you’ve moved there.'**
+  /// **'Keeping it in a savings account? On the Budget page, open {category}’s Edit and set “Account paid from” to that account. This step then shows how much you’ve moved there.'**
   String planFundSetPaidFrom(String category);
 
   /// Savings page, safety net step: money not assigned in the budget, above a button offering to assign it to the safety net
@@ -7312,12 +7312,6 @@ abstract class Words {
   /// **'Edit'**
   String get planEdit;
 
-  /// Budget page, Edit under a category's row: label over the field with the category's name
-  ///
-  /// In en, this message translates to:
-  /// **'Name'**
-  String get planEditName;
-
   /// The square before a category's name (Budget page row, Edit, New category): a click opens the emoji list (#486)
   ///
   /// In en, this message translates to:
@@ -7474,7 +7468,7 @@ abstract class Words {
   /// **'Yes'**
   String get planYes;
 
-  /// Budget page, Edit under a category's row: label of the amount field (No), and of the worked-out amount (Yes), when the budget runs by month
+  /// Budget page, Edit under a category's row: label of the worked-out amount of a Recurring payment or a Savings goal, when the budget runs by month
   ///
   /// In en, this message translates to:
   /// **'Set aside each month'**
@@ -7492,65 +7486,29 @@ abstract class Words {
   /// **'nothing set'**
   String get planNothingSet;
 
-  /// Budget page, Edit under a category's row: note beside the empty monthly amount
+  /// New category window and a category's Edit, As needed and Recurring payment: note beside the amount while it is empty
   ///
   /// In en, this message translates to:
-  /// **'Leave it empty and you choose each month how much to assign.'**
-  String get planEmptyHint;
+  /// **'It’s okay if the amount varies. You can update the amount later.'**
+  String get planAmountVaries;
 
-  /// Budget page, Edit under a category's row: the same, by pay period
+  /// New category window and a category's Edit, As needed: Yes or No, whether what a month leaves unspent stays in the category
   ///
   /// In en, this message translates to:
-  /// **'Leave it empty and you choose each pay period how much to assign.'**
-  String get planEmptyHintPay;
+  /// **'Rollover?'**
+  String get planRollover;
 
-  /// Budget page, Edit under a category's row: label of the carry-over choice, by month
+  /// Tooltip on Rollover?, explaining what it is
   ///
   /// In en, this message translates to:
-  /// **'What’s left at month’s end'**
-  String get planLeftMonthEnd;
+  /// **'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.'**
+  String get planRolloverTip;
 
-  /// Budget page, Edit under a category's row: label of the carry-over choice, by pay period
+  /// Tooltip on Rollover?, for a category saved with an amount per pay period
   ///
   /// In en, this message translates to:
-  /// **'What’s left at the period’s end'**
-  String get planLeftPeriodEnd;
-
-  /// Budget page, Edit under a category's row: the first carry-over answer, the default: what the category didn't spend stays in it
-  ///
-  /// In en, this message translates to:
-  /// **'Stays here'**
-  String get planStaysHere;
-
-  /// Budget page, Edit under a category's row: the second carry-over answer: when a period ends, what wasn't spent returns to the money not assigned
-  ///
-  /// In en, this message translates to:
-  /// **'Goes back to not assigned'**
-  String get planGoesBack;
-
-  /// Budget page, Edit under a category's row: label of the choice between money spent within each period and money built up for later (#404)
-  ///
-  /// In en, this message translates to:
-  /// **'This money is'**
-  String get planMoneyIs;
-
-  /// Budget page, Edit under a category's row: the first answer to This money is, the default, by month: groceries, gas, household — it goes out within the month it is assigned in
-  ///
-  /// In en, this message translates to:
-  /// **'Spent each month'**
-  String get planSpentEachMonth;
-
-  /// Budget page, Edit under a category's row: the same answer for a category budgeted by pay period
-  ///
-  /// In en, this message translates to:
-  /// **'Spent each pay period'**
-  String get planSpentEachPay;
-
-  /// Budget page, Edit under a category's row: the second answer to This money is: car repairs, a new fridge — the money sits in the account instead of going out this period
-  ///
-  /// In en, this message translates to:
-  /// **'Built up for something later'**
-  String get planBuiltUp;
+  /// **'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the pay period ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.'**
+  String get planRolloverTipPay;
 
   /// Budget page, Edit under a category's row: beside Paid from with no account chosen, for a set amount spent each period. Without an account the forecast has nowhere to take the money from, so the category changes no chart at all (#404).
   ///
@@ -7558,7 +7516,7 @@ abstract class Words {
   /// **'Choose an account and this spending comes out of its forecast a day at a time.'**
   String get planPaidFromNoneSpend;
 
-  /// Budget page, Edit under a category's row: beside Paid from, what Built up for something later means for that account's forecast
+  /// Budget page, Edit under a category's row: beside Paid from, what a category saved as built up for later means for that account's forecast
   ///
   /// In en, this message translates to:
   /// **'It sits in {account} until a payment or a row spends it, so the forecast leaves it there.'**
@@ -7582,11 +7540,11 @@ abstract class Words {
   /// **'When it holds this much, nothing more is set aside.'**
   String get planStopAtHint;
 
-  /// Budget page, Edit under a category's row (Yes): label of the amount field
+  /// New category window and a category's Edit: label of the amount field, the same for all three types; How often is under it
   ///
   /// In en, this message translates to:
-  /// **'Amount due'**
-  String get planAmountDue;
+  /// **'Amount'**
+  String get planAmount;
 
   /// Budget page, Edit under a category's row (Yes): label of the date field and the How often dropdown beside it
   ///
@@ -7594,7 +7552,31 @@ abstract class Words {
   /// **'Due'**
   String get planLabelDueDate;
 
-  /// Budget page, Edit under a category's row (Yes): label of the dropdown Once · Every month … Every 3 years
+  /// New category window and a category's Edit, As needed: the amount's label. The other two types say Amount
+  ///
+  /// In en, this message translates to:
+  /// **'Amount per month'**
+  String get planAmountPerMonth;
+
+  /// A category's Edit, As needed, only when it was saved with an amount per pay period: label of the dropdown Every month · Every pay period
+  ///
+  /// In en, this message translates to:
+  /// **'How often you set this money aside'**
+  String get planSetAsideOften;
+
+  /// New category window and a category's Edit, Recurring payment: label of the dropdown Once · Every month … Every year
+  ///
+  /// In en, this message translates to:
+  /// **'How often this payment is due'**
+  String get planDueOften;
+
+  /// New category window and a category's Edit, Savings goal: label of the dropdown Once · Every month … Every year
+  ///
+  /// In en, this message translates to:
+  /// **'How often you need this money'**
+  String get planNeedOften;
+
+  /// Regular income form: label of the dropdown of how often it comes
   ///
   /// In en, this message translates to:
   /// **'How often'**
@@ -7983,7 +7965,13 @@ abstract class Words {
   /// **'You’ll need to take out about {amount} by {date}'**
   String planTakeOut(String amount, String date);
 
-  /// Budget page, Edit under a category's row, both answers: label of the dropdown of checkboxes over the accounts in the category's currency (cash, bank and cards), all checked to begin with; a dated plan's bill is scheduled in the one account left checked
+  /// New category window and a category's Edit, all three types: label of the dropdown of accounts, above Amount, since the account says the currency
+  ///
+  /// In en, this message translates to:
+  /// **'Account paid from:'**
+  String get planAccountPaidFrom;
+
+  /// Phone, the entry screen: label of the row with the account a transaction is paid from
   ///
   /// In en, this message translates to:
   /// **'Paid from'**
@@ -11357,10 +11345,22 @@ abstract class Words {
   /// **'{amount} a month now goes to your goals. If it comes out of the extra, these dates come later.'**
   String goalsFromExtraMany(String amount);
 
+  /// New category window and a category's Edit: label of the row whose button opens the emoji list
+  ///
+  /// In en, this message translates to:
+  /// **'Category Icon'**
+  String get planEmoji;
+
+  /// New category window and a category's Edit: beside the empty emoji button; gone once one is picked
+  ///
+  /// In en, this message translates to:
+  /// **'A small icon to show before the name (optional).'**
+  String get planEmojiHint;
+
   /// New category window and a category's Edit: heading over the three type cards (#429)
   ///
   /// In en, this message translates to:
-  /// **'How will this money be spent?'**
+  /// **'Choose a budget category type:'**
   String get planTypeQ;
 
   /// Type card, and the heading of its section on Budget: a category with no date, spent each month (groceries, gas) or built up for something later (car repairs)
@@ -11369,7 +11369,7 @@ abstract class Words {
   /// **'As needed'**
   String get planTypeDay;
 
-  /// Budget page, on the row of an As needed category answered “Built up for something later” (car repairs): what it holds is kept for later, not this month's to spend. Lowercase, after the name.
+  /// Budget page, on the row of an As needed category saved as built up for later (car repairs): what it holds is kept for later, not this month's to spend. Lowercase, after the name.
   ///
   /// In en, this message translates to:
   /// **'building up'**
@@ -11416,12 +11416,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'A laptop, Christmas every year'**
   String get planTypeGoalFor;
-
-  /// A goal's form: label of its amount (a bill's is Amount due; nothing is owed on a goal)
-  ///
-  /// In en, this message translates to:
-  /// **'Amount to have ready'**
-  String get planAmountReady;
 
   /// A goal's form: label of its date (a bill's is Due)
   ///
@@ -13652,13 +13646,13 @@ abstract class Words {
   /// In place of forecastPutAside when the categories hold more than the account they are paid from has today (#417): the money may be in another account, or may have been spent. names is a list of category names.
   ///
   /// In en, this message translates to:
-  /// **'{amount} is put aside for later in {names}, more than {account} holds today. If the money is in another account, change Paid from.'**
+  /// **'{amount} is put aside for later in {names}, more than {account} holds today. If the money is in another account, change “Account paid from”.'**
   String forecastPutAsideMore(String amount, String names, String account);
 
   /// Forecast, under the chart of the account pay goes into (#417): the Safety net has money and no Paid from account, and there are several bank accounts it could be in. Paid from is the field in the category's Edit. name is the Safety net's name.
   ///
   /// In en, this message translates to:
-  /// **'{amount} is put aside in {name}. To show which account holds that money, choose Paid from in {name}.'**
+  /// **'{amount} is put aside in {name}. To show which account holds that money, choose “Account paid from” in {name}.'**
   String forecastPutAsideNoAccount(String amount, String name);
 
   /// Forecast, the box that opens from the “Spending” chip: the second worst-case switch, a checkbox (#760). On, everything in As needed categories built up for something later and in Savings goals paid from this account is counted as spent today. Shown only while one of them has money in it.

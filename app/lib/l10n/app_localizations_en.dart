@@ -1921,7 +1921,7 @@ class WordsEn extends Words {
 
   @override
   String planFundSetPaidFrom(String category) {
-    return 'Keeping it in a savings account? On the Budget page, open $category’s Edit and set Paid from to that account. This step then shows how much you’ve moved there.';
+    return 'Keeping it in a savings account? On the Budget page, open $category’s Edit and set “Account paid from” to that account. This step then shows how much you’ve moved there.';
   }
 
   @override
@@ -5232,9 +5232,6 @@ class WordsEn extends Words {
   String get planEdit => 'Edit';
 
   @override
-  String get planEditName => 'Name';
-
-  @override
   String get emojiChoose => 'Choose an emoji';
 
   @override
@@ -5332,36 +5329,19 @@ class WordsEn extends Words {
   String get planNothingSet => 'nothing set';
 
   @override
-  String get planEmptyHint =>
-      'Leave it empty and you choose each month how much to assign.';
+  String get planAmountVaries =>
+      'It’s okay if the amount varies. You can update the amount later.';
 
   @override
-  String get planEmptyHintPay =>
-      'Leave it empty and you choose each pay period how much to assign.';
+  String get planRollover => 'Rollover?';
 
   @override
-  String get planLeftMonthEnd => 'What’s left at month’s end';
+  String get planRolloverTip =>
+      'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.';
 
   @override
-  String get planLeftPeriodEnd => 'What’s left at the period’s end';
-
-  @override
-  String get planStaysHere => 'Stays here';
-
-  @override
-  String get planGoesBack => 'Goes back to not assigned';
-
-  @override
-  String get planMoneyIs => 'This money is';
-
-  @override
-  String get planSpentEachMonth => 'Spent each month';
-
-  @override
-  String get planSpentEachPay => 'Spent each pay period';
-
-  @override
-  String get planBuiltUp => 'Built up for something later';
+  String get planRolloverTipPay =>
+      'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the pay period ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to not assigned.';
 
   @override
   String get planPaidFromNoneSpend =>
@@ -5383,10 +5363,22 @@ class WordsEn extends Words {
       'When it holds this much, nothing more is set aside.';
 
   @override
-  String get planAmountDue => 'Amount due';
+  String get planAmount => 'Amount';
 
   @override
   String get planLabelDueDate => 'Due';
+
+  @override
+  String get planAmountPerMonth => 'Amount per month';
+
+  @override
+  String get planSetAsideOften => 'How often you set this money aside';
+
+  @override
+  String get planDueOften => 'How often this payment is due';
+
+  @override
+  String get planNeedOften => 'How often you need this money';
 
   @override
   String get planHowOften => 'How often';
@@ -5648,6 +5640,9 @@ class WordsEn extends Words {
   String planTakeOut(String amount, String date) {
     return 'You’ll need to take out about $amount by $date';
   }
+
+  @override
+  String get planAccountPaidFrom => 'Account paid from:';
 
   @override
   String get planLabelPaidFrom => 'Paid from';
@@ -8270,7 +8265,14 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planTypeQ => 'How will this money be spent?';
+  String get planEmoji => 'Category Icon';
+
+  @override
+  String get planEmojiHint =>
+      'A small icon to show before the name (optional).';
+
+  @override
+  String get planTypeQ => 'Choose a budget category type:';
 
   @override
   String get planTypeDay => 'As needed';
@@ -8301,9 +8303,6 @@ class WordsEn extends Words {
 
   @override
   String get planTypeGoalFor => 'A laptop, Christmas every year';
-
-  @override
-  String get planAmountReady => 'Amount to have ready';
 
   @override
   String get planReadyBy => 'Ready by';
@@ -10313,12 +10312,12 @@ class WordsEn extends Words {
 
   @override
   String forecastPutAsideMore(String amount, String names, String account) {
-    return '$amount is put aside for later in $names, more than $account holds today. If the money is in another account, change Paid from.';
+    return '$amount is put aside for later in $names, more than $account holds today. If the money is in another account, change “Account paid from”.';
   }
 
   @override
   String forecastPutAsideNoAccount(String amount, String name) {
-    return '$amount is put aside in $name. To show which account holds that money, choose Paid from in $name.';
+    return '$amount is put aside in $name. To show which account holds that money, choose “Account paid from” in $name.';
   }
 
   @override

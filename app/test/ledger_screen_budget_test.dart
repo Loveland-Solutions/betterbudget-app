@@ -814,59 +814,53 @@ void main() {
       await reload();
       expect(data.plans[gifts]!.kind, PlanKind.each);
 
-      // This money is, on its own, is a change worth saving: nothing else
-      // about the plan moves with it, so a Save that only noticed the
-      // other answers wrote nothing at all and the row snapped back
-      // (#404, code review).
-      // A limit typed while it was Built up stays in view on the way back:
-      // it would still apply, unseen (both reviews, 2026-12-24).
-      await editCategory(tester, 'Groceries');
-      await shown(tester, find.byKey(const ValueKey('plan-built-up')));
-      await tester.tap(find.byKey(const ValueKey('plan-built-up')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(const ValueKey('plan-up-to')),
-          matching: find.byType(EditableText),
-          matchRoot: true,
+      // Rollover? is the one question about what a month leaves (owner,
+      // 2026-12-24). A category saved before then as built up for later
+      // stays one when its Edit is saved, with its limit in view: nothing
+      // asks about it, so nothing may change it unseen.
+      await tester.runAsync(
+        () => db.changeCategoryPlan(
+          groceries,
+          CategoryPlan(
+            categoryId: groceries,
+            kind: PlanKind.each,
+            amount: 90000000,
+            start: data.plans[groceries]!.start,
+            spentEach: false,
+            upTo: 300000000,
+          ),
+          DateTime(2026, 9, 16),
         ),
-        '300000',
       );
-      await shown(tester, find.byKey(const ValueKey('plan-spent-each')));
-      await tester.tap(find.byKey(const ValueKey('plan-spent-each')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('plan-up-to')), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await editCategory(tester, 'Groceries');
-      expect(data.plans[groceries]!.spentEach, isTrue);
-      await reveal(tester, find.byKey(const ValueKey('plan-built-up')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('plan-built-up')));
-      await tester.pumpAndSettle();
-      await save();
-      await reload();
-      expect(data.plans[groceries]!.spentEach, isFalse);
-      expect(data.plans[groceries]!.amount, 90000000);
-      // And back again, which is the way the Safety net has to come after
-      // the v25 upgrade decided for it.
-      await editCategory(tester, 'Groceries');
-      await reveal(tester, find.byKey(const ValueKey('plan-spent-each')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('plan-spent-each')));
-      await tester.pumpAndSettle();
-      await save();
-      await reload();
-      expect(data.plans[groceries]!.spentEach, isTrue);
+      await settle(tester);
+      Future<void> press(String key) async {
+        await reveal(tester, find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
 
-      // Groceries no longer carries over; Esc on another leaves it alone.
       await editCategory(tester, 'Groceries');
-      await reveal(tester, find.byKey(const ValueKey('plan-carry-off')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('plan-carry-off')));
-      await tester.pumpAndSettle();
+      expect(find.text('Rollover?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('plan-up-to')), findsOneWidget);
+      // No and back to Yes leaves it as it was.
+      await press('plan-carry-off');
+      await press('plan-carry-on');
+      await type('plan-amount', '800000');
       await save();
       await reload();
+      expect(data.plans[groceries]!.amount, 80000000);
+      expect(data.plans[groceries]!.spentEach, isFalse);
+      expect(data.plans[groceries]!.rollover, isTrue);
+
+      // No: it goes back when the month ends, so the forecast takes it out
+      // day by day. Yes again keeps it, and the forecast still does.
+      await editCategory(tester, 'Groceries');
+      await press('plan-carry-off');
+      await type('plan-amount', '900000');
+      await save();
+      await reload();
+      expect(data.plans[groceries]!.spentEach, isTrue);
       expect(data.plans[groceries]!.rollover, isFalse);
       // Assigned already says ₮900,000: only what the plan adds (#467).
       expect(
@@ -1262,13 +1256,15 @@ void main() {
       expect(data.plans[tuition], isNull);
       expect(bills(), isEmpty);
 
-      // Gifts, a fund: a set amount up to what it holds at most.
+      // Gifts, saved as built up for later: a set amount up to what it holds
+      // at most.
+      await tester.runAsync(
+        () => db.setPreference(BudgetKeys.fund(gifts), 'yes'),
+      );
+      await settle(tester);
       await editCategory(tester, 'Gifts');
       // With the step band over the tabs (#487) the list is two rows
       // shorter, and the card can sit under the section's name.
-      await shown(tester, find.byKey(const ValueKey('plan-built-up')));
-      await tester.tap(find.byKey(const ValueKey('plan-built-up')));
-      await tester.pumpAndSettle();
       await type('plan-amount', '50000');
       await type('plan-up-to', '200000');
       await save();
@@ -1829,324 +1825,345 @@ void main() {
       await tidy(tester, db);
     });
 
-    testWidgets(
-      'a category’s currency and accounts: two pools, the checklist',
-      (tester) async {
-        final db = await pumpLedger(tester);
-        // A dollar account, and $2,500 of income paid into it in
-        // September: what there is to assign in dollars is the dollars
-        // that came in, never what an account holds (#461).
+    testWidgets('a category’s currency and accounts: two pools, the checklist', (
+      tester,
+    ) async {
+      final db = await pumpLedger(tester);
+      // A dollar account, and $2,500 of income paid into it in
+      // September: what there is to assign in dollars is the dollars
+      // that came in, never what an account holds (#461).
+      await tester.runAsync(() async {
+        final afcu = await db.createAccount(
+          name: 'AFCU Checking',
+          type: AccountType.asset,
+          currency: Currency.usd,
+        );
+        await db.postOpeningBalance(
+          accountId: afcu,
+          date: DateTime(2026, 9, 1),
+          balance: 900000,
+        );
+        await db.postSimple(
+          accountId: afcu,
+          date: DateTime(2026, 9, 5),
+          today: DateTime(2026, 9, 16),
+          payee: 'Consulting',
+          counterAccountId: await db.incomeCategory(),
+          amount: 250000,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      await openBudget(tester);
+      var data = (await tester.runAsync(db.loadLedger))!;
+      Future<void> reload() async =>
+          data = (await tester.runAsync(db.loadLedger))!;
+      int id(String name) =>
+          data.categories.firstWhere((c) => c.name == name).id;
+      int account(String name) =>
+          data.openAccounts.firstWhere((a) => a.name == name).id;
+      Future<void> click(String key) async {
+        await shown(tester, find.byKey(ValueKey(key)));
         await tester.runAsync(() async {
-          final afcu = await db.createAccount(
-            name: 'AFCU Checking',
-            type: AccountType.asset,
-            currency: Currency.usd,
-          );
-          await db.postOpeningBalance(
-            accountId: afcu,
-            date: DateTime(2026, 9, 1),
-            balance: 900000,
-          );
-          await db.postSimple(
-            accountId: afcu,
-            date: DateTime(2026, 9, 5),
-            today: DateTime(2026, 9, 16),
-            payee: 'Consulting',
-            counterAccountId: await db.incomeCategory(),
-            amount: 250000,
-          );
+          await tester.tap(find.byKey(ValueKey(key)));
           await Future<void>.delayed(const Duration(milliseconds: 300));
         });
         await tester.pumpAndSettle();
-        await openBudget(tester);
-        var data = (await tester.runAsync(db.loadLedger))!;
-        Future<void> reload() async =>
-            data = (await tester.runAsync(db.loadLedger))!;
-        int id(String name) =>
-            data.categories.firstWhere((c) => c.name == name).id;
-        int account(String name) =>
-            data.openAccounts.firstWhere((a) => a.name == name).id;
-        Future<void> click(String key) async {
-          await shown(tester, find.byKey(ValueKey(key)));
-          await tester.runAsync(() async {
-            await tester.tap(find.byKey(ValueKey(key)));
-            await Future<void>.delayed(const Duration(milliseconds: 300));
-          });
-          await tester.pumpAndSettle();
-        }
+      }
 
-        String text(String key) =>
-            tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+      String text(String key) =>
+          tester.widget<Text>(find.byKey(ValueKey(key))).data!;
 
-        // Each currency has its own sum in the top card.
-        expect(text('not-assigned'), startsWith('₮'));
-        expect(text('not-assigned-USD'), r'$2,500');
+      // Each currency has its own sum in the top card.
+      expect(text('not-assigned'), startsWith('₮'));
+      expect(text('not-assigned-USD'), r'$2,500');
 
-        // A new category in dollars.
-        await tester.tap(find.byKey(const ValueKey('add-category')));
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const ValueKey('edit-name')),
-          'Car insurance',
-        );
-        // The currency is picked from a dropdown.
-        await tester.tap(find.byKey(const ValueKey('money-currency')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('money-currency-USD')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('new-category-add')));
-        await settle(tester);
-        await tester.pump(const Duration(seconds: 7)); // the toast goes
-        await tester.pumpAndSettle();
-        await reload();
-        final insurance = id('Car insurance');
-        expect(
-          find.byKey(ValueKey('category-editor-$insurance')),
-          findsNothing,
-        );
-        expect(data.accounts[insurance]!.currency, Currency.usd);
+      // A new category in dollars.
+      await tester.tap(find.byKey(const ValueKey('add-category')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('edit-name')),
+        'Car insurance',
+      );
+      // No currency to choose: the account picked sets it, and an amount
+      // typed in the other one goes.
+      expect(find.byKey(const ValueKey('money-currency')), findsNothing);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('plan-amount')),
+          matching: find.byType(EditableText),
+          matchRoot: true,
+        ),
+        '65000',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('money-accounts')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(
+          ValueKey(
+            'money-account-${data.openAccounts.firstWhere((a) => a.currency == Currency.usd).id}',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: find.byKey(const ValueKey('plan-amount')),
+                matching: find.byType(EditableText),
+                matchRoot: true,
+              ),
+            )
+            .controller
+            .text,
+        '',
+      );
+      await tester.tap(find.byKey(const ValueKey('new-category-add')));
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 7)); // the toast goes
+      await tester.pumpAndSettle();
+      await reload();
+      final insurance = id('Car insurance');
+      expect(find.byKey(ValueKey('category-editor-$insurance')), findsNothing);
+      expect(data.accounts[insurance]!.currency, Currency.usd);
 
-        // Assigned in dollars, out of the dollar pool only.
+      // Assigned in dollars, out of the dollar pool only.
+      await tester.tap(find.byKey(ValueKey('assigned-$insurance')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('assign-field')), '120');
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      expect(text('not-assigned-USD'), r'$2,380');
+      // The tugrik line is its own: no dollars in it.
+      expect(text('not-assigned'), startsWith('₮'));
+
+      // More assigned than came in: never a minus beside Not assigned;
+      // Assigned too much takes its place, in that currency's sum only.
+      Future<void> assign(String amount) async {
         await tester.tap(find.byKey(ValueKey('assigned-$insurance')));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const ValueKey('assign-field')),
-          '120',
+          amount,
         );
         await tester.runAsync(() async {
           await tester.testTextInput.receiveAction(TextInputAction.done);
           await Future<void>.delayed(const Duration(milliseconds: 300));
         });
         await tester.pumpAndSettle();
-        expect(text('not-assigned-USD'), r'$2,380');
-        // The tugrik line is its own: no dollars in it.
-        expect(text('not-assigned'), startsWith('₮'));
+      }
 
-        // More assigned than came in: never a minus beside Not assigned;
-        // Assigned too much takes its place, in that currency's sum only.
-        Future<void> assign(String amount) async {
-          await tester.tap(find.byKey(ValueKey('assigned-$insurance')));
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(const ValueKey('assign-field')),
-            amount,
-          );
-          await tester.runAsync(() async {
-            await tester.testTextInput.receiveAction(TextInputAction.done);
-            await Future<void>.delayed(const Duration(milliseconds: 300));
-          });
-          await tester.pumpAndSettle();
-        }
+      expect(find.text('Assigned too much'), findsNothing);
+      await assign('3000');
+      // Dollars are over: no Not assigned for them, since Assigned too
+      // much says it (owner, 2026-11-14).
+      expect(find.byKey(const ValueKey('not-assigned-USD')), findsNothing);
+      expect(text('assigned-over-USD'), r'$500');
+      expect(find.text('Assigned too much'), findsOneWidget);
+      expect(find.text('Not assigned'), findsOneWidget);
+      expect(find.byKey(const ValueKey('assigned-over')), findsNothing);
+      expect(text('not-assigned'), startsWith('₮'));
+      // Money still to give out is green, and what was assigned too
+      // much is coral (#327).
+      Color? inkOf(String key) =>
+          tester.widget<Text>(find.byKey(ValueKey(key))).style!.color;
+      expect(inkOf('not-assigned'), Mid.green);
+      expect(inkOf('assigned-over-USD'), Mid.coral);
+      await assign('120');
+      expect(find.text('Assigned too much'), findsNothing);
+      expect(text('not-assigned-USD'), r'$2,380');
+      expect(inkOf('not-assigned-USD'), Mid.green);
 
-        expect(find.text('Assigned too much'), findsNothing);
-        await assign('3000');
-        // Dollars are over: no Not assigned for them, since Assigned too
-        // much says it (owner, 2026-11-14).
-        expect(find.byKey(const ValueKey('not-assigned-USD')), findsNothing);
-        expect(text('assigned-over-USD'), r'$500');
-        expect(find.text('Assigned too much'), findsOneWidget);
-        expect(find.text('Not assigned'), findsOneWidget);
-        expect(find.byKey(const ValueKey('assigned-over')), findsNothing);
-        expect(text('not-assigned'), startsWith('₮'));
-        // Money still to give out is green, and what was assigned too
-        // much is coral (#327).
-        Color? inkOf(String key) =>
-            tester.widget<Text>(find.byKey(ValueKey(key))).style!.color;
-        expect(inkOf('not-assigned'), Mid.green);
-        expect(inkOf('assigned-over-USD'), Mid.coral);
-        await assign('120');
-        expect(find.text('Assigned too much'), findsNothing);
-        expect(text('not-assigned-USD'), r'$2,380');
-        expect(inkOf('not-assigned-USD'), Mid.green);
-
-        // Its accounts: the one dollar account, checked. Groceries lists
-        // the tugrik ones; unchecking all but Khan Savings says so on the
-        // line.
-        final groceries = id('Groceries');
-        await editCategory(tester, 'Car insurance');
-        expect(
-          find.byKey(ValueKey('category-editor-$insurance')),
-          findsOneWidget,
-        );
-        // Paid from is a dropdown of the accounts in its currency (#180):
-        // with one dollar account it's that one.
-        expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('money-accounts')),
-            matching: find.text('AFCU Checking'),
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('All accounts'), findsNothing);
-        await reveal(tester, find.byKey(const ValueKey('money-accounts')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('money-accounts')));
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(ValueKey('money-account-${account('AFCU Checking')}')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(ValueKey('money-account-${account('TDB Checking')}')),
-          findsNothing,
-        );
-        // Esc closes the dropdown first, then Edit.
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(ValueKey('money-account-${account('AFCU Checking')}')),
-          findsNothing,
-        );
-        expect(
-          find.byKey(ValueKey('category-editor-$insurance')),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(const ValueKey('edit-cancel')));
-        await tester.pumpAndSettle();
-        await editCategory(tester, 'Groceries');
-        await reveal(tester, find.byKey(const ValueKey('money-accounts')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('money-accounts')));
-        await tester.pumpAndSettle();
-        // Cards are accounts too: the Visa is in the list.
-        expect(
-          find.byKey(ValueKey('money-account-${account('Golomt Visa')}')),
-          findsOneWidget,
-        );
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile('goldens/budget_accounts_open.png'),
-        );
-        final was = data.paidFrom[groceries];
-        // Picking one closes it, and the button names it.
-        await tester.tap(
-          find.byKey(ValueKey('money-account-${account('Khan Savings')}')),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('money-accounts')),
-            matching: find.text('Khan Savings'),
-          ),
-          findsOneWidget,
-        );
-        // Only dollars were assigned so far: the tugrik budget begins with
-        // September, so its spending counts (each currency has its own
-        // start, #163).
-        await tester.runAsync(
-          () => db.setPreference(BudgetKeys.began, '2026-09-01'),
-        );
-        await click('edit-save');
-        await reload();
-        expect(data.paidFrom[groceries], account('Khan Savings'));
-        // September's groceries were paid from other accounts: that's
-        // allowed, and nothing is said about it.
-        expect(
-          find.textContaining('which this category doesn’t use'),
-          findsNothing,
-        );
-        await tester.drag(
-          find.byKey(ValueKey('category-row-$groceries')),
-          const Offset(0, 400),
-        );
-        await tester.pumpAndSettle();
-        // Two currencies are two columns of one sum (#753): the dollars'
-        // Income on the tugriks' line, to its right, and every name on
-        // one line.
-        final mnt = tester.getRect(find.byKey(const ValueKey('sum-income')));
-        final usd = tester.getRect(
-          find.byKey(const ValueKey('sum-income-USD')),
-        );
-        expect(usd.left, greaterThan(mnt.right));
-        expect((usd.center.dy - mnt.center.dy).abs(), lessThan(1));
-        for (final name in ['Income', 'Assigned', 'Overspent']) {
-          expect(
-            tester
-                .getSize(
-                  find.descendant(
-                    of: find.byKey(const ValueKey('budget-sum')),
-                    matching: find.text(name),
-                  ),
-                )
-                .height,
-            lessThan(24),
-            reason: name,
-          );
-        }
-        await expectLater(
-          find.byType(LedgerScreen),
-          matchesGoldenFile('goldens/budget_currencies.png'),
-        );
-        // ⌘Z puts its Paid from back.
-        await chord(tester, LogicalKeyboardKey.keyZ);
-        await settle(tester);
-        await reload();
-        expect(data.paidFrom[groceries], was);
-
-        // Changing Car insurance to tugrik says what it takes back first.
-        await editCategory(tester, 'Car insurance');
-        // An amount typed in dollars is emptied for the new currency.
-        await tester.enterText(
-          find.descendant(
-            of: find.byKey(const ValueKey('plan-amount')),
-            matching: find.byType(EditableText),
-            matchRoot: true,
-          ),
-          '120',
-        );
-        await tester.pumpAndSettle();
+      // Its accounts: the one dollar account, checked. Groceries lists
+      // the tugrik ones; unchecking all but Khan Savings says so on the
+      // line.
+      final groceries = id('Groceries');
+      await editCategory(tester, 'Car insurance');
+      expect(
+        find.byKey(ValueKey('category-editor-$insurance')),
+        findsOneWidget,
+      );
+      // Paid from is a dropdown of the accounts in its currency (#180):
+      // with one dollar account it's that one.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('money-accounts')),
+          matching: find.text('AFCU Checking'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('All accounts'), findsNothing);
+      await reveal(tester, find.byKey(const ValueKey('money-accounts')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('money-accounts')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('money-account-${account('AFCU Checking')}')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(ValueKey('money-account-${account('TDB Checking')}')),
+        findsNothing,
+      );
+      // Esc closes the dropdown first, then Edit.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('money-account-${account('AFCU Checking')}')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(ValueKey('category-editor-$insurance')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('edit-cancel')));
+      await tester.pumpAndSettle();
+      await editCategory(tester, 'Groceries');
+      await reveal(tester, find.byKey(const ValueKey('money-accounts')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('money-accounts')));
+      await tester.pumpAndSettle();
+      // Cards are accounts too: the Visa is in the list.
+      expect(
+        find.byKey(ValueKey('money-account-${account('Golomt Visa')}')),
+        findsOneWidget,
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/budget_accounts_open.png'),
+      );
+      final was = data.paidFrom[groceries];
+      // Picking one closes it, and the button names it.
+      await tester.tap(
+        find.byKey(ValueKey('money-account-${account('Khan Savings')}')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('money-accounts')),
+          matching: find.text('Khan Savings'),
+        ),
+        findsOneWidget,
+      );
+      // Only dollars were assigned so far: the tugrik budget begins with
+      // September, so its spending counts (each currency has its own
+      // start, #163).
+      await tester.runAsync(
+        () => db.setPreference(BudgetKeys.began, '2026-09-01'),
+      );
+      await click('edit-save');
+      await reload();
+      expect(data.paidFrom[groceries], account('Khan Savings'));
+      // September's groceries were paid from other accounts: that's
+      // allowed, and nothing is said about it.
+      expect(
+        find.textContaining('which this category doesn’t use'),
+        findsNothing,
+      );
+      await tester.drag(
+        find.byKey(ValueKey('category-row-$groceries')),
+        const Offset(0, 400),
+      );
+      await tester.pumpAndSettle();
+      // Two currencies are two columns of one sum (#753): the dollars'
+      // Income on the tugriks' line, to its right, and every name on
+      // one line.
+      final mnt = tester.getRect(find.byKey(const ValueKey('sum-income')));
+      final usd = tester.getRect(find.byKey(const ValueKey('sum-income-USD')));
+      expect(usd.left, greaterThan(mnt.right));
+      expect((usd.center.dy - mnt.center.dy).abs(), lessThan(1));
+      for (final name in ['Income', 'Assigned', 'Overspent']) {
         expect(
           tester
-              .widget<TextField>(find.byKey(const ValueKey('plan-amount')))
-              .controller!
-              .text,
-          '120',
+              .getSize(
+                find.descendant(
+                  of: find.byKey(const ValueKey('budget-sum')),
+                  matching: find.text(name),
+                ),
+              )
+              .height,
+          lessThan(24),
+          reason: name,
         );
-        // Edit is taller than the window now: its heading row is above.
-        await reveal(tester, find.byKey(const ValueKey('money-currency')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('money-currency')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('money-currency-MNT')));
-        await tester.pumpAndSettle();
-        expect(
-          tester
-              .widget<TextField>(find.byKey(const ValueKey('plan-amount')))
-              .controller!
-              .text,
-          isEmpty,
-        );
-        expect(
-          text('money-change'),
-          r'Changing the currency sends the $120.00 assigned to it back to '
-          'not assigned',
-        );
-        // In tugrik it's paid from a tugrik account, asked for again.
-        await reveal(tester, find.byKey(const ValueKey('money-accounts')));
-        await tester.pumpAndSettle();
-        expect(find.text('Choose an account'), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('money-accounts')));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(ValueKey('money-account-${account('TDB Checking')}')),
-        );
-        await tester.pumpAndSettle();
-        await click('edit-save');
-        await reload();
-        expect(data.accounts[insurance]!.currency, Currency.mnt);
-        expect(data.budgetAmounts, isEmpty);
-        // It counts from this period on in its new currency.
-        expect(data.prefs['budget.from.$insurance'], '2026-09-01');
-        expect(text('not-assigned-USD'), r'$2,500');
-        await chord(tester, LogicalKeyboardKey.keyZ);
-        await settle(tester);
-        await reload();
-        expect(data.accounts[insurance]!.currency, Currency.usd);
-        expect(data.budgetAmounts.single.amount, 12000);
-        expect(data.prefs['budget.from.$insurance'], isNull);
-        await tidy(tester, db);
-      },
-    );
+      }
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/budget_currencies.png'),
+      );
+      // ⌘Z puts its Paid from back.
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      await reload();
+      expect(data.paidFrom[groceries], was);
+
+      // Changing Car insurance to tugrik says what it takes back first.
+      await editCategory(tester, 'Car insurance');
+      // An amount typed in dollars is emptied for the new currency.
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('plan-amount')),
+          matching: find.byType(EditableText),
+          matchRoot: true,
+        ),
+        '120',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('plan-amount')))
+            .controller!
+            .text,
+        '120',
+      );
+      // Edit is taller than the window now: its heading row is above.
+      await reveal(tester, find.byKey(const ValueKey('money-currency')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('money-currency')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('money-currency-MNT')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('plan-amount')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        text('money-change'),
+        r'Changing the currency sends the $120.00 assigned to it back to '
+        'not assigned',
+      );
+      // In tugrik it's paid from a tugrik account, asked for again.
+      await reveal(tester, find.byKey(const ValueKey('money-accounts')));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose an account'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('money-accounts')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(ValueKey('money-account-${account('TDB Checking')}')),
+      );
+      await tester.pumpAndSettle();
+      await click('edit-save');
+      await reload();
+      expect(data.accounts[insurance]!.currency, Currency.mnt);
+      expect(data.budgetAmounts, isEmpty);
+      // It counts from this period on in its new currency.
+      expect(data.prefs['budget.from.$insurance'], '2026-09-01');
+      expect(text('not-assigned-USD'), r'$2,500');
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      await reload();
+      expect(data.accounts[insurance]!.currency, Currency.usd);
+      expect(data.budgetAmounts.single.amount, 12000);
+      expect(data.prefs['budget.from.$insurance'], isNull);
+      await tidy(tester, db);
+    });
 
     testWidgets('money in still in Not categorized is said under Income, and '
         'shows its rows (#182)', (tester) async {

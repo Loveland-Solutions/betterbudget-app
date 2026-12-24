@@ -86,6 +86,7 @@ class EntryRowController {
 
   /// Returns an error message, or null when the transaction was written.
   final Future<String?> Function(EntryDraft draft) onSubmit;
+
   /// The category a remembered payee fills for this payee and memo: a
   /// spelling looked for as "contains" reads the memo too, as the Payees
   /// page says (#284).
@@ -3098,7 +3099,8 @@ class _DateFieldState extends State<DateField> {
               ? Alignment.topRight
               : Alignment.bottomLeft,
           offset: widget.calendarBeside
-              ? const Offset(10, 0)
+              // A row up, so its foot stays off the form's buttons.
+              ? const Offset(10, -46)
               : const Offset(0, 6),
           child: Align(
             alignment: Alignment.topLeft,

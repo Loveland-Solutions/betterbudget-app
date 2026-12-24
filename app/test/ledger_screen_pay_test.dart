@@ -1270,8 +1270,49 @@ void main() {
         // A view, not a change: no toast.
         expect(find.byKey(const ValueKey('toast')), findsNothing);
 
-        // Groceries: a set amount per Jeff's pay, chosen in its Edit (Month
-        // is the default), seen here by Jenny's periods as about a share.
+        // As needed asks how much per month, whichever pay the budget is
+        // seen by, and offers no pay period (owner, 2026-12-24).
+        await editCategory(tester, 'Groceries');
+        expect(find.text('Amount per month'), findsOneWidget);
+        expect(find.byKey(const ValueKey('plan-each-period')), findsNothing);
+        await shown(tester, find.byKey(const ValueKey('edit-cancel')));
+        await tester.tap(find.byKey(const ValueKey('edit-cancel')));
+        await tester.pumpAndSettle();
+
+        // One saved per a pay's periods before then keeps its period, and
+        // says it in Edit: an Edit saved as it was changes nothing.
+        Future<CategoryPlan> each() async =>
+            (await tester.runAsync(db.loadLedger))!.plans.values
+                .firstWhere((p) => p.kind == PlanKind.each);
+        await tester.runAsync(() async {
+          final groceries = (await db.loadLedger()).categories
+              .firstWhere((c) => c.name == 'Groceries')
+              .id;
+          await db.changeCategoryPlan(
+            groceries,
+            CategoryPlan(
+              categoryId: groceries,
+              kind: PlanKind.each,
+              amount: 50000000,
+              start: DateTime(2026, 9, 16),
+              payScheduleId: jenny,
+            ),
+            DateTime(2026, 9, 16),
+          );
+        });
+        await settle(tester);
+        await editCategory(tester, 'Groceries');
+        expect(find.text('How often you set this money aside'), findsOneWidget);
+        await shown(tester, find.byKey(const ValueKey('edit-save')));
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('edit-save')));
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await settle(tester);
+        expect((await each()).payScheduleId, jenny);
+        expect((await each()).amount, 50000000);
+
+        // Changed to Jeff's, seen here by Jenny's periods as about a share.
         await editCategory(tester, 'Groceries');
         await tester.enterText(
           find.descendant(
@@ -1282,9 +1323,7 @@ void main() {
           '600000',
         );
         await tester.pumpAndSettle();
-        // Made while viewing by Jenny, it starts per Jenny's pay (a
-        // default, not a question); Every month is one click away.
-        expect(find.text('Set aside each pay period'), findsOneWidget);
+        expect(find.text('Amount'), findsOneWidget);
         expect(find.text('Every pay period · Jenny'), findsOneWidget);
         await shown(tester, find.byKey(const ValueKey('plan-each-period')));
         await tester.tap(find.byKey(const ValueKey('plan-each-period')));
@@ -1297,8 +1336,8 @@ void main() {
             .id;
         await tester.tap(find.byKey(ValueKey('plan-each-pay-$jeff')));
         await tester.pumpAndSettle();
-        expect(find.text('Set aside each pay period'), findsOneWidget);
-        expect(find.text('What’s left at the period’s end'), findsOneWidget);
+        expect(find.text('Amount'), findsOneWidget);
+        expect(find.text('Rollover?'), findsOneWidget);
         final preview = tester
             .widget<Text>(find.byKey(const ValueKey('plan-preview')))
             .data!;

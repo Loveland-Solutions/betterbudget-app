@@ -441,7 +441,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('budget-new-category')));
     await tester.pumpAndSettle();
     // One page, as on the computer: the name, then the three type cards.
-    expect(find.text('How will this money be spent?'), findsOneWidget);
+    expect(find.text('Choose a budget category type:'), findsOneWidget);
     for (final type in [
       CategoryType.dayToDay,
       CategoryType.bill,
@@ -507,7 +507,7 @@ void main() {
       'Laptop',
     );
     await pickType(tester, CategoryType.goal);
-    expect(find.text('Amount to have ready'), findsOneWidget);
+    expect(find.text('Amount'), findsOneWidget);
     expect(find.text('Ready by'), findsOneWidget);
     expect(find.text('Once'), findsOneWidget);
     await tester.enterText(
@@ -525,27 +525,25 @@ void main() {
     expect(store.made.single.type, CategoryType.goal);
     expect(store.made.single.plan!.repeats, isFalse);
 
-    // A Fund with no amount yet: made, with no plan, as a Fund.
+    // As needed with no amount yet: made, with no plan.
     await tester.enterText(
       find.byKey(const ValueKey('new-category-name')),
       'Car repairs',
     );
     await pickType(tester, CategoryType.dayToDay);
-    await scrollTo(tester, const ValueKey('plan-built-up'));
-    await tester.tap(find.byKey(const ValueKey('plan-built-up')));
+    // One question about what a month leaves, explained at a tap.
+    await scrollTo(tester, const ValueKey('plan-carry-off'));
+    expect(find.text('Rollover?'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.info_outline_rounded).last);
     await tester.pumpAndSettle();
-    // A fund keeps what's left: nothing to ask about it.
-    expect(find.byKey(const ValueKey('plan-carry-off')), findsNothing);
-    // The row as it will read says so too.
-    expect(
-      find.byKey(const ValueKey('preview-building-up'), skipOffstage: false),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Rollover keeps unspent money'), findsOneWidget);
+    Tooltip.dismissAllToolTips();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('new-category-add')));
     await tester.pumpAndSettle();
     expect(store.made.last.name, 'Car repairs');
     expect(store.made.last.plan, isNull);
-    expect(store.made.last.type, CategoryType.fund);
+    expect(store.made.last.type, CategoryType.dayToDay);
   });
 
   testWidgets('Add another keeps the page open for the next one; Add with '

@@ -6390,7 +6390,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   /// The answers [type] stands for, as its card sets them.
   void _applyType(CategoryType type) {
     final dated = type == CategoryType.bill || type == CategoryType.goal;
-    // As needed keeps its own answer to "This money is".
+    // As needed keeps its own answer to Rollover?.
     _p.hasDate = dated;
     if (dated) _goal = type == CategoryType.goal;
     // A new one's How often starts where its type usually is: a bill
@@ -6469,6 +6469,11 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   Timer? _reveal;
 
   CategoryPlan? get _savedPlan => widget.data.plans[widget.category.id];
+
+  /// Saved with an amount per one pay's periods. New ones are per month
+  /// (owner, 2026-12-24); this one keeps its period until it's changed.
+  bool get _savedPerPay =>
+      _savedPlan?.kind == PlanKind.each && _savedPlan?.payScheduleId != null;
 
   /// The saved plan while it still means something: in another currency
   /// its amounts don't, so the plan starts over there.
@@ -6615,11 +6620,8 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   }
 
   /// Fills the plan's fields from [p], or empties them.
-  void _showPlan(CategoryPlan? p) => _p.show(
-    p,
-    periodPayId: widget.data.periodSchedule?.id,
-    builtUp: isSafetyNet(widget.category),
-  );
+  void _showPlan(CategoryPlan? p) =>
+      _p.show(p, builtUp: isSafetyNet(widget.category));
 
   /// The plan as typed. Null with a kind picked means something is missing.
   CategoryPlan? get _draft => _p.draft(
@@ -6841,36 +6843,57 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         : due.year == widget.today.year
         ? sayDate(t, due)
         : sayFullDate(t, due);
-    // The type cards ask what "Is there a due date?", "This money is" and
+    // The type cards ask what "Is there a due date?" and
     // "Show on Savings as a goal?" asked, in one go (#429). Each type gets
     // only its own questions.
     final type = _type;
     final fund = _asksType && type == CategoryType.fund;
     return [
       if (!_p.hasDate) ...[
+        // Above the amount: the account says which currency it is in
+        // (owner, 2026-12-24).
+        _accountsRow(
+          t,
+          // What This money is means for this account: spent within its
+          // period, the forecast takes it out a day at a time (#179);
+          // built up for later, it stays there (#404).
+          aside: switch (widget.data.accounts[_paidFrom]) {
+            final a? when _p.kind == PlanKind.each =>
+              _p.spentEach
+                  ? t.planPaidFromSpendHint(a.name)
+                  // Built up and swept back each period: it does not sit
+                  // in the account, so don't say it does (budget-app
+                  // review). The sentence is only for money that stays.
+                  : _p.rollover
+                  ? t.planPaidFromSaveHint(a.name)
+                  : null,
+            // With no account there is nothing for the forecast to take
+            // the money from, so the category changes no chart at all and
+            // nothing on screen would say why (#404).
+            null when _p.kind == PlanKind.each && _p.spentEach =>
+              t.planPaidFromNoneSpend,
+            _ => null,
+          },
+        ),
         _formRow(
-          eachLabel,
+          _savedPerPay ? t.planAmount : t.planAmountPerMonth,
           amountField(
             _p.amount,
             _amountFocus,
             key: 'plan-amount',
             wrong: wrongAmount,
             autofocus: widget.atPlan,
-            // No hint: the note beside it says what empty means (#163).
+            // No hint: the note beside it says enough.
           ),
-          aside: hasAmount
-              ? null
-              : byPay
-              ? t.planEmptyHintPay
-              : t.planEmptyHint,
+          aside: hasAmount ? null : t.planAmountVaries,
         ),
-        // Per month, or per one pay's periods (owner, 2026-10-05: Jeff
-        // and Jenny). Month is the default; without pay there's nothing
-        // else to pick, so no row. A pay since stopped stays pickable
-        // while the plan is on it.
-        if (data.paySchedules.isNotEmpty || _p.eachPayId != null)
+        // Per month: the amount's label says so (owner, 2026-12-24). Only a
+        // category saved per one pay's periods still says which, and can
+        // change it (owner, 2026-10-05: Jeff and Jenny). A pay since
+        // stopped stays pickable while the plan is on it.
+        if (_savedPerPay)
           _formRow(
-            t.planHowOften,
+            t.planSetAsideOften,
             menu(
               _eachMenu,
               key: 'plan-each-period',
@@ -6905,57 +6928,28 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         // Shown whether or not an amount is typed: it answers "do we
         // ever zero it out?" (owner, 2026-10-05).
         ...[
-          // Whether the money goes out within its period: the one fact
-          // the forecast was missing, which the carry-over answer below
-          // doesn't carry (#404).
           _formRow(
-            t.planMoneyIs,
+            t.planRollover,
+            tip: byPay ? t.planRolloverTipPay : t.planRolloverTip,
             _Segmented(
               items: [
                 (
-                  'plan-spent-each',
-                  byPay ? t.planSpentEachPay : t.planSpentEachMonth,
-                  _p.spentEach,
-                  // A limit typed stays in view: it still applies.
-                  () => setState(() {
-                    _capWas = _capWas || _p.upTo.text.trim().isNotEmpty;
-                    _p.spentEach = true;
-                  }),
+                  'plan-carry-on',
+                  t.planYes,
+                  _p.rollover,
+                  () => setState(() => _p.rollOver(true)),
                 ),
                 (
-                  'plan-built-up',
-                  t.planBuiltUp,
-                  !_p.spentEach,
-                  () => setState(() => _p.spentEach = false),
+                  'plan-carry-off',
+                  t.planNo,
+                  !_p.rollover,
+                  () => setState(() => _p.rollOver(false)),
                 ),
               ],
             ),
           ),
-          // A fund keeps what's left: the question is a day-to-day
-          // category's, and a fund's only while it says otherwise.
-          if (!fund || !_p.rollover)
-            _formRow(
-              byPay ? t.planLeftPeriodEnd : t.planLeftMonthEnd,
-              _Segmented(
-                items: [
-                  (
-                    'plan-carry-on',
-                    t.planStaysHere,
-                    _p.rollover,
-                    () => setState(() => _p.rollover = true),
-                  ),
-                  (
-                    'plan-carry-off',
-                    t.planGoesBack,
-                    !_p.rollover,
-                    () => setState(() => _p.rollover = false),
-                  ),
-                ],
-              ),
-            ),
-          // What a fund holds at most. A day-to-day category is spent each
-          // month, so it isn't asked, but one that has a cap keeps it in
-          // view.
+          // What one saved as built up for later holds at most. Another
+          // isn't asked, but one that has a cap keeps it in view.
           if (_p.rollover && hasAmount && (fund || !_asksType || _capWas))
             _formRow(
               t.planStopAt,
@@ -6969,71 +6963,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
               aside: t.planStopAtHint,
             ),
         ],
-        _accountsRow(
-          t,
-          // What This money is means for this account: spent within its
-          // period, the forecast takes it out a day at a time (#179);
-          // built up for later, it stays there (#404).
-          aside: switch (widget.data.accounts[_paidFrom]) {
-            final a? when _p.kind == PlanKind.each =>
-              _p.spentEach
-                  ? t.planPaidFromSpendHint(a.name)
-                  // Built up and swept back each period: it does not sit
-                  // in the account, so don't say it does (budget-app
-                  // review). The sentence is only for money that stays.
-                  : _p.rollover
-                  ? t.planPaidFromSaveHint(a.name)
-                  : null,
-            // With no account there is nothing for the forecast to take
-            // the money from, so the category changes no chart at all and
-            // nothing on screen would say why (#404).
-            null when _p.kind == PlanKind.each && _p.spentEach =>
-              t.planPaidFromNoneSpend,
-            _ => null,
-          },
-        ),
       ] else ...[
-        _formRow(
-          // Nothing is owed on a goal: it's an amount to have ready.
-          type == CategoryType.goal ? t.planAmountReady : t.planAmountDue,
-          amountField(
-            _p.amount,
-            _amountFocus,
-            key: 'plan-amount',
-            wrong: wrongAmount,
-            autofocus: widget.atPlan,
-          ),
-        ),
-        _HowOftenRows(
-          p: _p,
-          data: widget.data,
-          today: widget.today,
-          tried: _tried,
-          wrongDate: wrongDate,
-          menus: _menus,
-          onSave: _save,
-          onChanged: () => setState(() {}),
-          dateLabel: type == CategoryType.goal ? t.planReadyBy : null,
-          // The forecast takes a goal's money out on this day (#418).
-          dateNote: type != CategoryType.goal
-              ? null
-              : goalName.isEmpty
-              ? t.planReadyByNoteNoName
-              : t.planReadyByNote(goalName),
-          dateFocus: _dateFocus,
-          datesFocus: _datesFocus,
-          day1Focus: _day1Focus,
-          onMenuOpen: _panelFocus.requestFocus,
-          startNote: _p.startNote(t, draft, money, old: _plan),
-          endNote: _p.endNote(
-            t,
-            draft,
-            old: _plan,
-            pay: widget.data.paySchedules
-                .where((s) => s.id == draft?.payScheduleId)
-                .firstOrNull,
-          ),
-        ),
         _accountsRow(
           t,
           aside: switch ((paidAccount, dueText)) {
@@ -7076,6 +7006,51 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             (final a?, null) => t.planPaidFromHintNone(a.name),
             _ => null,
           },
+        ),
+        _formRow(
+          t.planAmount,
+          amountField(
+            _p.amount,
+            _amountFocus,
+            key: 'plan-amount',
+            wrong: wrongAmount,
+            autofocus: widget.atPlan,
+          ),
+          // A light bill is never the same twice; a goal is one amount.
+          aside: type == CategoryType.goal || hasAmount
+              ? null
+              : t.planAmountVaries,
+        ),
+        _HowOftenRows(
+          title: _isGoal ? t.planNeedOften : t.planDueOften,
+          p: _p,
+          data: widget.data,
+          today: widget.today,
+          tried: _tried,
+          wrongDate: wrongDate,
+          menus: _menus,
+          onSave: _save,
+          onChanged: () => setState(() {}),
+          dateLabel: type == CategoryType.goal ? t.planReadyBy : null,
+          // The forecast takes a goal's money out on this day (#418).
+          dateNote: type != CategoryType.goal
+              ? null
+              : goalName.isEmpty
+              ? t.planReadyByNoteNoName
+              : t.planReadyByNote(goalName),
+          dateFocus: _dateFocus,
+          datesFocus: _datesFocus,
+          day1Focus: _day1Focus,
+          onMenuOpen: _panelFocus.requestFocus,
+          startNote: _p.startNote(t, draft, money, old: _plan),
+          endNote: _p.endNote(
+            t,
+            draft,
+            old: _plan,
+            pay: widget.data.paySchedules
+                .where((s) => s.id == draft?.payScheduleId)
+                .firstOrNull,
+          ),
         ),
         _formRow(
           eachLabel,
@@ -7298,6 +7273,20 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     ),
   );
 
+  /// The name's emoji (#486): picked here or typed at the start of the
+  /// name. A labelled row, since a bare + beside the name didn't say what
+  /// it was for (owner, 2026-12-24).
+  Widget _emojiRow(Words t) => _formRow(
+    t.planEmoji,
+    EmojiButton(
+      key: const ValueKey('edit-emoji'),
+      emoji: _d.emoji,
+      size: 34,
+      onPick: (e) => setState(() => _d.emoji = e),
+    ),
+    aside: _d.emoji == null ? t.planEmojiHint : null,
+  );
+
   /// What the person wants to remember about it, under its name (#100).
   Widget _noteRow(Words t) => _formRow(
     t.planNote,
@@ -7337,11 +7326,13 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   );
 
   /// The currency, when there are accounts in more than one: before the
-  /// type, whose amount is in it.
+  /// type, whose amount is in it. Only in Edit: a new category's comes with
+  /// the account picked (owner, 2026-12-24).
   List<Widget> _currencyChoice(Words t) {
     final c = widget.category;
-    if (widget.currencies.length < 2 &&
-        widget.currencies.contains(c.currency)) {
+    if (widget.isNew ||
+        widget.currencies.length < 2 &&
+            widget.currencies.contains(c.currency)) {
       return const [];
     }
     return [
@@ -7381,16 +7372,38 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     ];
   }
 
+  /// The accounts offered under Account paid from: for a new category,
+  /// those of every currency it can be in, since the one picked sets it.
+  List<AccountInfo> get _payAccounts => widget.isNew
+      ? [
+          for (final a in widget.data.openAccounts)
+            if (widget.currencies.contains(a.currency) &&
+                Budget.spendable(a, a.currency))
+              a,
+        ]
+      : categoryAccounts(widget.data, _currency).toList();
+
+  void _pickPaidFrom(AccountInfo a) => setState(() {
+    if (a.currency != _currency) {
+      _currency = a.currency;
+      _tried = false;
+      // The amounts were in the other currency: typed again.
+      _p.amount.clear();
+      _p.upTo.clear();
+    }
+    _paidFrom = a.id;
+  });
+
   /// Paid from (#180): one account in its currency, picked from a
   /// dropdown with each one's balance. The one row for both the account its
   /// bills and its forecast spending come out of; any account in its
   /// currency can still pay it.
   Widget _accountsRow(Words t, {String? aside}) {
-    final accounts = categoryAccounts(widget.data, _currency).toList();
+    final accounts = _payAccounts;
     final chosen = widget.data.accounts[_paidFrom];
     final missing = _tried && _wantsPaidFrom;
     return _formRow(
-      t.planLabelPaidFrom,
+      t.planAccountPaidFrom,
       SizedBox(
         height: 34,
         child: MenuAnchor(
@@ -7404,7 +7417,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             for (final a in accounts)
               MenuItemButton(
                 key: ValueKey('money-account-${a.id}'),
-                onPressed: () => setState(() => _paidFrom = a.id),
+                onPressed: () => _pickPaidFrom(a),
                 style: ButtonStyle(
                   minimumSize: const WidgetStatePropertyAll(Size(320, 34)),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -7441,9 +7454,14 @@ class _CategoryEditorState extends State<_CategoryEditor> {
               color: missing ? Mid.coral : null,
               trailing: Icons.expand_more_rounded,
               active: _accountsMenu.isOpen,
-              onTap: () => _accountsMenu.isOpen
-                  ? _accountsMenu.close()
-                  : _accountsMenu.open(),
+              onTap: () {
+                // The date's calendar steps aside, as for the other
+                // dropdowns.
+                if (_dateFocus.hasFocus) _panelFocus.requestFocus();
+                _accountsMenu.isOpen
+                    ? _accountsMenu.close()
+                    : _accountsMenu.open();
+              },
             ),
           ),
         ),
@@ -7687,60 +7705,40 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                               cards,
                               const SizedBox(height: 20),
                             ],
-                            // The name is the heading; the currency sits
-                            // quiet beside it, set once.
+                            // The icon goes before the name, so it's asked
+                            // above it (owner, 2026-12-24).
+                            _emojiRow(t),
+                            // The name has a title and a box, as the other
+                            // fields do (owner, 2026-12-24); the currency
+                            // sits quiet beside it, in Edit.
                             Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                // The name's emoji (#486): picked here or
-                                // typed at the start of the name.
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 2),
-                                  child: EmojiButton(
-                                    key: const ValueKey('edit-emoji'),
-                                    emoji: _d.emoji,
-                                    size: 34,
-                                    onPick: (e) => setState(() => _d.emoji = e),
+                                SizedBox(
+                                  width: 214,
+                                  child: Text(
+                                    t.planCategoryName,
+                                    style: onest(13, color: Mid.ink2),
                                   ),
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Tooltip(
-                                    message: t.planEditName,
-                                    waitDuration: const Duration(
-                                      milliseconds: 600,
+                                // As wide as a name needs.
+                                Flexible(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 340,
                                     ),
-                                    child: TextField(
-                                      key: const ValueKey('edit-name'),
-                                      controller: _name,
-                                      focusNode: _nameFocus,
-                                      autofocus: !widget.atPlan,
-                                      style: onest(19, weight: 700),
-                                      onSubmitted: (_) => _save(),
-                                      decoration: InputDecoration(
-                                        isDense: true,
-                                        hintText: t.planEditName,
-                                        hintStyle: onest(19, color: Mid.ink3),
-                                        contentPadding:
-                                            const EdgeInsets.fromLTRB(
-                                              2,
-                                              6,
-                                              2,
-                                              6,
-                                            ),
-                                        enabledBorder: UnderlineInputBorder(
-                                          borderSide: BorderSide(
-                                            color:
-                                                _tried &&
-                                                    _name.text.trim().isEmpty
-                                                ? Mid.coral
-                                                : Mid.rule,
-                                          ),
-                                        ),
-                                        focusedBorder: UnderlineInputBorder(
-                                          borderSide: BorderSide(
-                                            color: Mid.blue,
-                                          ),
+                                    child: SizedBox(
+                                      height: 34,
+                                      child: TextField(
+                                        key: const ValueKey('edit-name'),
+                                        controller: _name,
+                                        focusNode: _nameFocus,
+                                        autofocus: !widget.atPlan,
+                                        style: onest(13.5, weight: 600),
+                                        onSubmitted: (_) => _save(),
+                                        decoration: _fieldDecoration(
+                                          wrong:
+                                              _tried &&
+                                              _name.text.trim().isEmpty,
                                         ),
                                       ),
                                     ),
@@ -7752,14 +7750,17 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                             ),
                             if (nameNote != null)
                               Padding(
-                                padding: const EdgeInsets.only(top: 6),
+                                padding: const EdgeInsets.only(
+                                  top: 6,
+                                  left: 214,
+                                ),
                                 child: Text(
                                   nameNote,
                                   key: const ValueKey('edit-name-note'),
                                   style: onest(12.5, color: nameNoteColor),
                                 ),
                               ),
-                            const SizedBox(height: 22),
+                            SizedBox(height: widget.isNew ? 12 : 22),
                             // In Edit, under the name it heads.
                             if (cards != null && !widget.isNew) ...[
                               cards,
