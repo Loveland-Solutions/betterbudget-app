@@ -1209,7 +1209,6 @@ planEndsNever,"Budget page, Edit, the Custom block, Ends: it goes on",Never,Ду
 planEndsOn,"Budget page, Edit, the Custom block, Ends: no bill after the date typed beside it",On a date,Өдрөөр,,new
 planEndsAfter,"Budget page, Edit, the Custom block, Ends: so many bills, the number typed beside it, then the word times",After,Тоогоор,,new
 planEndsTimes,"Budget page, Edit, the Custom block, Ends: after the number field (After 12 times)",times,удаагийн дараа,,new
-planEndDateHint,"Budget page, Edit, the Custom block, Ends on a date: the empty date field's hint",YYYY.MM.DD,ЖЖЖЖ.СС.ӨӨ,,new
 planEnded,"Budget page, the note under a category's name once a repeating plan's last bill (its Ends) is past: the amount and the last bill's date",{amount} · ended {date},{amount} · дууссан өдөр: {date},,new
 planTwiceAMonth,"Budget page, Edit under a category's row (Yes): how often, on two days of every month",Twice a month,Сард хоёр удаа,,new
 planFirstDay,"Phone, new category, twice a month: label of the field for the first day of the month",First due day,Эхний төлөх өдөр,,new

@@ -8035,10 +8035,6 @@
   "@planEndsTimes": {
     "description": "Budget page, Edit, the Custom block, Ends: after the number field (After 12 times)"
   },
-  "planEndDateHint": "YYYY.MM.DD",
-  "@planEndDateHint": {
-    "description": "Budget page, Edit, the Custom block, Ends on a date: the empty date field's hint"
-  },
   "planEndsBeforeFirst": "This ends on {end}, before the first payment on {first}, so no payments will be scheduled.",
   "@planEndsBeforeFirst": {
     "description": "Budget page Edit and the phone's New category, under Ends on a date (#800): the end typed is before the first payment, so the plan will have none. A warning; it still saves. Both dates have their year.",

@@ -351,6 +351,9 @@ class _FormLine extends StatelessWidget {
 InputDecoration _fieldDecoration({String? hint, bool wrong = false}) =>
     InputDecoration(
       isDense: true,
+      // A Mac draws a box 8 shorter, at the top of its place: higher than
+      // the label and the buttons beside it.
+      visualDensity: VisualDensity.standard,
       filled: true,
       fillColor: Mid.ground.withValues(alpha: 0.6),
       hintText: hint,

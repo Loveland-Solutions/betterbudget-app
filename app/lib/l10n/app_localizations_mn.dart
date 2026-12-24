@@ -5335,9 +5335,6 @@ class WordsMn extends Words {
   String get planEndsTimes => 'удаагийн дараа';
 
   @override
-  String get planEndDateHint => 'ЖЖЖЖ.СС.ӨӨ';
-
-  @override
   String planEndsBeforeFirst(String end, String first) {
     return 'Энэ $end-нд дуусна. Энэ нь эхний төлбөрийн өдөр болох $first-өөс өмнө тул нэг ч төлбөр төлөвлөгдөхгүй.';
   }

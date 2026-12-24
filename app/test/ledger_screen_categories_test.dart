@@ -4,6 +4,7 @@ import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -989,6 +990,38 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       await tidy(tester, db);
+    });
+
+    testWidgets('on a Mac the form\'s boxes line up with their labels', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final db = await pumpLedger(tester, size: const Size(1360, 1000));
+      await openBudget(tester);
+      for (final k in ['add-category', 'plan-type-bill', 'plan-ends-date']) {
+        await tester.tap(find.byKey(ValueKey(k)));
+        await tester.pumpAndSettle();
+      }
+      for (final (label, field) in [
+        ('Category name', 'edit-name'),
+        ('Amount', 'plan-amount'),
+        ('Due', 'plan-date'),
+        ('Ends', 'plan-end-date'),
+      ]) {
+        // The words in the box, which a Mac drew at the top of its place.
+        final words = find.descendant(
+          of: find.byKey(ValueKey(field)),
+          matching: find.byType(EditableText),
+          matchRoot: true,
+        );
+        expect(
+          tester.getCenter(words).dy,
+          closeTo(tester.getCenter(find.text(label)).dy, 1.5),
+          reason: label,
+        );
+      }
+      await tidy(tester, db);
+      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('Paid from names the account when there is only one', (

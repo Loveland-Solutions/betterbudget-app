@@ -6288,6 +6288,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   final _nameFocus = FocusNode(debugLabel: 'category-name');
   final _amountFocus = FocusNode(debugLabel: 'plan-amount');
   final _dateFocus = FocusNode(debugLabel: 'plan-date');
+  final _endFocus = FocusNode(debugLabel: 'plan-end-date');
   final _upToFocus = FocusNode(debugLabel: 'plan-up-to');
   final _datesFocus = FocusNode(debugLabel: 'plan-dates');
   final _day1Focus = FocusNode(debugLabel: 'plan-day1');
@@ -6559,6 +6560,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
       _nameFocus,
       _amountFocus,
       _dateFocus,
+      _endFocus,
       _upToFocus,
       _datesFocus,
       _day1Focus,
@@ -6608,6 +6610,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     _nameFocus.dispose();
     _amountFocus.dispose();
     _dateFocus.dispose();
+    _endFocus.dispose();
     _upToFocus.dispose();
     _datesFocus.dispose();
     _day1Focus.dispose();
@@ -6799,7 +6802,9 @@ class _CategoryEditorState extends State<_CategoryEditor> {
               // and would sit over the rows below: a dropdown takes them.
               // The panel itself, not the field it last had: a scope given
               // focus hands it back to that.
-              if (_dateFocus.hasFocus) _panelFocus.requestFocus();
+              if (_dateFocus.hasFocus || _endFocus.hasFocus) {
+                _panelFocus.requestFocus();
+              }
               controller.isOpen ? controller.close() : controller.open();
             },
           ),
@@ -7040,6 +7045,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
               ? t.planReadyByNoteNoName
               : t.planReadyByNote(goalName),
           dateFocus: _dateFocus,
+          endFocus: _endFocus,
           datesFocus: _datesFocus,
           day1Focus: _day1Focus,
           onMenuOpen: _panelFocus.requestFocus,
@@ -7458,7 +7464,9 @@ class _CategoryEditorState extends State<_CategoryEditor> {
               onTap: () {
                 // The date's calendar steps aside, as for the other
                 // dropdowns.
-                if (_dateFocus.hasFocus) _panelFocus.requestFocus();
+                if (_dateFocus.hasFocus || _endFocus.hasFocus) {
+                  _panelFocus.requestFocus();
+                }
                 _accountsMenu.isOpen
                     ? _accountsMenu.close()
                     : _accountsMenu.open();

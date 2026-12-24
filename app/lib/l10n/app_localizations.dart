@@ -7767,12 +7767,6 @@ abstract class Words {
   /// **'times'**
   String get planEndsTimes;
 
-  /// Budget page, Edit, the Custom block, Ends on a date: the empty date field's hint
-  ///
-  /// In en, this message translates to:
-  /// **'YYYY.MM.DD'**
-  String get planEndDateHint;
-
   /// Budget page Edit and the phone's New category, under Ends on a date (#800): the end typed is before the first payment, so the plan will have none. A warning; it still saves. Both dates have their year.
   ///
   /// In en, this message translates to:

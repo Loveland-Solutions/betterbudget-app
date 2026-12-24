@@ -99,6 +99,7 @@ class _HowOftenRows extends StatelessWidget {
     required this.onSave,
     required this.onChanged,
     required this.dateFocus,
+    required this.endFocus,
     this.datesFocus,
     this.day1Focus,
     this.onMenuOpen,
@@ -145,6 +146,7 @@ class _HowOftenRows extends StatelessWidget {
   /// An answer changed: the form shows it.
   final VoidCallback onChanged;
   final FocusNode dateFocus;
+  final FocusNode endFocus;
   final FocusNode? datesFocus;
   final FocusNode? day1Focus;
 
@@ -678,18 +680,20 @@ class _HowOftenRows extends StatelessWidget {
                     SizedBox(
                       width: 130,
                       height: 34,
-                      child: TextField(
+                      // With the calendar, as the date above has (owner,
+                      // 2026-12-24).
+                      child: DateField(
                         key: const ValueKey('plan-end-date'),
                         controller: p.endDate,
-                        style: onest(13.5, tabular: true),
-                        onSubmitted: (_) => onSave(),
-                        decoration:
-                            _fieldDecoration(
-                              wrong: tried && p.typedEndDate == null,
-                            ).copyWith(
-                              hintText: t.planEndDateHint,
-                              hintStyle: onest(13.5, color: Mid.ink3),
-                            ),
+                        focusNode: endFocus,
+                        today: today,
+                        small: true,
+                        calendarBeside: true,
+                        // The last row before the form's foot.
+                        calendarRise: 170,
+                        wanted: tried && p.typedEndDate == null,
+                        onSubmitted: onSave,
+                        onPicked: () {},
                       ),
                     ),
                   ],

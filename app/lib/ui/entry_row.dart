@@ -2934,8 +2934,10 @@ InputDecoration _decoration(
   String hint, {
   bool wanted = false,
   bool small = false,
+  VisualDensity? density,
 }) => InputDecoration(
   isDense: true,
+  visualDensity: density,
   hintText: hint,
   hintStyle: onest(small ? 12.5 : 13.5, color: Mid.ink3),
   filled: true,
@@ -2968,6 +2970,7 @@ class _Field extends StatelessWidget {
     this.onSubmitted,
     this.wanted = false,
     this.small = false,
+    this.density,
     this.money,
   });
 
@@ -2982,6 +2985,7 @@ class _Field extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final bool wanted;
   final bool small;
+  final VisualDensity? density;
 
   @override
   Widget build(BuildContext context) => TextField(
@@ -2994,7 +2998,12 @@ class _Field extends StatelessWidget {
       color: small ? Mid.ink2 : Mid.ink,
     ),
     textAlign: align,
-    decoration: _decoration(hint, wanted: wanted, small: small),
+    decoration: _decoration(
+      hint,
+      wanted: wanted,
+      small: small,
+      density: density,
+    ),
     onSubmitted: onSubmitted,
     onEditingComplete: () {}, // Enter must not drop focus; _submit moves it.
   );
@@ -3014,6 +3023,7 @@ class DateField extends StatefulWidget {
     this.allowFuture = true,
     this.small = false,
     this.calendarBeside = false,
+    this.calendarRise = 46,
     this.hint,
   });
 
@@ -3037,6 +3047,10 @@ class DateField extends StatefulWidget {
   /// The calendar opens to the right of the field instead of under it:
   /// in a form, under it is where the next rows are.
   final bool calendarBeside;
+
+  /// How far above the field a calendar beside it starts: a row, so its
+  /// foot stays off the form's buttons. More for a field nearer to them.
+  final double calendarRise;
 
   @override
   State<DateField> createState() => _DateFieldState();
@@ -3099,8 +3113,7 @@ class _DateFieldState extends State<DateField> {
               ? Alignment.topRight
               : Alignment.bottomLeft,
           offset: widget.calendarBeside
-              // A row up, so its foot stays off the form's buttons.
-              ? const Offset(10, -46)
+              ? Offset(10, -widget.calendarRise)
               : const Offset(0, 6),
           child: Align(
             alignment: Alignment.topLeft,
@@ -3135,6 +3148,9 @@ class _DateFieldState extends State<DateField> {
             tabular: true,
             wanted: widget.wanted,
             small: widget.small,
+            // In a form it lines up with the label and buttons beside it;
+            // a Mac would draw it shorter, at the top of its place.
+            density: widget.calendarBeside ? VisualDensity.standard : null,
             onSubmitted: (_) => widget.onSubmitted(),
           ),
         ),
