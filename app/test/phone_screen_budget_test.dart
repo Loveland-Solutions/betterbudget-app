@@ -308,8 +308,8 @@ void main() {
     );
   });
 
-  testWidgets('Budget is in the computer\'s sections: Day-to-day, Costs that '
-      'come up, Recurring payments, Savings goals, Saved', (tester) async {
+  testWidgets('Budget is in the computer\'s sections: As needed, Recurring '
+      'payments, Savings goals, Saved', (tester) async {
     await pumpPhone(
       tester,
       snapshot: PhoneSnapshot(
@@ -379,13 +379,13 @@ void main() {
     );
     await toBudget(tester);
     const order = [
-      'Day-to-day',
+      'As needed',
+      'Car repairs',
+      'building up',
       'Groceries',
       'Food',
       'Eating out',
       '+ New category',
-      'Costs that come up',
-      'Car repairs',
       'Recurring payments',
       'Rent',
       'Savings goals',

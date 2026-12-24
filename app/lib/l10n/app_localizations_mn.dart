@@ -1257,7 +1257,7 @@ class WordsMn extends Words {
 
   @override
   String get planForecastWhatBand =>
-      'Сүүдэрлэсэн хэсэг нь төсвийн өдөр тутмын зардал бөгөөд өдрүүдэд хуваагдана.';
+      'Сүүдэрлэсэн хэсэг нь төсвийн сар бүр зарцуулах мөнгө бөгөөд өдрүүдэд хуваагдана.';
 
   @override
   String get planForecastWhatFour =>
@@ -1361,7 +1361,7 @@ class WordsMn extends Words {
 
   @override
   String planRailSpend(String amount) {
-    return 'Өдөр тутмын зардал −$amount';
+    return 'Зарцуулах −$amount';
   }
 
   @override
@@ -1850,9 +1850,6 @@ class WordsMn extends Words {
 
   @override
   String get planSaved => 'Хуримтлал';
-
-  @override
-  String get planFunds => 'Гарч болзошгүй зардал';
 
   @override
   String get planBillLeftTip =>
@@ -8000,30 +7997,14 @@ class WordsMn extends Words {
   String get planTypeQ => 'Энэ мөнгийг хэрхэн зарцуулах вэ?';
 
   @override
-  String get planTypeDay => 'Өдөр тутмын зардал';
+  String get planTypeDay => 'Хэрэгцээгээр зарцуулах';
 
   @override
-  String get planTypeDayMeans => 'Сар бүр бага багаар зарцуулна.';
+  String get planBuildingUp => 'хуримтлуулж байна';
 
   @override
-  String get planTypeDayMeansPay => 'Орлогын үе бүрт бага багаар зарцуулна.';
-
-  @override
-  String get planTypeDayFor => 'Хүнс, шатахуун';
-
-  @override
-  String get planTypeFund => 'Гарч болзошгүй зардал';
-
-  @override
-  String get planTypeFundMeans =>
-      'Сар бүр бага багаар хуримтлуулж, хэрэг гарахад зарцуулна.';
-
-  @override
-  String get planTypeFundMeansPay =>
-      'Орлогын үе бүрт бага багаар хуримтлуулж, хэрэг гарахад зарцуулна.';
-
-  @override
-  String get planTypeFundFor => 'Машины засвар, эмч';
+  String get planTypeDayMeans =>
+      'Хүнс, шатахуун, машины засвар зэрэгт. Хэрэгтэй үедээ зарцуулна.';
 
   @override
   String get planTypeBill => 'Төлбөр';
@@ -8872,7 +8853,7 @@ class WordsMn extends Words {
       'Тус бүрд зарцуулах дүн өгөх бөгөөд энэ хуудас үлдэгдлийг нь харуулна.';
 
   @override
-  String get walkAddDay => 'Өдөр тутмын ангилал нэмэх';
+  String get walkAddDay => 'Хэрэгцээгээр зарцуулах ангилал нэмэх';
 
   @override
   String get walkAllDay => 'Өдөр тутмын зардлаа бүгдийг нь нэмсэн';
@@ -9873,7 +9854,7 @@ class WordsMn extends Words {
 
   @override
   String planRailSpendAtOnce(String amount) {
-    return 'Өдөр тутмын зардал −$amount, нэг дор';
+    return 'Зарцуулах −$amount, нэг дор';
   }
 
   @override
@@ -9939,15 +9920,15 @@ class WordsMn extends Words {
   }
 
   @override
-  String get planBandName => 'Өдөр тутмын';
+  String get planBandName => 'Зарцуулах';
 
   @override
   String get planForecastWhatBandAtOnce =>
-      'Сүүдэрлэсэн хэсэг нь төсвийн өдөр тутмын зардал бөгөөд үлдсэн бүх нь нэг дор гарна.';
+      'Сүүдэрлэсэн хэсэг нь төсвийн сар бүр зарцуулах мөнгө бөгөөд үлдсэн бүх нь нэг дор гарна.';
 
   @override
   String planBandCardTitle(String date) {
-    return '$date-с өмнөх өдөр тутмын зардал';
+    return 'Зарцуулах, $date-с өмнө';
   }
 
   @override

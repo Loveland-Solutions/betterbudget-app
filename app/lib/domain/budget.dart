@@ -106,6 +106,17 @@ CategoryType typeOf(LedgerData data, int id) {
   return p.spentEach ? CategoryType.dayToDay : CategoryType.fund;
 }
 
+/// Whether category [id]'s money is built up for something later, and
+/// stays when a period ends: its Budget row says so, on the computer and
+/// the phone. Not the Safety net, which has a place of its own.
+bool isBuildingUp(LedgerData data, int id) {
+  final account = data.accounts[id];
+  return account != null &&
+      !isSafetyNet(account) &&
+      typeOf(data, id) == CategoryType.fund &&
+      (data.plans[id]?.rollover ?? true);
+}
+
 /// The category imported rows wait in, by the names the import gives it.
 /// It holds no money: its rows count straight in the money not assigned
 /// until they're categorized (owner's call, 2026-09-30).

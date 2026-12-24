@@ -384,6 +384,9 @@ class _MoveSheetState extends State<_MoveSheet> {
                     overflow: TextOverflow.ellipsis,
                     style: onest(16, weight: 500),
                   ),
+                  // Money put by for later, beside money for this month.
+                  if ((c.category?.buildingUp ?? false) && c.left >= 0)
+                    Text(t.planBuildingUp, style: onest(13, color: Mid.green)),
                   if (under != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),

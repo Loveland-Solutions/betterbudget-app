@@ -105,12 +105,23 @@ class PhoneCategory {
     this.planNeedMinor = 0,
     this.underPlanMinor,
     this.goalAfter,
+    this.builtUp,
   });
 
   /// A payment or goal being saved for (#774, the computer's #764): how
   /// much of the whole payment is ready, for the bar and words on its
   /// Budget row. Null on any other row.
   final RowReady? ready;
+
+  /// The ledger's answer to [buildingUp] (`isBuildingUp`); null on one
+  /// made here, whose [plan] says it.
+  final bool? builtUp;
+
+  /// Built up for something later: what it holds isn't this month's to
+  /// spend, and its row says so.
+  bool get buildingUp =>
+      builtUp ??
+      (!saved && kind == CategoryType.fund && (plan?.rollover ?? true));
 
   /// This period asked for a part of [ready]'s payment, and it's in:
   /// "December's part is in".
@@ -1273,6 +1284,7 @@ PhoneSnapshot snapshotOf(
             },
             goal: typeOf(data, c.id) == CategoryType.goal,
             type: typeOf(data, c.id),
+            builtUp: isBuildingUp(data, c.id),
             saved: saved.contains(c.id),
             behind: budget.lines[c.id]!.short > 0,
             ready: rowsOf(c.id).ready,

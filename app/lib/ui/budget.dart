@@ -340,9 +340,10 @@ class _BudgetPageState extends State<_BudgetPage> {
     final listed = data.categories
         .where((c) => !c.isIncome && !isUncategorized(c))
         .toList();
-    // In sections by type (owner, 2026-11-15, #469): Day-to-day, Funds,
-    // Bills, Goals, each saying once what its Left is; the safety net
-    // last, under Saved (#274).
+    // In sections by type (owner, 2026-11-15, #469): As needed (money spent
+    // each month and money built up, one section as they are one card),
+    // Recurring payments, Savings goals; the safety net last, under Saved
+    // (#274).
     CategoryType typeIn(AccountInfo c) => typeOf(data, c.id);
     bool isBill(AccountInfo c) {
       final type = typeIn(c);
@@ -350,18 +351,15 @@ class _BudgetPageState extends State<_BudgetPage> {
     }
 
     String typeName(CategoryType type) => switch (type) {
-      CategoryType.dayToDay => t.planTypeDay,
-      CategoryType.fund => t.planFunds,
+      CategoryType.dayToDay || CategoryType.fund => t.planTypeDay,
       CategoryType.bill => t.phoneBills,
       CategoryType.goal => t.goalsTitle,
     };
 
-    // Day-to-day: the ones in no group first, then each group the person
+    // As needed: the ones in no group first, then each group the person
     // made under its name (#100), A to Z; inside each, by name.
     final everyday = listed
-        .where(
-          (c) => !saved.contains(c.id) && typeIn(c) == CategoryType.dayToDay,
-        )
+        .where((c) => !saved.contains(c.id) && isAsNeeded(typeIn(c)))
         .toList();
     // "Food" and "food" (two computers) are one heading, as first spelt.
     String? groupOf(AccountInfo c) => c.budgetGroup?.toLowerCase();
@@ -433,14 +431,6 @@ class _BudgetPageState extends State<_BudgetPage> {
           ...everyday.where((c) => c.budgetGroup == null),
           for (final g in groupKeys) ...everyday.where((c) => groupOf(c) == g),
         ],
-      ),
-      (
-        CategoryType.fund,
-        listed
-            .where(
-              (c) => !saved.contains(c.id) && typeIn(c) == CategoryType.fund,
-            )
-            .toList(),
       ),
       (CategoryType.bill, byRepeat()),
       (CategoryType.goal, byDue(CategoryType.goal)),
@@ -747,10 +737,15 @@ class _BudgetPageState extends State<_BudgetPage> {
       }
       // In the list's own sections (#469).
       final groups = [
-        for (final type in CategoryType.values)
+        for (final (type, _) in sections)
           (
             typeName(type),
-            others.where((x) => !saved.contains(x.id) && typeIn(x) == type),
+            others.where(
+              (x) =>
+                  !saved.contains(x.id) &&
+                  (typeIn(x) == type ||
+                      (isAsNeeded(type) && isAsNeeded(typeIn(x)))),
+            ),
           ),
         (t.planSaved, others.where((x) => saved.contains(x.id))),
       ];
@@ -771,6 +766,7 @@ class _BudgetPageState extends State<_BudgetPage> {
             left: pool.first.notAssigned,
             heading: null,
             ready: null,
+            buildingUp: false,
           ),
         for (final (heading, xs) in groups)
           for (final x in xs)
@@ -779,6 +775,8 @@ class _BudgetPageState extends State<_BudgetPage> {
               left: budget.lines[x.id]!.left,
               heading: heading,
               ready: readyOf(x),
+              buildingUp:
+                  isBuildingUp(data, x.id) && budget.lines[x.id]!.left >= 0,
             ),
       ];
       // What a category needs now (#764): its plan's part for this period
@@ -1077,6 +1075,8 @@ class _BudgetPageState extends State<_BudgetPage> {
                 planMoney(line.had, currency),
               ),
         bill: isBill(c),
+        buildingUp:
+            isBuildingUp(data, c.id) && (line == null || line.left >= 0),
         ahead: switch (aheadOf(c)) {
           final a? => t.planSpentAhead(
             money(a, currency),
@@ -1284,7 +1284,7 @@ class _BudgetPageState extends State<_BudgetPage> {
       );
     }
 
-    // A group the person made, inside Day-to-day: small gray capitals, so
+    // A group the person made, inside As needed: small gray capitals, so
     // section, group and row each look different (#482). Right under a
     // section's top it sits closer.
     Widget heading(String text, String key, {required bool first}) => Padding(
@@ -3578,6 +3578,7 @@ class _CategoryRow extends StatefulWidget {
     this.bar,
     this.usedWords,
     this.bill = false,
+    this.buildingUp = false,
     this.ready,
     this.readyWords,
     this.partIn,
@@ -3594,6 +3595,10 @@ class _CategoryRow extends StatefulWidget {
   /// Saving for a bill, listed under Bills: its Left is quieter, since
   /// that money is spoken for (owner, 2026-10-07, on the phone).
   final bool bill;
+
+  /// As needed, but built up for something later (car repairs): the row
+  /// says so, or what it holds reads as money to spend this month.
+  final bool buildingUp;
 
   /// Opens the list under the row that moves money, [inward] or out
   /// (#764), or closes it when it's open that way; null with nothing to
@@ -3753,6 +3758,17 @@ class _CategoryRowState extends State<_CategoryRow> {
     final some = (widget.line?.assigned ?? 0) > 0;
     final state = oneLine ? widget.billState : note?.state;
     final said = <_Said>[
+      if (widget.buildingUp)
+        (
+          key: ValueKey('building-up-${c.id}'),
+          text: t.planBuildingUp,
+          style: onest(12, color: Mid.green),
+          tip: planText,
+          onTap: null,
+          rank: 3,
+          tick: false,
+          shorter: null,
+        ),
       // A bill's amount, or how much of it is ready (#764).
       if (oneLine)
         (
@@ -4127,6 +4143,9 @@ typedef _MoveChoice = ({
   int left,
   String? heading,
   _Ready? ready,
+
+  /// Money built up for something later, said beside its name.
+  bool buildingUp,
 });
 
 /// A category's name and, after it, the one spot that says what its row
@@ -4681,6 +4700,7 @@ class _MoveStripState extends State<_MoveStrip> {
                 left: c.left,
                 heading: t.planMoveNeedsHeading,
                 ready: c.ready,
+                buildingUp: c.buildingUp,
               ),
           for (final c in widget.choices)
             if (c.category != null && _need(c) <= 0) c,
@@ -4891,13 +4911,26 @@ class _MoveStripState extends State<_MoveStrip> {
                 children: [
                   SizedBox(
                     width: 220,
-                    child: Text(
-                      c.category == null
-                          ? t.planKeyNotAssigned
-                          : splitEmoji(c.category!.name).rest,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: onest(13, weight: 500),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            c.category == null
+                                ? t.planKeyNotAssigned
+                                : splitEmoji(c.category!.name).rest,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: onest(13, weight: 500),
+                          ),
+                        ),
+                        if (c.buildingUp) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            t.planBuildingUp,
+                            style: onest(12, color: Mid.green),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -6357,8 +6390,8 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   /// The answers [type] stands for, as its card sets them.
   void _applyType(CategoryType type) {
     final dated = type == CategoryType.bill || type == CategoryType.goal;
+    // As needed keeps its own answer to "This money is".
     _p.hasDate = dated;
-    if (!dated) _p.spentEach = type == CategoryType.dayToDay;
     if (dated) _goal = type == CategoryType.goal;
     // A new one's How often starts where its type usually is: a bill
     // every month, a goal once. Until How often is picked.
@@ -6452,13 +6485,13 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         ).start;
 
   /// The groups the Budget page has, each once whatever its case: those
-  /// of day-to-day categories, the only ones it shows (#469).
+  /// of As needed categories, the only ones it shows (#469).
   List<String> get _groups {
     final data = widget.data;
     final byCase = <String, String>{
       for (final g in [
         for (final c in data.categories)
-          if (typeOf(data, c.id) == CategoryType.dayToDay) ?c.budgetGroup,
+          if (isAsNeeded(typeOf(data, c.id))) ?c.budgetGroup,
       ])
         g.toLowerCase(): g,
     };
@@ -6874,28 +6907,30 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         ...[
           // Whether the money goes out within its period: the one fact
           // the forecast was missing, which the carry-over answer below
-          // doesn't carry (#404). The cards ask it, as Day-to-day or
-          // Fund; the Safety net, which has none, asks it here.
-          if (!_asksType)
-            _formRow(
-              t.planMoneyIs,
-              _Segmented(
-                items: [
-                  (
-                    'plan-spent-each',
-                    byPay ? t.planSpentEachPay : t.planSpentEachMonth,
-                    _p.spentEach,
-                    () => setState(() => _p.spentEach = true),
-                  ),
-                  (
-                    'plan-built-up',
-                    t.planBuiltUp,
-                    !_p.spentEach,
-                    () => setState(() => _p.spentEach = false),
-                  ),
-                ],
-              ),
+          // doesn't carry (#404).
+          _formRow(
+            t.planMoneyIs,
+            _Segmented(
+              items: [
+                (
+                  'plan-spent-each',
+                  byPay ? t.planSpentEachPay : t.planSpentEachMonth,
+                  _p.spentEach,
+                  // A limit typed stays in view: it still applies.
+                  () => setState(() {
+                    _capWas = _capWas || _p.upTo.text.trim().isNotEmpty;
+                    _p.spentEach = true;
+                  }),
+                ),
+                (
+                  'plan-built-up',
+                  t.planBuiltUp,
+                  !_p.spentEach,
+                  () => setState(() => _p.spentEach = false),
+                ),
+              ],
             ),
+          ),
           // A fund keeps what's left: the question is a day-to-day
           // category's, and a fund's only while it says otherwise.
           if (!fund || !_p.rollover)
@@ -7584,11 +7619,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             : Mid.ink2;
 
         final cards = _asksType
-            ? TypeCards(
-                type: _type,
-                byPay: _p.eachPayId != null,
-                onPick: _pickType,
-              )
+            ? TypeCards(type: _type, onPick: _pickType)
             : null;
 
         Widget warning(String text, String key, Color color) => Padding(
@@ -7738,11 +7769,11 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                             // Kept for Edit: the window asks only what
                             // makes the category its type (#429).
                             if (_asksInMonth && !widget.isNew) _inMonthRow(t),
-                            // Groups are inside Day-to-day (#469): a fund,
-                            // bill or goal sits under its type, and the
+                            // Groups are inside As needed (#469): a
+                            // payment or goal sits under its type, and the
                             // Safety net under Saved, whatever group
                             // they'd have.
-                            if (_type == CategoryType.dayToDay &&
+                            if (isAsNeeded(_type) &&
                                 !isSafetyNet(widget.category) &&
                                 !widget.isNew)
                               _groupRow(t),

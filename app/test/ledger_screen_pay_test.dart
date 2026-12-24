@@ -205,14 +205,14 @@ void main() {
       await settle(tester);
       // Its own whole part of the line under the chart, beside the bills
       // and the income: the card's arithmetic ties again (#398).
-      expect(find.textContaining('Day-to-day −'), findsOneWidget);
+      expect(find.textContaining('Spending −'), findsOneWidget);
       await expectLater(
         find.byType(LedgerScreen),
         matchesGoldenFile('goldens/forecast_budgeted.png'),
       );
       // The bill list carries it as lines of its own between the bills, so
       // no balance falls by more than the line above it says (#398). Any
-      // chip but Day-to-day opens it: that one is the worst case (#760).
+      // chip but Spending opens it: that one is the worst case (#760).
       await tester.tap(find.textContaining('Money out'));
       await tester.pumpAndSettle();
       expect(
@@ -222,7 +222,7 @@ void main() {
       await tidy(tester, db);
     });
 
-    testWidgets('the Day-to-day chip opens the worst case: what is left '
+    testWidgets('the Spending chip opens the worst case: what is left '
         'goes out at once (#760)', (tester) async {
       final db = await pumpLedger(tester);
       await tester.runAsync(() async {
@@ -1286,6 +1286,7 @@ void main() {
         // default, not a question); Every month is one click away.
         expect(find.text('Set aside each pay period'), findsOneWidget);
         expect(find.text('Every pay period · Jenny'), findsOneWidget);
+        await shown(tester, find.byKey(const ValueKey('plan-each-period')));
         await tester.tap(find.byKey(const ValueKey('plan-each-period')));
         await tester.pumpAndSettle();
         expect(find.text('Every month'), findsWidgets);
@@ -1308,6 +1309,7 @@ void main() {
           preview,
           '₮600,000 each pay period · Jeff · about ₮270,900 this pay period',
         );
+        await shown(tester, find.byKey(const ValueKey('edit-save')));
         await tester.runAsync(() async {
           await tester.tap(find.byKey(const ValueKey('edit-save')));
           await Future<void>.delayed(const Duration(milliseconds: 300));

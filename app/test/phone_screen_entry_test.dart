@@ -440,9 +440,13 @@ void main() {
     await toBudget(tester);
     await tester.tap(find.byKey(const ValueKey('budget-new-category')));
     await tester.pumpAndSettle();
-    // One page, as on the computer: the name, then the four type cards.
+    // One page, as on the computer: the name, then the three type cards.
     expect(find.text('How will this money be spent?'), findsOneWidget);
-    for (final type in CategoryType.values) {
+    for (final type in [
+      CategoryType.dayToDay,
+      CategoryType.bill,
+      CategoryType.goal,
+    ]) {
       expect(find.byKey(ValueKey('plan-type-${type.name}')), findsOneWidget);
     }
     await tester.enterText(
@@ -526,9 +530,17 @@ void main() {
       find.byKey(const ValueKey('new-category-name')),
       'Car repairs',
     );
-    await pickType(tester, CategoryType.fund);
+    await pickType(tester, CategoryType.dayToDay);
+    await scrollTo(tester, const ValueKey('plan-built-up'));
+    await tester.tap(find.byKey(const ValueKey('plan-built-up')));
+    await tester.pumpAndSettle();
     // A fund keeps what's left: nothing to ask about it.
     expect(find.byKey(const ValueKey('plan-carry-off')), findsNothing);
+    // The row as it will read says so too.
+    expect(
+      find.byKey(const ValueKey('preview-building-up'), skipOffstage: false),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('new-category-add')));
     await tester.pumpAndSettle();
     expect(store.made.last.name, 'Car repairs');
