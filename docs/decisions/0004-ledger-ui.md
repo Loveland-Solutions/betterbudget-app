@@ -10524,7 +10524,10 @@ should also be able to collapse the top section with the balance, etc."
   sixty days ahead along the old line.
 - **The nearer of the two warnings isn't lost** (review): when the day under the Warn under
   amount comes before the day it runs out, the phone says both, the nearer first, on Ledger
-  and on Accounts. The computer still says only "Runs out on".
+  and on Accounts. The computer does too (#874): side by side under the bars, one under the
+  other in the sidebar, each a click to its own sum.
+- **Late pay, and pay due today, is explained in every bar's sum** (#874), not only the
+  first: none of them counts it.
 - A whole ledger taken in from the folder leaves what this device has collapsed as it was
   (`SyncKeys.shown`).
 

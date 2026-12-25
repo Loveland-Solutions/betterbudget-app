@@ -2684,7 +2684,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// picked the words, A of three). [line] is what it says, [more] its
   /// tooltip, with how much short. One already below zero shows its
   /// balance in coral there instead.
-  Map<int, ({String line, String more, bool amber})> _runsOut(LedgerData data) {
+  Map<int, List<AccountWarns>> _runsOut(LedgerData data) {
     // Worked out once per ledger snapshot (and language), not on every
     // hover or keystroke: it's months of projection per account.
     final t = context.t;
@@ -2695,39 +2695,51 @@ class _LedgerScreenState extends State<LedgerScreen>
     _runsOutWords = t;
     return _runsOutCache = {
       for (final a in _forecastAccounts(data))
-        if (forecastBars(data, a, today: today) case final bars)
-          if (bars.runsOut case final s?)
-            // With late bills counted as due today, the day can be today:
-            // "Runs out today", not today's date.
-            a.id: (
-              amber: false,
-              line: runsOutSays(t, s.date, dateOnly(today)),
-              more: s.date == dateOnly(today)
-                  ? s.low == 0
-                        ? t.planRunsOutToday
-                        : t.planRunsOutTodayBy(_short(a, s.low))
-                  : s.low == 0
-                  ? t.planRunsOutZero(sayDate(t, s.date))
-                  : t.planRunsOutBy(sayDate(t, s.date), _short(a, s.low)),
-            )
-          // Under the amount the person set, and not running out (#407):
-          // amber, the day it gets there.
-          else if (bars.goesUnder(ForecastFloor.of(data, a)) case final u?)
-            a.id: (
-              amber: true,
-              line: u.date == dateOnly(today)
-                  ? t.forecastUnderToday(_short(a, ForecastFloor.of(data, a)))
-                  : t.forecastUnderOn(
-                      _short(a, ForecastFloor.of(data, a)),
-                      sayDate(t, u.date),
-                    ),
-              more: t.forecastUnderOnTip(
-                sayDate(t, u.date),
-                _short(a, ForecastFloor.of(data, a) - u.low),
-                _short(a, ForecastFloor.of(data, a)),
-              ),
-            ),
+        a.id: _warnsOf(data, a, forecastBars(data, a, today: today)),
     };
+  }
+
+  /// The day [a] goes under the amount the person set (#407), amber, when
+  /// it comes before the day it runs out (#874) or it doesn't run out;
+  /// then the day it runs out.
+  List<AccountWarns> _warnsOf(
+    LedgerData data,
+    AccountInfo a,
+    ForecastBars bars,
+  ) {
+    final t = context.t;
+    final now = dateOnly(today), floor = ForecastFloor.of(data, a);
+    final out = bars.runsOut, under = bars.goesUnder(floor);
+    return [
+      if (under != null && (out == null || under.date.isBefore(out.date)))
+        (
+          amber: true,
+          date: under.date,
+          line: under.date == now
+              ? t.forecastUnderToday(_short(a, floor))
+              : t.forecastUnderOn(_short(a, floor), sayDate(t, under.date)),
+          more: t.forecastUnderOnTip(
+            sayDate(t, under.date),
+            _short(a, floor - under.low),
+            _short(a, floor),
+          ),
+        ),
+      // With late bills counted as due today, the day can be today: "Runs
+      // out today", not today's date.
+      if (out != null)
+        (
+          amber: false,
+          date: out.date,
+          line: runsOutSays(t, out.date, now),
+          more: out.date == now
+              ? out.low == 0
+                    ? t.planRunsOutToday
+                    : t.planRunsOutTodayBy(_short(a, out.low))
+              : out.low == 0
+              ? t.planRunsOutZero(sayDate(t, out.date))
+              : t.planRunsOutBy(sayDate(t, out.date), _short(a, out.low)),
+        ),
+    ];
   }
 
   /// In the account's own currency, not the page's.
@@ -2802,17 +2814,15 @@ class _LedgerScreenState extends State<LedgerScreen>
   }
 
   /// "Runs out on 09.03" under an account in the sidebar: the account, with
-  /// the sum of the days it runs out in.
-  void _openRunsOut(LedgerData data, int accountId) {
+  /// the sum of the days [day] is in.
+  void _openRunsOut(LedgerData data, int accountId, DateTime day) {
     final account = data.accounts[accountId];
     if (account == null) return;
     _openAccount(accountId);
     if (_accountId != accountId || _all) return;
     _endReconcile();
     final bars = forecastBars(data, account, today: today);
-    final floor = ForecastFloor.of(data, account);
-    final day = bars.runsOut?.date ?? bars.goesUnder(floor)?.date;
-    final bar = bars.stretches.where((b) => day != null && b.has(day));
+    final bar = bars.stretches.where((b) => b.has(day));
     if (bar.isEmpty) return;
     _bar = null;
     _showBar(account, bar.first);
@@ -2845,7 +2855,7 @@ class _LedgerScreenState extends State<LedgerScreen>
 
   LedgerData? _runsOutFor;
   Words? _runsOutWords;
-  Map<int, ({String line, String more, bool amber})> _runsOutCache = const {};
+  Map<int, List<AccountWarns>> _runsOutCache = const {};
 
   /// Esc on the new-transaction row: it closes, and ⌘Z works again at
   /// once. The row drops focus on its way out, which left the screen's keys
@@ -8764,7 +8774,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                           ),
                           null => null,
                         },
-                        onForecast: (id) => _openRunsOut(data, id),
+                        onForecast: (id, day) => _openRunsOut(data, id, day),
                         onSection: (sec) {
                           if (!_mayLeave()) return;
                           setState(() {
@@ -9661,14 +9671,14 @@ class _Sidebar extends StatelessWidget {
 
   /// Accounts whose forecast goes below zero within a year, each with
   /// the warning's line and its tooltip.
-  final Map<int, ({String line, String more, bool amber})> runsOut;
+  final Map<int, List<AccountWarns>> runsOut;
 
   /// Beside Ledger while the accounts are folded away: the first day a
   /// bank account runs out; null while none does.
   final String? firstOut;
 
   /// One account and what makes it run out, from its warning.
-  final ValueChanged<int> onForecast;
+  final void Function(int account, DateTime day) onForecast;
 
   /// For the right-click menu on each account.
   final _AccountActions Function(AccountInfo) actionsFor;
@@ -9850,9 +9860,10 @@ class _Sidebar extends StatelessWidget {
                                                 ignoring: setup,
                                                 child: _AccountTile(
                                                   account: a,
-                                                  runsOut: runsOut[a.id],
-                                                  onRunsOut: () =>
-                                                      onForecast(a.id),
+                                                  runsOut:
+                                                      runsOut[a.id] ?? const [],
+                                                  onRunsOut: (day) =>
+                                                      onForecast(a.id, day),
                                                   floor: ForecastFloor.of(
                                                     data,
                                                     a,
@@ -11569,6 +11580,10 @@ class _SpillState extends State<_Spill> with SingleTickerProviderStateMixin {
   }
 }
 
+/// A line under an account in the sidebar: what it says, its tooltip, and
+/// the day it is about.
+typedef AccountWarns = ({String line, String more, bool amber, DateTime date});
+
 class _AccountTile extends StatefulWidget {
   const _AccountTile({
     required this.account,
@@ -11576,7 +11591,7 @@ class _AccountTile extends StatefulWidget {
     required this.active,
     required this.onTap,
     required this.actions,
-    this.runsOut,
+    this.runsOut = const [],
     this.onRunsOut,
     this.floor = 0,
   });
@@ -11589,12 +11604,12 @@ class _AccountTile extends StatefulWidget {
   final VoidCallback onTap;
   final _AccountActions actions;
 
-  /// Its forecast goes below zero within a year: what the line under its
-  /// balance says, and that line's tooltip.
-  final ({String line, String more, bool amber})? runsOut;
+  /// Its forecast goes below zero, or under the amount set for it, within a
+  /// year: the lines under its balance, the nearer day first.
+  final List<AccountWarns> runsOut;
 
   /// A click on that warning: the forecast it comes from.
-  final VoidCallback? onRunsOut;
+  final ValueChanged<DateTime>? onRunsOut;
 
   @override
   State<_AccountTile> createState() => _AccountTileState();
@@ -11673,16 +11688,19 @@ class _AccountTileState extends State<_AccountTile> {
             ),
             // In words, where it can't be missed (owner, 2026-11-14, pick A
             // of three): "Runs out on 12.01". How much short is its tooltip.
-            if (widget.runsOut case final why?) ...[
+            for (final why in widget.runsOut) ...[
               const SizedBox(height: 2),
               Tooltip(
                 message: why.more,
                 waitDuration: const Duration(milliseconds: 400),
                 child: Hoverable(
-                  onTap: widget.onRunsOut,
+                  onTap: () => widget.onRunsOut?.call(why.date),
                   builder: (over) => Text(
                     why.line,
-                    key: ValueKey('runs-out-${widget.account.id}'),
+                    key: ValueKey(
+                      '${why.amber ? 'runs-under' : 'runs-out'}-'
+                      '${widget.account.id}',
+                    ),
                     // An amount and a date: a second line rather than cut.
                     maxLines: why.amber ? 2 : 1,
                     overflow: TextOverflow.ellipsis,

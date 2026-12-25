@@ -307,12 +307,12 @@ List<({String key, String says, RegisterRow? row})> barNotes(
         ),
         row: l.row,
       ),
-    if (first)
-      for (final r in bars.late)
-        (
-          key: 'forecast-late',
-          says: t.barsLate(rowPayee(t, r), money(r.amount), sayDate(t, r.date)),
-          row: r,
-        ),
+    // In every sum, since none of them counts it (#874).
+    for (final r in bars.late)
+      (
+        key: 'forecast-late',
+        says: t.barsLate(rowPayee(t, r), money(r.amount), sayDate(t, r.date)),
+        row: r,
+      ),
   ];
 }
