@@ -2,6 +2,7 @@
 // the entries made on phones that the Mac hasn't taken in yet. Pure Dart; the
 // files these travel in aren't decided here.
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'budget.dart';
 import 'budget_amounts.dart'
@@ -833,6 +834,21 @@ int leftNow(PhoneCategory category, Iterable<PhoneEntry> waiting) {
     }
   }
   return left;
+}
+
+/// The [PhoneCategory.room] of [category] once the entries still waiting
+/// make its Left [left] (#871), with [free] left to assign in its currency:
+/// overspending past what is left will have come off it too, so covering
+/// that takes nothing more.
+AssignRoom roomNow(
+  PhoneCategory category, {
+  required int left,
+  required int free,
+}) {
+  final room = category.room;
+  final more = max<int>(-left, 0) - max<int>(-category.leftMinor, 0);
+  final past = more - max<int>(free, 0);
+  return past <= 0 ? room : (most: room.most + past, of: RoomIs.covers);
 }
 
 /// The [categories] that fit what has been [typed] in the category list: all

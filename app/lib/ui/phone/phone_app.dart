@@ -2206,6 +2206,15 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                                       ),
                                     ),
                               left: leftNow(category, store.waiting),
+                              free:
+                                  snapshot.sums
+                                      .map((s) => s.pool)
+                                      .where(
+                                        (p) => p.currency == category.currency,
+                                      )
+                                      .firstOrNull
+                                      ?.notAssigned ??
+                                  0,
                               spent: spentNow(category, store.waiting),
                               onAdd: () => widget.onCategory(category),
                               onMove: () => _openMove(
@@ -3556,6 +3565,7 @@ class _OpenBudgetRow extends StatefulWidget {
     required this.category,
     required this.fromHead,
     required this.left,
+    required this.free,
     required this.spent,
     required this.onAdd,
     required this.onAssign,
@@ -3568,6 +3578,9 @@ class _OpenBudgetRow extends StatefulWidget {
   /// Assigned for what it brought in, shown when that isn't nothing.
   final String fromHead;
   final int left;
+
+  /// What the sum at the top says is left to assign in its currency.
+  final int free;
   final int spent;
   final VoidCallback onAdd;
 
@@ -3682,11 +3695,12 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
                 : 0,
           );
     // No more than there is to assign (#858).
-    final give = min(rest, c.room.most);
+    final room = roomNow(c, left: widget.left, free: widget.free);
+    final give = min(rest, room.most);
     final limit = assignLimitSays(
       t,
       rest: rest,
-      room: c.room,
+      room: room,
       currency: c.currency,
     );
     return Padding(

@@ -609,17 +609,27 @@ class ShortBy {
 /// plan for as long as there is money. So a small overspend covers itself
 /// and doesn't put the rest of that category's plan ahead of rent. A
 /// category whose amount wouldn't change is left out.
-Map<int, int> assignWithin(Budget budget, Iterable<int> ids, int free) {
+///
+/// Where a later period already gave a category the money, covering it here
+/// does take from [free] (#871): [covers] then says how much of a
+/// category's overspending is still free to cover, and the rest of it
+/// waits its turn with the rest of the plans.
+Map<int, int> assignWithin(
+  Budget budget,
+  Iterable<int> ids,
+  int free, {
+  Map<int, int> covers = const {},
+}) {
   var left = max(free, 0);
   final out = <int, int>{};
   for (final id in ids) {
     final line = budget.lines[id];
     if (line == null || line.toAssign <= 0) continue;
-    final covers = min(max(-line.left, 0), line.toAssign);
-    final more = min(line.toAssign - covers, left);
-    if (covers + more <= 0) continue;
+    final covered = covers[id] ?? min(max(-line.left, 0), line.toAssign);
+    final more = min(line.toAssign - covered, left);
+    if (covered + more <= 0) continue;
     left -= more;
-    out[id] = line.assigned + covers + more;
+    out[id] = line.assigned + covered + more;
   }
   return out;
 }
