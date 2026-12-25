@@ -376,7 +376,10 @@ class _Balances extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    int shown(int v) => owed ? -v : v;
+    // Paid past what was owed, the balance and the total both: every line is
+    // then money the bank owes you, with no minus over "Bank owes you".
+    final bankOwes = owed && s.cleared > 0 && s.working > 0;
+    int shown(int v) => owed && !bankOwes ? -v : v;
     // Cash has no statement to be checked against, so neither the line nor
     // the button means anything on a wallet.
     Widget reconciled(VoidCallback reconcile) => Row(
@@ -537,6 +540,7 @@ class _Balances extends StatelessWidget {
           child: _SumTotal(
             amount: shown(s.working),
             owed: owed,
+            bankOwes: owed && s.working > 0,
             floor: floor,
             look: look,
           ),
@@ -813,12 +817,16 @@ class _SumTotal extends StatelessWidget {
   const _SumTotal({
     required this.amount,
     required this.owed,
+    required this.bankOwes,
     required this.floor,
     required this.look,
   });
 
   final int amount;
   final bool owed;
+
+  /// A card or loan paid past what was owed.
+  final bool bankOwes;
   final int floor;
   final _SumLook look;
 
@@ -858,7 +866,7 @@ class _SumTotal extends StatelessWidget {
           child: Text(
             !owed
                 ? context.t.planWorkingBalance
-                : amount < 0
+                : bankOwes
                 ? context.t.planBankOwesYou
                 : context.t.planOwed,
             maxLines: 1,
