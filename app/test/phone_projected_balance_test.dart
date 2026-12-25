@@ -171,7 +171,19 @@ void main() {
 
     expect(find.text('Projected Balance*'), findsOneWidget);
     expect(find.text('*Based on budgeted spending'), findsOneWidget);
-    expect(find.text('3 months ahead'), findsOneWidget);
+    expect(find.text('3 months'), findsOneWidget);
+    // Its chevron is right under the balance's (owner, 2026-12-25).
+    expect(
+      tester.getCenter(key('projected-toggle')).dx,
+      tester
+          .getCenter(
+            find.descendant(
+              of: key('account-balance-toggle'),
+              matching: find.byType(Icon),
+            ),
+          )
+          .dx,
+    );
     expect(said(tester, 'projected-says'), 'Runs out on 05.03');
     same();
     // A tap on the warning, about a day past the bars drawn: its sum.
@@ -184,7 +196,7 @@ void main() {
     await tap(tester, 'projected-ahead');
     await tap(tester, 'projected-ahead-12');
     expect(it.data().prefs[BarsAhead.prefKey], '12');
-    expect(find.text('1 year ahead'), findsOneWidget);
+    expect(find.text('1 year'), findsOneWidget);
     expect(find.text('May'), findsOneWidget);
     same();
     await top(tester);

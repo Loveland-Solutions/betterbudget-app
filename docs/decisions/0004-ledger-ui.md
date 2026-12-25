@@ -10447,7 +10447,7 @@ first; the phone's is below.
   smaller type. Reconcile and "Last reconciled on" moved to the end of the account's title.
 - **"Projected Balance*"** at the top, "*Based on budgeted spending" a little smaller under
   the bars, with "Runs out on 09.03" at the left: all the owner's words and places.
-- **How far ahead is a dropdown**: 1, 3 or 6 months ahead, 1 year ahead, Custom date… (the
+- **How far ahead is a dropdown**: 1, 3 or 6 months, 1 year, Custom date… (the
   owner's list). It opens on three months. One choice for every account.
 - **Up to three months, a bar is what is left the day before money comes in.** Every date
   money is expected in starts a new one, so within a bar the balance only falls and no dip
@@ -10515,6 +10515,11 @@ should also be able to collapse the top section with the balance, etc."
   Projected Balance puts away the bars. The balance and the warning stay in sight. Both start
   open, and each phone keeps its own (`sync.balanceShut`, `sync.projectedShut`), for every
   account.
+- **After seeing it built** (owner, 2026-12-25): the collapse chevron "should line up with the
+  chevron in the section above", so it is at the right edge, not beside the title, and the
+  dropdown is beside the title. The dropdown lost its "ahead" ("We can all assume a forecast
+  will show the future"): 1 month, 3 months, 6 months, 1 year, on the computer too, where the
+  words are the same ones.
 - Accounts says "Runs out on" for a bank account as the bars do, a year ahead; it looked
   sixty days ahead along the old line.
 - **The nearer of the two warnings isn't lost** (review): when the day under the Warn under

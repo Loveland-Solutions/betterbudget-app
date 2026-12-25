@@ -14074,13 +14074,13 @@ abstract class Words {
   /// Ledger, how far ahead the bars look, in a dropdown.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 month ahead} other{{count} months ahead}}'**
+  /// **'{count, plural, =1{1 month} other{{count} months}}'**
   String barsAheadMonths(int count);
 
   /// As barsAheadMonths, for twelve months.
   ///
   /// In en, this message translates to:
-  /// **'1 year ahead'**
+  /// **'1 year'**
   String get barsAheadYear;
 
   /// The dropdown's last line: it opens a calendar.

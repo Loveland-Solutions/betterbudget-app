@@ -10298,11 +10298,11 @@ class WordsMn extends Words {
 
   @override
   String barsAheadMonths(int count) {
-    return 'Ирэх $count сар';
+    return '$count сар';
   }
 
   @override
-  String get barsAheadYear => 'Ирэх 1 жил';
+  String get barsAheadYear => '1 жил';
 
   @override
   String get barsAheadCustom => 'Өөр өдөр…';

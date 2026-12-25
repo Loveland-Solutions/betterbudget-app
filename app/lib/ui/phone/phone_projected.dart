@@ -72,27 +72,29 @@ class _ProjectedBars extends StatelessWidget {
     );
     Key warnKey(bool short) =>
         ValueKey(short ? 'projected-says' : 'projected-under');
-    final title = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: Text(t.barsTitle, style: onest(16.5, weight: 600))),
-        Icon(
-          shut
-              ? Icons.keyboard_arrow_down_rounded
-              : Icons.keyboard_arrow_up_rounded,
-          color: Mid.blue,
-        ),
-      ],
-    );
+    final title = Text(t.barsTitle, style: onest(16.5, weight: 600));
+    // The title's line, collapsed by a tap anywhere on it but the dropdown;
+    // its chevron is under the balance's, at the end.
     Widget toggle(Widget child) => Semantics(
       button: true,
       expanded: !shut,
       child: InkWell(
-        key: const ValueKey('projected-toggle'),
         onTap: onShut,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
-          child: child,
+          child: Row(
+            children: [
+              Expanded(child: child),
+              const SizedBox(width: 4),
+              Icon(
+                shut
+                    ? Icons.keyboard_arrow_down_rounded
+                    : Icons.keyboard_arrow_up_rounded,
+                key: const ValueKey('projected-toggle'),
+                color: Mid.blue,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -105,29 +107,22 @@ class _ProjectedBars extends StatelessWidget {
     );
     if (shut) {
       return toggle(
-        Align(
-          alignment: Alignment.centerLeft,
-          heightFactor: 1,
-          child: SizedBox(
-            width: double.infinity,
-            child: ends(
-              title,
-              warns.isEmpty
-                  ? null
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        for (final w in warns)
-                          Text(
-                            w.says,
-                            key: warnKey(w.short),
-                            style: warnStyle(w.short),
-                          ),
-                      ],
-                    ),
-            ),
-          ),
+        ends(
+          title,
+          warns.isEmpty
+              ? null
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final w in warns)
+                      Text(
+                        w.says,
+                        key: warnKey(w.short),
+                        style: warnStyle(w.short),
+                      ),
+                  ],
+                ),
         ),
       );
     }
@@ -141,7 +136,13 @@ class _ProjectedBars extends StatelessWidget {
       key: const ValueKey('projected-balance'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ends(toggle(title), _aheadChoice(context)),
+        toggle(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            children: [title, _aheadChoice(context)],
+          ),
+        ),
         _lines(context, view),
         const SizedBox(height: 4),
         ends(

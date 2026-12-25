@@ -10728,14 +10728,14 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count months ahead',
-      one: '1 month ahead',
+      other: '$count months',
+      one: '1 month',
     );
     return '$_temp0';
   }
 
   @override
-  String get barsAheadYear => '1 year ahead';
+  String get barsAheadYear => '1 year';
 
   @override
   String get barsAheadCustom => 'Custom date…';
