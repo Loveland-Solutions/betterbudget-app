@@ -211,7 +211,6 @@ class _AccountHeaderState extends State<_AccountHeader>
     int shown(int v) => _a.isOwed ? -v : v;
     // Paid past what was owed.
     final bankOwes = _a.isOwed && summary.working > 0;
-    final floor = ForecastFloor.of(data, _a);
     final shut = _isShut(SyncKeys.balanceShut);
     return Container(
       key: ValueKey('account-header-${_a.id}'),
@@ -252,10 +251,6 @@ class _AccountHeaderState extends State<_AccountHeader>
                           tabular: true,
                           color: !_a.isOwed && summary.working < 0
                               ? Mid.coral
-                              : !_a.isOwed &&
-                                    floor > 0 &&
-                                    summary.working < floor
-                              ? Mid.gold
                               : Mid.ink,
                         ),
                       ),
@@ -737,7 +732,6 @@ class _AccountHeaderState extends State<_AccountHeader>
         account: _a,
         bars: forecastBars(data, _a, today: today, until: ahead.endFrom(today)),
         ahead: ahead,
-        floor: ForecastFloor.of(data, _a),
         shut: _isShut(SyncKeys.projectedShut),
         open: _bar?.account == _a.id ? _bar : null,
         onShut: () => _toggle(SyncKeys.projectedShut),
@@ -768,7 +762,6 @@ class _AccountHeaderState extends State<_AccountHeader>
           ).values)
             if (p.bill.accountId == _a.id) p.bill,
         ]..sort((a, b) => a.date.compareTo(b.date)),
-        onWarnUnder: () => _openWarnUnder(ForecastFloor.of(data, _a)),
         onAddPay: noPay
             ? () => unawaited(
                 _openPay(context, store: widget.store, today: widget.today),
@@ -878,163 +871,6 @@ class _AccountHeaderState extends State<_AccountHeader>
           );
         },
       ),
-    );
-  }
-
-  /// The amount the forecast warns under (#407) on a sheet: the
-  /// computer's question and line, the amount, Turn off the warning while
-  /// one is set, Cancel and Save. Saved with Undo, as the computer's is.
-  Future<void> _openWarnUnder(int now) async {
-    final t = context.t;
-    final currency = _a.currency;
-    final field = TextEditingController(
-      text: now > 0
-          ? '${formatWhole(now, currency)}'
-                '${currency.hasCents(now) ? formatCents(now, currency) : ''}'
-          : '',
-    );
-    var wrong = false;
-    final picked = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: Mid.card,
-      isScrollControlled: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setSheet) {
-          void save() {
-            final text = field.text.trim();
-            final v = text.isEmpty ? 0 : parseAmount(text, currency);
-            if (v == null || v < 0) return setSheet(() => wrong = true);
-            Navigator.of(context).pop(v);
-          }
-
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      t.forecastWarnUnderAsk(_a.name),
-                      style: onest(16, weight: 600),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      t.forecastWarnUnderHow,
-                      style: onest(14, color: Mid.ink2),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      key: const ValueKey('forecast-warn-under-field'),
-                      controller: field,
-                      autofocus: true,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [GroupedAmount(currency)],
-                      style: onest(18, tabular: true),
-                      decoration: InputDecoration(
-                        hintText: '0',
-                        suffixText: currency.symbol,
-                        errorText: wrong ? t.forecastWarnUnderWrong : null,
-                      ),
-                      onChanged: (_) {
-                        if (wrong) setSheet(() => wrong = false);
-                      },
-                      onSubmitted: (_) => save(),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        if (now > 0)
-                          TextButton(
-                            key: const ValueKey('forecast-warn-under-off'),
-                            onPressed: () => Navigator.of(context).pop(0),
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(44, 44),
-                            ),
-                            child: Text(
-                              t.forecastWarnUnderOff,
-                              style: onest(15, color: Mid.blue),
-                            ),
-                          ),
-                        const Spacer(),
-                        TextButton(
-                          key: const ValueKey('forecast-warn-under-cancel'),
-                          onPressed: () => Navigator.of(context).pop(),
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(64, 44),
-                          ),
-                          child: Text(
-                            t.planCancel,
-                            style: onest(15, color: Mid.ink2),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton(
-                          key: const ValueKey('forecast-warn-under-save'),
-                          onPressed: save,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(80, 44),
-                            backgroundColor: Mid.fill,
-                            foregroundColor: Mid.onFill,
-                          ),
-                          child: Text(
-                            t.planSave,
-                            style: onest(15, weight: 600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    // Not disposed here: the sheet's closing slide still draws the field.
-    if (picked == null || picked == now || !mounted) return;
-    final PhoneActed done;
-    try {
-      done = await widget.store.actRow(
-        PhoneSetPrefs({
-          ForecastFloor.keyOf(_a.id): picked > 0 ? '$picked' : null,
-        }),
-      );
-    } catch (e) {
-      debugPrint('The amount to warn under wasn’t saved on the phone: $e');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            persist: false,
-            duration: phoneSnackTime,
-            backgroundColor: Mid.raised,
-            content: Text(
-              context.t.ledgerCouldntSave,
-              style: onest(15, color: Mid.ink),
-            ),
-          ),
-        );
-      return;
-    }
-    if (!mounted) return;
-    _saidWithUndo(
-      context,
-      widget.store,
-      done,
-      picked > 0
-          ? t.forecastWarnUnderSet(
-              _a.name,
-              formatShort(picked, currency: currency),
-            )
-          : t.forecastWarnUnderCleared(_a.name),
-      'warn-under',
     );
   }
 

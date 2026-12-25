@@ -1361,54 +1361,6 @@ class WordsEn extends Words {
   String get forecastZoomOut => 'Zoom out';
 
   @override
-  String forecastWarnUnder(String amount) {
-    return 'Warn under $amount';
-  }
-
-  @override
-  String get forecastWarnUnderNone => 'Warn under…';
-
-  @override
-  String forecastWarnUnderAsk(String account) {
-    return 'Warn me before $account goes under:';
-  }
-
-  @override
-  String get forecastWarnUnderHow =>
-      'A bar below this amount turns amber, and Accounts names the day.';
-
-  @override
-  String get forecastWarnUnderWrong => 'Type an amount, such as 500,000.';
-
-  @override
-  String get forecastWarnUnderOff => 'Turn off the warning';
-
-  @override
-  String forecastWarnUnderSet(String account, String amount) {
-    return 'Warning set: $account under $amount';
-  }
-
-  @override
-  String forecastWarnUnderCleared(String account) {
-    return 'Warning turned off for $account';
-  }
-
-  @override
-  String forecastUnderOn(String amount, String date) {
-    return 'Under $amount on $date';
-  }
-
-  @override
-  String forecastUnderOnTip(String date, String balance, String amount) {
-    return 'On $date the balance is $balance under the $amount you set.';
-  }
-
-  @override
-  String forecastUnderToday(String amount) {
-    return 'Under $amount today';
-  }
-
-  @override
   String planRailOut(String amount) {
     return 'Money out −$amount';
   }
@@ -10642,10 +10594,6 @@ class WordsEn extends Words {
 
   @override
   String get barsAddPay => 'Add your regular income';
-
-  @override
-  String get barsWarnHow =>
-      'A bar below this amount turns amber, and the sidebar names the day.';
 
   @override
   String barsWallet(String name) {

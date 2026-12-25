@@ -9971,6 +9971,8 @@ shows when a day is pointed at.
 
 ## Warn under an amount: the line turns amber (owner, 2026-12-19, #407)
 
+**Removed, 2026-12-26**: "Warn under is removed", at the end.
+
 The owner, 2026-11-09: "Maybe have an amber warning when we hit a certain amount." The
 forecast only spoke at ₮0, and a balance that ends a month at ₮11,000 is not fine.
 
@@ -10501,7 +10503,7 @@ first; the phone's is below.
   thing in and out, what is left. The same bar again, Back to transactions or Esc brings
   the list back with its filter, search and place. A row half typed is saved or discarded
   first. What the sum can't count (late pay, a bill only that day's pay can cover) is said
-  under it, and Warn under (#407) is at its top.
+  under it. Warn under (#407) was at its top until it was removed.
 - Exactly ₮0 left with money still put aside isn't running out: a household that gives every
   tugrik a job would be warned each month. Below ₮0 it is.
 - "Runs out on" looks a year ahead, in every view, and is a click to the sum of those days;
@@ -10552,9 +10554,6 @@ should also be able to collapse the top section with the balance, etc."
   words are the same ones.
 - Accounts says "Runs out on" for a bank account as the bars do, a year ahead; it looked
   sixty days ahead along the old line.
-- **The nearer of the two warnings isn't lost** (review): when the day under the Warn under
-  amount comes before the day it runs out, the phone says both, the nearer first, on Ledger
-  and on Accounts. The computer still says only "Runs out on".
 - A whole ledger taken in from the folder leaves what this device has collapsed as it was
   (`SyncKeys.shown`).
 
@@ -10789,6 +10788,24 @@ problems had a line about it.
   statement" over Save. Before, both were kept and counted.
 - **On a computer** nothing was lost silently: "Couldn’t save that change", in the popup,
   with the row still filled in. A test with SQLite's own full disk now holds that.
+
+## Warn under is removed (owner, 2026-12-26, #874)
+
+Shown "Under ₮3,500,000 on 09.21" beside "Runs out on 02.03" under the bars, the owner: "I
+don't think I asked for this "Under" figure." Of three choices (never beside "Runs out on";
+both; removed) they picked **remove it completely**: the setting, the amber bars and
+balances, and the "Under …" lines, on the computer and the phone. One warning is left, the
+day the account runs out. An amount set before stays in the ledger's preferences, unread,
+so nothing in anyone's file changes.
+
+## Late pay is said in every bar (owner, 2026-12-26, #874)
+
+Pay that was due and isn't confirmed is in no bar, so every bar is lower by it, but only the
+first bar's sum said so: someone who opened a red bar further on wasn't told what was
+missing. Shown both on the real page, the owner picked **in every bar** ("yep, go ahead.
+Make sure it's on windows also"). The words are as they were, a click on them still opens
+the row, and they go once it is confirmed. On the computer (Mac and Windows) and the phone.
+**Rejected:** only in the first bar, as it was.
 
 ## What people using the app found, before the release (owner, 2026-12-26, #896)
 
