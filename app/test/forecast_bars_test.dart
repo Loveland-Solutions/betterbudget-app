@@ -525,6 +525,28 @@ void main() {
     expect(left(assigned: 80000000, spent: 30000000), 20000000);
   });
 
+  test('money held before its plan begins is spent this month', () {
+    final b = bars(
+      ledger(
+        assigned: 30000000,
+        plans: [
+          CategoryPlan(
+            categoryId: food,
+            kind: PlanKind.each,
+            amount: 50000000,
+            start: DateTime(2026, 10),
+            spentEach: true,
+            paidFrom: checking,
+          ),
+        ],
+      ),
+    );
+    adds(b);
+    expect(b.stretches.first.left, 70000000);
+    // From October on, its plan.
+    expect(b.stretches[1].left, 20000000);
+  });
+
   test('money assigned to a category with no plan is spent this month', () {
     final b = bars(ledger(assigned: 50000000));
     adds(b);

@@ -372,7 +372,17 @@ List<({DateTime date, int amount})> projectSpending(
     } else {
       final now =
           (wholeLeft || pace >= has ? has : pace) - scheduledIn(start, p.end);
-      if (begun) spread(now, start, p.end.isAfter(end) ? end : p.end, left);
+      // A plan that begins later says nothing of this period: what the
+      // category has now is spent in it all the same, as with no plan.
+      final before = wholeLeft && !begun
+          ? (line?.left ?? 0) - scheduledIn(start, p.end)
+          : 0;
+      spread(
+        begun ? now : before,
+        start,
+        p.end.isAfter(end) ? end : p.end,
+        left,
+      );
     }
     for (var walked = 0; walked < 400; walked++) {
       final next = nextBudgetPeriod(p, own);
