@@ -1213,6 +1213,29 @@ computer"). No schema change; the change file's form is the same.
   log is kept whole until that is fixed: `CloudFolder.cutsBySize` is false in the app and
   true in the cut's own tests. The 45-day cut above it is unchanged. The cost: a large log
   stays large, and is written twice at every save.
+- **Answers that crossed, whatever each picked (#865, 0.207.3).** When each device picked
+  the *other's* version, the two swapped and both said they were up to date: an answer
+  was written down only as "the other's version → the chosen one", which says nothing
+  changed when the other's is the one chosen. Now one that gives this device's version up
+  is written first as that version → the chosen one (`_resolve` in `combine.dart`; an
+  older build reads it as any answer), and `crossedAnswers` (`domain/crossed.dart`)
+  settles the whole thing asked about, a purchase with its parts or a category's day, from
+  the two logs, so both work out the same:
+  - Given over the other's very version, an answer stands over one that wasn't (the other
+    had changed it since, or it was about a third device's). Between two that were, the
+    lower id's stands, as before.
+  - A column only one of them changed is kept, and so is what either changed after its
+    answer (a category, a tick, a memo).
+  - Neither shown the other's version, or both changed the same thing two ways since: it is
+    asked, never taken in quiet.
+  - An answer made knowing everything this device had told it is taken as one, too.
+
+  Settling row by row was tried first and refused by the review: one half of a purchase
+  could be settled and the other compared, and a third device's memo or a tick was lost.
+  Made-up runs mixing amounts, categories, ticks, assigned amounts and answers on two and
+  three devices: before, 21 of 100 didn't end the same (5 different and saying "up to
+  date", 16 at the whole-ledger question); now none of 660 end different, and 2 reach that
+  question. It doesn't mend rows that already differ, and every device needs the update.
 - **Waits that end (#865, from the code review).** Being behind a cut is now ordinary, so
   a catch-up no longer waits up to 45 days for a member "about": something both changed
   that can't be asked row by row is the whole-ledger question once the folder's ledger has

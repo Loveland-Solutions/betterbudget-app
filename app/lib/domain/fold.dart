@@ -91,12 +91,12 @@ class FoldChange {
       // This computer's own change that made the row as it is here, if
       // one did.
       final last = own[table]?[run.key]?.lastOrNull;
-      final made = last != null && _same(last.after, here) ? last : null;
+      final made = last != null && sameRow(last.after, here) ? last : null;
       // A change of the other's found this version: the same values, and,
       // where its file says, made after it had this computer's change that
       // made them (equal values from an independent edit aren't seeing).
       bool seen(FoldChange c) =>
-          _same(c.before, here) &&
+          sameRow(c.before, here) &&
           (c.knew == null || made == null || c.knew! >= made.seq);
       final sawThis = seq.any(seen);
       // This computer's first change of the row the other hadn't seen when
@@ -115,7 +115,7 @@ class FoldChange {
           seq.any(
             (c) =>
                 c.op == 'resolve' &&
-                _same(c.before, here) &&
+                sameRow(c.before, here) &&
                 (c.knew ?? 0) >= cut &&
                 // Knowing this computer's change that made the row so, as
                 // [seen] asks: a row changed and changed back here since is
@@ -136,7 +136,7 @@ class FoldChange {
         wasBefore = here;
       } else if (unseen != null &&
           seq.every((c) => c.op == 'resolve') &&
-          _same(seq.last.after, unseen.before)) {
+          sameRow(seq.last.after, unseen.before)) {
         // Only the other's answer, and this computer's own change started
         // from what it settled on: nothing new here.
         wasBefore = seq.last.after;
@@ -161,7 +161,7 @@ class FoldChange {
         );
         wasBefore = apart.row;
         if (apart.madeUp) madeUp.add('$table|${run.key}');
-      } else if (_same(seq.first.before, commonRows[run.key])) {
+      } else if (sameRow(seq.first.before, commonRows[run.key])) {
         wasBefore = commonRows[run.key];
       } else {
         wasBefore = seq.first.before;
@@ -264,7 +264,8 @@ void _set(
   if (row != null) rows.add({...row});
 }
 
-bool _same(Row? a, Row? b) {
+/// Whether two versions of a row hold the same.
+bool sameRow(Row? a, Row? b) {
   if (a == null || b == null) return a == null && b == null;
   final columns = {...a.keys, ...b.keys};
   for (final c in columns) {

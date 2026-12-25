@@ -26,6 +26,7 @@ import 'package:flutter/foundation.dart';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/services.dart';
 
+import '../domain/crossed.dart';
 import '../domain/combine.dart';
 import '../domain/fold.dart';
 import '../domain/sync.dart';
@@ -1813,14 +1814,6 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         ChangeRecord.fromRow(c),
     ];
     if (at != _changed) return null;
-    // Both answered the same question before either saw the other's
-    // answer: each chose over the other's version (this one's answer went
-    // from theirs to its own, theirs from this one's to its own), and the
-    // lower computer id's answer stands on both. When this computer's
-    // stands, the other's changes to those rows are passed over; when the
-    // other's stands, its answer found this computer's version and is
-    // taken as any answer is, and this computer writes down that it took
-    // it, so the other doesn't take this one's earlier answer in turn.
     const keyOf = _rowKey;
     // When each row was last changed, for what a question says.
     Map<String, int> lastChanged(List<ChangeRecord> changes) {
@@ -1832,46 +1825,50 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       return out;
     }
 
-    String rowText(Map<String, Object?>? r) => r == null
-        ? ''
-        : jsonEncode([
-            for (final k in r.keys.toList()..sort())
-              if (k != 'created_at' && k != 'updated_at') ...[k, r[k]],
-          ]);
-    final myAnswers = <String, List<ChangeRecord>>{};
-    for (final r in await backups.db.resolves()) {
-      final c = ChangeRecord.fromRow(r);
-      (myAnswers[keyOf(c)] ??= []).add(c);
-    }
-    final crossed = <String>{};
-    for (final c in f.changes) {
-      // An answer that changed nothing (only that it saw the other's, step
-      // 4) crosses with nothing.
-      if (!c.isResolve || rowText(c.before) == rowText(c.after)) continue;
-      final k = keyOf(c);
-      if ((myAnswers[k] ?? const []).any(
-        (m) =>
-            rowText(m.before) == rowText(c.after) &&
-            rowText(m.after) == rowText(c.before),
-      )) {
-        crossed.add(k);
-      }
-    }
-    final iStand = me.compareTo(f.header.computer) < 0;
-    // What the other had of this computer's when it made each change.
+    // What the other had of this computer's when it made each change, and
+    // this one of the other's.
     final knew = f.knewOf(me);
-    final theirChanges = [
+    final theirs = [
       for (final (i, c) in f.changes.indexed)
-        if (crossed.isEmpty || !iStand || !crossed.contains(keyOf(c)))
-          _fold(c, knew: knew[i]),
+        if (!c.isMarker) _fold(c, knew: knew[i]),
     ];
-    if (crossed.isNotEmpty) {
+    final log = await backups.db.changesSince(0);
+    final all = [for (final c in log) ChangeRecord.fromRow(c)];
+    final mine = <FoldChange>[];
+    final cut = log.isEmpty
+        ? 0
+        : cutOfNote(log.first.op, log.first.before) ?? 0;
+    // What it had when the log was cut isn't in it.
+    int? had = cut == 0 ? 0 : null;
+    for (final c in all) {
+      if (c.isApplied) had = c.vector[f.header.computer] ?? 0;
+      if (!c.isMarker) mine.add(_fold(c, knew: had));
+    }
+    Row? rowIn(LedgerRows of, String table, Row key) =>
+        (of[table] ?? const <Row>[])
+            .where((r) => combineKeys[table]!.every((k) => r[k] == key[k]))
+            .firstOrNull;
+    // Both answered the same question before either saw the other's answer:
+    // settled the same way on both ([crossedAnswers]).
+    final crossed = crossedAnswers(
+      mine,
+      theirs,
+      lower: me.compareTo(f.header.computer) < 0,
+      here: (table, key) => rowIn(rows, table, key),
+    );
+    if (crossed.units.isNotEmpty) {
       debugPrint(
-        '${crossed.length} answers crossed with ${f.header.computer}: '
-        '${iStand ? 'this' : 'that'} computer’s stand',
+        '${crossed.units.length} answers crossed with ${f.header.computer}',
       );
     }
-    final all = await backups.db.changesSince(0);
+    final agreed = agreedUpTo(mine, theirs);
+    final theirChanges = [
+      for (final c in theirs)
+        if (!combineKeys.containsKey(c.tbl) ||
+            !crossed.units.contains(unitOf(c)) &&
+                c.seq > (agreed[unitOf(c)] ?? 0))
+          c,
+    ];
     final folded = foldChanges(
       rows,
       theirChanges,
@@ -1882,29 +1879,38 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       // Which of this computer's changes made a row as it is here.
       mineAll: [
         for (final c in all)
-          if (c.op != 'restore' && c.op != 'erase')
-            _fold(ChangeRecord.fromRow(c)),
+          if (c.op != 'restore' && c.op != 'erase') _fold(c),
       ],
-      cut: all.isEmpty ? 0 : cutOfNote(all.first.op, all.first.before) ?? 0,
+      cut: cut,
     );
-    // Taking the other's answer: written down as this computer's, from
-    // its version to the other's.
+    // Written down as this computer's answer, from its version to what it
+    // is now, so the other computers take it.
     final taken = <Resolution>[];
-    if (crossed.isNotEmpty && !iStand) {
-      for (final c in f.changes) {
-        if (!c.isResolve || !crossed.contains(keyOf(c))) continue;
-        final keys = combineKeys[c.tbl]!;
-        Row? find(LedgerRows of) => (of[c.tbl] ?? const <Row>[])
-            .where((r) => keys.every((k) => r[k] == c.pk[k]))
-            .firstOrNull;
-        final key = {for (final k in keys) k: c.pk[k]};
-        if (taken.any(
-          (r) => r.table == c.tbl && keys.every((k) => r.key[k] == key[k]),
-        )) {
-          continue;
-        }
-        taken.add(Resolution(c.tbl, key, find(rows), find(folded.theirs)));
+    void put(LedgerRows of, CrossedRow r, Row? row) {
+      final list = of[r.table] ??= [];
+      list.removeWhere(
+        (x) => combineKeys[r.table]!.every((k) => x[k] == r.key[k]),
+      );
+      if (row != null) list.add({...row});
+    }
+
+    for (final r in crossed.asked) {
+      final same = sameRow(r.here, r.after);
+      put(folded.base, r, same ? r.here : neither(r.here, r.after));
+      put(folded.theirs, r, r.after);
+      if (!same) folded.madeUp.add('${r.table}|${r.key.values.join('|')}');
+    }
+    for (final r in crossed.rows) {
+      put(folded.base, r, r.here);
+      put(folded.theirs, r, r.after);
+    }
+    for (final r in crossed.told) {
+      final key = {for (final k in combineKeys[r.table]!) k: r.key[k]};
+      // As an answer that gives this computer's version up is written.
+      if (!sameRow(r.here, r.after)) {
+        taken.add(Resolution(r.table, key, r.here, r.after));
       }
+      taken.add(Resolution(r.table, key, r.there, r.after));
     }
     final madeHere = <Object?>{
       for (final c in since)

@@ -3,6 +3,7 @@
 // already in the ledger of the computer writing.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:betterbudget/data/backup.dart';
 import 'package:betterbudget/data/change_file.dart';
@@ -3033,6 +3034,23 @@ void main() {
             amount,
           );
 
+      Future<void> bothAsked() async {
+        for (final c in [mac, laptop]) {
+          await c.cloud.check(tuesday, fresh: true);
+        }
+        for (final c in [mac, laptop]) {
+          await step(c);
+        }
+      }
+
+      Future<void> answer(_Computer c, Pick pick) async {
+        final ask = c.cloud.asks.single;
+        expect(
+          await c.cloud.bringIn(tuesday, picks: {ask.id: pick}),
+          isNotNull,
+        );
+      }
+
       for (final first in ['the Mac', 'the laptop']) {
         test('the same amount assigned on both is one row, and a later change '
             'on one is the amount ($first first)', () async {
@@ -3096,34 +3114,348 @@ void main() {
         );
       }
 
-      test('answers that crossed (each kept its own) end on the lower '
-          "computer id's on both, asked no more", () async {
+      // What each picked, before either saw the other's answer. Picking the
+      // other's on both used to swap the two amounts, each saying it was up
+      // to date (#865).
+      for (final (onMac, onLaptop) in [
+        (Pick.mine, Pick.mine),
+        (Pick.theirs, Pick.theirs),
+        (Pick.mine, Pick.theirs),
+        (Pick.theirs, Pick.mine),
+      ]) {
+        test('answers that crossed (${onMac.name} on the Mac, ${onLaptop.name} '
+            "on the laptop) end on the lower computer id's on both, asked no "
+            'more', () async {
+          await mac.spend('Nomin', monday);
+          await agree();
+          await edit(mac, -900000);
+          await edit(laptop, -700000);
+          await bothAsked();
+          await answer(mac, onMac);
+          await answer(laptop, onLaptop);
+          final macs = onMac == Pick.mine ? -900000 : -700000;
+          final laptops = onLaptop == Pick.mine ? -700000 : -900000;
+          expect(await bank(mac), macs);
+          expect(await bank(laptop), laptops);
+          await converge();
+          for (final c in [mac, laptop]) {
+            expect(c.cloud.value.held, isFalse);
+            expect(c.cloud.asks, isEmpty);
+            expect(await bank(c), macIsLower ? macs : laptops);
+          }
+          await expectSame();
+        });
+      }
+
+      for (final again in ['the Mac', 'the laptop']) {
+        test('answers that crossed, and the amount changed once more on $again '
+            'before the two met: that change is never dropped unasked, and '
+            'both end the same (#865)', () async {
+          await mac.spend('Nomin', monday);
+          await agree();
+          await edit(mac, -900000);
+          await edit(laptop, -700000);
+          await bothAsked();
+          await answer(mac, Pick.theirs);
+          await answer(laptop, Pick.theirs);
+          final c = again == 'the Mac' ? mac : laptop;
+          await edit(c, -500000);
+          await converge();
+          if (c.cloud.asks.isNotEmpty) {
+            expect(await bank(c), -500000);
+            await answer(c, Pick.mine);
+            await converge();
+          }
+          for (final c in [mac, laptop]) {
+            expect(c.cloud.asks, isEmpty);
+            expect(await bank(c), -500000);
+          }
+          await expectSame();
+        });
+      }
+
+      // The two by their ids: the lower one's answer stands where both
+      // answered over the other's very version.
+      _Computer lower() => macIsLower ? mac : laptop;
+      _Computer higher() => macIsLower ? laptop : mac;
+
+      Future<_Computer> third() async {
+        final phone = _Computer(
+          await Directory('${root.path}/phone').create(),
+          'The phone',
+          id: 'mmmmmmmm-phone',
+        );
+        addTearDown(phone.close);
+        await seedDemoIfEmpty(phone.db, monday);
+        await phone.backups.restore(
+          await phone.backups.inspect(folderLedger().path, monday),
+          monday,
+          fromFolder: true,
+        );
+        await phone.cloud.keepIn(drive.path, monday);
+        await settle(phone);
+        await settle(mac);
+        await settle(laptop);
+        return phone;
+      }
+
+      Future<void> tick(_Computer c) async =>
+          c.db.toggleCleared((await bankLine(c)).id);
+
+      Future<String> category(_Computer c) async {
+        final ledger = await c.db.loadLedger();
+        final checking = await c.account('TDB Checking');
+        final other = (await bought(
+          c,
+          'Nomin',
+        )).entries.singleWhere((e) => e.accountId != checking);
+        return ledger.accounts[other.accountId]!.name;
+      }
+
+      Future<void> bothChanged() async {
         await mac.spend('Nomin', monday);
         await agree();
-        await edit(mac, -900000);
-        await edit(laptop, -700000);
-        for (final c in [mac, laptop]) {
-          await c.cloud.check(tuesday, fresh: true);
-        }
-        for (final c in [mac, laptop]) {
-          await step(c);
-        }
-        // Both answer before either sees the other's answer.
-        for (final c in [mac, laptop]) {
-          final ask = c.cloud.asks.single;
-          expect(
-            await c.cloud.bringIn(tuesday, picks: {ask.id: Pick.mine}),
-            isNotNull,
-          );
-        }
+        await edit(lower(), -900000);
+        await edit(higher(), -700000);
+        await bothAsked();
+      }
+
+      test('kept on both every time, one changed again in between: the two '
+          'end the same (#865)', () async {
+        await bothChanged();
+        final lo = lower(), hi = higher();
+        await answer(lo, Pick.mine);
+        await edit(hi, -800000);
+        await hi.cloud.check(tuesday, fresh: true);
+        await lo.cloud.check(tuesday, fresh: true);
+        await answer(hi, Pick.mine);
+        await answer(lo, Pick.mine);
+        await step(hi);
         await converge();
-        final lower = macIsLower ? -900000 : -700000;
-        for (final c in [mac, laptop]) {
-          expect(c.cloud.value.held, isFalse);
+        expect(await bank(lo), -900000);
+        await expectSame();
+      });
+
+      test('an answer over a version the other has changed since gives way '
+          'to the one that saw both (#865)', () async {
+        await bothChanged();
+        final lo = lower(), hi = higher();
+        await edit(hi, -600000);
+        await answer(lo, Pick.mine);
+        await hi.cloud.check(tuesday, fresh: true);
+        await answer(hi, Pick.mine);
+        await converge();
+        for (final c in [lo, hi]) {
           expect(c.cloud.asks, isEmpty);
-          expect(await bank(c), lower);
+          expect(await bank(c), -600000);
         }
         await expectSame();
+      });
+
+      test("two answers about a third computer's change, neither shown the "
+          "other's: asked, never dropped (#865)", () async {
+        await mac.spend('Nomin', monday);
+        await agree();
+        final phone = await third();
+        final lo = lower(), hi = higher();
+        await edit(phone, -500000);
+        await phone.cloud.check(tuesday, fresh: true);
+        await edit(lo, -900000);
+        await edit(hi, -700000);
+        for (final (c, other) in [(lo, hi), (hi, lo)]) {
+          final file = File(
+            '${drive.path}/${changeFileName(await other.cloud.computerId())}',
+          );
+          final aside = file.existsSync() ? file.readAsBytesSync() : null;
+          if (aside != null) file.deleteSync();
+          await c.cloud.check(tuesday, fresh: true);
+          await answer(c, Pick.mine);
+          if (aside != null) file.writeAsBytesSync(aside);
+        }
+        await converge([lo, hi, phone]);
+        expect(await bank(lo), -900000);
+        expect(await bank(hi), -700000);
+        expect(lo.cloud.asks, hasLength(1));
+        expect(hi.cloud.asks, hasLength(1));
+        await answer(hi, Pick.mine);
+        for (final c in [lo, hi, phone]) {
+          await converge([lo, hi, phone]);
+          if (c.cloud.asks.isNotEmpty) await answer(c, Pick.mine);
+        }
+        await converge([lo, hi, phone]);
+        final amount = await bank(hi);
+        for (final c in [lo, hi, phone]) {
+          expect(c.cloud.asks, isEmpty);
+          expect(await bank(c), amount);
+        }
+      });
+
+      for (final what in ['the category', 'the tick', 'the memo']) {
+        for (final onLower in [true, false]) {
+          for (final pick in [Pick.mine, Pick.theirs]) {
+            test('answers that crossed (${pick.name} on both), then $what '
+                'changed on the ${onLower ? 'lower' : 'higher'}: kept, and '
+                'both end the same, asked nothing (#865)', () async {
+              await bothChanged();
+              await answer(mac, pick);
+              await answer(laptop, pick);
+              final stands = await bank(lower());
+              final c = onLower ? lower() : higher();
+              if (what == 'the tick') {
+                await tick(c);
+              } else {
+                await edit(
+                  c,
+                  await bank(c),
+                  memo: what == 'the memo' ? 'later' : null,
+                  category: what == 'the category' ? 'Transport' : 'Groceries',
+                );
+              }
+              await converge();
+              for (final c in [mac, laptop]) {
+                expect(c.cloud.value.standing, FolderStanding.ok);
+                expect(c.cloud.asks, isEmpty);
+                expect(await bank(c), stands);
+                final t = await bought(c, 'Nomin');
+                expect(t.memo, what == 'the memo' ? 'later' : null);
+                expect(
+                  (await bankLine(c)).cleared,
+                  what == 'the tick' ? Cleared.cleared : Cleared.uncleared,
+                );
+                expect(
+                  await category(c),
+                  what == 'the category' ? 'Transport' : 'Groceries',
+                );
+              }
+              await expectSame();
+            });
+          }
+        }
+      }
+
+      for (final what in ['the tick', 'the category']) {
+        test('$what changed on the higher after the lower answered, then '
+            'answered there: kept, and both end the same (#865)', () async {
+          await bothChanged();
+          final lo = lower(), hi = higher();
+          await answer(lo, Pick.mine);
+          if (what == 'the tick') {
+            await tick(hi);
+          } else {
+            await edit(hi, -700000, category: 'Transport');
+          }
+          await hi.cloud.check(tuesday, fresh: true);
+          await step(lo);
+          await answer(hi, Pick.mine);
+          await converge();
+          for (final c in [lo, hi]) {
+            expect(c.cloud.asks, isEmpty);
+            expect(await bank(c), -700000);
+          }
+          if (what == 'the tick') {
+            expect((await bankLine(lo)).cleared, Cleared.cleared);
+          } else {
+            expect(await category(lo), 'Transport');
+          }
+          await expectSame();
+        });
+      }
+
+      // Amounts, categories, ticks, assigned amounts and answers in any
+      // order on two and three computers. An answer to every question left,
+      // and all hold the same.
+      for (final three in [false, true]) {
+        for (var seed = 0; seed < 6; seed++) {
+          test('${three ? 'three' : 'two'} computers end the same whatever '
+              'they change and answer in between (seed $seed, #865)', () async {
+            await mac.spend('Nomin', monday);
+            await assign(mac, 1000);
+            await agree();
+            final all = [mac, laptop, if (three) await third()];
+            final r = Random(seed);
+            for (var i = 0; i < 24; i++) {
+              final c = all[r.nextInt(all.length)];
+              switch (r.nextInt(9)) {
+                case 0 || 1:
+                  await edit(c, -100000 * (1 + r.nextInt(9)));
+                case 2:
+                  await edit(
+                    c,
+                    await bank(c),
+                    category: [
+                      'Transport',
+                      'Household',
+                      'Groceries',
+                    ][r.nextInt(3)],
+                  );
+                case 3:
+                  await tick(c);
+                case 4:
+                  await assign(c, 1000 * (1 + r.nextInt(9)));
+                default:
+                  final s = await c.cloud.check(tuesday, fresh: true);
+                  if (s == FolderStanding.combine) {
+                    await c.cloud.bringIn(tuesday);
+                  }
+                  if (c.cloud.asks.isNotEmpty && r.nextInt(3) > 0) {
+                    await c.cloud.bringIn(
+                      tuesday,
+                      picks: {
+                        for (final a in c.cloud.asks)
+                          a.id: r.nextBool() ? Pick.mine : Pick.theirs,
+                      },
+                    );
+                  }
+              }
+            }
+            for (var i = 0; i < 12; i++) {
+              for (final c in all) {
+                await step(c);
+                if (c.cloud.asks.isEmpty) continue;
+                await c.cloud.bringIn(
+                  tuesday,
+                  picks: {for (final a in c.cloud.asks) a.id: Pick.mine},
+                );
+              }
+            }
+            expect({
+              for (final c in all) (await c.db.sealState()).digest,
+            }, hasLength(1));
+            for (final c in all) {
+              expect(c.cloud.value.standing, FolderStanding.ok);
+            }
+          });
+        }
+      }
+
+      test("a version picked over a third computer's change is the version on "
+          'every one of them (#865)', () async {
+        await mac.spend('Nomin', monday);
+        await agree();
+        final phone = await third();
+        // The phone and the Mac change the amount; the laptop takes the
+        // phone's, and is asked about the Mac's.
+        await edit(phone, -700000);
+        await phone.cloud.check(tuesday, fresh: true);
+        await step(laptop);
+        expect(await bank(laptop), -700000);
+        await edit(mac, -900000);
+        await mac.cloud.check(tuesday, fresh: true);
+        await step(laptop);
+        await step(mac);
+        await answer(laptop, Pick.theirs);
+        expect(await bank(laptop), -900000);
+        await answer(mac, Pick.theirs);
+        expect(await bank(mac), -700000);
+        await converge([mac, laptop, phone]);
+        for (final c in [mac, laptop, phone]) {
+          if (c.cloud.asks.isNotEmpty) await answer(c, Pick.mine);
+          await converge([mac, laptop, phone]);
+        }
+        final digests = {
+          for (final c in [mac, laptop, phone]) (await c.db.sealState()).digest,
+        };
+        expect(digests, hasLength(1));
       });
     });
   }
