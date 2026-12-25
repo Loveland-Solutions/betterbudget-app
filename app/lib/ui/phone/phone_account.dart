@@ -125,6 +125,7 @@ class _AccountHeaderState extends State<_AccountHeader> {
     if (span == ForecastSpan.custom) {
       final first = ForecastSpan.firstCustom(widget.today);
       final picked = await showDatePicker(
+        calendarDelegate: const StyledCalendar(),
         context: context,
         initialDate:
             ForecastSpan.parseCustomEnd(

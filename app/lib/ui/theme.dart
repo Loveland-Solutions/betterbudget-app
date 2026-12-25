@@ -8,7 +8,7 @@ import '../domain/money.dart';
 import 'schemes.dart';
 
 export 'date_format.dart'
-    show DateText, datesExample, fileDate, fullDate, shortDate;
+    show StyledCalendar, DateText, datesExample, fileDate, fullDate, shortDate;
 
 /// One set of colors for the whole app. The app's own are the logo's: its
 /// navy for the sidebar, its green for the filled buttons, its coins' gold

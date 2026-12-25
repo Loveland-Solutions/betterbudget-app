@@ -183,6 +183,7 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
   Future<void> _pickDate() async {
     final now = setupDate(_data, _today);
     final d = await showDatePicker(
+      calendarDelegate: const StyledCalendar(),
       context: context,
       initialDate: now,
       firstDate: DateTime(_today.year - 30),

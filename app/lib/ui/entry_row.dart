@@ -363,8 +363,13 @@ class _EntryRowState extends State<EntryRow> {
     _otherAmount,
   ];
   late final Map<TextEditingController, String> _start = {
-    for (final c in _all) c: c.text,
+    for (final c in _all) c: _textOf(c),
   };
+
+  /// What's in a field, a date the same however dates are written, so
+  /// changing Date format leaves an untouched row untouched.
+  static String _textOf(TextEditingController c) =>
+      c is DateText ? c.plain : c.text;
 
   final _dateFocus = FocusNode(debugLabel: 'entry-date');
   final _memoFocus = FocusNode(debugLabel: 'entry-memo');
@@ -613,7 +618,7 @@ class _EntryRowState extends State<EntryRow> {
     _category.addListener(_rememberTyped);
     _splitStart; // the lines it opened with
     widget.controller.isDirty = () =>
-        _all.any((c) => c.text != _start[c]) || _splitSig != _splitStart;
+        _all.any((c) => _textOf(c) != _start[c]) || _splitSig != _splitStart;
     widget.controller.cancel = _escape;
     widget.controller.holdsFocus = () {
       final f = FocusManager.instance.primaryFocus?.context;
@@ -1071,7 +1076,7 @@ class _EntryRowState extends State<EntryRow> {
     // The next row starts here: a date kept from the last one isn't typing,
     // so ⌘Z after Add still undoes the Add.
     for (final c in _all) {
-      _start[c] = c.text;
+      _start[c] = _textOf(c);
     }
     _problem(null);
     if (keepFocus) _payeeFocus.requestFocus();

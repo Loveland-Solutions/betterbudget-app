@@ -725,6 +725,7 @@ class _NewAccountPageState extends State<_NewAccountPage>
                     sayFullDate(t, _date),
                     () async {
                       final d = await showDatePicker(
+                        calendarDelegate: const StyledCalendar(),
                         context: context,
                         initialDate: _date,
                         firstDate: DateTime(widget.today.year - 30),

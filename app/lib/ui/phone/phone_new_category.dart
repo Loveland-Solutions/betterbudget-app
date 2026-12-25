@@ -829,6 +829,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   Future<DateTime?> _pickDay(DateTime? from) {
     final first = DateTime(widget.today.year - 1);
     return showDatePicker(
+      calendarDelegate: const StyledCalendar(),
       context: context,
       initialDate: from == null || from.isBefore(first) ? widget.today : from,
       firstDate: first,

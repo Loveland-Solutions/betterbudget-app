@@ -1,7 +1,8 @@
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
+import '../data/system_region.dart';
 import '../domain/date_style.dart';
 
 export '../domain/date_style.dart' show DateStyle;
@@ -41,6 +42,10 @@ class DateText extends TextEditingController {
 
   DateStyle _style = dateStyle.value;
 
+  /// The text with its dates year first, whatever the style: what to compare
+  /// to tell whether the person changed it, as a new style alone doesn't.
+  String get plain => _style.rewrite(text, DateStyle.yearFirst);
+
   void _rewrite() {
     final now = _style.rewrite(text, dateStyle.value);
     _style = dateStyle.value;
@@ -52,6 +57,25 @@ class DateText extends TextEditingController {
     dateStyle.removeListener(_rewrite);
     super.dispose();
   }
+}
+
+/// The phone's calendar, with the date typed into it (its pencil) written and
+/// read as dates are here. On its own it goes by the app's language, and
+/// 03/04 typed for April 3 would be March 4.
+class StyledCalendar extends GregorianCalendarDelegate {
+  const StyledCalendar();
+
+  @override
+  String formatCompactDate(DateTime date, MaterialLocalizations _) =>
+      fullDate(date);
+
+  @override
+  DateTime? parseCompactDate(String? inputString, MaterialLocalizations _) =>
+      dateStyle.value.read(inputString ?? '', DateTime.now().year);
+
+  @override
+  String dateHelpText(MaterialLocalizations _) =>
+      fullDate(dateFormatExample(DateTime.now()));
 }
 
 /// Settings → Date format, kept on this computer like the language: null
@@ -101,13 +125,6 @@ class DateFormatController extends ChangeNotifier {
     });
   }
 }
-
-/// The country this computer or phone is set to. Its region, not its
-/// language: a Mac in English can be set to Mongolia. Android has one
-/// setting for both.
-String? systemRegion() => Platform.isAndroid
-    ? WidgetsBinding.instance.platformDispatcher.locale.countryCode
-    : regionOf(Platform.localeName);
 
 /// Puts the chosen style in [dateStyle] and redraws everything when the
 /// choice, or the computer's region under it, changes.

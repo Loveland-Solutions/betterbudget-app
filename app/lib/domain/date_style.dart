@@ -39,15 +39,20 @@ enum DateStyle {
           : (year: null, month: n[0]!, day: n[1]!);
     }
     if (n.length != 3) return null;
-    if (this == yearFirst || pieces[0].length == 4) {
-      return (year: n[0], month: n[1]!, day: n[2]!);
-    }
-    // 12/25/26 is 2026; one or three digits is a year half typed.
-    final year = switch (pieces[2].length) {
-      4 => n[2]!,
-      2 => 2000 + n[2]!,
+    // 26 is 2026; one or three digits is a year half typed.
+    int? yearOf(int i) => switch (pieces[i].length) {
+      4 => n[i]!,
+      2 => 2000 + n[i]!,
       _ => null,
     };
+    if (this == yearFirst || pieces[0].length == 4) {
+      // 12/05/26 is written the American way or the British, never year
+      // first: asked again, not guessed.
+      if (pieces[0].length != 4 && typed.contains('/')) return null;
+      final year = yearOf(0);
+      return year == null ? null : (year: year, month: n[1]!, day: n[2]!);
+    }
+    final year = yearOf(2);
     if (year == null) return null;
     return this == dayFirst
         ? (year: year, month: n[1]!, day: n[0]!)

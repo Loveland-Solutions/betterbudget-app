@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/data/system_region.dart' show appleLocale;
 import 'package:betterbudget/domain/date_style.dart';
 import 'package:betterbudget/ui/date_format.dart';
 import 'package:betterbudget/ui/entry_row.dart'
@@ -82,6 +83,45 @@ void main() {
     expect(parseEntryDate('2026.03.04', today), march4);
     expect(parseEntryDate('12/25/2026', today), null);
   });
+
+  test('year first, a short year is this century, and a slash is asked', () {
+    expect(parseEntryDate('26.12.25', today), christmas);
+    expect(parseEntryDate('2.12.25', today), null);
+    expect(parseEntryDate('12/05/26', today), null);
+    expect(parseEntryDate('2026/12/25', today), christmas);
+  });
+
+  test('a new style alone is no change to a field', () {
+    write(DateStyle.monthFirst);
+    final c = DateText(text: '03/04/2026');
+    final before = c.plain;
+    dateStyle.value = DateStyle.dayFirst;
+    expect(c.plain, before);
+    c.text = '05/04/2026';
+    expect(c.plain, isNot(before));
+    c.dispose();
+  });
+
+  test('a date typed into the phone\'s calendar is read in the style', () {
+    write(DateStyle.dayFirst);
+    const calendar = StyledCalendar(), words = DefaultMaterialLocalizations();
+    expect(
+      calendar.parseCompactDate('03/04/2026', words),
+      DateTime(2026, 4, 3),
+    );
+    expect(calendar.formatCompactDate(christmas, words), '25/12/2026');
+  });
+
+  test('a Mac says its own region', () {
+    // `defaults` reads the same setting Language & Region writes.
+    final set = Process.runSync('defaults', ['read', '-g', 'AppleLocale']);
+    final said = appleLocale();
+    expect(said, isNotNull);
+    // Never written on a Mac whose region was never picked (GitHub's).
+    if (set.exitCode == 0) {
+      expect(regionOf(said!), regionOf('${set.stdout}'.trim()));
+    }
+  }, skip: !Platform.isMacOS);
 
   test('what a style writes, it reads back, every day of a leap year', () {
     for (final s in DateStyle.values) {

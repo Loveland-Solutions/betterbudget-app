@@ -1169,6 +1169,7 @@ class _ImportPageState extends State<_ImportPage> {
                         ? last
                         : from;
                     final d = await showDatePicker(
+                      calendarDelegate: const StyledCalendar(),
                       context: context,
                       initialDate: initial,
                       firstDate: span.$1.isAfter(last) ? last : span.$1,
