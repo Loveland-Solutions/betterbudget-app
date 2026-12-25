@@ -1124,10 +1124,7 @@ class _GroupHeading extends StatelessWidget {
 /// A section's name over its categories on Budget: larger and in full ink,
 /// so a group's heading inside it reads as under it.
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.type, {required this.before, this.toSetAside});
-
-  /// The day the next period begins: what's left is to spend before it.
-  final DateTime before;
+  const _SectionHeading(this.type, {this.toSetAside});
 
   final CategoryType? type;
 
@@ -1168,8 +1165,8 @@ class _SectionHeading extends StatelessWidget {
             Expanded(
               child: Text(
                 switch (type) {
-                  CategoryType.dayToDay || CategoryType.fund =>
-                    context.t.budgetLeftBefore(shortDate(before)),
+                  CategoryType.dayToDay ||
+                  CategoryType.fund => context.t.budgetAvailable,
                   CategoryType.bill => context.t.budgetSetAsideSoFar,
                   CategoryType.goal || null => context.t.budgetSavedSoFar,
                 },
@@ -2154,13 +2151,6 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                     if (item is _SectionMark) {
                       return _SectionHeading(
                         item.type,
-                        before: periodEnd == null
-                            ? DateTime(today.year, today.month + 1)
-                            : DateTime(
-                                periodEnd.year,
-                                periodEnd.month,
-                                periodEnd.day + 1,
-                              ),
                         toSetAside: item.type == CategoryType.bill
                             ? toSetAside
                             : null,

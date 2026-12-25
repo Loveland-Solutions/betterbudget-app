@@ -10554,8 +10554,10 @@ bar, and it came back with one plain meaning, on As needed only (below).
   tick, "September's part is in", "₮8,000 under plan" and "building up" are gone from
   Budget's rows. This takes back the bars of #241, #460 and #465 and the words of #764 and
   #774. "Late", "Skipped", "paid 12.05" and "not paid yet" stay: no amount says them.
-- **Each section names its amount**: **Left to spend before 10.01** (the day the next
-  period starts), **Set aside so far** for Recurring payments, **Saved so far** for Savings
+- **Each section names its amount**: **Available** ("Left to spend before 10.01" at first;
+  the owner, 2026-12-25: "let's change 'Left to spend...' to 'Available'", and "Assigned
+  this pay period" to **Assigned**, which a month's page says too; a period that is over
+  says Left), **Set aside so far** for Recurring payments, **Saved so far** for Savings
   goals and the Safety net. On the phone the title is at the right of the section's name,
   and the page is titled Budget.
 - **Assigned says what this period was to assign**: "₮100,000 of ₮217,700" (the owner: "I

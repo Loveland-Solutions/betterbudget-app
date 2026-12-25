@@ -219,7 +219,7 @@ void main() {
       );
       // Groceries spent ₮276,650.50 this month.
       // The heading says what the money is and until when (#856).
-      expect(find.text('Left to spend before 10.01'), findsOneWidget);
+      expect(find.text('Available'), findsOneWidget);
       expect(amountOf(tester, 'left-$groceries'), '₮623,349');
       // Its bar (owner, 2026-12-25): gold once some is spent, what's left
       // at the right end; whole and green with nothing spent.

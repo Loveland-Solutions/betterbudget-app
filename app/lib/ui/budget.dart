@@ -502,18 +502,13 @@ class _BudgetPageState extends State<_BudgetPage> {
     // Over the amounts on the right. They stand still at the top of the
     // list while it scrolls, on the line of whichever section's name is
     // there (#856).
-    final assignedHead = !isCurrent
-        ? t.planAssigned
-        : period.label == payPeriodLabel
-        ? t.budgetAssignedPay
-        : t.budgetAssignedMonth;
-    // What the amounts after the names are: to spend before the next
-    // period begins, set aside for a payment, or saved.
+    final assignedHead = t.planAssigned;
+    // What the amounts after the names are: there to spend, set aside for a payment, or saved.
     String leftHead(CategoryType? type) => switch (type) {
       CategoryType.bill => t.budgetSetAsideSoFar,
       CategoryType.goal || null => t.budgetSavedSoFar,
       _ when period.end.isBefore(dateOnly(widget.today)) => t.planLeft,
-      _ => t.budgetLeftBefore(shortDate(nextBudgetPeriod(period, by).start)),
+      _ => t.budgetAvailable,
     };
 
     // The tabs, folder-style (owner, 2026-11-14, #435): the one you're on is

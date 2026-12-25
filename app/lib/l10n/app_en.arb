@@ -14822,14 +14822,9 @@
   "@barsCard": {"description": "The sum of a Projected Balance bar, a line of a bar's sum: what is planned to go on a credit card. {name} is like Golomt Visa.", "placeholders": {"name": {"type": "String"}}},
   "barsNeedsPay": "{name} on {date} can only be paid after that day’s income arrives.",
   "@barsNeedsPay": {"description": "The sum of a Projected Balance bar, under it: a bill due on a payday that what was left the day before can't pay. A click opens the row.", "placeholders": {"name": {"type": "String"}, "date": {"type": "String"}}},
-  "budgetLeftBefore": "Left to spend before {date}",
-  "@budgetLeftBefore": {
-    "description": "Budget, over the As needed amounts (#856): {date} is the next payday or the first of the next month, like 10.01.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
+  "budgetAvailable": "Available",
+  "@budgetAvailable": {
+    "description": "Budget, over the As needed amounts (#856): what each category still has to spend. Not a bank's available balance."
   },
   "budgetSetAsideSoFar": "Set aside so far",
   "@budgetSetAsideSoFar": {
@@ -14838,14 +14833,6 @@
   "budgetSavedSoFar": "Saved so far",
   "@budgetSavedSoFar": {
     "description": "Budget, over the Savings goals and Safety net amounts (#856)."
-  },
-  "budgetAssignedPay": "Assigned this pay period",
-  "@budgetAssignedPay": {
-    "description": "Budget, a column's title, in today's pay period (#856)."
-  },
-  "budgetAssignedMonth": "Assigned this month",
-  "@budgetAssignedMonth": {
-    "description": "Budget, a column's title, in today's month (#856)."
   },
   "budgetOverspentBy": "{amount} overspent",
   "@budgetOverspentBy": {

@@ -684,7 +684,7 @@ void main() {
     );
     await toBudget(tester);
     // A budget that runs by pay periods says the day the next one starts.
-    expect(find.text('Left to spend before 10.15'), findsOneWidget);
+    expect(find.text('Available'), findsOneWidget);
     expect(find.text('Set aside so far'), findsOneWidget);
     expect(find.text('Due 10.20'), findsOneWidget);
     final groceries = tester.getTopLeft(find.text('Groceries')).dy;

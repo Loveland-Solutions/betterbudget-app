@@ -10233,21 +10233,13 @@ class WordsMn extends Words {
   }
 
   @override
-  String budgetLeftBefore(String date) {
-    return '$date-наас өмнө зарцуулах үлдэгдэл';
-  }
+  String get budgetAvailable => 'Зарцуулах боломжтой';
 
   @override
   String get budgetSetAsideSoFar => 'Одоогоор хойш тавьсан';
 
   @override
   String get budgetSavedSoFar => 'Одоогоор хуримтлуулсан';
-
-  @override
-  String get budgetAssignedPay => 'Энэ орлогын үед хуваарилсан';
-
-  @override
-  String get budgetAssignedMonth => 'Энэ сард хуваарилсан';
 
   @override
   String budgetOverspentBy(String amount) {
