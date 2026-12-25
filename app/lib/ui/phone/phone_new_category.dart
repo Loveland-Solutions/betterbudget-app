@@ -459,6 +459,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   }
 
   void _add({bool another = false}) {
+    if (_notKept != null) setState(() => _notKept = null);
     final t = context.t;
     final name = _fullName;
     // Its own name is the ledger's now: Save says it was taken in.

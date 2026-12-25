@@ -1199,16 +1199,16 @@
   "@phoneProblemFolderLost": {
     "description": "Kept in the phone's Recent problems when the folder chosen earlier couldn't be asked for, and the phone asked for the folder again."
   },
-  "phoneNotKeptFull": "{what, select, count{This count wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.} category{This category wasn’t saved because the phone’s storage is full. Free up some space, then try again.} other{This transaction wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.}}",
+  "phoneNotKeptFull": "{what, select, count{This count wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} category{This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} undo{The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.} removal{This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.} other{This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.}}",
   "@phoneNotKeptFull": {
-    "description": "Phone app, over the Save button, and kept in Recent problems: the phone has no storage left, so what was just typed wasn't saved. It is still on the screen. what: count (cash counted), category (a new or changed category, whose button is Add or Save), transaction.",
+    "description": "Phone app, over the Save button (or in a snack bar), and kept in Recent problems: the phone has no storage left, so what was just typed wasn't saved. It is still on the screen. what: count (cash counted), category (a new or changed category, whose button is Add or Save), undo (Undo couldn't take the entry or count back out), removal (Delete on the list of what waits), transaction.",
     "placeholders": {
       "what": {
         "type": "String"
       }
     }
   },
-  "phoneNotKept": "{what, select, count{This count wasn’t saved because the phone couldn’t store it. Tap Save again.} category{This category wasn’t saved because the phone couldn’t store it. Try again.} other{This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.}}",
+  "phoneNotKept": "{what, select, count{This count wasn’t saved because the phone couldn’t store it. Try again.} category{This category wasn’t saved because the phone couldn’t store it. Try again.} undo{The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.} removal{This wasn’t deleted because the phone couldn’t store the change. Try again.} other{This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.}}",
   "@phoneNotKept": {
     "description": "As phoneNotKeptFull, when the phone couldn't save for a reason other than full storage.",
     "placeholders": {

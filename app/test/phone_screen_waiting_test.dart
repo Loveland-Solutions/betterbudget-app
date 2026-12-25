@@ -430,6 +430,25 @@ void main() {
     expect(find.text('−₮9,500'), findsOneWidget);
   });
 
+  testWidgets('with the phone’s storage full a deletion says it didn’t happen, '
+      'and the entry stays (#298)', (tester) async {
+    final store = await pumpPhone(tester);
+    await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
+    fillStorage(store);
+    await tester.tap(find.byKey(const ValueKey('waiting-link')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This wasn’t deleted because the phone’s storage is full. Keep the '
+        'app open, free up some space, then try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(store.waiting, hasLength(1));
+  });
+
   test(
     'a fix the phone has no room for leaves the entry it was for in the '
     'ledger, and one the ledger won’t let go of isn’t kept twice (#298)',

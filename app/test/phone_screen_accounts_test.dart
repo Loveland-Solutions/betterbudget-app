@@ -1128,8 +1128,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'This count wasn’t saved because the phone’s storage is full. Free '
-          'up some space, then tap Save again.',
+          'This count wasn’t saved because the phone’s storage is full. Keep '
+          'the app open, free up some space, then try again.',
         ),
         findsOneWidget,
       );

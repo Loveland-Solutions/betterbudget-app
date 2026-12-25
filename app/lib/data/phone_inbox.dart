@@ -467,8 +467,8 @@ void _dropQuietly(File file) {
   }
 }
 
-/// What the person was saving when the phone couldn't keep it (#298).
-enum PhoneSaving { transaction, count, category }
+/// What the person was doing when the phone couldn't write it down (#298).
+enum PhoneSaving { transaction, count, category, undo, removal }
 
 /// The phone couldn't write down what was just typed, so nothing of it was
 /// saved: the screen it was typed on says so and keeps it there (#298).

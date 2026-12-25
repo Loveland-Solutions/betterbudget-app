@@ -34,7 +34,15 @@ Future<void> _openCount(
         action: SnackBarAction(
           label: t.ledgerUndo,
           textColor: Mid.blue,
-          onPressed: () => unawaited(store.takeBack([saved.count.id])),
+          onPressed: () => unawaited(
+            _orSayWhy(context, () async {
+              if (await store.takeBack([saved.count.id])) return;
+              throw PhoneNotKeptException(
+                PhoneSaving.undo,
+                StateError('The ledger kept the count'),
+              );
+            }),
+          ),
         ),
       ),
     );

@@ -501,9 +501,15 @@ class PhoneStore extends ChangeNotifier {
   /// Takes back what was made here as [ids]: lets go of it while it still
   /// waits, or takes it out of the ledger once it was taken in. The take is
   /// undone whole, which for a person saving one entry at a time is that
-  /// entry. False when the ledger couldn't take it back. [adding] goes in
-  /// as they go ([swap]).
-  Future<bool> takeBack(Iterable<String> ids, {PhoneEntry? adding}) async {
+  /// entry. False when the ledger couldn't take it back; throws
+  /// [PhoneNotKeptException] when what waits couldn't be written without
+  /// them, and they still wait. [adding] goes in as they go, kept on the
+  /// phone already ([swap]).
+  Future<bool> takeBack(
+    Iterable<String> ids, {
+    PhoneEntry? adding,
+    PhoneSaving saving = PhoneSaving.undo,
+  }) async {
     await settle?.call();
     final taken = [
       for (final id in ids)
@@ -527,11 +533,22 @@ class PhoneStore extends ChangeNotifier {
         return false;
       }
     }
-    for (final id in ids) {
-      _waiting.removeWhere((e) => e.id == id);
-      _counts.removeWhere((c) => c.id == id);
+    void drop() {
+      _waiting.removeWhere((e) => ids.contains(e.id));
+      _counts.removeWhere((c) => ids.contains(c.id));
+      if (adding != null) _waiting.add(adding);
     }
-    if (adding != null) _waiting.add(adding);
+
+    // Written without them first, or they'd be back at the next launch.
+    // What was only in the ledger has nothing here to write.
+    if (adding == null &&
+        (_waiting.any((e) => ids.contains(e.id)) ||
+            _counts.any((c) => ids.contains(c.id)))) {
+      _change(saving, drop);
+      return true;
+    }
+    drop();
+    swapping = false;
     _changes++;
     notifyListeners();
     return true;
@@ -542,26 +559,43 @@ class PhoneStore extends ChangeNotifier {
   /// with neither (#298): throws [PhoneNotKeptException] with [old] still
   /// there when it can't be, and is false when the ledger wouldn't let go
   /// of [old].
-  Future<bool> swap(String old, PhoneEntry entry) async {
+  Future<bool> swap(
+    String old,
+    PhoneEntry entry, {
+    PhoneSaving saving = PhoneSaving.transaction,
+  }) async {
     await settle?.call();
     final now = inbox;
-    _keepOnPhone(
-      PhoneInbox(
-        device: now.device,
-        entries: [...now.entries, entry],
-        categories: now.categories,
-        counts: now.counts,
-      ),
-      PhoneSaving.transaction,
-    );
-    if (await takeBack([old], adding: entry)) return true;
+    swapping = true;
     try {
-      keepIn?.call(inbox);
-    } catch (e) {
-      debugPrint('An entry that didn’t go in is still on the phone: $e');
+      _keepOnPhone(
+        PhoneInbox(
+          device: now.device,
+          entries: [
+            for (final e in now.entries)
+              if (e.id != old) e,
+            entry,
+          ],
+          categories: now.categories,
+          counts: now.counts,
+        ),
+        saving,
+      );
+      if (await takeBack([old], adding: entry)) return true;
+      try {
+        keepIn?.call(inbox);
+      } catch (e) {
+        debugPrint('An entry that didn’t go in is still on the phone: $e');
+      }
+      return false;
+    } finally {
+      swapping = false;
     }
-    return false;
   }
+
+  /// [swap] has written an entry that isn't in [waiting] yet: what waits
+  /// isn't written meanwhile, or the entry would be in neither place.
+  bool swapping = false;
 
   /// Cash counted here (#119), waiting for the computer as entries do.
   final List<PhoneCount> _counts;
@@ -579,11 +613,11 @@ class PhoneStore extends ChangeNotifier {
   void addCount(PhoneCount count) =>
       _change(PhoneSaving.count, () => _counts.add(count));
 
-  void removeCount(String id) {
-    _changes++;
-    _counts.removeWhere((c) => c.id == id);
-    notifyListeners();
-  }
+  /// Throws [PhoneNotKeptException] when it can't be written: it still waits.
+  void removeCount(String id) => _change(
+    PhoneSaving.removal,
+    () => _counts.removeWhere((c) => c.id == id),
+  );
 
   /// Whether the computer takes a count of [accountId] in: a cash account
   /// in its last copy.
@@ -694,8 +728,9 @@ class PhoneStore extends ChangeNotifier {
     return true;
   }
 
-  /// Takes back a category made here, and the entries filed in it.
-  void removeCategory(String id) {
+  /// Takes back a category made here, and the entries filed in it. Throws
+  /// [PhoneNotKeptException] when it can't be written: all still wait.
+  void removeCategory(String id) => _change(PhoneSaving.removal, () {
     _made.removeWhere((c) => c.id == id);
     _waiting.removeWhere((e) => e.categoryIds.contains(id));
     // The cash was still counted: its difference goes to Not categorized.
@@ -703,9 +738,7 @@ class PhoneStore extends ChangeNotifier {
       final c = _counts[i];
       if (c.categoryId == id) _counts[i] = c.uncategorized();
     }
-    _changes++;
-    notifyListeners();
-  }
+  });
 
   set snapshot(PhoneSnapshot value) {
     _snapshot = value;
@@ -718,24 +751,33 @@ class PhoneStore extends ChangeNotifier {
   void add(PhoneEntry entry) =>
       _change(PhoneSaving.transaction, () => _waiting.add(entry));
 
-  void remove(String id) {
-    if (phoneRowOf(id) != null) {
-      // In the phone's ledger: its rows go, as a change the computers see.
-      unawaited(takeBack([id]));
-      return;
+  /// Deletes an entry on its way to the computer: from what waits here, or
+  /// its rows in the phone's ledger, as a change the computers see. Throws
+  /// [PhoneNotKeptException] when it couldn't, and it is still there.
+  Future<void> remove(String id) async {
+    if (phoneRowOf(id) == null) {
+      _change(
+        PhoneSaving.removal,
+        () => _waiting.removeWhere((e) => e.id == id),
+      );
+    } else if (!await takeBack([id], saving: PhoneSaving.removal)) {
+      throw PhoneNotKeptException(
+        PhoneSaving.removal,
+        StateError('The ledger kept the row'),
+      );
     }
-    _changes++;
-    _waiting.removeWhere((e) => e.id == id);
-    notifyListeners();
   }
 
   /// Puts [entry] where the waiting one with its id is, so the computer
   /// never gets both. False when there is none: taken in, or deleted.
   /// Throws [PhoneNotKeptException], as [add] does.
-  bool replace(PhoneEntry entry) {
+  bool replace(
+    PhoneEntry entry, {
+    PhoneSaving saving = PhoneSaving.transaction,
+  }) {
     final at = _waiting.indexWhere((e) => e.id == entry.id);
     if (at < 0) return false;
-    _change(PhoneSaving.transaction, () => _waiting[at] = entry);
+    _change(saving, () => _waiting[at] = entry);
     return true;
   }
 
@@ -4117,14 +4159,20 @@ class _EntryState extends State<_EntryScreen> {
     });
   }
 
-  /// Undo of a saved entry; false, and said, when it couldn't be.
+  /// Undo of a saved entry; false, and said, when it couldn't be: the entry
+  /// is still in, and the toast keeps its Undo.
   Future<bool> _takeBack(Future<bool> Function() takeBack) async {
+    PhoneNotKeptException failed;
     try {
       if (await takeBack()) return mounted;
-    } on PhoneNotKeptException catch (_) {
-      // The entry is still in as it was saved.
+      failed = PhoneNotKeptException(
+        PhoneSaving.undo,
+        StateError('The ledger kept the row'),
+      );
+    } on PhoneNotKeptException catch (e) {
+      failed = e;
     }
-    _didntSave();
+    if (mounted) setState(() => _notKept = failed);
     return false;
   }
 
@@ -4327,12 +4375,18 @@ class _EntryState extends State<_EntryScreen> {
     }
     return (
       takeBack: () async {
-        if (was != null && _store.replace(was)) return true;
+        if (was != null && _store.replace(was, saving: PhoneSaving.undo)) {
+          return true;
+        }
         // Waiting still, or already in the phone's own ledger: either way
         // it goes (the ledger's rows as a change the computers will see).
         return old == null
             ? await _store.takeBack([entry.id])
-            : await _store.swap(entry.id, old.withId(restored!));
+            : await _store.swap(
+                entry.id,
+                old.withId(restored!),
+                saving: PhoneSaving.undo,
+              );
       },
       asNew: fixing != null && was == null && _store.wasTaken(fixing),
       // What the form goes on editing once this is taken back.
@@ -6218,6 +6272,32 @@ typedef _Put = ({
   String? editing,
 });
 
+/// Runs [act], a Delete or an Undo away from the entry screen; when the
+/// phone couldn't write it down, a snack bar says so (#298).
+Future<void> _orSayWhy(
+  BuildContext context,
+  FutureOr<void> Function() act,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final t = context.t;
+  try {
+    await act();
+  } on PhoneNotKeptException catch (e) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: phoneSnackTime,
+          key: const ValueKey('not-kept-said'),
+          backgroundColor: Mid.raised,
+          shape: RoundedRectangleBorder(side: BorderSide(color: Mid.coral)),
+          content: Text(notKeptWords(t, e), style: onest(15, color: Mid.ink)),
+        ),
+      );
+  }
+}
+
 /// Over Save, when the phone couldn't write down what was typed (#298): in
 /// the failure color, so it isn't taken for a field still to fill in.
 class _NotKept extends StatelessWidget {
@@ -7104,7 +7184,8 @@ class _WaitingScreen extends StatelessWidget {
       );
       if (sure != true) return;
     }
-    store.removeCategory(c.id);
+    if (!context.mounted) return;
+    await _orSayWhy(context, () => store.removeCategory(c.id));
   }
 
   Widget _row({
@@ -7221,7 +7302,8 @@ class _WaitingScreen extends StatelessWidget {
                   formatMoney(c.countedMinor, currency: currency),
                   style: onest(16, weight: 600, tabular: true),
                 ),
-                onDelete: () => store.removeCount(c.id),
+                onDelete: () =>
+                    _orSayWhy(context, () => store.removeCount(c.id)),
                 deleteLabel: t.rowsDelete,
               );
             }
@@ -7326,7 +7408,7 @@ class _WaitingScreen extends StatelessWidget {
               ),
               key: ValueKey('waiting-${e.id}'),
               onTap: () => _open(context, e),
-              onDelete: () => store.remove(e.id),
+              onDelete: () => _orSayWhy(context, () => store.remove(e.id)),
               deleteLabel: t.rowsDelete,
             );
           },

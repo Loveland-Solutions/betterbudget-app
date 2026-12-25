@@ -1163,16 +1163,16 @@ abstract class Words {
   /// **'Couldn’t find the folder chosen before'**
   String get phoneProblemFolderLost;
 
-  /// Phone app, over the Save button, and kept in Recent problems: the phone has no storage left, so what was just typed wasn't saved. It is still on the screen. what: count (cash counted), category (a new or changed category, whose button is Add or Save), transaction.
+  /// Phone app, over the Save button (or in a snack bar), and kept in Recent problems: the phone has no storage left, so what was just typed wasn't saved. It is still on the screen. what: count (cash counted), category (a new or changed category, whose button is Add or Save), undo (Undo couldn't take the entry or count back out), removal (Delete on the list of what waits), transaction.
   ///
   /// In en, this message translates to:
-  /// **'{what, select, count{This count wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.} category{This category wasn’t saved because the phone’s storage is full. Free up some space, then try again.} other{This transaction wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.}}'**
+  /// **'{what, select, count{This count wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} category{This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} undo{The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.} removal{This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.} other{This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.}}'**
   String phoneNotKeptFull(String what);
 
   /// As phoneNotKeptFull, when the phone couldn't save for a reason other than full storage.
   ///
   /// In en, this message translates to:
-  /// **'{what, select, count{This count wasn’t saved because the phone couldn’t store it. Tap Save again.} category{This category wasn’t saved because the phone couldn’t store it. Try again.} other{This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.}}'**
+  /// **'{what, select, count{This count wasn’t saved because the phone couldn’t store it. Try again.} category{This category wasn’t saved because the phone couldn’t store it. Try again.} undo{The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.} removal{This wasn’t deleted because the phone couldn’t store the change. Try again.} other{This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.}}'**
   String phoneNotKept(String what);
 
   /// Kept in the phone's Recent problems when saving its waiting entries on the phone itself failed.

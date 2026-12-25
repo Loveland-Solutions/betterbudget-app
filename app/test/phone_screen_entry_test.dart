@@ -684,7 +684,7 @@ void main() {
     await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
     const says =
         'This transaction wasn’t saved because the phone’s storage is full. '
-        'Free up some space, then tap Save again.';
+        'Keep the app open, free up some space, then tap Save again.';
     expect(find.text(says), findsOneWidget);
     expect(store.waiting, isEmpty);
     expect(find.text('−₮8,000'), findsOneWidget);
@@ -698,11 +698,24 @@ void main() {
     expect(find.text(says), findsNothing);
     expect(store.waiting.single.amountMinor, -800000);
 
-    // Full again: Undo takes it back out (that needs no room).
+    // Full again: Undo can't take it out, says so, and can be tried again.
     fillStorage(store);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
+    expect(store.waiting, hasLength(1));
+    expect(
+      find.text(
+        'The entry is still saved: it couldn’t be undone because the '
+        'phone’s storage is full. Keep the app open, free up some space, '
+        'then try again.',
+      ),
+      findsOneWidget,
+    );
+    store.keepIn = null;
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
     expect(store.waiting, isEmpty);
+    expect(find.byKey(const ValueKey('not-kept')), findsNothing);
     expect(find.text('−₮8,000'), findsOneWidget);
   });
 
@@ -728,7 +741,7 @@ void main() {
     expect(
       find.text(
         'This category wasn’t saved because the phone’s storage is full. '
-        'Free up some space, then try again.',
+        'Keep the app open, free up some space, then try again.',
       ),
       findsOneWidget,
     );

@@ -10677,15 +10677,19 @@ With the phone's storage full, Save said "Saved · UB Cab −₮8,000.00" and em
 screen, while the entry was only in memory: closing the app lost it, and only Recent
 problems had a line about it.
 
-- **Written on the phone before the screen says Saved.** An entry, a cash count, or a new
-  or changed category that can't be written isn't in the app either, so it is never
-  counted and then gone.
+- **Written on the phone before the screen says Saved.** An entry, a cash count, or a
+  category still waiting for the computer that can't be written isn't in the app either,
+  so it is never counted and then gone. Undo and Delete of what waits are the same: when
+  they can't be written they say so and the entry stays, or it would be back at the next
+  launch.
 - **Said over Save, where it was typed**, in a box with the coral edge and mark a failure
-  has: "This transaction wasn’t saved because the phone’s storage is full. Free up some
-  space, then tap Save again." A count and a category say their own name. Any other reason
+  has: "This transaction wasn’t saved because the phone’s storage is full. Keep the
+  app open, free up some space, then tap Save again." (What was typed is only in the open
+  app: a full phone has nowhere to write it.) A count and a category say their own name. Any other reason
   says the phone couldn't store it. What was typed stays, and the same Save tries again.
   Recent problems keeps the same sentence.
 - **A fix to an entry already in the phone's ledger is written before the old one is taken
-  out**, so there is no moment with neither.
+  out**, so there is no moment with neither. An app closed between the two has both, which can
+  be seen and deleted.
 - **On a computer** nothing was lost silently: "Couldn’t save that change", in the popup,
   with the row still filled in. A test with SQLite's own full disk now holds that.

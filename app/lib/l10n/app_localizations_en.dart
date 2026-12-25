@@ -816,9 +816,11 @@ class WordsEn extends Words {
   @override
   String phoneNotKeptFull(String what) {
     String _temp0 = intl.Intl.selectLogic(what, {
-      'count': 'This count wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.',
-      'category': 'This category wasn’t saved because the phone’s storage is full. Free up some space, then try again.',
-      'other': 'This transaction wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.',
+      'count': 'This count wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'category': 'This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'undo': 'The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'removal': 'This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'other': 'This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.',
     });
     return '$_temp0';
   }
@@ -826,8 +828,10 @@ class WordsEn extends Words {
   @override
   String phoneNotKept(String what) {
     String _temp0 = intl.Intl.selectLogic(what, {
-      'count': 'This count wasn’t saved because the phone couldn’t store it. Tap Save again.',
+      'count': 'This count wasn’t saved because the phone couldn’t store it. Try again.',
       'category': 'This category wasn’t saved because the phone couldn’t store it. Try again.',
+      'undo': 'The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.',
+      'removal': 'This wasn’t deleted because the phone couldn’t store the change. Try again.',
       'other': 'This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.',
     });
     return '$_temp0';

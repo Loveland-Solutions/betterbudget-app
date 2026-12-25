@@ -1,6 +1,7 @@
 // The phone screens (ADR 0005; ADR 0004 "Phone screens"): Ledger, where a
 // transaction is typed and its category picked or made, and Budget, what is
 // left in each category. Drawn on a 390 × 844 phone.
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' show Random;
 
@@ -27,6 +28,17 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import 'drawings/recorder.dart';
 import 'phone_harness.dart';
+
+/// A cloud folder with no signal: a write is never answered.
+class _SilentFolder extends FakeFolder {
+  bool silent = false;
+
+  @override
+  Future<void> write(String folder, String name, Uint8List bytes) {
+    silent = true;
+    return Completer<void>().future;
+  }
+}
 
 void main() {
   setUpPhoneTests();
@@ -1057,6 +1069,23 @@ void main() {
         ).load().entries.single.amountMinor,
         -800000,
       );
+    });
+
+    testWidgets('a folder that never answers doesn’t hold up a change to what '
+        'the phone has (#298)', (tester) async {
+      final folder = _SilentFolder()..picked = 'drive:BetterBudget';
+      await start(
+        tester,
+        keys: FakeKeys()..kept = deriveDataKey(RecoveryKey.generate()),
+        folder: folder,
+      );
+      await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
+      expect(folder.silent, isTrue);
+      final store = tester.widget<PhoneHome>(find.byType(PhoneHome)).store;
+      var settled = false;
+      unawaited(store.settle!().then((_) => settled = true));
+      await tester.pump();
+      expect(settled, isTrue);
     });
 
     testWidgets('the folder is looked at every half minute while the app is '
