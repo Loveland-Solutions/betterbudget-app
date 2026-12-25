@@ -138,10 +138,11 @@ void main() {
   testWidgets('a card paid past what was owed says the bank owes you, and '
       'has no lock before its first reconciliation (#837)', (tester) async {
     final db = await pumpLedger(tester);
+    late int card;
     await tester.runAsync(() async {
       final ledger = await db.loadLedger();
       final checking = ledger.balanceSheetAccounts.first.id;
-      final card = ledger.balanceSheetAccounts
+      card = ledger.balanceSheetAccounts
           .firstWhere((a) => a.name == 'Golomt Visa')
           .id;
       await db.postTransaction(
@@ -176,6 +177,25 @@ void main() {
       findsNothing,
     );
     expect(find.text('Never reconciled'), findsOneWidget);
+    String line(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+    expect(line('sum-account'), '₮640,200.00');
+    expect(line('sum-uncleared'), '₮690,200.00');
+    expect(find.text('−'), findsOneWidget);
+
+    // Cleared, the balance is money the bank owes too: no minus above it.
+    await tester.runAsync(() async {
+      final paid = (await db.loadLedger())
+          .registerFor(card)
+          .posted
+          .firstWhere((r) => r.cleared == Cleared.uncleared);
+      await db.setClearedMany({paid.entryId: Cleared.cleared});
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(line('sum-account'), '₮50,000.00');
+    expect(line('sum-uncleared'), '₮0.00');
+    expect(find.text('Bank owes you'), findsOneWidget);
     await tidy(tester, db);
   });
 

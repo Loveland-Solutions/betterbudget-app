@@ -10186,16 +10186,21 @@ Balance**. That tab, and **Reconciled** from "Last reconciled on", are on a line
 own under the buttons: beside the other tabs, the longer name drew all of them too small
 to read.
 
-**The words around it (owner, 2026-12-25, #837: "this looks good", of the page drawn
-before and after).**
+**The words around it (owner, 2026-12-25 and 26, #837).** The first two and the lock were
+picked from the page drawn before and after ("this looks good"); the rest were built
+without asking, then listed for the owner and approved ("approved. build it."). Ask first.
 
 - **A late scheduled row says "not in your balance yet"**, not "not in Working yet": the
   header's word is now Working Balance, and a card's page has none. It is true of every
   balance on the page. Rejected: "not in Working Balance yet".
 - **A card or loan paid past what was owed says "Bank owes you ₮50,000"** in the sum and
-  the sidebar, not "Owed −₮50,000". The phone says the same on the account's page and
-  in its Accounts list, which said "in credit". Rejected: "Overpaid", since a refund can leave the
-  bank owing with nothing overpaid.
+  the sidebar, not "Owed −₮50,000". The phone says the same on the account's page and in
+  its Accounts list, which said "in credit". Rejected: "Overpaid", since a refund can
+  leave the bank owing with nothing overpaid; "Owed to you", which would also fit a
+  lender that isn't a bank (cards and loans are one type).
+- **No minus stands above "Bank owes you"** once the account balance itself is past what
+  was owed: the lines are then the bank's debt to you. While the payment that overpays is
+  uncleared, they stay ₮640,200 − ₮690,200.
 - **"Never reconciled" has no lock and isn't clickable**: nothing is locked and there are
   no rows to list.
 - **A click on a row's mark lets go of the highlight** that pointing at it lit; it used to
@@ -10570,8 +10575,10 @@ bar, and it came back with one plain meaning, on As needed only (below).
   tick, "September's part is in", "₮8,000 under plan" and "building up" are gone from
   Budget's rows. This takes back the bars of #241, #460 and #465 and the words of #764 and
   #774. "Late", "Skipped", "paid 12.05" and "not paid yet" stay: no amount says them.
-- **Each section names its amount**: **Left to spend before 10.01** (the day the next
-  period starts), **Set aside so far** for Recurring payments, **Saved so far** for Savings
+- **Each section names its amount**: **Available** ("Left to spend before 10.01" at first;
+  the owner, 2026-12-25: "let's change 'Left to spend...' to 'Available'", and "Assigned
+  this pay period" to **Assigned** too; a month's page and a
+  period that is over say the same, and so does the phone's opened row), **Set aside so far** for Recurring payments, **Saved so far** for Savings
   goals and the Safety net. On the phone the title is at the right of the section's name,
   and the page is titled Budget.
 - **Assigned says what this period was to assign**: "₮100,000 of ₮217,700" (the owner: "I
@@ -10592,6 +10599,14 @@ bar, and it came back with one plain meaning, on As needed only (below).
 - **What came from the period before has no column** ("I don't think this column is
   necessary", undoing 2026-11-26's): it's said when Left is pointed at, "Includes ₮300,000
   from before 09.16", and in the phone's opened row.
+- **A category that began the period overspent says so** in small gray words by its name,
+  "started -₮50,000", on the computer. On the phone it stands across from the assigned amount,
+  where a payment has its date, so the row is no taller ("can we afford the real estate on a
+  phone?"); under the name, and only in the row tapped open, were not picked. The owner, of a row with nothing left
+  though more was assigned than spent: "This is confusing to me… Is this because it's not
+  showing what it was at the beginning of the month?" (2026-12-25). Picked over a Started
+  with column on every row, and over leaving it to the hover. Money carried in isn't said,
+  nor the overspending while Available still says the same amount.
 - **The phone's sum is one line**, Left to assign or Over-allocated, that opens to the rest.
 
 Claude's calls, along the owner's rule that a budget never says there is more than there
@@ -10599,7 +10614,10 @@ is:
 
 - Whole tugriks, money that's there rounded down and money gone or asked for up. Other
   currencies keep their cents.
-- Nothing is green while the budget is over-allocated: a whole bar is gray then.
+- Amounts assigned, set aside and saved aren't green while the budget is over-allocated.
+  An As needed row's bar and what's Available were gray then too, a choice never shown to
+  the owner, who took it back (2026-12-25): "Make it green. The red overallocated at the
+  top works fine."
 - An As needed category with some of its part in is in plain ink and asks nothing more
   (2026-12-14's rule).
 - The bar's full length is what the category had: what came from before and what was
@@ -10714,7 +10732,9 @@ The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500
 - **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
   was typed for stops waiting beside it. One Undo for both.
 
-## Words cut off with room beside them (2026-12-25, #883)
+## Words cut off with room beside them (owner, 2026-12-26, #883)
+
+Built before the owner was asked, then listed and approved ("approved. build it.").
 
 - **The phone's Ledger title is whole** at 360 wide: the account's name takes what is left
   beside it, and is the one cut when it is long. A blank gap had been taking half the room.

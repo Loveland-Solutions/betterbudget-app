@@ -417,7 +417,7 @@ void main() {
     await toLedger(tester);
     expect(find.byKey(const ValueKey('from-mac')), findsNothing);
     await toBudget(tester);
-    expect(find.text('Left to spend before 11.01'), findsOneWidget);
+    expect(find.text('Available'), findsOneWidget);
     expect(find.text('From your computer today 08:10'), findsOneWidget);
     expect(find.text('₮148,000'), findsOneWidget);
     expect(find.text('₮18,400 overspent'), findsOneWidget);
