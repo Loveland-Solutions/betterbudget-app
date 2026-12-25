@@ -145,6 +145,68 @@ void main() {
       for (final t in (await p.db!.loadLedger()).txns) t.payee,
     ];
 
+    test('a saved paycheck fixed as extra money: its payday is expected '
+        'again; what it was is kept for Undo (#877)', () async {
+      final db = alone.db!;
+      final (khan, _) = await accounts(db);
+      final pay = (await db.savePaySchedule(
+        accountId: khan,
+        payee: 'Altan Gadas',
+        amount: 200000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        today: monday,
+      )).after;
+      Future<DateTime> next() async => (await db.loadLedger())
+          .registerFor(khan)
+          .scheduled
+          .firstWhere((r) => r.payScheduleId == pay.id)
+          .date;
+      final payday = await next();
+      final took = await alone.take(
+        PhoneInbox(
+          device: 'dddd',
+          entries: [
+            PhoneEntry(
+              id: 'e1',
+              categoryId: phonePayId(pay.id),
+              accountId: '$khan',
+              payee: 'Altan Gadas',
+              amountMinor: 200000000,
+              date: monday,
+              madeAt: monday,
+              payday: payday,
+            ),
+          ],
+        ),
+        monday,
+      );
+      expect(await next(), isNot(payday));
+      final id = took!.take!.transactionIds.single;
+      expect(
+        ownEntriesOf(await db.loadLedger(), {id}, 'dddd').single.payday,
+        payday,
+      );
+      // The app was closed since: only the row is known.
+      await alone.undoTake(
+        PhoneTake(
+          [id],
+          const [],
+          const [],
+          const [],
+          const {},
+          const [],
+          const [],
+          const [],
+          const [],
+          const [],
+          true,
+        ),
+        monday,
+      );
+      expect(await next(), payday);
+    });
+
     test('a second phone opens it there, and what the first makes after '
         'reaches it', () async {
       final (khan, food) = await accounts(alone.db!);

@@ -1585,6 +1585,20 @@ class PhoneSync implements PhoneLedgerSource {
     _db ??= await _own.open(device);
     final db = _db;
     if (db == null) throw StateError('The phone has no ledger of its own yet');
+    if (take.replaced) {
+      final data = await db.loadLedger();
+      for (final r in data.registerAll().posted) {
+        if (r.payScheduleId case final pay?
+            when take.transactionIds.contains(r.txnId) && !r.locked) {
+          await db.leavePay(
+            transactionId: r.txnId,
+            accountId: r.accountId,
+            scheduleId: pay,
+            today: now,
+          );
+        }
+      }
+    }
     await db.undoPhoneTake(take);
     return asItStands(now);
   }
@@ -1636,8 +1650,7 @@ class PhoneSync implements PhoneLedgerSource {
         .where((r) => r.txnId == edit.txn)
         .firstOrNull;
     if (row == null || !row.isIncome || row.payScheduleId != null) return;
-    if (edit.counter == null &&
-        data.prefs.containsKey(incomeExtraKey(row.txnId))) {
+    if (edit.counter == null && saidExtra(data.prefs, row.txnId) != null) {
       return;
     }
     if (incomeChoices(
@@ -1653,7 +1666,7 @@ class PhoneSync implements PhoneLedgerSource {
     await db.sayPreferences({
       incomeExtraKey(row.txnId): null,
       incomeAskKey(row.txnId):
-          data.prefs[incomeAskKey(row.txnId)] ?? incomeNoPay,
+          incomeSourceAsked(data.prefs, row.txnId) ?? incomeNoPay,
     });
   }
 

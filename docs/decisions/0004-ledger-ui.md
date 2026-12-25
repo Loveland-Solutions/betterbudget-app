@@ -10700,6 +10700,11 @@ came from. It's just not a scheduled check." The third drawing: "Beautiful. Buil
 - **While a question is open, the lower figure is used** (the owner's rule: never make them
   think they have more than they do): income typed ahead isn't counted until it is
   answered, and while a row already in is asked about, the paycheck it may be isn't counted.
+- **Late pay is offered as the payday still waiting for it** in Scheduled (asked of the owner,
+  2026-12-26): with halves on the 10th and 25th, 09.25's pay in on 10.05 is offered as
+  09.25, not 10.09. Pay that comes on a payday is that one's.
+- **The rest of a paycheck** left as still owed isn't asked about; it says who it is from.
+  What was answered in 0.206 and 0.207 is kept.
 - **The answer is kept with the row**: a setting for the payday it is (`income.payday.<row>`),
   that it is extra and from whom (`income.extra.<row>`), or that it is still to be asked
   (`income.ask.<row>`). No column, and nothing in a ledger changes by itself.

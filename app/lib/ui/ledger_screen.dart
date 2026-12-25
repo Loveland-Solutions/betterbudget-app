@@ -1586,16 +1586,19 @@ class _LedgerScreenState extends State<LedgerScreen>
               payId: d.payId,
             ).isNotEmpty) {
           saidAfter = {incomeAskKey(id): incomeSource(d.payId)};
+        } else if (income &&
+            d.payday == null &&
+            d.payId != null &&
+            d.date.isAfter(today)) {
+          // No payday is left it could be: it only says who it is from.
+          saidAfter = {incomeExtraKey(id): incomeSource(d.payId)};
         }
         if (saidAfter.isNotEmpty) {
           saidBefore = await db.sayPreferences(saidAfter);
         }
         // "Expected paycheck", typed for any day; or a pay picked in
-        // Category with no payday left to ask about. One of those dated
-        // ahead is only scheduled, and stays plain income until it comes.
-        if (d.payId case final pay?
-            when saidAfter.isEmpty &&
-                (d.payday != null || !d.date.isAfter(today))) {
+        // Category with no payday left to ask about.
+        if (d.payId case final pay? when saidAfter.isEmpty) {
           paycheck = await db.takeAsPay(
             transactionId: id,
             accountId: here,
@@ -3269,7 +3272,8 @@ class _LedgerScreenState extends State<LedgerScreen>
                 ? {
                     if (confirming || !d.date.isAfter(today))
                       incomeAskKey(row.txnId):
-                          _data!.prefs[incomeAskKey(row.txnId)] ?? incomeNoPay,
+                          incomeSourceAsked(_data!.prefs, row.txnId) ??
+                          incomeNoPay,
                   }
                 : row.categoryId != category && row.payScheduleId == null ||
                       left != null
@@ -5883,7 +5887,9 @@ class _LedgerScreenState extends State<LedgerScreen>
           but: r.txnId,
         ).isNotEmpty;
     return {
-      incomeExtraKey(r.txnId): null,
+      incomeExtraKey(r.txnId): !asks && from != null && r.scheduled
+          ? incomeSource(from)
+          : null,
       incomeAskKey(r.txnId): asks ? incomeSource(from) : null,
     };
   }
@@ -5920,7 +5926,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     final t = context.t;
     final after = {
       incomeExtraKey(r.txnId):
-          _data?.prefs[incomeAskKey(r.txnId)] ?? incomeNoPay,
+          incomeSourceAsked(_data?.prefs ?? const {}, r.txnId) ?? incomeNoPay,
       incomeAskKey(r.txnId): null,
     };
     final Map<String, String?> before;
@@ -5953,19 +5959,33 @@ class _LedgerScreenState extends State<LedgerScreen>
     final pay = data?.payScheduleById(payId);
     final income = data?.income;
     if (data == null || pay == null || income == null) return;
-    if (r.payScheduleId == payId) return;
+    if (r.payScheduleId == payId) {
+      // Its paycheck already: only the box has something to do.
+      final waiting = remember ? _alwaysWaiting(r, income, pay: pay) : null;
+      if (waiting == null) return;
+      return _alwaysFile(
+        accountId: r.accountId,
+        payee: (r.txnPayee ?? '').trim(),
+        category: income,
+        pay: pay,
+        label: _payLabel(context.t, data, pay),
+        waiting: waiting,
+      );
+    }
     // Is it the expected paycheck, or extra money? Asked on the row. The
     // app's own payday, still scheduled, is a paycheck whoever's it is.
+    // One still scheduled that no payday is left for says who it's from.
     if ((r.payScheduleId == null || !_isOwnPayday(r)) &&
-        incomeChoices(
-          data,
-          accountId: r.accountId,
-          date: r.date,
-          today: today,
-          amount: r.amount,
-          from: payId,
-          but: r.txnId,
-        ).isNotEmpty) {
+        (r.scheduled ||
+            incomeChoices(
+              data,
+              accountId: r.accountId,
+              date: r.date,
+              today: today,
+              amount: r.amount,
+              from: payId,
+              but: r.txnId,
+            ).isNotEmpty)) {
       return _setCategory(r, income, remember: remember, from: pay);
     }
     final waiting = remember ? _alwaysWaiting(r, income, pay: pay) : null;

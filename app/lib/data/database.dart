@@ -788,8 +788,14 @@ class PhoneTake {
     this.counts = const [],
     this.remembered = const [],
     this.loans = const [],
+    this.replaced = false,
   ]);
   final List<int> transactionIds;
+
+  /// The rows go because a fix takes their place, not because they were
+  /// deleted: a paycheck among them lets go of its payday, which is
+  /// expected again rather than skipped.
+  final bool replaced;
 
   /// A credit card or loan whose payments now come out of a category it
   /// made (#475: the walkthrough's Add the bill that pays it), with what
@@ -4402,7 +4408,7 @@ class AppDatabase extends _$AppDatabase {
       }
       final other = counterAccountId ?? others.single.accountId;
       if (_reconcilable.contains((await _accountTypes())[other])) return null;
-      return postTransaction(
+      final rest = await postTransaction(
         date: parseDateKey(header.date),
         payee: payee,
         memo: memo,
@@ -4420,6 +4426,12 @@ class AppDatabase extends _$AppDatabase {
           ),
         ],
       );
+      // The rest of a paycheck is that pay's, and no payday's by itself:
+      // there is nothing to ask about it.
+      if (header.payScheduleId case final pay?) {
+        await setPreference(incomeExtraKey(rest), incomeSource(pay));
+      }
+      return rest;
     });
   }
 
@@ -7765,8 +7777,9 @@ class AppDatabase extends _$AppDatabase {
         .write(TransactionsCompanion(payScheduleId: Value(p.id)));
     // The payday this paycheck is: the one it was said to be, else, early or
     // late, the nearest planned one.
-    final planned =
-        payday ?? p.plannedFor(parseDateKey(txn.date), paid: mine?.amountMinor);
+    final planned = payday == null
+        ? p.plannedFor(parseDateKey(txn.date), paid: mine?.amountMinor)
+        : p.plannedFor(payday);
     final said = await _saidPaydays();
     final waiting =
         await (select(transactions)..where(
@@ -7777,12 +7790,23 @@ class AppDatabase extends _$AppDatabase {
                   x.id.equals(transactionId).not(),
             ))
             .get();
+    final came = {
+      for (final e
+          in await (select(entries)..where(
+                (e) =>
+                    e.transactionId.isIn([for (final x in waiting) x.id]) &
+                    e.accountId.equals(p.accountId),
+              ))
+              .get())
+        e.transactionId: e.amountMinor,
+    };
+    // A payday whose row was moved a few days by hand is still that one.
     final removed = [
       for (final x in waiting)
-        if (switch (said[x.id]) {
-          final day? => p.plannedFor(day) == planned,
-          null => x.date == dateKey(planned),
-        })
+        if ((said[x.id] == null
+                ? p.plannedFor(parseDateKey(x.date), paid: came[x.id])
+                : p.plannedFor(said[x.id]!)) ==
+            planned)
           x.id,
     ];
     await _dropPaydays(removed);
@@ -8015,6 +8039,20 @@ class AppDatabase extends _$AppDatabase {
             null,
             (m, d) => m == null || d.isAfter(m) ? d : m,
           );
+          // One left in the account the pay went into before holds its own
+          // payday, and the next goes into the new one.
+          final here = {
+            for (final e
+                in await (select(entries)..where(
+                      (e) =>
+                          e.transactionId.isIn([
+                            for (final x in typed.values) x.id,
+                          ]) &
+                          e.accountId.equals(p.accountId),
+                    ))
+                    .get())
+              e.transactionId,
+          };
           final yesterday = DateTime(t.year, t.month, t.day - 1);
           final from = latest == null || latest.isBefore(yesterday)
               ? yesterday
@@ -8023,7 +8061,9 @@ class AppDatabase extends _$AppDatabase {
           var waits = false;
           while (typed.containsKey(date)) {
             final x = typed[date]!;
-            if (x.deletedAt == null && x.date.compareTo(todayKey) >= 0) {
+            if (x.deletedAt == null &&
+                here.contains(x.id) &&
+                x.date.compareTo(todayKey) >= 0) {
               waits = true;
               break;
             }

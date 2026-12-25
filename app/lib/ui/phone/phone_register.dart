@@ -1246,7 +1246,7 @@ class _RegisterState extends State<_RegisterScreen>
               r,
               PhoneSetPrefs({
                 incomeExtraKey(r.txnId):
-                    _data.prefs[incomeAskKey(r.txnId)] ?? incomeNoPay,
+                    incomeSourceAsked(_data.prefs, r.txnId) ?? incomeNoPay,
                 incomeAskKey(r.txnId): null,
               }),
               t.incomeExtra,

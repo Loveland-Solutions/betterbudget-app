@@ -1,4 +1,5 @@
 import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/domain/income_ask.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
@@ -1758,6 +1759,48 @@ void main() {
       await tester.enterText(field('Category'), 'Income · Nomin');
       await tester.pumpAndSettle();
       expect(find.text('Expected paycheck, 09.25'), findsOneWidget);
+      await tidy(tester, db);
+    });
+
+    testWidgets('typed ahead with no payday left it could be: nothing is '
+        'asked, and it says who it is from', (tester) async {
+      await open(tester);
+      await tester.runAsync(() async {
+        for (final (day, payday) in [
+          (DateTime(2026, 9, 24), DateTime(2026, 9, 25)),
+          (DateTime(2026, 10, 22), DateTime(2026, 10, 23)),
+        ]) {
+          await db.takeAsPay(
+            transactionId: await db.postSimple(
+              accountId: checking,
+              date: day,
+              today: DateTime(2026, 9, 16),
+              payee: 'Altan Gadas',
+              counterAccountId: await db.incomeCategory(),
+              amount: 200000000,
+            ),
+            accountId: checking,
+            scheduleId: pay,
+            today: DateTime(2026, 9, 16),
+            payday: payday,
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      await type(tester, date: '2026.10.05', amount: '+500000');
+      expect(find.byKey(const ValueKey('income-ask')), findsNothing);
+      await tapAndWrite(tester, find.text('Add'));
+      expect(
+        await scheduled(tester),
+        contains((DateTime(2026, 10, 5), 50000000, null)),
+      );
+      final data = (await tester.runAsync(db.loadLedger))!;
+      final row = data
+          .registerFor(checking)
+          .scheduled
+          .singleWhere((r) => r.amount == 50000000);
+      expect(incomeFrom(data, row), pay);
       await tidy(tester, db);
     });
 

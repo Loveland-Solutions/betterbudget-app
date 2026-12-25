@@ -30,6 +30,24 @@ const incomeNoPay = '0';
 /// The setting's word for a pay, or for none.
 String incomeSource(int? payId) => payId == null ? incomeNoPay : '$payId';
 
+/// What 0.206 and 0.207 kept of a row typed ahead: the pay picked for it, or
+/// [incomeNoPay] for "It's extra". Read, never written.
+const _payForPrefix = 'income.payFor.';
+
+/// That [txnId] was said to be extra money, and from which pay
+/// ([incomeSource]), or null.
+String? saidExtra(Map<String, String> prefs, int txnId) =>
+    prefs[incomeExtraKey(txnId)] ??
+    (prefs['$_payForPrefix$txnId'] == incomeNoPay &&
+            prefs[incomeAskKey(txnId)] == null
+        ? incomeNoPay
+        : null);
+
+/// Where income still to be asked about came from ([incomeSource]), or null
+/// when nobody said.
+String? incomeSourceAsked(Map<String, String> prefs, int txnId) =>
+    prefs[incomeAskKey(txnId)] ?? prefs['$_payForPrefix$txnId'];
+
 /// The payday [txnId] was said to be the paycheck of, or null.
 DateTime? saidPayday(Map<String, String> prefs, int txnId) =>
     switch (prefs[incomePaydayKey(txnId)]) {
@@ -54,8 +72,8 @@ int? incomeFrom(LedgerData data, RegisterRow row) =>
         ? data
               .payScheduleById(
                 int.tryParse(
-                  data.prefs[incomeExtraKey(row.txnId)] ??
-                      data.prefs[incomeAskKey(row.txnId)] ??
+                  saidExtra(data.prefs, row.txnId) ??
+                      incomeSourceAsked(data.prefs, row.txnId) ??
                       '',
                 ),
               )
@@ -67,8 +85,8 @@ typedef IncomeChoice = ({PaySchedule pay, DateTime payday});
 
 /// The paychecks income of [amount] on [date] into [accountId] could be:
 /// for each pay that goes into it (only [from], when the person said which),
-/// the payday nearest to the date, or the one after it when that one's pay
-/// has come. Empty when nothing is expected there, so nothing is asked.
+/// one gone by that is still waiting for its pay, else the payday nearest to
+/// the date, or the one after it when that one's pay has come. Empty when nothing is expected there, so nothing is asked.
 ///
 /// [but]: the row itself, when it is in the ledger already. [taken]:
 /// paydays, by pay, answered for on this phone and not in the ledger yet.
@@ -107,6 +125,17 @@ List<IncomeChoice> incomeChoices(
                       p.plannedFor(said),
             };
             final near = p.plannedFor(date, paid: amount);
+            if (!ahead && near != dateOnly(date)) {
+              // Pay that comes late is the late one's, not the next's.
+              final late = [
+                for (final r in register.scheduled)
+                  if (r.payScheduleId == p.id && r.txnId != but)
+                    if (paydayOf(data, p, r) case final d
+                        when d.isBefore(dateOnly(date)) && !came.contains(d))
+                      d,
+              ]..sort();
+              if (late.isNotEmpty) return late.last;
+            }
             if (!came.contains(near)) return near;
             final next = p.nextAfter(near);
             return next == payNever || came.contains(next) ? null : next;
@@ -124,13 +153,13 @@ List<IncomeChoice> incomeAsked(
   RegisterRow row, {
   required DateTime today,
 }) {
-  final ask = data.prefs[incomeAskKey(row.txnId)];
+  final ask = incomeSourceAsked(data.prefs, row.txnId);
   if (row.payScheduleId != null ||
       row.planCategoryId != null ||
       row.projected ||
       !row.isIncome ||
-      !(row.scheduled || ask != null) ||
-      data.prefs.containsKey(incomeExtraKey(row.txnId))) {
+      !(row.scheduled || data.prefs.containsKey(incomeAskKey(row.txnId))) ||
+      saidExtra(data.prefs, row.txnId) != null) {
     return const [];
   }
   return incomeChoices(

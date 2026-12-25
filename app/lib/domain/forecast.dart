@@ -182,6 +182,9 @@ List<RegisterRow> projectScheduled(
   for (final MapEntry(key: id, value: r) in paydays.entries) {
     final pay = payById(id);
     if (pay == null || !(pays?.any((p) => p.id == id) ?? true)) continue;
+    // Typed before the pay went into another account: the paydays after it
+    // go there.
+    if (said?.call(r.txnId) != null && pay.accountId != r.accountId) continue;
     // From the payday it was planned as, like the one the app schedules
     // after it's confirmed.
     final own = said?.call(r.txnId);

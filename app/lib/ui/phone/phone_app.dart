@@ -461,7 +461,9 @@ class PhoneStore extends ChangeNotifier {
   /// waits, or takes it out of the ledger once it was taken in. The take is
   /// undone whole, which for a person saving one entry at a time is that
   /// entry. False when the ledger couldn't take it back.
-  Future<bool> takeBack(Iterable<String> ids) async {
+  ///
+  /// [replaced]: a fix goes in their place.
+  Future<bool> takeBack(Iterable<String> ids, {bool replaced = false}) async {
     await settle?.call();
     final taken = [
       for (final id in ids)
@@ -469,7 +471,19 @@ class PhoneStore extends ChangeNotifier {
           t
         // A row from before this run: its take wasn't kept, its row is.
         else if (phoneRowOf(id) case final row?)
-          PhoneTake([row], const []),
+          PhoneTake(
+            [row],
+            const [],
+            const [],
+            const [],
+            const {},
+            const [],
+            const [],
+            const [],
+            const [],
+            const [],
+            replaced,
+          ),
     ];
     final undo = undoTake;
     for (final take in {...taken}) {
@@ -4251,7 +4265,9 @@ class _EntryState extends State<_EntryScreen> {
     final old = fixing == null || phoneRowOf(fixing) == null
         ? null
         : _store.snapshot.mine.where((e) => e.id == fixing).firstOrNull;
-    if (old != null && !await _store.takeBack([old.id])) return null;
+    if (old != null && !await _store.takeBack([old.id], replaced: true)) {
+      return null;
+    }
     if (!mounted) return null;
     final was = _store.waiting.where((e) => e.id == entry.id).firstOrNull;
     final asNew = fixing != null && was == null && _store.wasTaken(fixing);

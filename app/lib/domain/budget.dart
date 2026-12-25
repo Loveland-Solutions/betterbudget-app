@@ -3083,7 +3083,7 @@ Map<int, int> _payTied(
         if (x.entries.any((e) => e.accountId == p.categoryId)) p,
     ];
     // Extra money, a bonus: it came, and the pay is still due.
-    if (data.prefs.containsKey(incomeExtraKey(x.id))) continue;
+    if (saidExtra(data.prefs, x.id) != null) continue;
     if (mine.isEmpty) continue;
     for (final e in x.entries) {
       if (e.amount <= 0 || moneyAt[e.accountId] == null) continue;

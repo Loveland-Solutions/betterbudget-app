@@ -353,4 +353,122 @@ void main() {
     await db.undoPhoneTake(take);
     expect(await coming(), [(sep, full), (oct, full), (nov, full)]);
   });
+
+  Future<RegisterRow> payday() async => (await load())
+      .registerFor(checking)
+      .scheduled
+      .singleWhere((r) => r.payScheduleId == pay);
+
+  test('a payday moved a few days by hand gives way all the same', () async {
+    final row = await payday();
+    await db.editTransaction(
+      transactionId: row.txnId,
+      accountId: checking,
+      date: DateTime(2026, 9, 24),
+      today: today,
+    );
+    final id = await type(DateTime(2026, 9, 23), full);
+    final taken = await expected(id, sep);
+    final after = [(DateTime(2026, 9, 23), full), (oct, full), (nov, full)];
+    expect(await coming(), after);
+    await db.undoTakeAsPay(taken);
+    expect((await payday()).date, DateTime(2026, 9, 24));
+    await db.redoTakeAsPay(taken);
+    expect(await coming(), after);
+  });
+
+  test('answered before the pay’s day was changed, it is the nearest of the '
+      'new ones', () async {
+    final id = await type(today, full);
+    await salary(id: pay, day: 24);
+    await expected(id, sep);
+    expect(
+      (await coming()).map((c) => c.$1),
+      isNot(contains(DateTime(2026, 9, 24))),
+    );
+  });
+
+  test('the pay goes into another account: a paycheck typed stays, the ones '
+      'after it go to the new one', () async {
+    final id = await type(DateTime(2026, 9, 24), full);
+    await expected(id, sep);
+    final khan = await db.createAccount(name: 'Khan', type: AccountType.asset);
+    await db.savePaySchedule(
+      id: pay,
+      accountId: khan,
+      payee: 'Altan Gadas',
+      amount: full,
+      rule: PayRule.monthly,
+      day1: 25,
+      today: today,
+    );
+    expect(await coming(), [(DateTime(2026, 9, 24), full)]);
+    expect(
+      [
+        for (final r in (await load()).registerFor(khan).scheduled)
+          (r.date, r.amount),
+      ],
+      [(oct, full)],
+    );
+  });
+
+  test('late pay is offered as the payday still waiting for it, unless it '
+      'comes on another payday', () async {
+    // Halves on the 10th and 25th; 09.25's still waits.
+    await db.savePaySchedule(
+      id: pay,
+      accountId: checking,
+      payee: 'Altan Gadas',
+      amount: full,
+      rule: PayRule.twiceMonthly,
+      day1: 10,
+      day2: 25,
+      today: today,
+    );
+    final data = await load();
+    List<DateTime> at(DateTime day) => [
+      for (final c in incomeChoices(
+        data,
+        accountId: checking,
+        date: day,
+        today: day,
+        amount: full,
+      ))
+        c.payday,
+    ];
+    expect(at(DateTime(2026, 10, 5)), [sep]);
+    expect(at(DateTime(2026, 10, 9)), [DateTime(2026, 10, 9)]);
+  });
+
+  test('what was answered in 0.207 is kept', () async {
+    final extra = await type(DateTime(2026, 9, 24), 50000000);
+    await db.setPreference('income.payFor.$extra', '0');
+    final picked = await type(DateTime(2026, 9, 24), full);
+    await db.setPreference('income.payFor.$picked', '$pay');
+    expect(await asked(extra), isEmpty);
+    expect(await asked(picked), [sep]);
+    final data = await load();
+    final row = data
+        .registerFor(checking)
+        .scheduled
+        .singleWhere((r) => r.txnId == picked);
+    expect(incomeFrom(data, row), pay);
+    expect(incomeSourceAsked(data.prefs, picked), '$pay');
+  });
+
+  test('the rest of a paycheck still owed isn’t asked about', () async {
+    final row = await payday();
+    final rest = await db.editTransaction(
+      transactionId: row.txnId,
+      accountId: checking,
+      date: today,
+      today: today,
+      amount: 150000000,
+      confirm: true,
+      keepOwed: true,
+    );
+    expect(await asked(rest!), isEmpty);
+    await db.ensurePaydays(today);
+    expect(await coming(), [(sep, 50000000), (oct, full), (nov, full)]);
+  });
 }

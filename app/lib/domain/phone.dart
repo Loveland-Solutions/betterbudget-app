@@ -1500,7 +1500,10 @@ List<PhoneEntry> ownEntriesOf(LedgerData data, Set<int> ids, String device) {
             : data.payScheduleById(t.payScheduleId) != null
             ? phonePayId(t.payScheduleId!)
             : category(others.single),
-        extra: data.prefs[incomeExtraKey(t.id)],
+        payday: data.payScheduleById(t.payScheduleId) == null
+            ? null
+            : saidPayday(data.prefs, t.id),
+        extra: saidExtra(data.prefs, t.id),
         accountId: '${account.accountId}',
         payee: to != null ? '' : t.payee ?? '',
         amountMinor: account.amount,
