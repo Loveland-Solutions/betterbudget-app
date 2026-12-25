@@ -25,9 +25,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
-  if (!window.Create(L"BetterBudget", origin, size)) {
+  // The sizes the Mac's window has (MainFlutterWindow.swift). Below the
+  // smallest (FitWindow.smallest) the app would be drawn shrunk to fit.
+  Win32Window::Size size(1440, 900);
+  Win32Window::Size smallest(1360, 760);
+  if (!window.Create(L"BetterBudget", size, smallest)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

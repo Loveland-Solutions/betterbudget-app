@@ -814,6 +814,30 @@ class WordsEn extends Words {
   String get phoneProblemFolderLost => 'Couldn’t find the folder chosen before';
 
   @override
+  String phoneNotKeptFull(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'This count wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'category': 'This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'undo': 'The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'removal': 'This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'other': 'This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String phoneNotKept(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'This count wasn’t saved because the phone couldn’t store it. Try again.',
+      'category': 'This category wasn’t saved because the phone couldn’t store it. Try again.',
+      'undo': 'The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.',
+      'removal': 'This wasn’t deleted because the phone couldn’t store the change. Try again.',
+      'other': 'This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get phoneProblemNotKept =>
       'Couldn’t save this phone’s entries on the phone. While the app is open, it tries again every half minute.';
 
@@ -5334,6 +5358,22 @@ class WordsEn extends Words {
 
   @override
   String get planRollover => 'Rollover?';
+
+  @override
+  String get planImportanceQ => 'How important is it?';
+
+  @override
+  String get planMustHave => 'Must have';
+
+  @override
+  String get planImportant => 'Important';
+
+  @override
+  String get planCanWait => 'Can wait';
+
+  @override
+  String get planCanWaitMeans =>
+      'When money is short, take from this one first.';
 
   @override
   String get planRolloverTip =>
@@ -10697,9 +10737,12 @@ class WordsEn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return '$amount of it covers what was overspent. Nothing more is left to assign';
+  String budgetCoverSays(String zero) {
+    return 'Covers what was overspent. $zero is still left to assign.';
   }
+
+  @override
+  String get budgetCoverSaysOver => 'Covers what was overspent.';
 
   @override
   String budgetAssignAfterSpent(String amount) {

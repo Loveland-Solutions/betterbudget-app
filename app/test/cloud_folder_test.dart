@@ -145,7 +145,7 @@ void main() {
       expect(cloud.value.failing, isFalse);
       expect(await transactionsIn(copy()), (await db.loadLedger()).txns.length);
       // Nothing else is left in the folder, and nothing half-written.
-      expect(drive.listSync().map((f) => f.path), [copy().path]);
+      expect(drive.listSync().map((f) => f.uri), [copy().uri]);
       cloud.dispose();
     });
 
@@ -158,7 +158,7 @@ void main() {
       first.dispose();
       final settings = File('${dir.path}/cloud-folder');
       final saved = settings.readAsStringSync();
-      expect(saved, contains(drive.path));
+      expect(saved, contains(jsonEncode(drive.path)));
 
       // A new start: the id is asked for at once, the settings read after.
       final again = CloudFolder(backups, access: _FakeAccess());
@@ -166,7 +166,7 @@ void main() {
       final asked = again.computerId();
       await loading;
       expect(await asked, id);
-      expect(settings.readAsStringSync(), contains(drive.path));
+      expect(settings.readAsStringSync(), contains(jsonEncode(drive.path)));
       expect(again.value.path, drive.path);
       again.dispose();
     });
@@ -325,9 +325,9 @@ void main() {
       cloud.ledgerChanged(() => today.add(const Duration(minutes: 1)));
       cloud.ledgerChanged(() => today.add(const Duration(minutes: 2)));
       cloud.ledgerChanged(() => later);
-      // The copy is really written, which can take a busy computer a while.
-      for (var i = 0; i < 200 && cloud.value.copiedAt != later; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+      // A slow disk (GitHub's Windows) takes longer than the wait itself.
+      for (var i = 0; i < 100 && cloud.value.copiedAt != later; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       expect(cloud.value.copiedAt, later);
       cloud.dispose();

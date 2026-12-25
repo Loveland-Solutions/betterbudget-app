@@ -59,7 +59,7 @@ be quietly undone.
   already means "what you click". Rejected: sun yellow (too close to gold, which means
   reconciled or scheduled) and green (it means money in). There is no red token now.
 - The sidebar has its own constants (`Mid.side*`, `Mid.sun`) because it is dark in
-  both modes; the wordmark uses them too. The macOS title bar follows the page color
+  both modes; the wordmark uses them too. The title bar follows the page color, on a Mac and on Windows 11 (Windows 10 has only a dark or a light one; #880)
   over a `betterbudget/window` channel.
 
 - Brand colors were measured from the pixels of `assets/logo/logo-english.png`: navy
@@ -2276,8 +2276,15 @@ it should." An account page ran out of room at the old 1200-wide minimum
 - **The window stops at 1360 × 760**, where the header's key sits whole
   beside the forecast and the payee column can be read. On a screen smaller
   than that the window gets what the screen has.
-- **Where a window can still be smaller** (such a screen, or Windows and
-  Linux until their windows stop too), the whole app is drawn at 1360 × 760
+- **Windows' window does the same** (0.207.1, #880): it opens at 1440 × 900 in the
+  middle of the screen and stops at 1360 × 760. Until then it opened at
+  1280 × 720, so the app was always drawn shrunk there. Built before the owner
+  was asked; approved by them 2026-12-25 ("Match the Mac this way on Windows":
+  "Yes, all of it"), with three things the Mac has no example of: Windows 10's
+  title bar is plain dark or light, switching Windows' own light or dark leaves
+  the title bar as the app's, and a window dragged to a screen with different
+  scaling and too little room is cut to fit it.
+- **Where a window can still be smaller** (such a screen, or Linux), the whole app is drawn at 1360 × 760
   and shrunk to fit (`FitWindow`). Nothing is cut off or striped.
 - **The register's Category, Amount and Balance columns are narrower** (190,
   156, 156; were 220, 170, 170), so the payee has the room.
@@ -10401,7 +10408,8 @@ On the pictures of it: "Build it". Computer only; the phone keeps its card.
   to come. This takes back "Income still to come counts from the period's first day"
   (2026-11-14). It is still income, never the bank's balance.
 - **Fill categories** gives each category its plan's amount, and stops when the money runs
-  out: the payments by their date, then As needed, then Savings goals, then the Safety net.
+  out: what's a Must have first (below, #901), and among those alike the payments by their
+  date, then As needed, then Savings goals; the Safety net last of all.
   It was **Assign what's planned**, green, beside the number, until the owner saw it: "I
   don't like the 'Assign what's planned' button. Let's think of a better title, and put it
   next to the add category button in a different color." It is blue, left of Add category,
@@ -10631,11 +10639,18 @@ is:
   still works. Rejected: a button that assigns it all and says "Over-allocates by ₮62,791"
   inside. Claude's calls: on an overspent row the button also gives what covers the
   overspending, which already came off what's left, and says "You can assign ₮90,000 of it
-  without over-allocating", or with none left "₮30,000 of it covers what was overspent.
-  Nothing more is left to assign"; money a later month gave that category counts, so the
-  click never over-allocates; before the first amount ever, the page doesn't count what was
+  without over-allocating"; money a later month gave that category counts, so the
+  click never over-allocates, and Fill categories counts it the same way (#871); before the first amount ever, the page doesn't count what was
   spent and the row says "Only ₮500,000 is left to assign after what was already spent"; Tab from the field goes to the button, then to the next row,
   and Shift+Tab goes back.
+- **An overspent row with nothing left to assign has only the Assign button** (#871; the
+  owner, 2026-12-26, of "Assign an additional ₮50,000 to be on track" beside "₮30,000
+  overspent": "why does this one say 50000?"). On the computer and the phone, in place of both
+  sentences: **Assign ₮30,000**, and under it "Covers what was overspent. ₮0 is still left to
+  assign." Rejected, each after seeing it: "Change the plan…" ("What the heck is 'change the
+  plan'?"), and **Skip** and **Move money from another category…** beside the button ("oof.
+  That was a bad idea … we haven't designed a nice mechanism we can use to move money. We
+  should, but we don't have that yet").
 - What's set aside or saved is never more than the category holds, so a goal partly bought
   says what's left of it. A payment money was spent out of isn't green though its part went
   in; the last payment, not made yet and all there, is.
@@ -10731,6 +10746,55 @@ The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500
   (`income.payFor.<row>`). It says income, not pay: not all income is a salary.
 - **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
   was typed for stops waiting beside it. One Undo for both.
+
+## How important is it? (owner, 2026-12-26, #901)
+
+"Dining out, clothing, that kind of thing. When I'm short money, those are the first places
+I take money from. It would be nice if we could prioritize the categories so that the budget
+could be smarter about where to pull it from."
+
+- **Each category is Must have, Important or Can wait**, answered in New category and in
+  Edit, on the computer and the phone. The owner picked this over one list of every category
+  dragged into order: "I like A best. Let's not over complicate it."
+- **Every category is Must have until it's changed** (owner), those already there too, so
+  nothing in a ledger changes by itself. Must have is stored as nothing at all
+  (`budget.importance.<id>`), so no schema upgrade is needed.
+- **Fix over-allocation opens filled in**, from what can wait and then what's important, as
+  far as is needed, under a heading for each level. A Must have is never filled in, nor a
+  payment still due this period: both are the person's to pick with a click. With every
+  category a Must have, the window is as it was. Nothing moves until **Reduce by** is clicked.
+- **Fill categories gives to the most important first.** The Safety net is still last.
+- Changed on two computers at once, the more important answer stands on both. It moves no
+  money, so nobody is asked.
+- Not done here: a nicer way to move money between categories (#898).
+
+## A phone with full storage says the entry wasn't saved (2026-12-25, #298)
+
+With the phone's storage full, Save said "Saved · UB Cab −₮8,000.00" and emptied the
+screen, while the entry was only in memory: closing the app lost it, and only Recent
+problems had a line about it.
+
+- **Written on the phone before the screen says Saved.** An entry, a cash count, or a
+  category still waiting for the computer that can't be written isn't in the app either,
+  so it is never counted and then gone. Undo and Delete of what waits are the same: when
+  they can't be written they say so and the entry stays, or it would be back at the next
+  launch.
+- **Said over Save, where it was typed**, in a box with the coral edge and mark a failure
+  has: "This transaction wasn’t saved because the phone’s storage is full. Keep the
+  app open, free up some space, then tap Save again." (What was typed is only in the open
+  app: a full phone has nowhere to write it.) A count and a category say their own name. Any other reason
+  says the phone couldn't store it. What was typed stays, and the same Save tries again.
+  Recent problems keeps the same sentence.
+- **A fix to an entry already in the phone's ledger is written before the old one is taken
+  out**, so there is no moment with neither. What is written says which one it corrects, and the
+  ledger takes the one out and the other in as one step, so an app closed halfway comes
+  back with the corrected one only (the owner picked "Fix it first", 2026-12-25).
+- **An entry reconciled on the phone before a computer has it can't be corrected from the
+  list of what waits** (owner, 2026-12-26: "agreed"). It is locked, so it stays, the
+  correction isn't saved, and the phone says "Reconciled · the date and amount match a bank
+  statement" over Save. Before, both were kept and counted.
+- **On a computer** nothing was lost silently: "Couldn’t save that change", in the popup,
+  with the row still filled in. A test with SQLite's own full disk now holds that.
 
 ## Words cut off with room beside them (owner, 2026-12-26, #883)
 

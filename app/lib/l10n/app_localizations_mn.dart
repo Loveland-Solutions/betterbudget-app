@@ -808,6 +808,30 @@ class WordsMn extends Words {
   String get phoneProblemFolderLost => 'Өмнө сонгосон хавтсыг олсонгүй';
 
   @override
+  String phoneNotKeptFull(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'Утасны санах ой дүүрсэн тул энэ тооллогыг хадгалсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
+      'category': 'Утасны санах ой дүүрсэн тул энэ ангиллыг хадгалсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
+      'undo': 'Утасны санах ой дүүрсэн тул буцааж чадсангүй, гүйлгээ хадгалагдсан хэвээр байна. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
+      'removal': 'Утасны санах ой дүүрсэн тул устгаж чадсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
+      'other': 'Утасны санах ой дүүрсэн тул энэ гүйлгээг хадгалсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад «Хадгалах»-ыг дахин дарна уу.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String phoneNotKept(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'Утас өөрчлөлтийг бичиж чадаагүй тул энэ тооллогыг хадгалсангүй. Дахин оролдоно уу.',
+      'category': 'Утас өөрчлөлтийг бичиж чадаагүй тул энэ ангиллыг хадгалсангүй. Дахин оролдоно уу.',
+      'undo': 'Утас өөрчлөлтийг бичиж чадаагүй тул буцааж чадсангүй, гүйлгээ хадгалагдсан хэвээр байна. Дахин оролдоно уу.',
+      'removal': 'Утас өөрчлөлтийг бичиж чадаагүй тул устгаж чадсангүй. Дахин оролдоно уу.',
+      'other': 'Утас өөрчлөлтийг бичиж чадаагүй тул энэ гүйлгээг хадгалсангүй. «Хадгалах»-ыг дахин дарна уу.',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get phoneProblemNotKept =>
       'Энэ утасны гүйлгээнүүдийг утсанд хадгалж чадсангүй. Апп нээлттэй байх үед хагас минут тутам дахин оролдоно.';
 
@@ -5157,6 +5181,21 @@ class WordsMn extends Words {
 
   @override
   String get planRollover => 'Үлдсэн мөнгө шилжих үү?';
+
+  @override
+  String get planImportanceQ => 'Хэр чухал вэ?';
+
+  @override
+  String get planMustHave => 'Заавал хэрэгтэй';
+
+  @override
+  String get planImportant => 'Чухал';
+
+  @override
+  String get planCanWait => 'Хүлээж болно';
+
+  @override
+  String get planCanWaitMeans => 'Мөнгө хүрэлцэхгүй бол эхлээд үүнээс авна.';
 
   @override
   String get planRolloverTip =>
@@ -10270,9 +10309,12 @@ class WordsMn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return 'Үүнээс $amount нь хэтэрсэн зардлыг нөхнө. Өөр хуваарилах мөнгө үлдээгүй';
+  String budgetCoverSays(String zero) {
+    return 'Хэтэрсэн зардлыг нөхнө. Хуваарилах үлдэгдэл $zero хэвээр.';
   }
+
+  @override
+  String get budgetCoverSaysOver => 'Хэтэрсэн зардлыг нөхнө.';
 
   @override
   String budgetAssignAfterSpent(String amount) {

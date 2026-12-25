@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
+
 #include "resource.h"
 
 namespace {
@@ -51,6 +53,24 @@ void EnableFullDpiSupportIfAvailable(HWND hwnd) {
     enable_non_client_dpi_scaling(hwnd);
   }
   FreeLibrary(user32_module);
+}
+
+// The outer size a window needs around |content| (in logical pixels) at |dpi|,
+// and no larger than |room|, the part of the screen the taskbar leaves free.
+SIZE OuterSize(const Win32Window::Size& content, UINT dpi, const RECT& room) {
+  const double scale_factor = dpi / 96.0;
+  RECT frame = {0, 0, Scale(content.width, scale_factor),
+                Scale(content.height, scale_factor)};
+  AdjustWindowRectExForDpi(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
+  return {std::min(frame.right - frame.left, room.right - room.left),
+          std::min(frame.bottom - frame.top, room.bottom - room.top)};
+}
+
+RECT RoomOn(HMONITOR monitor) {
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  GetMonitorInfo(monitor, &info);
+  return info.rcWork;
 }
 
 }  // namespace
@@ -121,23 +141,24 @@ Win32Window::~Win32Window() {
 }
 
 bool Win32Window::Create(const std::wstring& title,
-                         const Point& origin,
-                         const Size& size) {
+                         const Size& size,
+                         const Size& smallest) {
   Destroy();
 
   const wchar_t* window_class =
       WindowClassRegistrar::GetInstance()->GetWindowClass();
 
-  const POINT target_point = {static_cast<LONG>(origin.x),
-                              static_cast<LONG>(origin.y)};
-  HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
-  UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
-  double scale_factor = dpi / 96.0;
+  smallest_ = smallest;
+
+  HMONITOR monitor = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+  const RECT room = RoomOn(monitor);
+  const SIZE outer =
+      OuterSize(size, FlutterDesktopGetDpiForMonitor(monitor), room);
 
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
+      room.left + (room.right - room.left - outer.cx) / 2,
+      room.top + (room.bottom - room.top - outer.cy) / 2, outer.cx, outer.cy,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
@@ -187,13 +208,31 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return 0;
 
+    case WM_GETMINMAXINFO: {
+      const SIZE outer = OuterSize(
+          smallest_, GetDpiForWindow(hwnd),
+          RoomOn(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)));
+      reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {outer.cx,
+                                                               outer.cy};
+      return 0;
+    }
+
     case WM_DPICHANGED: {
       auto newRectSize = reinterpret_cast<RECT*>(lparam);
-      LONG newWidth = newRectSize->right - newRectSize->left;
-      LONG newHeight = newRectSize->bottom - newRectSize->top;
+      // No larger than the screen it has come to has room for, and inside it.
+      const RECT room =
+          RoomOn(MonitorFromRect(newRectSize, MONITOR_DEFAULTTONEAREST));
+      const LONG asked_width = newRectSize->right - newRectSize->left;
+      const LONG asked_height = newRectSize->bottom - newRectSize->top;
+      const LONG width = std::min(asked_width, room.right - room.left);
+      const LONG height = std::min(asked_height, room.bottom - room.top);
+      // One that fits goes where Windows says, over an edge or not: it is
+      // still being dragged.
+      const LONG left = width < asked_width ? room.left : newRectSize->left;
+      const LONG top = height < asked_height ? room.top : newRectSize->top;
 
-      SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
-                   newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+      SetWindowPos(hwnd, nullptr, left, top, width, height,
+                   SWP_NOZORDER | SWP_NOACTIVATE);
 
       return 0;
     }

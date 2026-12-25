@@ -784,6 +784,7 @@ class PhoneTake {
     this.counts = const [],
     this.remembered = const [],
     this.loans = const [],
+    this.ranked = const [],
   ]);
   final List<int> transactionIds;
 
@@ -791,6 +792,10 @@ class PhoneTake {
   /// made (#475: the walkthrough's Add the bill that pays it), with what
   /// the card's setting held before, for an exact undo.
   final List<({int loan, int category, String? was})> loans;
+
+  /// An archived category brought back as important as the phone said
+  /// (#901), with what its setting held before, for an exact undo.
+  final List<({int category, String? was, String? now})> ranked;
 
   /// The payees' categories remembered with an entry (#403), for an exact
   /// undo.
@@ -3949,6 +3954,10 @@ class AppDatabase extends _$AppDatabase {
         return ids;
       });
 
+  /// Whether any of these transactions is reconciled, and so locked.
+  Future<bool> anyReconciled(Iterable<int> transactionIds) async =>
+      (await _reconciledAmong(transactionIds)).isNotEmpty;
+
   /// Transactions with a reconciled account-side entry: they match a bank
   /// statement. Only asset and liability entries are ever reconciled.
   Future<Set<int>> _reconciledAmong(Iterable<int> transactionIds) async {
@@ -5275,6 +5284,10 @@ class AppDatabase extends _$AppDatabase {
     if (await preference(BudgetKeys.fund(from.id)) case final fund?) {
       await setPreference(BudgetKeys.fund(to), fund);
     }
+    await setPreference(
+      BudgetKeys.importance(to),
+      await preference(BudgetKeys.importance(from.id)),
+    );
   }
 
   /// Puts back what [moveAccountToBudget] did, newest first: the first
@@ -8992,6 +9005,7 @@ class AppDatabase extends _$AppDatabase {
     final madeNames = <String>[];
     final leftOut = <PhonePlanLeftOut>[];
     final loans = <({int loan, int category, String? was})>[];
+    final ranked = <({int category, String? was, String? now})>[];
     final nameOf = {for (final a in live) a.id: a.name};
     final work = <_PhoneWork>[];
     final takenNow = <String, Set<String>>{};
@@ -9072,6 +9086,12 @@ class AppDatabase extends _$AppDatabase {
             if (archived.remove(id)) {
               await setArchived(id, false);
               unarchived.add(id);
+              final key = BudgetKeys.importance(id);
+              final was = await preference(key), now = c.importance.stored;
+              if (was != now) {
+                await setPreference(key, now);
+                ranked.add((category: id, was: was, now: now));
+              }
             }
             await _phoneCategorySettings(
               id,
@@ -9171,6 +9191,27 @@ class AppDatabase extends _$AppDatabase {
         return uncategorized = id;
       }
 
+      // The row a corrected entry is in the place of (#298) goes in the
+      // step that brings the entry in. It is gone already unless the app
+      // closed halfway. Only in the phone's own ledger, and only a row that
+      // phone made: a computer is told of it by the phone's changes.
+      Future<void> letGoOfReplaced(PhoneEntry e) async {
+        final old = e.replaces;
+        if (old == null || inbox.device != thisComputer) return;
+        final id =
+            phoneRowOf(old) ?? sharedRowId('phone', '${inbox.device}|$old');
+        final row =
+            await (select(transactions)..where(
+                  (t) =>
+                      t.id.equals(id) &
+                      t.madeHow.equals(MadeHow.phone) &
+                      t.madeOn.equals(inbox.device) &
+                      t.deletedAt.isNull(),
+                ))
+                .getSingleOrNull();
+        if (row != null) await undoPhoneTake(PhoneTake([id], const []));
+      }
+
       Future<void> takeEntry(PhoneEntry e) async {
         if (entries.contains(e.id)) return;
         // One receipt over several categories: one split row, or nothing
@@ -9220,6 +9261,7 @@ class AppDatabase extends _$AppDatabase {
               unarchived.add(p.categoryId);
             }
           }
+          await letGoOfReplaced(e);
           added.add(
             await postSplit(
               accountId: account!,
@@ -9281,6 +9323,7 @@ class AppDatabase extends _$AppDatabase {
           await setArchived(category!, false);
           unarchived.add(category);
         }
+        await letGoOfReplaced(e);
         added.add(
           await postSimple(
             accountId: account!,
@@ -9452,6 +9495,7 @@ class AppDatabase extends _$AppDatabase {
             counts,
             remembered,
             loans,
+            ranked,
           );
   });
 
@@ -9476,6 +9520,9 @@ class AppDatabase extends _$AppDatabase {
         paidFrom:
             _phonePaidFrom(c, accounts) ?? await _firstPaidFrom(c.currency),
       );
+    }
+    if (isNew) {
+      await setPreference(BudgetKeys.importance(id), c.importance.stored);
     }
     final p = c.plan;
     // What its type says that its plan can't (#429), for a category made
@@ -9592,6 +9639,9 @@ class AppDatabase extends _$AppDatabase {
         await setPreference(key, l.was);
       }
     }
+    for (final r in t.ranked) {
+      await setPreference(BudgetKeys.importance(r.category), r.was);
+    }
     // Its bills first: a category with one scheduled isn't empty.
     for (final MapEntry(key: c, value: p) in t.plans.entries) {
       await undoPlanChange(c, p.change);
@@ -9623,6 +9673,9 @@ class AppDatabase extends _$AppDatabase {
     }
     for (final l in t.loans) {
       await setPreference('${BudgetKeys.loanPrefix}${l.loan}', '${l.category}');
+    }
+    for (final r in t.ranked) {
+      await setPreference(BudgetKeys.importance(r.category), r.now);
     }
   });
 

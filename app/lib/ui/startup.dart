@@ -429,9 +429,7 @@ class _BetterBudgetStartupState extends State<BetterBudgetStartup> {
   static String? _notice(Words t, ConversionReport r) {
     final failed = r.failed;
     if (failed.isNotEmpty) {
-      final names = failed
-          .map((f) => f.path.split(Platform.pathSeparator).last)
-          .join(', ');
+      final names = failed.map((f) => f.uri.pathSegments.last).join(', ');
       return t.startCopiesFailed(failed.length, names);
     }
     return r.converted > 0 ? t.startCopiesEncrypted(r.converted) : null;

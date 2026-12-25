@@ -353,6 +353,7 @@ class _GoalPanelState extends State<_GoalPanel> {
       inMonth: false,
       goal: true,
       fund: false,
+      importance: Importance.mustHave,
       group: null,
       note: null,
     ));
