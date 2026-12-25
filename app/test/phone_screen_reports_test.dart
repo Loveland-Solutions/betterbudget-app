@@ -39,6 +39,8 @@ void main() {
     await toBudget(tester);
 
     // The line under the sum opens it on this month.
+    await tester.tap(find.byKey(const ValueKey('sum-line')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('sum-spent-open')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('spending-page')), findsOneWidget);
@@ -121,6 +123,8 @@ void main() {
       snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
     );
     await toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-line')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('sum-spent-open')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('spending-view-pie')));
@@ -173,6 +177,8 @@ void main() {
       snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
     );
     await toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-line')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('sum-spent-open')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('spending-view-time')));

@@ -4707,43 +4707,10 @@ class WordsMn extends Words {
   }
 
   @override
-  String planUsedFresh(String had) {
-    return '$had: одоохондоо зарцуулаагүй';
-  }
-
-  @override
-  String planUsedPast(String over, String used, String had) {
-    return '$over хэтэрсэн: зарцуулсан $used / $had';
-  }
-
-  @override
-  String planUsedOf(String used, String had) {
-    return 'зарцуулсан: $used / $had';
-  }
-
-  @override
   String get planTotal => 'Нийт';
 
   @override
   String get planOnTrack => 'хэвийн явж байна';
-
-  @override
-  String planReadyOf(String ready, String amount) {
-    return 'Бэлэн: $ready / $amount';
-  }
-
-  @override
-  String planReadyAll(String amount) {
-    return 'Бүгд бэлэн: $amount';
-  }
-
-  @override
-  String planPartInMonth(String month) {
-    return '$monthын хэсгийг хуваарилсан';
-  }
-
-  @override
-  String get planPartInPay => 'Энэ орлогын үеийн хэсгийг хуваарилсан';
 
   @override
   String planShort(String amount) {
@@ -5716,11 +5683,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String phoneLeftIn(String month) {
-    return 'Үлдсэн · $month';
-  }
-
-  @override
   String phoneBehindSince(String date) {
     return 'Энэ утас $date өдрөөс хойш бусад утас, компьютерын өөрчлөлтийг авч чадаагүй байна. Энд байгаа дүнд зарим нь ороогүй байж магадгүй.';
   }
@@ -5894,11 +5856,6 @@ class WordsMn extends Words {
 
   @override
   String get ledgerFolderAlert => 'Дэвтрийг тань хавтсанд нь хадгалж чадсангүй';
-
-  @override
-  String phoneLeftUntil(String date) {
-    return '$date хүртэл үлдсэн';
-  }
 
   @override
   String phoneDue(String date) {
@@ -7414,21 +7371,16 @@ class WordsMn extends Words {
 
   @override
   String planMoveThenReady(String ready, String amount) {
-    return 'дараа нь бэлэн: $ready / $amount';
+    return 'дараа нь хойш тавьсан: $ready / $amount';
   }
 
   @override
   String planMoveWarnReady(String category, String ready, String amount) {
-    return 'Үүний дараа $category ангилалд бэлэн нь $ready / $amount болно.';
+    return 'Үүний дараа $category ангилалд хойш тавьсан нь $ready / $amount болно.';
   }
 
   @override
   String get planNotPaidYet => 'төлөөгүй байна';
-
-  @override
-  String planUnderPlan(String amount) {
-    return 'төлөвлөснөөс $amount бага';
-  }
 
   @override
   String planMoveStaysNotAssigned(String amount, String covered) {
@@ -8539,11 +8491,6 @@ class WordsMn extends Words {
 
   @override
   String get phoneBudgetAddTransaction => 'Гүйлгээ нэмэх';
-
-  @override
-  String phoneAssignPlanned(String amount) {
-    return 'Ангиллыг дүүргэх · $amount';
-  }
 
   @override
   String get phoneClearAssigned => 'Хуваарилсныг цэвэрлэх';
@@ -9943,22 +9890,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String goalReadyFor(
-    String form,
-    String ready,
-    String amount,
-    String name,
-    String next,
-  ) {
-    String _temp0 = intl.Intl.selectLogic(form, {
-      'year': 'Ирэх жилийн $name: $ready / $amount бэлэн',
-      'years': '$next оны $name: $ready / $amount бэлэн',
-      'other': '$next-ны $name: $ready / $amount бэлэн',
-    });
-    return '$_temp0';
-  }
-
-  @override
   String goalDoneSpending(String form, String name, String last) {
     String _temp0 = intl.Intl.selectLogic(form, {
       'year': 'Энэ жилийн $name-ийн зарлага дууссан',
@@ -10129,16 +10060,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String goalReadyNext(String form, String ready, String amount, String next) {
-    String _temp0 = intl.Intl.selectLogic(form, {
-      'year': 'Ирэх жил: $ready / $amount бэлэн',
-      'years': '$next он: $ready / $amount бэлэн',
-      'other': '$next: $ready / $amount бэлэн',
-    });
-    return '$_temp0';
-  }
-
-  @override
   String get settingsProgramsTitle => 'Энэ компьютер дээрх программууд';
 
   @override
@@ -10252,5 +10173,62 @@ class WordsMn extends Words {
     String date,
   ) {
     return '$account дансны төсөөлөлд $amount өр нэмэгдэнэ, огноо: $date; энэ ангилалд бичсэн худалдан авалт бүрээр багасна.';
+  }
+
+  @override
+  String budgetLeftBefore(String date) {
+    return '$date-наас өмнө зарцуулах үлдэгдэл';
+  }
+
+  @override
+  String get budgetSetAsideSoFar => 'Одоогоор хойш тавьсан';
+
+  @override
+  String get budgetSavedSoFar => 'Одоогоор хуримтлуулсан';
+
+  @override
+  String get budgetAssignedPay => 'Энэ орлогын үед хуваарилсан';
+
+  @override
+  String get budgetAssignedMonth => 'Энэ сард хуваарилсан';
+
+  @override
+  String budgetOverspentBy(String amount) {
+    return '$amount хэтэрсэн';
+  }
+
+  @override
+  String budgetAssignMore(String amount) {
+    return 'Төлөвлөгөөндөө хүрэхийн тулд нэмж $amount хуваарилна уу';
+  }
+
+  @override
+  String budgetAssignButton(String amount) {
+    return '$amount хуваарилах';
+  }
+
+  @override
+  String budgetCarriedIn(String amount, String date) {
+    return '$date-наас өмнөх $amount үүнд орсон';
+  }
+
+  @override
+  String budgetCarriedShort(String amount, String date) {
+    return '$date-наас өмнө хэтрүүлсэн $amount хасагдсан';
+  }
+
+  @override
+  String phoneAssignedOf(String amount, String asked) {
+    return 'Хуваарилсан: $amount / $asked';
+  }
+
+  @override
+  String phoneAssignedAmount(String amount) {
+    return 'Хуваарилсан: $amount';
+  }
+
+  @override
+  String phoneGoalBy(String date) {
+    return '$date гэхэд';
   }
 }

@@ -4881,43 +4881,10 @@ class WordsEn extends Words {
   }
 
   @override
-  String planUsedFresh(String had) {
-    return 'Nothing spent of $had yet';
-  }
-
-  @override
-  String planUsedPast(String over, String used, String had) {
-    return 'Overspent by $over: $used spent of $had';
-  }
-
-  @override
-  String planUsedOf(String used, String had) {
-    return '$used of $had spent';
-  }
-
-  @override
   String get planTotal => 'Total';
 
   @override
   String get planOnTrack => 'on track';
-
-  @override
-  String planReadyOf(String ready, String amount) {
-    return '$ready of $amount ready';
-  }
-
-  @override
-  String planReadyAll(String amount) {
-    return 'All $amount ready';
-  }
-
-  @override
-  String planPartInMonth(String month) {
-    return '$month’s part is in';
-  }
-
-  @override
-  String get planPartInPay => 'This pay period’s part is in';
 
   @override
   String planShort(String amount) {
@@ -5896,11 +5863,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String phoneLeftIn(String month) {
-    return 'Left in $month';
-  }
-
-  @override
   String phoneBehindSince(String date) {
     return 'This phone hasn’t been able to bring in changes from your other phones and computers since $date. Its amounts may leave some out.';
   }
@@ -6074,11 +6036,6 @@ class WordsEn extends Words {
 
   @override
   String get ledgerFolderAlert => 'Your ledger couldn’t be saved to its folder';
-
-  @override
-  String phoneLeftUntil(String date) {
-    return 'Left until $date';
-  }
 
   @override
   String phoneDue(String date) {
@@ -7664,21 +7621,16 @@ class WordsEn extends Words {
 
   @override
   String planMoveThenReady(String ready, String amount) {
-    return 'then $ready of $amount ready';
+    return 'then $ready of $amount set aside';
   }
 
   @override
   String planMoveWarnReady(String category, String ready, String amount) {
-    return 'After this, $category will have $ready of $amount ready.';
+    return 'After this, $category will have $ready of $amount set aside.';
   }
 
   @override
   String get planNotPaidYet => 'not paid yet';
-
-  @override
-  String planUnderPlan(String amount) {
-    return '$amount under plan';
-  }
 
   @override
   String planMoveStaysNotAssigned(String amount, String covered) {
@@ -8840,11 +8792,6 @@ class WordsEn extends Words {
 
   @override
   String get phoneBudgetAddTransaction => 'Add a transaction';
-
-  @override
-  String phoneAssignPlanned(String amount) {
-    return 'Fill category · $amount';
-  }
 
   @override
   String get phoneClearAssigned => 'Clear Assigned';
@@ -10375,22 +10322,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String goalReadyFor(
-    String form,
-    String ready,
-    String amount,
-    String name,
-    String next,
-  ) {
-    String _temp0 = intl.Intl.selectLogic(form, {
-      'year': '$ready of $amount ready for $name next year',
-      'years': '$ready of $amount ready for $name $next',
-      'other': '$ready of $amount ready for $name for $next',
-    });
-    return '$_temp0';
-  }
-
-  @override
   String goalDoneSpending(String form, String name, String last) {
     String _temp0 = intl.Intl.selectLogic(form, {
       'year': 'I\'m done spending on $name this year',
@@ -10556,16 +10487,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String goalReadyNext(String form, String ready, String amount, String next) {
-    String _temp0 = intl.Intl.selectLogic(form, {
-      'year': '$ready of $amount ready for next year',
-      'years': '$ready of $amount ready for $next',
-      'other': '$ready of $amount ready for $next',
-    });
-    return '$_temp0';
-  }
-
-  @override
   String get settingsProgramsTitle => 'Programs on this computer';
 
   @override
@@ -10679,5 +10600,62 @@ class WordsEn extends Words {
     String date,
   ) {
     return '$account’s forecast adds $amount to what is owed on $date, less each purchase you enter in this category.';
+  }
+
+  @override
+  String budgetLeftBefore(String date) {
+    return 'Left to spend before $date';
+  }
+
+  @override
+  String get budgetSetAsideSoFar => 'Set aside so far';
+
+  @override
+  String get budgetSavedSoFar => 'Saved so far';
+
+  @override
+  String get budgetAssignedPay => 'Assigned this pay period';
+
+  @override
+  String get budgetAssignedMonth => 'Assigned this month';
+
+  @override
+  String budgetOverspentBy(String amount) {
+    return '$amount overspent';
+  }
+
+  @override
+  String budgetAssignMore(String amount) {
+    return 'Assign an additional $amount to be on track';
+  }
+
+  @override
+  String budgetAssignButton(String amount) {
+    return 'Assign $amount';
+  }
+
+  @override
+  String budgetCarriedIn(String amount, String date) {
+    return 'Includes $amount from before $date';
+  }
+
+  @override
+  String budgetCarriedShort(String amount, String date) {
+    return '$amount of overspending from before $date is taken off';
+  }
+
+  @override
+  String phoneAssignedOf(String amount, String asked) {
+    return '$amount of $asked assigned';
+  }
+
+  @override
+  String phoneAssignedAmount(String amount) {
+    return '$amount assigned';
+  }
+
+  @override
+  String phoneGoalBy(String date) {
+    return 'By $date';
   }
 }

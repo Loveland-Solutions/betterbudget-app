@@ -6857,24 +6857,6 @@ abstract class Words {
   /// **'paid {date}'**
   String planPaidOn(String date);
 
-  /// Budget page: tooltip on the whole green bar after a category's name: it has money this period (carried in plus assigned) and nothing is spent from it yet
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing spent of {had} yet'**
-  String planUsedFresh(String had);
-
-  /// Budget page: tooltip on the whole coral bar after a category's name: more is spent from it this period than it had (carried in plus assigned). over is how much more.
-  ///
-  /// In en, this message translates to:
-  /// **'Overspent by {over}: {used} spent of {had}'**
-  String planUsedPast(String over, String used, String had);
-
-  /// Budget page: tooltip on the gold bar after a category's name: how much of what it had this period (carried in plus assigned) is spent
-  ///
-  /// In en, this message translates to:
-  /// **'{used} of {had} spent'**
-  String planUsedOf(String used, String had);
-
   /// Budget page: the row under the spending categories that adds up this period's Assigned and Spent
   ///
   /// In en, this message translates to:
@@ -6886,30 +6868,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'on track'**
   String get planOnTrack;
-
-  /// Budget page, a recurring payment's row, after its bar (#764): how much of its next payment is already in the category, of the whole payment, like ₮1,000,000 of ₮1,500,000 ready. It takes the place of the payment's amount alone.
-  ///
-  /// In en, this message translates to:
-  /// **'{ready} of {amount} ready'**
-  String planReadyOf(String ready, String amount);
-
-  /// Budget page, a recurring payment's row, after its bar (#764): the whole of its next payment is in the category, like All ₮1,500,000 ready. A green tick follows it.
-  ///
-  /// In en, this message translates to:
-  /// **'All {amount} ready'**
-  String planReadyAll(String amount);
-
-  /// Budget page, a recurring payment's row, after how much is ready (#764): this month's part of the payment has been assigned, though the whole payment isn't ready yet. {month} is the month on screen, like December.
-  ///
-  /// In en, this message translates to:
-  /// **'{month}’s part is in'**
-  String planPartInMonth(String month);
-
-  /// Budget page seen by pay period, a recurring payment's row, after how much is ready (#764): this pay period's part of the payment has been assigned, though the whole payment isn't ready yet.
-  ///
-  /// In en, this message translates to:
-  /// **'This pay period’s part is in'**
-  String get planPartInPay;
 
   /// Budget page: end of the note under a category's name, in gold: what should already have been assigned by now and wasn't
   ///
@@ -8337,12 +8295,6 @@ abstract class Words {
   /// **'Shows at least {amount} coming in on {date}, and on each payday until it ends.'**
   String setupCardForecastEndsMin(String amount, String date);
 
-  /// Phone app, the first screen’s heading above the list of categories and what is left in each. {month} is a month’s name from monthNames.
-  ///
-  /// In en, this message translates to:
-  /// **'Left in {month}'**
-  String phoneLeftIn(String month);
-
   /// Phone app, under the heading and under the Ledger page's balance card: the phone hasn't been able to take in the other phones' and computers' changes for more than a day (#765). {date} reads 11.28.
   ///
   /// In en, this message translates to:
@@ -8618,12 +8570,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Your ledger couldn’t be saved to its folder'**
   String get ledgerFolderAlert;
-
-  /// Phone app, the first screen’s heading when the budget runs by pay periods, not months. {date} is the period’s last day, like 10.14.
-  ///
-  /// In en, this message translates to:
-  /// **'Left until {date}'**
-  String phoneLeftUntil(String date);
 
   /// Phone app, under a category’s name when it is saving for a bill: the day the bill is due, like 10.20.
   ///
@@ -10541,16 +10487,16 @@ abstract class Words {
   /// **'needs {need}, a click moves {amount}'**
   String planMoveNeedsGets(String need, String amount);
 
-  /// Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 ready'. Lower case: it follows the line's amount.
+  /// Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 set aside'. Lower case: it follows the line's amount.
   ///
   /// In en, this message translates to:
-  /// **'then {ready} of {amount} ready'**
+  /// **'then {ready} of {amount} set aside'**
   String planMoveThenReady(String ready, String amount);
 
   /// Budget page, the list under a row that moves money out (#764): under the amount, when the row is a payment being saved for and the move leaves less than the whole payment ready. The move still goes through.
   ///
   /// In en, this message translates to:
-  /// **'After this, {category} will have {ready} of {amount} ready.'**
+  /// **'After this, {category} will have {ready} of {amount} set aside.'**
   String planMoveWarnReady(String category, String ready, String amount);
 
   /// Budget page, on a recurring payment's row (#764): the payment's date has gone by and no row for it is in the ledger. Lower case: it follows the payment's amount on the row, as 'paid 12.05' does.
@@ -10558,12 +10504,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'not paid yet'**
   String get planNotPaidYet;
-
-  /// Budget page, in gray after a category's bar (#764): Assigned is this much less than the category's plan for the period, with money already in it. Said quietly, with no link, so a category that money was moved out of doesn't ask for it back all month.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} under plan'**
-  String planUnderPlan(String amount);
 
   /// Budget page, the list under an overspent row that moves money in (#764), on the Not assigned line: what was overspent was already taken off Not assigned when it was spent, so covering it leaves Not assigned at {amount}. {covered} is the amount being moved. Lower case: it follows the line's amount.
   ///
@@ -11943,12 +11883,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Add a transaction'**
   String get phoneBudgetAddTransaction;
-
-  /// Phone Budget, a category's open row: sets its Assigned to what its plan asks this period. {amount} is that amount.
-  ///
-  /// In en, this message translates to:
-  /// **'Fill category · {amount}'**
-  String phoneAssignPlanned(String amount);
 
   /// Phone Budget, a category's open row: takes its Assigned this period back to Not assigned.
   ///
@@ -13715,18 +13649,6 @@ abstract class Words {
   /// **'{form, select, year{{amount} left to spend on {name} this year} years{{amount} left to spend on {name} {last}} other{{amount} left to spend on {name} for {last}}}'**
   String goalLeftToSpend(String form, String amount, String name, String last);
 
-  /// Budget page and phone Budget, after the bar of a repeating savings goal while money is left from its last date (#425): what's saved toward the next date. form as in goalLeftToSpend; next is the next date's year (2027) or date (12.31). Like: ₮0 of ₮7,000,000 ready for Christmas next year.
-  ///
-  /// In en, this message translates to:
-  /// **'{form, select, year{{ready} of {amount} ready for {name} next year} years{{ready} of {amount} ready for {name} {next}} other{{ready} of {amount} ready for {name} for {next}}}'**
-  String goalReadyFor(
-    String form,
-    String ready,
-    String amount,
-    String name,
-    String next,
-  );
-
   /// Button beside goalLeftToSpend (#425, the owner's own words): opens a message that moves what's left to the next date. form as in goalLeftToSpend.
   ///
   /// In en, this message translates to:
@@ -13841,12 +13763,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{now} a paycheck · was {was}'**
   String goalWasPay(String now, String was);
-
-  /// Budget row, the shorter form of goalReadyFor when the row has no room for the whole (#425); the goal's name is beside it on the row. form and next as in goalReadyFor. Like: ₮0 of ₮7,000,000 ready for next year.
-  ///
-  /// In en, this message translates to:
-  /// **'{form, select, year{{ready} of {amount} ready for next year} years{{ready} of {amount} ready for {next}} other{{ready} of {amount} ready for {next}}}'**
-  String goalReadyNext(String form, String ready, String amount, String next);
 
   /// Settings: title of the card about programs on this computer that can ask the app to make changes (#801).
   ///
@@ -13993,6 +13909,84 @@ abstract class Words {
     String amount,
     String date,
   );
+
+  /// Budget, over the As needed amounts (#856): {date} is the next payday or the first of the next month, like 10.01.
+  ///
+  /// In en, this message translates to:
+  /// **'Left to spend before {date}'**
+  String budgetLeftBefore(String date);
+
+  /// Budget, over the Recurring payments amounts (#856): each row says how much of its payment is there.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside so far'**
+  String get budgetSetAsideSoFar;
+
+  /// Budget, over the Savings goals and Safety net amounts (#856).
+  ///
+  /// In en, this message translates to:
+  /// **'Saved so far'**
+  String get budgetSavedSoFar;
+
+  /// Budget, a column's title, in today's pay period (#856).
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned this pay period'**
+  String get budgetAssignedPay;
+
+  /// Budget, a column's title, in today's month (#856).
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned this month'**
+  String get budgetAssignedMonth;
+
+  /// Budget, in place of what's left in a category that spent more than it had (#856).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} overspent'**
+  String budgetOverspentBy(String amount);
+
+  /// Budget, pointing at or clicking a gold amount, and in the phone's opened row (#856, the owner's words): what its plan still asks this period.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign an additional {amount} to be on track'**
+  String budgetAssignMore(String amount);
+
+  /// Budget, the button under budgetAssignMore: adds this much to what is assigned (#856).
+  ///
+  /// In en, this message translates to:
+  /// **'Assign {amount}'**
+  String budgetAssignButton(String amount);
+
+  /// Budget, tooltip on what's left: what the category held when the period began on {date} (#856).
+  ///
+  /// In en, this message translates to:
+  /// **'Includes {amount} from before {date}'**
+  String budgetCarriedIn(String amount, String date);
+
+  /// Budget, tooltip on what's left: the category began the period, on {date}, that much overspent (#856).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} of overspending from before {date} is taken off'**
+  String budgetCarriedShort(String amount, String date);
+
+  /// Phone Budget, under a category's name (#856): assigned this period, of what its plan asks.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} of {asked} assigned'**
+  String phoneAssignedOf(String amount, String asked);
+
+  /// Phone Budget, under a category's name with no plan (#856).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} assigned'**
+  String phoneAssignedAmount(String amount);
+
+  /// Phone Budget, a savings goal's date on its card (#856).
+  ///
+  /// In en, this message translates to:
+  /// **'By {date}'**
+  String phoneGoalBy(String date);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

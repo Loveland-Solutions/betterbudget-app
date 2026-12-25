@@ -161,7 +161,7 @@ void main() {
     expect(find.byKey(const ValueKey('saved-toast')), findsNothing);
     expect(find.text('Undo'), findsNothing);
     await toBudget(tester);
-    expect(find.text('₮135,500.00'), findsOneWidget);
+    expect(find.text('₮135,500'), findsOneWidget);
   });
 
   testWidgets('one receipt split over categories: the split page, Save '
@@ -236,8 +236,8 @@ void main() {
     expect(find.text('Groceries · ₮50,000.00 left'), findsOneWidget);
     expect(find.text('Clothing · ₮42,500.00 left'), findsOneWidget);
     await toBudget(tester);
-    expect(find.text('₮50,000.00'), findsOneWidget);
-    expect(find.text('₮42,500.00'), findsOneWidget);
+    expect(find.text('₮50,000'), findsOneWidget);
+    expect(find.text('₮42,500'), findsOneWidget);
   });
 
   testWidgets('the Category dropdown opens on the same screen, Split first '
@@ -316,7 +316,7 @@ void main() {
       await toBudget(tester);
       expect(find.text('Cof'), findsOneWidget);
       expect(find.text('Nothing assigned yet'), findsOneWidget);
-      expect(find.text('−₮4,500.00'), findsOneWidget);
+      expect(find.text('₮4,500 overspent'), findsOneWidget);
 
       // Deleting it says what goes with it, then takes both.
       await toLedger(tester);
@@ -866,7 +866,7 @@ void main() {
     final store = await pumpPhone(tester);
     await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
     await toBudget(tester);
-    expect(find.text('₮53,500.00'), findsOneWidget);
+    expect(find.text('₮53,500'), findsOneWidget);
     await toLedger(tester);
 
     await tester.tap(find.text('1 entry isn’t on your computer yet'));

@@ -7071,42 +7071,6 @@
       }
     }
   },
-  "planUsedFresh": "Nothing spent of {had} yet",
-  "@planUsedFresh": {
-    "description": "Budget page: tooltip on the whole green bar after a category's name: it has money this period (carried in plus assigned) and nothing is spent from it yet",
-    "placeholders": {
-      "had": {
-        "type": "String"
-      }
-    }
-  },
-  "planUsedPast": "Overspent by {over}: {used} spent of {had}",
-  "@planUsedPast": {
-    "description": "Budget page: tooltip on the whole coral bar after a category's name: more is spent from it this period than it had (carried in plus assigned). over is how much more.",
-    "placeholders": {
-      "over": {
-        "type": "String"
-      },
-      "used": {
-        "type": "String"
-      },
-      "had": {
-        "type": "String"
-      }
-    }
-  },
-  "planUsedOf": "{used} of {had} spent",
-  "@planUsedOf": {
-    "description": "Budget page: tooltip on the gold bar after a category's name: how much of what it had this period (carried in plus assigned) is spent",
-    "placeholders": {
-      "used": {
-        "type": "String"
-      },
-      "had": {
-        "type": "String"
-      }
-    }
-  },
   "planTotal": "Total",
   "@planTotal": {
     "description": "Budget page: the row under the spending categories that adds up this period's Assigned and Spent"
@@ -7114,40 +7078,6 @@
   "planOnTrack": "on track",
   "@planOnTrack": {
     "description": "Budget page: end of the note under a category's name, when a dated plan has this period's part in"
-  },
-  "planReadyOf": "{ready} of {amount} ready",
-  "@planReadyOf": {
-    "description": "Budget page, a recurring payment's row, after its bar (#764): how much of its next payment is already in the category, of the whole payment, like ₮1,000,000 of ₮1,500,000 ready. It takes the place of the payment's amount alone.",
-    "placeholders": {
-      "ready": {
-        "type": "String"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "planReadyAll": "All {amount} ready",
-  "@planReadyAll": {
-    "description": "Budget page, a recurring payment's row, after its bar (#764): the whole of its next payment is in the category, like All ₮1,500,000 ready. A green tick follows it.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "planPartInMonth": "{month}’s part is in",
-  "@planPartInMonth": {
-    "description": "Budget page, a recurring payment's row, after how much is ready (#764): this month's part of the payment has been assigned, though the whole payment isn't ready yet. {month} is the month on screen, like December.",
-    "placeholders": {
-      "month": {
-        "type": "String"
-      }
-    }
-  },
-  "planPartInPay": "This pay period’s part is in",
-  "@planPartInPay": {
-    "description": "Budget page seen by pay period, a recurring payment's row, after how much is ready (#764): this pay period's part of the payment has been assigned, though the whole payment isn't ready yet."
   },
   "planShort": "{amount} short",
   "@planShort": {
@@ -8456,15 +8386,6 @@
   "@setupCardForecastEnds": {"description": "Pay setup card, for an income that ends.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
   "setupCardForecastEndsMin": "Shows at least {amount} coming in on {date}, and on each payday until it ends.",
   "@setupCardForecastEndsMin": {"description": "Pay setup card, for an income that ends and varies.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
-  "phoneLeftIn": "Left in {month}",
-  "@phoneLeftIn": {
-    "description": "Phone app, the first screen’s heading above the list of categories and what is left in each. {month} is a month’s name from monthNames.",
-    "placeholders": {
-      "month": {
-        "type": "String"
-      }
-    }
-  },
   "phoneBehindSince": "This phone hasn’t been able to bring in changes from your other phones and computers since {date}. Its amounts may leave some out.",
   "@phoneBehindSince": {
     "description": "Phone app, under the heading and under the Ledger page's balance card: the phone hasn't been able to take in the other phones' and computers' changes for more than a day (#765). {date} reads 11.28.",
@@ -8723,15 +8644,6 @@
   "ledgerFolderAlert": "Your ledger couldn’t be saved to its folder",
   "@ledgerFolderAlert": {
     "description": "Tooltip on the Settings gear’s red dot when the folder the ledger was moved to can’t be written."
-  },
-  "phoneLeftUntil": "Left until {date}",
-  "@phoneLeftUntil": {
-    "description": "Phone app, the first screen’s heading when the budget runs by pay periods, not months. {date} is the period’s last day, like 10.14.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
   },
   "phoneDue": "Due {date}",
   "@phoneDue": {
@@ -11182,9 +11094,9 @@
       }
     }
   },
-  "planMoveThenReady": "then {ready} of {amount} ready",
+  "planMoveThenReady": "then {ready} of {amount} set aside",
   "@planMoveThenReady": {
-    "description": "Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 ready'. Lower case: it follows the line's amount.",
+    "description": "Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 set aside'. Lower case: it follows the line's amount.",
     "placeholders": {
       "ready": {
         "type": "String"
@@ -11194,7 +11106,7 @@
       }
     }
   },
-  "planMoveWarnReady": "After this, {category} will have {ready} of {amount} ready.",
+  "planMoveWarnReady": "After this, {category} will have {ready} of {amount} set aside.",
   "@planMoveWarnReady": {
     "description": "Budget page, the list under a row that moves money out (#764): under the amount, when the row is a payment being saved for and the move leaves less than the whole payment ready. The move still goes through.",
     "placeholders": {
@@ -11212,15 +11124,6 @@
   "planNotPaidYet": "not paid yet",
   "@planNotPaidYet": {
     "description": "Budget page, on a recurring payment's row (#764): the payment's date has gone by and no row for it is in the ledger. Lower case: it follows the payment's amount on the row, as 'paid 12.05' does."
-  },
-  "planUnderPlan": "{amount} under plan",
-  "@planUnderPlan": {
-    "description": "Budget page, in gray after a category's bar (#764): Assigned is this much less than the category's plan for the period, with money already in it. Said quietly, with no link, so a category that money was moved out of doesn't ask for it back all month.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
   },
   "planMoveStaysNotAssigned": "stays {amount}: this {covered} came off when it was spent",
   "@planMoveStaysNotAssigned": {
@@ -12978,15 +12881,6 @@
   "@phoneBudgetAddTransaction": {
     "description": "Phone Budget: button in a category's open row; starts an entry in that category."
   },
-  "phoneAssignPlanned": "Fill category · {amount}",
-  "@phoneAssignPlanned": {
-    "description": "Phone Budget, a category's open row: sets its Assigned to what its plan asks this period. {amount} is that amount.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "phoneClearAssigned": "Clear Assigned",
   "@phoneClearAssigned": {
     "description": "Phone Budget, a category's open row: takes its Assigned this period back to Not assigned."
@@ -14671,17 +14565,6 @@
       "last": {"type": "String"}
     }
   },
-  "goalReadyFor": "{form, select, year{{ready} of {amount} ready for {name} next year} years{{ready} of {amount} ready for {name} {next}} other{{ready} of {amount} ready for {name} for {next}}}",
-  "@goalReadyFor": {
-    "description": "Budget page and phone Budget, after the bar of a repeating savings goal while money is left from its last date (#425): what's saved toward the next date. form as in goalLeftToSpend; next is the next date's year (2027) or date (12.31). Like: ₮0 of ₮7,000,000 ready for Christmas next year.",
-    "placeholders": {
-      "form": {"type": "String"},
-      "ready": {"type": "String"},
-      "amount": {"type": "String"},
-      "name": {"type": "String"},
-      "next": {"type": "String"}
-    }
-  },
   "goalDoneSpending": "{form, select, year{I'm done spending on {name} this year} years{I'm done spending on {name} {last}} other{I'm done spending on {name} for {last}}}",
   "@goalDoneSpending": {
     "description": "Button beside goalLeftToSpend (#425, the owner's own words): opens a message that moves what's left to the next date. form as in goalLeftToSpend.",
@@ -14805,16 +14688,6 @@
       "was": {"type": "String"}
     }
   },
-  "goalReadyNext": "{form, select, year{{ready} of {amount} ready for next year} years{{ready} of {amount} ready for {next}} other{{ready} of {amount} ready for {next}}}",
-  "@goalReadyNext": {
-    "description": "Budget row, the shorter form of goalReadyFor when the row has no room for the whole (#425); the goal's name is beside it on the row. form and next as in goalReadyFor. Like: ₮0 of ₮7,000,000 ready for next year.",
-    "placeholders": {
-      "form": {"type": "String"},
-      "ready": {"type": "String"},
-      "amount": {"type": "String"},
-      "next": {"type": "String"}
-    }
-  },
   "settingsProgramsTitle": "Programs on this computer",
   "@settingsProgramsTitle": {
     "description": "Settings: title of the card about programs on this computer that can ask the app to make changes (#801)."
@@ -14903,5 +14776,111 @@
   "planGoalPaidFromHintOwed": "{account}’s forecast adds {amount} to what is owed on {date}, less each purchase you enter in {name}.",
   "@planGoalPaidFromHintOwed": {"description": "As planGoalPaidFromHint, when Paid from is a credit card or loan: its forecast is what is owed, which goes up. {account} is like Golomt Visa.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}, "name": {"type": "String"}}},
   "planGoalPaidFromHintOwedNoName": "{account}’s forecast adds {amount} to what is owed on {date}, less each purchase you enter in this category.",
-  "@planGoalPaidFromHintOwedNoName": {"description": "As planGoalPaidFromHintOwed, before the category has a name.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}}
+  "@planGoalPaidFromHintOwedNoName": {"description": "As planGoalPaidFromHintOwed, before the category has a name.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}},
+  "budgetLeftBefore": "Left to spend before {date}",
+  "@budgetLeftBefore": {
+    "description": "Budget, over the As needed amounts (#856): {date} is the next payday or the first of the next month, like 10.01.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetSetAsideSoFar": "Set aside so far",
+  "@budgetSetAsideSoFar": {
+    "description": "Budget, over the Recurring payments amounts (#856): each row says how much of its payment is there."
+  },
+  "budgetSavedSoFar": "Saved so far",
+  "@budgetSavedSoFar": {
+    "description": "Budget, over the Savings goals and Safety net amounts (#856)."
+  },
+  "budgetAssignedPay": "Assigned this pay period",
+  "@budgetAssignedPay": {
+    "description": "Budget, a column's title, in today's pay period (#856)."
+  },
+  "budgetAssignedMonth": "Assigned this month",
+  "@budgetAssignedMonth": {
+    "description": "Budget, a column's title, in today's month (#856)."
+  },
+  "budgetOverspentBy": "{amount} overspent",
+  "@budgetOverspentBy": {
+    "description": "Budget, in place of what's left in a category that spent more than it had (#856).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetAssignMore": "Assign an additional {amount} to be on track",
+  "@budgetAssignMore": {
+    "description": "Budget, pointing at or clicking a gold amount, and in the phone's opened row (#856, the owner's words): what its plan still asks this period.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetAssignButton": "Assign {amount}",
+  "@budgetAssignButton": {
+    "description": "Budget, the button under budgetAssignMore: adds this much to what is assigned (#856).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetCarriedIn": "Includes {amount} from before {date}",
+  "@budgetCarriedIn": {
+    "description": "Budget, tooltip on what's left: what the category held when the period began on {date} (#856).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetCarriedShort": "{amount} of overspending from before {date} is taken off",
+  "@budgetCarriedShort": {
+    "description": "Budget, tooltip on what's left: the category began the period, on {date}, that much overspent (#856).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneAssignedOf": "{amount} of {asked} assigned",
+  "@phoneAssignedOf": {
+    "description": "Phone Budget, under a category's name (#856): assigned this period, of what its plan asks.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "asked": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneAssignedAmount": "{amount} assigned",
+  "@phoneAssignedAmount": {
+    "description": "Phone Budget, under a category's name with no plan (#856).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneGoalBy": "By {date}",
+  "@phoneGoalBy": {
+    "description": "Phone Budget, a savings goal's date on its card (#856).",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  }
 }
