@@ -653,6 +653,9 @@ class FakeSource implements PhoneLedgerSource {
   Future<PhoneTook?> take(PhoneInbox inbox, DateTime now) async => null;
 
   @override
+  Future<bool> takeLocked(PhoneTake take) async => false;
+
+  @override
   Future<PhoneSnapshot> undoTake(PhoneTake take, DateTime now) =>
       throw UnsupportedError('no ledger');
 

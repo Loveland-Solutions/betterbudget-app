@@ -33,7 +33,7 @@ import 'package:betterbudget/domain/setup.dart'
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/import/mapping.dart';
 import 'package:betterbudget/ui/phone/phone_app.dart' show PhoneStore;
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -307,7 +307,7 @@ void main() {
         ? copies
               .listSync()
               .whereType<File>()
-              .where((f) => f.path.contains('/betterbudget-'))
+              .where((f) => f.uri.pathSegments.last.startsWith('betterbudget-'))
               .toList()
         : const [];
 
@@ -428,13 +428,13 @@ void main() {
     expect(kept.where((c) => c.beforeRestore), isNotEmpty);
     expect(kept.where((c) => !c.beforeRestore), isNotEmpty);
     // Back up to…'s copy isn't named as the daily copy sweeps away.
-    expect(copy.path.split('/').last, startsWith('outgoing-'));
+    expect(copy.path.split(RegExp(r'[/\\]')).last, startsWith('outgoing-'));
     expect(copy.path, isNot(endsWith('.tmp')));
     // What was here was saved first, beside the ledger.
     expect(
       Directory('${root.path}/alone/own/Backups')
           .listSync()
-          .map((f) => f.path.split('/').last),
+          .map((f) => f.path.split(RegExp(r'[/\\]')).last),
       contains(startsWith('before-restore-')),
     );
 
@@ -1982,6 +1982,31 @@ void main() {
         ],
         [900000],
       );
+    });
+
+    test('a reconciled one stays, and the fix isn’t saved', () async {
+      await phone.look(drive.path, monday);
+      final took = await phone.take(
+        PhoneInbox(device: 'bbbb', entries: [await entry('e1', -800000)]),
+        tuesday,
+      );
+      final old = took!.snapshot.mine.single;
+      final db = phone.db!;
+      await (db.update(db.entries)
+            ..where((e) => e.transactionId.equals(phoneRowOf(old.id)!)))
+          .write(const EntriesCompanion(cleared: Value(Cleared.reconciled)));
+      final store = PhoneStore(await phone.asItStands(tuesday), device: 'bbbb')
+        ..keepIn = outbox.keep
+        ..takeLocked = phone.takeLocked
+        ..undoTake = (t) => phone.undoTake(t, tuesday);
+      await expectLater(
+        store.swap(old.id, await entry('e2', -900000)),
+        throwsA(isA<LockedException>()),
+      );
+      expect(store.waiting, isEmpty);
+      expect(outbox.exists, isFalse);
+      await phone.take(store.inbox, tuesday);
+      expect(await kept(), [-800000]);
     });
 
     test('and by its own id, as Undo names it, leaving what was taken '

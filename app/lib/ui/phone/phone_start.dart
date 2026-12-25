@@ -508,6 +508,8 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
         if (source == null) throw StateError('The phone has no ledger open');
         return source.undoTake(take, widget.now());
       };
+      _store!.takeLocked = (take) async =>
+          await _source?.takeLocked(take) ?? false;
       _store!.editRowIn = (edit) async {
         final source = _source;
         if (source == null) throw StateError('The phone has no ledger open');

@@ -3949,6 +3949,10 @@ class AppDatabase extends _$AppDatabase {
         return ids;
       });
 
+  /// Whether any of these transactions is reconciled, and so locked.
+  Future<bool> anyReconciled(Iterable<int> transactionIds) async =>
+      (await _reconciledAmong(transactionIds)).isNotEmpty;
+
   /// Transactions with a reconciled account-side entry: they match a bank
   /// statement. Only asset and liability entries are ever reconciled.
   Future<Set<int>> _reconciledAmong(Iterable<int> transactionIds) async {

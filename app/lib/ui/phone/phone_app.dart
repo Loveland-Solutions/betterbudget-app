@@ -23,6 +23,7 @@ import '../../data/database.dart'
     show
         AppDatabase,
         DbException,
+        DbProblem,
         ImportFate,
         ImportPlan,
         ImportRecord,
@@ -317,6 +318,10 @@ class PhoneStore extends ChangeNotifier {
   Future<void> Function()? settle;
   Future<PhoneSnapshot> Function(PhoneTake take)? undoTake;
 
+  /// Set by whoever keeps the ledger: whether what a take brought in is
+  /// reconciled, so it can't be taken back.
+  Future<bool> Function(PhoneTake take)? takeLocked;
+
   /// Set by whoever keeps the ledger: edits a row of the register, and puts
   /// one back (#527). Null where there is no ledger (the preview).
   Future<PhoneEdited> Function(PhoneRowEdit edit)? editRowIn;
@@ -511,14 +516,7 @@ class PhoneStore extends ChangeNotifier {
     PhoneSaving saving = PhoneSaving.undo,
   }) async {
     await settle?.call();
-    final taken = [
-      for (final id in ids)
-        if (_tookBy[id] case final t?)
-          t
-        // A row from before this run: its take wasn't kept, its row is.
-        else if (phoneRowOf(id) case final row?)
-          PhoneTake([row], const []),
-    ];
+    final taken = _takesOf(ids);
     final undo = undoTake;
     for (final take in {...taken}) {
       if (undo == null) break;
@@ -554,18 +552,35 @@ class PhoneStore extends ChangeNotifier {
     return true;
   }
 
+  /// What brought [ids] into the ledger, for those it has.
+  List<PhoneTake> _takesOf(Iterable<String> ids) => [
+    for (final id in ids)
+      if (_tookBy[id] case final t?)
+        t
+      // A row from before this run: its take wasn't kept, its row is.
+      else if (phoneRowOf(id) case final row?)
+        PhoneTake([row], const []),
+  ];
+
   /// Takes back [old], an entry the ledger has, and puts [entry] in its
   /// place. [entry] is kept on the phone first, so there is never a moment
   /// with neither (#298), saying it is in [old]'s place, so an app closed
   /// before the ledger lets go of [old] doesn't come back with both. Throws
   /// [PhoneNotKeptException] with [old] still there when it can't be kept,
-  /// and is false when the ledger wouldn't let go of [old].
+  /// and is false when the ledger wouldn't let go of [old]. A reconciled
+  /// [old] matches a bank statement and stays: [LockedException], and
+  /// nothing has changed.
   Future<bool> swap(
     String old,
     PhoneEntry entry, {
     PhoneSaving saving = PhoneSaving.transaction,
   }) async {
     await settle?.call();
+    for (final take in _takesOf([old])) {
+      if (await takeLocked?.call(take) ?? false) {
+        throw LockedException(DbProblem.reconciled);
+      }
+    }
     final now = inbox, fixed = entry.inPlaceOf(old);
     swapping = true;
     try {
@@ -4149,12 +4164,17 @@ class _EntryState extends State<_EntryScreen> {
 
   /// What [_put] couldn't do: the phone had no room for it ([failed]), or
   /// the ledger wouldn't let the old entry go.
-  void _didntSave([PhoneNotKeptException? failed]) {
+  /// With [locked], the entry is reconciled and stays as it was.
+  void _didntSave([PhoneNotKeptException? failed, LockedException? locked]) {
     if (!mounted) return;
     _toastTimer?.cancel();
     setState(() {
       _notKept = failed;
-      _missing = failed == null ? context.t.phoneCouldntChange : null;
+      _missing = locked != null
+          ? dbProblem(context.t, locked)
+          : failed == null
+          ? context.t.phoneCouldntChange
+          : null;
       _saved = null;
       _undo = null;
     });
@@ -4172,6 +4192,8 @@ class _EntryState extends State<_EntryScreen> {
       );
     } on PhoneNotKeptException catch (e) {
       failed = e;
+    } on LockedException catch (e) {
+      failed = PhoneNotKeptException(PhoneSaving.undo, e);
     }
     if (mounted) setState(() => _notKept = failed);
     return false;
@@ -4227,6 +4249,8 @@ class _EntryState extends State<_EntryScreen> {
       put = await _put(entry);
     } on PhoneNotKeptException catch (e) {
       return _didntSave(e);
+    } on LockedException catch (e) {
+      return _didntSave(null, e);
     }
     if (put == null) return _didntSave();
     if (!mounted) return;
@@ -4468,6 +4492,8 @@ class _EntryState extends State<_EntryScreen> {
       put = await _put(entry);
     } on PhoneNotKeptException catch (e) {
       return _didntSave(e);
+    } on LockedException catch (e) {
+      return _didntSave(null, e);
     }
     if (put == null) return _didntSave();
     if (!mounted) return;

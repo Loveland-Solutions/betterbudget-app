@@ -430,6 +430,44 @@ void main() {
     expect(find.text('−₮9,500'), findsOneWidget);
   });
 
+  testWidgets('correcting a reconciled entry says why it stays, with what was '
+      'typed still there (#298)', (tester) async {
+    final store = await pumpPhone(tester);
+    await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
+    final first = store.waiting.single;
+    final row = first.withId('${phoneRowPrefix}7');
+    store
+      ..takeLocked = ((t) async => t.transactionIds.single == 7)
+      ..undoTake = ((_) async => fail('it is locked'))
+      ..snapshot = PhoneSnapshot(
+        madeAt: store.snapshot.madeAt,
+        accounts: store.snapshot.accounts,
+        categories: store.snapshot.categories,
+        taken: {
+          store.device: PhoneTaken(entries: {first.id}),
+        },
+        mine: [row],
+      );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('waiting-link')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('waiting-${row.id}')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(const ValueKey('pad-<')));
+    }
+    await typeOnPad(tester, '9000');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Reconciled · the date and amount match a bank statement'),
+      findsOneWidget,
+    );
+    expect(find.text('−₮9,000'), findsOneWidget);
+    expect(store.waiting, isEmpty);
+    expect(store.snapshot.mine.single.amountMinor, -800000);
+  });
+
   testWidgets('with the phone’s storage full a deletion says it didn’t happen, '
       'and the entry stays (#298)', (tester) async {
     final store = await pumpPhone(tester);
