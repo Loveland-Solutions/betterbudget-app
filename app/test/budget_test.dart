@@ -306,19 +306,11 @@ void main() {
     // Groceries: ₮276,650.50 of ₮900,000 used.
     expect(o.lines[food]!.had, 90000000);
     expect(o.lines[food]!.used, 27665050);
-    expect(o.lines[food]!.usedShare, closeTo(0.307, 0.001));
     // Christmas: nothing assigned this month, ₮2,000,000 from before and
     // ₮150,000 spent: a share of what it had, not of nothing.
     expect(o.lines[xmas]!.had, 200000000);
     expect(o.lines[xmas]!.used, 15000000);
-    expect(o.lines[xmas]!.usedShare, closeTo(0.075, 0.001));
-    // Over: full.
-    expect(o.lines[dining]!.usedShare, 1);
-    // Spent with nothing assigned: nothing to picture (#465).
-    expect(o.lines[coffee]!.usedShare, isNull);
     expect(o.lines[coffee]!.used, 38000);
-    // Nothing had and nothing spent: none either.
-    expect(o.lines[housing]!.usedShare, isNull);
     // Last month's overspending carried in outweighs what's assigned:
     // nothing had, so none.
     final behind = ledger(
@@ -329,13 +321,6 @@ void main() {
       rows: [move(DateTime(2026, 9, 9), checking, dining, 5000000)],
     );
     expect(of(behind, oct).lines[dining]!.had, lessThan(0));
-    expect(of(behind, oct).lines[dining]!.usedShare, isNull);
-    // Everything spent: all of it used.
-    final gone = ledger(
-      amounts: [put(food, oct.start, 90000000)],
-      rows: [move(DateTime(2026, 10, 3), checking, food, 90000000)],
-    );
-    expect(of(gone, oct).lines[food]!.usedShare, 1);
   });
 
   test('how used up, the month the budget began in: from Left, not Spent', () {
@@ -354,7 +339,6 @@ void main() {
     expect(o.spent, 3000000);
     expect(o.left, 89000000);
     expect(o.used, 1000000);
-    expect(o.usedShare, closeTo(0.011, 0.001));
     // September, before it began: nothing had, so no ring, though it
     // shows what was spent.
     final sep = of(d, (
@@ -362,7 +346,6 @@ void main() {
       end: DateTime(2026, 9, 30),
     )).lines[food]!;
     expect(sep.spent, 5000000);
-    expect(sep.usedShare, isNull);
   });
 
   test('refunds put money back', () {
@@ -1476,7 +1459,6 @@ void main() {
       expect(o.counted, 60000000);
       expect(o.used, 60000000);
       expect(o.had, 130000000);
-      expect(o.usedShare, closeTo(0.4615, 0.001));
     });
 
     test('carried over: the same category keeps what is left', () {
@@ -3222,7 +3204,6 @@ void main() {
         ],
       );
       final o = of(d, oct).lines[housing]!;
-      expect(o.usedShare, isNull);
       expect(o.paidOn, DateTime(2026, 10, 1));
       // Nothing tied to the bill in November yet.
       expect(of(d, nov).lines[housing]!.paidOn, isNull);

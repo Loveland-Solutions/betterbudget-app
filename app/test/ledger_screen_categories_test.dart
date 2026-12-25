@@ -173,13 +173,15 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      // Its menu, from a right-click or ⋯, is Edit and Delete.
+      // Its menu, from a right-click or ⋯, is Edit, Move money (a click on a
+      // gold amount assigns instead, #856) and Delete.
       await reveal(tester, find.text('Coffee'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Coffee'), buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      expect(find.byType(MenuItemButton), findsNWidgets(2));
+      expect(find.byType(MenuItemButton), findsNWidgets(3));
       expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Move money'), findsOneWidget);
       expect(find.text('Delete…'), findsOneWidget);
       await tester.tapAt(const Offset(700, 20));
       await tester.pumpAndSettle();

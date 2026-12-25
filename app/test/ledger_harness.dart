@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:betterbudget/data/backup.dart';
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/problem_log.dart';
+import 'package:betterbudget/domain/budget.dart' show Budget;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/ui/amount_input.dart';
 import 'package:betterbudget/ui/fit_window.dart';
@@ -311,18 +312,75 @@ Future<({int category, int checking})> billPlan(
   return (category: id, checking: checking);
 }))!;
 
-// A bill's Edit, opened from its amount: its switch is turned and Save
-// pressed (#365).
-Future<void> flipBill(WidgetTester tester, int id) async {
-  final amount = find.byKey(ValueKey('plan-note-$id'));
+/// What a Budget row's amount reads, with both its figures when it says one
+/// "of" another (#856).
+String amountOf(WidgetTester tester, String key) => tester
+    .widget<RichText>(
+      find
+          .descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(RichText),
+          )
+          .first,
+    )
+    .text
+    .toPlainText();
+
+/// What a category has left in September, to the cent: its row says whole
+/// tugriks (#856).
+Future<int> septemberLeft(WidgetTester tester, AppDatabase db, int id) async {
+  final data = (await tester.runAsync(db.loadLedger))!;
+  return Budget.of(
+    data,
+    start: DateTime(2026, 9),
+    end: DateTime(2026, 9, 30),
+    today: DateTime(2026, 9, 16),
+  ).lines[id]!.left;
+}
+
+/// The color of the first figure of [key]'s amount.
+Color? toneIn(WidgetTester tester, String key) {
+  Color? found;
+  tester
+      .widget<RichText>(
+        find
+            .descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(RichText),
+            )
+            .first,
+      )
+      .text
+      .visitChildren((span) {
+        if (span is TextSpan && (span.text ?? '').contains(RegExp(r'\d'))) {
+          found = span.style?.color;
+          return false;
+        }
+        return true;
+      });
+  return found;
+}
+
+/// A category's row, scrolled to and opened in Edit from its ⋯.
+Future<void> openEdit(WidgetTester tester, int id) async {
+  final menu = find.byKey(ValueKey('category-menu-$id'));
   await tester.scrollUntilVisible(
-    amount,
+    menu,
     200,
     scrollable: find.byType(Scrollable).last,
   );
+  await reveal(tester, menu);
   await tester.pumpAndSettle();
-  await tester.tap(amount);
+  await tester.tap(menu);
   await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('category-edit')));
+  await tester.pumpAndSettle();
+}
+
+// A bill's Edit, opened from its row: its switch is turned and Save
+// pressed (#365).
+Future<void> flipBill(WidgetTester tester, int id) async {
+  await openEdit(tester, id);
   final flip = find.descendant(
     of: find.byKey(ValueKey('category-editor-$id')),
     matching: find.byType(Switch),

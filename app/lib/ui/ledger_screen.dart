@@ -78,6 +78,7 @@ import 'import_words.dart';
 import 'brand.dart';
 import 'savings_steps.dart';
 import 'savings_words.dart';
+import 'budget_figures.dart';
 import 'budget_sum_words.dart';
 import 'copy_details.dart';
 import 'data_words.dart';

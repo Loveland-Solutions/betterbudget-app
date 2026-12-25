@@ -1145,7 +1145,7 @@ void main() {
     await settle(tester);
     // One line: no sentence under the name, no Skip link on it.
     expect(find.text('Skip this bill'), findsNothing);
-    expect(find.byKey(ValueKey('plan-note-$id')), findsOneWidget);
+    expect(find.byKey(ValueKey('category-row-$id')), findsOneWidget);
 
     // This month's has a row: No payment this time. Nothing was set aside, so
     // the popup doesn't say any stays.
@@ -1218,7 +1218,9 @@ void main() {
   });
 
   testWidgets('a payment saved for over three months says how much of it is '
-      'ready, and when this month’s part is in (#764)', (tester) async {
+      'set aside, and whether this month’s part is in (#764, #856)', (
+    tester,
+  ) async {
     // The owner's window: a narrower one keeps the bar and drops words.
     final db = await pumpLedger(tester, size: const Size(1728, 1000));
     final (id, groceries) = (await tester.runAsync(() async {
@@ -1249,19 +1251,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('section-budget')));
     await settle(tester);
 
-    String words() => tester
-        .widget<Text>(
-          find.descendant(
-            of: find.byKey(ValueKey('plan-note-$id')),
-            matching: find.byType(Text),
-          ),
-        )
-        .data!;
-    UsedBar bar() => tester.widget<UsedBar>(find.byKey(ValueKey('used-$id')));
     // The list builds only the rows in sight.
     Future<void> show([Finder? f]) async {
       await tester.scrollUntilVisible(
-        f ?? find.byKey(ValueKey('plan-note-$id')),
+        f ?? find.byKey(ValueKey('category-row-$id')),
         200,
         scrollable: find.byType(Scrollable).last,
       );
@@ -1282,41 +1275,44 @@ void main() {
       await settle(tester);
     }
 
-    // Nothing in yet: the bare bar and the count, with no Assign link
-    // (owner, 2026-12-24). Nothing says a part is in.
+    // Nothing in yet: none of the payment is set aside, and September asks
+    // a third of it. Both are gold (#856).
     await show();
-    expect(words(), '₮0 of ₮1,500,000 ready');
-    expect(bar().left, 0);
-    expect(find.textContaining('Assign ₮'), findsNothing);
-    expect(find.byKey(ValueKey('plan-part-in-$id')), findsNothing);
-    expect(find.byKey(ValueKey('ready-tick-$id')), findsNothing);
+    expect(amountOf(tester, 'left-$id'), '₮0 of ₮1,500,000');
+    expect(amountOf(tester, 'assigned-$id'), '₮0 of ₮500,000');
+    expect(toneIn(tester, 'left-$id'), Mid.gold);
+    expect(toneIn(tester, 'assigned-$id'), Mid.gold);
 
-    // September's part: a third of the bar, in gold, and the row says so.
+    // September's part is in: green, with most of the payment still to come.
     await assignOnRow(tester, id, '500000');
-    expect(words(), '₮500,000 of ₮1,500,000 ready');
-    expect(bar().left, closeTo(1 / 3, 0.001));
-    expect(find.text('September’s part is in'), findsOneWidget);
+    expect(amountOf(tester, 'left-$id'), '₮500,000 of ₮1,500,000');
+    expect(amountOf(tester, 'assigned-$id'), '₮500,000 of ₮500,000');
+    expect(toneIn(tester, 'left-$id'), Mid.green);
+    expect(toneIn(tester, 'assigned-$id'), Mid.green);
+    expect(find.byKey(ValueKey('fix-$id')), findsNothing);
 
-    // Its bar starts where a day-to-day category's does.
+    // Its amount ends where a day-to-day category's does.
     await assign(groceries, '900000');
     await show();
     expect(
-      tester.getTopLeft(find.byKey(ValueKey('used-$id'))).dx,
-      tester.getTopLeft(find.byKey(ValueKey('used-$groceries'))).dx,
+      tester.getTopRight(find.byKey(ValueKey('left-$id'))).dx,
+      closeTo(
+        tester.getTopRight(find.byKey(ValueKey('left-$groceries'))).dx,
+        1,
+      ),
     );
     await expectLater(
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/budget_ready.png'),
     );
 
-    // The whole payment: the bar whole and green, a tick, nothing more to
-    // say about September.
+    // The whole payment. It takes more than September brought in, so nothing
+    // is green while the budget is over-allocated.
     await assign(id, '1500000');
     await show();
-    expect(words(), 'All ₮1,500,000 ready');
-    expect(bar().left, 1);
-    expect(find.byKey(ValueKey('ready-tick-$id')), findsOneWidget);
-    expect(find.byKey(ValueKey('plan-part-in-$id')), findsNothing);
+    expect(amountOf(tester, 'left-$id'), '₮1,500,000 of ₮1,500,000');
+    expect(find.text('Over-allocated'), findsOneWidget);
+    expect(toneIn(tester, 'left-$id'), Mid.ink2);
 
     // Money out of the payment's own row: under the amount, what will
     // still be ready (budget app review). It isn't stopped.
@@ -1336,7 +1332,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('move-warning'))).data,
-      'After this, Rent will have ₮1,492,000 of ₮1,500,000 ready.',
+      'After this, Rent will have ₮1,492,000 of ₮1,500,000 set aside.',
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
@@ -1351,7 +1347,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(ValueKey('move-choice-$id')),
-        matching: find.text('then ₮1,492,000 of ₮1,500,000 ready'),
+        matching: find.text('then ₮1,492,000 of ₮1,500,000 set aside'),
       ),
       findsOneWidget,
     );
@@ -1388,7 +1384,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('section-budget')));
     await settle(tester);
-    final words = find.byKey(ValueKey('plan-note-$id'));
+    final words = find.byKey(ValueKey('category-row-$id'));
     await tester.scrollUntilVisible(
       words,
       200,
@@ -1404,14 +1400,11 @@ void main() {
           ),
         )
         .data!;
-    // September's row is still August's payment: its date, all of it
-    // ready, no tick beside a date that's past, and what it's waiting on.
+    // September's row is still August's payment: its date, all of it set
+    // aside, and what it's waiting on.
     expect(tester.widget<Text>(find.byKey(ValueKey('due-$id'))).data, '08.20');
-    expect(tester.widget<UsedBar>(find.byKey(ValueKey('used-$id'))).left, 1);
-    expect(text('plan-note'), 'All ₮100,000 ready');
-    expect(find.byKey(ValueKey('ready-tick-$id')), findsNothing);
+    expect(amountOf(tester, 'left-$id'), '₮100,000 of ₮100,000');
     expect(text('plan-state'), 'not paid yet');
-    expect(find.byKey(ValueKey('plan-part-in-$id')), findsNothing);
     await expectLater(
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/budget_not_paid_yet.png'),
@@ -1442,7 +1435,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(ValueKey('due-$id'))).data, '09.20');
-    expect(text('plan-note'), '₮0 of ₮100,000 ready');
+    expect(amountOf(tester, 'left-$id'), '₮0 of ₮100,000');
     expect(find.byKey(ValueKey('plan-state-$id')), findsNothing);
     await tidy(tester, db);
   });
@@ -1463,15 +1456,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('section-budget')));
     await settle(tester);
-    final amount = find.byKey(ValueKey('plan-note-$id'));
-    await tester.scrollUntilVisible(
-      amount,
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(amount);
-    await tester.pumpAndSettle();
+    await openEdit(tester, id);
     final flip = find.descendant(
       of: find.byKey(ValueKey('category-editor-$id')),
       matching: find.byType(Switch),
@@ -1570,8 +1555,7 @@ void main() {
     final waterId = (await tester.runAsync(db.loadLedger))!.categories
         .firstWhere((c) => c.name == 'Water')
         .id;
-    await tester.tap(find.byKey(ValueKey('plan-note-$waterId')));
-    await tester.pumpAndSettle();
+    await openEdit(tester, waterId);
     expect(
       find.descendant(
         of: find.byKey(ValueKey('category-editor-$waterId')),
@@ -1620,14 +1604,13 @@ void main() {
       ),
     );
     expect(find.text('Airtime paid. Next due 10.20.'), findsOneWidget);
-    // On the Budget page it sits under Bills with no ring, and its line
+    // On the Budget page it sits under Bills, and its line
     // says the day it was paid (#274, #241).
     await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('budget-section-bill')), findsOneWidget);
-    expect(find.byKey(ValueKey('used-${plan.category}')), findsNothing);
     expect(find.text('paid 09.16'), findsOneWidget);
     await tidy(tester, db);
   });

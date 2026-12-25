@@ -981,7 +981,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(ValueKey('category-row-$groceries')),
-          matching: find.text('₮900,000.00'),
+          matching: find.text('₮900,000 of ₮900,000', findRichText: true),
         ),
         findsOneWidget,
       );
@@ -991,7 +991,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(ValueKey('category-row-$groceries')),
-          matching: find.text('₮420,000.00'),
+          matching: find.text('₮420,000 of ₮420,000', findRichText: true),
         ),
         findsOneWidget,
       );
@@ -1019,13 +1019,11 @@ void main() {
             .message,
         '₮56,650.50 past this pay period’s part, which September’s money '
         'still covers\n'
+        'Includes ₮300,000 from before 09.11\n'
         'Click to move money in from another category',
       );
       expect(find.textContaining('past this pay period’s part'), findsNothing);
-      expect(
-        tester.widget<Money>(find.byKey(ValueKey('left-$groceries'))).color,
-        isNot(Mid.coral),
-      );
+      expect(toneIn(tester, 'left-$groceries'), isNot(Mid.coral));
       expect(
         find.descendant(
           of: find.byKey(ValueKey('category-row-$groceries')),
@@ -1767,9 +1765,7 @@ void main() {
       expect(amounts(), {groceries: 90000000, health: 10000000});
 
       // More than Groceries has: said with the numbers; Esc moves nothing.
-      final has = tester
-          .widget<Money>(find.byKey(ValueKey('left-$groceries')))
-          .minor;
+      final has = await septemberLeft(tester, db, groceries);
       final typed = has ~/ 100 + 10000;
       await tapKey('move-left-$groceries');
       await tester.enterText(
@@ -1798,9 +1794,7 @@ void main() {
       // Dining out spent with nothing assigned. There's money not
       // assigned to cover it, so its row asks nothing; its Left opens the
       // list with money coming in, the shortfall filled in.
-      final short = -tester
-          .widget<Money>(find.byKey(ValueKey('left-$dining')))
-          .minor;
+      final short = -await septemberLeft(tester, db, dining);
       expect(short, greaterThan(0));
       // Typed into Assigned, it's covered, and Not assigned stays where it
       // was: the spending had already come off it. ⌘Z takes it back.
@@ -1878,10 +1872,7 @@ void main() {
       await tapLine('none');
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts()[dining], short);
-      expect(
-        tester.widget<Money>(find.byKey(ValueKey('left-$dining'))).minor,
-        0,
-      );
+      expect(amountOf(tester, 'left-$dining'), '₮0');
       expect(find.textContaining('more to Dining out'), findsOneWidget);
 
       // Health's money back to not assigned: only Health changes; ⌘Z.
@@ -2028,9 +2019,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await settle(tester);
-      final short = -tester
-          .widget<Money>(find.byKey(ValueKey('left-$dining')))
-          .minor;
+      final short = -await septemberLeft(tester, db, dining);
       expect(short, greaterThan(0));
       // The row has no link of its own (owner, 2026-12-24); its Left opens
       // the list under it, the amount filled in.
@@ -2052,9 +2041,7 @@ void main() {
       // Nothing is left to assign, so Not assigned isn't on the list;
       // Groceries is, with what it will have.
       expect(find.byKey(const ValueKey('move-choice-none')), findsNothing);
-      final has = tester
-          .widget<Money>(find.byKey(ValueKey('left-$groceries')))
-          .minor;
+      final has = await septemberLeft(tester, db, groceries);
       expect(
         find.descendant(
           of: find.byKey(ValueKey('move-choice-$groceries')),

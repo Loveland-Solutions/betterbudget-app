@@ -83,7 +83,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await toBudget(tester);
-    expect(find.text('₮160,500.00'), findsOneWidget);
+    expect(find.text('₮160,500'), findsOneWidget);
   });
 
   testWidgets('an account picked in the Category list makes a transfer: '
@@ -678,47 +678,15 @@ void main() {
             leftMinor: 180000000,
             due: DateTime(2026, 10, 20),
           ),
-          const PhoneCategory(
-            id: 'g',
-            name: 'Groceries',
-            leftMinor: 14800000,
-            hadMinor: 90000000,
-          ),
+          const PhoneCategory(id: 'g', name: 'Groceries', leftMinor: 14800000),
         ],
       ),
     );
     await toBudget(tester);
-    // A budget that runs by pay periods says when this one ends.
-    expect(find.text('Left until 10.14'), findsOneWidget);
+    // A budget that runs by pay periods says the day the next one starts.
+    expect(find.text('Left to spend before 10.15'), findsOneWidget);
+    expect(find.text('Set aside so far'), findsOneWidget);
     expect(find.text('Due 10.20'), findsOneWidget);
-    // The ring before Groceries: ₮148,000 of ₮900,000 left, in gold since
-    // some is spent (#465); a bill has none (#241).
-    expect(find.byKey(const ValueKey('used-g')), findsOneWidget);
-    final ring = tester.widget<UsedRing>(find.byKey(const ValueKey('used-g')));
-    expect(ring.left, closeTo(14800000 / 90000000, 1e-9));
-    expect(ring.over, isFalse);
-    expect(usedColor(left: ring.left, over: ring.over), Mid.gold);
-    expect(usedColor(left: 1, over: false), Mid.green);
-    expect(usedColor(left: 0, over: false), Mid.gold);
-    expect(usedColor(left: 0, over: true), Mid.coral);
-    // Nothing had this period: no ring, spent from or not (#465).
-    const bare = PhoneCategory(
-      id: 'b',
-      name: 'Bank fees',
-      leftMinor: -40000,
-      hadMinor: 0,
-    );
-    expect(usedShareNow(bare, -40000), isNull);
-    // Over what it had: all of it used, and the ring whole and coral.
-    const over = PhoneCategory(
-      id: 'd',
-      name: 'Dining out',
-      leftMinor: -3000000,
-      hadMinor: 20000000,
-    );
-    expect(usedShareNow(over, -3000000), 1);
-    expect(over.overAt(-3000000), isTrue);
-    expect(find.byKey(const ValueKey('used-r')), findsNothing);
     final groceries = tester.getTopLeft(find.text('Groceries')).dy;
     final add = tester.getTopLeft(find.text('+ New category')).dy;
     final heading = tester.getTopLeft(find.text('Recurring payments')).dy;
@@ -726,12 +694,15 @@ void main() {
     expect(groceries, lessThan(add));
     expect(add, lessThan(heading));
     expect(heading, lessThan(rent));
-    // Both are green, money that is there (#327); a bill's is lighter.
-    final spend = tester.widget<Text>(find.text('₮148,000.00')).style!;
-    final bill = tester.widget<Text>(find.text('₮1,800,000.00')).style!;
-    expect(spend.color, Mid.green);
-    expect(bill.color, Mid.green);
-    expect(bill.fontWeight, isNot(spend.fontWeight));
+    // What is left to spend is green, money that is there (#327); a
+    // payment's with no plan to say it's the proper amount is quieter.
+    TextStyle figure(String id) =>
+        (tester.widget<Text>(find.byKey(ValueKey('amount-$id'))).textSpan!
+                as TextSpan)
+            .style!;
+    expect(figure('g').color, Mid.green);
+    expect(figure('r').color, Mid.ink2);
+    expect(figure('r').fontSize, lessThan(figure('g').fontSize!));
 
     // It can still be paid from here.
     await addIn(tester, 'Rent');

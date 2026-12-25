@@ -4,6 +4,8 @@ import 'package:betterbudget/domain/forecast.dart' show goalStillExpected;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/readiness.dart';
+import 'package:betterbudget/domain/row_ready.dart' show LeftTone;
+import 'package:betterbudget/ui/budget_figures.dart' show LeftBar;
 import 'package:betterbudget/ui/entry_row.dart' show Calendar;
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
@@ -216,12 +218,32 @@ void main() {
         {groceries: 90000000, health: 15000000},
       );
       // Groceries spent ₮276,650.50 this month.
-      expect(find.text('Left'), findsOneWidget);
-      final left = tester.widget<Money>(
-        find.byKey(ValueKey('left-$groceries')),
+      // The heading says what the money is and until when (#856).
+      expect(find.text('Left to spend before 10.01'), findsOneWidget);
+      expect(amountOf(tester, 'left-$groceries'), '₮623,349');
+      // Its bar (owner, 2026-12-25): gold once some is spent, what's left
+      // at the right end; whole and green with nothing spent.
+      LeftBar bar(int id) => tester.widget(find.byKey(ValueKey('bar-$id')));
+      expect(toneIn(tester, 'left-$groceries'), Mid.gold);
+      expect(bar(groceries).tone, LeftTone.some);
+      expect(bar(groceries).share, closeTo(0.6926, 0.0001));
+      final track = tester.getRect(find.byKey(ValueKey('bar-$groceries')));
+      final part = tester.getRect(
+        find
+            .descendant(
+              of: find.byKey(ValueKey('bar-$groceries')),
+              matching: find.byType(DecoratedBox),
+            )
+            .last,
       );
-      expect(left.minor, 90000000 - 27665050);
-      expect(left.color, Mid.green);
+      expect(part.right, track.right);
+      expect(part.width, closeTo(track.width * 0.6926, 0.1));
+      expect(toneIn(tester, 'left-$health'), Mid.green);
+      expect(bar(health).tone, LeftTone.all);
+      // Overspent: empty. Nothing in it and nothing planned: no bar.
+      expect(bar(id('Transport')).tone, LeftTone.none);
+      expect(bar(id('Transport')).share, 0);
+      expect(find.byKey(ValueKey('bar-${id('Clothing')}')), findsNothing);
       expect(notAssigned(), isNot(before));
       // Quiet: no toast for an amount.
       expect(find.textContaining('Put ₮'), findsNothing);
@@ -265,10 +287,7 @@ void main() {
         tester.getSize(find.byKey(ValueKey('category-row-$groceries'))).height,
         tester.getSize(find.byKey(ValueKey('category-row-$health'))).height,
       );
-      expect(
-        tester.widget<Money>(find.byKey(ValueKey('left-$groceries'))).minor,
-        90000000 - 27665050,
-      );
+      expect(amountOf(tester, 'left-$groceries'), '₮623,349');
       await tester.tap(find.byKey(const ValueKey('period-today')));
       await tester.pumpAndSettle();
       expect(find.text('September 2026'), findsOneWidget);
@@ -388,16 +407,16 @@ void main() {
       expect(top(order[2]), lessThan(top(order[3])));
       // No line under a name says what its Left is (#482).
       expect(find.textContaining('Left is what'), findsNothing);
-      // Money built up says so on its row, and has a Group as any As
-      // needed category does.
-      expect(find.text('building up'), findsWidgets);
+      // Money built up has a Group as any As needed category does.
       await editCategory(tester, 'Car repairs');
       expect(find.byKey(const ValueKey('category-group')), findsOneWidget);
       await tidy(tester, db);
     });
 
     testWidgets('a day-to-day category under its plan with money already in '
-        'says so quietly, with no link (#764)', (tester) async {
+        'says how much of it is in, and asks nothing (#764, #856)', (
+      tester,
+    ) async {
       final db = await pumpLedger(tester, size: const Size(1728, 1000));
       var data = (await tester.runAsync(db.loadLedger))!;
       final groceries = data.categories
@@ -417,17 +436,11 @@ void main() {
       );
       await settle(tester);
       await openBudget(tester);
-      Finder words(String key) => find.descendant(
-        of: find.byKey(ValueKey('$key-$groceries')),
-        matching: find.byType(Text),
-        matchRoot: true,
-      );
-      // Nothing in yet: the row says nothing more (owner, 2026-12-24: an
-      // Assign link "clutters things up"); Assigned, pointed at, says the
-      // plan.
+      // Nothing in yet: it's short of its plan.
+      expect(amountOf(tester, 'assigned-$groceries'), '₮0 of ₮900,000');
+      expect(toneIn(tester, 'assigned-$groceries'), Mid.gold);
       expect(find.textContaining('Assign ₮'), findsNothing);
       expect(saidOnPoint('Planned ₮900,000 a month'), findsWidgets);
-      expect(find.byKey(ValueKey('plan-under-$groceries')), findsNothing);
       // ₮892,000 of it assigned, as after ₮8,000 moved to another
       // category: the rest isn't asked back in blue all month.
       await tester.tap(find.byKey(ValueKey('assigned-$groceries')));
@@ -441,11 +454,9 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await settle(tester);
-      expect(
-        tester.widget<Text>(words('plan-under')).data,
-        '₮8,000 under plan',
-      );
-      expect(tester.widget<Text>(words('plan-under')).style!.color, Mid.ink3);
+      expect(amountOf(tester, 'assigned-$groceries'), '₮892,000 of ₮900,000');
+      expect(toneIn(tester, 'assigned-$groceries'), Mid.ink2);
+      expect(saidOnPoint('to be on track'), findsNothing);
       // Nor is it under "Needs money" in another row's list.
       final health = data.categories.firstWhere((c) => c.name == 'Health').id;
       await tester.tap(find.byKey(ValueKey('assigned-$health')));
@@ -559,7 +570,7 @@ void main() {
       await assignOnRow(tester, groceries, '900000');
       await reload();
       expect(data.budgetAmounts.single.amount, 90000000);
-      expect(find.byKey(ValueKey('plan-note-$groceries')), findsNothing);
+      expect(amountOf(tester, 'assigned-$groceries'), '₮900,000 of ₮900,000');
       expect(find.textContaining('₮900,000 a month'), findsNothing);
 
       // Tuition, a bill due on a date. September to January is five parts.
@@ -571,6 +582,14 @@ void main() {
       expect(find.byKey(ValueKey('category-editor-$tuition')), findsOneWidget);
       await type('plan-date', '2027.01.15');
       expect(preview(), '₮2,000,000 by 2027.01.15 · ₮400,000 a month');
+      // The example reads as the row will (#856).
+      String will(String key) => tester
+          .widget<Text>(find.byKey(ValueKey('preview-$key')))
+          .textSpan!
+          .toPlainText();
+      expect(will('left'), '₮0 of ₮2,000,000');
+      expect(will('assigned'), '₮0 of ₮400,000');
+      expect(will('spent'), '₮0');
       // Nothing else beside it: no "Assign ₮400,000" (owner, 2026-12-24).
       expect(find.textContaining('Assign ₮'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('plan-repeat')));
@@ -617,7 +636,6 @@ void main() {
       // the rows (owner, 2026-12-24). ₮350,000 of it paid what the Visa
       // already owed when the budget began.
       expect(find.byKey(const ValueKey('budget-sum')), findsNothing);
-      expect(find.text('Overspent'), findsWidgets);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('not-assigned'))).data,
         // Whole tugriks, rounded down.
@@ -663,52 +681,16 @@ void main() {
       // (#365).
       expect(find.byKey(ValueKey('plan-state-$tuition')), findsNothing);
       expect(find.textContaining('on track'), findsNothing);
-      // The bar after a name (#460, where the ring was, #241): Groceries
-      // has used ₮276,650.50 of its ₮900,000; Childcare, with nothing in
-      // it and nothing spent, has none; Tuition and Clothing save for a
-      // date, so they sit under Bills, after the everyday categories
-      // (#274), each with a bar of how much of the payment is ready (#764).
-      expect(find.byKey(ValueKey('used-$groceries')), findsOneWidget);
-      expect(find.byType(UsedRing), findsNothing);
-      // Every bar is the same length and shows its own money (#465):
-      // ₮623,349.50 of Groceries' ₮900,000 is left, gold since some is
-      // spent. Transport spent ₮120,000 with nothing assigned: no bar, as
-      // it had nothing to picture.
-      dynamic bar(int category) => tester
-          .widget<CustomPaint>(
-            find.descendant(
-              of: find.byKey(ValueKey('used-$category')),
-              matching: find.byType(CustomPaint),
-            ),
-          )
-          .painter;
-      String words(int category) => tester
-          .widget<Tooltip>(
-            find.descendant(
-              of: find.byKey(ValueKey('used-$category')),
-              matching: find.byType(Tooltip),
-            ),
-          )
-          .message!;
-      expect(bar(groceries).share, closeTo(62334950 / 90000000, 1e-9));
-      expect(bar(groceries).fill, Mid.gold);
-      expect(words(groceries), '₮276,650.50 of ₮900,000 spent');
-      expect(
-        tester.getSize(find.byKey(ValueKey('used-$groceries'))).width,
-        110,
-      );
-      expect(find.byKey(ValueKey('used-${id('Transport')}')), findsNothing);
-      expect(find.byKey(ValueKey('used-${id('Childcare')}')), findsNothing);
-      // A payment saved for by a date: its bar is how much of it is ready
-      // (#764). September's ₮150,000 of Clothing's ₮600,000 is a quarter.
-      expect(find.byKey(ValueKey('used-$tuition')), findsOneWidget);
-      expect(bar(clothing).share, closeTo(0.25, 1e-9));
-      expect(find.text('₮150,000 of ₮600,000 ready'), findsOneWidget);
-      // The safety net's fills: how far along it is, said beside it.
-      expect(
-        find.byKey(ValueKey('toward-${id('Safety net')}')),
-        findsOneWidget,
-      );
+      // No words beside the amounts (#856): what's left to spend, what's
+      // set aside of a payment, what's saved. A bar only on money to spend.
+      expect(amountOf(tester, 'left-$groceries'), '₮623,349');
+      expect(toneIn(tester, 'left-$groceries'), Mid.gold);
+      expect(find.byKey(ValueKey('bar-$groceries')), findsOneWidget);
+      expect(find.byKey(ValueKey('bar-$clothing')), findsNothing);
+      expect(amountOf(tester, 'left-$clothing'), '₮150,000 of ₮600,000');
+      expect(amountOf(tester, 'assigned-$clothing'), '₮150,000 of ₮150,000');
+      expect(amountOf(tester, 'left-${id('Transport')}'), '₮120,000 overspent');
+      expect(toneIn(tester, 'left-${id('Transport')}'), Mid.coral);
       // The list at its top, where no section's name is stuck over rows.
       await shown(tester, find.byKey(ValueKey('category-row-$groceries')));
       double top(Key k) => tester.getTopLeft(find.byKey(k)).dy;
@@ -745,12 +727,7 @@ void main() {
       );
       // Under them, the month's totals (#273): what was assigned, and what
       // every category spent.
-      expect(
-        tester
-            .widget<Money>(find.byKey(const ValueKey('total-assigned-MNT')))
-            .minor,
-        150000000,
-      );
+      expect(amountOf(tester, 'total-assigned-MNT'), '₮1,500,000');
       final sept = Budget.of(
         data,
         start: DateTime(2026, 9, 1),
@@ -758,15 +735,11 @@ void main() {
         today: DateTime(2026, 9, 16),
       );
       expect(
-        tester
-            .widget<Money>(
-              find.descendant(
-                of: find.byKey(const ValueKey('total-spent-MNT')),
-                matching: find.byType(Money),
-              ),
-            )
-            .minor,
-        sept.lines.values.fold(0, (s, l) => s + l.spent),
+        amountOf(tester, 'total-spent-MNT'),
+        formatGlance(
+          sept.lines.values.fold(0, (s, l) => s + l.spent),
+          up: true,
+        ),
       );
       await expectLater(
         find.byType(LedgerScreen),
@@ -852,10 +825,7 @@ void main() {
         findsWidgets,
       );
       // Clothing saves for a date, so it sits under Bills, lower down.
-      await reveal(tester, find.byKey(ValueKey('plan-note-$clothing')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey('plan-note-$clothing')));
-      await tester.pumpAndSettle();
+      await openEdit(tester, clothing);
       await type('plan-amount', '1');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(tester);
@@ -1677,10 +1647,8 @@ void main() {
         expect(over(), '₮350,000');
         expect(find.byKey(const ValueKey('fill-categories')), findsNothing);
         // Left isn't all there: gray on the rows, coral in the total.
-        Color? colorOf(String key) =>
-            tester.widget<Money>(find.byKey(ValueKey(key))).color;
-        expect(colorOf('left-$gifts'), Mid.ink2);
-        expect(colorOf('total-left-MNT'), Mid.coral);
+        expect(toneIn(tester, 'left-$gifts'), Mid.ink2);
+        expect(toneIn(tester, 'total-left-MNT'), Mid.coral);
         await expectLater(
           find.byType(LedgerScreen),
           matchesGoldenFile('goldens/budget_short.png'),
@@ -1750,7 +1718,7 @@ void main() {
         expect(find.text('Reduced 2 categories by ₮350,000'), findsOneWidget);
         expect(find.text('Left to assign'), findsOneWidget);
         expect(button, findsNothing);
-        expect(colorOf('left-$gifts'), Mid.green);
+        expect(toneIn(tester, 'left-$gifts'), Mid.green);
         await chord(tester, LogicalKeyboardKey.keyZ);
         await settle(tester);
         expect(await given(gifts), 27825900);
@@ -1803,8 +1771,123 @@ void main() {
       await tidy(tester, db);
     });
 
-    testWidgets('a row adds up: what it brought in from the month before '
-        'has a column before Assigned (owner, 2026-11-26)', (tester) async {
+    testWidgets('a goal short of its part is gold: pointing at it says what '
+        'to assign, a click offers it on a button, ⌘Z takes it back (owner, '
+        '2026-12-25, #856)', (tester) async {
+      final db = await pumpLedger(tester, size: const Size(1440, 1200));
+      // ₮600,000 by 12.25: September to December asks ₮150,000 a month.
+      final trip = (await tester.runAsync(() async {
+        final id = await db.createCategory('Trip');
+        await db.setPreference(ReadyKeys.goal(id), 'yes');
+        await db.setCategoryPlan(
+          id,
+          CategoryPlan(
+            categoryId: id,
+            kind: PlanKind.byDate,
+            amount: 60000000,
+            start: DateTime(2026, 9),
+            due: DateTime(2026, 12, 25),
+          ),
+        );
+        await db.setBudgetAmount(
+          id,
+          DateTime(2026, 9),
+          DateTime(2026, 9, 30),
+          9000000,
+        );
+        return id;
+      }))!;
+      await settle(tester);
+      await openBudget(tester);
+      await shown(tester, find.byKey(ValueKey('category-row-$trip')));
+      Future<int> given() async =>
+          (await tester.runAsync(db.loadLedger))!.budgetAmounts
+              .where((b) => b.categoryId == trip)
+              .fold<int>(0, (s, b) => s + b.amount);
+
+      // Only what's saved, never the whole goal.
+      expect(amountOf(tester, 'left-$trip'), '₮90,000');
+      expect(amountOf(tester, 'assigned-$trip'), '₮90,000 of ₮150,000');
+      expect(toneIn(tester, 'left-$trip'), Mid.gold);
+      expect(toneIn(tester, 'assigned-$trip'), Mid.gold);
+
+      // Pointed at, either amount says the one sentence, beside itself.
+      const says = 'Assign an additional ₮60,000 to be on track';
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      for (final key in ['fix-$trip', 'assigned-$trip']) {
+        final amount = find.byKey(ValueKey(key));
+        await mouse.moveTo(tester.getCenter(amount));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(find.text(says), findsOneWidget, reason: key);
+        expect(
+          tester.getRect(find.text(says)).overlaps(tester.getRect(amount)),
+          isFalse,
+          reason: key,
+        );
+        if (key == 'fix-$trip') {
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('goldens/budget_gold_hover.png'),
+          );
+        }
+        await mouse.moveTo(Offset.zero);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(find.text(says), findsNothing);
+      }
+      await mouse.removePointer();
+
+      // A click opens Assigned, with the same sentence and its button. Esc
+      // closes it and changes nothing.
+      await tester.tap(find.byKey(ValueKey('fix-$trip')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('assign-field')), findsOneWidget);
+      expect(find.text(says), findsOneWidget);
+      expect(find.text('Assign ₮60,000'), findsOneWidget);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/budget_gold_open.png'),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('assign-more')), findsNothing);
+      expect(await given(), 9000000);
+
+      // Typing an amount of their own takes the button away.
+      await tester.tap(find.byKey(ValueKey('assigned-$trip')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assign-field')),
+        '300000',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('assign-rest')), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      await tester.tap(find.byKey(ValueKey('assigned-$trip')));
+      await tester.pumpAndSettle();
+      await tapAndWrite(tester, find.byKey(const ValueKey('assign-rest')));
+      await settle(tester);
+      expect(await given(), 15000000);
+      expect(find.byKey(const ValueKey('assign-field')), findsNothing);
+      expect(toneIn(tester, 'left-$trip'), Mid.green);
+      expect(toneIn(tester, 'assigned-$trip'), Mid.green);
+      expect(find.byKey(ValueKey('fix-$trip')), findsNothing);
+      expect(saidOnPoint(says), findsNothing);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await given(), 9000000);
+      await redo(tester);
+      await settle(tester);
+      expect(await given(), 15000000);
+      await tidy(tester, db);
+    });
+
+    testWidgets('what a row brought in from the month before is said when '
+        'what’s left is pointed at, with no column (#856)', (tester) async {
       final db = await pumpLedger(tester, size: const Size(1440, 960));
       final data = (await tester.runAsync(db.loadLedger))!;
       final groceries = data.categories
@@ -1822,55 +1905,24 @@ void main() {
       );
       await openBudget(tester);
       await settle(tester);
-      // The month the budget began brought nothing in: no column.
-      expect(find.byKey(const ValueKey('budget-head-from')), findsNothing);
-      expect(find.byKey(ValueKey('from-$groceries')), findsNothing);
-
+      expect(amountOf(tester, 'left-$groceries'), '₮651 overspent');
+      expect(
+        saidOnPoint('₮651 of overspending from before 09.01 is taken off'),
+        findsNothing,
+      );
       await tester.tap(find.byKey(const ValueKey('period-next')));
       await settle(tester);
       expect(tester.takeException(), isNull);
+      expect(find.textContaining('From September'), findsNothing);
       expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('budget-head-from')))
-            .data,
-        'From September',
+        saidOnPoint('₮651 of overspending from before 10.01 is taken off'),
+        findsWidgets,
       );
-      final from = find.byKey(ValueKey('from-$groceries'));
-      final money = tester.widget<Money>(from);
-      expect(money.minor, -65050);
-      expect(money.color, Mid.coral);
-      // It stands before Assigned, in the row's own line.
-      final cell = tester.getRect(from);
-      final assigned = tester.getRect(
-        find.byKey(ValueKey('assigned-$groceries')),
-      );
-      expect(cell.right, lessThan(assigned.left + 1));
-      expect((cell.center.dy - assigned.center.dy).abs(), lessThan(2));
-      await expectLater(
-        find.byType(LedgerScreen),
-        matchesGoldenFile('goldens/budget_from_column.png'),
-      );
-      // A category that brought nothing in leaves its cell blank.
-      final now = (await tester.runAsync(db.loadLedger))!;
-      final october = Budget.of(
-        now,
-        start: DateTime(2026, 10, 1),
-        end: DateTime(2026, 10, 31),
-        today: DateTime(2026, 9, 16),
-      );
-      final blank = [
-        for (final MapEntry(:key, :value) in october.lines.entries)
-          if (value.fromBefore == 0) key,
-      ];
-      expect(blank, isNotEmpty);
-      for (final id in blank) {
-        expect(find.byKey(ValueKey('from-$id')), findsNothing);
-      }
       await tidy(tester, db);
     });
 
-    testWidgets('a bar: a little over is whole and coral, untouched is '
-        'whole and green; more given out than came in (#460, #465)', (
+    testWidgets('a little over is said in coral, its Assigned stays plain, and '
+        'nothing is green while more is given out than came in (#856)', (
       tester,
     ) async {
       final db = await pumpLedger(tester, size: const Size(1440, 960));
@@ -1879,50 +1931,24 @@ void main() {
           data.categories.firstWhere((c) => c.name == name).id;
       final groceries = id('Groceries'), gifts = id('Gifts');
       final sep = DateTime(2026, 9, 1), end = DateTime(2026, 9, 30);
-      // Groceries spent ₮276,650.50: with ₮276,000 assigned it is ₮650.50
-      // over, and the whole bar is coral however little that is.
       await tester.runAsync(
         () => db.setBudgetAmount(groceries, sep, end, 27600000),
       );
+      await tester.runAsync(() => db.setBudgetAmount(gifts, sep, end, 5000000));
       await openBudget(tester);
       await settle(tester);
       expect(tester.takeException(), isNull);
-      dynamic bar(int category) => tester
-          .widget<CustomPaint>(
-            find.descendant(
-              of: find.byKey(ValueKey('used-$category')),
-              matching: find.byType(CustomPaint),
-            ),
-          )
-          .painter;
-      String words(int category) => tester
-          .widget<Tooltip>(
-            find.descendant(
-              of: find.byKey(ValueKey('used-$category')),
-              matching: find.byType(Tooltip),
-            ),
-          )
-          .message!;
-      expect(bar(groceries).share, 1);
-      expect(bar(groceries).fill, Mid.coral);
-      expect(
-        words(groceries),
-        'Overspent by ₮650.50: ₮276,650.50 spent of ₮276,000',
-      );
-      // Gifts is given more than the month's income and nothing is spent
-      // from it: whole and green, and no longer than Groceries' bar.
+      expect(amountOf(tester, 'left-$groceries'), '₮651 overspent');
+      expect(toneIn(tester, 'left-$groceries'), Mid.coral);
+      expect(amountOf(tester, 'left-$gifts'), '₮50,000');
+      expect(toneIn(tester, 'left-$gifts'), Mid.green);
+      // Gifts is given more than the month's income.
       await tester.runAsync(
         () => db.setBudgetAmount(gifts, sep, end, 500000000),
       );
       await settle(tester);
       expect(tester.takeException(), isNull);
-      expect(bar(gifts).share, 1);
-      expect(bar(gifts).fill, Mid.green);
-      expect(words(gifts), 'Nothing spent of ₮5,000,000 yet');
-      expect(
-        tester.getSize(find.byKey(ValueKey('used-$gifts'))).width,
-        tester.getSize(find.byKey(ValueKey('used-$groceries'))).width,
-      );
+      expect(toneIn(tester, 'left-$gifts'), Mid.ink2);
       // ₮5,276,000 given out against September's ₮2,500,000, and
       // categories overspent besides: Short takes Left to assign's place,
       // whatever made it (owner, 2026-12-24).
@@ -2398,21 +2424,15 @@ void main() {
     await settle(tester);
     Future<void> show() async {
       await tester.scrollUntilVisible(
-        find.byKey(ValueKey('plan-note-$id')),
+        find.byKey(ValueKey('category-row-$id')),
         200,
         scrollable: find.byType(Scrollable).last,
       );
       await tester.pumpAndSettle();
     }
 
-    String words() => tester
-        .widget<Text>(
-          find.descendant(
-            of: find.byKey(ValueKey('plan-note-$id')),
-            matching: find.byType(Text),
-          ),
-        )
-        .data!;
+    // A goal's row says what is saved for the next one, not the whole (#856).
+    String words() => amountOf(tester, 'left-$id');
     final left = find.byKey(ValueKey('goal-left-text-$id'));
     final done = find.byKey(ValueKey('goal-done-spending-$id'));
 
@@ -2421,7 +2441,7 @@ void main() {
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/budget_goal_after_date.png'),
     );
-    expect(words(), '₮0 of ₮7,000,000 ready for Christmas next year');
+    expect(words(), '₮0');
     expect(
       tester.widget<Text>(left).data,
       '₮500,000 left to spend on Christmas this year',
@@ -2469,14 +2489,14 @@ void main() {
     expect(find.text('Moved ₮500,000 to Christmas next year'), findsWidgets);
     await show();
     expect(left, findsNothing);
-    expect(words(), '₮500,000 of ₮7,000,000 ready');
+    expect(words(), '₮500,000');
 
     // Undo puts it back; redo moves it again.
     await chord(tester, LogicalKeyboardKey.keyZ);
     await settle(tester);
     await show();
     expect(left, findsOneWidget);
-    expect(words(), '₮0 of ₮7,000,000 ready for Christmas next year');
+    expect(words(), '₮0');
     await redo(tester);
     await show();
     expect(left, findsNothing);
@@ -2533,7 +2553,7 @@ void main() {
     await settle(tester);
     Future<void> show() async {
       await tester.scrollUntilVisible(
-        find.byKey(ValueKey('plan-note-$id')),
+        find.byKey(ValueKey('category-row-$id')),
         200,
         scrollable: find.byType(Scrollable).last,
       );

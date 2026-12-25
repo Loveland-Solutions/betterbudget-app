@@ -147,6 +147,23 @@ String formatMoney(
 String formatShort(int minor, {Currency currency = Currency.mnt}) =>
     formatMoney(minor, showCents: currency.hasCents(minor), currency: currency);
 
+/// As [formatShort], in whole tugriks, for the Budget rows, which are read at
+/// a glance (#856): [up] for money gone or asked for, down for money there,
+/// so a row never says there is more than there is. Other currencies keep
+/// their cents, which are worth something.
+String formatGlance(
+  int minor, {
+  bool up = false,
+  Currency currency = Currency.mnt,
+}) {
+  if (currency != Currency.mnt || !currency.hasCents(minor)) {
+    return formatShort(minor, currency: currency);
+  }
+  const whole = 100;
+  final n = up ? (minor / whole).ceil() : (minor / whole).floor();
+  return formatShort(n * whole, currency: currency);
+}
+
 /// The rate the two sides of a transfer between currencies make (either
 /// way round): what one whole unit of the dearer currency ([base]) costs in
 /// the other, in that one's minor units. `₮3,450.00 per $1`. Null until
