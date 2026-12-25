@@ -1,4 +1,4 @@
-import 'package:betterbudget/domain/budget.dart' show BudgetKeys;
+import 'package:betterbudget/domain/budget.dart' show BudgetKeys, hadBeforeOf;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
