@@ -1159,6 +1159,29 @@ void main() {
       );
     });
 
+    testWidgets('with the phone’s storage full a count isn’t saved, and the '
+        'page keeps it (#298)', (tester) async {
+      final store = await pumpPhone(tester);
+      await openCount(tester);
+      await type(tester, '50000');
+      fillStorage(store);
+      await tester.tap(find.byKey(const ValueKey('count-save')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'This count wasn’t saved because the phone’s storage is full. Keep '
+          'the app open, free up some space, then try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(store.counts, isEmpty);
+      expect(find.textContaining('You counted ₮50,000.'), findsOneWidget);
+      store.keepIn = null;
+      await tester.tap(find.byKey(const ValueKey('count-save')));
+      await tester.pumpAndSettle();
+      expect(store.counts.single.countedMinor, 5000000);
+    });
+
     testWidgets('a count waits with the entries, and can be deleted', (
       tester,
     ) async {
