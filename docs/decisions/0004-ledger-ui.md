@@ -2276,7 +2276,7 @@ it should." An account page ran out of room at the old 1200-wide minimum
 - **The window stops at 1360 × 760**, where the header's key sits whole
   beside the forecast and the payee column can be read. On a screen smaller
   than that the window gets what the screen has.
-- **Windows' window does the same** (0.206.1, #880): it opens at 1440 × 900 in the
+- **Windows' window does the same** (0.206.2, #880): it opens at 1440 × 900 in the
   middle of the screen and stops at 1360 × 760. Until then it opened at
   1280 × 720, so the app was always drawn shrunk there.
 - **Where a window can still be smaller** (such a screen, or Linux), the whole app is drawn at 1360 × 760
