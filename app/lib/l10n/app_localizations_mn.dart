@@ -10239,6 +10239,33 @@ class WordsMn extends Words {
   }
 
   @override
+  String budgetAssignOnly(String amount) {
+    return 'Хуваарилах мөнгө ердөө $amount үлдсэн';
+  }
+
+  @override
+  String get budgetAssignNone => 'Хуваарилах мөнгө үлдээгүй';
+
+  @override
+  String budgetAssignUpTo(String amount) {
+    return 'Хэт хуваарилахгүйгээр үүнээс $amount хуваарилж болно';
+  }
+
+  @override
+  String budgetAssignCovers(String amount) {
+    return 'Үүнээс $amount нь хэтэрсэн зардлыг нөхнө. Өөр хуваарилах мөнгө үлдээгүй';
+  }
+
+  @override
+  String budgetAssignAfterSpent(String amount) {
+    return 'Аль хэдийн зарцуулсныг хасахад хуваарилах мөнгө ердөө $amount үлдсэн';
+  }
+
+  @override
+  String get budgetAssignNoneAfterSpent =>
+      'Аль хэдийн зарцуулсныг хасахад хуваарилах мөнгө үлдээгүй';
+
+  @override
   String budgetCarriedIn(String amount, String date) {
     return '$date-наас өмнөх $amount үүнд орсон';
   }

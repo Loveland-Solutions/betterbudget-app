@@ -660,6 +660,95 @@ void main() {
     expect(assigned(), 12345600);
   });
 
+  testWidgets('Assign in an opened row stops at what is left to assign, and '
+      'says so (#858)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int trip, groceries;
+    final oct = DateTime(2026, 10), octEnd = DateTime(2026, 10, 31);
+    PhoneSnapshot now() => snapshotOf(data, today: phoneNow, madeAt: phoneNow);
+    int left() => now().sums.first.pool.notAssigned;
+    int assigned(int id) =>
+        now().categories.firstWhere((c) => c.id == '$id').assignedMinor;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      groceries = data.accounts.values
+          .firstWhere((a) => a.name == 'Groceries')
+          .id;
+      await db.setPreference(BudgetKeys.began, '2026-10-01');
+      trip = await db.createCategory('Trip');
+      await db.setPreference(ReadyKeys.goal(trip), 'yes');
+      await db.setCategoryPlan(
+        trip,
+        CategoryPlan(
+          categoryId: trip,
+          kind: PlanKind.byDate,
+          amount: 60000000,
+          start: oct,
+          due: DateTime(2026, 12, 25),
+        ),
+      );
+      data = await db.loadLedger();
+      // Groceries takes all but ₮20,000: twice, since the first covers
+      // what it overspent.
+      for (var i = 0; i < 2; i++) {
+        await db.setBudgetAmount(
+          groceries,
+          oct,
+          octEnd,
+          assigned(groceries) + left() - 2000000,
+        );
+        data = await db.loadLedger();
+      }
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    expect(left(), 2000000);
+    final store = await pumpPhone(tester, snapshot: now());
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    await toBudget(tester);
+    await tester.scrollUntilVisible(
+      find.text('Trip'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Trip')),
+      alignment: 0.2,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trip'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Assign an additional ₮200,000 to be on track'),
+      findsOneWidget,
+    );
+    expect(find.text('Only ₮20,000 is left to assign'), findsOneWidget);
+    expect(find.text('Assign ₮20,000'), findsOneWidget);
+    await Scrollable.ensureVisible(
+      tester.element(find.byKey(ValueKey('open-planned-$trip'))),
+      alignment: 0.7,
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_budget_only_left.png'),
+    );
+    await tester.tap(find.byKey(ValueKey('open-planned-$trip')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(assigned(trip), 2000000);
+    expect(left(), 0);
+    // None left: it says so, and there's no button.
+    expect(find.text('Nothing is left to assign'), findsOneWidget);
+    expect(find.byKey(ValueKey('open-planned-$trip')), findsNothing);
+  }, tags: 'picture');
+
   testWidgets('Move money on a Budget row moves between two categories or '
       'back to Not assigned, warns past what is there, and Undo takes it back '
       '(#528)', (tester) async {

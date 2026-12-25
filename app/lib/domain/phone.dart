@@ -4,6 +4,8 @@
 import 'dart:convert';
 
 import 'budget.dart';
+import 'budget_amounts.dart'
+    show AssignRoom, OnceAssigned, RoomIs, assignRoomOf, onceAssigned;
 import 'forecast.dart' show goalStillExpected;
 import 'ledger.dart';
 import 'money.dart';
@@ -92,6 +94,7 @@ class PhoneCategory {
     this.spentMinor = 0,
     this.fromBeforeMinor = 0,
     this.plannedMinor,
+    this.room = (most: 0, of: RoomIs.left),
     this.repeat,
     this.repeatAt,
     this.goal = false,
@@ -203,6 +206,10 @@ class PhoneCategory {
   /// yet (#528): what Assign what's planned sets Assigned to. Null when
   /// there is nothing to assign.
   final int? plannedMinor;
+
+  /// The most its Assign button gives, so that it never over-allocates
+  /// (#858).
+  final AssignRoom room;
 
   /// By a paycheck, what of its month's money lies outside this one, for
   /// a monthly category (#468, owner 2026-11-16: "Say it's ahead, not
@@ -1168,6 +1175,11 @@ PhoneSnapshot snapshotOf(
       planNeed: planNeed,
     );
   });
+  final once = <Currency, OnceAssigned>{};
+  OnceAssigned onceIn(Currency c) => once.putIfAbsent(
+    c,
+    () => onceAssigned(data, budget, period, c, today: today),
+  );
   final saved = fundCategoryIds(data, savingsCurrency(data));
   return PhoneSnapshot(
     madeAt: madeAt,
@@ -1245,6 +1257,9 @@ PhoneSnapshot snapshotOf(
             plannedMinor: budget.lines[c.id]!.toAssign > 0
                 ? budget.lines[c.id]!.plan!.planned
                 : null,
+            room: budget.lines[c.id]!.toAssign > 0
+                ? assignRoomOf(onceIn(c.currency), period, c.id, today: today)
+                : (most: 0, of: RoomIs.left),
             repeat: switch (budget.lines[c.id]!.plan) {
               final l? when l.plan.kind == PlanKind.byDate => repeatOf(l.plan),
               _ => null,
