@@ -4116,9 +4116,6 @@ class WordsMn extends Words {
   String get planSpent => 'Зарцуулсан';
 
   @override
-  String get planLeft => 'Үлдсэн';
-
-  @override
   String get planPayPeriod => 'Орлогын үе';
 
   @override
@@ -10238,21 +10235,13 @@ class WordsMn extends Words {
   }
 
   @override
-  String budgetLeftBefore(String date) {
-    return '$date-наас өмнө зарцуулах үлдэгдэл';
-  }
+  String get budgetAvailable => 'Зарцуулах боломжтой';
 
   @override
   String get budgetSetAsideSoFar => 'Одоогоор хойш тавьсан';
 
   @override
   String get budgetSavedSoFar => 'Одоогоор хуримтлуулсан';
-
-  @override
-  String get budgetAssignedPay => 'Энэ орлогын үед хуваарилсан';
-
-  @override
-  String get budgetAssignedMonth => 'Энэ сард хуваарилсан';
 
   @override
   String budgetOverspentBy(String amount) {
@@ -10304,6 +10293,11 @@ class WordsMn extends Words {
   @override
   String budgetCarriedShort(String amount, String date) {
     return '$date-наас өмнө хэтрүүлсэн $amount хасагдсан';
+  }
+
+  @override
+  String budgetStarted(String amount) {
+    return 'эхэнд $amount';
   }
 
   @override

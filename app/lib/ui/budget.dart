@@ -502,18 +502,12 @@ class _BudgetPageState extends State<_BudgetPage> {
     // Over the amounts on the right. They stand still at the top of the
     // list while it scrolls, on the line of whichever section's name is
     // there (#856).
-    final assignedHead = !isCurrent
-        ? t.planAssigned
-        : period.label == payPeriodLabel
-        ? t.budgetAssignedPay
-        : t.budgetAssignedMonth;
-    // What the amounts after the names are: to spend before the next
-    // period begins, set aside for a payment, or saved.
+    final assignedHead = t.planAssigned;
+    // What the amounts after the names are: there to spend, set aside for a payment, or saved.
     String leftHead(CategoryType? type) => switch (type) {
       CategoryType.bill => t.budgetSetAsideSoFar,
       CategoryType.goal || null => t.budgetSavedSoFar,
-      _ when period.end.isBefore(dateOnly(widget.today)) => t.planLeft,
-      _ => t.budgetLeftBefore(shortDate(nextBudgetPeriod(period, by).start)),
+      _ => t.budgetAvailable,
     };
 
     // The tabs, folder-style (owner, 2026-11-14, #435): the one you're on is
@@ -617,9 +611,10 @@ class _BudgetPageState extends State<_BudgetPage> {
     // amount still works.
     final finished = period.end.isBefore(dateOnly(widget.today));
     // More given out or spent than there is: what the rows say is Left
-    // isn't all there, so none of it is green (owner, 2026-12-24: "the
-    // absolute worst" a budget can do is make them think they have more
-    // money than they do).
+    // isn't all there (owner, 2026-12-24: "the absolute worst" a budget can
+    // do is make them think they have more money than they do). The top says
+    // so in red; what's Available and its bar keep their colors (owner,
+    // 2026-12-25).
     final shortIn = {
       for (final p in budget.pools)
         if (p.notAssigned < 0) p.currency,
@@ -3296,6 +3291,20 @@ class _CategoryRowState extends State<_CategoryRow> {
           onTap: null,
           rank: state == t.planBillLate ? 1 : 3,
         ),
+      // It began the period overspent, so Assigned less Spent isn't what is
+      // Available (owner, 2026-12-25). Money it began with isn't said here,
+      // nor the overspending while Available still says the same amount.
+      if (line != null && line.fromBefore < 0 && line.left != line.fromBefore)
+        (
+          key: ValueKey('started-${c.id}'),
+          text: t.budgetStarted(
+            formatGlance(line.fromBefore, currency: widget.currency),
+          ),
+          style: onest(12, color: Mid.ink2, tabular: true),
+          tip: widget.carried,
+          onTap: null,
+          rank: 2,
+        ),
     ];
     final spokenFor = widget.bill || widget.saved;
     // How much is left to spend; money for a payment or a goal has none.
@@ -3319,7 +3328,7 @@ class _CategoryRowState extends State<_CategoryRow> {
       final color = overspent
           ? Mid.coral
           : bar != null
-          ? leftColor(bar.tone, over: widget.short)
+          ? leftColor(bar.tone)
           : aside == null && line.left < 0
           ? Mid.ink
           : (aside?.amount ?? line.left) == 0 && !gold
@@ -3511,7 +3520,6 @@ class _CategoryRowState extends State<_CategoryRow> {
                                     key: ValueKey('bar-${c.id}'),
                                     tone: bar.tone,
                                     share: bar.share,
-                                    over: widget.short,
                                   ),
                           ),
                         ),
