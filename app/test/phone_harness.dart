@@ -332,10 +332,10 @@ class FakeFolder extends PhoneFolder {
 /// The phone's storage is full from now on: nothing typed can be kept
 /// (#298), until [PhoneStore.keepIn] is null again.
 void fillStorage(PhoneStore store) => store.keepIn = (_) =>
-    throw const FileSystemException(
+    throw FileSystemException(
       'writeFrom failed',
       'waiting',
-      OSError('No space left on device', 28),
+      OSError('No space left on device', Platform.isWindows ? 112 : 28),
     );
 
 Directory phoneDir() {
