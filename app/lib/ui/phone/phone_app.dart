@@ -1129,10 +1129,7 @@ class _GroupHeading extends StatelessWidget {
 /// A section's name over its categories on Budget: larger and in full ink,
 /// so a group's heading inside it reads as under it.
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.type, {required this.before, this.toSetAside});
-
-  /// The day the next period begins: what's left is to spend before it.
-  final DateTime before;
+  const _SectionHeading(this.type, {this.toSetAside});
 
   final CategoryType? type;
 
@@ -1173,8 +1170,8 @@ class _SectionHeading extends StatelessWidget {
             Expanded(
               child: Text(
                 switch (type) {
-                  CategoryType.dayToDay || CategoryType.fund =>
-                    context.t.budgetLeftBefore(shortDate(before)),
+                  CategoryType.dayToDay ||
+                  CategoryType.fund => context.t.budgetAvailable,
                   CategoryType.bill => context.t.budgetSetAsideSoFar,
                   CategoryType.goal || null => context.t.budgetSavedSoFar,
                 },
@@ -1423,6 +1420,8 @@ class _PhoneHomeState extends State<PhoneHome> {
     final corrected = widget.store.corrected.value;
     if (corrected.isEmpty || !mounted) return;
     widget.store.corrected.value = const [];
+    final said = hadCorrectedLabel(context.t, corrected);
+    if (said == null) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -1431,10 +1430,7 @@ class _PhoneHomeState extends State<PhoneHome> {
           duration: phoneSnackTime,
           key: const ValueKey('had-before-corrected'),
           backgroundColor: Mid.raised,
-          content: Text(
-            hadCorrectedLabel(context.t, corrected),
-            style: onest(15, color: Mid.ink),
-          ),
+          content: Text(said, style: onest(15, color: Mid.ink)),
         ),
       );
   }
@@ -2184,13 +2180,6 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                     if (item is _SectionMark) {
                       return _SectionHeading(
                         item.type,
-                        before: periodEnd == null
-                            ? DateTime(today.year, today.month + 1)
-                            : DateTime(
-                                periodEnd.year,
-                                periodEnd.month,
-                                periodEnd.day + 1,
-                              ),
                         toSetAside: item.type == CategoryType.bill
                             ? toSetAside
                             : null,
@@ -3273,7 +3262,6 @@ class _CategoryRow extends StatelessWidget {
                             key: ValueKey('bar-${category.id}'),
                             tone: bar.tone,
                             share: bar.share,
-                            over: short,
                           ),
                         ),
                       if (onBudget) ..._says(context),
@@ -3400,7 +3388,7 @@ extension on _CategoryRow {
     final color = overspent
         ? Mid.coral
         : bar != null
-        ? leftColor(bar.tone, over: short)
+        ? leftColor(bar.tone)
         : amount < 0
         ? Mid.ink
         : gold
@@ -3448,7 +3436,12 @@ extension on _CategoryRow {
         : c.paidOn != null
         ? t.planPaidOn(shortDate(c.paidOn!))
         : c.notPaid || c.due == null
-        ? null
+        // Began the period overspent, as the computer's row says it: here,
+        // where a payment's date would stand, it takes no more height
+        // (owner, 2026-12-25).
+        ? c.fromBeforeMinor < 0 && left != c.fromBeforeMinor
+              ? t.budgetStarted(money(c.fromBeforeMinor))
+              : null
         : c.kind == CategoryType.goal
         ? t.phoneGoalBy(shortDate(c.due!))
         : t.phoneDue(shortDate(c.due!));
@@ -3491,7 +3484,11 @@ extension on _CategoryRow {
                 ),
               ),
             if (day != null)
-              Text(day, style: onest(13, color: Mid.ink2, tabular: true)),
+              Text(
+                day,
+                key: ValueKey('beside-assigned-${c.id}'),
+                style: onest(13, color: Mid.ink2, tabular: true),
+              ),
           ],
         ),
       ),
@@ -3727,7 +3724,7 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // What it brought in, so From + Assigned − Spent = Left (#672):
+          // What it brought in, so From + Assigned − Spent = Available (#672):
           // coral while it is still short, as on the computer.
           if (c.fromBeforeMinor != 0) ...[
             figure(
@@ -3779,7 +3776,7 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
           const SizedBox(height: 6),
           figure('spent', t.planSpent, widget.spent),
           const SizedBox(height: 6),
-          figure('left', t.planLeft, widget.left),
+          figure('left', t.budgetAvailable, widget.left),
           // What the gold says, and the button that does it (#856).
           if (_inLedger && c.tone == RowTone.short && rest > 0)
             Padding(

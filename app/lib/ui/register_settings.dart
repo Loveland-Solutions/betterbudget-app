@@ -267,7 +267,7 @@ class _BudgetSettings extends StatelessWidget {
               currency: c,
               // Setup's All of it follows the accounts (#618): shown as
               // it stands; a figure typed here takes its place.
-              amount: hadBeforeOf(
+              amount: hadShown(
                 data,
                 c,
                 switch (data.prefs[BudgetKeys.beganIn(c)] ?? began) {

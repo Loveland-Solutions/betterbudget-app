@@ -1176,12 +1176,12 @@ void main() {
       });
       await launch();
       await tester.pump();
-      expect(find.textContaining('counts as income instead'), findsOneWidget);
+      expect(find.textContaining('A mistake in BetterBudget'), findsOneWidget);
       final data = (await tester.runAsync(db.loadLedger))!;
       expect(hadBeforeOf(data, Currency.usd, DateTime(2026, 9)), 30000);
       await launch();
       await tester.pump();
-      expect(find.textContaining('counts as income instead'), findsNothing);
+      expect(find.textContaining('A mistake in BetterBudget'), findsNothing);
       await tidy(tester, db);
     });
 

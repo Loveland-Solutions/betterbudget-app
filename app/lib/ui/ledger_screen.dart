@@ -558,7 +558,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     } catch (e) {
       debugPrint('Scheduling after the folder’s ledger failed: $e');
     }
-    await _correctHadBefore(say: false);
+    final fixed = await _correctHadBefore();
     // Earlier actions point at rows the folder's ledger replaced.
     _history.clear();
     _redo.clear();
@@ -576,7 +576,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     // No Undo (owner, 2026-10-10: "Only undo what the user in front of
     // the computer did or decided. Nothing else"): this was the other
     // computer's doing. What was here is in Backups, for Restore from….
-    _showToast(label, detail: detail);
+    _showToast(label, detail: fixed == null ? detail : '$detail\n$fixed');
   }
 
   /// This computer and another both changed the ledger, in ways that can
@@ -642,7 +642,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     } catch (e) {
       debugPrint('Scheduling after the folder’s changes failed: $e');
     }
-    await _correctHadBefore(say: false);
+    final fixed = await _correctHadBefore();
     if (!done.quiet) {
       // Earlier actions may point at rows the other computer changed.
       _history.clear();
@@ -652,7 +652,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     await _cloud.check(widget.clock(), fresh: true);
     // What the two had made alike, settled, and nothing else: nothing to
     // say.
-    if (done.quiet) return;
+    if (done.quiet) {
+      _sayAfterFrame(fixed);
+      return;
+    }
     Map<Currency, ShortBy> overNow = const {};
     try {
       // The open budget's, as before (#675).
@@ -680,6 +683,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         .where((e) => e.value.total > (overBefore[e.key]?.total ?? 0))
         .firstOrNull;
     final extra = [
+      ?fixed,
       // An erase or a restore that came: this computer's ledger from before
       // it is in Backups, under a name of its own (#451).
       if (said != null && done.act?.undone == false) t.ledgerOthersBeforeKept,
@@ -1068,7 +1072,8 @@ class _LedgerScreenState extends State<LedgerScreen>
               .then((_) => db.ensurePlanBills(today))
               // Never in the way of opening: what fails is left as it was.
               .then((_) => _splitOldMonths().catchError((Object _) {}))
-              .then((_) => _correctHadBefore()),
+              .then((_) => _correctHadBefore())
+              .then(_sayAfterFrame),
         ).asyncExpand((_) => db.watchLedger()).map((data) {
           _ensureSafetyNet(data);
           _keepReached(data);
@@ -6810,21 +6815,24 @@ class _LedgerScreenState extends State<LedgerScreen>
   }
 
   /// Had before the budget where an earlier version counted money twice in
-  /// it (#881): put right once per budget, and said. Not undoable: the app
-  /// did it, not the person (owner-corrections); Settings still takes any
-  /// figure typed. A ledger put in this one's place is looked at too, with
-  /// nothing said ([say]): that popup is about the ledger that came in.
-  Future<void> _correctHadBefore({bool say = true}) async {
-    final List<HadCorrected> corrected;
+  /// it (#881): put right once per budget, without asking (owner,
+  /// 2026-12-26). Returns what to say about it, null when Left to assign is
+  /// as it was. Not undoable: the app did it, not the person
+  /// (owner-corrections); Settings still takes any figure typed.
+  Future<String?> _correctHadBefore() async {
     try {
-      corrected = await correctHadBefore(db);
+      final corrected = await correctHadBefore(db, today);
+      return mounted ? hadCorrectedLabel(context.t, corrected) : null;
     } catch (e) {
       debugPrint('Correcting Had before the budget failed: $e');
-      return;
+      return null;
     }
-    if (corrected.isEmpty || !say) return;
+  }
+
+  void _sayAfterFrame(String? said) {
+    if (said == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _showToast(hadCorrectedLabel(context.t, corrected));
+      if (mounted) _showToast(said);
     });
   }
 
@@ -8667,7 +8675,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     // (ADR 0005, step 5), and its redo takes back the undo's.
     var changes = done.changes;
     try {
-      changes = await correctRestored(db, changes);
+      changes = await correctRestored(db, changes, today);
     } catch (e) {
       debugPrint('Correcting Had before the budget failed: $e');
     }
@@ -8715,7 +8723,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         );
         done = await _whileRestoring(() => bringFromFolder(again));
         await schedule();
-        await _correctHadBefore(say: false);
+        await _correctHadBefore();
       },
       message: to != null && !kept
           ? t.ledgerRestoredNotOnFolder(_folderName(to))

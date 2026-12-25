@@ -3262,6 +3262,18 @@ int? hadBeforeOf(LedgerData whole, Currency c, DateTime? began) {
   return typed;
 }
 
+/// Had before the budget as Settings shows it: the amount typed or picked in
+/// setup, whatever has come out of the opening balances since (owner,
+/// 2026-12-25: "Keep showing ₮500,000"); all of the money, as [hadBeforeOf]
+/// counts it.
+int? hadShown(LedgerData data, Currency c, DateTime? began) {
+  final typed = int.tryParse(data.prefs[BudgetKeys.hadBefore(c)] ?? '');
+  final part = HadPart.of(data.prefs[BudgetKeys.hadOf(c)], typed);
+  return data.prefs[BudgetKeys.hadFrom(c)] == null && part != null
+      ? typed
+      : hadBeforeOf(data, c, began);
+}
+
 /// How often a recurring payment comes, for the groups under Recurring
 /// payments on the Budget page (owner, 2026-12-02: "the bills should be
 /// subcategories … of when they'll next be paid", sketch A of two), in the

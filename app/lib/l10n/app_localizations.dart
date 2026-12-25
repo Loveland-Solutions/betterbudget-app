@@ -5860,12 +5860,6 @@ abstract class Words {
   /// **'Spent'**
   String get planSpent;
 
-  /// Budget page: column title over what each spending category holds now, what carried over included
-  ///
-  /// In en, this message translates to:
-  /// **'Left'**
-  String get planLeft;
-
   /// Budget page: the period title when budgeting by pay period and it isn't the current one
   ///
   /// In en, this message translates to:
@@ -6952,29 +6946,53 @@ abstract class Words {
   /// **'The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.'**
   String get settingsHadBeforeHintOff;
 
-  /// Popup once, at the first launch that corrects Had before the budget (#881): money in the opening balance at setup came in again as rows. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The figure went down.
+  /// Popup once, after the app corrects a budget that counted the same money twice (#881). Money that came in was counted twice. Amounts with their currency, like ₮400,000.
   ///
   /// In en, this message translates to:
-  /// **'Had before the budget is now {now}, not {was}. The rest came in after your budget began, so it counts as income instead.'**
-  String settingsHadBeforeLower(String now, String was);
+  /// **'A mistake in BetterBudget counted {twice} twice. You have {left} left to assign, not {was}.'**
+  String budgetFixedIn(String twice, String left, String was);
 
-  /// Popup once, at the first launch that corrects Had before the budget (#881): money in the opening balance at setup came in again as rows. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The figure went up: spending was counted twice.
+  /// Popup once, after the app corrects a budget that counted the same money twice (#881). Money that came in was counted twice. Amounts with their currency, like ₮400,000. More is assigned than there is: {over} is by how much, as in planFundOverAssigned.
   ///
   /// In en, this message translates to:
-  /// **'Had before the budget is now {now}, not {was}. Money you spent after your budget began was taken off it too.'**
-  String settingsHadBeforeHigher(String now, String was);
+  /// **'A mistake in BetterBudget counted {twice} twice. Your budget is over-allocated by {over}.'**
+  String budgetFixedInOver(String twice, String over);
 
-  /// Popup once, at the first launch that corrects Had before the budget (#881): money in the opening balance at setup came in again as rows. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The ledger has several budgets; {budget} is this one's name.
+  /// Popup once, after the app corrects a budget that counted the same money twice (#881). Money that went out was taken off twice. Amounts with their currency, like ₮400,000.
   ///
   /// In en, this message translates to:
-  /// **'Had before the budget is now {now} in {budget}, not {was}. The rest came in after that budget began, so it counts as income instead.'**
-  String settingsHadBeforeLowerIn(String budget, String now, String was);
+  /// **'A mistake in BetterBudget took off {twice} twice. You have {left} left to assign, not {was}.'**
+  String budgetFixedOut(String twice, String left, String was);
 
-  /// Popup once, at the first launch that corrects Had before the budget (#881): money in the opening balance at setup came in again as rows. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The figure went up; {budget} is the budget's name.
+  /// Popup once, after the app corrects a budget that counted the same money twice (#881). Money that went out was taken off twice. Amounts with their currency, like ₮400,000. More is assigned than there is: {over} is by how much, as in planFundOverAssigned.
   ///
   /// In en, this message translates to:
-  /// **'Had before the budget is now {now} in {budget}, not {was}. Money you spent after that budget began was taken off it too.'**
-  String settingsHadBeforeHigherIn(String budget, String now, String was);
+  /// **'A mistake in BetterBudget took off {twice} twice. Your budget is over-allocated by {over}.'**
+  String budgetFixedOutOver(String twice, String over);
+
+  /// Popup once, after the app corrects a budget that counted the same money twice (#881). Money that came in was counted twice. Amounts with their currency, like ₮400,000. The ledger has several budgets; {budget} is this one’s name.
+  ///
+  /// In en, this message translates to:
+  /// **'A mistake in BetterBudget counted {twice} twice in {budget}. You have {left} left to assign there, not {was}.'**
+  String budgetFixedInOf(String budget, String twice, String left, String was);
+
+  /// Popup once, after the app corrects a budget that counted the same money twice (#881). Money that came in was counted twice. Amounts with their currency, like ₮400,000. More is assigned than there is: {over} is by how much, as in planFundOverAssigned. The ledger has several budgets; {budget} is this one’s name.
+  ///
+  /// In en, this message translates to:
+  /// **'A mistake in BetterBudget counted {twice} twice in {budget}. That budget is over-allocated by {over}.'**
+  String budgetFixedInOverOf(String budget, String twice, String over);
+
+  /// Popup once, after the app corrects a budget that counted the same money twice (#881). Money that went out was taken off twice. Amounts with their currency, like ₮400,000. The ledger has several budgets; {budget} is this one’s name.
+  ///
+  /// In en, this message translates to:
+  /// **'A mistake in BetterBudget took off {twice} twice in {budget}. You have {left} left to assign there, not {was}.'**
+  String budgetFixedOutOf(String budget, String twice, String left, String was);
+
+  /// Popup once, after the app corrects a budget that counted the same money twice (#881). Money that went out was taken off twice. Amounts with their currency, like ₮400,000. More is assigned than there is: {over} is by how much, as in planFundOverAssigned. The ledger has several budgets; {budget} is this one’s name.
+  ///
+  /// In en, this message translates to:
+  /// **'A mistake in BetterBudget took off {twice} twice in {budget}. That budget is over-allocated by {over}.'**
+  String budgetFixedOutOverOf(String budget, String twice, String over);
 
   /// Toast after the amount had before the budget is typed in Settings. {amount} with its currency, like ₮2,000,000.
   ///
@@ -14005,11 +14023,11 @@ abstract class Words {
   /// **'{name} on {date} can only be paid after that day’s income arrives.'**
   String barsNeedsPay(String name, String date);
 
-  /// Budget, over the As needed amounts (#856): {date} is the next payday or the first of the next month, like 10.01.
+  /// Budget, over the As needed amounts (#856): what each category still has to spend. Not a bank's available balance.
   ///
   /// In en, this message translates to:
-  /// **'Left to spend before {date}'**
-  String budgetLeftBefore(String date);
+  /// **'Available'**
+  String get budgetAvailable;
 
   /// Budget, over the Recurring payments amounts (#856): each row says how much of its payment is there.
   ///
@@ -14022,18 +14040,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Saved so far'**
   String get budgetSavedSoFar;
-
-  /// Budget, a column's title, in today's pay period (#856).
-  ///
-  /// In en, this message translates to:
-  /// **'Assigned this pay period'**
-  String get budgetAssignedPay;
-
-  /// Budget, a column's title, in today's month (#856).
-  ///
-  /// In en, this message translates to:
-  /// **'Assigned this month'**
-  String get budgetAssignedMonth;
 
   /// Budget, in place of what's left in a category that spent more than it had (#856).
   ///
@@ -14100,6 +14106,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} of overspending from before {date} is taken off'**
   String budgetCarriedShort(String amount, String date);
+
+  /// Budget, in small words by a category's name, only when it began the period overspent (#885): {amount} has a minus, like -₮50,000.
+  ///
+  /// In en, this message translates to:
+  /// **'started {amount}'**
+  String budgetStarted(String amount);
 
   /// Phone Budget, under a category's name (#856): assigned this period, of what its plan asks.
   ///

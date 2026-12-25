@@ -1061,7 +1061,7 @@ class PhoneSync implements PhoneLedgerSource {
     try {
       await db.ensurePaydays(now);
       await db.ensurePlanBills(now);
-      _corrected.addAll(await correctHadBefore(db));
+      _corrected.addAll(await correctHadBefore(db, now));
     } catch (e) {
       debugPrint('Scheduling paydays and bills on the phone failed: $e');
     }
@@ -1326,7 +1326,7 @@ class PhoneSync implements PhoneLedgerSource {
     // rows; a whole replace takes the saved file back.
     var changes = done.changes;
     try {
-      changes = await correctRestored(db, changes);
+      changes = await correctRestored(db, changes, now);
     } catch (e) {
       debugPrint('Correcting Had before the budget failed: $e');
     }

@@ -106,14 +106,21 @@ void main() {
       'once, with no Undo (#881)', (tester) async {
     final store = await pumpPhone(tester);
     store.corrected.value = [
-      (currency: Currency.mnt, was: 80000000, now: 40000000, budget: null),
+      (
+        currency: Currency.mnt,
+        was: 80000000,
+        now: 40000000,
+        leftWas: 120000000,
+        leftNow: 80000000,
+        budget: null,
+      ),
     ];
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(
       find.text(
-        'Had before the budget is now ₮400,000, not ₮800,000. The rest came '
-        'in after your budget began, so it counts as income instead.',
+        'A mistake in BetterBudget counted ₮400,000 twice. You have ₮800,000 '
+        'left to assign, not ₮1,200,000.',
       ),
       findsOneWidget,
     );

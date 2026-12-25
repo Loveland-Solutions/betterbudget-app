@@ -21,26 +21,53 @@ String keyProblem(Words t, KeyProblem p) => switch (p.kind) {
   KeyProblemKind.checksum => t.startKeyChecksum,
 };
 
-/// What the app put right in Had before the budget (#881): a sentence for
-/// each currency.
-String hadCorrectedLabel(Words t, List<HadCorrected> corrected) => [
-  for (final h in corrected)
-    if ((
-          formatShort(h.now, currency: h.currency),
-          formatShort(h.was, currency: h.currency),
-        )
-        case (final now, final was))
-      switch (h.budget) {
-        null when h.now < h.was => t.settingsHadBeforeLower(now, was),
-        null => t.settingsHadBeforeHigher(now, was),
-        final b when h.now < h.was => t.settingsHadBeforeLowerIn(
-          budgetNameOf(t, b),
-          now,
-          was,
-        ),
-        final b => t.settingsHadBeforeHigherIn(budgetNameOf(t, b), now, was),
-      },
-].join(' ');
+/// What the app put right by itself in Had before the budget (#881), as
+/// what it made of Left to assign: whole sentences for each currency, or
+/// null when nothing the page shows changed.
+String? hadCorrectedLabel(Words t, List<HadCorrected> corrected) {
+  final said = [
+    for (final h in corrected)
+      if (h.leftNow != h.leftWas) _hadCorrected(t, h),
+  ];
+  return said.isEmpty ? null : said.join(' ');
+}
+
+String _hadCorrected(Words t, HadCorrected h) {
+  String money(int v) => formatShort(v, currency: h.currency);
+  final twice = money((h.leftNow - h.leftWas).abs());
+  final left = money(h.leftNow), was = money(h.leftWas);
+  final over = money(h.leftNow.abs());
+  // Money in counted twice, or money out taken off twice; what is left to
+  // assign now, or how far over the budget is.
+  return switch ((h.budget, h.leftNow < h.leftWas, h.leftNow < 0)) {
+    (null, true, false) => t.budgetFixedIn(twice, left, was),
+    (null, true, true) => t.budgetFixedInOver(twice, over),
+    (null, false, false) => t.budgetFixedOut(twice, left, was),
+    (null, false, true) => t.budgetFixedOutOver(twice, over),
+    (final b?, true, false) => t.budgetFixedInOf(
+      budgetNameOf(t, b),
+      twice,
+      left,
+      was,
+    ),
+    (final b?, true, true) => t.budgetFixedInOverOf(
+      budgetNameOf(t, b),
+      twice,
+      over,
+    ),
+    (final b?, false, false) => t.budgetFixedOutOf(
+      budgetNameOf(t, b),
+      twice,
+      left,
+      was,
+    ),
+    (final b?, false, true) => t.budgetFixedOutOverOf(
+      budgetNameOf(t, b),
+      twice,
+      over,
+    ),
+  };
+}
 
 /// Why a file can't be restored.
 String restoreProblem(Words t, RestoreProblem p) => switch (p) {

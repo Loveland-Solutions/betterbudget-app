@@ -11,8 +11,11 @@ import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/setup.dart';
 import 'package:betterbudget/import/mapping.dart';
+import 'package:betterbudget/l10n/app_localizations.dart';
+import 'package:betterbudget/ui/data_words.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -143,6 +146,48 @@ void main() {
     expect((await pool()).notAssigned, 80000000);
   });
 
+  test('Settings shows all of the money as the budget counts it', () async {
+    await opening();
+    await finish();
+    await import();
+    expect(hadShown(await load(), c, began), 40000000);
+  });
+
+  test('what the app corrected is said as Left to assign, in both '
+      'languages', () {
+    final en = lookupWords(const Locale('en'));
+    HadCorrected fixed(int was, int now, {BudgetInfo? budget}) => (
+      currency: c,
+      was: 0,
+      now: 0,
+      leftWas: was,
+      leftNow: now,
+      budget: budget,
+    );
+    expect(
+      hadCorrectedLabel(en, [fixed(120000000, 80000000)]),
+      'A mistake in BetterBudget counted ₮400,000 twice. You have ₮800,000 '
+      'left to assign, not ₮1,200,000.',
+    );
+    expect(
+      hadCorrectedLabel(en, [fixed(30000000, -10000000)]),
+      'A mistake in BetterBudget counted ₮400,000 twice. Your budget is '
+      'over-allocated by ₮100,000.',
+    );
+    expect(
+      hadCorrectedLabel(en, [fixed(70000000, 80000000)]),
+      'A mistake in BetterBudget took off ₮100,000 twice. You have ₮800,000 '
+      'left to assign, not ₮700,000.',
+    );
+    expect(hadCorrectedLabel(en, [fixed(80000000, 80000000)]), isNull);
+    expect(
+      hadCorrectedLabel(lookupWords(const Locale('mn')), [
+        fixed(120000000, 80000000),
+      ]),
+      contains('₮1,200,000'),
+    );
+  });
+
   test('a row typed and taken out of the opening balance counts once, and '
       'its undo puts it back', () async {
     await opening();
@@ -166,6 +211,16 @@ void main() {
     // ₮400,000 at the start, ₮300,000 of it kept out, and ₮400,000 more
     // came in than went out.
     expect((p.hadBefore, p.notAssigned), (10000000, 50000000));
+    // Settings keeps the amount picked (owner, 2026-12-25).
+    expect(hadShown(await load(), c, began), 50000000);
+    // One typed there since is that figure, in both.
+    final of = await db.preference(BudgetKeys.hadOf(c));
+    await db.setPreference(BudgetKeys.hadBefore(c), '20000000');
+    await db.setPreference(BudgetKeys.hadOf(c), null);
+    expect(hadShown(await load(), c, began), 20000000);
+    expect((await pool()).hadBefore, 20000000);
+    await db.setPreference(BudgetKeys.hadBefore(c), '50000000');
+    await db.setPreference(BudgetKeys.hadOf(c), of);
     await db.undoImport(done);
     p = await pool();
     expect((p.hadBefore, p.notAssigned), (50000000, 50000000));
@@ -264,11 +319,18 @@ void main() {
       await finishedBefore(80000000);
       await import();
       expect((await pool()).notAssigned, 120000000);
-      expect(await correctHadBefore(db), [
-        (currency: c, was: 80000000, now: 40000000, budget: null),
+      expect(await correctHadBefore(db, today), [
+        (
+          currency: c,
+          was: 80000000,
+          now: 40000000,
+          leftWas: 120000000,
+          leftNow: 80000000,
+          budget: null,
+        ),
       ]);
       expect((await pool()).notAssigned, 80000000);
-      expect(await correctHadBefore(db), isEmpty);
+      expect(await correctHadBefore(db, today), isEmpty);
     });
 
     test('with other rows typed since from setup\'s own day', () async {
@@ -276,7 +338,7 @@ void main() {
       await finishedBefore(80000000);
       await import();
       await typed(-1000000, 3, food);
-      await correctHadBefore(db);
+      await correctHadBefore(db, today);
       expect((await pool()).hadBefore, 40000000);
     });
 
@@ -288,7 +350,7 @@ void main() {
       );
       await typed(40000000, 1, income);
       await finishedBefore(80000000);
-      await correctHadBefore(db);
+      await correctHadBefore(db, today);
       expect((await pool()).notAssigned, 80000000);
     });
 
@@ -297,7 +359,7 @@ void main() {
       await finishedBefore(50000000, choice: '50000000');
       await import();
       expect((await pool()).notAssigned, 90000000);
-      await correctHadBefore(db);
+      await correctHadBefore(db, today);
       expect((await pool()).notAssigned, 50000000);
     });
 
@@ -305,7 +367,7 @@ void main() {
         'on', () async {
       await opening();
       await finishedBefore(80000000);
-      expect(await correctHadBefore(db), isEmpty);
+      expect(await correctHadBefore(db, today), isEmpty);
       expect((await pool()).hadBefore, 80000000);
       await import();
       expect((await pool()).notAssigned, 80000000);
@@ -315,7 +377,7 @@ void main() {
       await opening();
       await finishedBefore(40000000);
       await import();
-      expect(await correctHadBefore(db), isEmpty);
+      expect(await correctHadBefore(db, today), isEmpty);
       expect(await db.preference(BudgetKeys.hadBefore(c)), '40000000');
       expect((await pool()).notAssigned, 80000000);
     });
@@ -331,7 +393,7 @@ void main() {
       await finishedBefore(90000000);
       await import();
       await typed(-1000000, 3, food);
-      await correctHadBefore(db);
+      await correctHadBefore(db, today);
       expect((await pool()).notAssigned, 89000000);
     });
 
@@ -346,7 +408,7 @@ void main() {
       await typed(-10000000, 2, food);
       await finishedBefore(50000000, choice: '50000000');
       expect((await pool()).notAssigned, 90000000);
-      await correctHadBefore(db);
+      await correctHadBefore(db, today);
       expect((await pool()).notAssigned, 50000000);
     });
 
@@ -388,7 +450,7 @@ void main() {
         amount: 50000000,
         rowId: row,
       );
-      final done = await correctHadBefore(db);
+      final done = await correctHadBefore(db, today);
       expect(done.single.budget?.id, business);
       expect(done.single.now, 30000000);
       expect((await pool(budget: business)).notAssigned, 80000000);
@@ -399,14 +461,18 @@ void main() {
       await opening();
       await finishedBefore(80000000);
       await import();
-      await correctHadBefore(db);
+      await correctHadBefore(db, today);
       await db.setPreference(BudgetKeys.hadFrom(c), null);
       await db.setPreference(BudgetKeys.hadBefore(c), '30000000');
       // The restore, as the ledger's own changes.
       final from = await db.lastChangeSeq();
       await db.setPreference(BudgetKeys.hadBefore(c), '80000000');
       await db.setPreference(BudgetKeys.hadOnce, null);
-      final changes = await correctRestored(db, await db.changesSince(from));
+      final changes = await correctRestored(
+        db,
+        await db.changesSince(from),
+        today,
+      );
       expect((await pool()).hadBefore, 40000000);
       final undone = await db.revertChanges(changes!);
       expect((await pool()).hadBefore, 30000000);
@@ -416,7 +482,7 @@ void main() {
 
     test('still in setup: looked at again once it\'s through', () async {
       await opening();
-      expect(await correctHadBefore(db), isEmpty);
+      expect(await correctHadBefore(db, today), isEmpty);
       expect(await db.preference(BudgetKeys.hadOnce), isNull);
     });
   });
@@ -428,7 +494,7 @@ void main() {
     await import();
     await db.setPreference(BudgetKeys.hadFrom(c), null);
     await db.setPreference(BudgetKeys.hadBefore(c), '80000000');
-    expect(await correctHadBefore(db), isEmpty);
+    expect(await correctHadBefore(db, today), isEmpty);
     expect((await pool()).hadBefore, 80000000);
   });
 

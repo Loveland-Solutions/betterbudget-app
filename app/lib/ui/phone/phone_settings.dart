@@ -463,7 +463,7 @@ class _SettingsPageState extends State<_SettingsPage> {
           _PhoneHadBefore(
             key: ValueKey('had-before-${c.code}'),
             currency: c,
-            amount: hadBeforeOf(
+            amount: hadShown(
               data,
               c,
               switch (data.prefs[BudgetKeys.beganIn(c)] ?? began) {

@@ -4116,9 +4116,6 @@ class WordsMn extends Words {
   String get planSpent => 'Зарцуулсан';
 
   @override
-  String get planLeft => 'Үлдсэн';
-
-  @override
   String get planPayPeriod => 'Орлогын үе';
 
   @override
@@ -4768,23 +4765,48 @@ class WordsMn extends Words {
       'Төсөв анх мөнгө хуваарилсан өдрөөс хойш орж ирсэн орлого болон тэр өдөр танд байсан, энд бичсэн мөнгийг ашиглана.';
 
   @override
-  String settingsHadBeforeLower(String now, String was) {
-    return 'Төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш. Үлдсэн нь төсөв эхэлснээс хойш орж ирсэн тул орлогод тооцно.';
+  String budgetFixedIn(String twice, String left, String was) {
+    return 'BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа тооцсон байсан. Танд хуваарилаагүй $left байна, $was биш.';
   }
 
   @override
-  String settingsHadBeforeHigher(String now, String was) {
-    return 'Төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш. Төсөв эхэлснээс хойш зарцуулсан мөнгийг үүнээс бас хассан байсан.';
+  String budgetFixedInOver(String twice, String over) {
+    return 'BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа тооцсон байсан. Таны төсөв $over-өөр хэт хуваарилагдсан байна.';
   }
 
   @override
-  String settingsHadBeforeLowerIn(String budget, String now, String was) {
-    return '$budget: төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш. Үлдсэн нь тэр төсөв эхэлснээс хойш орж ирсэн тул орлогод тооцно.';
+  String budgetFixedOut(String twice, String left, String was) {
+    return 'BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа хассан байсан. Танд хуваарилаагүй $left байна, $was биш.';
   }
 
   @override
-  String settingsHadBeforeHigherIn(String budget, String now, String was) {
-    return '$budget: төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш. Тэр төсөв эхэлснээс хойш зарцуулсан мөнгийг үүнээс бас хассан байсан.';
+  String budgetFixedOutOver(String twice, String over) {
+    return 'BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа хассан байсан. Таны төсөв $over-өөр хэт хуваарилагдсан байна.';
+  }
+
+  @override
+  String budgetFixedInOf(String budget, String twice, String left, String was) {
+    return '$budget: BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа тооцсон байсан. Танд хуваарилаагүй $left байна, $was биш.';
+  }
+
+  @override
+  String budgetFixedInOverOf(String budget, String twice, String over) {
+    return '$budget: BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа тооцсон байсан. Энэ төсөв $over-өөр хэт хуваарилагдсан байна.';
+  }
+
+  @override
+  String budgetFixedOutOf(
+    String budget,
+    String twice,
+    String left,
+    String was,
+  ) {
+    return '$budget: BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа хассан байсан. Танд хуваарилаагүй $left байна, $was биш.';
+  }
+
+  @override
+  String budgetFixedOutOverOf(String budget, String twice, String over) {
+    return '$budget: BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа хассан байсан. Энэ төсөв $over-өөр хэт хуваарилагдсан байна.';
   }
 
   @override
@@ -10253,21 +10275,13 @@ class WordsMn extends Words {
   }
 
   @override
-  String budgetLeftBefore(String date) {
-    return '$date-наас өмнө зарцуулах үлдэгдэл';
-  }
+  String get budgetAvailable => 'Зарцуулах боломжтой';
 
   @override
   String get budgetSetAsideSoFar => 'Одоогоор хойш тавьсан';
 
   @override
   String get budgetSavedSoFar => 'Одоогоор хуримтлуулсан';
-
-  @override
-  String get budgetAssignedPay => 'Энэ орлогын үед хуваарилсан';
-
-  @override
-  String get budgetAssignedMonth => 'Энэ сард хуваарилсан';
 
   @override
   String budgetOverspentBy(String amount) {
@@ -10319,6 +10333,11 @@ class WordsMn extends Words {
   @override
   String budgetCarriedShort(String amount, String date) {
     return '$date-наас өмнө хэтрүүлсэн $amount хасагдсан';
+  }
+
+  @override
+  String budgetStarted(String amount) {
+    return 'эхэнд $amount';
   }
 
   @override

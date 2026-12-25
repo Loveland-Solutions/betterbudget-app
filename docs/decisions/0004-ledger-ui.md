@@ -10555,8 +10555,10 @@ bar, and it came back with one plain meaning, on As needed only (below).
   tick, "September's part is in", "₮8,000 under plan" and "building up" are gone from
   Budget's rows. This takes back the bars of #241, #460 and #465 and the words of #764 and
   #774. "Late", "Skipped", "paid 12.05" and "not paid yet" stay: no amount says them.
-- **Each section names its amount**: **Left to spend before 10.01** (the day the next
-  period starts), **Set aside so far** for Recurring payments, **Saved so far** for Savings
+- **Each section names its amount**: **Available** ("Left to spend before 10.01" at first;
+  the owner, 2026-12-25: "let's change 'Left to spend...' to 'Available'", and "Assigned
+  this pay period" to **Assigned** too; a month's page and a
+  period that is over say the same, and so does the phone's opened row), **Set aside so far** for Recurring payments, **Saved so far** for Savings
   goals and the Safety net. On the phone the title is at the right of the section's name,
   and the page is titled Budget.
 - **Assigned says what this period was to assign**: "₮100,000 of ₮217,700" (the owner: "I
@@ -10577,6 +10579,14 @@ bar, and it came back with one plain meaning, on As needed only (below).
 - **What came from the period before has no column** ("I don't think this column is
   necessary", undoing 2026-11-26's): it's said when Left is pointed at, "Includes ₮300,000
   from before 09.16", and in the phone's opened row.
+- **A category that began the period overspent says so** in small gray words by its name,
+  "started -₮50,000", on the computer. On the phone it stands across from the assigned amount,
+  where a payment has its date, so the row is no taller ("can we afford the real estate on a
+  phone?"); under the name, and only in the row tapped open, were not picked. The owner, of a row with nothing left
+  though more was assigned than spent: "This is confusing to me… Is this because it's not
+  showing what it was at the beginning of the month?" (2026-12-25). Picked over a Started
+  with column on every row, and over leaving it to the hover. Money carried in isn't said,
+  nor the overspending while Available still says the same amount.
 - **The phone's sum is one line**, Left to assign or Over-allocated, that opens to the rest.
 
 Claude's calls, along the owner's rule that a budget never says there is more than there
@@ -10584,7 +10594,10 @@ is:
 
 - Whole tugriks, money that's there rounded down and money gone or asked for up. Other
   currencies keep their cents.
-- Nothing is green while the budget is over-allocated: a whole bar is gray then.
+- Amounts assigned, set aside and saved aren't green while the budget is over-allocated.
+  An As needed row's bar and what's Available were gray then too, a choice never shown to
+  the owner, who took it back (2026-12-25): "Make it green. The red overallocated at the
+  top works fine."
 - An As needed category with some of its part in is in plain ink and asks nothing more
   (2026-12-14's rule).
 - The bar's full length is what the category had: what came from before and what was
@@ -10704,8 +10717,21 @@ The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500
 Setup on 11.03 with ₮800,000 in the bank kept Had before the budget at ₮800,000. The
 bank's file for 11.01 to 11.03 (₮500,000 in, ₮100,000 out) moved the opening balance
 back to ₮400,000, and Left to assign read ₮1,200,000: the same money as Had before and
-as Income. Decided along the owner's rule of 2026-12-24, that the worst a budget can do
-is make people think they have more money than they do:
+as Income. **The owner decided** (2026-12-25 and 26):
+
+- **A budget already counting twice is corrected without asking.** They first picked a
+  message with a button, then, told it was the app's bug: "Oof, then don't ask. Just fix
+  it."
+- **What it says is Left to assign**, not Had before the budget: "A mistake in
+  BetterBudget counted ₮400,000 twice. You have ₮800,000 left to assign, not
+  ₮1,200,000." Rejected: naming Had before the budget, and "Left to assign counts
+  ₮400,000 twice", which didn't say it was a bug.
+- **Settings keeps showing the amount picked for Some of it** (`hadShown`). The money
+  counted twice comes off Left to assign without changing it.
+
+**The rest is how Claude built it, and waits for the owner's answer** (items 93 to 104
+of the choices made without asking):
+
 
 - **All of it always follows the accounts.** It is what the bank and cash accounts held
   the day before the budget began, and the opening balances dated from then to setup's
@@ -10724,12 +10750,12 @@ is make people think they have more money than they do:
   twice.** Cash taken from the bank on 11.02, before the cash was counted on 11.03, stays
   in Cash's own balance until it's taken out of that too; the budget leaves it out until
   then. A card paid the same way never leaves more to assign than the bank holds.
-- **Ledgers already counting twice are put right once for each budget**, at the first
-  launch: only where the figure is still setup's own. A popup says "Had before the budget
-  is now ₮400,000, not ₮800,000. The rest came in after your budget began, so it counts as
-  income instead." (its own sentence where spending was counted twice, and the budget's
-  name where there are several), with no Undo, for the app did it; Settings takes any
-  other figure. A restored ledger is put right with the restore, whose Undo takes both
+- **Once for each budget**, at the first launch, and only where the figure is still
+  setup's own. The popup has its own sentence where spending was taken off twice, where
+  the budget is over-allocated after it, and for a named budget where there are several.
+  It has no Undo, for the app did it; Settings takes any other figure. A ledger from
+  another computer has it said in that popup's second line; after a restore nothing is
+  said. A restored ledger is put right with the restore, whose Undo takes both
   back. Can't be told apart: in a ledger from an older version, the very amount setup
   chose typed again in Settings. A computer still on an older version shows the figure
   counted twice until it's updated.

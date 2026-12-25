@@ -4286,9 +4286,6 @@ class WordsEn extends Words {
   String get planSpent => 'Spent';
 
   @override
-  String get planLeft => 'Left';
-
-  @override
   String get planPayPeriod => 'Pay period';
 
   @override
@@ -4942,23 +4939,48 @@ class WordsEn extends Words {
       'The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.';
 
   @override
-  String settingsHadBeforeLower(String now, String was) {
-    return 'Had before the budget is now $now, not $was. The rest came in after your budget began, so it counts as income instead.';
+  String budgetFixedIn(String twice, String left, String was) {
+    return 'A mistake in BetterBudget counted $twice twice. You have $left left to assign, not $was.';
   }
 
   @override
-  String settingsHadBeforeHigher(String now, String was) {
-    return 'Had before the budget is now $now, not $was. Money you spent after your budget began was taken off it too.';
+  String budgetFixedInOver(String twice, String over) {
+    return 'A mistake in BetterBudget counted $twice twice. Your budget is over-allocated by $over.';
   }
 
   @override
-  String settingsHadBeforeLowerIn(String budget, String now, String was) {
-    return 'Had before the budget is now $now in $budget, not $was. The rest came in after that budget began, so it counts as income instead.';
+  String budgetFixedOut(String twice, String left, String was) {
+    return 'A mistake in BetterBudget took off $twice twice. You have $left left to assign, not $was.';
   }
 
   @override
-  String settingsHadBeforeHigherIn(String budget, String now, String was) {
-    return 'Had before the budget is now $now in $budget, not $was. Money you spent after that budget began was taken off it too.';
+  String budgetFixedOutOver(String twice, String over) {
+    return 'A mistake in BetterBudget took off $twice twice. Your budget is over-allocated by $over.';
+  }
+
+  @override
+  String budgetFixedInOf(String budget, String twice, String left, String was) {
+    return 'A mistake in BetterBudget counted $twice twice in $budget. You have $left left to assign there, not $was.';
+  }
+
+  @override
+  String budgetFixedInOverOf(String budget, String twice, String over) {
+    return 'A mistake in BetterBudget counted $twice twice in $budget. That budget is over-allocated by $over.';
+  }
+
+  @override
+  String budgetFixedOutOf(
+    String budget,
+    String twice,
+    String left,
+    String was,
+  ) {
+    return 'A mistake in BetterBudget took off $twice twice in $budget. You have $left left to assign there, not $was.';
+  }
+
+  @override
+  String budgetFixedOutOverOf(String budget, String twice, String over) {
+    return 'A mistake in BetterBudget took off $twice twice in $budget. That budget is over-allocated by $over.';
   }
 
   @override
@@ -10680,21 +10702,13 @@ class WordsEn extends Words {
   }
 
   @override
-  String budgetLeftBefore(String date) {
-    return 'Left to spend before $date';
-  }
+  String get budgetAvailable => 'Available';
 
   @override
   String get budgetSetAsideSoFar => 'Set aside so far';
 
   @override
   String get budgetSavedSoFar => 'Saved so far';
-
-  @override
-  String get budgetAssignedPay => 'Assigned this pay period';
-
-  @override
-  String get budgetAssignedMonth => 'Assigned this month';
 
   @override
   String budgetOverspentBy(String amount) {
@@ -10746,6 +10760,11 @@ class WordsEn extends Words {
   @override
   String budgetCarriedShort(String amount, String date) {
     return '$amount of overspending from before $date is taken off';
+  }
+
+  @override
+  String budgetStarted(String amount) {
+    return 'started $amount';
   }
 
   @override
