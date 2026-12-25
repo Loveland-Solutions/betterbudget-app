@@ -504,6 +504,7 @@ void main() {
         }
 
         await tap(find.byKey(const ValueKey('to-budget')));
+        await tap(find.byKey(const ValueKey('sum-line')));
         await tap(find.byKey(const ValueKey('sum-income-open')));
         look();
         // Under the paydays: on a small phone, a scroll away.

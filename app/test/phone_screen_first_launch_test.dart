@@ -160,9 +160,9 @@ void main() {
       // It opens on Ledger; the figures are on Budget.
       expect(find.text('Save'), findsOneWidget);
       await toBudget(tester);
-      expect(find.text('Left in October'), findsOneWidget);
+      expect(find.text('Left to spend before 11.01'), findsOneWidget);
       expect(find.text('From your computer today 13:30'), findsOneWidget);
-      expect(find.text('₮148,000.00'), findsOneWidget);
+      expect(find.text('₮148,000'), findsOneWidget);
       expect(sameBytes(s.keys.kept!, deriveDataKey(key)), isTrue);
     });
 
@@ -415,7 +415,7 @@ void main() {
       // Budget, where the first steps are.
       expect(find.text('Your accounts'), findsNothing);
       expect(find.byKey(const ValueKey('to-budget')), findsOneWidget);
-      expect(find.textContaining('Left in'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sum-line')), findsOneWidget);
 
       await tester.tap(find.text('Undo'));
       await settle();
@@ -1065,7 +1065,7 @@ void main() {
       expect(s.looks.length, 2);
       expect(find.text('1 entry isn’t on your computer yet'), findsOneWidget);
       await toBudget(tester);
-      expect(find.text('₮53,500.00'), findsOneWidget);
+      expect(find.text('₮53,500'), findsOneWidget);
     });
   });
 }

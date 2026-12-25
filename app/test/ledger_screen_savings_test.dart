@@ -259,7 +259,7 @@ void main() {
     await tester.pumpAndSettle();
     // Nothing of the Savings steps at the top of the page.
     expect(find.byKey(const ValueKey('step-band')), findsNothing);
-    final toward = find.byKey(ValueKey('toward-$net'));
+    final toward = find.byKey(ValueKey('left-$net'));
     await tester.scrollUntilVisible(
       toward,
       200,
@@ -271,12 +271,9 @@ void main() {
           .first,
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(toward).data, '₮700,000 of ₮2,000,000');
-    expect(find.byKey(ValueKey('used-$net')), findsOneWidget);
+    // What's saved, not the whole goal: the Savings page has that (#856).
+    expect(amountOf(tester, 'left-$net'), '₮700,000');
     // The Total under it counts it too.
-    final left = tester.widget<Money>(
-      find.byKey(const ValueKey('total-left-MNT')),
-    );
     final data = (await tester.runAsync(db.loadLedger))!;
     final lines = Budget.of(
       data,
@@ -284,17 +281,16 @@ void main() {
       end: DateTime(2026, 9, 30),
       today: DateTime(2026, 9, 16),
     ).lines;
+    final all = data.categories
+        .where((c) => !c.isIncome && !isUncategorized(c))
+        .where((c) => c.currency == Currency.mnt)
+        .fold<int>(0, (sum, c) => sum + (lines[c.id]?.left ?? 0));
     expect(
-      left.minor,
-      data.categories
-          .where((c) => !c.isIncome && !isUncategorized(c))
-          .where((c) => c.currency == Currency.mnt)
-          .fold<int>(0, (sum, c) => sum + (lines[c.id]?.left ?? 0)),
+      amountOf(tester, 'total-left-MNT'),
+      all < 0
+          ? '${formatGlance(-all, up: true)} overspent'
+          : '${formatGlance(all)} left',
     );
-    // Another month doesn't say it: the steps count what it holds today.
-    await tester.tap(find.byKey(const ValueKey('period-prev')));
-    await tester.pumpAndSettle();
-    expect(toward, findsNothing);
     await tidy(tester, db);
   });
 

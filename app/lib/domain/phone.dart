@@ -78,7 +78,6 @@ class PhoneCategory {
     this.transfer = false,
     this.plan,
     this.off = const {},
-    this.hadMinor,
     this.group,
     this.note,
     this.onceMinor,
@@ -99,11 +98,14 @@ class PhoneCategory {
     this.saved = false,
     this.behind = false,
     this.ready,
-    this.partIn = false,
+    this.tone = RowTone.plain,
+    this.askedMinor,
+    this.towardMinor = 0,
+    this.paidOn,
+    this.skipped = false,
     this.notPaid = false,
     this.needMinor = 0,
     this.planNeedMinor = 0,
-    this.underPlanMinor,
     this.goalAfter,
     this.builtUp,
   });
@@ -123,9 +125,19 @@ class PhoneCategory {
       builtUp ??
       (!saved && kind == CategoryType.fund && (plan?.rollover ?? true));
 
-  /// This period asked for a part of [ready]'s payment, and it's in:
-  /// "December's part is in".
-  final bool partIn;
+  /// What its amounts say about its plan, and what this period was to
+  /// assign to it, as the computer's row has them (#856).
+  final RowTone tone;
+  final int? askedMinor;
+
+  /// What has gone toward the payment or goal, spent since or not
+  /// ([asideOf]).
+  final int towardMinor;
+
+  /// This period's payment is made, on this day; or it is [skipped]. Said
+  /// where its date stands, as the computer's row says it.
+  final DateTime? paidOn;
+  final bool skipped;
 
   /// Its date has gone by and no payment is in: the bar isn't full and
   /// there's no tick, which would read as done.
@@ -138,9 +150,6 @@ class PhoneCategory {
   /// Of [needMinor], what is its plan's part (`planNeedOf`): Assign sets
   /// Assigned for that, and covers overspending otherwise.
   final int planNeedMinor;
-
-  /// Under its plan with money already in: said quietly, no link.
-  final int? underPlanMinor;
 
   /// A repeating goal after a date (#425): the line under its row.
   final GoalAfter? goalAfter;
@@ -237,12 +246,6 @@ class PhoneCategory {
   /// that amount, 0 when skipped, and the plan's usual one. Null otherwise.
   final int? onceMinor;
   final int? usualMinor;
-
-  /// What it had this period to spend (what it carried in, plus what was
-  /// assigned), for the ring before its name (#241): null when it has no
-  /// ring, a category saving for a bill. The share is worked out here
-  /// against what's left now, so entries typed on this phone count.
-  final int? hadMinor;
 
   /// Made here: the plan its New category page set (its categoryId
   /// means nothing until the computer makes it), which the computer gives it when it comes in.
@@ -803,21 +806,6 @@ class PhoneTaken {
   });
 }
 
-/// What is left in [category] once the [waiting] entries are counted: the
-/// snapshot's figure doesn't know about them yet. A refund puts money back.
-/// How much of what [category] had this period is used, 0 to 1, with
-/// [left] what it has now ([leftNow]): the computer's rule
-/// (`EnvelopeLine.usedShare`). Null when there is no ring: a bill, or
-/// nothing had this period, spent from or not.
-double? usedShareNow(PhoneCategory category, int left) {
-  final had = category.hadMinor;
-  if (had == null) return null;
-  if (had <= 0) return null;
-  if (left < 0) return 1;
-  final used = had - left;
-  return used <= 0 ? 0 : (used >= had ? 1 : used / had);
-}
-
 /// What [category] has spent this period once the [waiting] entries are
 /// counted: the snapshot's figure plus money out, less a refund, as
 /// [leftNow] moves Left by the same amounts.
@@ -1105,9 +1093,6 @@ PhoneSnapshot snapshotOf(
     return plan == null || plan.done || plan.ended ? null : plan.due;
   }
 
-  // What it had this period, for the ring; a bill has none, nor the
-  // safety net, which fills rather than empties, as on the computer
-  // (EnvelopeLine.usedShare; ADR 0004 "Which rows").
   // By a paycheck, a monthly category's month still covering it (#468).
   final month = by == null ? null : budgetPeriod(period.end, null);
   final monthBudget = month == null
@@ -1126,13 +1111,6 @@ PhoneSnapshot snapshotOf(
     return rest > 0 ? rest : 0;
   }
 
-  int? hadOf(int id) {
-    final line = budget.lines[id]!;
-    if (line.plan?.plan.kind == PlanKind.byDate) return null;
-    if (isSafetyNet(data.accounts[id]!)) return null;
-    return line.had;
-  }
-
   final spending = [for (final id in budget.lines.keys) ?data.accounts[id]];
   final aheadBy = spentAhead(data, budget, periodEnd: period.end, today: today);
   // What each Budget row says about its money, as the computer's rows
@@ -1143,26 +1121,25 @@ PhoneSnapshot snapshotOf(
         int,
         ({
           RowReady? ready,
-          bool partIn,
+          RowTone tone,
+          int? asked,
           bool notPaid,
           int need,
           int planNeed,
-          int? under,
         })
       >{};
   ({
     RowReady? ready,
-    bool partIn,
+    RowTone tone,
+    int? asked,
     bool notPaid,
     int need,
     int planNeed,
-    int? under,
   })
   rowsOf(int id) => rowSays.putIfAbsent(id, () {
     final line = budget.lines[id]!;
     final plan = line.plan;
     final ready = readyOf(data, budget, id);
-    final all = ready != null && ready.ready >= ready.whole;
     final stoodOn =
         ready?.unpaid ?? (plan?.dueHere ?? false ? plan!.due : null);
     final planNeed = planNeedOf(data, budget, id, finished: finished);
@@ -1175,13 +1152,8 @@ PhoneSnapshot snapshotOf(
     );
     return (
       ready: ready,
-      partIn:
-          ready != null &&
-          ready.unpaid == null &&
-          !all &&
-          plan != null &&
-          plan.planned > 0 &&
-          line.toAssign == 0,
+      tone: toneOf(data, budget, id, finished: finished),
+      asked: askedOf(budget, id),
       notPaid:
           ready != null &&
           typeOf(data, id) == CategoryType.bill &&
@@ -1189,9 +1161,6 @@ PhoneSnapshot snapshotOf(
           stoodOn.isBefore(dateOnly(today)),
       need: need,
       planNeed: planNeed,
-      under: line.toAssign > 0 && planNeed == 0 && need == 0
-          ? line.toAssign
-          : null,
     );
   });
   final saved = fundCategoryIds(data, savingsCurrency(data));
@@ -1288,11 +1257,18 @@ PhoneSnapshot snapshotOf(
             saved: saved.contains(c.id),
             behind: budget.lines[c.id]!.short > 0,
             ready: rowsOf(c.id).ready,
-            partIn: rowsOf(c.id).partIn,
+            tone: rowsOf(c.id).tone,
+            askedMinor: rowsOf(c.id).asked,
+            towardMinor: budget.lines[c.id]!.plan?.toward ?? 0,
+            paidOn: typeOf(data, c.id) == CategoryType.bill
+                ? budget.lines[c.id]!.paidOn
+                : null,
+            skipped:
+                typeOf(data, c.id) == CategoryType.bill &&
+                (budget.lines[c.id]!.plan?.noBills.isNotEmpty ?? false),
             notPaid: rowsOf(c.id).notPaid,
             needMinor: rowsOf(c.id).need,
             planNeedMinor: rowsOf(c.id).planNeed,
-            underPlanMinor: rowsOf(c.id).under,
             goalAfter: switch ((
               budget.lines[c.id]!.plan,
               goalStillExpected(data, c.id, today: today),
@@ -1322,7 +1298,6 @@ PhoneSnapshot snapshotOf(
             paidFromId: (data.paidFrom[c.id] ?? paidFrom[c.id])?.toString(),
             recentPayees: payees[c.id] ?? const [],
             due: dueOf(c.id),
-            hadMinor: hadOf(c.id),
             coverMinor: coverOf(c.id),
             coverMonth: coverOf(c.id) > 0 ? month!.start.month : null,
             group:

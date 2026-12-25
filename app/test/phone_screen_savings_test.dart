@@ -719,7 +719,6 @@ void main() {
       id: c.id,
       name: c.name,
       leftMinor: c.leftMinor,
-      hadMinor: c.hadMinor,
       paidFromId: c.paidFromId,
       recentPayees: c.recentPayees,
       due: c.due,

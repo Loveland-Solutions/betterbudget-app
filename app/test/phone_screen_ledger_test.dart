@@ -370,10 +370,10 @@ void main() {
     await toLedger(tester);
     expect(find.byKey(const ValueKey('from-mac')), findsNothing);
     await toBudget(tester);
-    expect(find.text('Left in October'), findsOneWidget);
+    expect(find.text('Left to spend before 11.01'), findsOneWidget);
     expect(find.text('From your computer today 08:10'), findsOneWidget);
-    expect(find.text('₮148,000.00'), findsOneWidget);
-    expect(find.text('−₮18,400.00'), findsOneWidget);
+    expect(find.text('₮148,000'), findsOneWidget);
+    expect(find.text('₮18,400 overspent'), findsOneWidget);
     // No + on the rows (owner, 2026-10-08).
     expect(find.byIcon(Icons.add), findsNothing);
     await expectLater(

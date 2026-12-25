@@ -163,20 +163,6 @@ class _BudgetPage extends StatefulWidget {
 class _BudgetPageState extends State<_BudgetPage> {
   bool _showArchived = false;
 
-  /// The Savings steps as of [_stepsOf]'s ledger and day, for how far
-  /// along the Safety net's row is: worked out once per ledger, not on every key typed.
-  Readiness? _steps;
-  (LedgerData, DateTime)? _stepsOf;
-  Readiness get _readiness {
-    final of = (widget.data, widget.today);
-    if (_steps case final r?
-        when identical(_stepsOf?.$1, of.$1) && _stepsOf?.$2 == of.$2) {
-      return r;
-    }
-    _stepsOf = of;
-    return _steps = Readiness.of(widget.data, widget.today);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -510,60 +496,22 @@ class _BudgetPageState extends State<_BudgetPage> {
       edit(i >= 0 && i < spending.length ? spending[i].id : null);
     }
 
-    // What each category held when the period began, in a column of its
-    // own before Assigned, so a row adds up: From October + Assigned −
-    // Spent = Left (owner's pick, 2026-11-26, of a Transportation row
-    // whose Assigned and Spent were equal and Left was short: "This math
-    // doesn't make sense to any living human"). Only while some category
-    // brought something in; a row that brought nothing leaves it blank.
-    final showFrom = spending.any(
-      (c) => (budget.lines[c.id]?.fromBefore ?? 0) != 0,
-    );
-    final fromHead = period.label == payPeriodLabel
-        ? t.planSumFromPay
-        : t.planSumFromMonth(
-            monthName(t, previousBudgetPeriod(period, by).start.month),
-          );
-
-    // The two tabs sit on the panel's top edge (`tabStrip`). Inside it, over
-    // the categories, their column heads; the Income tab has none.
-    Widget heads() => _tab == _BudgetTab.income
-        ? const SizedBox.shrink()
-        : CustomPaint(
-            foregroundPainter: _ColumnLines(Mid.ink3, from: showFrom),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(0, 0, 12, 6),
-              child: Row(
-                children: [
-                  const Spacer(),
-                  // Each word is centred in its column as the dotted lines
-                  // draw it (owner, 2026-10-07): between two lines, and for
-                  // Left between its line and where the amounts end.
-                  for (final (h, from, width) in [
-                    if (showFrom) (fromHead, _ColumnLines._gap, _amountWidth),
-                    (t.planAssigned, _ColumnLines._gap, _amountWidth),
-                    (t.planSpent, _ColumnLines._gap, _amountWidth),
-                    (t.planLeft, _ColumnLines._gap / 2, _leftWidth),
-                  ])
-                    SizedBox(
-                      width: width,
-                      child: Padding(
-                        padding: EdgeInsets.only(left: from * 2),
-                        child: Text(
-                          h,
-                          key: h == fromHead && showFrom
-                              ? const ValueKey('budget-head-from')
-                              : null,
-                          textAlign: TextAlign.center,
-                          style: onest(12.5, color: Mid.ink3),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 40),
-                ],
-              ),
-            ),
-          );
+    // Over the amounts on the right. They stand still at the top of the
+    // list while it scrolls, on the line of whichever section's name is
+    // there (#856).
+    final assignedHead = !isCurrent
+        ? t.planAssigned
+        : period.label == payPeriodLabel
+        ? t.budgetAssignedPay
+        : t.budgetAssignedMonth;
+    // What the amounts after the names are: to spend before the next
+    // period begins, set aside for a payment, or saved.
+    String leftHead(CategoryType? type) => switch (type) {
+      CategoryType.bill => t.budgetSetAsideSoFar,
+      CategoryType.goal || null => t.budgetSavedSoFar,
+      _ when period.end.isBefore(dateOnly(widget.today)) => t.planLeft,
+      _ => t.budgetLeftBefore(shortDate(nextBudgetPeriod(period, by).start)),
+    };
 
     // The tabs, folder-style (owner, 2026-11-14, #435): the one you're on is
     // the panel's own color and joins it; the other sits lowered behind its
@@ -651,11 +599,6 @@ class _BudgetPageState extends State<_BudgetPage> {
         ? Duration.zero
         : const Duration(milliseconds: 180);
 
-    // The bar after a name (#460; owner's pick 1, 2026-11-16, #465): every
-    // one the same length, the colored part how much of what the category
-    // had this period is left, whole and coral when it spent past it. The
-    // rows the ring had (#241): not a bill, not under Saved, not one with
-    // nothing had and nothing spent.
     // Spent ahead (owner, 2026-11-16, #468): not red, and counted with
     // Assigned on the top card ([spentAhead]).
     final aheadBy = spentAhead(
@@ -665,23 +608,6 @@ class _BudgetPageState extends State<_BudgetPage> {
       today: widget.today,
     );
     int? aheadOf(AccountInfo c) => aheadBy[c.id];
-
-    ({double left, bool over})? barOf(AccountInfo c) {
-      final line = budget.lines[c.id];
-      if (line == null || saved.contains(c.id)) return null;
-      // Nothing had this period: no bar, whether it was spent from or
-      // holds only a refund (owner, 2026-11-16: "If nothing is assigned for
-      // that category, the bars have no job and should not be there").
-      if (line.usedShare == null) return null;
-      // Never less than Left when a refund put it past what it had (budget
-      // review), so the bar agrees with the figure beside it.
-      final had = line.had > line.left ? line.had : line.left;
-      return (
-        left: line.left <= 0 ? 0 : line.left / had,
-        // Spent ahead is no shortfall: not red.
-        over: line.left < 0 && aheadOf(c) == null,
-      );
-    }
 
     // A finished period only shows what happened (owner, 2026-11-15,
     // #468): no Assign on a row, no Assign what's planned. Typing an
@@ -696,18 +622,6 @@ class _BudgetPageState extends State<_BudgetPage> {
         if (p.notAssigned < 0) p.currency,
     };
     bool isShort(Currency c) => shortIn.contains(c);
-    // How far along the Safety net is, on its own row: a month of
-    // expenses, then the months after it. In today's period, where what it
-    // holds is what Savings says.
-    ({int id, int target})? netGoal;
-    if (isCurrent && data.viewing?.id == null && saved.length == 1) {
-      final r = _readiness;
-      final held = budget.lines[saved.single]?.left ?? 0;
-      final one = r.targetOf(ReadyStep.oneMonth);
-      final more = r.targetOf(ReadyStep.moreMonths);
-      final target = held >= one && more > one ? more : one;
-      if (target > 0) netGoal = (id: saved.single, target: target);
-    }
     // The first steps after setup (#475): in the Savings band's spot, in
     // the period today is in, until they're done.
     final walk = isCurrent ? walkOf(data, budget, widget.today) : null;
@@ -766,8 +680,6 @@ class _BudgetPageState extends State<_BudgetPage> {
       // (the two reviews). A goal's is what was set aside, since buying
       // early isn't falling behind (owner, 2026-11-13).
       _Ready? readyOf(AccountInfo x) => shared.readyOf(data, budget, x.id);
-      int planNeedOf(AccountInfo x) =>
-          shared.planNeedOf(data, budget, x.id, finished: finished);
 
       final choices = <_MoveChoice>[
         if (pool.isNotEmpty)
@@ -803,14 +715,10 @@ class _BudgetPageState extends State<_BudgetPage> {
       final canMove = line != null && choices.isNotEmpty;
       final need = needOf(c);
       final moving = _moving?.id == c.id && canMove ? _moving!.inward : null;
-      // How used up it is (#241), which colors its bar; not under Saved,
-      // which fills rather than empties (how far along is the Savings
-      // page's, #103).
-      final share = saved.contains(c.id) ? null : line?.usedShare;
-      final bar = barOf(c);
       // A bill's row is one line (#365): its amount, one word when
       // something is up, and Assign while this period's part isn't in.
-      // Short comes first, then skipped, paid, late, its account put away.
+      // Skipped comes first, then paid, late, its account put away. Short
+      // is said by its amounts, in gold (#856).
       final paidAccount = data.accounts[data.paidFrom[c.id]];
       final paidGone =
           paidAccount != null && (paidAccount.archived || paidAccount.deleted);
@@ -843,12 +751,10 @@ class _BudgetPageState extends State<_BudgetPage> {
       final billOne = isBill(c) && note != null;
       final String? billState = !billOne
           ? null
-          : line!.short > 0
-          ? note.state
           : planLine!.noBills.isNotEmpty
           ? t.planBillSkipped
-          : line.paidOn != null
-          ? note.state
+          : line!.paidOn != null
+          ? t.planPaidOn(sayDate(t, line.paidOn!))
           : planLine.late
           ? t.planBillLate
           : null;
@@ -877,8 +783,7 @@ class _BudgetPageState extends State<_BudgetPage> {
       final readyNow = billOne ? readyOf(c) : null;
       final saving = readyNow != null;
       final whole = readyNow?.whole ?? 0;
-      final allReady = saving && readyNow.ready >= whole;
-      final toward = allReady ? whole : readyNow?.ready ?? 0;
+      final toward = min(readyNow?.ready ?? 0, whole);
       // The payment the row stands on, when it isn't this period's: one
       // before it, not paid yet.
       final owed = readyNow?.unpaid;
@@ -891,8 +796,19 @@ class _BudgetPageState extends State<_BudgetPage> {
           typeIn(c) == CategoryType.bill &&
           stoodOn != null &&
           stoodOn.isBefore(dateOnly(widget.today));
-      // Under its plan with money already in: said quietly, no link.
-      final under = line != null && toAssign > 0 && planNeedOf(c) == 0;
+      // What its figures say about its plan, and what this period was to
+      // assign (#856).
+      final tone = shared.toneOf(data, budget, c.id, finished: finished);
+      final asked = shared.askedOf(budget, c.id);
+      final heldNow = readyNow == null
+          ? null
+          : shared.asideOf(
+              readyNow,
+              left: line!.left,
+              toward: planLine!.toward,
+              payment: typeIn(c) == CategoryType.bill,
+              tone: tone,
+            );
       // A repeating goal after a date (#425, sketch A): what's left from
       // the date gone by, kept apart from what's saved for the next one,
       // said on a line under the row with the button that moves it.
@@ -926,45 +842,39 @@ class _BudgetPageState extends State<_BudgetPage> {
         category: c,
         menuFocus: _dotsOf(c.id),
         striped: striped,
-        ready: saving
-            ? (share: toward / whole, all: allReady && !notPaid)
-            : null,
-        underPlan: under && need == 0 ? planMoney(toAssign, currency) : null,
-        readyWords: !saving
+        saved: saved.contains(c.id),
+        tone: tone,
+        asked: asked,
+        shortBy: tone == shared.RowTone.short
+            ? shared.restOf(
+                part: toAssign,
+                over: aheadOf(c) == null
+                    ? -line!.left - (planLine?.overrun ?? 0)
+                    : 0,
+              )
+            : 0,
+        // A payment keeps its whole amount beside what's set aside: it has
+        // to be paid in full. A goal says only what is saved (owner,
+        // 2026-12-25: "You're showing the entire goal here. I'm not sure
+        // that's useful").
+        aside: !saving
             ? null
-            : allReady
-            ? t.planReadyAll(formatShort(whole, currency: currency))
-            : pair != null
-            ? t.goalReadyFor(
-                pair.form,
-                formatShort(toward, currency: currency),
-                formatShort(whole, currency: currency),
-                goalName,
-                pair.next,
-              )
-            : t.planReadyOf(
-                formatShort(toward, currency: currency),
-                formatShort(whole, currency: currency),
+            : (
+                amount: heldNow!.amount,
+                tone: heldNow.tone,
+                whole: typeIn(c) == CategoryType.bill ? whole : null,
               ),
-        readyShorter: saving && !allReady && pair != null
-            ? t.goalReadyNext(
-                pair.form,
-                formatShort(toward, currency: currency),
-                formatShort(whole, currency: currency),
-                pair.next,
-              )
-            : null,
-        // This period asked for a part, and it's in.
-        partIn:
-            saving &&
-                owed == null &&
-                !allReady &&
-                planLine!.planned > 0 &&
-                line!.toAssign == 0
-            ? (period.label == payPeriodLabel
-                  ? t.planPartInPay
-                  : t.planPartInMonth(monthName(t, period.start.month)))
-            : null,
+        carried: switch (line?.fromBefore ?? 0) {
+          > 0 && final v => t.budgetCarriedIn(
+            formatGlance(v, currency: currency),
+            shortDate(period.start),
+          ),
+          < 0 && final v => t.budgetCarriedShort(
+            formatGlance(-v, up: true, currency: currency),
+            shortDate(period.start),
+          ),
+          _ => null,
+        },
         planNote: note,
         moving: moving,
         onMoveOpen: canMove
@@ -979,7 +889,7 @@ class _BudgetPageState extends State<_BudgetPage> {
             : billState ?? (notPaid ? t.planNotPaidYet : null),
         // The date it waits on, before its name, in the app's MM.DD
         // (the committee: "1st" can't say a yearly date, nor Mongolian).
-        dueDay: typeIn(c) != CategoryType.bill
+        dueDay: !isBill(c)
             ? null
             // Skipped: the date skipped, not the next one, which beside
             // "Skipped" would read as the one skipped (the words member).
@@ -992,7 +902,6 @@ class _BudgetPageState extends State<_BudgetPage> {
               },
         dueQuiet:
             line?.paidOn != null || (planLine?.noBills.isNotEmpty ?? false),
-        billBehind: (line?.short ?? 0) > 0,
         open: _open == c.id,
         onOpen: () => open(c.id),
         onClose: () => open(null),
@@ -1013,53 +922,8 @@ class _BudgetPageState extends State<_BudgetPage> {
               ),
         onShowRows: () => widget.onShowRows(c, period),
         line: line,
-        showFrom: showFrom,
         short: isShort(currency),
-        toward: line != null && netGoal?.id == c.id
-            ? t.planFundOf(
-                formatShort(line.left, currency: currency),
-                formatShort(netGoal!.target, currency: currency),
-              )
-            : null,
-        bar: line != null && netGoal?.id == c.id
-            ? (
-                left: (line.left / netGoal!.target).clamp(0.0, 1.0),
-                over: line.left < 0,
-              )
-            : bar,
-        // The bar's words: "₮612,300 of ₮900,000 spent"; nothing spent
-        // yet; over, by how much. None where they would contradict the
-        // row (the two reviews): in the period the budget began in, when
-        // Spent shows more than counted against it; and spent ahead by a
-        // paycheck, where the line under Left says the month covers it.
-        usedWords:
-            line == null ||
-                share == null ||
-                bar == null ||
-                line.spent != line.counted ||
-                (line.left < 0 && !bar.over)
-            ? null
-            : line.used == 0
-            // With a refund in it, what it has now, as Left says.
-            ? t.planUsedFresh(
-                planMoney(
-                  line.left > line.had ? line.left : line.had,
-                  currency,
-                ),
-              )
-            : bar.over
-            ? t.planUsedPast(
-                planMoney(-line.left, currency),
-                planMoney(line.used, currency),
-                planMoney(line.had, currency),
-              )
-            : t.planUsedOf(
-                planMoney(line.used, currency),
-                planMoney(line.had, currency),
-              ),
         bill: isBill(c),
-        buildingUp:
-            isBuildingUp(data, c.id) && (line == null || line.left >= 0),
         ahead: switch (aheadOf(c)) {
           final a? => t.planSpentAhead(
             money(a, currency),
@@ -1279,6 +1143,29 @@ class _BudgetPageState extends State<_BudgetPage> {
       ),
     );
 
+    // "₮550,000 still to set aside before 10.01". Right of the heading, or
+    // on a line of its own when Recurring payments is the first section,
+    // where Assigned and Spent's titles have that place.
+    Widget stillLine() => Text(
+      period.label == payPeriodLabel
+          ? t.planRecurringToSetAsidePay(
+              planMoney(stillToSetAside, budget.currency),
+              // The next paycheck's own day, from the pay
+              // schedule (a weekend can move it).
+              shortDate(nextBudgetPeriod(period, by).start),
+            )
+          : t.planRecurringToSetAsideMonth(
+              planMoney(stillToSetAside, budget.currency),
+              monthName(t, period.start.month),
+            ),
+      key: const ValueKey('recurring-to-set-aside'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: onest(13.5, color: Mid.ink2, tabular: true),
+    );
+    final stillFirst =
+        filled.firstOrNull?.$1 == CategoryType.bill && stillToSetAside > 0;
+
     // A type's section (#469), named above its rows (owner, 2026-11-16,
     // #489: "wasting it horizontally is a no-no. … Let's move those headers
     // above"; before it, #482's margin on the left). Bold and bigger than a
@@ -1292,39 +1179,16 @@ class _BudgetPageState extends State<_BudgetPage> {
         type == null ? 'budget-saved' : 'budget-section-${type.name}',
       ),
       color: Mid.panel,
-      constraints: const BoxConstraints(minHeight: 36),
-      alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Text(
-            type == null ? t.planSaved : typeName(type),
-            style: onest(15, weight: 700, color: Mid.ink),
-          ),
-          if (type == CategoryType.bill && stillToSetAside > 0) ...[
-            const SizedBox(width: 14),
-            Flexible(
-              child: Text(
-                period.label == payPeriodLabel
-                    ? t.planRecurringToSetAsidePay(
-                        planMoney(stillToSetAside, budget.currency),
-                        // The next paycheck's own day, from the pay
-                        // schedule (a weekend can move it).
-                        shortDate(nextBudgetPeriod(period, by).start),
-                      )
-                    : t.planRecurringToSetAsideMonth(
-                        planMoney(stillToSetAside, budget.currency),
-                        monthName(t, period.start.month),
-                      ),
-                key: const ValueKey('recurring-to-set-aside'),
-                overflow: TextOverflow.ellipsis,
-                style: onest(13.5, color: Mid.ink2, tabular: true),
-              ),
-            ),
-          ],
-        ],
+      height: _headHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: _HeadLine(
+        name: type == null ? t.planSaved : typeName(type),
+        left: leftHead(type),
+        // On the right, where Assigned and Spent's titles stand while this
+        // section is at the top of the list.
+        right: type != CategoryType.bill || stillToSetAside <= 0 || stillFirst
+            ? null
+            : stillLine(),
       ),
     );
 
@@ -1404,7 +1268,6 @@ class _BudgetPageState extends State<_BudgetPage> {
               left: left,
               short: isShort(c),
               currency: c,
-              showFrom: showFrom,
               onShowRows: () => widget.onShowPeriodRows(period),
               clearKey: ValueKey(
                 c == budget.currency
@@ -1432,6 +1295,14 @@ class _BudgetPageState extends State<_BudgetPage> {
       CategoryType? type;
       var named = false;
       var n = 0;
+      if (stillFirst && !headed) {
+        body.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: stillLine(),
+          ),
+        );
+      }
       void close() {
         if (body.isEmpty) return;
         if (!named) {
@@ -1467,6 +1338,14 @@ class _BudgetPageState extends State<_BudgetPage> {
           type = i == firstSaved ? null : sectionAt[i];
           named = true;
           n = 0;
+          if (stillFirst && type == CategoryType.bill) {
+            body.add(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                child: stillLine(),
+              ),
+            );
+          }
         }
         if (groupAt[i] case final g?) {
           body.add(heading(g, 'budget-group-$g', first: body.isEmpty));
@@ -1849,186 +1728,213 @@ class _BudgetPageState extends State<_BudgetPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    12,
-                                    8,
-                                    12,
-                                    0,
-                                  ),
-                                  child: heads(),
-                                ),
-                                Expanded(
-                                  child: ListView(
-                                    controller: _listScroll,
-                                    padding: const EdgeInsets.fromLTRB(
-                                      12,
-                                      0,
-                                      12,
-                                      14,
+                                const SizedBox(height: 6),
+                                // One section has no name over it: the
+                                // titles have the line to themselves.
+                                if (_tab == _BudgetTab.spending && !headed)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
                                     ),
-                                    children: [
-                                      if (_tab == _BudgetTab.income)
-                                        _IncomeTab(
-                                          data: data,
-                                          cameIn: income == null
-                                              ? const []
-                                              : _cameIn(
-                                                  budget.cameIn[income.id],
-                                                  budget.currency,
-                                                ),
-                                          fromPay: fromPay,
-                                          expectedPay: expectedPay,
-                                          payToCome: payToCome,
-                                          onShowRows: income == null
-                                              ? null
-                                              : () => widget.onShowRows(
-                                                  income,
+                                    child: SizedBox(
+                                      height: _headHeight,
+                                      child: _HeadLine(
+                                        name: '',
+                                        left: leftHead(
+                                          filled.isEmpty
+                                              ? firstSaved < 0
+                                                    ? CategoryType.dayToDay
+                                                    : null
+                                              : filled.first.$1,
+                                        ),
+                                        right: _ColumnTitles(
+                                          assigned: assignedHead,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: _UnderTitles(
+                                    titles:
+                                        _tab == _BudgetTab.spending && headed
+                                        ? _ColumnTitles(assigned: assignedHead)
+                                        : null,
+                                    child: ListView(
+                                      controller: _listScroll,
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        0,
+                                        12,
+                                        14,
+                                      ),
+                                      children: [
+                                        if (_tab == _BudgetTab.income)
+                                          _IncomeTab(
+                                            data: data,
+                                            cameIn: income == null
+                                                ? const []
+                                                : _cameIn(
+                                                    budget.cameIn[income.id],
+                                                    budget.currency,
+                                                  ),
+                                            fromPay: fromPay,
+                                            expectedPay: expectedPay,
+                                            payToCome: payToCome,
+                                            onShowRows: income == null
+                                                ? null
+                                                : () => widget.onShowRows(
+                                                    income,
+                                                    period,
+                                                  ),
+                                            waiting: [
+                                              for (final (c, v) in _cameIn(
+                                                budget.cameInUncategorized,
+                                                budget.currency,
+                                              ))
+                                                if (v > 0) (c, v),
+                                            ],
+                                            onShowWaiting: switch (data
+                                                .accounts
+                                                .values
+                                                .where(
+                                                  (a) =>
+                                                      !a.deleted &&
+                                                      isUncategorized(a),
+                                                )
+                                                .firstOrNull) {
+                                              final w? =>
+                                                () => widget.onShowRows(
+                                                  w,
                                                   period,
                                                 ),
-                                          waiting: [
-                                            for (final (c, v) in _cameIn(
-                                              budget.cameInUncategorized,
-                                              budget.currency,
-                                            ))
-                                              if (v > 0) (c, v),
-                                          ],
-                                          onShowWaiting: switch (data
-                                              .accounts
-                                              .values
-                                              .where(
-                                                (a) =>
-                                                    !a.deleted &&
-                                                    isUncategorized(a),
-                                              )
-                                              .firstOrNull) {
-                                            final w? => () => widget.onShowRows(
-                                              w,
-                                              period,
-                                            ),
-                                            null => null,
-                                          },
-                                          onPay: widget.onPay,
-                                          onDeletePay: widget.onDeletePay,
-                                          onAskAgain: widget.onAskAgain,
-                                        ),
-                                      Offstage(
-                                        offstage: _tab == _BudgetTab.income,
-                                        // Hidden, but kept so what was typed in it stays:
-                                        // Tab mustn't walk through it (#163).
-                                        child: ExcludeFocus(
-                                          excluding: _tab == _BudgetTab.income,
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              ...spendingRows(),
-                                              const SizedBox(height: 14),
-                                              if (archived.isNotEmpty) ...[
-                                                Hoverable(
-                                                  key: const ValueKey(
-                                                    'show-archived-categories',
-                                                  ),
-                                                  onTap: () => setState(
-                                                    () => _showArchived =
-                                                        !_showArchived,
-                                                  ),
-                                                  builder: (hover) => Padding(
-                                                    padding:
-                                                        const EdgeInsets.fromLTRB(
-                                                          12,
-                                                          6,
-                                                          12,
-                                                          6,
+                                              null => null,
+                                            },
+                                            onPay: widget.onPay,
+                                            onDeletePay: widget.onDeletePay,
+                                            onAskAgain: widget.onAskAgain,
+                                          ),
+                                        Offstage(
+                                          offstage: _tab == _BudgetTab.income,
+                                          // Hidden, but kept so what was typed in it stays:
+                                          // Tab mustn't walk through it (#163).
+                                          child: ExcludeFocus(
+                                            excluding:
+                                                _tab == _BudgetTab.income,
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                ...spendingRows(),
+                                                const SizedBox(height: 14),
+                                                if (archived.isNotEmpty) ...[
+                                                  Hoverable(
+                                                    key: const ValueKey(
+                                                      'show-archived-categories',
+                                                    ),
+                                                    onTap: () => setState(
+                                                      () => _showArchived =
+                                                          !_showArchived,
+                                                    ),
+                                                    builder: (hover) => Padding(
+                                                      padding:
+                                                          const EdgeInsets.fromLTRB(
+                                                            12,
+                                                            6,
+                                                            12,
+                                                            6,
+                                                          ),
+                                                      child: Text(
+                                                        _showArchived
+                                                            ? t.planHideArchived(
+                                                                archived.length,
+                                                              )
+                                                            : t.planShowArchived(
+                                                                archived.length,
+                                                              ),
+                                                        style: onest(
+                                                          12.5,
+                                                          color: hover
+                                                              ? Mid.ink2
+                                                              : Mid.ink3,
                                                         ),
-                                                    child: Text(
-                                                      _showArchived
-                                                          ? t.planHideArchived(
-                                                              archived.length,
-                                                            )
-                                                          : t.planShowArchived(
-                                                              archived.length,
-                                                            ),
-                                                      style: onest(
-                                                        12.5,
-                                                        color: hover
-                                                            ? Mid.ink2
-                                                            : Mid.ink3,
                                                       ),
                                                     ),
                                                   ),
-                                                ),
-                                                if (_showArchived)
-                                                  for (final c in archived)
-                                                    Padding(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 12,
-                                                            vertical: 4,
-                                                          ),
-                                                      child: Row(
-                                                        children: [
-                                                          Expanded(
-                                                            child: Text(
-                                                              c.name,
-                                                              style: onest(
-                                                                13.5,
-                                                                color: Mid.ink2,
+                                                  if (_showArchived)
+                                                    for (final c in archived)
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 12,
+                                                              vertical: 4,
+                                                            ),
+                                                        child: Row(
+                                                          children: [
+                                                            Expanded(
+                                                              child: Text(
+                                                                c.name,
+                                                                style: onest(
+                                                                  13.5,
+                                                                  color:
+                                                                      Mid.ink2,
+                                                                ),
                                                               ),
                                                             ),
-                                                          ),
-                                                          Text(
-                                                            _usageText(
-                                                              t,
-                                                              data.categoryUsage[c
-                                                                  .id],
+                                                            Text(
+                                                              _usageText(
+                                                                t,
+                                                                data.categoryUsage[c
+                                                                    .id],
+                                                              ),
+                                                              style: onest(
+                                                                12.5,
+                                                                color: Mid.ink3,
+                                                              ),
                                                             ),
-                                                            style: onest(
-                                                              12.5,
-                                                              color: Mid.ink3,
-                                                            ),
-                                                          ),
-                                                          // Money can still sit in an archived one.
-                                                          if (budget
-                                                                  .lines[c.id]
-                                                                  ?.left
-                                                              case final left?
-                                                              when left !=
-                                                                  0) ...[
+                                                            // Money can still sit in an archived one.
+                                                            if (budget
+                                                                    .lines[c.id]
+                                                                    ?.left
+                                                                case final left?
+                                                                when left !=
+                                                                    0) ...[
+                                                              const SizedBox(
+                                                                width: 16,
+                                                              ),
+                                                              Money(
+                                                                left,
+                                                                size: 13,
+                                                                currency:
+                                                                    c.currency,
+                                                                color: left < 0
+                                                                    ? Mid.coral
+                                                                    : Mid.ink2,
+                                                              ),
+                                                            ],
                                                             const SizedBox(
                                                               width: 16,
                                                             ),
-                                                            Money(
-                                                              left,
-                                                              size: 13,
-                                                              currency:
-                                                                  c.currency,
-                                                              color: left < 0
-                                                                  ? Mid.coral
-                                                                  : Mid.ink2,
+                                                            BarButton(
+                                                              key: ValueKey(
+                                                                'unarchive-category-${c.id}',
+                                                              ),
+                                                              label: t
+                                                                  .planShowInMenus,
+                                                              onTap: () => widget
+                                                                  .onUnarchive(
+                                                                    c,
+                                                                  ),
                                                             ),
                                                           ],
-                                                          const SizedBox(
-                                                            width: 16,
-                                                          ),
-                                                          BarButton(
-                                                            key: ValueKey(
-                                                              'unarchive-category-${c.id}',
-                                                            ),
-                                                            label: t
-                                                                .planShowInMenus,
-                                                            onTap: () => widget
-                                                                .onUnarchive(c),
-                                                          ),
-                                                        ],
+                                                        ),
                                                       ),
-                                                    ),
+                                                ],
                                               ],
-                                            ],
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],
@@ -2089,6 +1995,7 @@ class _BudgetPageState extends State<_BudgetPage> {
   }
 }
 
+/// The room an amount has where one is typed.
 const double _amountWidth = 136;
 
 /// One currency's figure at the top of the Budget page:
@@ -2166,67 +2073,137 @@ const double _tabFeet = 41;
 /// the tabs and a few rows (#234).
 const double _categoriesRoom = 240;
 
-/// Left is as wide as the other amounts. It kept 116 points more, blank on
-/// every row, for the "Move money" the pointed-at row shows (owner,
-/// 2026-10-23); that label is now at the end of the row's words, so a
-/// payment's bar and how much of it is ready have the room (#764).
-const double _leftWidth = _amountWidth;
+/// How tall a section's name is, with the titles on its line.
+const double _headHeight = 40;
 
-/// Two dotted lines down the list, between Assigned and Spent and between
-/// Spent and Left (owner, 2026-10-07). Each row and the headings draw their
-/// own piece, so the lines stop at an open Edit.
-class _ColumnLines extends CustomPainter {
-  const _ColumnLines(this.color, {this.from = false});
-  final Color color;
-
-  /// The From October column is shown: a third line, between it and
-  /// Assigned.
-  final bool from;
-
-  /// From a row's right edge to the right edge of Left: the row's padding,
-  /// the ⋯ button and the gap before it.
-  static const double _afterLeft = 52;
-
-  /// Right of where a column's amounts end, so a line doesn't touch them.
-  static const double _gap = 10;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final dot = Paint()..color = color.withValues(alpha: 0.6);
-    for (final columns in from ? const [0, 1, 2] : const [0, 1]) {
-      final x =
-          size.width - _afterLeft - _leftWidth - columns * _amountWidth + _gap;
-      for (var y = 1.0; y < size.height; y += 4) {
-        canvas.drawRect(Rect.fromLTWH(x, y, 1, 2), dot);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ColumnLines old) =>
-      old.color != color || old.from != from;
+/// Where a Budget row's amounts stand, from its inside width (#856): its name
+/// and any words after it, then the amount that matters most close beside
+/// it, a gap where what a gold amount says is shown, Assigned, and Spent.
+/// [end] is the ⋯ and the gap before it.
+({double name, double left, double assigned, double spent, double end})
+_rowWidths(double width) {
+  const left = 200.0, spent = 136.0, end = 40.0, assignedLeast = 230.0;
+  final room = width - end - spent - assignedLeast;
+  final leftEnd = min(width * 0.47, room).clamp(left, double.infinity);
+  return (
+    name: leftEnd - left,
+    left: left,
+    assigned: (width - end - spent - leftEnd).clamp(0.0, double.infinity),
+    spent: spent,
+    end: end,
+  );
 }
 
-/// The bar after a category's name ([UsedBar], #460, #465): how long it
-/// is, the same for every category. Names keep [_barNameShare] of the
-/// room before Assigned, between [_barNameMin] and [_barNameMax], so every
-/// bar starts at the same place down the list.
-const double _barMax = 180;
+/// A section's name, what the amounts under it are, and on the right the
+/// columns' titles or what the section has to say.
+class _HeadLine extends StatelessWidget {
+  const _HeadLine({required this.name, required this.left, this.right});
+  final String name;
+  final String left;
+  final Widget? right;
 
-/// A window too narrow for [_barMax] and a payment's words draws every
-/// bar shorter, all still one length: [_barShare] of the room before
-/// Assigned, never under [_barMin] (#764).
-const double _barMin = 110;
-const double _barShare = 0.16;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final w = _rowWidths(box.maxWidth);
+      return Row(
+        children: [
+          SizedBox(
+            width: w.name + w.left,
+            child: Row(
+              children: [
+                Text(name, style: onest(15, weight: 700, color: Mid.ink)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    left,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: onest(14, weight: 600, color: Mid.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: right is _ColumnTitles
+                ? right!
+                : Padding(
+                    padding: EdgeInsets.only(left: 24, right: w.end),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: right,
+                    ),
+                  ),
+          ),
+        ],
+      );
+    },
+  );
+}
 
-/// The room a recurring payment's date takes before its name. Its name's
-/// column is that much narrower, so its bar starts where every row's does
-/// (#764).
+/// Assigned and Spent, over their columns.
+class _ColumnTitles extends StatelessWidget {
+  const _ColumnTitles({required this.assigned});
+  final String assigned;
+
+  @override
+  Widget build(BuildContext context) {
+    Text title(String text) => Text(
+      text,
+      textAlign: TextAlign.right,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: onest(13, color: Mid.ink2),
+    );
+    return Row(
+      children: [
+        Expanded(child: title(assigned)),
+        SizedBox(width: 136, child: title(context.t.planSpent)),
+        const SizedBox(width: 40),
+      ],
+    );
+  }
+}
+
+/// The list, with the columns' [titles] still at its top right while it
+/// scrolls: on the line of the section's name that stands there.
+class _UnderTitles extends StatelessWidget {
+  const _UnderTitles({required this.titles, required this.child});
+  final Widget? titles;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final w = _rowWidths(box.maxWidth - 48);
+      return Stack(
+        children: [
+          Positioned.fill(child: child),
+          if (titles case final titles?)
+            Positioned(
+              top: 0,
+              left: 24 + w.name + w.left,
+              right: 12,
+              height: _headHeight,
+              child: IgnorePointer(
+                child: Container(
+                  key: const ValueKey('budget-titles'),
+                  color: Mid.panel,
+                  padding: const EdgeInsets.only(right: 12),
+                  child: titles,
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// The room a recurring payment's or goal's date takes before its name.
 const double _dueWidth = 48;
-
-const double _barNameShare = 0.3;
-const double _barNameMin = 170;
-const double _barNameMax = 300;
 
 /// Under the categories: this period's Assigned, Spent and Left added up,
 /// one row per currency among them (#273). Spent opens the
@@ -2243,7 +2220,6 @@ class _TotalsRow extends StatelessWidget {
     required this.clearLabel,
     this.clearKey,
     this.onClear,
-    this.showFrom = false,
   });
   final int assigned;
   final int spent;
@@ -2260,114 +2236,157 @@ class _TotalsRow extends StatelessWidget {
   final String clearLabel;
   final Key? clearKey;
 
-  /// The From October column is shown; it has no total here, as Left
-  /// has none.
-  final bool showFrom;
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return CustomPaint(
-      foregroundPainter: _ColumnLines(Mid.ink3, from: showFrom),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 40),
-        // Set a little apart, so it reads as the list's foot and not as
-        // the bills' own total (budget review).
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: Mid.rule)),
-        ),
-        child: Row(
-          children: [
-            Text(t.planTotal, style: onest(13, weight: 600, color: Mid.ink2)),
-            const SizedBox(width: 12),
-            // Takes what the row has left, and ends in an ellipsis where
-            // a long label (Mongolian, by pay) has less than it needs.
-            Expanded(
-              child: switch (onClear) {
-                null => const SizedBox(),
-                final onClear => Align(
+    return LayoutBuilder(
+      builder: (context, box) {
+        final w = _rowWidths(box.maxWidth - 24);
+        return Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          // Set a little apart, so it reads as the list's foot and not as
+          // the bills' own total (budget review).
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: Mid.rule)),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: w.name,
+                child: Row(
+                  children: [
+                    Text(
+                      t.planTotal,
+                      style: onest(13, weight: 600, color: Mid.ink2),
+                    ),
+                    const SizedBox(width: 12),
+                    // Takes what the row has left, and ends in an ellipsis
+                    // where a long label (Mongolian, by pay) has less than it
+                    // needs.
+                    if (onClear case final onClear?)
+                      Flexible(
+                        child: Hoverable(
+                          key: clearKey,
+                          onTap: onClear,
+                          builder: (hover) => Text(
+                            clearLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: onest(13, color: hover ? Mid.ink : Mid.blue),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: w.left,
+                child: Align(
                   alignment: Alignment.centerRight,
-                  child: Hoverable(
-                    key: clearKey,
-                    onTap: onClear,
-                    builder: (hover) => Text(
-                      clearLabel,
+                  child: Shrink(
+                    Text(
+                      left < 0
+                          ? t.budgetOverspentBy(
+                              formatGlance(-left, up: true, currency: currency),
+                            )
+                          : t.planMoveLeft(
+                              formatGlance(left, currency: currency),
+                            ),
+                      key: ValueKey('total-left-${currency.code}'),
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: onest(13, color: hover ? Mid.ink : Mid.blue),
+                      style: onest(
+                        14.5,
+                        weight: 600,
+                        tabular: true,
+                        color: short || left < 0
+                            ? Mid.coral
+                            : left == 0
+                            ? Mid.ink3
+                            : Mid.ink2,
+                      ),
                     ),
                   ),
                 ),
-              },
-            ),
-            if (showFrom) const SizedBox(width: _amountWidth),
-            SizedBox(
-              width: _amountWidth,
-              child: Container(
-                alignment: Alignment.centerRight,
-                // Under the rows' amounts, whose field has this much around
-                // them.
-                padding: const EdgeInsets.only(right: 9),
-                child: Money(
-                  assigned,
-                  key: ValueKey('total-assigned-${currency.code}'),
-                  size: 13.5,
-                  weight: 600,
-                  currency: currency,
-                  color: Mid.ink2,
+              ),
+              SizedBox(
+                width: w.assigned,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Shrink(
+                    Text(
+                      formatGlance(assigned, currency: currency),
+                      key: ValueKey('total-assigned-${currency.code}'),
+                      maxLines: 1,
+                      style: onest(
+                        14.5,
+                        weight: 600,
+                        tabular: true,
+                        color: Mid.ink2,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            SizedBox(
-              width: _amountWidth,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Tooltip(
-                  message: t.planShowTheseRows,
-                  waitDuration: const Duration(milliseconds: 500),
-                  child: Hoverable(
+              SizedBox(
+                width: w.spent,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _SpentAmount(
+                    spent,
                     key: ValueKey('total-spent-${currency.code}'),
+                    currency: currency,
+                    weight: 600,
                     onTap: onShowRows,
-                    builder: (hover) => Money(
-                      spent.abs(),
-                      sign: spent < 0
-                          ? MoneySign.plusForPositive
-                          : MoneySign.none,
-                      size: 13.5,
-                      weight: 600,
-                      currency: currency,
-                      color: hover ? Mid.blue : Mid.ink2,
-                    ),
                   ),
                 ),
               ),
-            ),
-            SizedBox(
-              width: _leftWidth,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Money(
-                  left,
-                  key: ValueKey('total-left-${currency.code}'),
-                  size: 13.5,
-                  weight: 600,
-                  currency: currency,
-                  color: short || left < 0
-                      ? Mid.coral
-                      : left == 0
-                      ? Mid.ink3
-                      : Mid.green,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12 + 28),
-          ],
-        ),
-      ),
+              SizedBox(width: w.end),
+            ],
+          ),
+        );
+      },
     );
   }
+}
+
+/// Spent on a row or in the total: what went out, with no sign, or a plus
+/// when more came back than was spent. A click shows its rows.
+class _SpentAmount extends StatelessWidget {
+  const _SpentAmount(
+    this.spent, {
+    super.key,
+    required this.currency,
+    required this.onTap,
+    this.weight = 400,
+  });
+  final int spent;
+  final Currency currency;
+  final VoidCallback onTap;
+  final int weight;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: context.t.planShowTheseRows,
+    waitDuration: const Duration(milliseconds: 500),
+    child: Hoverable(
+      onTap: onTap,
+      builder: (hover) => Shrink(
+        Text(
+          '${spent < 0 ? '+' : ''}'
+          '${formatGlance(spent.abs(), up: spent > 0, currency: currency)}',
+          maxLines: 1,
+          style: onest(
+            14.5,
+            weight: weight,
+            tabular: true,
+            color: hover ? Mid.blue : (spent == 0 ? Mid.ink3 : Mid.ink2),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 enum _BudgetTab { spending, income }
@@ -3066,43 +3085,45 @@ class _CategoryRow extends StatefulWidget {
     required this.onEmoji,
     this.line,
     this.short = false,
-    this.toward,
-    this.showFrom = false,
+    this.saved = false,
+    this.tone = shared.RowTone.plain,
+    this.asked,
+    this.shortBy = 0,
+    this.aside,
+    this.carried,
     this.ahead,
     this.planNote,
-    this.readyShorter,
     this.billState,
     this.dueDay,
     this.dueQuiet = false,
-    this.billBehind = false,
     this.flags = const [],
     this.onMoveOpen,
     this.moving,
-    this.underPlan,
-    this.bar,
-    this.usedWords,
     this.bill = false,
-    this.buildingUp = false,
-    this.ready,
-    this.readyWords,
-    this.partIn,
   });
   final AccountInfo category;
 
-  /// The bar after its name (#460, #465): how much of what it had this
-  /// period is left, 0 to 1, and whether it spent past it. Null, no bar (a
-  /// bill, or nothing to picture). [usedWords] is the bar's tooltip,
-  /// "₮612,300 of ₮900,000 spent".
-  final ({double left, bool over})? bar;
-  final String? usedWords;
+  /// The Safety net's, under Saved.
+  final bool saved;
+
+  /// What its amounts say about its plan: gold is short of it by [shortBy],
+  /// and [asked] is what this period was to assign (#856).
+  final shared.RowTone tone;
+  final int? asked;
+  final int shortBy;
+
+  /// What is set aside for a payment, of its [whole], or saved for a goal,
+  /// whose whole isn't said here. Null on a row not saving for one now
+  /// (paid, skipped, ended, not begun), which says what it holds.
+  final ({int amount, shared.RowTone tone, int? whole})? aside;
+
+  /// "Includes ₮300,000 from before 09.16", said when what's left is
+  /// pointed at: Assigned less Spent isn't all of it.
+  final String? carried;
 
   /// Saving for a bill, listed under Bills: its Left is quieter, since
   /// that money is spoken for (owner, 2026-10-07, on the phone).
   final bool bill;
-
-  /// As needed, but built up for something later (car repairs): the row
-  /// says so, or what it holds reads as money to spend this month.
-  final bool buildingUp;
 
   /// Opens the list under the row that moves money, [inward] or out
   /// (#764), or closes it when it's open that way; null with nothing to
@@ -3112,10 +3133,6 @@ class _CategoryRow extends StatefulWidget {
   /// That list is open under the row, with money coming in (true) or
   /// going out; null, it's closed.
   final bool? moving;
-
-  /// "₮8,000 under plan": Assigned is short of the plan's part by this,
-  /// with money already in it. Said in gray, with no link.
-  final String? underPlan;
 
   /// It's open in Edit under the row.
   final bool open;
@@ -3136,36 +3153,11 @@ class _CategoryRow extends StatefulWidget {
   /// With a plan: what it says under the name (rule 27).
   final PlanNote? planNote;
 
-  /// [readyWords] without the goal's name, for a row short of room (#425).
-  final String? readyShorter;
-
-  /// A bill's one spot (#365): "Late", "Skipped", "paid 10.13", "₮200,000
-  /// short"; null says nothing. [billBehind] (short) is in full ink. Its
-  /// account put away is a warning, as on any row (#483).
+  /// A bill's one spot (#365): "Late", "Skipped", "paid 10.13"; null says
+  /// nothing.
   final String? billState;
-  final bool billBehind;
 
-  /// A recurring payment or goal still being saved for (#764, the owner's
-  /// pick A of three, 2026-12-14: "It isn't readily apparent when something
-  /// (like rent spanning three months) is fully funded"): how much of the
-  /// whole payment is in the category, 0 to 1, drawn as the bar every other
-  /// row has, gold while it fills and whole and green when [all] of it is
-  /// there. Null on a row that isn't saving for one now (paid, skipped,
-  /// ended, not begun), which reads as it did.
-  final ({double share, bool all})? ready;
-
-  /// Beside [ready], in place of the payment's amount alone:
-  /// "₮1,000,000 of ₮1,500,000 ready", or "All ₮1,500,000 ready".
-  final String? readyWords;
-
-  /// "December's part is in": this period's part is assigned and the whole
-  /// payment isn't ready yet, so a row with nothing to do says so rather
-  /// than saying nothing. It was a white mark on the bar in the sketch
-  /// (owner, 2026-12-14: "What are those little vertical white lines for,
-  /// though?": said in words instead).
-  final String? partIn;
-
-  /// A recurring payment's date, MM.DD, before its name; '' for none yet,
+  /// A recurring payment's or goal's date, MM.DD, before its name; '' for none yet,
   /// null on any other row. [dueQuiet]: paid or skipped, in the quieter ink.
   final String? dueDay;
   final bool dueQuiet;
@@ -3183,15 +3175,8 @@ class _CategoryRow extends StatefulWidget {
   /// Assigned, Spent and Left for the period on screen.
   final EnvelopeLine? line;
 
-  /// The From October column is shown, before Assigned: what it held
-  /// when the period began, blank when that was nothing.
-  final bool showFrom;
-
   /// The budget is short in this row's currency: Left isn't green.
   final bool short;
-
-  /// The Safety net's: "₮700,000 of ₮1,800,000", beside its bar.
-  final String? toward;
 
   /// "₮100,000 past this pay period's part, which November's money still
   /// covers": said when Left, which is then not red (#468), is pointed
@@ -3243,7 +3228,8 @@ class _CategoryRowState extends State<_CategoryRow> {
     // What the row says after its name, in the order it reads; `rank` is
     // which is kept when there's room for one: a warning, then Late, then
     // any other word (the committee, 2026-11-16).
-    final state = oneLine ? widget.billState : note?.state;
+    // Behind and on track are said by the amounts (#856).
+    final state = oneLine ? widget.billState : null;
     // Green has money, coral is short (#326). A repeating goal's run over
     // is the next one's, worked out again: ordinary ink (#425).
     final line = widget.line;
@@ -3252,47 +3238,14 @@ class _CategoryRowState extends State<_CategoryRow> {
         line.left < 0 &&
         widget.ahead == null &&
         -line.left > (line.plan?.overrun ?? 0);
+    // A gold amount says what would put it right, and a click on it opens
+    // Assigned to do it.
+    final fix = widget.shortBy <= 0
+        ? null
+        : t.budgetAssignMore(
+            formatGlance(widget.shortBy, up: true, currency: widget.currency),
+          );
     final said = <_Said>[
-      if (widget.buildingUp)
-        (
-          key: ValueKey('building-up-${c.id}'),
-          text: t.planBuildingUp,
-          style: onest(12, color: Mid.green),
-          tip: planText,
-          onTap: null,
-          rank: 3,
-          tick: false,
-          shorter: null,
-        ),
-      // A bill's amount, or how much of it is ready (#764).
-      if (oneLine)
-        (
-          key: ValueKey('plan-note-${c.id}'),
-          text: widget.readyWords ?? note!.amount,
-          style: onest(12.5, color: Mid.ink2, tabular: true),
-          tip: '${note!.text}\n${t.planEditTip}',
-          onTap: widget.onPlan,
-          rank: 4,
-          tick: widget.ready?.all ?? false,
-          // Without room for the count, a goal's without its name, then
-          // the payment's amount alone.
-          shorter: widget.readyWords == null
-              ? null
-              : widget.readyShorter ?? note.amount,
-        ),
-      // This period's part is in: the first to give way.
-      if (oneLine)
-        if (widget.partIn case final words?)
-          (
-            key: ValueKey('plan-part-in-${c.id}'),
-            text: words,
-            style: onest(12, color: Mid.ink2),
-            tip: null,
-            onTap: null,
-            rank: 5,
-            tick: false,
-            shorter: null,
-          ),
       for (final (i, f) in widget.flags.indexed)
         (
           key: ValueKey('line-flag-${c.id}-$i'),
@@ -3301,62 +3254,112 @@ class _CategoryRowState extends State<_CategoryRow> {
           tip: f.text,
           onTap: f.onTap,
           rank: 0,
-          tick: false,
-          shorter: null,
-        ),
-      // Said beside its bar, in the color of its Left (owner, 2026-12-24,
-      // in place of a line at the top of the page).
-      if (overspent && !oneLine)
-        (
-          key: ValueKey('overspent-${c.id}'),
-          text: t.planKeyOverspent,
-          style: onest(12.5, color: Mid.coral),
-          tip: widget.usedWords,
-          onTap: null,
-          rank: 1,
-          tick: false,
-          shorter: null,
-        ),
-      if (widget.toward case final words?)
-        (
-          key: ValueKey('toward-${c.id}'),
-          text: words,
-          style: onest(12.5, color: Mid.ink2, tabular: true),
-          tip: null,
-          onTap: null,
-          rank: 3,
-          tick: false,
-          shorter: null,
         ),
       if (state != null)
         (
           key: ValueKey('plan-state-${c.id}'),
           text: state,
-          style: onest(
-            12,
-            color: (oneLine ? widget.billBehind : note!.behind)
-                ? Mid.ink
-                : Mid.ink2,
-            tabular: true,
-          ),
+          style: onest(12, color: Mid.ink2, tabular: true),
           tip: planText,
           onTap: null,
           rank: state == t.planBillLate ? 1 : 3,
-          tick: false,
-          shorter: null,
-        ),
-      if (widget.underPlan case final amount?)
-        (
-          key: ValueKey('plan-under-${c.id}'),
-          text: t.planUnderPlan(amount),
-          style: onest(12, color: Mid.ink3, tabular: true),
-          tip: planText,
-          onTap: null,
-          rank: 4,
-          tick: false,
-          shorter: null,
         ),
     ];
+    final spokenFor = widget.bill || widget.saved;
+    final size = spokenFor ? 14.5 : 17.0;
+    Widget leftOf(EnvelopeLine line) {
+      final aside = overspent ? null : widget.aside;
+      final tone = aside?.tone ?? widget.tone;
+      final gold =
+          !overspent &&
+          spokenFor &&
+          fix != null &&
+          tone == shared.RowTone.short;
+      final color = overspent
+          ? Mid.coral
+          : aside == null && line.left < 0
+          ? Mid.ink
+          : (aside?.amount ?? line.left) == 0 && !gold
+          ? Mid.ink3
+          : gold
+          ? Mid.gold
+          : spokenFor && tone == shared.RowTone.plain
+          ? Mid.ink2
+          : toneColor(shared.RowTone.enough, over: widget.short);
+      final whole = aside?.whole;
+      final amount = Shrink(
+        key: ValueKey('left-${c.id}'),
+        Text.rich(
+          whole != null
+              ? twoAmounts(
+                  t.planFundOf,
+                  first: formatGlance(aside!.amount, currency: widget.currency),
+                  second: formatGlance(
+                    whole,
+                    up: true,
+                    currency: widget.currency,
+                  ),
+                  size: size,
+                  color: color,
+                )
+              : TextSpan(
+                  text: leftWords(
+                    t,
+                    // A repeating goal's run over is the next one's (#425).
+                    overspent
+                        ? line.left + (line.plan?.overrun ?? 0)
+                        : aside?.amount ?? line.left,
+                    overspent: overspent,
+                    currency: widget.currency,
+                  ),
+                  style: onest(
+                    size,
+                    weight: spokenFor ? 600 : 650,
+                    color: color,
+                    tabular: true,
+                  ),
+                ),
+          maxLines: 1,
+          softWrap: false,
+        ),
+      );
+      if (gold) {
+        return _GoldSays(
+          words: fix,
+          after: true,
+          child: Hoverable(
+            key: ValueKey('fix-${c.id}'),
+            onTap: widget.onEdit,
+            builder: (hover) => _Outlined(on: hover, child: amount),
+          ),
+        );
+      }
+      return _MoveLeft(
+        key: ValueKey('move-${c.id}'),
+        rowHover: _hover,
+        open: widget.moving != null,
+        category: c,
+        left: line.left,
+        // Open: a click closes it, whichever way.
+        onOpen: switch (widget.onMoveOpen) {
+          null => null,
+          final open => () => open(widget.moving ?? line.left <= 0),
+        },
+        // Said first when it's pointed at: spent ahead by a paycheck; or,
+        // on a bill holding money, what that money is for (it was a line
+        // under the Bills heading, #482); then what came from before.
+        says: switch ([
+          ?(widget.ahead ??
+              (widget.bill && line.left > 0 ? t.planBillLeftTip : null)),
+          ?widget.carried,
+        ]) {
+          [] => null,
+          final all => all.join('\n'),
+        },
+        child: amount,
+      );
+    }
+
     return MenuAnchor(
       controller: _menu,
       style: _menuStyle,
@@ -3368,6 +3371,12 @@ class _CategoryRowState extends State<_CategoryRow> {
         _categoryMenu(
           t,
           onEdit: widget.onOpen,
+          // A click on a gold amount assigns, so moving money out of a goal
+          // that's short is here.
+          onMove: switch (widget.onMoveOpen) {
+            null => null,
+            final open => () => open((line?.left ?? 0) <= 0),
+          },
           // The app's own Safety net stays, as Income does.
           onDelete: isSafetyNet(widget.category) ? null : widget.onDelete,
         ),
@@ -3379,213 +3388,131 @@ class _CategoryRowState extends State<_CategoryRow> {
           behavior: HitTestBehavior.opaque,
           onTap: _tap,
           onSecondaryTapDown: (d) => _menu.open(position: d.localPosition),
-          child: CustomPaint(
-            foregroundPainter: widget.line == null
-                ? null
-                : _ColumnLines(Mid.ink3, from: widget.showFrom),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 40),
-              padding: EdgeInsets.symmetric(
-                horizontal: 12,
-                // Every row is one height (owner, 2026-11-16, #471, #483).
-                vertical: 0,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: EdgeInsets.symmetric(
+              horizontal: 12,
+              // Every row is one height (owner, 2026-11-16, #471, #483).
+              vertical: 0,
+            ),
+            decoration: BoxDecoration(
+              color: Color.alphaBlend(
+                _hover || _menu.isOpen ? Mid.rowHover : Colors.transparent,
+                widget.striped ? Mid.stripe : Colors.transparent,
               ),
-              decoration: BoxDecoration(
-                color: Color.alphaBlend(
-                  _hover || _menu.isOpen ? Mid.rowHover : Colors.transparent,
-                  widget.striped ? Mid.stripe : Colors.transparent,
-                ),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  if (widget.dueDay case final day?)
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final w = _rowWidths(box.maxWidth);
+                return Row(
+                  children: [
                     SizedBox(
-                      width: _dueWidth,
-                      child: Text(
-                        day,
-                        key: ValueKey('due-${c.id}'),
-                        style: onest(
-                          13.5,
-                          color: widget.dueQuiet ? Mid.ink3 : Mid.ink2,
-                          tabular: true,
-                        ),
-                      ),
-                    ),
-                  // Its emoji, chosen here (#486, sketch C): the spot is
-                  // kept on every row so names line up, and shows a +
-                  // while the pointer is on a row with none.
-                  EmojiButton(
-                    key: ValueKey('emoji-${c.id}'),
-                    emoji: splitEmoji(c.name).emoji,
-                    showEmpty: _hover,
-                    enabled: !widget.open,
-                    onPick: widget.onEmoji,
-                  ),
-                  const SizedBox(width: 8),
-                  // Its name, then the one spot that says what the row
-                  // needs (#483): never a second line.
-                  Expanded(
-                    child: _NameAndSpot(
-                      category: c,
-                      bill: oneLine,
-                      dueWide: widget.dueDay == null ? 0 : _dueWidth,
-                      planText: widget.planNote?.text,
-                      // A payment's bar is how much of it is ready
-                      // (#764); its words are the plan's sentence.
-                      bar: oneLine
-                          ? switch (widget.ready) {
-                              final r? => (left: r.share, over: false),
-                              null => null,
-                            }
-                          : widget.bar,
-                      usedWords: oneLine ? planText : widget.usedWords,
-                      said: said,
-                    ),
-                  ),
-                  if (widget.line case final line?) ...[
-                    // Always in the row, no width when not shown, so
-                    // Assigned's field keeps its place, and what is being
-                    // typed in it, when the column comes or goes.
-                    SizedBox(
-                      width: widget.showFrom ? _amountWidth : 0,
-                      child: !widget.showFrom || line.fromBefore == 0
-                          ? null
-                          : Align(
-                              alignment: Alignment.centerRight,
-                              // Short coming in is coral while the
-                              // row is still short, as Left is; made
-                              // up, or spent ahead by a paycheck
-                              // (#468), it's ordinary ink with a minus.
-                              child: Money(
-                                line.fromBefore,
-                                key: ValueKey('from-${c.id}'),
-                                size: 13.5,
-                                currency: widget.currency,
-                                color:
-                                    line.fromBefore < 0 &&
-                                        line.left < 0 &&
-                                        widget.ahead == null
-                                    ? Mid.coral
-                                    : Mid.ink2,
-                              ),
-                            ),
-                    ),
-                    SizedBox(
-                      width: _amountWidth,
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: _AssignField(
-                          key: ValueKey('assigned-${c.id}'),
-                          amount: line.assigned,
-                          currency: widget.currency,
-                          editing: widget.editing,
-                          onEdit: widget.onEdit,
-                          onDone: widget.onAssign,
-                          planText: planText,
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: _amountWidth,
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: Tooltip(
-                          message: t.planShowTheseRows,
-                          waitDuration: const Duration(milliseconds: 500),
-                          child: Hoverable(
-                            key: ValueKey('spent-${c.id}'),
-                            onTap: widget.onShowRows,
-                            // Spending reads as what was spent, no sign; more
-                            // back than spent shows as a plus.
-                            builder: (hover) => Money(
-                              line.spent.abs(),
-                              sign: line.spent < 0
-                                  ? MoneySign.plusForPositive
-                                  : MoneySign.none,
-                              size: 13.5,
-                              currency: widget.currency,
-                              color: hover
-                                  ? Mid.blue
-                                  : (line.spent == 0 ? Mid.ink3 : Mid.ink2),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: _leftWidth,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      width: widget.line == null
+                          ? box.maxWidth - w.end
+                          : w.name,
+                      child: Row(
                         children: [
-                          _MoveLeft(
-                            key: ValueKey('move-${c.id}'),
-                            rowHover: _hover,
-                            open: widget.moving != null,
-                            category: c,
-                            left: line.left,
-                            // Open: a click closes it, whichever way.
-                            onOpen: switch (widget.onMoveOpen) {
-                              null => null,
-                              final open => () => open(
-                                widget.moving ?? line.left <= 0,
+                          if (widget.dueDay case final day?)
+                            SizedBox(
+                              width: _dueWidth,
+                              child: Text(
+                                day,
+                                key: ValueKey('due-${c.id}'),
+                                style: onest(
+                                  13.5,
+                                  color: widget.dueQuiet ? Mid.ink3 : Mid.ink2,
+                                  tabular: true,
+                                ),
                               ),
-                            },
-                            // Said first when Left is pointed at: spent
-                            // ahead by a paycheck; or, on a bill holding
-                            // money, what that money is for (it was a
-                            // line under the Bills heading, #482).
-                            says:
-                                widget.ahead ??
-                                (widget.bill && line.left > 0
-                                    ? t.planBillLeftTip
-                                    : null),
-                            child: Money(
-                              line.left,
-                              key: ValueKey('left-${c.id}'),
-                              size: 13.5,
-                              // A bill's money is spoken for: quieter.
-                              weight: widget.bill ? 400 : 600,
-                              currency: widget.currency,
-                              // With the budget short, none of it is
-                              // sure to be there: not green.
-                              color: overspent
-                                  ? Mid.coral
-                                  : line.left < 0
-                                  ? Mid.ink
-                                  : line.left == 0
-                                  ? Mid.ink3
-                                  : widget.short
-                                  ? Mid.ink2
-                                  : Mid.green,
+                            ),
+                          // Its emoji, chosen here (#486, sketch C): the spot is
+                          // kept on every row so names line up, and shows a +
+                          // while the pointer is on a row with none.
+                          EmojiButton(
+                            key: ValueKey('emoji-${c.id}'),
+                            emoji: splitEmoji(c.name).emoji,
+                            showEmpty: _hover,
+                            enabled: !widget.open,
+                            onPick: widget.onEmoji,
+                          ),
+                          const SizedBox(width: 8),
+                          // Its name, then the one spot that says what the row
+                          // needs (#483): never a second line.
+                          Expanded(
+                            child: _NameAndSpot(
+                              category: c,
+                              planText: planText,
+                              said: said,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                  const SizedBox(width: 12),
-                  Hoverable(
-                    key: ValueKey('category-menu-${c.id}'),
-                    focusNode: widget.menuFocus,
-                    onTap: () => _menu.isOpen ? _menu.close() : _menu.open(),
-                    builder: (hover) => Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: hover ? Mid.raised : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
+                    if (widget.line case final line?) ...[
+                      SizedBox(
+                        width: w.left,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: leftOf(line),
+                        ),
                       ),
-                      child: Icon(
-                        Icons.more_horiz_rounded,
-                        size: 18,
-                        color: hover || _hover ? Mid.ink2 : Mid.ink3,
+                      SizedBox(
+                        width: w.assigned,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: _AssignField(
+                            key: ValueKey('assigned-${c.id}'),
+                            amount: line.assigned,
+                            asked: widget.asked,
+                            color: line.assigned == 0 && widget.shortBy <= 0
+                                ? Mid.ink3
+                                : toneColor(widget.tone, over: widget.short),
+                            shortBy: widget.shortBy,
+                            fix: fix,
+                            currency: widget.currency,
+                            editing: widget.editing,
+                            onEdit: widget.onEdit,
+                            onDone: widget.onAssign,
+                            planText: planText,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: w.spent,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: _SpentAmount(
+                            line.spent,
+                            key: ValueKey('spent-${c.id}'),
+                            currency: widget.currency,
+                            onTap: widget.onShowRows,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 12),
+                    Hoverable(
+                      key: ValueKey('category-menu-${c.id}'),
+                      focusNode: widget.menuFocus,
+                      onTap: () => _menu.isOpen ? _menu.close() : _menu.open(),
+                      builder: (hover) => Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: hover ? Mid.raised : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.more_horiz_rounded,
+                          size: 18,
+                          color: hover || _hover ? Mid.ink2 : Mid.ink3,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -3613,52 +3540,25 @@ typedef _MoveChoice = ({
   bool buildingUp,
 });
 
-/// A category's name and, after it, the one spot that says what its row
-/// needs, on one line (owner, 2026-11-16, of the lines that sat under a
-/// name: "let's find another way of putting them on the row without
-/// impacting the height"; pick 1 of three, #483).
-///
-/// After the name: the bar, then what [said] holds. When there isn't room
-/// for all of it, the lowest `rank` stays and the bar is the first to go,
-/// so at the window's smallest the spot holds a warning if there is one,
-/// otherwise the bar. A payment's bar is how
-/// much of it is ready (#764), so it stays ahead of the payment's amount
-/// and anything less needed. A long name is cut, never wrapped, and the
-/// note the person wrote is a mark after it; each says the whole of
-/// itself when pointed at.
+/// A category's name, and after it what its amounts can't say, on one line
+/// (#483): a warning, or that a payment is late, skipped or paid. When there
+/// isn't room for all of it, the lowest `rank` stays. A long name is cut,
+/// never wrapped, and the note the person wrote is a mark after it; each
+/// says the whole of itself when pointed at.
 class _NameAndSpot extends StatelessWidget {
   const _NameAndSpot({
     required this.category,
-    required this.bill,
-    required this.dueWide,
     required this.planText,
-    required this.bar,
-    required this.usedWords,
     required this.said,
   });
 
   final AccountInfo category;
 
-  /// A bill's row: with no bar, the name is as wide as it is; with one
-  /// (it is being saved for, #764), the name's column ends where every
-  /// other row's does, so the bars stand in one line down the page.
-  final bool bill;
-
-  /// What the row's date took before the name: [_dueWidth] on a recurring
-  /// payment's row, nothing on a goal's or any other, so every bar starts
-  /// at one place.
-  final double dueWide;
-
   /// The plan's whole sentence.
   final String? planText;
-  final ({double left, bool over})? bar;
-  final String? usedWords;
   final List<_Said> said;
 
   static const _noteMark = 20.0;
-
-  /// A tick after a row's words, and the gap before it.
-  static const _tickWide = 20.0;
 
   @override
   Widget build(BuildContext context) {
@@ -3675,11 +3575,11 @@ class _NameAndSpot extends StatelessWidget {
       textScaler: scaler,
       maxLines: 1,
     )..layout()).width.ceilToDouble();
-    final nameStyle = onest(13.5);
+    final nameStyle = onest(14.5);
 
-    Widget say(_Said s, {bool short = false}) {
+    Widget say(_Said s) {
       Text text(bool hover) => Text(
-        short ? s.shorter! : s.text,
+        s.text,
         key: s.onTap == null ? s.key : null,
         maxLines: 1,
         softWrap: false,
@@ -3692,29 +3592,13 @@ class _NameAndSpot extends StatelessWidget {
       final Widget words = s.onTap == null
           ? text(false)
           : Hoverable(key: s.key, onTap: s.onTap, builder: text);
-      // All of a payment is ready: a green tick after the words (#764).
-      final Widget child = !s.tick
-          ? words
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(child: words),
-                const SizedBox(width: _tickWide - 15),
-                Icon(
-                  Icons.check_rounded,
-                  key: ValueKey('ready-tick-${c.id}'),
-                  size: 15,
-                  color: Mid.green,
-                ),
-              ],
-            );
       final tip = s.tip;
       return tip == null || tip.isEmpty
-          ? child
+          ? words
           : Tooltip(
               message: tip,
               waitDuration: const Duration(milliseconds: 400),
-              child: child,
+              child: words,
             );
     }
 
@@ -3723,83 +3607,34 @@ class _NameAndSpot extends StatelessWidget {
         final width = box.maxWidth;
         final note = c.note;
         final nameWide =
-            wide(words, nameStyle) + (note == null ? 0 : _noteMark);
-        // The name's column: the same down the list, so every bar and
-        // every word after a name starts at one place; a bill's is as
-        // wide as its name.
-        final double cell = bill && bar == null
-            ? (nameWide + 1).clamp(0.0, width / 2)
-            // Less what its date took before the name.
-            : (((width + dueWide) * _barNameShare).clamp(
-                        _barNameMin,
-                        _barNameMax,
-                      ) -
-                      dueWide)
-                  .clamp(0.0, width);
-        final cut = nameWide > cell + 0.5;
-        final room = (width - cell - 12 - 20).clamp(0.0, width);
-        // What fits, the most needed first.
+            wide(words, nameStyle) + 1 + (note == null ? 0 : _noteMark);
+        // The name gives up at most half of the room to what's said.
         final byRank = [for (final (i, s) in said.indexed) (i, s)]
           ..sort(
             (a, b) => a.$2.rank != b.$2.rank
                 ? a.$2.rank.compareTo(b.$2.rank)
                 : a.$1.compareTo(b.$1),
           );
+        const gap = 10.0;
+        final room = width - (nameWide < width / 2 ? nameWide : width / 2);
         final kept = <int>{};
-        final shorter = <int>{};
         var used = 0.0;
-        // Every bar on the page is one length (#465), shorter in a
-        // narrower window.
-        final barLong = ((width + dueWide) * _barShare).clamp(_barMin, _barMax);
-        var barWide = 0.0;
-        var showBar = false;
-        // A warning or a link that found no room: it shows cut, below,
-        // and no bar takes its place.
-        var missed = false;
-        void fitBar() {
-          final long = room < barLong ? room : barLong;
-          final need = long + (kept.isEmpty ? 0 : 12);
-          if (bar == null ||
-              showBar ||
-              (missed && kept.isEmpty) ||
-              long < 40 ||
-              used + need > room) {
-            return;
-          }
-          showBar = true;
-          barWide = long;
-          used += need;
-        }
-
         for (final (i, s) in byRank) {
-          if (s.rank >= 4) {
-            // A payment's bar comes before its amount (#764): how much
-            // is ready is what the row is asked. Any other row's bar is
-            // the first thing to go.
-            if (bill) fitBar();
-          }
-          double need(String text) =>
-              wide(text, s.style) +
-              1 +
-              (s.tick ? _tickWide : 0) +
-              (kept.isEmpty && !showBar ? 0 : 12);
-          if (used + need(s.text) <= room) {
+          final need = wide(s.text, s.style) + 1 + gap;
+          if (used + need <= room) {
             kept.add(i);
-            used += need(s.text);
-          } else if (s.shorter case final less?
-              when used + need(less) <= room) {
-            kept.add(i);
-            shorter.add(i);
-            used += need(less);
-          } else if (s.rank < 4) {
-            missed = true;
+            used += need;
           }
         }
-        fitBar();
         // Not even one fits: the most needed shows anyway, cut, with its
-        // sentence when pointed at. A payment's bar alone is enough.
-        final squeezed = kept.isEmpty && byRank.isNotEmpty && !showBar;
-        if (squeezed) kept.add(byRank.first.$1);
+        // sentence when pointed at.
+        final squeezed = kept.isEmpty && byRank.isNotEmpty;
+        if (squeezed) {
+          kept.add(byRank.first.$1);
+          used = room;
+        }
+        final cell = (width - used).clamp(0.0, nameWide);
+        final cut = nameWide > cell + 0.5;
         // Pointed at, the name says what was cut, and the plan when
         // nothing on the row carries it.
         final carried = said.indexed.any(
@@ -3828,6 +3663,7 @@ class _NameAndSpot extends StatelessWidget {
                     child: nameTip.isEmpty
                         ? name
                         : Tooltip(
+                            key: ValueKey('name-says-${c.id}'),
                             message: nameTip,
                             waitDuration: const Duration(milliseconds: 600),
                             child: name,
@@ -3851,31 +3687,81 @@ class _NameAndSpot extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            if (showBar)
-              SizedBox(
-                width: barWide,
-                child: UsedBar(
-                  key: ValueKey('used-${c.id}'),
-                  left: bar!.left,
-                  over: bar!.over,
-                  words: usedWords,
-                ),
-              ),
-            for (final (n, i) in (kept.toList()..sort()).indexed) ...[
-              if (n > 0 || showBar) SizedBox(width: n == 0 ? 12 : 10),
+            for (final i in kept.toList()..sort()) ...[
+              const SizedBox(width: gap),
               // Each has the room it was measured for; only one that
               // doesn't fit gives way.
-              squeezed
-                  ? Flexible(child: say(said[i]))
-                  : say(said[i], short: shorter.contains(i)),
+              squeezed ? Flexible(child: say(said[i])) : say(said[i]),
             ],
-            const SizedBox(width: 20),
           ],
         );
       },
     );
   }
+}
+
+/// What a gold amount says when it's pointed at (#856, the owner's words):
+/// beside it, in the gap between the two columns, so it covers neither the
+/// row under it nor an amount. [after] it for what's saved, before it for
+/// Assigned.
+class _GoldSays extends StatelessWidget {
+  const _GoldSays({
+    required this.words,
+    required this.after,
+    required this.child,
+  });
+  final String words;
+  final bool after;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: words,
+    waitDuration: const Duration(milliseconds: 250),
+    constraints: const BoxConstraints(maxWidth: 196),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    textStyle: onest(13, weight: 600, height: 1.4, color: Mid.ink),
+    decoration: BoxDecoration(
+      color: Mid.raised,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: Mid.rule),
+    ),
+    positionDelegate: (at) {
+      final side = at.targetSize.width / 2 + 10;
+      final x = after
+          ? at.target.dx + side
+          : at.target.dx - side - at.tooltipSize.width;
+      final y = at.target.dy - at.tooltipSize.height / 2;
+      double within(double v, double most) => v.clamp(8.0, max(8.0, most - 8));
+      return Offset(
+        within(x, at.overlaySize.width - at.tooltipSize.width),
+        within(y, at.overlaySize.height - at.tooltipSize.height),
+      );
+    },
+    child: child,
+  );
+}
+
+/// An amount a click does something with: outlined while pointed at, and
+/// pulled right by its padding and edge, so it still ends where the ones
+/// above and below it do.
+class _Outlined extends StatelessWidget {
+  const _Outlined({required this.on, required this.child});
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    transform: Matrix4.translationValues(9, 0, 0),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(
+        color: on ? Mid.ink2.withValues(alpha: 0.4) : Colors.transparent,
+      ),
+    ),
+    child: child,
+  );
 }
 
 /// A category's Left: a click opens the list under its row that moves
@@ -4516,10 +4402,12 @@ class _MoveStripState extends State<_MoveStrip> {
 List<Widget> _categoryMenu(
   Words t, {
   required VoidCallback onEdit,
+  required VoidCallback? onMove,
   required VoidCallback? onDelete,
 }) {
   return [
     _menuItem(t.planEdit, 'category-edit', onEdit),
+    if (onMove != null) _menuItem(t.planMoveMoney, 'category-move', onMove),
     if (onDelete != null)
       _menuItem(
         t.planDeleteMenu,
@@ -5121,9 +5009,26 @@ class _AssignField extends StatefulWidget {
     required this.editing,
     required this.onEdit,
     required this.onDone,
+    required this.color,
+    this.asked,
+    this.shortBy = 0,
+    this.fix,
     this.planText,
   });
   final int amount;
+
+  /// Green, gold or quiet, as the row's plan has it (#856).
+  final Color color;
+
+  /// What this period was to assign: "₮100,000 of ₮217,700".
+  final int? asked;
+
+  /// How far short of [asked] it is, with [fix] the sentence that says so.
+  /// While it's typed in, both are under the field, with a button that
+  /// assigns the rest.
+  final int shortBy;
+  final String? fix;
+
   final Currency currency;
   final bool editing;
   final VoidCallback onEdit;
@@ -5141,6 +5046,11 @@ class _AssignField extends StatefulWidget {
 class _AssignFieldState extends State<_AssignField> {
   TextEditingController? _text;
   final _focus = FocusNode(debugLabel: 'put-in');
+  var _under = OverlayPortalController();
+  final _link = LayerLink();
+
+  /// Under the field, or over it when the window ends too soon.
+  bool _above = false;
 
   /// The amount shown, as a Tab stop: Enter or Esc gives focus back to it,
   /// not to the top of the window (#163).
@@ -5197,9 +5107,102 @@ class _AssignFieldState extends State<_AssignField> {
       ..selection = TextSelection(baseOffset: 0, extentOffset: shown.length);
     _done = false;
     _wrong = false;
+    // A new one each time: closing happens in a build, where one can't be
+    // hidden, and it goes with the field.
+    _under = OverlayPortalController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
+      if (!mounted) return;
+      _focus.requestFocus();
+      if (widget.fix == null || _text == null) return;
+      final box = context.findRenderObject();
+      final foot = box is RenderBox && box.hasSize
+          ? box.localToGlobal(Offset(0, box.size.height)).dy
+          : 0.0;
+      setState(
+        () => _above = foot + _underRoom > MediaQuery.sizeOf(context).height,
+      );
+      _under.show();
     });
+  }
+
+  /// What the sentence and its button need under the field.
+  static const _underRoom = 120.0;
+
+  /// The rest of what the plan asks, on top of what is assigned now.
+  void _assignRest() {
+    _done = true;
+    widget.onDone(widget.amount + widget.shortBy, next: 0);
+    _focusCell();
+  }
+
+  /// Under the field while it's typed in: what a gold amount says, and the
+  /// button that does it. A click here isn't a click away from the field.
+  Widget _rest(BuildContext context) {
+    final t = context.t;
+    return CompositedTransformFollower(
+      link: _link,
+      showWhenUnlinked: false,
+      targetAnchor: _above ? Alignment.topRight : Alignment.bottomRight,
+      followerAnchor: _above ? Alignment.bottomRight : Alignment.topRight,
+      offset: Offset(0, _above ? -6 : 6),
+      child: Align(
+        alignment: _above ? Alignment.bottomRight : Alignment.topRight,
+        child: TextFieldTapRegion(
+          child: Container(
+            key: const ValueKey('assign-more'),
+            constraints: const BoxConstraints(maxWidth: 260),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: Mid.raised,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Mid.rule),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(widget.fix!, style: onest(13, weight: 600, height: 1.4)),
+                const SizedBox(height: 10),
+                Hoverable(
+                  key: const ValueKey('assign-rest'),
+                  focusable: false,
+                  onTap: _assignRest,
+                  builder: (hover) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hover
+                          ? Color.lerp(Mid.blue, Mid.ink, 0.15)
+                          : Mid.blue,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      t.budgetAssignButton(
+                        formatGlance(
+                          widget.shortBy,
+                          up: true,
+                          currency: widget.currency,
+                        ),
+                      ),
+                      style: onest(13.5, weight: 600, color: Mid.onAccent),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _close() {
@@ -5239,62 +5242,96 @@ class _AssignFieldState extends State<_AssignField> {
     final t = context.t;
     final text = _text;
     if (text != null) {
-      return SizedBox(
-        width: _amountWidth - 8,
-        height: 30,
-        child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): _cancel,
-            const SingleActivator(LogicalKeyboardKey.tab): () =>
-                _finish(next: 1),
-            const SingleActivator(LogicalKeyboardKey.tab, shift: true): () =>
-                _finish(next: -1),
-          },
-          child: TextField(
-            key: const ValueKey('assign-field'),
-            controller: text,
-            inputFormatters: [GroupedAmount(widget.currency)],
-            focusNode: _focus,
-            textAlign: TextAlign.right,
-            style: onest(13.5, tabular: true),
-            onChanged: (_) {
-              if (_wrong) setState(() => _wrong = false);
-            },
-            onSubmitted: (_) => _finish(next: 0, back: true),
-            decoration: _fieldDecoration(wrong: _wrong).copyWith(
-              prefixText: widget.currency.prefix,
-              prefixStyle: onest(13.5, color: Mid.ink3),
+      return OverlayPortal(
+        controller: _under,
+        overlayChildBuilder: (context) =>
+            widget.fix == null ? const SizedBox.shrink() : _rest(context),
+        child: CompositedTransformTarget(
+          link: _link,
+          child: SizedBox(
+            width: _amountWidth - 8,
+            height: 30,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): _cancel,
+                const SingleActivator(LogicalKeyboardKey.tab): () =>
+                    _finish(next: 1),
+                const SingleActivator(
+                  LogicalKeyboardKey.tab,
+                  shift: true,
+                ): () =>
+                    _finish(next: -1),
+              },
+              child: TextField(
+                key: const ValueKey('assign-field'),
+                controller: text,
+                inputFormatters: [GroupedAmount(widget.currency)],
+                focusNode: _focus,
+                textAlign: TextAlign.right,
+                style: onest(13.5, tabular: true),
+                onChanged: (_) {
+                  if (_wrong) setState(() => _wrong = false);
+                  // They're typing their own amount: the button, which
+                  // would throw it away, goes.
+                  if (_under.isShowing) _under.hide();
+                },
+                onSubmitted: (_) => _finish(next: 0, back: true),
+                decoration: _fieldDecoration(wrong: _wrong).copyWith(
+                  prefixText: widget.currency.prefix,
+                  prefixStyle: onest(13.5, color: Mid.ink3),
+                ),
+              ),
             ),
           ),
         ),
       );
     }
+    final asked = widget.asked;
+    final cell = Hoverable(
+      focusNode: _cell,
+      onTap: widget.onEdit,
+      // A field: a click types in it.
+      builder: (hover) => _Outlined(
+        on: hover,
+        child: Shrink(
+          Text.rich(
+            asked == null
+                ? TextSpan(
+                    text: formatGlance(
+                      widget.amount,
+                      currency: widget.currency,
+                    ),
+                    style: onest(14.5, color: widget.color, tabular: true),
+                  )
+                : twoAmounts(
+                    t.planFundOf,
+                    first: formatGlance(
+                      widget.amount,
+                      currency: widget.currency,
+                    ),
+                    second: formatGlance(
+                      asked,
+                      // A cent rounded two ways would read as short.
+                      up: widget.amount < asked,
+                      currency: widget.currency,
+                    ),
+                    size: 14.5,
+                    color: widget.color,
+                  ),
+            maxLines: 1,
+            softWrap: false,
+          ),
+        ),
+      ),
+    );
+    if (widget.fix case final fix?) {
+      return _GoldSays(words: fix, after: false, child: cell);
+    }
     return Tooltip(
       // What the plan asks for, beside where it's typed in.
       message: [?widget.planText, t.planAssignTip].join('\n'),
       waitDuration: const Duration(milliseconds: 600),
-      child: Hoverable(
-        focusNode: _cell,
-        onTap: widget.onEdit,
-        builder: (hover) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            // Outlined on hover: it's a field, and a click types in it.
-            border: Border.all(
-              color: hover
-                  ? Mid.ink2.withValues(alpha: 0.4)
-                  : Colors.transparent,
-            ),
-          ),
-          child: Money(
-            widget.amount,
-            size: 13.5,
-            currency: widget.currency,
-            color: widget.amount == 0 ? Mid.ink3 : Mid.ink2,
-          ),
-        ),
-      ),
+      child: cell,
     );
   }
 }
@@ -5546,8 +5583,6 @@ typedef _Said = ({
   String? tip,
   VoidCallback? onTap,
   int rank,
-  bool tick,
-  String? shorter,
 });
 
 /// What came in under Income: each currency that has any, [main] alone

@@ -716,7 +716,11 @@ void main() {
       var data = LedgerData(
         accounts: [
           AccountInfo(id: checking, name: 'Checking', type: AccountType.asset),
-          AccountInfo(id: wedding, name: 'Christmas', type: AccountType.expense),
+          AccountInfo(
+            id: wedding,
+            name: 'Christmas',
+            type: AccountType.expense,
+          ),
           AccountInfo(id: opening, name: 'Opening', type: AccountType.equity),
         ],
         txns: [
@@ -900,9 +904,7 @@ void main() {
         'run over (code review)', () {
       final d = xmas(
         spends: [...spent2026, (DateTime(2027, 10, 5), 3000000)],
-        more: {
-          for (var m = 12; m <= 21; m++) DateTime(2026, m): 583400,
-        },
+        more: {for (var m = 12; m <= 21; m++) DateTime(2026, m): 583400},
       );
       final oct = line(d, DateTime(2027, 10, 15));
       expect(oct.overrun, 0);
@@ -963,15 +965,10 @@ void main() {
     });
 
     test('what ran over isn\'t asked for at once: only the new part', () {
-      final d = xmas(
-        spends: [...spent2026, (DateTime(2026, 12, 10), 1300800)],
-      );
+      final d = xmas(spends: [...spent2026, (DateTime(2026, 12, 10), 1300800)]);
       final day = DateTime(2026, 12, 15);
       final b = monthBudget(d, day);
-      expect(
-        needOf(d, b, wedding, finished: false, ahead: false),
-        650000,
-      );
+      expect(needOf(d, b, wedding, finished: false, ahead: false), 650000);
     });
 
     test('moving money out takes it from this one\'s first', () {
@@ -986,5 +983,78 @@ void main() {
       expect(dec.goalLeft, 200800);
       expect(dec.toward, 0);
     });
+  });
+
+  test('a row’s color: gold is short of its part, green has it, and a '
+      'category with no plan says nothing (#856)', () {
+    final today = DateTime(2026, 9, 16);
+    RowTone tone(LedgerData data, {bool finished = false}) =>
+        toneOf(data, monthBudget(data, today), wedding, finished: finished);
+    int? asked(LedgerData data) => askedOf(monthBudget(data, today), wedding);
+
+    expect(tone(ledger()), RowTone.short);
+    expect(asked(ledger()), 300000);
+    // Some of a goal's part is in: still short of it.
+    expect(tone(ledger(assigned: {9: 100000})), RowTone.short);
+    expect(tone(ledger(assigned: {9: 300000})), RowTone.enough);
+    expect(tone(ledger(assigned: {9: 500000})), RowTone.enough);
+    // A period that is over asks nothing back.
+    expect(tone(ledger(assigned: {9: 100000}), finished: true), RowTone.plain);
+
+    LedgerData everyMonth(Map<int, int> assigned) => ledger(
+      assigned: assigned,
+      prefs: const {},
+      plan: CategoryPlan(
+        categoryId: wedding,
+        kind: PlanKind.each,
+        amount: 300000,
+        start: DateTime(2026, 9),
+      ),
+    );
+    // As needed: gold with nothing in, and with some in it asks no more.
+    expect(tone(everyMonth({})), RowTone.short);
+    expect(tone(everyMonth({9: 100000})), RowTone.plain);
+    expect(asked(everyMonth({9: 100000})), 300000);
+    expect(tone(everyMonth({9: 300000})), RowTone.enough);
+  });
+
+  test('what is set aside: never more than is there, green only when it is '
+      'all there (#856)', () {
+    ({int amount, RowTone tone}) aside(
+      int left, {
+      int ready = 500,
+      int toward = 500,
+      bool payment = true,
+      RowTone tone = RowTone.enough,
+      DateTime? unpaid,
+    }) => asideOf(
+      (ready: ready, whole: 1000, unpaid: unpaid),
+      left: left,
+      toward: toward,
+      payment: payment,
+      tone: tone,
+    );
+    expect(aside(500), (amount: 500, tone: RowTone.enough));
+    // Money spent out of a payment's: its part went in, and it's short.
+    expect(aside(200, ready: 200), (amount: 200, tone: RowTone.plain));
+    // An entry still waiting on the phone, which `ready` doesn't know of.
+    expect(aside(0), (amount: 0, tone: RowTone.plain));
+    // The last payment, not made yet, is all here though this part isn't.
+    expect(
+      aside(
+        1000,
+        ready: 1000,
+        tone: RowTone.short,
+        unpaid: DateTime(2026, 8, 20),
+      ),
+      (amount: 1000, tone: RowTone.enough),
+    );
+    // A goal some of which is bought: what's still there, on track.
+    expect(aside(300, payment: false), (amount: 300, tone: RowTone.enough));
+    expect(aside(-50, payment: false).amount, 0);
+
+    // Overspent past its part: the rest alone wouldn't put it right.
+    expect(restOf(part: 200, over: 350), 350);
+    expect(restOf(part: 200, over: -100), 200);
   });
 }

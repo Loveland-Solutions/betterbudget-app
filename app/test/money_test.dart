@@ -216,4 +216,13 @@ void main() {
       expect(zeroHint(Currency.mnt), '₮0.00');
     });
   });
+
+  test('formatGlance: whole tugriks, never better than it is (#856)', () {
+    expect(formatGlance(62334950), '₮623,349');
+    expect(formatGlance(62334950, up: true), '₮623,350');
+    expect(formatGlance(62334900, up: true), '₮623,349');
+    expect(formatGlance(0), '₮0');
+    // Under a tugrik still owed isn't said as nothing owed.
+    expect(formatGlance(50, up: true), '₮1');
+  });
 }

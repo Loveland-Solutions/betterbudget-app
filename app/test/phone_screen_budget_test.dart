@@ -123,6 +123,8 @@ void main() {
       snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
     );
     await toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-line')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('sum-income-open')));
     await tester.pumpAndSettle();
     expect(find.text('Income in October'), findsOneWidget);
@@ -159,7 +161,7 @@ void main() {
     // Back to Budget.
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('budget-sum')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sum-line')), findsOneWidget);
   });
 
   testWidgets('Add regular income on the Income page saves the pay form into '
@@ -189,6 +191,8 @@ void main() {
     }
 
     await toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-line')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('sum-income-open')));
     await tester.pumpAndSettle();
     // None yet: Add your regular income, and the way to say there is none.
@@ -297,6 +301,11 @@ void main() {
     await pumpPhone(tester, snapshot: snapshot);
     await toBudget(tester);
     final sum = find.byKey(const ValueKey('budget-sum'));
+    // One line until it's opened (#856).
+    expect(sum, findsNothing);
+    expect(find.byKey(const ValueKey('sum-line-amount')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('sum-line')));
+    await tester.pumpAndSettle();
     expect(sum, findsOneWidget);
     expect(
       tester.getTopLeft(sum).dy,
@@ -421,7 +430,6 @@ void main() {
     const order = [
       'As needed',
       'Car repairs',
-      'building up',
       'Groceries',
       'Food',
       'Eating out',
@@ -475,7 +483,6 @@ void main() {
             id: 'g',
             name: 'Groceries',
             leftMinor: 14800000,
-            hadMinor: 20000000,
             assignedMinor: 20000000,
             spentMinor: 5200000,
           ),
@@ -525,7 +532,6 @@ void main() {
             id: 't',
             name: 'Transport',
             leftMinor: -3000000,
-            hadMinor: 67000000,
             assignedMinor: 70000000,
             spentMinor: 70000000,
             fromBeforeMinor: -3000000,
@@ -534,7 +540,6 @@ void main() {
             id: 'g',
             name: 'Groceries',
             leftMinor: 14800000,
-            hadMinor: 20000000,
             assignedMinor: 20000000,
             spentMinor: 5200000,
           ),
@@ -747,7 +752,7 @@ void main() {
     expect(assigned(groceries), 30000000);
   });
 
-  testWidgets('a payment on Budget has its bar and how much is ready, a '
+  testWidgets('a payment on Budget says how much is set aside, a '
       'row that needs money asks on the row, and the move sheet moves money '
       'with one tap (#774)', (tester) async {
     late AppDatabase db;
@@ -803,17 +808,17 @@ void main() {
     expect(rentRow.ready, isNotNull);
     expect(rentRow.ready!.whole, 150000000);
     await tester.scrollUntilVisible(
-      find.byKey(ValueKey('ready-$rent')),
+      find.byKey(ValueKey('amount-$rent')),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     expect(
-      find.descendant(
-        of: find.byKey(ValueKey('ready-$rent')),
-        matching: find.textContaining('of ₮1,500,000 ready'),
-      ),
-      findsOneWidget,
+      tester
+          .widget<Text>(find.byKey(ValueKey('amount-$rent')))
+          .textSpan!
+          .toPlainText(),
+      '₮500,000 of ₮1,500,000',
     );
     await expectLater(
       find.byType(MaterialApp),
@@ -834,8 +839,30 @@ void main() {
     ).categories.firstWhere((c) => c.id == '$id').assignedMinor;
     await tester.tap(find.text('Rent').first);
     await tester.pumpAndSettle();
+    final rest = formatGlance(rentNeed, up: true);
+    expect(
+      find.text('Assign an additional $rest to be on track'),
+      findsOneWidget,
+    );
     await tester.ensureVisible(find.byKey(ValueKey('open-planned-$rent')));
+    // The difference, not the whole part (#856).
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('open-planned-$rent')),
+        matching: find.text('Assign $rest'),
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
+    // From inside the field: leaving it afterwards doesn't write its old
+    // amount back.
+    await tester.tap(find.byKey(ValueKey('open-assigned-field-$rent')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(ValueKey('open-planned-$rent')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('open-planned-$rent')));
+    await settle();
+    FocusManager.instance.primaryFocus?.unfocus();
     await settle();
     expect(assigned(rent), 50000000 + rentNeed);
     await tester.tap(find.text('Undo'));
@@ -1438,7 +1465,7 @@ void main() {
     expect(got?.back, isEmpty);
   });
 
-  testWidgets('a yearly goal after its date: the line under its bar, and '
+  testWidgets('a yearly goal after its date: what is left of it, and '
       '"I\'m done spending" moves what\'s left, with Undo (#425)', (
     tester,
   ) async {
@@ -1512,12 +1539,13 @@ void main() {
       tester.widget<Text>(left).data,
       '₮200,000 left to spend on Christmas this year',
     );
+    // What is saved for the next one, not the whole of it (#856).
     expect(
-      find.descendant(
-        of: find.byKey(ValueKey('ready-$xmas')),
-        matching: find.text('₮0 of ₮1,200,000 ready for Christmas next year'),
-      ),
-      findsOneWidget,
+      tester
+          .widget<Text>(find.byKey(ValueKey('amount-$xmas')))
+          .textSpan!
+          .toPlainText(),
+      '₮0',
     );
     await expectLater(
       find.byType(MaterialApp),
