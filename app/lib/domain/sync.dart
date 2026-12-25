@@ -25,6 +25,16 @@ abstract final class SyncKeys {
   /// `bars` or `pie`. Each one's own, as the budget open is.
   static const reportsView = '${prefix}reportsView';
 
+  /// `1` while the part of the phone's Ledger header named is collapsed to
+  /// one line (#873): the balances, and Projected Balance. Each
+  /// phone's own.
+  static const balanceShut = '${prefix}balanceShut';
+  static const projectedShut = '${prefix}projectedShut';
+
+  /// How this device shows a page: kept as it is here when a whole ledger
+  /// takes this one's place.
+  static const shown = [reportsView, balanceShut, projectedShut];
+
   /// For each computer that has written this ledger to a folder: how many
   /// times, and what it calls itself. JSON, `{"<id>": {"n": 3, "name": "…"}}`.
   static const computers = '${prefix}computers';

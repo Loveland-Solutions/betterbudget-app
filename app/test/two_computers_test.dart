@@ -218,6 +218,21 @@ void main() {
       await root.delete(recursive: true);
     });
 
+    test('a whole ledger taken in leaves what this device shows of a page as '
+        'it was here (#873)', () async {
+      await mac.db.setPreference(SyncKeys.projectedShut, '1');
+      await laptop.db.setPreference(SyncKeys.balanceShut, '1');
+      await mac.spend('Nomin', monday);
+      expect(await mac.cloud.check(monday), FolderStanding.ok);
+      final candidate = await laptop.backups.inspect(
+        folderLedger().path,
+        monday,
+      );
+      await laptop.backups.restore(candidate, monday, fromFolder: true);
+      expect(await laptop.db.preference(SyncKeys.balanceShut), '1');
+      expect(await laptop.db.preference(SyncKeys.projectedShut), isNull);
+    });
+
     test('a second computer that picks the folder writes nothing', () async {
       final before = await folderLedger().readAsBytes();
       await laptop.cloud.keepIn(drive.path, tuesday);

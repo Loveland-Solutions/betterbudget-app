@@ -134,7 +134,7 @@ void main() {
     final card = tester.getSize(find.byType(BalanceHeader)).width;
     expect(tester.getSize(key('sum-box')).width, closeTo(card / 3, 1));
     // Three months, a bar the day before each payday.
-    expect(find.text('3 months ahead'), findsOneWidget);
+    expect(find.text('3 months'), findsOneWidget);
     expect(find.text('09.24'), findsOneWidget);
     expect(find.text('12.09'), findsOneWidget);
     await expectLater(
@@ -148,7 +148,7 @@ void main() {
       matchesGoldenFile('goldens/projected_balance_menu.png'),
     );
     await tapAndWait(tester, key('projected-ahead-12'));
-    expect(find.text('1 year ahead'), findsOneWidget);
+    expect(find.text('1 year'), findsOneWidget);
     expect(find.text('Sep'), findsNWidgets(2));
     await expectLater(
       find.byType(LedgerScreen),

@@ -1892,7 +1892,7 @@ abstract class Words {
   /// Forecast, the box Warn under… opens (#407): the line under the question, saying what the amount does.
   ///
   /// In en, this message translates to:
-  /// **'Below this amount the forecast\'s line turns amber, and the sidebar names the day.'**
+  /// **'A bar below this amount turns amber, and Accounts names the day.'**
   String get forecastWarnUnderHow;
 
   /// Forecast, the box Warn under… opens (#407): under the field when what was typed isn't an amount.
@@ -13921,7 +13921,7 @@ abstract class Words {
   /// **'Add your regular income'**
   String get barsAddPay;
 
-  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, whose forecast is a line, has forecastWarnUnderHow.
+  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, which has no sidebar, has forecastWarnUnderHow.
   ///
   /// In en, this message translates to:
   /// **'A bar below this amount turns amber, and the sidebar names the day.'**
@@ -14074,13 +14074,13 @@ abstract class Words {
   /// Ledger, how far ahead the bars look, in a dropdown.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 month ahead} other{{count} months ahead}}'**
+  /// **'{count, plural, =1{1 month} other{{count} months}}'**
   String barsAheadMonths(int count);
 
   /// As barsAheadMonths, for twelve months.
   ///
   /// In en, this message translates to:
-  /// **'1 year ahead'**
+  /// **'1 year'**
   String get barsAheadYear;
 
   /// The dropdown's last line: it opens a calendar.
