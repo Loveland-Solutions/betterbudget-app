@@ -21,6 +21,22 @@ Color toneColor(RowTone tone, {required bool over, Color? plain}) =>
       _ => plain ?? Mid.ink2,
     };
 
+/// Under the Assign button of an overspent row with nothing left to assign
+/// (owner, 2026-12-26, #871): what [give] does there, with [left] to
+/// assign. Null when it covers only some of what was [overspent], since a
+/// later month's money already covers the rest.
+String? coverSays(
+  Words t, {
+  required int give,
+  required int overspent,
+  required int left,
+  required Currency currency,
+}) => give < overspent
+    ? null
+    : left == 0
+    ? t.budgetCoverSays(formatGlance(0, currency: currency))
+    : t.budgetCoverSaysOver;
+
 /// Under "Assign an additional ₮117,700 to be on track", when there isn't
 /// that much to assign: how much there is, or that there's none (#858).
 /// Null when [rest] fits in [room].
@@ -40,7 +56,8 @@ String? assignLimitSays(
   return switch (room.of) {
     RoomIs.left => t.budgetAssignOnly(amount),
     RoomIs.leftAndCovers => t.budgetAssignUpTo(amount),
-    RoomIs.covers => t.budgetAssignCovers(amount),
+    // Said under the button instead, by [coverSays].
+    RoomIs.covers => null,
     RoomIs.afterSpent => t.budgetAssignAfterSpent(amount),
   };
 }

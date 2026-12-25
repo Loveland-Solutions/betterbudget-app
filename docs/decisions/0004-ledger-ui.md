@@ -789,7 +789,7 @@ What's known so far:
     does ("2 overdue" read as two others). **What's said of a scheduled row goes
     under its name** (#556, 2026-11-23; the owner: "I can't read the text on this
     entry, and hovering over it or clicking it doesn't tell me what it says"), as
-    a posted row's memo does: "due 7 days ago · not in Working yet · 1 more
+    a posted row's memo does: "due 7 days ago · not in your balance yet · 1 more
     overdue", the account in All, or "next of 4 scheduled", on a line of its own
     that wraps rather than being cut. **Confirm names a row already in**
     (since 2026-10-21 the bill's row says it without Confirm: see "A bill paid
@@ -10193,6 +10193,27 @@ Balance**. That tab, and **Reconciled** from "Last reconciled on", are on a line
 own under the buttons: beside the other tabs, the longer name drew all of them too small
 to read.
 
+**The words around it (owner, 2026-12-25 and 26, #837).** The first two and the lock were
+picked from the page drawn before and after ("this looks good"); the rest were built
+without asking, then listed for the owner and approved ("approved. build it."). Ask first.
+
+- **A late scheduled row says "not in your balance yet"**, not "not in Working yet": the
+  header's word is now Working Balance, and a card's page has none. It is true of every
+  balance on the page. Rejected: "not in Working Balance yet".
+- **A card or loan paid past what was owed says "Bank owes you ₮50,000"** in the sum and
+  the sidebar, not "Owed −₮50,000". The phone says the same on the account's page and in
+  its Accounts list, which said "in credit". Rejected: "Overpaid", since a refund can
+  leave the bank owing with nothing overpaid; "Owed to you", which would also fit a
+  lender that isn't a bank (cards and loans are one type).
+- **No minus stands above "Bank owes you"** once the account balance itself is past what
+  was owed: the lines are then the bank's debt to you. While the payment that overpays is
+  uncleared, they stay ₮640,200 − ₮690,200.
+- **"Never reconciled" has no lock and isn't clickable**: nothing is locked and there are
+  no rows to list.
+- **A click on a row's mark lets go of the highlight** that pointing at it lit; it used to
+  stay after the mouse had gone.
+- Reconcile's note says "Working Balance will be ₮390,000."
+
 ## Only budget what you have, and keep what's to come apart (owner, 2026-12-22, #830)
 
 After using the budget for a while, the owner: it is "lulling me into a false sense of
@@ -10387,7 +10408,8 @@ On the pictures of it: "Build it". Computer only; the phone keeps its card.
   to come. This takes back "Income still to come counts from the period's first day"
   (2026-11-14). It is still income, never the bank's balance.
 - **Fill categories** gives each category its plan's amount, and stops when the money runs
-  out: the payments by their date, then As needed, then Savings goals, then the Safety net.
+  out: what's a Must have first (below, #901), and among those alike the payments by their
+  date, then As needed, then Savings goals; the Safety net last of all.
   It was **Assign what's planned**, green, beside the number, until the owner saw it: "I
   don't like the 'Assign what's planned' button. Let's think of a better title, and put it
   next to the add category button in a different color." It is blue, left of Add category,
@@ -10617,11 +10639,18 @@ is:
   still works. Rejected: a button that assigns it all and says "Over-allocates by ₮62,791"
   inside. Claude's calls: on an overspent row the button also gives what covers the
   overspending, which already came off what's left, and says "You can assign ₮90,000 of it
-  without over-allocating", or with none left "₮30,000 of it covers what was overspent.
-  Nothing more is left to assign"; money a later month gave that category counts, so the
-  click never over-allocates; before the first amount ever, the page doesn't count what was
+  without over-allocating"; money a later month gave that category counts, so the
+  click never over-allocates, and Fill categories counts it the same way (#871); before the first amount ever, the page doesn't count what was
   spent and the row says "Only ₮500,000 is left to assign after what was already spent"; Tab from the field goes to the button, then to the next row,
   and Shift+Tab goes back.
+- **An overspent row with nothing left to assign has only the Assign button** (#871; the
+  owner, 2026-12-26, of "Assign an additional ₮50,000 to be on track" beside "₮30,000
+  overspent": "why does this one say 50000?"). On the computer and the phone, in place of both
+  sentences: **Assign ₮30,000**, and under it "Covers what was overspent. ₮0 is still left to
+  assign." Rejected, each after seeing it: "Change the plan…" ("What the heck is 'change the
+  plan'?"), and **Skip** and **Move money from another category…** beside the button ("oof.
+  That was a bad idea … we haven't designed a nice mechanism we can use to move money. We
+  should, but we don't have that yet").
 - What's set aside or saved is never more than the category holds, so a goal partly bought
   says what's left of it. A payment money was spent out of isn't green though its part went
   in; the last payment, not made yet and all there, is.
@@ -10711,6 +10740,27 @@ came from. It's just not a scheduled check." The third drawing: "Beautiful. Buil
 - **Rejected:** guessing, in either form it had (rows deleted when a regular income was
   saved; a typed row counted as the payday when near enough, with a popup to correct it);
   a bonus shown as plain Income (the second drawing).
+
+## How important is it? (owner, 2026-12-26, #901)
+
+"Dining out, clothing, that kind of thing. When I'm short money, those are the first places
+I take money from. It would be nice if we could prioritize the categories so that the budget
+could be smarter about where to pull it from."
+
+- **Each category is Must have, Important or Can wait**, answered in New category and in
+  Edit, on the computer and the phone. The owner picked this over one list of every category
+  dragged into order: "I like A best. Let's not over complicate it."
+- **Every category is Must have until it's changed** (owner), those already there too, so
+  nothing in a ledger changes by itself. Must have is stored as nothing at all
+  (`budget.importance.<id>`), so no schema upgrade is needed.
+- **Fix over-allocation opens filled in**, from what can wait and then what's important, as
+  far as is needed, under a heading for each level. A Must have is never filled in, nor a
+  payment still due this period: both are the person's to pick with a click. With every
+  category a Must have, the window is as it was. Nothing moves until **Reduce by** is clicked.
+- **Fill categories gives to the most important first.** The Safety net is still last.
+- Changed on two computers at once, the more important answer stands on both. It moves no
+  money, so nobody is asked.
+- Not done here: a nicer way to move money between categories (#898).
 
 ## A phone with full storage says the entry wasn't saved (2026-12-25, #298)
 

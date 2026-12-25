@@ -788,6 +788,7 @@ class PhoneTake {
     this.counts = const [],
     this.remembered = const [],
     this.loans = const [],
+    this.ranked = const [],
     this.replaced = false,
   ]);
   final List<int> transactionIds;
@@ -801,6 +802,10 @@ class PhoneTake {
   /// made (#475: the walkthrough's Add the bill that pays it), with what
   /// the card's setting held before, for an exact undo.
   final List<({int loan, int category, String? was})> loans;
+
+  /// An archived category brought back as important as the phone said
+  /// (#901), with what its setting held before, for an exact undo.
+  final List<({int category, String? was, String? now})> ranked;
 
   /// The payees' categories remembered with an entry (#403), for an exact
   /// undo.
@@ -5295,6 +5300,10 @@ class AppDatabase extends _$AppDatabase {
     if (await preference(BudgetKeys.fund(from.id)) case final fund?) {
       await setPreference(BudgetKeys.fund(to), fund);
     }
+    await setPreference(
+      BudgetKeys.importance(to),
+      await preference(BudgetKeys.importance(from.id)),
+    );
   }
 
   /// Puts back what [moveAccountToBudget] did, newest first: the first
@@ -9022,6 +9031,7 @@ class AppDatabase extends _$AppDatabase {
     final madeNames = <String>[];
     final leftOut = <PhonePlanLeftOut>[];
     final loans = <({int loan, int category, String? was})>[];
+    final ranked = <({int category, String? was, String? now})>[];
     final nameOf = {for (final a in live) a.id: a.name};
     final work = <_PhoneWork>[];
     final takenNow = <String, Set<String>>{};
@@ -9102,6 +9112,12 @@ class AppDatabase extends _$AppDatabase {
             if (archived.remove(id)) {
               await setArchived(id, false);
               unarchived.add(id);
+              final key = BudgetKeys.importance(id);
+              final was = await preference(key), now = c.importance.stored;
+              if (was != now) {
+                await setPreference(key, now);
+                ranked.add((category: id, was: was, now: now));
+              }
             }
             await _phoneCategorySettings(
               id,
@@ -9534,6 +9550,7 @@ class AppDatabase extends _$AppDatabase {
             counts,
             remembered,
             loans,
+            ranked,
           );
   });
 
@@ -9558,6 +9575,9 @@ class AppDatabase extends _$AppDatabase {
         paidFrom:
             _phonePaidFrom(c, accounts) ?? await _firstPaidFrom(c.currency),
       );
+    }
+    if (isNew) {
+      await setPreference(BudgetKeys.importance(id), c.importance.stored);
     }
     final p = c.plan;
     // What its type says that its plan can't (#429), for a category made
@@ -9674,6 +9694,9 @@ class AppDatabase extends _$AppDatabase {
         await setPreference(key, l.was);
       }
     }
+    for (final r in t.ranked) {
+      await setPreference(BudgetKeys.importance(r.category), r.was);
+    }
     // Its bills first: a category with one scheduled isn't empty.
     for (final MapEntry(key: c, value: p) in t.plans.entries) {
       await undoPlanChange(c, p.change);
@@ -9705,6 +9728,9 @@ class AppDatabase extends _$AppDatabase {
     }
     for (final l in t.loans) {
       await setPreference('${BudgetKeys.loanPrefix}${l.loan}', '${l.category}');
+    }
+    for (final r in t.ranked) {
+      await setPreference(BudgetKeys.importance(r.category), r.now);
     }
   });
 

@@ -19,7 +19,15 @@ import 'package:betterbudget/data/ledger_file.dart';
 import 'package:betterbudget/data/phone_inbox.dart';
 import 'package:betterbudget/data/phone_sync.dart';
 import 'package:betterbudget/domain/budget.dart'
-    show BillFit, BillPayment, BudgetKeys, CategoryType, billPayments, typeOf;
+    show
+        BillFit,
+        BillPayment,
+        BudgetKeys,
+        CategoryType,
+        billPayments,
+        typeOf,
+        Importance,
+        importanceOf;
 import 'package:betterbudget/domain/combine.dart' show Pick;
 import 'package:betterbudget/domain/income_ask.dart';
 import 'package:betterbudget/domain/ledger.dart'
@@ -197,6 +205,7 @@ void main() {
           const [],
           const [],
           const {},
+          const [],
           const [],
           const [],
           const [],
@@ -1372,6 +1381,39 @@ void main() {
     data = await phone.db!.loadLedger();
     expect(data.accounts[food.id]!.name, 'Trips');
     expect(typeOf(data, food.id), CategoryType.goal);
+  });
+
+  test('how important a category is, changed on the phone, reaches the '
+      'computer, with Undo and Redo (#901)', () async {
+    await spend('Nomin');
+    await mac.check(monday);
+    await phone.look(drive.path, monday);
+    final ledger = await phone.db!.loadLedger();
+    final food = ledger.accounts.values.lastWhere((a) => a.isCategory);
+    Future<Importance> now(AppDatabase db) async =>
+        importanceOf(await db.loadLedger(), food.id);
+    expect(await now(phone.db!), Importance.mustHave);
+    final edited = await phone.actOnRow(
+      PhoneEditCategory(
+        food.id,
+        name: food.name,
+        plan: ledger.plans[food.id],
+        type: typeOf(ledger, food.id),
+        group: food.budgetGroup,
+        note: food.note,
+        importance: Importance.canWait,
+      ),
+      tuesday,
+    );
+    expect(await now(phone.db!), Importance.canWait);
+    await edited.undo();
+    expect(await now(phone.db!), Importance.mustHave);
+    await edited.redo();
+    expect(await now(phone.db!), Importance.canWait);
+    await phone.look(drive.path, tuesday);
+    await mac.check(tuesday);
+    await mac.bringIn(tuesday);
+    expect(await now(macDb), Importance.canWait);
   });
 
   test(

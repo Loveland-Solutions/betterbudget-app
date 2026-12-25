@@ -134,6 +134,102 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('a card paid past what was owed says the bank owes you, and '
+      'has no lock before its first reconciliation (#837)', (tester) async {
+    final db = await pumpLedger(tester);
+    late int card;
+    await tester.runAsync(() async {
+      final ledger = await db.loadLedger();
+      final checking = ledger.balanceSheetAccounts.first.id;
+      card = ledger.balanceSheetAccounts
+          .firstWhere((a) => a.name == 'Golomt Visa')
+          .id;
+      await db.postTransaction(
+        date: DateTime(2026, 9, 16),
+        payee: 'Card payment',
+        lines: [
+          (accountId: checking, amount: -69020000, cleared: Cleared.uncleared),
+          (accountId: card, amount: 69020000, cleared: Cleared.uncleared),
+        ],
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Bank owes you ₮50,000.00'), findsOneWidget); // sidebar
+    await tester.ensureVisible(find.text('Golomt Visa').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Golomt Visa').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Bank owes you'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('sum-total')))
+          .textSpan!
+          .toPlainText(),
+      '₮50,000.00',
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('sum-foot')),
+        matching: find.byType(StatusGlyph),
+      ),
+      findsNothing,
+    );
+    expect(find.text('Never reconciled'), findsOneWidget);
+    String line(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+    expect(line('sum-account'), '₮640,200.00');
+    expect(line('sum-uncleared'), '₮690,200.00');
+    expect(find.text('−'), findsOneWidget);
+
+    // Cleared, the balance is money the bank owes too: no minus above it.
+    await tester.runAsync(() async {
+      final paid = (await db.loadLedger())
+          .registerFor(card)
+          .posted
+          .firstWhere((r) => r.cleared == Cleared.uncleared);
+      await db.setClearedMany({paid.entryId: Cleared.cleared});
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(line('sum-account'), '₮50,000.00');
+    expect(line('sum-uncleared'), '₮0.00');
+    expect(find.text('Bank owes you'), findsOneWidget);
+    await tidy(tester, db);
+  });
+
+  testWidgets('a click on a row\'s mark lets go of the highlight (#837)', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester);
+    double faintest() => tester
+        .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+        .map((o) => o.opacity)
+        .fold(1, (a, b) => a < b ? a : b);
+    final mark = find
+        .byWidgetPredicate(
+          (w) => w is StatusGlyph && w.status == Cleared.uncleared,
+        )
+        .last; // the header's own comes first
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(mark));
+    await tester.pumpAndSettle();
+    expect(faintest(), 0.35);
+    await tester.runAsync(() async {
+      await mouse.down(tester.getCenter(mark));
+      await mouse.up();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pumpAndSettle();
+    expect(faintest(), 1);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(faintest(), 1);
+    await mouse.removePointer();
+    await tidy(tester, db);
+  });
+
   testWidgets('a credit card shows what is owed, without warnings', (
     tester,
   ) async {

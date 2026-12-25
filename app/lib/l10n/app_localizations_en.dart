@@ -967,6 +967,11 @@ class WordsEn extends Words {
   String get ledgerRestore => 'Restore';
 
   @override
+  String ledgerBankOwesYou(String amount) {
+    return 'Bank owes you $amount';
+  }
+
+  @override
   String ledgerOwed(String amount) {
     return '$amount owed';
   }
@@ -1133,6 +1138,9 @@ class WordsEn extends Words {
 
   @override
   String get planOwed => 'Owed';
+
+  @override
+  String get planBankOwesYou => 'Bank owes you';
 
   @override
   String get planNeverReconciled => 'Never reconciled';
@@ -3662,11 +3670,11 @@ class WordsEn extends Words {
 
   @override
   String get rowsDueYesterdayNotInWorking =>
-      'due yesterday · not in Working yet';
+      'due yesterday · not in your balance yet';
 
   @override
   String rowsDueDaysAgoNotInWorking(int days) {
-    return 'due $days days ago · not in Working yet';
+    return 'due $days days ago · not in your balance yet';
   }
 
   @override
@@ -5352,6 +5360,22 @@ class WordsEn extends Words {
   String get planRollover => 'Rollover?';
 
   @override
+  String get planImportanceQ => 'How important is it?';
+
+  @override
+  String get planMustHave => 'Must have';
+
+  @override
+  String get planImportant => 'Important';
+
+  @override
+  String get planCanWait => 'Can wait';
+
+  @override
+  String get planCanWaitMeans =>
+      'When money is short, take from this one first.';
+
+  @override
   String get planRolloverTip =>
       'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.';
 
@@ -6110,11 +6134,6 @@ class WordsEn extends Words {
   @override
   String phoneTransferTitle(String from, String to) {
     return '$from → $to';
-  }
-
-  @override
-  String phoneInCredit(String amount) {
-    return '$amount in credit';
   }
 
   @override
@@ -8936,7 +8955,7 @@ class WordsEn extends Words {
 
   @override
   String reconcileWorkingWillBe(String amount) {
-    return 'Working will be $amount.';
+    return 'Working Balance will be $amount.';
   }
 
   @override
@@ -10681,9 +10700,12 @@ class WordsEn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return '$amount of it covers what was overspent. Nothing more is left to assign';
+  String budgetCoverSays(String zero) {
+    return 'Covers what was overspent. $zero is still left to assign.';
   }
+
+  @override
+  String get budgetCoverSaysOver => 'Covers what was overspent.';
 
   @override
   String budgetAssignAfterSpent(String amount) {

@@ -7352,6 +7352,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     final fundKey = BudgetKeys.fund(c.id);
     final fundWas = data.prefs[fundKey];
     final fund = e.fund != (fundWas == 'yes');
+    // How important it is (#901).
+    final importanceKey = BudgetKeys.importance(c.id);
+    final importanceWas = data.prefs[importanceKey];
+    final ranked = e.importance != importanceOf(data, c.id);
     // Its group and note (#100).
     final details = e.group != c.budgetGroup || e.note != c.note;
     final changes = [
@@ -7361,10 +7365,16 @@ class _LedgerScreenState extends State<LedgerScreen>
       month,
       goal,
       fund,
+      ranked,
       details,
     ].where((x) => x);
     if (changes.isEmpty) return;
-    if (changes.length == 1 && !month && !goal && !fund && !details) {
+    if (changes.length == 1 &&
+        !month &&
+        !goal &&
+        !fund &&
+        !ranked &&
+        !details) {
       if (renamed) return _renameCategory(data, c, e.name);
       if (money) return _setCategoryMoney(c, e.currency, e.paidFrom);
       return _setCategoryPlan(c, e.plan);
@@ -7429,6 +7439,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       }
       if (month) await db.setPreference(monthKey, e.inMonth ? null : 'yes');
       if (fund) await db.setPreference(fundKey, e.fund ? 'yes' : null);
+      if (ranked) await db.setPreference(importanceKey, e.importance.stored);
       if (details) {
         await db.setCategoryDetails(c.id, group: e.group, note: e.note);
       }
@@ -7454,6 +7465,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           await db.dropPlanBills(billsMade);
           await db.bringBackPlanBills(goalBills, c.id);
         }
+        if (ranked) await db.setPreference(importanceKey, importanceWas);
         if (fund) await db.setPreference(fundKey, fundWas);
         if (plan) await db.undoPlanChange(c.id, planChange!);
         if (money) {
@@ -7592,6 +7604,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           inMonth: e.inMonth,
           goal: e.goal,
           fund: e.fund,
+          importance: e.importance,
           // What it had stays unless the window gave it something new.
           group: e.group ?? existing.budgetGroup,
           note: e.note ?? existing.note,
@@ -7609,6 +7622,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       await db.setPreference(ReadyKeys.goal(id), e.goal ? 'yes' : null);
       await db.setPreference(ReadyKeys.goalLate(id), null);
       await db.setPreference(BudgetKeys.fund(id), e.fund ? 'yes' : null);
+      await db.setPreference(BudgetKeys.importance(id), e.importance.stored);
       if (e.group != null || e.note != null) {
         await db.setCategoryDetails(id, group: e.group, note: e.note);
       }
@@ -7641,6 +7655,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         await db.setPreference(ReadyKeys.leftOut(id), null);
         await db.setPreference(ReadyKeys.goal(id), null);
         await db.setPreference(BudgetKeys.fund(id), null);
+        await db.setPreference(BudgetKeys.importance(id), null);
         _expect(await db.deleteEmptyAccount(id));
       }),
       redo: () => db.transaction(() async {
@@ -11384,7 +11399,9 @@ class _RestoreDialogState extends State<_RestoreDialog> {
 /// A balance as the sidebar shows it: a card as what's owed, positive, as
 /// the bank does.
 String _balanceText(Words t, AccountInfo a, int balance) => a.isOwed
-    ? t.ledgerOwed(formatMoney(-balance, currency: a.currency))
+    ? balance > 0
+          ? t.ledgerBankOwesYou(formatMoney(balance, currency: a.currency))
+          : t.ledgerOwed(formatMoney(-balance, currency: a.currency))
     : formatMoney(balance, currency: a.currency);
 
 /// Asks before everything is erased for a clean start, naming what goes:

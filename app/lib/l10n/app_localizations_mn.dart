@@ -958,6 +958,11 @@ class WordsMn extends Words {
   String get ledgerRestore => 'Сэргээх';
 
   @override
+  String ledgerBankOwesYou(String amount) {
+    return 'Банк танд $amount өртэй';
+  }
+
+  @override
   String ledgerOwed(String amount) {
     return '$amount өр';
   }
@@ -1122,6 +1127,9 @@ class WordsMn extends Words {
 
   @override
   String get planOwed => 'Өр';
+
+  @override
+  String get planBankOwesYou => 'Банк танд өртэй';
 
   @override
   String get planNeverReconciled => 'Тулгаж байгаагүй';
@@ -5175,6 +5183,21 @@ class WordsMn extends Words {
   String get planRollover => 'Үлдсэн мөнгө шилжих үү?';
 
   @override
+  String get planImportanceQ => 'Хэр чухал вэ?';
+
+  @override
+  String get planMustHave => 'Заавал хэрэгтэй';
+
+  @override
+  String get planImportant => 'Чухал';
+
+  @override
+  String get planCanWait => 'Хүлээж болно';
+
+  @override
+  String get planCanWaitMeans => 'Мөнгө хүрэлцэхгүй бол эхлээд үүнээс авна.';
+
+  @override
   String get planRolloverTip =>
       'Зарцуулаагүй мөнгө ангилалдаа үлдэх эсэх. Жишээ нь, сар дуусахад Хүнс ангилалд ₮20,000 үлджээ. Тийм: ₮20,000 Хүнс ангилалд үлдэнэ. Үгүй: ₮20,000 хуваарилаагүй мөнгө рүү буцна.';
 
@@ -5930,11 +5953,6 @@ class WordsMn extends Words {
   @override
   String phoneTransferTitle(String from, String to) {
     return '$from → $to';
-  }
-
-  @override
-  String phoneInCredit(String amount) {
-    return '$amount илүү төлсөн';
   }
 
   @override
@@ -10254,9 +10272,12 @@ class WordsMn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return 'Үүнээс $amount нь хэтэрсэн зардлыг нөхнө. Өөр хуваарилах мөнгө үлдээгүй';
+  String budgetCoverSays(String zero) {
+    return 'Хэтэрсэн зардлыг нөхнө. Хуваарилах үлдэгдэл $zero хэвээр.';
   }
+
+  @override
+  String get budgetCoverSaysOver => 'Хэтэрсэн зардлыг нөхнө.';
 
   @override
   String budgetAssignAfterSpent(String amount) {

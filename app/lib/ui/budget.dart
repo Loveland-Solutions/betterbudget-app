@@ -20,6 +20,8 @@ typedef _CategoryEdit = ({
   bool goal,
   // Picked as a Fund with no amount set ([BudgetKeys.fund], #429).
   bool fund,
+  // How important it is, for when money is short ([importanceOf], #901).
+  Importance importance,
   // Its group on the Budget page and its note (#100): null for none.
   String? group,
   String? note,
@@ -847,6 +849,7 @@ class _BudgetPageState extends State<_BudgetPage> {
               goalName,
               pair.last,
             );
+      final room = tone == shared.RowTone.short ? roomOf(c) : null;
       final row = _CategoryRow(
         key: ValueKey('category-${c.id}'),
         category: c,
@@ -863,7 +866,14 @@ class _BudgetPageState extends State<_BudgetPage> {
                     : 0,
               )
             : 0,
-        room: tone == shared.RowTone.short ? roomOf(c) : null,
+        room: room,
+        // Overspent, with nothing left to assign (owner, 2026-12-26).
+        cover: room == null || room.of != RoomIs.covers || room.most <= 0
+            ? null
+            : (
+                overspent: -line!.left - (planLine?.overrun ?? 0),
+                left: pool.firstOrNull?.notAssigned ?? 0,
+              ),
         // A payment keeps its whole amount beside what's set aside: it has
         // to be paid in full. A goal says only what is saved (owner,
         // 2026-12-25: "You're showing the entire goal here. I'm not sure
@@ -1385,9 +1395,10 @@ class _BudgetPageState extends State<_BudgetPage> {
         widget.today.isAfter(period.start) &&
         budget.unassignedSpent.count > 0;
 
-    // Assign what's planned, in the order the money should run out in: the
-    // payments by their date, then what's spent as needed, then goals, and
-    // the Safety net last.
+    // Assign what's planned, in the order the money should run out in: what's
+    // most important first (#901), and among those alike the payments by
+    // their date, then what's spent as needed, then goals. The Safety net
+    // is last of all, however important the rest.
     List<AccountInfo> fillOrder(Currency c) {
       final xs = spending.where((x) => x.currency == c).toList();
       final billsByDue =
@@ -1401,9 +1412,14 @@ class _BudgetPageState extends State<_BudgetPage> {
             });
       final open = xs.where((x) => !saved.contains(x.id));
       return {
-        ...billsByDue.where((x) => !saved.contains(x.id)),
-        ...open.where((x) => isAsNeeded(typeIn(x))),
-        ...open,
+        ...byImportance(
+          data,
+          {
+            ...billsByDue.where((x) => !saved.contains(x.id)),
+            ...open.where((x) => isAsNeeded(typeIn(x))),
+            ...open,
+          }.toList(),
+        ),
         ...xs,
       }.toList();
     }
@@ -1440,16 +1456,20 @@ class _BudgetPageState extends State<_BudgetPage> {
             (
               category: x,
               left: l.left,
+              importance: importanceOf(data, x.id),
               due: l.paidOn == null && isBill(x) ? l.plan?.due : null,
             ),
       ];
       if (found.isEmpty) return null;
-      // Payments not made yet come last, the soonest at the very end: that
-      // money is the least free to take.
+      // What can wait comes first and what's a must last (#901). Among
+      // those alike, payments not made yet come last, the soonest at the
+      // very end: that money is the least free to take.
       final from = [
-        ...found.where((x) => x.due == null),
-        ...found.where((x) => x.due != null).toList()
-          ..sort((a, b) => b.due!.compareTo(a.due!)),
+        for (final level in Importance.values.reversed) ...[
+          ...found.where((x) => x.importance == level && x.due == null),
+          ...found.where((x) => x.importance == level && x.due != null).toList()
+            ..sort((a, b) => b.due!.compareTo(a.due!)),
+        ],
       ];
       return _PrimaryButton(
         key: ValueKey('take-back$tag'),
@@ -3108,6 +3128,7 @@ class _CategoryRow extends StatefulWidget {
     this.asked,
     this.shortBy = 0,
     this.room,
+    this.cover,
     this.aside,
     this.carried,
     this.ahead,
@@ -3133,6 +3154,9 @@ class _CategoryRow extends StatefulWidget {
 
   /// The most its Assign button gives, while it's gold (#858).
   final AssignRoom? room;
+
+  /// It is overspent and nothing is left to assign.
+  final _Cover? cover;
 
   /// What is set aside for a payment, of its [whole], or saved for a goal,
   /// whose whole isn't said here. Null on a row not saving for one now
@@ -3531,6 +3555,7 @@ class _CategoryRowState extends State<_CategoryRow> {
                                 : toneColor(widget.tone, over: widget.short),
                             shortBy: widget.shortBy,
                             room: widget.room,
+                            cover: widget.cover,
                             fix: fix,
                             currency: widget.currency,
                             editing: widget.editing,
@@ -5060,6 +5085,11 @@ class _DeleteCategoryDialogState extends State<_DeleteCategoryDialog> {
   }
 }
 
+/// An overspent category when nothing is left to assign (owner, 2026-12-26):
+/// how much it is overspent, and what is left to assign, below zero while
+/// over-allocated.
+typedef _Cover = ({int overspent, int left});
+
 /// A category's Put in: the amount, and a field in its place while typing.
 /// Enter or leaving the field saves, Tab saves and goes to the next
 /// category, Esc cancels. Sums work, as in the entry row (`300000+50000`).
@@ -5076,6 +5106,7 @@ class _AssignField extends StatefulWidget {
     this.asked,
     this.shortBy = 0,
     this.room,
+    this.cover,
     this.fix,
     this.planText,
   });
@@ -5096,6 +5127,10 @@ class _AssignField extends StatefulWidget {
   /// The most the button gives, so that it never over-allocates; null, all
   /// of [shortBy] (#858).
   final AssignRoom? room;
+
+  /// Overspent with nothing left to assign: the button covers it, and says
+  /// so, in place of [fix].
+  final _Cover? cover;
 
   final Currency currency;
   final bool editing;
@@ -5252,7 +5287,9 @@ class _AssignFieldState extends State<_AssignField> {
           },
           child: Container(
             key: const ValueKey('assign-more'),
-            constraints: const BoxConstraints(maxWidth: 260),
+            constraints: BoxConstraints(
+              maxWidth: widget.cover == null ? 260 : 360,
+            ),
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             decoration: BoxDecoration(
               color: Mid.raised,
@@ -5266,85 +5303,103 @@ class _AssignFieldState extends State<_AssignField> {
                 ),
               ],
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  widget.fix!,
-                  textAlign: TextAlign.right,
-                  style: onest(13, weight: 600, height: 1.4),
-                ),
-                if (limit != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      limit,
-                      key: const ValueKey('assign-limit'),
-                      textAlign: TextAlign.right,
-                      style: onest(
-                        13,
-                        weight: 600,
-                        height: 1.4,
-                        color: Mid.gold,
+            child: widget.cover != null
+                ? _covers(t, widget.cover!)
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        widget.fix!,
+                        textAlign: TextAlign.right,
+                        style: onest(13, weight: 600, height: 1.4),
                       ),
-                    ),
-                  ),
-                if (_give > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: CallbackShortcuts(
-                      bindings: {
-                        const SingleActivator(LogicalKeyboardKey.escape):
-                            _cancel,
-                        const SingleActivator(LogicalKeyboardKey.tab): () =>
-                            _finish(next: 1),
-                        const SingleActivator(
-                          LogicalKeyboardKey.tab,
-                          shift: true,
-                        ): _focus.requestFocus,
-                      },
-                      child: Hoverable(
-                        key: const ValueKey('assign-rest'),
-                        focusNode: _button,
-                        onTap: _assignRest,
-                        builder: (hover) => Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: hover
-                                ? Color.lerp(Mid.blue, Mid.ink, 0.15)
-                                : Mid.blue,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
+                      if (limit != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            t.budgetAssignButton(
-                              formatGlance(
-                                _give,
-                                // All of what's asked, or what there is.
-                                up: _give == widget.shortBy,
-                                currency: widget.currency,
-                              ),
-                            ),
+                            limit,
+                            key: const ValueKey('assign-limit'),
+                            textAlign: TextAlign.right,
                             style: onest(
-                              13.5,
+                              13,
                               weight: 600,
-                              color: Mid.onAccent,
+                              height: 1.4,
+                              color: Mid.gold,
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                      if (_give > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: _assignButton(t, up: _give == widget.shortBy),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
         ),
       ),
     );
   }
+
+  /// On an overspent row with nothing left to assign: the button, and what
+  /// it does.
+  Widget _covers(Words t, _Cover cover) {
+    final says = coverSays(
+      t,
+      give: _give,
+      overspent: cover.overspent,
+      left: cover.left,
+      currency: widget.currency,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _assignButton(t, up: _give >= cover.overspent),
+        if (says != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(
+              says,
+              key: const ValueKey('cover-says'),
+              textAlign: TextAlign.center,
+              style: onest(12.5, height: 1.4, color: Mid.ink2),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The button that assigns [_give], rounded [up] when that is all of what
+  /// is asked, not what there is.
+  Widget _assignButton(Words t, {required bool up}) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.escape): _cancel,
+      const SingleActivator(LogicalKeyboardKey.tab): () => _finish(next: 1),
+      const SingleActivator(LogicalKeyboardKey.tab, shift: true):
+          _focus.requestFocus,
+    },
+    child: Hoverable(
+      key: const ValueKey('assign-rest'),
+      focusNode: _button,
+      onTap: _assignRest,
+      builder: (hover) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: hover ? Color.lerp(Mid.blue, Mid.ink, 0.15) : Mid.blue,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          t.budgetAssignButton(
+            formatGlance(_give, up: up, currency: widget.currency),
+          ),
+          textAlign: TextAlign.center,
+          style: onest(13.5, weight: 600, color: Mid.onAccent),
+        ),
+      ),
+    ),
+  );
 
   void _close() {
     final c = _text;
@@ -5957,6 +6012,11 @@ class _CategoryEditorState extends State<_CategoryEditor> {
       _d.inMonth ??
       (widget.isNew || inMonthOfExpenses(widget.data, widget.category.id));
   set _inMonth(bool on) => _d.inMonth = on;
+  Importance get _importance =>
+      _d.importance ??
+      (widget.isNew
+          ? Importance.mustHave
+          : importanceOf(widget.data, widget.category.id));
   bool get _goal =>
       _d.goal ??
       (!widget.isNew &&
@@ -6387,6 +6447,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
       inMonth: _inMonth,
       goal: _isGoal,
       fund: _asksType && _type == CategoryType.fund && draft == null,
+      importance: _importance,
       group: _groupNow,
       note: _d.note.text.trim().isEmpty ? null : _d.note.text.trim(),
     );
@@ -6976,6 +7037,24 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     ),
   );
 
+  /// How important it is (#901, the owner's pick, 2026-12-26): what
+  /// Fix over-allocation takes from first, and Fill categories fills last.
+  Widget _importanceRow(Words t) => _formRow(
+    t.planImportanceQ,
+    _Segmented(
+      items: [
+        for (final x in Importance.values)
+          (
+            'plan-importance-${x.name}',
+            importanceLabel(t, x),
+            _importance == x,
+            () => setState(() => _d.importance = x),
+          ),
+      ],
+    ),
+    aside: _importance == Importance.canWait ? t.planCanWaitMeans : null,
+  );
+
   Widget _inMonthRow(Words t) => _formRow(
     t.planInMonthQ,
     _Segmented(
@@ -7444,6 +7523,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                               const SizedBox(height: 22),
                             ],
                             ..._planFields(t, line: line, draft: draft),
+                            _importanceRow(t),
                             // Kept for Edit: the window asks only what
                             // makes the category its type (#429).
                             if (_asksInMonth && !widget.isNew) _inMonthRow(t),
@@ -7748,6 +7828,9 @@ class _EditDraft {
 
   /// In a month of expenses, as answered; null until it is.
   bool? inMonth;
+
+  /// How important it is, as answered; null until it is (#901).
+  Importance? importance;
 
   /// Shown on Savings as a goal, as answered; null until it is.
   bool? goal;
