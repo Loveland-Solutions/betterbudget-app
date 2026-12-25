@@ -175,8 +175,8 @@ void main() {
     },
   );
 
-  test('a monthly amount is shared between the month\'s paydays by days, '
-      'taken out at the start of each', () {
+  test('all of a month\'s amount is out by its first payday, not shared with '
+      'the second', () {
     final b = bars(
       ledger(
         groceries: 31000000,
@@ -204,16 +204,135 @@ void main() {
     adds(b);
     final spent = [
       for (final x in b.stretches.take(3))
-        x.lines.where((l) => l.row == null).single.amount,
+        for (final l in x.lines)
+          if (l.row == null) l.amount,
     ];
     // Nothing of September's is spent: all of it counts by the 30th, not
     // the nine days' share of it.
-    expect(spent, [-31000000, -15000000, -16000000]);
+    expect(spent, [-31000000, -31000000]);
     expect(
       b.stretches[1].lines.where((l) => l.row == null).single.date,
       DateTime(2026, 10),
     );
     expect(b.stretches[1].lines.last.of, [food]);
+  });
+
+  group('groceries at their worst (owner, 2026-12-25)', () {
+    // Paid on [days] of each month, October's groceries seen from
+    // its 1st; ₮930,000, so a day is ₮30,000.
+    ForecastBars of(
+      List<int> days, {
+      DateTime? on,
+      int assigned = 0,
+      int spent = 0,
+      int rolled = 0,
+      List<TxnData> more = const [],
+    }) {
+      final now = on ?? DateTime(2026, 10);
+      final pays = [
+        for (final (i, d) in days.indexed)
+          pay(i + 1, d, 200000000 ~/ days.length),
+      ];
+      final d = LedgerData(
+        plans: [
+          CategoryPlan(
+            categoryId: food,
+            kind: PlanKind.each,
+            amount: 93000000,
+            start: DateTime(2026, 10),
+            spentEach: true,
+          ),
+        ],
+        paySchedules: pays,
+        paidFrom: {food: checking},
+        accounts: [
+          acct(checking, 'Checking', AccountType.asset),
+          acct(salary, 'Salary', AccountType.income),
+          acct(food, 'Groceries', AccountType.expense),
+          acct(opening, 'Opening balances', AccountType.equity),
+        ],
+        txns: [
+          move(DateTime(2026, 7), opening, checking, 100000100),
+          move(DateTime(2026, 9, 5), checking, food, 100),
+          if (spent > 0) move(now, checking, food, spent),
+          for (final p in pays)
+            move(
+              p.nextAfter(now),
+              salary,
+              checking,
+              p.amount,
+              scheduled: true,
+              pay: p.id,
+            ),
+          ...more,
+        ],
+        budgetAmounts: [
+          // The budget began in September, or spending wouldn't count.
+          BudgetAmount(categoryId: food, date: DateTime(2026, 9), amount: 100),
+          if (assigned > 0)
+            BudgetAmount(
+              categoryId: food,
+              date: DateTime(2026, 10),
+              amount: assigned,
+            ),
+        ],
+      );
+      final b = forecastBars(d, d.accounts[checking]!, today: now);
+      adds(b);
+      return b;
+    }
+
+    int first(ForecastBars b) => b.stretches.first.left;
+
+    test('before payday, the days\' share, or what is assigned when that is '
+        'more; the rest on payday', () {
+      // Four days at ₮30,000.
+      expect(first(of([5])), 88000000);
+      expect(of([5]).runsOut, isNull);
+      expect(first(of([5], assigned: 40000000)), 60000000);
+      expect(first(of([5], assigned: 5000000)), 88000000);
+      // By the next payday, the whole month and November's four days.
+      expect(of([5]).stretches[1].left, 194600000);
+    });
+
+    test('what rolled over is spent too, on top of what is assigned', () {
+      final b = of([5], assigned: 20000000, rolled: 5000000);
+      expect(first(b), 75000000);
+      // And the rest of the plan once paid.
+      expect(b.stretches[1].left, 189600000);
+    });
+
+    test('a shop within the share moves nothing; one past it does', () {
+      expect(first(of([5], spent: 10000000)), 88000000);
+      expect(first(of([5], spent: 40000000)), 60000000);
+    });
+
+    test('paid twice a month: all of it is out before the second', () {
+      final b = of([10, 25]);
+      expect(first(b), 73000000);
+      expect(b.stretches[1].left, 107000000);
+    });
+
+    test('once paid, all that is left goes before any more comes in', () {
+      final b = of([10, 25], on: DateTime(2026, 10, 12), spent: 20000000);
+      expect(first(b), 7000000);
+      // Money of any kind that comes in cuts a bar: none of it is in the
+      // bar before.
+      final gift = of(
+        [10],
+        on: DateTime(2026, 10, 12),
+        more: [
+          move(
+            DateTime(2026, 10, 20),
+            salary,
+            checking,
+            1000000,
+            scheduled: true,
+          ),
+        ],
+      );
+      expect(first(gift), 7000000);
+    });
   });
 
   test('the old switch for spending it all at once changes nothing', () {

@@ -10468,6 +10468,16 @@ first; the phone's is below.
     payment covers, on that payment's date. Any payment, however small, used to hide all of
     the card's spending;
   - late pay, and money due to be moved in by today, are in no bar until they are here.
+- **As needed categories at their worst** (owner, 2026-12-25: "Assume that they spend all
+  available money in grocery type budget categories. We want them to be prepared for teh worst
+  case scenario", and 2026-12-26: "you assume i spent all my grocery money"). Everything
+  Available in a category, rolled-over money included, is spent before any more money comes in,
+  and so is the rest of its plan once the period's pay is in. Paid twice a month, all of the
+  month is out before the second pay. "You only budget what you have" (the owner): the days of a
+  new month before its payday are lived on the money already there, so they take what is
+  Available, or those days' share of the plan where less than that is assigned. Rejected: the
+  whole month's plan on the 1st, money that hasn't come yet ("Runs out on 10.01" every month for
+  a household that breaks even).
 - **What the app isn't told is still taken out** (#860, 2026-12-25), on the computer and the
   phone:
   - a Safety net with no Paid from, where there are several bank accounts, is taken out of

@@ -217,7 +217,9 @@ typedef SpendDay = void Function(int id, DateTime date, int amount);
 /// household is, so an underspent month doesn't read as money to spare.
 /// It also counts what the line above leaves out: money assigned past the
 /// plan, or short of it, a category with money and no plan, and one with
-/// no Paid from, out of the account pay goes into.
+/// no Paid from, out of the account pay goes into. And it is the worst case:
+/// all of a period's money is spent once there is pay for it, not a day at a
+/// time.
 /// [each], when given, gets every day's share of every category.
 List<({DateTime date, int amount})> projectSpending(
   LedgerData data, {
@@ -266,6 +268,60 @@ List<({DateTime date, int amount})> projectSpending(
         b.day,
       ).difference(DateTime.utc(a.year, a.month, a.day)).inDays +
       1;
+  final comes = wholeLeft ? _moneyIn(data, account, start, end) : null;
+  // [amount] gone by the day before any more money comes in, so the bar
+  // there holds none of it.
+  void soon(int amount, DateTime from, DateTime periodEnd) {
+    final next = comes!.any.where((d) => d.isAfter(from)).firstOrNull;
+    final last = next == null || next.isAfter(periodEnd)
+        ? periodEnd
+        : DateTime(next.year, next.month, next.day - 1);
+    spread(amount, from, last.isAfter(end) ? end : last, daysIn(from, last));
+  }
+
+  /// The worst case (owner, 2026-12-25: "Assume that they spend all
+  /// available money in grocery type budget categories"): all of [total]
+  /// is spent as soon as there is money for it. What the category [held]
+  /// goes first. Until the period's payday, the days before it each take
+  /// their share of [plan] (less what is [spent]), or [held] where that is
+  /// more; the rest goes on payday. Spread by day where no payday falls in
+  /// the period.
+  void worst(
+    int total,
+    BudgetSpan p, {
+    required int plan,
+    int held = 0,
+    int spent = 0,
+  }) {
+    if (total <= 0) return;
+    final now = !p.start.isAfter(start);
+    final from = now ? start : p.start;
+    if (now && comes!.paidSince(p.start)) return soon(total, from, p.end);
+    final payday = comes!.pay
+        .where((d) => !d.isBefore(from) && !d.isAfter(p.end))
+        .firstOrNull;
+    if (payday == from) return soon(total, from, p.end);
+    final has = held <= 0 ? 0 : (held < total ? held : total);
+    final last = payday == null
+        ? p.end
+        : DateTime(payday.year, payday.month, payday.day - 1);
+    final share = payday == null
+        ? total
+        : plan * daysIn(p.start, last) ~/ daysIn(p.start, p.end) - spent;
+    var before = share > has ? share : has;
+    if (before > total) before = total;
+    soon(has, from, last);
+    spread(
+      before - has,
+      from,
+      last.isAfter(end) ? end : last,
+      daysIn(from, last),
+    );
+    if (payday != null && !payday.isAfter(end)) {
+      soon(total - before, payday, p.end);
+    }
+  }
+
   // One budget per period the categories run by, for what each has left.
   final budgets = <(DateTime, DateTime), Budget>{};
   final paidHere = [
@@ -311,12 +367,7 @@ List<({DateTime date, int amount})> projectSpending(
           due += x.amount;
         }
       }
-      spread(
-        (line?.left ?? 0) - (due > 0 ? due : 0),
-        start,
-        p.end.isAfter(end) ? end : p.end,
-        daysIn(start, p.end),
-      );
+      soon((line?.left ?? 0) - (due > 0 ? due : 0), start, p.end);
       continue;
     }
     if (plan == null ||
@@ -329,6 +380,14 @@ List<({DateTime date, int amount})> projectSpending(
       continue;
     }
     spreading = id;
+    int assignedIn(BudgetSpan p) => data.budgetAmounts
+        .where(
+          (b) =>
+              b.categoryId == id &&
+              !dateOnly(b.date).isBefore(p.start) &&
+              !dateOnly(b.date).isAfter(p.end),
+        )
+        .fold(0, (a, b) => a + b.amount);
     final own = data.payScheduleById(plan.payScheduleId);
     // Its rows already scheduled, by day; one late is due today, as the
     // forecast counts it (code review, #760: skipped, it was counted twice).
@@ -378,26 +437,39 @@ List<({DateTime date, int amount})> projectSpending(
       // days' share of it, so an underspent month doesn't hide half its
       // money from the line.
       if (begun) spread(has - scheduledIn(start, p.end), start, start, 1);
+    } else if (wholeLeft) {
+      final due = scheduledIn(start, p.end);
+      final holds = (line?.left ?? 0) - due;
+      if (begun) {
+        // And what rolled over into it, past what was assigned.
+        final given = (line?.assigned ?? 0) - (line?.counted ?? 0);
+        final rolled = (line?.left ?? 0) - given;
+        worst(
+          has - due + (rolled > 0 ? rolled : 0),
+          p,
+          plan: plan.amountIn(p.start),
+          held: holds,
+          spent: (line?.counted ?? 0) + due,
+        );
+      } else {
+        // A plan that begins later says nothing of this period: what the
+        // category has now is spent in it all the same, as with no plan.
+        soon(holds, start, p.end);
+      }
     } else {
-      final now =
-          (wholeLeft || pace >= has ? has : pace) - scheduledIn(start, p.end);
-      // A plan that begins later says nothing of this period: what the
-      // category has now is spent in it all the same, as with no plan.
-      final before = wholeLeft && !begun
-          ? (line?.left ?? 0) - scheduledIn(start, p.end)
-          : 0;
-      spread(
-        begun ? now : before,
-        start,
-        p.end.isAfter(end) ? end : p.end,
-        left,
-      );
+      final now = (pace >= has ? has : pace) - scheduledIn(start, p.end);
+      spread(begun ? now : 0, start, p.end.isAfter(end) ? end : p.end, left);
     }
     for (var walked = 0; walked < 400; walked++) {
       final next = nextBudgetPeriod(p, own);
       if (!next.start.isAfter(p.start) || next.start.isAfter(end)) break;
       p = next;
       if (p.end.isBefore(dateOnly(plan.start))) continue;
+      if (wholeLeft && !allAtOnce) {
+        final due = scheduledIn(p.start, p.end), all = plan.amountIn(p.start);
+        worst(all - due, p, plan: all, held: assignedIn(p) - due, spent: due);
+        continue;
+      }
       final to = p.end.isAfter(end) ? end : p.end;
       spread(
         plan.amountIn(p.start) - scheduledIn(p.start, p.end),
@@ -411,6 +483,85 @@ List<({DateTime date, int amount})> projectSpending(
     for (final d in byDay.keys.toList()..sort()) (date: d, amount: byDay[d]!),
   ];
 }
+
+/// The days money comes into the bank that pays [account]'s spending, and
+/// into [account] itself: [any], where the bars are cut, and [pay], the
+/// paydays among them (any income where no pay is set up). [paidSince]: the
+/// pay of the period that began then is in already.
+typedef _MoneyIn = ({
+  List<DateTime> any,
+  List<DateTime> pay,
+  bool Function(DateTime from) paidSince,
+});
+
+final _moneyInMemo = Expando<Map<(int, DateTime, DateTime), _MoneyIn>>();
+
+_MoneyIn _moneyIn(
+  LedgerData data,
+  AccountInfo account,
+  DateTime start,
+  DateTime end,
+) => (_moneyInMemo[data] ??= {})[(account.id, start, end)] ??= () {
+  final ids = {?fundingAccount(data, account), ?payerOf(data, account)};
+  if (!account.isOwed && !account.isCash) ids.add(account.id);
+  final schedules = [
+    for (final p in data.paySchedules)
+      if (ids.contains(p.accountId)) p,
+  ];
+  final any = <DateTime>{}, pay = <DateTime>{};
+  final late = <int>{};
+  var paidOn = <DateTime>[];
+  for (final id in ids) {
+    final once = PayOnce(data, id, today: start);
+    final expected = once.without(data.registerFor(id).scheduled);
+    for (final r in [
+      ...once.dated(expected),
+      ...once.dated(
+        projectScheduled(
+          expected,
+          until: once.reach(end),
+          payById: data.payScheduleById,
+          planOf: (_) => null,
+        ),
+      ),
+    ]) {
+      if (r.amount <= 0) continue;
+      final d = dateOnly(r.date);
+      if (!d.isAfter(start)) {
+        if (r.payScheduleId case final p?) late.add(p);
+        continue;
+      }
+      if (d.isAfter(end)) continue;
+      any.add(d);
+      if (schedules.isEmpty ? r.isIncome : r.payScheduleId != null) pay.add(d);
+    }
+    if (schedules.isEmpty) {
+      paidOn = [
+        ...paidOn,
+        for (final t in data.txns)
+          if (!t.scheduled &&
+              t.entries.any((e) => e.accountId == id && e.amount > 0) &&
+              t.entries.any(
+                (e) => data.accounts[e.accountId]?.isIncome ?? false,
+              ))
+            dateOnly(t.date),
+      ];
+    }
+  }
+  return (
+    any: any.toList()..sort(),
+    pay: pay.toList()..sort(),
+    paidSince: (from) => schedules.isEmpty
+        ? paidOn.any((d) => !d.isBefore(from) && !d.isAfter(start))
+        : schedules.any(
+            (p) =>
+                !late.contains(p.id) &&
+                !p
+                    .nextAfter(DateTime(from.year, from.month, from.day - 1))
+                    .isAfter(start),
+          ),
+  );
+}();
 
 /// The forecast's second worst-case switch (#760): what's in each Fund
 /// and Goal paid from [accountId] (car repairs, Tsagaan Sar, the Safety
