@@ -6756,6 +6756,13 @@ class AppDatabase extends _$AppDatabase {
           account.archivedAt != null) {
         continue;
       }
+      final loan = await _loanPaidThrough(plan.categoryId, account.currency);
+      // One already waiting that was scheduled before the card or loan was
+      // tied to it goes there too (#904, the owner’s pick,
+      // 2026-12-26); a confirmed one stays as it is.
+      if (loan != null) {
+        await _repointWaiting(plan.categoryId, plan.categoryId, loan);
+      }
       Future<void> schedule(DateTime date) async => created.add(
         await postTransaction(
           date: date,
@@ -6773,9 +6780,7 @@ class AppDatabase extends _$AppDatabase {
             (
               // A card's or loan's payment goes to it: confirmed, it pays
               // down what's owed, and the budget counts it in the category.
-              accountId:
-                  await _loanPaidThrough(plan.categoryId, account.currency) ??
-                  plan.categoryId,
+              accountId: loan ?? plan.categoryId,
               amount: plan.amount,
               cleared: Cleared.uncleared,
             ),
@@ -9692,7 +9697,7 @@ class AppDatabase extends _$AppDatabase {
     for (final l in t.loans.reversed) {
       final key = '${BudgetKeys.loanPrefix}${l.loan}';
       if (await preference(key) == '${l.category}') {
-        await setPreference(key, l.was);
+        await setLoanCategory(l.loan, l.was);
       }
     }
     for (final r in t.ranked) {
@@ -9728,7 +9733,7 @@ class AppDatabase extends _$AppDatabase {
       await redoRemembered(r);
     }
     for (final l in t.loans) {
-      await setPreference('${BudgetKeys.loanPrefix}${l.loan}', '${l.category}');
+      await setLoanCategory(l.loan, '${l.category}');
     }
     for (final r in t.ranked) {
       await setPreference(BudgetKeys.importance(r.category), r.now);

@@ -984,6 +984,71 @@ void main() {
     );
   });
 
+  test('two rent days before the next pay are one rent in a month of '
+      'expenses, filled or not (#906)', () {
+    // Paid on the 25th. Set up on 12.26: rent on 12.28 and on 01.05 both
+    // come before the next pay, so December asks for the two.
+    const income = 9;
+    final day = DateTime(2026, 12, 26);
+    LedgerData data({List<BudgetAmount> amounts = const []}) => LedgerData(
+      accounts: [
+        acct(checking, 'Checking', AccountType.asset),
+        acct(rent, 'Rent', AccountType.expense),
+        acct(food, 'Food', AccountType.expense),
+        acct(income, 'Income', AccountType.income),
+      ],
+      txns: const [],
+      budgetAmounts: amounts,
+      paySchedules: const [
+        PaySchedule(
+          id: 1,
+          categoryId: income,
+          accountId: checking,
+          amount: 150000000,
+          rule: PayRule.monthly,
+          day1: 25,
+          weekend: PayWeekend.keep,
+        ),
+      ],
+      plans: [
+        CategoryPlan(
+          categoryId: rent,
+          kind: PlanKind.byDate,
+          amount: 60000000,
+          start: DateTime(2026, 12, 20),
+          due: DateTime(2026, 12, 21),
+          everyMonths: 1,
+        ),
+        CategoryPlan(
+          categoryId: food,
+          kind: PlanKind.each,
+          amount: 46500000,
+          start: DateTime(2026, 12),
+        ),
+      ],
+    );
+    final open = data();
+    expect(
+      monthBudget(open, day).lines[rent]!.plan!.planned,
+      120000000,
+      reason: 'the month asks for both',
+    );
+    expect(MonthOfSpending.budgeted(open, day, Currency.mnt), 106500000);
+    // Filled with both: still one rent a month.
+    expect(
+      MonthOfSpending.budgeted(
+        data(
+          amounts: [
+            BudgetAmount(categoryId: rent, date: day, amount: 120000000),
+          ],
+        ),
+        day,
+        Currency.mnt,
+      ),
+      106500000,
+    );
+  });
+
   test('a category left out is not in a month of expenses', () {
     final amounts = [
       BudgetAmount(categoryId: food, date: DateTime(2026, 9), amount: 90000000),

@@ -2296,7 +2296,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (undo || redo) {
       // Right after Add the next row is empty: ⌘Z undoes the Add, not
       // typing that isn't there. Only on Ledger: on another page the
-      // typing is in that page's field (#904).
+      // typing is in that page's field (#907).
       final emptyRow =
           _section == AppSection.ledger &&
           _adding &&

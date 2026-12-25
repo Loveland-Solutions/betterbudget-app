@@ -10774,3 +10774,22 @@ problems had a line about it.
   statement" over Save. Before, both were kept and counted.
 - **On a computer** nothing was lost silently: "Couldn’t save that change", in the popup,
   with the row still filled in. A test with SQLite's own full disk now holds that.
+
+## What people using the app found, before the release (owner, 2026-12-26, #896)
+
+Agents used the whole app as different people, on made-up money. The owner's pick of what
+to fix first: "Fix them, and payments already waiting".
+
+- **A debt's first payment goes into the debt (#904).** The payment added in the first
+  steps, on the computer or the phone, was scheduled before the card was tied to its
+  category, so confirming it left the debt whole. Tying a category to a card or loan now
+  points its waiting payments at the debt, and changing or clearing "Payments come out
+  of" points them back, as part of the same Undo.
+- **Payments already waiting are corrected** the next time the ledger opens, with nothing
+  said and no Undo, as the person didn't do it. One already confirmed stays as it is.
+  Rejected: fixing only payments made from now on.
+- **A month of expenses never counts two months of one bill (#906).** With two rent days
+  before the next pay, Budget asks this month for both, and Savings counted both. Savings
+  counts the bills due in the calendar month, or one when none is.
+- **Undo on another page is that page's (#907).** With the empty next row left open on
+  Ledger, ⌘Z in a field elsewhere deleted the last transaction.

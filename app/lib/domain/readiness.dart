@@ -273,7 +273,8 @@ class MonthOfSpending {
   /// spending category in [main] that isn't archived, what its plan asks
   /// for the month or what is assigned to it, whichever is more (a month
   /// half assigned still counts the plan; a category with no plan counts
-  /// what it was given this month or last, whichever is more). A card or loan payment budgeted as a category is
+  /// what it was given this month or last, whichever is more), but never two
+  /// months of one bill. A card or loan payment budgeted as a category is
   /// in it like rent. A category that holds the safety net isn't an
   /// expense, so it's left out, as is one the person left out
   /// ([inMonthOfExpenses]). 0 when nothing is budgeted.
@@ -296,10 +297,35 @@ class MonthOfSpending {
       if (fund.contains(id) || !inMonthOfExpenses(data, id)) continue;
       final planned = line.plan?.planned ?? 0;
       final before = line.plan == null ? last.lines[id]?.assigned ?? 0 : 0;
-      final most = [planned, line.assigned, before].reduce(max);
+      // Rent on the 1st and on the 1st after can both be asked of one month,
+      // when no pay comes between them; a month costs one of them (#906).
+      final twice = switch (line.plan?.plan) {
+        final plan? when plan.kind == PlanKind.byDate => max(
+          0,
+          planned - _billsOfMonth(data, plan, day),
+        ),
+        _ => 0,
+      };
+      final most = [planned, line.assigned, before].reduce(max) - twice;
       if (most > 0) sum += most;
     }
     return sum;
+  }
+
+  /// What [plan]'s bills due in [day]'s calendar month come to; one bill
+  /// when none is, as what is put by for it this month is never more.
+  static int _billsOfMonth(LedgerData data, CategoryPlan plan, DateTime day) {
+    final pay = data.payScheduleById(plan.payScheduleId);
+    final first = DateTime(day.year, day.month);
+    final next = DateTime(day.year, day.month + 1);
+    var due = 0;
+    for (var n = 0; n < 5200; n++) {
+      final d = Budget.dueAfter(plan, n, pay: pay);
+      if (!d.isBefore(next) || Budget.over(plan, d, pay: pay)) break;
+      if (!d.isBefore(first)) due++;
+      if (!plan.repeats) break;
+    }
+    return plan.amount * max(1, due);
   }
 
   /// Spending categories' posted rows over the last three months (or since

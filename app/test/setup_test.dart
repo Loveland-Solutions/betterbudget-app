@@ -1123,6 +1123,16 @@ void main() {
     data = await ledger(tester, db);
     final pays = data.categories.singleWhere((c) => c.name == 'Visa payment');
     expect(Budget.loanCategory(data, visa.id), pays.id);
+    // The payment waiting goes into the card, so confirming it pays the
+    // debt (#904).
+    expect(
+      data.txns
+          .singleWhere((t) => t.scheduled && t.planCategoryId == pays.id)
+          .entries
+          .singleWhere((e) => e.amount > 0)
+          .accountId,
+      visa.id,
+    );
     // The popup's Undo takes back both, the bill and the tie to the card.
     await tester.runAsync(() async {
       await tester.tap(find.text('Undo'));

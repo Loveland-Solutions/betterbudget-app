@@ -1633,6 +1633,58 @@ void main() {
       await tidy(tester, db);
     });
 
+    testWidgets('⌘Z while typing on another page leaves the last Add alone '
+        '(#907)', (tester) async {
+      final db = await pumpLedger(tester);
+      await openEntry(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Category'),
+        'Dining out',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New transaction — payee'),
+        'Modern Nomads',
+      );
+      await tester.enterText(find.widgetWithText(TextField, '₮0.00'), '42000');
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      Future<bool> there() async {
+        final data = (await tester.runAsync(db.loadLedger))!;
+        return data.txns.any((t) => t.payee == 'Modern Nomads');
+      }
+
+      expect(await there(), isTrue);
+      await openSection(tester, 'payees');
+      await tester.tap(find.byKey(const ValueKey('payee-add')));
+      await tester.pumpAndSettle();
+      final name = find.byKey(const ValueKey('payee-name'));
+      await tester.tap(name);
+      await tester.enterText(name, 'Nomin');
+      await tester.pump();
+      await undoKey(tester);
+      expect(await there(), isTrue);
+      await tester.tap(find.byKey(const ValueKey('payee-cancel')));
+      await tester.pumpAndSettle();
+      // Back on Ledger, in the empty row, it undoes the Add as before.
+      await openSection(tester, 'ledger');
+      if (find
+          .widgetWithText(TextField, 'New transaction — payee')
+          .evaluate()
+          .isEmpty) {
+        await openEntry(tester);
+      }
+      await tester.tap(
+        find.widgetWithText(TextField, 'New transaction — payee'),
+      );
+      await tester.pumpAndSettle();
+      await undoKey(tester);
+      expect(await there(), isFalse);
+      await tidy(tester, db);
+    });
+
     testWidgets('a typed new row has Cancel, stays when another account is '
         'clicked, and Esc from the register closes it', (tester) async {
       final db = await pumpLedger(tester);
