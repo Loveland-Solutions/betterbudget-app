@@ -5,7 +5,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'cipher.dart';
@@ -81,17 +80,16 @@ class DirectoryFolderIo extends FolderIo {
   }
 }
 
-/// Files read out of the folder, each kept until its size or time moves. The
-/// folder is looked at every few seconds, and a file is opened from a copy
-/// written to this computer's disk: copying every file at every look, changed
-/// or not, wrote gigabytes a day (#864).
+/// Files read out of the folder, each kept until its bytes change. The folder
+/// is looked at every few seconds, and a file is opened from a copy written to
+/// this computer's disk: copying every file at every look, changed or not,
+/// wrote gigabytes a day (#864).
+///
+/// By the bytes, not the size and time: a phone's folder may give no time, and
+/// a sync service may show a new version's before its contents have come. A
+/// change missed that way would stay missed until the file was written again.
 class FolderFiles<T> {
-  final _read = <String, ({FolderStat stat, T value})>{};
-
-  /// The files that wouldn't open though all their bytes came, by those
-  /// bytes. Not by size and time: a file still arriving may show its final
-  /// ones before its contents are all there.
-  final _broken = <String, ({Digest bytes, CipherException error})>{};
+  final _kept = <String, _Kept<T>>{};
 
   /// How many copies were written, for the tests.
   @visibleForTesting
@@ -100,7 +98,7 @@ class FolderFiles<T> {
   /// The file [name] in [folder] as [decode] reads it, from a copy in
   /// [scratch] so nothing is opened inside the folder a sync app is watching;
   /// null when there is none. What was read before is given back while the
-  /// file is the same one and [stillGood] says it will do. Throws when it
+  /// file holds the same bytes and [stillGood] says it will do. Throws when it
   /// can't be read.
   Future<T?> read(
     FolderIo io,
@@ -111,44 +109,69 @@ class FolderFiles<T> {
     bool Function(T kept)? stillGood,
   }) async {
     final key = '$folder/$name';
-    final stat = await io.stat(folder, name);
-    if (_read[key] case final kept?
-        when kept.stat == stat && (stillGood?.call(kept.value) ?? true)) {
-      return kept.value;
-    }
-    _read.remove(key);
     final bytes = await io.read(folder, name);
-    if (bytes == null) return null;
-    if (_broken[key] case final broken?) {
-      if (broken.bytes == sha256.convert(bytes)) throw broken.error;
-      _broken.remove(key);
+    if (bytes == null) {
+      _kept.remove(key);
+      return null;
     }
+    if (_kept[key] case final kept? when sameBytes(kept.bytes, bytes)) {
+      switch (kept) {
+        case _Opened<T>(:final value) when stillGood?.call(value) ?? true:
+          return value;
+        case _Opened<T>():
+          break;
+        case _Broken<T>(:final error):
+          throw error;
+      }
+    }
+    _kept.remove(key);
     final copy = File('${scratch.path}/$name');
-    final T value;
     try {
       await scratch.create(recursive: true);
       copies++;
       await copy.writeAsBytes(bytes);
-      value = decode(copy);
+      final value = decode(copy);
+      _kept[key] = _Opened(bytes, value);
+      return value;
     } on CipherException catch (e) {
-      if (e.notADatabase) {
-        _broken[key] = (bytes: sha256.convert(bytes), error: e);
-      }
+      // The same bytes won't open next time either.
+      if (e.notADatabase) _kept[key] = _Broken(bytes, e);
       rethrow;
     } finally {
       if (copy.existsSync()) copy.deleteSync();
     }
-    // Not one that changed while it was being read: the next look reads it
-    // again.
-    if (stat != null && await io.stat(folder, name) == stat) {
-      _read[key] = (stat: stat, value: value);
-    }
-    return value;
   }
+}
 
-  /// Forgets everything, so the next look reads every file again.
-  void clear() {
-    _read.clear();
-    _broken.clear();
+sealed class _Kept<T> {
+  _Kept(this.bytes);
+  final Uint8List bytes;
+}
+
+class _Opened<T> extends _Kept<T> {
+  _Opened(super.bytes, this.value);
+  final T value;
+}
+
+class _Broken<T> extends _Kept<T> {
+  _Broken(super.bytes, this.error);
+  final CipherException error;
+}
+
+/// Eight bytes at a time: a change file can be tens of megabytes, compared at
+/// every look.
+@visibleForTesting
+bool sameBytes(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  final x = ByteData.sublistView(a), y = ByteData.sublistView(b);
+  final whole = a.length - a.length % 8;
+  for (var i = 0; i < whole; i += 8) {
+    if (x.getUint64(i, Endian.host) != y.getUint64(i, Endian.host)) {
+      return false;
+    }
   }
+  for (var i = whole; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

@@ -1416,7 +1416,6 @@ void main() {
           entries: [entry('e-1', '1', '2', -5), entry('e-2', '1', '2', -7)],
         ),
       );
-      again.setLastModifiedSync(DateTime(2030));
       final now = await look();
       expect(now.singleWhere((i) => i.device == 'ab12').entries, hasLength(2));
       expect(seen.copies, 4);

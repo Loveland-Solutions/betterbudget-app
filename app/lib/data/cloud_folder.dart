@@ -796,7 +796,6 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           if (fresh) {
             _mine = null;
             _seen = null;
-            _changeFiles.clear();
           }
           standing = (await _sync(now)).standing;
         } catch (e) {

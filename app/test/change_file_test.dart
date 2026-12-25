@@ -1,6 +1,7 @@
 // A computer's change file in the folder (ADR 0005, step 3): written whole
 // and in place, read back from a copy, and only the other computers' read.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:betterbudget/data/change_file.dart';
 import 'package:betterbudget/data/database.dart';
@@ -259,10 +260,14 @@ void main() {
     expect((await look(rows[1].seq)).single.changes.single.seq, rows[2].seq);
     expect((await look(rows[2].seq)).single.changes, isEmpty);
     expect(seen.copies, 2);
-    // A new version of it, of the same size but a later time, is read.
+    // A new version of it is read, though its size and time are the old
+    // one's: a phone's folder may give no time at all.
     final file = File('${root.path}/${changeFileName('c3d4')}');
+    final was = file.statSync();
     await write('c3d4', rows.take(4).toList());
-    await file.setLastModified(DateTime(2030));
+    await file.setLastModified(was.modified);
+    expect(file.statSync().size, was.size);
+    expect(file.statSync().modified, was.modified);
     expect((await look(rows[2].seq)).single.changes.single.seq, rows[3].seq);
     expect(seen.copies, 3);
     // An older ledger put back here: the changes before are needed again.
@@ -279,6 +284,15 @@ void main() {
     expect(unreadable, isEmpty);
     expect(seen.copies, 5);
     expect(scratch.listSync(), isEmpty);
+  });
+
+  test('two files are the same only with every byte the same', () {
+    final a = Uint8List.fromList([for (var i = 0; i < 19; i++) i]);
+    expect(sameBytes(a, Uint8List.fromList(a)), isTrue);
+    expect(sameBytes(a, Uint8List.sublistView(a, 1)), isFalse);
+    for (var i = 0; i < a.length; i++) {
+      expect(sameBytes(a, Uint8List.fromList(a)..[i] = 99), isFalse);
+    }
   });
 
   // ---------- compaction (ADR 0005 step 5) ----------
