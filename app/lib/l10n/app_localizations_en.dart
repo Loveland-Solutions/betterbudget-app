@@ -5717,43 +5717,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String ledgerPayReplaced(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'replaced $count incomes you scheduled by hand',
-      one: 'replaced the income you scheduled by hand',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String ledgerPayCountedOnce(String date) {
-    return 'counted once, as your $date income';
-  }
-
-  @override
-  String ledgerPayAlreadyExpected(String amount, String date) {
-    return '$amount is already expected $date';
-  }
-
-  @override
-  String get ledgerPayItsExtra => 'It’s extra';
-
-  @override
-  String get ledgerPayItsTheSame => 'It’s the same income';
-
-  @override
-  String ledgerPayCountedAs(String date) {
-    return 'Counted once, as your $date income';
-  }
-
-  @override
-  String ledgerPayCountedBesides(String date) {
-    return 'Counted on top of your $date income';
-  }
-
-  @override
   String get setupYourAccounts => 'Your accounts';
 
   @override
@@ -10837,5 +10800,26 @@ class WordsEn extends Words {
   @override
   String barsFromPutAside(String names) {
     return 'From money put aside: $names';
+  }
+
+  @override
+  String get incomeAsk => 'Is this your expected paycheck, or extra money?';
+
+  @override
+  String get incomeExtra => 'Extra money';
+
+  @override
+  String incomeExpected(String date) {
+    return 'Expected paycheck, $date';
+  }
+
+  @override
+  String incomeExpectedFrom(String name, String date) {
+    return 'Expected paycheck from $name, $date';
+  }
+
+  @override
+  String incomeIsPaycheck(String date) {
+    return 'This is your $date paycheck';
   }
 }

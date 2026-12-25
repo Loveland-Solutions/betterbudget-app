@@ -8260,62 +8260,6 @@
       }
     }
   },
-  "ledgerPayReplaced": "{count, plural, =1{replaced the income you scheduled by hand} other{replaced {count} incomes you scheduled by hand}}",
-  "@ledgerPayReplaced": {
-    "description": "Toast after a pay schedule is saved, joined after \"Pay saved · next payday …\": the user's own scheduled rows for the same pay were taken over.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "ledgerPayCountedOnce": "counted once, as your {date} income",
-  "@ledgerPayCountedOnce": {
-    "description": "Part of a toast, after \" · \": income typed for a later day is the pay the app already expects on date, so it isn't counted twice.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "ledgerPayAlreadyExpected": "{amount} is already expected {date}",
-  "@ledgerPayAlreadyExpected": {
-    "description": "Part of a toast, after \" · \": income typed for a later day may be the pay the app already expects; amount and date are that pay's. The button ledgerPayItsTheSame follows.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "ledgerPayItsExtra": "It’s extra",
-  "@ledgerPayItsExtra": {
-    "description": "Button on the toast with ledgerPayCountedOnce: the money typed is besides the pay, so count both."
-  },
-  "ledgerPayItsTheSame": "It’s the same income",
-  "@ledgerPayItsTheSame": {
-    "description": "Button on the toast with ledgerPayAlreadyExpected: count the two once."
-  },
-  "ledgerPayCountedAs": "Counted once, as your {date} income",
-  "@ledgerPayCountedAs": {
-    "description": "Toast after ledgerPayItsTheSame.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "ledgerPayCountedBesides": "Counted on top of your {date} income",
-  "@ledgerPayCountedBesides": {
-    "description": "Toast after ledgerPayItsExtra.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "setupYourAccounts": "Your accounts",
   "@setupYourAccounts": {
     "description": "Setup, first screen: the page heading."
@@ -15033,5 +14977,47 @@
   "barsPutAside": "Put aside for later: {names}",
   "@barsPutAside": {"description": "A line of a bar's sum, taken away: the money saved up in {names}, like Car repairs, Safety net.", "placeholders": {"names": {"type": "String"}}},
   "barsFromPutAside": "From money put aside: {names}",
-  "@barsFromPutAside": {"description": "A line of a bar's sum, added: money put aside earlier that pays for one of the bills above it.", "placeholders": {"names": {"type": "String"}}}
+  "@barsFromPutAside": {"description": "A line of a bar's sum, added: money put aside earlier that pays for one of the bills above it.", "placeholders": {"names": {"type": "String"}}},
+  "incomeAsk": "Is this your expected paycheck, or extra money?",
+  "@incomeAsk": {
+    "description": "Asked when income is typed, or a row is marked as income, in an account that regular income goes into. Answered by the buttons beside it."
+  },
+  "incomeExtra": "Extra money",
+  "@incomeExtra": {
+    "description": "Button: this income isn't the scheduled paycheck (a bonus, a gift); the paycheck is still expected."
+  },
+  "incomeExpected": "Expected paycheck, {date}",
+  "@incomeExpected": {
+    "description": "Button: this income is the paycheck expected on that payday.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "09.25"
+      }
+    }
+  },
+  "incomeExpectedFrom": "Expected paycheck from {name}, {date}",
+  "@incomeExpectedFrom": {
+    "description": "The same button when two regular incomes go into the account: name is the income's.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Altan Gadas"
+      },
+      "date": {
+        "type": "String",
+        "example": "09.25"
+      }
+    }
+  },
+  "incomeIsPaycheck": "This is your {date} paycheck",
+  "@incomeIsPaycheck": {
+    "description": "Popup with Undo, after the Expected paycheck button.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "09.25"
+      }
+    }
+  }
 }

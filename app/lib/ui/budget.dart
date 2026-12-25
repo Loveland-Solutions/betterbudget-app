@@ -3041,12 +3041,7 @@ class _PeriodArrow extends StatelessWidget {
       .registerAll(categoryId: p.categoryId)
       .posted
       .where((r) => r.payScheduleId == p.id && r.amount > 0)
-      .map(
-        (r) => (
-          amount: r.amount,
-          plan: p.amountOn(p.plannedFor(r.date, paid: r.amount)),
-        ),
-      )
+      .map((r) => (amount: r.amount, plan: p.amountOn(paydayOf(data, p, r))))
       .toList()
       .reversed
       .toList();
