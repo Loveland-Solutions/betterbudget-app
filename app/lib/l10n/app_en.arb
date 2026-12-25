@@ -14849,6 +14849,28 @@
       }
     }
   },
+  "budgetAssignCovers": "{amount} of it covers what was overspent. Nothing more is left to assign",
+  "@budgetAssignCovers": {
+    "description": "Budget, gold, in place of budgetAssignOnly on an overspent category when nothing is left to assign: that money already came off, so the button gives just it (#858).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetAssignAfterSpent": "Only {amount} is left to assign after what was already spent",
+  "@budgetAssignAfterSpent": {
+    "description": "Budget, gold, in place of budgetAssignOnly before anything was ever assigned: the page's Left to assign doesn't count what was spent yet, and will once something is assigned (#858).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetAssignNoneAfterSpent": "Nothing is left to assign after what was already spent",
+  "@budgetAssignNoneAfterSpent": {
+    "description": "As budgetAssignAfterSpent, when none would be left, so no button (#858)."
+  },
   "budgetCarriedIn": "Includes {amount} from before {date}",
   "@budgetCarriedIn": {
     "description": "Budget, tooltip on what's left: what the category held when the period began on {date} (#856).",

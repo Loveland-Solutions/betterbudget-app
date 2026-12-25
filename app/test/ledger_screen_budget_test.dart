@@ -2006,6 +2006,47 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(tester);
 
+      // ⌘Z from the button takes back what the last one gave, and going on
+      // with Tab doesn't write it in again.
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await given(), 9000000);
+      await redo(tester);
+      await settle(tester);
+      expect(await given(), 11000050);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      await tester.tap(find.byKey(ValueKey('assigned-$trip')));
+      await tester.pumpAndSettle();
+      await tester.enterText(field, '100000');
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(await given(), 10000000);
+      await open();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await given(), 9000000);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await settle(tester);
+      expect(await given(), 9000000);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      // From the button, a click away closes it, and changes nothing.
+      await open();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(900, 40), kind: PointerDeviceKind.mouse);
+      await settle(tester);
+      expect(field, findsNothing);
+      expect(button, findsNothing);
+      expect(await given(), 9000000);
+
       // Typing more still works.
       await open();
       await tester.enterText(field, '150000');

@@ -10679,6 +10679,20 @@ class WordsEn extends Words {
   }
 
   @override
+  String budgetAssignCovers(String amount) {
+    return '$amount of it covers what was overspent. Nothing more is left to assign';
+  }
+
+  @override
+  String budgetAssignAfterSpent(String amount) {
+    return 'Only $amount is left to assign after what was already spent';
+  }
+
+  @override
+  String get budgetAssignNoneAfterSpent =>
+      'Nothing is left to assign after what was already spent';
+
+  @override
   String budgetCarriedIn(String amount, String date) {
     return 'Includes $amount from before $date';
   }

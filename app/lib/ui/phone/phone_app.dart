@@ -3760,7 +3760,7 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
                 style: onest(15, weight: 600, height: 1.4),
               ),
             ),
-          if (_inLedger && rest > 0 && limit != null)
+          if (_inLedger && c.tone == RowTone.short && limit != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(

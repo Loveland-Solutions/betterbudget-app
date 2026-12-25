@@ -2,7 +2,7 @@ import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 
-import '../domain/budget_amounts.dart' show AssignRoom;
+import '../domain/budget_amounts.dart' show AssignRoom, RoomIs;
 import '../domain/money.dart';
 import '../domain/row_ready.dart';
 import 'language.dart';
@@ -31,11 +31,18 @@ String? assignLimitSays(
   required Currency currency,
 }) {
   if (rest <= room.most) return null;
-  if (room.most <= 0) return t.budgetAssignNone;
+  if (room.most <= 0) {
+    return room.of == RoomIs.afterSpent
+        ? t.budgetAssignNoneAfterSpent
+        : t.budgetAssignNone;
+  }
   final amount = formatGlance(room.most, currency: currency);
-  return room.onlyLeft
-      ? t.budgetAssignOnly(amount)
-      : t.budgetAssignUpTo(amount);
+  return switch (room.of) {
+    RoomIs.left => t.budgetAssignOnly(amount),
+    RoomIs.leftAndCovers => t.budgetAssignUpTo(amount),
+    RoomIs.covers => t.budgetAssignCovers(amount),
+    RoomIs.afterSpent => t.budgetAssignAfterSpent(amount),
+  };
 }
 
 /// "₮100,000 of ₮217,700": the first amount in [color], the rest quieter.

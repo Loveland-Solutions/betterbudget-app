@@ -629,14 +629,16 @@ class _BudgetPageState extends State<_BudgetPage> {
     // the period today is in, until they're done.
     final walk = isCurrent ? walkOf(data, budget, widget.today) : null;
     // What the budget is once a row's Assign is clicked, by currency.
-    final once = <Currency, ({Budget budget, bool begins})>{};
+    final once = <Currency, OnceAssigned>{};
     AssignRoom roomOf(AccountInfo c) => assignRoomOf(
       once.putIfAbsent(
         c.currency,
         () =>
             onceAssigned(data, budget, period, c.currency, today: widget.today),
       ),
+      period,
       c.id,
+      today: widget.today,
     );
     Widget row(AccountInfo c, {required bool striped}) {
       final line = budget.lines[c.id];
@@ -5143,7 +5145,7 @@ class _AssignFieldState extends State<_AssignField> {
       // typed is kept, as clicking away would.
       final typed = _text!.text.trim();
       final amount = typed.isEmpty ? 0 : parseAmount(typed, widget.currency);
-      if (!_done && amount != null && amount != widget.amount) {
+      if (!_done && _changed && amount != null && amount != widget.amount) {
         _done = true;
         // The old callback: the page may already show another period.
         final done = old.onDone;
@@ -5177,9 +5179,14 @@ class _AssignFieldState extends State<_AssignField> {
   /// The button is there to go to.
   bool get _offers => widget.fix != null && _give > 0 && _under.isShowing;
 
+  /// What the field opened with. Left as it was, it saves nothing: the
+  /// amount may have changed under it since (⌘Z from the button).
+  String _opened = '';
+  bool get _changed => _text?.text != _opened;
+
   void _open() {
     final a = widget.amount;
-    final shown = a == 0
+    final shown = _opened = a == 0
         ? ''
         : '${a < 0 ? '-' : ''}${typedAmount(a, widget.currency)}';
     _text = TextEditingController(text: shown)
@@ -5236,6 +5243,10 @@ class _AssignFieldState extends State<_AssignField> {
       child: Align(
         alignment: _above ? Alignment.bottomRight : Alignment.topRight,
         child: TextFieldTapRegion(
+          // The field hears a click away only while it has focus itself.
+          onTapOutside: (_) {
+            if (_button.hasFocus) _button.unfocus();
+          },
           child: Container(
             key: const ValueKey('assign-more'),
             constraints: const BoxConstraints(maxWidth: 260),
@@ -5354,7 +5365,7 @@ class _AssignFieldState extends State<_AssignField> {
       return;
     }
     _done = true;
-    widget.onDone(amount, next: next);
+    widget.onDone(_changed ? amount : null, next: next);
     if (back) _focusCell();
   }
 

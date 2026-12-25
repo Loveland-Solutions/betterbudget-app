@@ -10555,7 +10555,10 @@ is:
   still works. Rejected: a button that assigns it all and says "Over-allocates by ₮62,791"
   inside. Claude's calls: on an overspent row the button also gives what covers the
   overspending, which already came off what's left, and says "You can assign ₮90,000 of it
-  without over-allocating"; Tab from the field goes to the button, then to the next row,
+  without over-allocating", or with none left "₮30,000 of it covers what was overspent.
+  Nothing more is left to assign"; money a later month gave that category counts, so the
+  click never over-allocates; before the first amount ever, the page doesn't count what was
+  spent and the row says "Only ₮500,000 is left to assign after what was already spent"; Tab from the field goes to the button, then to the next row,
   and Shift+Tab goes back.
 - What's set aside or saved is never more than the category holds, so a goal partly bought
   says what's left of it. A payment money was spent out of isn't green though its part went

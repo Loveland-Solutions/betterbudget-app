@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'ledger.dart';
 import 'money.dart';
@@ -181,7 +181,7 @@ Map<int, int> assignPlannedWithin(
   List<int> categories, {
   required DateTime today,
 }) {
-  final (budget: b, :begins) = onceAssigned(
+  final (data: _, budget: b, :begins) = onceAssigned(
     data,
     budget,
     period,
@@ -194,9 +194,11 @@ Map<int, int> assignPlannedWithin(
 }
 
 /// [budget] as it will be once an amount in [currency] is assigned in
-/// [period]: the first one ever [begins] the budget, and from then on what
-/// was already spent counts.
-({Budget budget, bool begins}) onceAssigned(
+/// [period], and the [data] it is worked out from: the first one ever
+/// [begins] the budget, and from then on what was already spent counts.
+typedef OnceAssigned = ({LedgerData data, Budget budget, bool begins});
+
+OnceAssigned onceAssigned(
   LedgerData data,
   Budget budget,
   BudgetSpan period,
@@ -204,17 +206,19 @@ Map<int, int> assignPlannedWithin(
   required DateTime today,
 }) {
   if (beganBy(data, period.start, [currency]).isEmpty) {
-    return (budget: budget, begins: false);
+    return (data: data, budget: budget, begins: false);
   }
+  final begun = data.withPrefs({
+    currency == Budget.currencyOf(data)
+        ? BudgetKeys.began
+        : BudgetKeys.beganIn(currency): dateKey(
+      period.start,
+    ),
+  });
   return (
+    data: begun,
     budget: Budget.of(
-      data.withPrefs({
-        currency == Budget.currencyOf(data)
-            ? BudgetKeys.began
-            : BudgetKeys.beganIn(currency): dateKey(
-          period.start,
-        ),
-      }),
+      begun,
       start: period.start,
       end: period.end,
       today: today,
@@ -223,28 +227,74 @@ Map<int, int> assignPlannedWithin(
   );
 }
 
-/// The most a row's Assign button gives a category (#858): [most], what is
-/// left to assign and what covers the category's own overspending, which
-/// already came off it. [onlyLeft] when [most] is just what the page says
-/// is left to assign, so the two figures are the same one.
-typedef AssignRoom = ({int most, bool onlyLeft});
+/// What makes an [AssignRoom] what it is, for the words beside it.
+enum RoomIs {
+  /// What the page says is left to assign.
+  left,
 
-/// The [AssignRoom] of the category [id], from [once] ([onceAssigned]).
+  /// That, and what covers the category's own overspending, which already
+  /// came off it.
+  leftAndCovers,
+
+  /// Only what covers the overspending: nothing is left to assign.
+  covers,
+
+  /// What is left once what was spent before the budget began counts,
+  /// which the page doesn't count until something is assigned.
+  afterSpent,
+}
+
+/// The most a row's Assign button gives a category (#858), and what it is.
+typedef AssignRoom = ({int most, RoomIs of});
+
+/// The [AssignRoom] of the category [id] in [period], from [once].
 /// Less than one tugrik is nothing, as the page shows it.
-AssignRoom assignRoomOf(({Budget budget, bool begins}) once, int id) {
-  final (:budget, :begins) = once;
+AssignRoom assignRoomOf(
+  OnceAssigned once,
+  BudgetSpan period,
+  int id, {
+  required DateTime today,
+}) {
+  final (:data, :budget, :begins) = once;
   final line = budget.lines[id];
-  final pool = line == null
-      ? null
-      : budget.pools.where((p) => p.currency == line.currency).firstOrNull;
-  if (pool == null || (begins && pool.notAssigned < 0)) {
-    return (most: 0, onlyLeft: true);
+  int leftIn(Budget b) => line == null
+      ? 0
+      : b.pools
+                .where((p) => p.currency == line.currency)
+                .firstOrNull
+                ?.notAssigned ??
+            0;
+  final now = leftIn(budget);
+  if (line == null || (begins && now < 0)) {
+    return (most: 0, of: begins ? RoomIs.afterSpent : RoomIs.left);
   }
-  final covers = max<int>(-line!.left, 0);
-  final most = covers + max<int>(pool.notAssigned, 0);
+  final free = max<int>(now, 0);
+  final covers = max<int>(-line.left, 0);
+  var most = free + covers;
+  if (covers > 0) {
+    // Money a later period gave the category may cover it already, and
+    // then this takes from what is left after all: tried, and what goes
+    // below zero, or further below, is taken off.
+    final then = Budget.of(
+      data.withAmounts([
+        BudgetAmount(categoryId: id, date: period.start, amount: most),
+      ]),
+      start: period.start,
+      end: period.end,
+      today: today,
+    );
+    most = max<int>(most - max<int>(min<int>(now, 0) - leftIn(then), 0), 0);
+  }
+  if (line.currency == Currency.mnt && most < 100) most = 0;
   return (
-    most: line.currency == Currency.mnt && most < 100 ? 0 : most,
-    onlyLeft: covers == 0 && !begins,
+    most: most,
+    of: begins
+        ? RoomIs.afterSpent
+        : most <= free
+        ? RoomIs.left
+        : free == 0
+        ? RoomIs.covers
+        : RoomIs.leftAndCovers,
   );
 }
 
