@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
+
 #include "resource.h"
 
 namespace {
@@ -51,6 +53,24 @@ void EnableFullDpiSupportIfAvailable(HWND hwnd) {
     enable_non_client_dpi_scaling(hwnd);
   }
   FreeLibrary(user32_module);
+}
+
+// The outer size a window needs around |content| (in logical pixels) at |dpi|,
+// and no larger than |room|, the part of the screen the taskbar leaves free.
+SIZE OuterSize(const Win32Window::Size& content, UINT dpi, const RECT& room) {
+  const double scale_factor = dpi / 96.0;
+  RECT frame = {0, 0, Scale(content.width, scale_factor),
+                Scale(content.height, scale_factor)};
+  AdjustWindowRectExForDpi(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
+  return {std::min(frame.right - frame.left, room.right - room.left),
+          std::min(frame.bottom - frame.top, room.bottom - room.top)};
+}
+
+RECT RoomOn(HMONITOR monitor) {
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  GetMonitorInfo(monitor, &info);
+  return info.rcWork;
 }
 
 }  // namespace
@@ -121,23 +141,24 @@ Win32Window::~Win32Window() {
 }
 
 bool Win32Window::Create(const std::wstring& title,
-                         const Point& origin,
-                         const Size& size) {
+                         const Size& size,
+                         const Size& smallest) {
   Destroy();
 
   const wchar_t* window_class =
       WindowClassRegistrar::GetInstance()->GetWindowClass();
 
-  const POINT target_point = {static_cast<LONG>(origin.x),
-                              static_cast<LONG>(origin.y)};
-  HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
-  UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
-  double scale_factor = dpi / 96.0;
+  smallest_ = smallest;
+
+  HMONITOR monitor = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+  const RECT room = RoomOn(monitor);
+  const SIZE outer =
+      OuterSize(size, FlutterDesktopGetDpiForMonitor(monitor), room);
 
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
+      room.left + (room.right - room.left - outer.cx) / 2,
+      room.top + (room.bottom - room.top - outer.cy) / 2, outer.cx, outer.cy,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
@@ -186,6 +207,15 @@ Win32Window::MessageHandler(HWND hwnd,
         PostQuitMessage(0);
       }
       return 0;
+
+    case WM_GETMINMAXINFO: {
+      const SIZE outer = OuterSize(
+          smallest_, GetDpiForWindow(hwnd),
+          RoomOn(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)));
+      reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = {outer.cx,
+                                                               outer.cy};
+      return 0;
+    }
 
     case WM_DPICHANGED: {
       auto newRectSize = reinterpret_cast<RECT*>(lparam);
