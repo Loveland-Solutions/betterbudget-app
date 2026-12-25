@@ -10554,8 +10554,10 @@ bar, and it came back with one plain meaning, on As needed only (below).
   tick, "September's part is in", "₮8,000 under plan" and "building up" are gone from
   Budget's rows. This takes back the bars of #241, #460 and #465 and the words of #764 and
   #774. "Late", "Skipped", "paid 12.05" and "not paid yet" stay: no amount says them.
-- **Each section names its amount**: **Left to spend before 10.01** (the day the next
-  period starts), **Set aside so far** for Recurring payments, **Saved so far** for Savings
+- **Each section names its amount**: **Available** ("Left to spend before 10.01" at first;
+  the owner, 2026-12-25: "let's change 'Left to spend...' to 'Available'", and "Assigned
+  this pay period" to **Assigned** too; a month's page and a
+  period that is over say the same, and so does the phone's opened row), **Set aside so far** for Recurring payments, **Saved so far** for Savings
   goals and the Safety net. On the phone the title is at the right of the section's name,
   and the page is titled Budget.
 - **Assigned says what this period was to assign**: "₮100,000 of ₮217,700" (the owner: "I
@@ -10576,6 +10578,14 @@ bar, and it came back with one plain meaning, on As needed only (below).
 - **What came from the period before has no column** ("I don't think this column is
   necessary", undoing 2026-11-26's): it's said when Left is pointed at, "Includes ₮300,000
   from before 09.16", and in the phone's opened row.
+- **A category that began the period overspent says so** in small gray words by its name,
+  "started -₮50,000", on the computer. On the phone it stands across from the assigned amount,
+  where a payment has its date, so the row is no taller ("can we afford the real estate on a
+  phone?"); under the name, and only in the row tapped open, were not picked. The owner, of a row with nothing left
+  though more was assigned than spent: "This is confusing to me… Is this because it's not
+  showing what it was at the beginning of the month?" (2026-12-25). Picked over a Started
+  with column on every row, and over leaving it to the hover. Money carried in isn't said,
+  nor the overspending while Available still says the same amount.
 - **The phone's sum is one line**, Left to assign or Over-allocated, that opens to the rest.
 
 Claude's calls, along the owner's rule that a budget never says there is more than there
@@ -10583,7 +10593,10 @@ is:
 
 - Whole tugriks, money that's there rounded down and money gone or asked for up. Other
   currencies keep their cents.
-- Nothing is green while the budget is over-allocated: a whole bar is gray then.
+- Amounts assigned, set aside and saved aren't green while the budget is over-allocated.
+  An As needed row's bar and what's Available were gray then too, a choice never shown to
+  the owner, who took it back (2026-12-25): "Make it green. The red overallocated at the
+  top works fine."
 - An As needed category with some of its part in is in plain ink and asks nothing more
   (2026-12-14's rule).
 - The bar's full length is what the category had: what came from before and what was

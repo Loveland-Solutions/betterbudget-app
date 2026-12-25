@@ -5,6 +5,7 @@ import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/phone.dart';
+import 'package:betterbudget/domain/row_ready.dart' show askedOf;
 import 'package:betterbudget/ui/language.dart';
 import 'package:betterbudget/ui/plan_form.dart' show planNote;
 import 'package:drift/native.dart';
@@ -223,6 +224,31 @@ void main() {
     expect(b.cameIn[salary], {Currency.mnt: 420000000});
     expect(b.notAssigned, 420000000);
     expect(b.pools.first.income, 420000000);
+  });
+
+  test('assigned more than was spent, and still nothing left: the period '
+      'before was overspent', () {
+    final o = of(
+      ledger(
+        rows: [
+          move(DateTime(2026, 9, 20), checking, food, 5000000),
+          move(DateTime(2026, 10, 5), checking, food, 2000000),
+        ],
+        amounts: [
+          put(dining, DateTime(2026, 9, 1), 100000),
+          put(food, DateTime(2026, 10, 1), 7000000),
+        ],
+      ),
+      oct,
+    );
+    final line = o.lines[food]!;
+    expect(line.fromBefore, -5000000);
+    expect(line.assigned, 7000000);
+    expect(line.spent, 2000000);
+    expect(line.left, 0);
+    expect(line.fromBefore + line.assigned - line.spent, line.left);
+    // No plan, so the row says no "of".
+    expect(askedOf(o, food), isNull);
   });
 
   test('overspending carries as minus into the next period', () {

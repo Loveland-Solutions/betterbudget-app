@@ -219,7 +219,7 @@ void main() {
       );
       // Groceries spent ₮276,650.50 this month.
       // The heading says what the money is and until when (#856).
-      expect(find.text('Left to spend before 10.01'), findsOneWidget);
+      expect(find.text('Available'), findsOneWidget);
       expect(amountOf(tester, 'left-$groceries'), '₮623,349');
       // Its bar (owner, 2026-12-25): gold once some is spent, what's left
       // at the right end; whole and green with nothing spent.
@@ -1647,8 +1647,9 @@ void main() {
         expect(find.text('Over-allocated'), findsOneWidget);
         expect(over(), '₮350,000');
         expect(find.byKey(const ValueKey('fill-categories')), findsNothing);
-        // Left isn't all there: gray on the rows, coral in the total.
-        expect(toneIn(tester, 'left-$gifts'), Mid.ink2);
+        // Nothing of it is spent: green on the row, over-allocated or not
+        // (owner, 2026-12-25). The total is coral.
+        expect(toneIn(tester, 'left-$gifts'), Mid.green);
         expect(toneIn(tester, 'total-left-MNT'), Mid.coral);
         await expectLater(
           find.byType(LedgerScreen),
@@ -2069,6 +2070,9 @@ void main() {
       final groceries = data.categories
           .firstWhere((c) => c.name == 'Groceries')
           .id;
+      await tester.runAsync(
+        () => db.setPreference(BudgetKeys.began, '2026-09-01'),
+      );
       // September's Groceries spent ₮276,650.50 and is given ₮276,000:
       // October starts ₮650.50 short.
       await tester.runAsync(
@@ -2086,14 +2090,23 @@ void main() {
         saidOnPoint('₮651 of overspending from before 09.01 is taken off'),
         findsNothing,
       );
+      expect(find.byKey(ValueKey('started-$groceries')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('period-next')));
       await settle(tester);
       expect(tester.takeException(), isNull);
       expect(find.textContaining('From September'), findsNothing);
+      // It began overspent, which Available still says by itself.
+      expect(find.textContaining('started '), findsNothing);
       expect(
         saidOnPoint('₮651 of overspending from before 10.01 is taken off'),
         findsWidgets,
       );
+      // Assigned to since: Assigned less Spent isn't Available, so what it
+      // began with is said after its name, and on no other row.
+      await assignOnRow(tester, groceries, '1000');
+      expect(amountOf(tester, 'left-$groceries'), '₮349');
+      expect(find.textContaining('started '), findsOneWidget);
+      expect(amountOf(tester, 'started-$groceries'), contains('651'));
       await tidy(tester, db);
     });
 
@@ -2124,7 +2137,7 @@ void main() {
       );
       await settle(tester);
       expect(tester.takeException(), isNull);
-      expect(toneIn(tester, 'left-$gifts'), Mid.ink2);
+      expect(toneIn(tester, 'left-$gifts'), Mid.green);
       // ₮5,276,000 given out against September's ₮2,500,000, and
       // categories overspent besides: Short takes Left to assign's place,
       // whatever made it (owner, 2026-12-24).
