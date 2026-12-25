@@ -5872,12 +5872,6 @@ abstract class Words {
   /// **'Spent'**
   String get planSpent;
 
-  /// Budget page: column title over what each spending category holds now, what carried over included
-  ///
-  /// In en, this message translates to:
-  /// **'Left'**
-  String get planLeft;
-
   /// Budget page: the period title when budgeting by pay period and it isn't the current one
   ///
   /// In en, this message translates to:
@@ -13993,11 +13987,11 @@ abstract class Words {
   /// **'{name} on {date} can only be paid after that day’s income arrives.'**
   String barsNeedsPay(String name, String date);
 
-  /// Budget, over the As needed amounts (#856): {date} is the next payday or the first of the next month, like 10.01.
+  /// Budget, over the As needed amounts (#856): what each category still has to spend. Not a bank's available balance.
   ///
   /// In en, this message translates to:
-  /// **'Left to spend before {date}'**
-  String budgetLeftBefore(String date);
+  /// **'Available'**
+  String get budgetAvailable;
 
   /// Budget, over the Recurring payments amounts (#856): each row says how much of its payment is there.
   ///
@@ -14010,18 +14004,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Saved so far'**
   String get budgetSavedSoFar;
-
-  /// Budget, a column's title, in today's pay period (#856).
-  ///
-  /// In en, this message translates to:
-  /// **'Assigned this pay period'**
-  String get budgetAssignedPay;
-
-  /// Budget, a column's title, in today's month (#856).
-  ///
-  /// In en, this message translates to:
-  /// **'Assigned this month'**
-  String get budgetAssignedMonth;
 
   /// Budget, in place of what's left in a category that spent more than it had (#856).
   ///
@@ -14088,6 +14070,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} of overspending from before {date} is taken off'**
   String budgetCarriedShort(String amount, String date);
+
+  /// Budget, in small words by a category's name, only when it began the period overspent (#885): {amount} has a minus, like -₮50,000.
+  ///
+  /// In en, this message translates to:
+  /// **'started {amount}'**
+  String budgetStarted(String amount);
 
   /// Phone Budget, under a category's name (#856): assigned this period, of what its plan asks.
   ///

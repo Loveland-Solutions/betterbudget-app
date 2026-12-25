@@ -172,7 +172,7 @@ void main() {
       // It opens on Ledger; the figures are on Budget.
       expect(find.text('Save'), findsOneWidget);
       await toBudget(tester);
-      expect(find.text('Left to spend before 11.01'), findsOneWidget);
+      expect(find.text('Available'), findsOneWidget);
       expect(find.text('From your computer today 13:30'), findsOneWidget);
       expect(find.text('₮148,000'), findsOneWidget);
       expect(sameBytes(s.keys.kept!, deriveDataKey(key)), isTrue);

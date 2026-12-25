@@ -294,6 +294,52 @@ void main() {
     expect(data.paySchedules, hasLength(1));
   }, tags: 'picture');
 
+  testWidgets('a category that began the period overspent says so on its '
+      'assigned line (#885)', (tester) async {
+    await pumpPhone(
+      tester,
+      snapshot: PhoneSnapshot(
+        madeAt: DateTime(2026, 10, 7, 8, 10),
+        accounts: const [
+          PhoneAccount(id: 'a', name: 'TDB Checking', balanceMinor: 0),
+        ],
+        categories: const [
+          PhoneCategory(
+            id: 'f',
+            name: 'Fuel',
+            leftMinor: 0,
+            fromBeforeMinor: -5000000,
+            assignedMinor: 7000000,
+            spentMinor: 2000000,
+            hadMinor: 2000000,
+          ),
+          PhoneCategory(
+            id: 'g',
+            name: 'Gifts',
+            leftMinor: 5000000,
+            fromBeforeMinor: 5000000,
+            hadMinor: 5000000,
+          ),
+          // Nothing since: Available says the same amount by itself.
+          PhoneCategory(
+            id: 'h',
+            name: 'Health',
+            leftMinor: -3000000,
+            fromBeforeMinor: -3000000,
+            hadMinor: -3000000,
+          ),
+        ],
+      ),
+    );
+    await toBudget(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('beside-assigned-f'))).data,
+      'started ${formatGlance(-5000000)}',
+    );
+    expect(find.byKey(const ValueKey('beside-assigned-g')), findsNothing);
+    expect(find.byKey(const ValueKey('beside-assigned-h')), findsNothing);
+  });
+
   testWidgets('Budget opens with the sum, the computer\'s terms with their '
       'signs, above the step and the categories (#528)', (tester) async {
     final (data, _) = await stepLedger(tester);
