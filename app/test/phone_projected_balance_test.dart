@@ -277,7 +277,9 @@ void main() {
   testWidgets('Warn under is in a bar\'s sum, and the day is said (#407)', (
     tester,
   ) async {
-    final it = await open(tester);
+    // It also runs out, months later: the nearer day is said first.
+    final it = await open(tester, tuition: DateTime(2027, 5, 3));
+    expect(key('projected-under'), findsNothing);
     await tap(tester, 'projected-bar-0');
     await tap(tester, 'forecast-warn-under');
     await tester.enterText(key('forecast-warn-under-field'), '16000000');
@@ -285,7 +287,8 @@ void main() {
     await settle(tester);
     expect(it.data().prefs[ForecastFloor.keyOf(it.bank)], '1600000000');
     expect(find.text('Warn under ₮16,000,000'), findsOneWidget);
-    final under = said(tester, 'projected-says');
+    final under = said(tester, 'projected-under');
+    expect(said(tester, 'projected-says'), 'Runs out on 05.03');
     expect(under, startsWith('Under ₮16,000,000 on '));
     // Accounts says the same, once the snack bar is gone.
     await tester.pump(const Duration(seconds: 10));
@@ -294,6 +297,7 @@ void main() {
     await tester.tap(find.text('Accounts'));
     await tester.pumpAndSettle();
     expect(said(tester, 'runs-under-${it.bank}'), under);
+    expect(said(tester, 'runs-out-${it.bank}'), 'Runs out on 05.03');
   });
 
   testWidgets('with no regular income yet, an account that holds up asks for '
@@ -304,4 +308,22 @@ void main() {
     await tap(tester, 'projected-says');
     expect(key('pay-page'), findsOneWidget);
   });
+
+  testWidgets(
+    'a card\'s header collapses too, its forecast\'s line as it was',
+    (tester) async {
+      final it = await open(tester);
+      final card = it.data().openAccounts.firstWhere((a) => a.isOwed);
+      await tester.tap(key('register-account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(card.name).last);
+      await tester.pumpAndSettle();
+      expect(key('projected-toggle'), findsNothing);
+      await tap(tester, 'account-balance-toggle');
+      expect(key('account-working'), findsOneWidget);
+      expect(key('account-reconcile'), findsNothing);
+      await tap(tester, 'account-forecast-toggle');
+      expect(key('forecast-chart'), findsOneWidget);
+    },
+  );
 }

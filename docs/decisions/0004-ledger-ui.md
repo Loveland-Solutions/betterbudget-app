@@ -10517,6 +10517,11 @@ should also be able to collapse the top section with the balance, etc."
   account.
 - Accounts says "Runs out on" for a bank account as the bars do, a year ahead; it looked
   sixty days ahead along the old line.
+- **The nearer of the two warnings isn't lost** (review): when the day under the Warn under
+  amount comes before the day it runs out, the phone says both, the nearer first, on Ledger
+  and on Accounts. The computer still says only "Runs out on".
+- A whole ledger taken in from the folder leaves what this device has collapsed as it was
+  (`SyncKeys.shown`).
 
 A bank account on the phone no longer has the line, its ranges, the zoom (#807), today's
 money in gray (#811) or the worst case's boxes (#760). A card's and a wallet's keep them, as

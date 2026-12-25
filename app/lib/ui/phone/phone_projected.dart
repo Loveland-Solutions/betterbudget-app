@@ -63,13 +63,15 @@ class _ProjectedBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final warns = barsWarn(t, bars, floor, _money);
-    final warnStyle = onest(
+    final warns = barsWarns(t, bars, floor, _money);
+    TextStyle warnStyle(bool short) => onest(
       14.5,
       weight: 600,
       tabular: true,
-      color: warns == null || warns.short ? Mid.coral : Mid.gold,
+      color: short ? Mid.coral : Mid.gold,
     );
+    Key warnKey(bool short) =>
+        ValueKey(short ? 'projected-says' : 'projected-under');
     final title = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -110,12 +112,19 @@ class _ProjectedBars extends StatelessWidget {
             width: double.infinity,
             child: ends(
               title,
-              warns == null
+              warns.isEmpty
                   ? null
-                  : Text(
-                      warns.says,
-                      key: const ValueKey('projected-says'),
-                      style: warnStyle,
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final w in warns)
+                          Text(
+                            w.says,
+                            key: warnKey(w.short),
+                            style: warnStyle(w.short),
+                          ),
+                      ],
                     ),
             ),
           ),
@@ -136,13 +145,23 @@ class _ProjectedBars extends StatelessWidget {
         _lines(context, view),
         const SizedBox(height: 4),
         ends(
-          warns != null
-              ? _link('projected-says', warns.says, warnStyle, () {
-                  onBar(warns.bar);
-                })
+          warns.isNotEmpty
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final w in warns)
+                      _link(
+                        warnKey(w.short),
+                        w.says,
+                        warnStyle(w.short),
+                        () => onBar(w.bar),
+                      ),
+                  ],
+                )
               : onAddPay != null
               ? _link(
-                  'projected-says',
+                  const ValueKey('projected-says'),
                   t.barsAddPay,
                   onest(14.5, weight: 600, color: Mid.blue),
                   onAddPay!,
@@ -156,12 +175,12 @@ class _ProjectedBars extends StatelessWidget {
     );
   }
 
-  Widget _link(String key, String says, TextStyle style, VoidCallback onTap) =>
+  Widget _link(Key key, String says, TextStyle style, VoidCallback onTap) =>
       InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(says, key: ValueKey(key), style: style),
+          child: Text(says, key: key, style: style),
         ),
       );
 

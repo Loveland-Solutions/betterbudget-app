@@ -186,16 +186,42 @@ String runsOutSays(Words t, DateTime on, DateTime today) =>
       bar: bars.shortBar!,
     );
   }
-  if (bars.goesUnder(floor) case final u?) {
-    return (
-      says: u.date == bars.today
-          ? t.forecastUnderToday(money(floor))
-          : t.forecastUnderOn(money(floor), barDay(t, u.date, bars.today)),
-      short: false,
-      bar: bars.stretches.firstWhere((b) => b.has(u.date)),
-    );
-  }
-  return null;
+  return _underWarn(t, bars, floor, money);
+}
+
+({String says, bool short, ForecastBar bar})? _underWarn(
+  Words t,
+  ForecastBars bars,
+  int floor,
+  String Function(int) money,
+) => switch (bars.goesUnder(floor)) {
+  null => null,
+  final u => (
+    says: u.date == bars.today
+        ? t.forecastUnderToday(money(floor))
+        : t.forecastUnderOn(money(floor), barDay(t, u.date, bars.today)),
+    short: false,
+    bar: bars.stretches.firstWhere((b) => b.has(u.date)),
+  ),
+};
+
+/// [barsWarn], after the day the account goes under [floor] when that comes
+/// first: "Runs out on" can be most of a year off, and the nearer day is the
+/// one the person asked to be told.
+List<({String says, bool short, ForecastBar bar})> barsWarns(
+  Words t,
+  ForecastBars bars,
+  int floor,
+  String Function(int) money,
+) {
+  final gravest = barsWarn(t, bars, floor, money);
+  if (gravest == null) return const [];
+  final out = bars.runsOut, under = bars.goesUnder(floor);
+  return [
+    if (out != null && under != null && under.date.isBefore(out.date))
+      _underWarn(t, bars, floor, money)!,
+    gravest,
+  ];
 }
 
 /// A dated line of a bar's sum. A payment by its category's name, as Budget

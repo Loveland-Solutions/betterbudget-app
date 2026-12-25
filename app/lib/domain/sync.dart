@@ -31,6 +31,10 @@ abstract final class SyncKeys {
   static const balanceShut = '${prefix}balanceShut';
   static const projectedShut = '${prefix}projectedShut';
 
+  /// How this device shows a page: kept as it is here when a whole ledger
+  /// takes this one's place.
+  static const shown = [reportsView, balanceShut, projectedShut];
+
   /// For each computer that has written this ledger to a folder: how many
   /// times, and what it calls itself. JSON, `{"<id>": {"n": 3, "name": "…"}}`.
   static const computers = '${prefix}computers';

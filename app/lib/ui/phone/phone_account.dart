@@ -82,7 +82,7 @@ class _AccountHeaderState extends State<_AccountHeader>
   }
 
   /// The two parts of the header that collapse, each by itself, kept on this
-  /// phone: what was tapped here until its write is read back.
+  /// phone: what was tapped here, which the write only follows.
   final _shut = <String, bool>{};
   bool _isShut(String key) => _shut[key] ?? _data.prefs[key] == '1';
   void _toggle(String key) {
