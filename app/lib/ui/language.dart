@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../domain/money.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/currency_names.dart';
+import 'date_format.dart' show fullDate, shortDate;
 
 export '../l10n/app_localizations.dart' show Words, lookupWords;
 
@@ -121,17 +122,19 @@ extension WordsOf on BuildContext {
   Words get t => Localizations.of<Words>(this, Words) ?? _english;
 }
 
-String _two(int v) => v.toString().padLeft(2, '0');
-
 /// A date inside a sentence or list, year left out: `09.16`, `9-р сарын 16`.
 /// Rows and the chart keep [shortDate] in both languages.
-String sayDate(Words t, DateTime d) =>
-    t.dayMonth(_two(d.month), _two(d.day), d.month, d.day);
+String sayDate(Words t, DateTime d) => t.dayMonth(shortDate(d), d.month, d.day);
 
 /// A full date inside a sentence or list: `2026.09.16`,
 /// `2026 оны 9-р сарын 16`. Rows keep [fullDate].
 String sayFullDate(Words t, DateTime d) =>
-    t.dayMonthYear('${d.year}', _two(d.month), _two(d.day), d.month, d.day);
+    t.dayMonthYear(fullDate(d), '${d.year}', d.month, d.day);
+
+/// A date with its month's name, for telling 03/04 from 04/03:
+/// `March 4, 2026`, `2026 оны 3-р сарын 4`.
+String sayNamedDate(Words t, DateTime d) =>
+    t.dayNamedMonth(monthName(t, d.month), '${d.year}', d.month, d.day);
 
 /// The name of month [m] (1–12).
 String monthName(Words t, int m) => t.monthNames.split('|')[m - 1];

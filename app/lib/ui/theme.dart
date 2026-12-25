@@ -7,6 +7,9 @@ import '../domain/ledger.dart';
 import '../domain/money.dart';
 import 'schemes.dart';
 
+export 'date_format.dart'
+    show DateText, datesExample, fileDate, fullDate, shortDate;
+
 /// One set of colors for the whole app. The app's own are the logo's: its
 /// navy for the sidebar, its green for the filled buttons, its coins' gold
 /// for the sidebar's marks (owner, 2026-10-08; ADR 0004 "The logo's
@@ -417,13 +420,6 @@ ThemeData appTheme() => ThemeData(
   splashFactory: NoSplash.splashFactory,
   highlightColor: Colors.transparent,
 );
-
-/// `09.16`, for places where the year is obvious (header notes, chart).
-String shortDate(DateTime d) =>
-    '${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
-
-/// `2026.09.16` — the YYYY.MM.DD convention used on every transaction.
-String fullDate(DateTime d) => '${d.year}.${shortDate(d)}';
 
 /// The currency the amounts below it are in: an account's page, one row of
 /// All accounts, a dialog about one account. Tugrik when nothing says.

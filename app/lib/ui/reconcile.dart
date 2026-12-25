@@ -17,7 +17,7 @@ class ReconcileSession {
     required this.owed,
     required DateTime today,
     this.currency = Currency.mnt,
-  }) : date = TextEditingController(text: fullDate(today)),
+  }) : date = DateText(text: fullDate(today)),
        // Empty, never the cleared total: a reconcile is only worth anything
        // because the number was read off the bank's statement.
        balance = TextEditingController();

@@ -54,7 +54,7 @@ class _SpendingPage extends StatefulWidget {
 
 class _SpendingPageState extends State<_SpendingPage> {
   _SpendingKeep get _k => widget.keep;
-  final _fromText = TextEditingController(), _toText = TextEditingController();
+  final _fromText = DateText(), _toText = DateText();
   final _fromFocus = FocusNode(), _toFocus = FocusNode();
 
   @override

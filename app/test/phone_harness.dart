@@ -39,6 +39,7 @@ import 'package:betterbudget/domain/readiness.dart' show ReadyKeys;
 import 'package:betterbudget/import/mapping.dart' show ImportRow;
 import 'package:betterbudget/phone_preview.dart';
 import 'package:betterbudget/ui/appearance.dart';
+import 'package:betterbudget/ui/date_format.dart';
 import 'package:betterbudget/ui/language.dart';
 import 'package:betterbudget/ui/phone/phone_app.dart';
 import 'package:betterbudget/ui/theme.dart';
@@ -67,6 +68,7 @@ Future<PhoneStore> pumpPhone(
   ProblemLog? problems,
   AppearanceController? appearance,
   LanguageController? language,
+  DateFormatController? dates,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -78,6 +80,7 @@ Future<PhoneStore> pumpPhone(
   // As the app runs on a phone (#534 piece 5): the look and the language
   // chosen in its Settings, the palette put back after.
   if (language != null) app = LanguageScope(controller: language, child: app);
+  if (dates != null) app = DateFormatScope(controller: dates, child: app);
   if (appearance != null) {
     app = AppearanceScope(controller: appearance, child: app);
     addTearDown(usePhoneColors);

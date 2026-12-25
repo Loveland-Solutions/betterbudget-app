@@ -183,8 +183,9 @@ void main() {
     const unused = {
       // Mongolian writes the month and day as plain numbers
       // (monthNumber, dayNumber), not zero-padded.
-      'dayMonth': {'month', 'day'},
-      'dayMonthYear': {'month', 'day'},
+      'dayMonth': {'date'},
+      'dayMonthYear': {'date'},
+      'dayNamedMonth': {'month'},
       'calendarMonth': {'month'},
       // The case ending follows the number (isTwo), not an English ordinal.
       'startDayOn': {'ordinal'},

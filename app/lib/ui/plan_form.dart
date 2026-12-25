@@ -6,14 +6,16 @@
 import 'package:flutter/widgets.dart';
 
 import '../domain/budget.dart';
+import '../domain/date_style.dart' show datePieces;
 import '../domain/ledger.dart';
 import '../domain/money.dart' hide typedAmount;
 import '../domain/money.dart' as money show typedAmount;
 import '../domain/pay.dart';
 import 'data_words.dart' show payTitle;
+import 'date_format.dart' show dateStyle;
 import 'entry_row.dart' show parseEntryDate;
 import 'language.dart';
-import 'theme.dart' show fullDate, onest;
+import 'theme.dart' show DateText, fullDate, onest;
 
 /// How a dated plan comes again, as How often asks it.
 enum PlanRepeat { once, every, twice, dates, payday }
@@ -33,18 +35,18 @@ class PlanAnswers {
   Currency currency;
 
   final amount = TextEditingController();
-  final date = TextEditingController();
+  final date = DateText();
 
   /// Twice a month's Starts, apart from [date] so a look at Twice a
   /// month leaves the other repeats' date as it was (code review, #356).
-  final start = TextEditingController();
+  final start = DateText();
   final upTo = TextEditingController();
   final everyN = TextEditingController(text: '1');
-  final dates = TextEditingController();
+  final dates = DateText();
   final day1 = TextEditingController();
   final day2 = TextEditingController();
   final daysAfter = TextEditingController();
-  final endDate = TextEditingController();
+  final endDate = DateText();
   final endCount = TextEditingController(text: '12');
 
   /// A set amount's one period with an amount of its own (#100, "Just for
@@ -167,7 +169,8 @@ class PlanAnswers {
     daysAfter.text = after == 0 ? '' : '$after';
     dates.text = p?.onDates == null
         ? ''
-        : [for (final (m, d) in p!.onDates!) monthDay(m, d)].join(', ');
+        : [for (final (m, d) in p!.onDates!) dateStyle.value.monthDay(m, d)]
+              .join(', ');
     final days = p?.monthDays;
     day1.text = days == null ? '' : '${days.first}';
     day2.text = days == null ? '' : '${days.last}';
@@ -302,15 +305,13 @@ class PlanAnswers {
     final d = parseEntryDate(text, today);
     // A year far off is a slip of the hand, not a date.
     if (d == null || d.year > today.year + 100) return null;
-    final pieces = text.split(RegExp(r'[.\-/]')).where((p) => p.isNotEmpty);
-    if (pieces.length > 2 || today.difference(d).inDays <= 274) return d;
+    if (datePieces(text).length > 2 || today.difference(d).inDays <= 274) {
+      return d;
+    }
     final next = DateTime(d.year + 1, d.month, d.day);
     // 02.29 has no other year to fall in.
     return next.day == d.day ? next : d;
   }
-
-  static String monthDay(int m, int d) =>
-      '${m.toString().padLeft(2, '0')}.${d.toString().padLeft(2, '0')}';
 
   /// The number typed after "Every"; null when it isn't one.
   int? get typedEveryN => switch (int.tryParse(everyN.text.trim())) {

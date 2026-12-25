@@ -701,7 +701,7 @@ class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
           t.planDatesLabel,
           a.dates,
           wrong: missing == PlanMissing.dates,
-          hint: t.planDatesHint,
+          hint: datesExample,
         )
       else
         _choiceRow(

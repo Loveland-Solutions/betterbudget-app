@@ -72,6 +72,7 @@ import 'payee_words.dart';
 import 'spending_words.dart';
 import 'combined_label.dart';
 import 'restore_words.dart';
+import 'date_format.dart';
 import 'language.dart';
 import 'headed_section.dart';
 import 'import_words.dart';
@@ -5190,6 +5191,25 @@ class _LedgerScreenState extends State<LedgerScreen>
     );
   }
 
+  /// How dates are written: the region's way, or one picked. Kept on this
+  /// computer like the language; no toast, every date changing says it
+  /// happened. ⌘Z switches back.
+  void _setDateFormat(DateFormatController c, DateStyle? s) {
+    final before = c.value;
+    if (s == before) return;
+    c.set(s);
+    final t = context.t;
+    _did(
+      t.dateFormatUndoLabel(
+        s?.full(dateFormatExample(widget.clock())) ??
+            (_isMac ? t.languageSameAsMac : t.languageSameAsWindows),
+      ),
+      toast: false,
+      undo: () => c.set(before),
+      redo: () => c.set(s),
+    );
+  }
+
   /// The Budget page viewed by month, or by [schedule]'s pay periods (the
   /// dropdown beside the period; owner, 2026-10-05). A view, so no toast;
   /// ⌘Z still puts the last one back.
@@ -8086,7 +8106,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     final FileSaveLocation? location;
     try {
       location = await getSaveLocation(
-        suggestedName: 'BetterBudget ${fullDate(now)}.${Backups.extension}',
+        suggestedName: 'BetterBudget ${fileDate(now)}.${Backups.extension}',
         confirmButtonText: t.ledgerBackUpButton,
       );
     } catch (e) {
@@ -8891,6 +8911,16 @@ class _LedgerScreenState extends State<LedgerScreen>
                                     final c => _LanguageSettings(
                                       value: c.value,
                                       onChanged: (l) => _setLanguage(c, l),
+                                    ),
+                                  },
+                                  dateFormat: switch (DateFormatScope.maybeOf(
+                                    context,
+                                  )) {
+                                    null => null,
+                                    final c => _DateFormatSettings(
+                                      controller: c,
+                                      today: widget.clock(),
+                                      onChanged: (s) => _setDateFormat(c, s),
                                     ),
                                   },
                                   problems: switch (widget.problems) {
@@ -10159,6 +10189,7 @@ class _SettingsPage extends StatelessWidget {
     this.archived,
     this.appearance,
     this.language,
+    this.dateFormat,
     this.register,
     this.budget,
     this.budgets,
@@ -10192,6 +10223,9 @@ class _SettingsPage extends StatelessWidget {
   /// English, Mongolian or the system's; null without a [LanguageScope]
   /// (tests).
   final Widget? language;
+
+  /// How dates are written; null without a [DateFormatScope] (tests).
+  final Widget? dateFormat;
 
   /// Archived accounts, when there are any.
   final Widget? archived;
@@ -10462,6 +10496,10 @@ class _SettingsPage extends StatelessWidget {
                 if (language != null) ...[
                   const SizedBox(height: 16),
                   language!,
+                ],
+                if (dateFormat != null) ...[
+                  const SizedBox(height: 16),
+                  dateFormat!,
                 ],
                 // The list of budgets before the open one's own settings
                 // (#675): "Budgets" right under "Budget" read as a slip.
@@ -12493,6 +12531,68 @@ class _LanguageSettings extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               t.languageShowingNow(showing, _isMac ? t.theMac : t.windowsName),
+              style: onest(12.5, color: Mid.ink3),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Settings → Date format: the region's way, or one of the three, each shown
+/// as it writes December 25, whose 25 can only be the day. Under the region's,
+/// says which one that is now, as Language does.
+class _DateFormatSettings extends StatelessWidget {
+  const _DateFormatSettings({
+    required this.controller,
+    required this.today,
+    required this.onChanged,
+  });
+  final DateFormatController controller;
+  final DateTime today;
+  final ValueChanged<DateStyle?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final example = dateFormatExample(today);
+    Widget choice(DateStyle? s, String label) => _SettingChoice(
+      key: ValueKey('date-format-${s?.name ?? 'system'}'),
+      label: label,
+      chosen: s == controller.value,
+      onTap: () => onChanged(s),
+    );
+    return Container(
+      key: const ValueKey('settings-date-format'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
+      decoration: BoxDecoration(
+        color: Mid.panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Mid.rule),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t.dateFormatTitle, style: onest(16, weight: 600)),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              choice(
+                null,
+                _isMac ? t.languageSameAsMac : t.languageSameAsWindows,
+              ),
+              for (final s in DateStyle.values) choice(s, s.full(example)),
+            ],
+          ),
+          if (controller.value == null) ...[
+            const SizedBox(height: 10),
+            Text(
+              t.languageShowingNow(
+                controller.style.full(example),
+                _isMac ? t.theMac : t.windowsName,
+              ),
               style: onest(12.5, color: Mid.ink3),
             ),
           ],

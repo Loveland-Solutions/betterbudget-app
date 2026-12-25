@@ -78,7 +78,7 @@ class _ImportDialogState extends State<_ImportDialog> {
   final _todayFocus = FocusNode(debugLabel: 'import-today');
 
   /// The day a new account's rows start from, as typed.
-  final _from = TextEditingController();
+  final _from = DateText();
   final _fromFocus = FocusNode(debugLabel: 'import-from');
   bool _fromSet = false;
   DateTime? _fromUsed;
@@ -377,7 +377,7 @@ class _ImportDialogState extends State<_ImportDialog> {
         _choiceRow(t.importDateOrder, [
           (
             t.importDayFirst(
-              sayFullDate(t, parseDateText(ambiguous, DateOrder.dmy)!),
+              sayNamedDate(t, parseDateText(ambiguous, DateOrder.dmy)!),
             ),
             _mapping.dateOrder == DateOrder.dmy,
             () => _set(_mapping.copyWith(dateOrder: DateOrder.dmy)),
@@ -385,7 +385,7 @@ class _ImportDialogState extends State<_ImportDialog> {
           ),
           (
             t.importMonthFirst(
-              sayFullDate(t, parseDateText(ambiguous, DateOrder.mdy)!),
+              sayNamedDate(t, parseDateText(ambiguous, DateOrder.mdy)!),
             ),
             _mapping.dateOrder == DateOrder.mdy,
             () => _set(_mapping.copyWith(dateOrder: DateOrder.mdy)),

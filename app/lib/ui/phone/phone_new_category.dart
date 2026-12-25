@@ -1238,7 +1238,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         t.planDatesLabel,
         a.dates,
         wrong: missing == PlanMissing.dates,
-        hint: t.planDatesHint,
+        hint: datesExample,
       ),
       _ => _choiceRow(
         'plan-date',

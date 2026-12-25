@@ -35,25 +35,42 @@ class WordsEn extends Words {
   }
 
   @override
+  String get dateFormatTitle => 'Date format';
+
+  @override
+  String dateFormatUndoLabel(String choice) {
+    return 'Date format: $choice';
+  }
+
+  @override
   String get theMac => 'the Mac';
 
   @override
   String get windowsName => 'Windows';
 
   @override
-  String dayMonth(String month, String day, int monthNumber, int dayNumber) {
-    return '$month.$day';
+  String dayMonth(String date, int monthNumber, int dayNumber) {
+    return '$date';
   }
 
   @override
   String dayMonthYear(
+    String date,
     String year,
-    String month,
-    String day,
     int monthNumber,
     int dayNumber,
   ) {
-    return '$year.$month.$day';
+    return '$date';
+  }
+
+  @override
+  String dayNamedMonth(
+    String month,
+    String year,
+    int monthNumber,
+    int dayNumber,
+  ) {
+    return '$month $dayNumber, $year';
   }
 
   @override
@@ -2460,9 +2477,6 @@ class WordsEn extends Words {
   String rowsTransferAmountFromTo(String amount, String from, String to) {
     return '$amount from $from to $to';
   }
-
-  @override
-  String get rowsErrorDate => 'Enter the date like 2026.09.16';
 
   @override
   String get rowsErrorSameAccount => 'Can’t transfer to the same account';
@@ -5539,9 +5553,6 @@ class WordsEn extends Words {
 
   @override
   String get planDatesLabel => 'Dates';
-
-  @override
-  String get planDatesHint => '04.15, 06.15, 09.15, 01.15';
 
   @override
   String planDatesAYear(int count) {
