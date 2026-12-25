@@ -10694,31 +10694,12 @@ class WordsEn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return '$amount of it covers what was overspent. Nothing more is left to assign';
-  }
-
-  @override
   String budgetCoverSays(String zero) {
     return 'Covers what was overspent. $zero is still left to assign.';
   }
 
   @override
   String get budgetCoverSaysOver => 'Covers what was overspent.';
-
-  @override
-  String get budgetCoverMove => 'Move money from another category…';
-
-  @override
-  String get budgetCoverMoveSays => 'You choose the category and the amount.';
-
-  @override
-  String get budgetCoverSkip => 'Skip';
-
-  @override
-  String budgetCoverSkipSays(String amount) {
-    return 'Leaves it $amount overspent.';
-  }
 
   @override
   String budgetAssignAfterSpent(String amount) {

@@ -2064,7 +2064,7 @@ void main() {
     }, tags: 'picture');
 
     testWidgets('an overspent row with nothing left to assign offers to cover '
-        'it, move money in, or skip (#871)', (tester) async {
+        'it (#871)', (tester) async {
       final db = await pumpLedger(tester, size: const Size(1200, 1150));
       final data = (await tester.runAsync(db.loadLedger))!;
       int idOf(String name) =>
@@ -2110,7 +2110,6 @@ void main() {
       await openBudget(tester);
       await shown(tester, find.byKey(ValueKey('category-row-$phone')));
       final field = find.byKey(const ValueKey('assign-field'));
-      final move = find.byKey(const ValueKey('cover-move'));
       Future<void> open() async {
         await tester.tap(find.byKey(ValueKey('assigned-$phone')));
         await tester.pumpAndSettle();
@@ -2122,37 +2121,16 @@ void main() {
         find.text('Covers what was overspent. ₮0 is still left to assign.'),
         findsOneWidget,
       );
-      expect(find.text('Move money from another category…'), findsOneWidget);
-      expect(find.text('Leaves it ₮30,000 overspent.'), findsOneWidget);
       expect(find.textContaining('to be on track'), findsNothing);
       expect(find.byKey(const ValueKey('assign-limit')), findsNothing);
 
-      // Tab goes through all three, and Shift+Tab back.
-      for (final name in ['assign-rest', 'cover-move', 'cover-skip']) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pumpAndSettle();
-        expect(FocusManager.instance.primaryFocus?.debugLabel, name);
-      }
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      // Tab goes to the button, and Esc from it changes nothing.
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.pumpAndSettle();
-      expect(FocusManager.instance.primaryFocus?.debugLabel, 'cover-move');
-
-      // Skip changes nothing.
-      await tester.tap(find.byKey(const ValueKey('cover-skip')));
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'assign-rest');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(tester);
       expect(field, findsNothing);
-      expect((await budget()).lines[phone]!.left, -3000000);
-
-      // Move money opens the box, into this category.
-      await open();
-      await tester.tap(move);
-      await tester.pumpAndSettle();
-      expect(field, findsNothing);
-      expect(find.text('Into Phone & internet'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
-      await settle(tester);
       expect((await budget()).lines[phone]!.left, -3000000);
 
       // Assign covers it, and nothing comes off what is left.

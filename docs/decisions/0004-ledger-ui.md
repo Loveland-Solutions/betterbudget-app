@@ -10617,18 +10617,18 @@ is:
   still works. Rejected: a button that assigns it all and says "Over-allocates by ₮62,791"
   inside. Claude's calls: on an overspent row the button also gives what covers the
   overspending, which already came off what's left, and says "You can assign ₮90,000 of it
-  without over-allocating", or with none left "₮30,000 of it covers what was overspent.
-  Nothing more is left to assign"; money a later month gave that category counts, so the
+  without over-allocating"; money a later month gave that category counts, so the
   click never over-allocates, and Fill categories counts it the same way (#871); before the first amount ever, the page doesn't count what was
   spent and the row says "Only ₮500,000 is left to assign after what was already spent"; Tab from the field goes to the button, then to the next row,
   and Shift+Tab goes back.
-- **An overspent row with nothing left to assign offers choices** (#871; the owner, 2026-12-26,
-  of "Assign an additional ₮50,000 to be on track" beside "₮30,000 overspent": "why does this
-  one say 50000?", then "we should give them options. Move money from another category, etc."
-  and "Let's also add a skip button"). On the computer, in place of both sentences: **Assign
-  ₮30,000**, **Move money from another category…** (the Move money box, into this row; only
-  while another category has money) and **Skip**, each with what it does under it. Rejected: a
-  third, "Change the plan…" ("What the heck is 'change the plan'?").
+- **An overspent row with nothing left to assign has only the Assign button** (#871; the
+  owner, 2026-12-26, of "Assign an additional ₮50,000 to be on track" beside "₮30,000
+  overspent": "why does this one say 50000?"). On the computer and the phone, in place of both
+  sentences: **Assign ₮30,000**, and under it "Covers what was overspent. ₮0 is still left to
+  assign." Rejected, each after seeing it: "Change the plan…" ("What the heck is 'change the
+  plan'?"), and **Skip** and **Move money from another category…** beside the button ("oof.
+  That was a bad idea … we haven't designed a nice mechanism we can use to move money. We
+  should, but we don't have that yet").
 - What's set aside or saved is never more than the category holds, so a goal partly bought
   says what's left of it. A payment money was spent out of isn't green though its part went
   in; the last payment, not made yet and all there, is.

@@ -10267,31 +10267,12 @@ class WordsMn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return 'Үүнээс $amount нь хэтэрсэн зардлыг нөхнө. Өөр хуваарилах мөнгө үлдээгүй';
-  }
-
-  @override
   String budgetCoverSays(String zero) {
     return 'Хэтэрсэн зардлыг нөхнө. Хуваарилах үлдэгдэл $zero хэвээр.';
   }
 
   @override
   String get budgetCoverSaysOver => 'Хэтэрсэн зардлыг нөхнө.';
-
-  @override
-  String get budgetCoverMove => 'Өөр ангиллаас мөнгө шилжүүлэх…';
-
-  @override
-  String get budgetCoverMoveSays => 'Ангилал, дүнгээ өөрөө сонгоно.';
-
-  @override
-  String get budgetCoverSkip => 'Алгасах';
-
-  @override
-  String budgetCoverSkipSays(String amount) {
-    return '$amount хэтэрсэн хэвээр үлдэнэ.';
-  }
 
   @override
   String budgetAssignAfterSpent(String amount) {
