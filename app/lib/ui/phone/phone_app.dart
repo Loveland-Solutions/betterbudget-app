@@ -3408,7 +3408,12 @@ extension on _CategoryRow {
         : c.paidOn != null
         ? t.planPaidOn(shortDate(c.paidOn!))
         : c.notPaid || c.due == null
-        ? null
+        // Began the period overspent, as the computer's row says it: here,
+        // where a payment's date would stand, it takes no more height
+        // (owner, 2026-12-25).
+        ? c.fromBeforeMinor < 0 && left != c.fromBeforeMinor
+              ? t.budgetStarted(money(c.fromBeforeMinor))
+              : null
         : c.kind == CategoryType.goal
         ? t.phoneGoalBy(shortDate(c.due!))
         : t.phoneDue(shortDate(c.due!));
@@ -3451,7 +3456,11 @@ extension on _CategoryRow {
                 ),
               ),
             if (day != null)
-              Text(day, style: onest(13, color: Mid.ink2, tabular: true)),
+              Text(
+                day,
+                key: ValueKey('beside-assigned-${c.id}'),
+                style: onest(13, color: Mid.ink2, tabular: true),
+              ),
           ],
         ),
       ),

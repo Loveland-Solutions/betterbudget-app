@@ -10579,7 +10579,9 @@ bar, and it came back with one plain meaning, on As needed only (below).
   necessary", undoing 2026-11-26's): it's said when Left is pointed at, "Includes ₮300,000
   from before 09.16", and in the phone's opened row.
 - **A category that began the period overspent says so** in small gray words by its name,
-  "started -₮50,000", on the computer. The owner, of a row with nothing left
+  "started -₮50,000", on the computer. On the phone it stands across from the assigned amount,
+  where a payment has its date, so the row is no taller ("can we afford the real estate on a
+  phone?"); under the name, and only in the row tapped open, were not picked. The owner, of a row with nothing left
   though more was assigned than spent: "This is confusing to me… Is this because it's not
   showing what it was at the beginning of the month?" (2026-12-25). Picked over a Started
   with column on every row, and over leaving it to the hover. Money carried in isn't said,
