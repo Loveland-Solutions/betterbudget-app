@@ -5352,6 +5352,22 @@ class WordsEn extends Words {
   String get planRollover => 'Rollover?';
 
   @override
+  String get planImportanceQ => 'How important is it?';
+
+  @override
+  String get planMustHave => 'Must have';
+
+  @override
+  String get planImportant => 'Important';
+
+  @override
+  String get planCanWait => 'Can wait';
+
+  @override
+  String get planCanWaitMeans =>
+      'When money is short, take from this one first.';
+
+  @override
   String get planRolloverTip =>
       'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.';
 
@@ -10718,9 +10734,12 @@ class WordsEn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return '$amount of it covers what was overspent. Nothing more is left to assign';
+  String budgetCoverSays(String zero) {
+    return 'Covers what was overspent. $zero is still left to assign.';
   }
+
+  @override
+  String get budgetCoverSaysOver => 'Covers what was overspent.';
 
   @override
   String budgetAssignAfterSpent(String amount) {

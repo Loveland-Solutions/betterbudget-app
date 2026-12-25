@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-25** · version 0.207.3 · schema v29 · 1925 tests pass
+**Last updated: 2026-12-26** · version 0.208.0 · schema v29 · 1933 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -17,6 +17,8 @@ not for reading unless the owner asks.
 With its storage full, a phone says over Save that the transaction, count or category wasn't saved, and what was typed stays to try again (#298, 0.207.3, 2026-12-25; ADR 0004, "A phone with full storage says the entry wasn't saved"). Next: the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
 Clearing the sync history by size (#865) is off for now (0.207.2, the owner's pick, 2026-12-25): two devices that each pick the other's version of the same purchase swap without noticing, and the rule that settles it reads that history. Next: that fix, asked before it merges, then the clearing back on (`CloudFolder.cutsBySize`, ADR 0005).
+
+Each category says how important it is: Must have, Important or Can wait (#901, 0.208.0, the owner's pick, 2026-12-26). Every one is a Must have until it's changed. Fix over-allocation opens filled in from what can wait first, and Fill categories gives to the most important first (ADR 0004, "How important is it?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
 A gold Budget row's Assign button stops at what's left to assign (#858, 0.205.0, the owner's pick, 2026-12-25), on the computer and the phone: it gives what there is and says "Only ₮54,909 is left to assign", or that nothing is; typing more still works, and Tab reaches the button. Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 

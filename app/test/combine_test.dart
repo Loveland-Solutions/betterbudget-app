@@ -1387,4 +1387,41 @@ void main() {
     theirs['goals'] = [];
     expect(run().conflict, contains('goals'));
   });
+
+  test('how important a category is, changed on both: the more important one '
+      'on both computers, and nobody is asked (#901)', () {
+    for (final (here, there, stands) in [
+      ('canWait', 'important', 'important'),
+      ('important', 'canWait', 'important'),
+      // Back to Must have is no setting at all.
+      (null, 'canWait', null),
+      ('canWait', null, null),
+    ]) {
+      base['preferences']!.removeWhere(
+        (p) => p['key'] == 'budget.importance.3',
+      );
+      if (stands == null) {
+        base['preferences']!.add(pref('budget.importance.3', 'important'));
+      }
+      mine['preferences']!.removeWhere(
+        (p) => p['key'] == 'budget.importance.3',
+      );
+      theirs['preferences']!.removeWhere(
+        (p) => p['key'] == 'budget.importance.3',
+      );
+      if (here != null) {
+        mine['preferences']!.add(pref('budget.importance.3', here));
+      }
+      if (there != null) {
+        theirs['preferences']!.add(pref('budget.importance.3', there));
+      }
+      expect(run().conflict, isNull);
+      expect(
+        combined()['preferences']!
+            .where((p) => p['key'] == 'budget.importance.3')
+            .firstOrNull?['value'],
+        stands,
+      );
+    }
+  });
 }
