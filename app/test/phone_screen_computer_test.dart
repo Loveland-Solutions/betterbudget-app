@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
+import 'package:betterbudget/data/folder_io.dart';
 import 'package:betterbudget/data/keys.dart';
 import 'package:betterbudget/data/ledger_file.dart';
 import 'package:betterbudget/data/phone_inbox.dart';
@@ -1393,6 +1394,31 @@ void main() {
         scratch: Directory('${dir.path}/scratch'),
       );
       expect(found.map((i) => i.device).toSet(), {'ab12', 'cd34'});
+
+      // Looked at again: copied only once a file has changed (#864).
+      final seen = FolderFiles<PhoneInbox>();
+      Future<List<PhoneInbox>> look() => readPhoneInboxes(
+        dir,
+        null,
+        scratch: Directory('${dir.path}/scratch'),
+        seen: seen,
+      );
+      await look();
+      expect(seen.copies, 3);
+      expect((await look()).map((i) => i.device).toSet(), {'ab12', 'cd34'});
+      expect(seen.copies, 3);
+      final again = File('${dir.path}/${phoneInboxName('ab12')}');
+      writePhoneInbox(
+        again,
+        null,
+        PhoneInbox(
+          device: 'ab12',
+          entries: [entry('e-1', '1', '2', -5), entry('e-2', '1', '2', -7)],
+        ),
+      );
+      final now = await look();
+      expect(now.singleWhere((i) => i.device == 'ab12').entries, hasLength(2));
+      expect(seen.copies, 4);
     });
   });
 }
