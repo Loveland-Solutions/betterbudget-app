@@ -20,6 +20,7 @@ import '../data/cloud_folder.dart';
 import '../data/database.dart';
 import '../data/demo_seed.dart';
 import '../data/encryption.dart';
+import '../data/folder_io.dart';
 import '../data/import_figures.dart';
 import '../data/keys.dart';
 import '../data/payee_acts.dart';
@@ -43,6 +44,7 @@ import '../domain/payee_offers.dart';
 import '../domain/payee_rules.dart';
 import '../domain/phone.dart'
     show
+        PhoneInbox,
         computerMachinePrefix,
         computerNamePrefix,
         phoneNamePrefix,
@@ -386,6 +388,9 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// when it closed (#801).
   bool _programLeftoversSeen = false;
   bool _takingPhones = false;
+
+  /// The phones' files as last read.
+  final _phoneFiles = FolderFiles<PhoneInbox>();
   bool _lookingInFolder = false;
 
   /// The folder's ledger the question was last asked about, by its digest:
@@ -882,6 +887,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         Directory(path),
         _backups.dataKey,
         scratch: Directory('${Directory.systemTemp.path}/betterbudget-phones'),
+        seen: _phoneFiles,
       );
       if (inboxes.isEmpty) return;
       final take = await db.takePhoneEntries(inboxes, today: today);

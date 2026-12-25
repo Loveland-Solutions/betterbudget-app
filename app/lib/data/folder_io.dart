@@ -5,6 +5,11 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
+import 'cipher.dart';
+
 /// A file in the folder as it stood when it was asked about: what a later
 /// look compares to know it changed.
 typedef FolderStat = ({DateTime modified, int size});
@@ -73,5 +78,77 @@ class DirectoryFolderIo extends FolderIo {
   Future<void> delete(String folder, String name) async {
     final file = File('$folder/$name');
     if (file.existsSync()) await file.delete();
+  }
+}
+
+/// Files read out of the folder, each kept until its size or time moves. The
+/// folder is looked at every few seconds, and a file is opened from a copy
+/// written to this computer's disk: copying every file at every look, changed
+/// or not, wrote gigabytes a day (#864).
+class FolderFiles<T> {
+  final _read = <String, ({FolderStat stat, T value})>{};
+
+  /// The files that wouldn't open though all their bytes came, by those
+  /// bytes. Not by size and time: a file still arriving may show its final
+  /// ones before its contents are all there.
+  final _broken = <String, ({Digest bytes, CipherException error})>{};
+
+  /// How many copies were written, for the tests.
+  @visibleForTesting
+  int copies = 0;
+
+  /// The file [name] in [folder] as [decode] reads it, from a copy in
+  /// [scratch] so nothing is opened inside the folder a sync app is watching;
+  /// null when there is none. What was read before is given back while the
+  /// file is the same one and [stillGood] says it will do. Throws when it
+  /// can't be read.
+  Future<T?> read(
+    FolderIo io,
+    String folder,
+    String name, {
+    required Directory scratch,
+    required T Function(File copy) decode,
+    bool Function(T kept)? stillGood,
+  }) async {
+    final key = '$folder/$name';
+    final stat = await io.stat(folder, name);
+    if (_read[key] case final kept?
+        when kept.stat == stat && (stillGood?.call(kept.value) ?? true)) {
+      return kept.value;
+    }
+    _read.remove(key);
+    final bytes = await io.read(folder, name);
+    if (bytes == null) return null;
+    if (_broken[key] case final broken?) {
+      if (broken.bytes == sha256.convert(bytes)) throw broken.error;
+      _broken.remove(key);
+    }
+    final copy = File('${scratch.path}/$name');
+    final T value;
+    try {
+      await scratch.create(recursive: true);
+      copies++;
+      await copy.writeAsBytes(bytes);
+      value = decode(copy);
+    } on CipherException catch (e) {
+      if (e.notADatabase) {
+        _broken[key] = (bytes: sha256.convert(bytes), error: e);
+      }
+      rethrow;
+    } finally {
+      if (copy.existsSync()) copy.deleteSync();
+    }
+    // Not one that changed while it was being read: the next look reads it
+    // again.
+    if (stat != null && await io.stat(folder, name) == stat) {
+      _read[key] = (stat: stat, value: value);
+    }
+    return value;
+  }
+
+  /// Forgets everything, so the next look reads every file again.
+  void clear() {
+    _read.clear();
+    _broken.clear();
   }
 }

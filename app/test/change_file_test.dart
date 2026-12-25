@@ -214,6 +214,73 @@ void main() {
     expect(unreadable, isEmpty);
   });
 
+  test('a file is copied out of the folder again only once it has changed, '
+      'and one that will not open only once its bytes have (#864)', () async {
+    final rows = await db.changesSince(0);
+    final scratch = Directory('${root.path}/scratch');
+    Future<void> write(String computer, List<ChangeRow> some) =>
+        writeChangeFile(
+          const DirectoryFolderIo(),
+          root.path,
+          changeFileName(computer),
+          null,
+          header(computer),
+          some,
+          scratch: scratch,
+        );
+    await write('c3d4', rows.take(3).toList());
+    final torn = File('${root.path}/${changeFileName('e5f6')}');
+    await torn.writeAsBytes([1, 2, 3]);
+    final seen = FolderFiles<ChangeFileRead>();
+    final unreadable = <String>[];
+    Future<List<ChangeFile>> look(int after) {
+      unreadable.clear();
+      return readChangeFiles(
+        const DirectoryFolderIo(),
+        root.path,
+        null,
+        scratch: scratch,
+        butComputer: 'a1b2',
+        afterSeq: {'c3d4': after},
+        unreadable: unreadable,
+        seen: seen,
+      );
+    }
+
+    expect((await look(0)).single.changes, hasLength(3));
+    expect(seen.copies, 2);
+    // Nothing changed: nothing written, and the torn one is still named.
+    for (var i = 0; i < 5; i++) {
+      expect((await look(0)).single.changes, hasLength(3));
+      expect(unreadable, ['e5f6']);
+    }
+    expect(seen.copies, 2);
+    // What has been applied meanwhile is left out, from the same reading.
+    expect((await look(rows[1].seq)).single.changes.single.seq, rows[2].seq);
+    expect((await look(rows[2].seq)).single.changes, isEmpty);
+    expect(seen.copies, 2);
+    // A new version of it, of the same size but a later time, is read.
+    final file = File('${root.path}/${changeFileName('c3d4')}');
+    await write('c3d4', rows.take(4).toList());
+    await file.setLastModified(DateTime(2030));
+    expect((await look(rows[2].seq)).single.changes.single.seq, rows[3].seq);
+    expect(seen.copies, 3);
+    // An older ledger put back here: the changes before are needed again.
+    expect((await look(0)).single.changes, hasLength(4));
+    expect(seen.copies, 4);
+    // The rest of the torn one comes, under the very time it had.
+    final time = torn.lastModifiedSync();
+    await write('e5f6', rows);
+    await torn.setLastModified(time);
+    expect((await look(0)).map((f) => f.header.computer).toSet(), {
+      'c3d4',
+      'e5f6',
+    });
+    expect(unreadable, isEmpty);
+    expect(seen.copies, 5);
+    expect(scratch.listSync(), isEmpty);
+  });
+
   // ---------- compaction (ADR 0005 step 5) ----------
 
   test('a compacted log keeps a note at the cut: the file starts after it, '

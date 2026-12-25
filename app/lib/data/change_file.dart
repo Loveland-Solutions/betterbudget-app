@@ -433,11 +433,15 @@ ChangeFile readChangeFile(File file, Uint8List? key, {int afterSeq = 0}) {
   }
 }
 
+/// A change file as it was read, with the changes after [after] in it.
+typedef ChangeFileRead = ({ChangeFile file, int after});
+
 /// Every other computer's change file in [folder] that [key] opens, read
 /// from a copy in [scratch] so nothing is opened inside the folder a sync
 /// app is watching. [afterSeq] says, by computer, what is already applied.
 /// A file that can't be read (still arriving) is named in [unreadable] and
-/// left for the next look.
+/// left for the next look. [seen] keeps what was read from one look to the
+/// next, so a file is copied again only once it has changed.
 Future<List<ChangeFile>> readChangeFiles(
   FolderIo io,
   String folder,
@@ -447,7 +451,9 @@ Future<List<ChangeFile>> readChangeFiles(
   required Map<String, int> afterSeq,
   List<String>? unreadable,
   String? ledger,
+  FolderFiles<ChangeFileRead>? seen,
 }) async {
+  seen ??= FolderFiles<ChangeFileRead>();
   // One file a computer: a sync service's copy of one ("Computer abc (1)…")
   // is the same computer's, never a new one read from its start (#662). Of
   // two, the one of this [ledger], then the one further along, then the one
@@ -462,20 +468,35 @@ Future<List<ChangeFile>> readChangeFiles(
   for (final name in names) {
     final computer = computerOfChangeFile(name);
     if (computer == null || computer == butComputer) continue;
-    final copy = File('${scratch.path}/$name');
     try {
-      final bytes = await io.read(folder, name);
-      if (bytes == null) continue;
-      await scratch.create(recursive: true);
-      await copy.writeAsBytes(bytes, flush: true);
-      var f = readChangeFile(copy, key, afterSeq: afterSeq[computer] ?? 0);
-      // Whose it is, by its own header: read again from where that
-      // computer's changes are applied up to, when the name said otherwise.
-      final whose = f.header.computer;
+      final read = await seen.read(
+        io,
+        folder,
+        name,
+        scratch: scratch,
+        decode: (copy) {
+          var after = afterSeq[computer] ?? 0;
+          var f = readChangeFile(copy, key, afterSeq: after);
+          // Whose it is, by its own header: read again from where that
+          // computer's changes are applied up to, when the name said
+          // otherwise.
+          final whose = f.header.computer;
+          if (whose != computer && whose != butComputer) {
+            after = afterSeq[whose] ?? 0;
+            f = readChangeFile(copy, key, afterSeq: after);
+          }
+          return (file: f, after: after);
+        },
+        // Read from further along than is wanted now (an older ledger was
+        // put back): the changes before that are needed again.
+        stillGood: (kept) =>
+            kept.file.header.computer == butComputer ||
+            kept.after <= (afterSeq[kept.file.header.computer] ?? 0),
+      );
+      if (read == null) continue;
+      final whose = read.file.header.computer;
       if (whose == butComputer) continue;
-      if (whose != computer) {
-        f = readChangeFile(copy, key, afterSeq: afterSeq[whose] ?? 0);
-      }
+      final f = read.file.after(afterSeq[whose] ?? 0);
       final mine = name == changeFileName(whose);
       final other = found[whose];
       if (other == null || _before(f, mine, other, ownName[whose]!, ledger)) {
@@ -485,8 +506,6 @@ Future<List<ChangeFile>> readChangeFiles(
     } catch (e) {
       debugPrint('A computer’s change file couldn’t be read: $e');
       failed.add(computer);
-    } finally {
-      if (copy.existsSync()) copy.deleteSync();
     }
   }
   // Unreadable only when no file of that computer's could be read: a copy
