@@ -457,7 +457,10 @@ class _BudgetPageState extends State<_BudgetPage> {
     // (Saved one of them), as one alone would be a label that says
     // nothing (budget review).
     final filled = sections.where((s) => s.$2.isNotEmpty).toList();
-    final headed = filled.length + (firstSaved < 0 ? 0 : 1) > 1;
+    // Saved alone keeps its name, which says what the Safety net is.
+    final headed =
+        filled.length + (firstSaved < 0 ? 0 : 1) > 1 ||
+        (filled.isEmpty && firstSaved >= 0);
     final sectionAt = {
       if (headed)
         for (final (type, xs) in filled) spending.indexOf(xs.first): type,
@@ -1741,11 +1744,8 @@ class _BudgetPageState extends State<_BudgetPage> {
                                       child: _HeadLine(
                                         name: '',
                                         left: leftHead(
-                                          filled.isEmpty
-                                              ? firstSaved < 0
-                                                    ? CategoryType.dayToDay
-                                                    : null
-                                              : filled.first.$1,
+                                          filled.firstOrNull?.$1 ??
+                                              CategoryType.dayToDay,
                                         ),
                                         right: _ColumnTitles(
                                           assigned: assignedHead,
@@ -6086,6 +6086,95 @@ class _CategoryEditorState extends State<_CategoryEditor> {
       _p.show(p, builtUp: isSafetyNet(widget.category));
 
   /// The plan as typed. Null with a kind picked means something is missing.
+  /// Its three amounts as its row will say them (#856): what's left, set
+  /// aside or saved, then Assigned of what the period asks, then Spent.
+  List<Widget> _rowAmounts(
+    Words t,
+    LedgerData drafted,
+    Budget after,
+    EnvelopeLine line,
+  ) {
+    final id = widget.category.id;
+    String money(int v, {bool up = false}) =>
+        formatGlance(v, up: up, currency: _currency);
+    TextSpan plain(String text, Color color) => TextSpan(
+      text: text,
+      style: onest(13, weight: 600, color: color, tabular: true),
+    );
+    final finished = widget.period.end.isBefore(dateOnly(widget.today));
+    final tone = shared.toneOf(drafted, after, id, finished: finished);
+    final asked = shared.askedOf(after, id);
+    final payment = _type == CategoryType.bill;
+    final over = line.left + (line.plan?.overrun ?? 0);
+    final aside = over < 0
+        ? null
+        : switch (shared.readyOf(drafted, after, id)) {
+            final r? => (
+              held: shared.asideOf(
+                r,
+                left: line.left,
+                toward: line.plan?.toward ?? 0,
+                payment: payment,
+                tone: tone,
+              ),
+              whole: r.whole,
+            ),
+            null => null,
+          };
+    final left = switch (aside) {
+      null => plain(
+        leftWords(
+          t,
+          over < 0 ? over : line.left,
+          overspent: over < 0,
+          currency: _currency,
+        ),
+        over < 0 ? Mid.coral : Mid.ink2,
+      ),
+      final a when payment => twoAmounts(
+        t.planFundOf,
+        first: money(a.held.amount),
+        second: money(a.whole, up: true),
+        size: 13,
+        color: toneColor(a.held.tone, over: false),
+      ),
+      final a => plain(
+        money(a.held.amount),
+        toneColor(a.held.tone, over: false),
+      ),
+    };
+    final assigned = asked == null
+        ? plain(money(line.assigned), Mid.ink2)
+        : twoAmounts(
+            t.planFundOf,
+            first: money(line.assigned),
+            second: money(asked, up: line.assigned < asked),
+            size: 13,
+            color: toneColor(tone, over: false),
+          );
+    return [
+      for (final (key, width, span) in [
+        ('left', 170.0, left),
+        ('assigned', 170.0, assigned),
+        ('spent', 100.0, plain(money(line.spent, up: true), Mid.ink2)),
+      ])
+        SizedBox(
+          width: width,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Shrink(
+              Text.rich(
+                span,
+                key: ValueKey('preview-$key'),
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
+          ),
+        ),
+    ];
+  }
+
   CategoryPlan? get _draft => _p.draft(
     categoryId: widget.category.id,
     paidFrom: _paidFromNow,
@@ -6949,6 +7038,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         // it will read, and a dated plan's part.
         EnvelopeLine? line;
         PlanNote? note;
+        var amounts = const <Widget>[];
         if (_currency == c.currency) {
           Budget of(LedgerData d) => Budget.of(
             d,
@@ -6960,8 +7050,10 @@ class _CategoryEditorState extends State<_CategoryEditor> {
           // No plan, picked over a saved one, can bring money back too.
           final plans =
               draft != null || (_p.kind == null && _savedPlan != null);
-          final after = plans ? of(data.withPlan(c.id, draft)) : now;
+          final drafted = plans ? data.withPlan(c.id, draft) : data;
+          final after = plans ? of(drafted) : now;
           line = after.lines[c.id];
+          if (line != null) amounts = _rowAmounts(t, drafted, after, line);
           // In the category's own currency.
           int free(Budget b) =>
               b.pools
@@ -7287,23 +7379,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                                       ],
                                     ),
                                   ),
-                                  for (final v in [
-                                    line?.assigned ?? widget.assigned,
-                                    line?.spent ?? 0,
-                                    line?.left ?? 0,
-                                  ])
-                                    SizedBox(
-                                      width: 120,
-                                      child: Align(
-                                        alignment: Alignment.centerRight,
-                                        child: Money(
-                                          v,
-                                          size: 13,
-                                          currency: _currency,
-                                          color: v == 0 ? Mid.ink3 : Mid.ink2,
-                                        ),
-                                      ),
-                                    ),
+                                  ...amounts,
                                 ],
                               ),
                             ),

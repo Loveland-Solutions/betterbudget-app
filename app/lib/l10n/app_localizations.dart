@@ -10487,16 +10487,16 @@ abstract class Words {
   /// **'needs {need}, a click moves {amount}'**
   String planMoveNeedsGets(String need, String amount);
 
-  /// Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 ready'. Lower case: it follows the line's amount.
+  /// Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 set aside'. Lower case: it follows the line's amount.
   ///
   /// In en, this message translates to:
-  /// **'then {ready} of {amount} ready'**
+  /// **'then {ready} of {amount} set aside'**
   String planMoveThenReady(String ready, String amount);
 
   /// Budget page, the list under a row that moves money out (#764): under the amount, when the row is a payment being saved for and the move leaves less than the whole payment ready. The move still goes through.
   ///
   /// In en, this message translates to:
-  /// **'After this, {category} will have {ready} of {amount} ready.'**
+  /// **'After this, {category} will have {ready} of {amount} set aside.'**
   String planMoveWarnReady(String category, String ready, String amount);
 
   /// Budget page, on a recurring payment's row (#764): the payment's date has gone by and no row for it is in the ledger. Lower case: it follows the payment's amount on the row, as 'paid 12.05' does.

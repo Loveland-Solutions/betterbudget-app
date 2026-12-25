@@ -7371,12 +7371,12 @@ class WordsMn extends Words {
 
   @override
   String planMoveThenReady(String ready, String amount) {
-    return 'дараа нь бэлэн: $ready / $amount';
+    return 'дараа нь хойш тавьсан: $ready / $amount';
   }
 
   @override
   String planMoveWarnReady(String category, String ready, String amount) {
-    return 'Үүний дараа $category ангилалд бэлэн нь $ready / $amount болно.';
+    return 'Үүний дараа $category ангилалд хойш тавьсан нь $ready / $amount болно.';
   }
 
   @override

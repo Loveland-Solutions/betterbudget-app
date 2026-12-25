@@ -7621,12 +7621,12 @@ class WordsEn extends Words {
 
   @override
   String planMoveThenReady(String ready, String amount) {
-    return 'then $ready of $amount ready';
+    return 'then $ready of $amount set aside';
   }
 
   @override
   String planMoveWarnReady(String category, String ready, String amount) {
-    return 'After this, $category will have $ready of $amount ready.';
+    return 'After this, $category will have $ready of $amount set aside.';
   }
 
   @override

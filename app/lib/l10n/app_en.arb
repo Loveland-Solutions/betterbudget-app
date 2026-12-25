@@ -11094,9 +11094,9 @@
       }
     }
   },
-  "planMoveThenReady": "then {ready} of {amount} ready",
+  "planMoveThenReady": "then {ready} of {amount} set aside",
   "@planMoveThenReady": {
-    "description": "Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 ready'. Lower case: it follows the line's amount.",
+    "description": "Budget page, the list under a row that moves money in (#764): on the line of a payment being saved for, what taking this money leaves ready of the whole payment, e.g. 'then ₮1,492,000 of ₮1,500,000 set aside'. Lower case: it follows the line's amount.",
     "placeholders": {
       "ready": {
         "type": "String"
@@ -11106,7 +11106,7 @@
       }
     }
   },
-  "planMoveWarnReady": "After this, {category} will have {ready} of {amount} ready.",
+  "planMoveWarnReady": "After this, {category} will have {ready} of {amount} set aside.",
   "@planMoveWarnReady": {
     "description": "Budget page, the list under a row that moves money out (#764): under the amount, when the row is a payment being saved for and the move leaves less than the whole payment ready. The move still goes through.",
     "placeholders": {

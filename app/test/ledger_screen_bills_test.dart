@@ -1329,7 +1329,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('move-warning'))).data,
-      'After this, Rent will have ₮1,492,000 of ₮1,500,000 ready.',
+      'After this, Rent will have ₮1,492,000 of ₮1,500,000 set aside.',
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
@@ -1344,7 +1344,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(ValueKey('move-choice-$id')),
-        matching: find.text('then ₮1,492,000 of ₮1,500,000 ready'),
+        matching: find.text('then ₮1,492,000 of ₮1,500,000 set aside'),
       ),
       findsOneWidget,
     );

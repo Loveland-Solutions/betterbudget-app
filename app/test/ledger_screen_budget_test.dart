@@ -558,6 +558,14 @@ void main() {
       expect(find.byKey(ValueKey('category-editor-$tuition')), findsOneWidget);
       await type('plan-date', '2027.01.15');
       expect(preview(), '₮2,000,000 by 2027.01.15 · ₮400,000 a month');
+      // The example reads as the row will (#856).
+      String will(String key) => tester
+          .widget<Text>(find.byKey(ValueKey('preview-$key')))
+          .textSpan!
+          .toPlainText();
+      expect(will('left'), '₮0 of ₮2,000,000');
+      expect(will('assigned'), '₮0 of ₮400,000');
+      expect(will('spent'), '₮0');
       // Nothing else beside it: no "Assign ₮400,000" (owner, 2026-12-24).
       expect(find.textContaining('Assign ₮'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('plan-repeat')));
