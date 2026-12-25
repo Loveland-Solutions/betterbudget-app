@@ -1892,7 +1892,7 @@ abstract class Words {
   /// Forecast, the box Warn under… opens (#407): the line under the question, saying what the amount does.
   ///
   /// In en, this message translates to:
-  /// **'Below this amount the forecast\'s line turns amber, and the sidebar names the day.'**
+  /// **'A bar below this amount turns amber, and Accounts names the day.'**
   String get forecastWarnUnderHow;
 
   /// Forecast, the box Warn under… opens (#407): under the field when what was typed isn't an amount.
@@ -8006,6 +8006,42 @@ abstract class Words {
   /// **'{count, plural, =1{replaced the income you scheduled by hand} other{replaced {count} incomes you scheduled by hand}}'**
   String ledgerPayReplaced(int count);
 
+  /// Part of a toast, after " · ": income typed for a later day is the pay the app already expects on date, so it isn't counted twice.
+  ///
+  /// In en, this message translates to:
+  /// **'counted once, as your {date} income'**
+  String ledgerPayCountedOnce(String date);
+
+  /// Part of a toast, after " · ": income typed for a later day may be the pay the app already expects; amount and date are that pay's. The button ledgerPayItsTheSame follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is already expected {date}'**
+  String ledgerPayAlreadyExpected(String amount, String date);
+
+  /// Button on the toast with ledgerPayCountedOnce: the money typed is besides the pay, so count both.
+  ///
+  /// In en, this message translates to:
+  /// **'It’s extra'**
+  String get ledgerPayItsExtra;
+
+  /// Button on the toast with ledgerPayAlreadyExpected: count the two once.
+  ///
+  /// In en, this message translates to:
+  /// **'It’s the same income'**
+  String get ledgerPayItsTheSame;
+
+  /// Toast after ledgerPayItsTheSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted once, as your {date} income'**
+  String ledgerPayCountedAs(String date);
+
+  /// Toast after ledgerPayItsExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted on top of your {date} income'**
+  String ledgerPayCountedBesides(String date);
+
   /// Setup, first screen: the page heading.
   ///
   /// In en, this message translates to:
@@ -13921,7 +13957,7 @@ abstract class Words {
   /// **'Add your regular income'**
   String get barsAddPay;
 
-  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, whose forecast is a line, has forecastWarnUnderHow.
+  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, which has no sidebar, has forecastWarnUnderHow.
   ///
   /// In en, this message translates to:
   /// **'A bar below this amount turns amber, and the sidebar names the day.'**
@@ -14074,13 +14110,13 @@ abstract class Words {
   /// Ledger, how far ahead the bars look, in a dropdown.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 month ahead} other{{count} months ahead}}'**
+  /// **'{count, plural, =1{1 month} other{{count} months}}'**
   String barsAheadMonths(int count);
 
   /// As barsAheadMonths, for twelve months.
   ///
   /// In en, this message translates to:
-  /// **'1 year ahead'**
+  /// **'1 year'**
   String get barsAheadYear;
 
   /// The dropdown's last line: it opens a calendar.

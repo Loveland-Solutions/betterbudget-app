@@ -1820,6 +1820,66 @@ void main() {
     expect(back.txnId, planned.txnId);
   });
 
+  test('pay typed ahead and confirmed on the phone is the paycheck, and its '
+      'payday isn’t waiting beside it; Undo and Redo (#867)', () async {
+    final ledger = await macDb.loadLedger();
+    final bank = ledger.accounts.values
+        .singleWhere((a) => a.name == 'TDB Checking')
+        .id;
+    await macDb.softDeleteMany([
+      for (final r in ledger.registerFor(bank).scheduled)
+        if (r.amount > 0) r.txnId,
+    ]);
+    final job = await macDb.savePaySchedule(
+      accountId: bank,
+      amount: 100000000,
+      rule: PayRule.monthly,
+      day1: 9,
+      today: monday,
+    );
+    final typed = await macDb.postSimple(
+      accountId: bank,
+      date: DateTime(2026, 10, 8),
+      today: monday,
+      payee: 'Employer',
+      counterAccountId: job.after.categoryId,
+      amount: 100000000,
+    );
+    await mac.check(monday);
+    await phone.look(drive.path, monday);
+    Future<List<(DateTime, int?)>> coming() async => [
+      for (final r
+          in (await phone.db!.loadLedger()).registerFor(bank).scheduled)
+        if (r.amount > 0) (r.date, r.payScheduleId),
+    ];
+    final before = [
+      (DateTime(2026, 10, 8), null),
+      (DateTime(2026, 10, 9), job.after.id),
+    ];
+    expect(await coming(), before);
+    final done = await phone.confirmRow((
+      edit: (
+        txn: typed,
+        account: bank,
+        date: tuesday,
+        payee: 'Employer',
+        memo: '',
+        counter: null,
+        amount: 100000000,
+        splits: null,
+        remember: null,
+      ),
+      paySchedule: null,
+      planCategory: null,
+      keepOwed: false,
+    ), tuesday);
+    expect(await coming(), [(DateTime(2026, 11, 9), job.after.id)]);
+    await done.undo();
+    expect(await coming(), before);
+    await done.redo();
+    expect(await coming(), [(DateTime(2026, 11, 9), job.after.id)]);
+  });
+
   test('a row of the phone’s own is taken back from its id alone, as after '
       'the app was closed', () async {
     await phone.look(drive.path, monday);
