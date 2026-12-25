@@ -718,9 +718,15 @@ abstract class PhoneLedgerSource {
   /// phone on its own has no computer to do it, so one left closed past a
   /// payday would have nothing waiting after it. Run when the ledger is
   /// opened or read again, at most once an hour. Never throws.
-  /// Makes the Safety net, called [safetyNetName], where a ledger past setup
-  /// has none, which phones set up before 0.208 may not.
+  /// Then [keepRight].
   Future<void> keepScheduled(DateTime now, {String? safetyNetName}) async {}
+
+  /// What a newer version does once to the ledger made on this phone, as a
+  /// computer does when it opens: a budget from before uses all the money in
+  /// its accounts (`correctHadBefore`), and one with no Safety net, which
+  /// phones set up before 0.208 may be without, gets it, called
+  /// [safetyNetName]. Never throws.
+  Future<void> keepRight(DateTime now, {String? safetyNetName}) async {}
 
   /// How the copies stand for the Backups page (#534 piece 3): the daily
   /// copy's, after making today's if it is due, and when Back up to… last
@@ -1058,15 +1064,25 @@ class PhoneSync implements PhoneLedgerSource {
     try {
       await db.ensurePaydays(now);
       await db.ensurePlanBills(now);
-      _corrected.addAll(await correctHadBefore(db, now));
-      if (safetyNetName != null) {
-        final data = await db.loadLedger();
-        if (!inSetup(data.viewOfBudget(null))) {
-          await ensureSafetyNet(db, data, safetyNetName);
-        }
-      }
     } catch (e) {
       debugPrint('Scheduling paydays and bills on the phone failed: $e');
+    }
+    await keepRight(now, safetyNetName: safetyNetName);
+  }
+
+  @override
+  Future<void> keepRight(DateTime now, {String? safetyNetName}) async {
+    final db = _db;
+    if (_closed || db == null) return;
+    try {
+      _corrected.addAll(await correctHadBefore(db, now));
+      if (safetyNetName == null) return;
+      final data = await db.loadLedger();
+      if (!inSetup(data.viewOfBudget(null))) {
+        await ensureSafetyNet(db, data, safetyNetName);
+      }
+    } catch (e) {
+      debugPrint('Putting the budget right on the phone failed: $e');
     }
   }
 

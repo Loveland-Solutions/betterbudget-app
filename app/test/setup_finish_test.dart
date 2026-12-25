@@ -211,6 +211,20 @@ void main() {
       expect(data.prefs[SetupKeys.done], isNull);
       await done.redo();
       expect((await db.loadLedger()).prefs[BudgetKeys.currency], 'MNT');
+      // Undone, and finished in the other: the Safety net goes with it.
+      await done.undo();
+      await finishSetup(
+        db,
+        today: today,
+        safetyNetName: 'Safety net',
+        saveIn: Currency.usd,
+      );
+      data = await db.loadLedger();
+      expect(
+        data.accounts.values.singleWhere(isSafetyNet).currency,
+        Currency.usd,
+      );
+      expect(Budget.currencyOf(data), Currency.usd);
     },
   );
 }

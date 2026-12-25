@@ -329,6 +329,14 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
         await source.join(found.bytes);
       }
       final now = widget.now();
+      // Made on this phone, then moved to the folder: there may be no
+      // computer to put it right.
+      if (source.movedHere) {
+        await source.keepRight(
+          now,
+          safetyNetName: mounted ? context.t.planFundCategoryName : null,
+        );
+      }
       // A folder that never answers (no signal) isn't waited for: the
       // phone's own ledger is shown as it stands, and the look, when it
       // finishes, brings the figures up to date.

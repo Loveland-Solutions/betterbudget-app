@@ -50,9 +50,11 @@ Future<SetupDone> finishSetup(
       saveIn != null && data.prefs[BudgetKeys.currency] != saveIn.code;
   // Asked on Budget while there's money it could be about; the Safety net,
   // and Savings, are the first budget's only.
-  final asksEmergency =
-      budget == null &&
-      (setupHeld(data)[saveIn ?? Budget.currencyOf(data)] ?? 0) > 0;
+  final main = saveIn ?? Budget.currencyOf(data);
+  final asksEmergency = budget == null && (setupHeld(data)[main] ?? 0) > 0;
+  // It begins in its own currency with nothing in the accounts too, or money
+  // that comes later would be left out until something is assigned.
+  final using = {...held, main};
   final keys = [
     SetupKeys.done,
     WalkKeys.started,
@@ -63,7 +65,7 @@ Future<SetupDone> finishSetup(
     for (final c in held) ...[BudgetKeys.hadBefore(c), BudgetKeys.hadFrom(c)],
   ];
   final old = {for (final k in keys) own(k): data.prefs[k]};
-  var began = beganBy(data, start, held);
+  var began = beganBy(data, start, using);
 
   Future<void> writeBegan(List<BudgetBegan> began, {bool back = false}) async {
     for (final b in began) {
@@ -105,7 +107,7 @@ Future<SetupDone> finishSetup(
     if (fixCurrency) {
       await db.setPreference(own(BudgetKeys.currency), saveIn.code);
       data = (await db.loadLedger()).viewOfBudget(budget);
-      began = beganBy(data, start, held);
+      began = beganBy(data, start, using);
     }
     // Built in, as Income is: there from the first look at Budget, on a
     // phone with no computer too.
@@ -144,7 +146,17 @@ Future<void> ensureSafetyNet(
   String name, {
   Currency? currency,
 }) async {
-  if (data.accounts.values.any(isSafetyNet)) return;
+  if (data.accounts.values.where(isSafetyNet).firstOrNull case final net?) {
+    // Kept when setup was undone: in the currency picked now, while nothing
+    // is in it.
+    if (currency != null &&
+        net.currency != currency &&
+        !data.budgetAmounts.any((b) => b.categoryId == net.id) &&
+        !data.txns.any((t) => t.entries.any((e) => e.accountId == net.id))) {
+      await db.setCategoryMoney(net.id, currency: currency, paidFrom: null);
+    }
+    return;
+  }
   bool own(AccountInfo? a) =>
       a != null && a.type == AccountType.expense && !a.deleted;
   final made =
@@ -178,95 +190,113 @@ typedef HadCorrected = ({
 /// and again as rows (#881), and left out an account added after setup.
 /// Returns what changed in [today]'s period, to be said: it is done without
 /// asking (owner, 2026-12-26: "then don't ask. Just fix it").
-Future<List<HadCorrected>> correctHadBefore(AppDatabase db, DateTime today) =>
-    db.transaction(() async {
-      // The whole ledger is read only while a budget waits to be looked at:
-      // this runs at every launch, before the first page. The first budget may
-      // be from before there was a setup; every other has had one.
-      final waits = await db
-          .customSelect(
-            'SELECT 1 WHERE (EXISTS (SELECT 1 FROM accounts) AND NOT EXISTS '
-            '(SELECT 1 FROM preferences WHERE key = ?3)) '
-            'OR EXISTS (SELECT 1 FROM preferences d WHERE d.key LIKE ?2 '
-            'AND NOT EXISTS (SELECT 1 FROM preferences o '
-            'WHERE o.key = REPLACE(d.key, ?1, ?3)))',
-            variables: [
-              Variable.withString(SetupKeys.done),
-              Variable.withString('budgets.%.${SetupKeys.done}'),
-              Variable.withString(BudgetKeys.hadAll),
-            ],
-          )
-          .get();
-      if (waits.isEmpty) return const [];
-      final data = await db.loadLedger();
-      final changed = <HadCorrected>[];
-      for (final b in data.budgets) {
-        final view = data.viewOfBudget(b.id);
-        final prefs = view.prefs;
-        // One still in setup is looked at once it's through.
-        if (prefs[BudgetKeys.hadAll] != null || inSetup(view)) continue;
-        Future<void> write(String key, String? value) =>
-            db.setPreference(BudgetListKeys.own(key, b.id), value);
-        await write(BudgetKeys.hadAll, '1');
-        // Setup keeps the balances' day; unset, it was the day it ended.
-        final day = prefs[SetupKeys.date] ?? prefs[WalkKeys.started];
-        final twice = <Currency>{};
-        for (final c in Currency.values) {
-          final kept = prefs[BudgetKeys.beganIn(c)] ?? prefs[BudgetKeys.began];
-          final typed = int.tryParse(prefs[BudgetKeys.hadBefore(c)] ?? '');
-          if (typed != null) await write(BudgetKeys.hadBefore(c), null);
-          if (kept == null || prefs[BudgetKeys.hadFrom(c)] != null) continue;
-          final began = parseDateKey(kept);
-          final asOf = day == null
-              ? DateTime(began.year, began.month, began.day - 1)
-              : parseDateKey(day);
-          // Written out, so a computer still on an older version follows the
-          // accounts too.
-          await write(BudgetKeys.hadFrom(c), dateKey(asOf));
-          if (typed != null &&
-              typed != 0 &&
-              day != null &&
-              !asOf.isBefore(began) &&
-              (typed == _heldAtSetup(view, c, asOf) ||
-                  typed == _heldOn(view, c, asOf))) {
-            twice.add(c);
-          }
-        }
-        final after = (await db.loadLedger()).viewOfBudget(b.id);
-        final period = budgetPeriod(today, view.periodSchedule);
-        Map<Currency, int> left(LedgerData data) => {
-          for (final p in Budget.of(
-            data,
-            start: period.start,
-            end: period.end,
-            today: today,
-          ).pools)
-            p.currency: p.notAssigned,
-        };
-        final was = left(view), now = left(after);
-        for (final MapEntry(key: c, value: leftNow) in now.entries) {
-          final leftWas = was[c] ?? 0;
-          if (leftNow == leftWas) continue;
-          final kept =
-              after.prefs[BudgetKeys.beganIn(c)] ??
-              after.prefs[BudgetKeys.began];
-          changed.add((
-            currency: c,
-            twice:
-                twice.contains(c) &&
-                hadOf(
-                  after,
-                  c,
-                  kept == null ? null : parseDateKey(kept),
-                ).added.isEmpty,
-            leftWas: leftWas,
-            leftNow: leftNow,
-            budget: data.budgets.length > 1 ? b : null,
-          ));
+Future<List<HadCorrected>> correctHadBefore(
+  AppDatabase db,
+  DateTime today,
+) => db.transaction(() async {
+  // The whole ledger is read only while a budget waits to be looked at:
+  // this runs at every launch, before the first page. The first budget may
+  // be from before there was a setup; every other has had one.
+  final waits = await db
+      .customSelect(
+        'SELECT 1 WHERE (EXISTS (SELECT 1 FROM accounts) AND NOT EXISTS '
+        '(SELECT 1 FROM preferences WHERE key = ?3)) '
+        'OR EXISTS (SELECT 1 FROM preferences d WHERE d.key LIKE ?2 '
+        'AND NOT EXISTS (SELECT 1 FROM preferences o '
+        'WHERE o.key = REPLACE(d.key, ?1, ?3)))',
+        variables: [
+          Variable.withString(SetupKeys.done),
+          Variable.withString('budgets.%.${SetupKeys.done}'),
+          Variable.withString(BudgetKeys.hadAll),
+        ],
+      )
+      .get();
+  if (waits.isEmpty) return const [];
+  final data = await db.loadLedger();
+  final changed = <HadCorrected>[];
+  for (final b in data.budgets) {
+    final view = data.viewOfBudget(b.id);
+    final prefs = view.prefs;
+    // One still in setup is looked at once it's through.
+    if (prefs[BudgetKeys.hadAll] != null || inSetup(view)) continue;
+    Future<void> write(String key, String? value) =>
+        db.setPreference(BudgetListKeys.own(key, b.id), value);
+    await write(BudgetKeys.hadAll, '1');
+    // Setup keeps the balances' day; unset, it was the day it ended.
+    final day = prefs[SetupKeys.date] ?? prefs[WalkKeys.started];
+    // Set up with nothing in its accounts, and nothing assigned since: it
+    // never began, so what came in later was left out.
+    String? begins;
+    if (prefs[SetupKeys.done] != null &&
+        day != null &&
+        prefs[BudgetKeys.began] == null &&
+        view.budgetAmounts.isEmpty) {
+      final start = budgetPeriod(parseDateKey(day), view.periodSchedule).start;
+      for (final x in beganBy(view, start, [Budget.currencyOf(view)])) {
+        begins = x.now;
+        await db.setPreference(x.key, x.now);
+        if (x.currency != null) {
+          await db.setPreference(x.currencyKey, x.currency);
         }
       }
-      return changed;
-    });
+    }
+    final twice = <Currency>{};
+    for (final c in Currency.values) {
+      final kept =
+          prefs[BudgetKeys.beganIn(c)] ?? prefs[BudgetKeys.began] ?? begins;
+      final typed = int.tryParse(prefs[BudgetKeys.hadBefore(c)] ?? '');
+      if (typed != null) await write(BudgetKeys.hadBefore(c), null);
+      if (kept == null || prefs[BudgetKeys.hadFrom(c)] != null) continue;
+      final began = parseDateKey(kept);
+      final asOf = day == null
+          ? DateTime(began.year, began.month, began.day - 1)
+          : parseDateKey(day);
+      // Written out, so a computer still on an older version follows the
+      // accounts too.
+      await write(BudgetKeys.hadFrom(c), dateKey(asOf));
+      if (typed != null &&
+          typed != 0 &&
+          day != null &&
+          !asOf.isBefore(began) &&
+          (typed == _heldAtSetup(view, c, asOf) ||
+              typed == _heldOn(view, c, asOf))) {
+        twice.add(c);
+      }
+    }
+    final after = (await db.loadLedger()).viewOfBudget(b.id);
+    final period = budgetPeriod(today, view.periodSchedule);
+    Map<Currency, int> left(LedgerData data) => {
+      for (final p in Budget.of(
+        data,
+        start: period.start,
+        end: period.end,
+        today: today,
+      ).pools)
+        p.currency: p.notAssigned,
+    };
+    final was = left(view), now = left(after);
+    for (final MapEntry(key: c, value: leftNow) in now.entries) {
+      final leftWas = was[c] ?? 0;
+      if (leftNow == leftWas) continue;
+      final kept =
+          after.prefs[BudgetKeys.beganIn(c)] ?? after.prefs[BudgetKeys.began];
+      changed.add((
+        currency: c,
+        twice:
+            twice.contains(c) &&
+            hadOf(
+              after,
+              c,
+              kept == null ? null : parseDateKey(kept),
+            ).added.isEmpty,
+        leftWas: leftWas,
+        leftNow: leftNow,
+        budget: data.budgets.length > 1 ? b : null,
+      ));
+    }
+  }
+  return changed;
+});
 
 /// [correctHadBefore] on a ledger just restored, whose restore wrote
 /// [changes] (null: it was put in whole): what the restore's undo takes

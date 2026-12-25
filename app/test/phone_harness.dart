@@ -611,6 +611,9 @@ class FakeSource implements PhoneLedgerSource {
   @override
   Future<void> keepScheduled(DateTime now, {String? safetyNetName}) async {}
 
+  @override
+  Future<void> keepRight(DateTime now, {String? safetyNetName}) async {}
+
   /// What the app put right as the ledger opened (#881).
   List<HadCorrected> corrected = [];
 

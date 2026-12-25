@@ -10784,7 +10784,13 @@ How it works (`BudgetKeys.hadAll`, `hadOf`, `hadInAccounts`):
 - A new budget given its first money by another budget on its first day counts that money
   once, as what came in that day (#693).
 - Money moved between two accounts and taken out of only one's opening balance isn't
-  counted twice.
+  counted twice. A card or loan paid from it owed that much more before.
+- What was moved out of an account deleted since is still in the others, so it stays.
+- The budget begins when setup ends with nothing in the accounts too; one from before
+  that never began does so at the same first launch, or money that came later was left
+  out until something was assigned.
+- A ledger made on a phone and moved to a folder is put right by that phone, for there
+  may be no computer.
 - A budget from before is changed once, at the first launch, whatever it had: setup's
   amount, a typed figure, or nothing. The popup says the mistake where the difference is
   money counted twice, else "Your budget now uses all the money in your accounts. You

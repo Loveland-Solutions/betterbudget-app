@@ -967,6 +967,7 @@ class Budget {
     // money out with nothing behind it: that money is gone (2026-12-24).
     final loanPart = <int, Map<int, int>>{};
     final stillOwed = <int, int>{}, oldPaid = <int, int>{};
+    final openings = _openings(data);
     final owing = [
       ...loans.keys,
       for (final a in data.accounts.values)
@@ -1000,6 +1001,15 @@ class Budget {
             owed -= x.amount;
           } else if (x.amount > 0 && money) {
             paid.add((d: d, id: t.id, amount: x.amount));
+          }
+          // A payment out of the bank's opening balance but still in this
+          // one's: what the card or loan is said to have owed was already
+          // less by it, so it owed that much more before.
+          if (x.amount > 0 &&
+              !opening &&
+              hadAsOf(data.prefs, c, starts) != null &&
+              _stillInside(openings, t, x)) {
+            owed += x.amount;
           }
         }
       }
@@ -3147,9 +3157,13 @@ typedef Had = ({int began, Map<DateTime, int> added});
 /// balance is still inside the other's (cash taken from the bank before the
 /// cash was counted): until it's out of both, what the other account shows
 /// has it twice, and it is left out here so the budget doesn't.
+///
+/// [gone] are deleted accounts: what they held went with their rows, but what
+/// was moved from them is in the others still, so it is what the budget had.
 Had hadInAccounts(
   LedgerData data,
   Set<int> accounts, {
+  Set<int> gone = const {},
   required DateTime asOf,
   required DateTime? began,
 }) {
@@ -3166,10 +3180,6 @@ Had hadInAccounts(
     }
   }
 
-  // Each opening balance: the day it is dated, the day it was true for, and
-  // the rows taken out of it, from the settings kept with it.
-  final openings =
-      <int, ({DateTime dated, DateTime day, Map<int, int> taken})>{};
   for (final t in data.txns) {
     if (t.scheduled) continue;
     final day = dateOnly(t.date);
@@ -3179,7 +3189,44 @@ Had hadInAccounts(
         if (accounts.contains(e.accountId)) count(day, e.amount);
       }
     }
-    if (!opening) continue;
+    if (opening || !day.isAfter(eve)) continue;
+    if (!t.entries.any((e) => gone.contains(e.accountId))) continue;
+    for (final e in t.entries) {
+      // A card or loan it paid isn't money anyone still holds.
+      if (gone.contains(e.accountId) ||
+          (data.accounts[e.accountId]?.isOwed ?? false)) {
+        first -= e.amount;
+      }
+    }
+  }
+  final openings = _openings(data);
+  if (openings.values.any((o) => o.taken.isNotEmpty)) {
+    for (final t in data.txns) {
+      if (t.scheduled || t.entries.length < 2) continue;
+      final day = dateOnly(t.date);
+      if (!day.isAfter(eve)) continue;
+      for (final e in t.entries) {
+        if (accounts.contains(e.accountId) && _stillInside(openings, t, e)) {
+          count(openings[e.accountId]!.dated, -e.amount);
+        }
+      }
+    }
+  }
+  added.removeWhere((_, v) => v == 0);
+  return (began: first, added: added);
+}
+
+/// Each account's opening balance: the day it is dated, the day it was true
+/// for, and the rows taken out of it, from the settings kept with it.
+typedef _Openings =
+    Map<int, ({DateTime dated, DateTime day, Map<int, int> taken})>;
+
+_Openings _openings(LedgerData data) {
+  final openings =
+      <int, ({DateTime dated, DateTime day, Map<int, int> taken})>{};
+  for (final t in data.txns) {
+    if (t.scheduled || !_isOpening(data, t)) continue;
+    final day = dateOnly(t.date);
     for (final e in t.entries) {
       if (!(data.accounts[e.accountId]?.isBalanceSheet ?? false)) continue;
       openings[e.accountId] ??= (
@@ -3189,36 +3236,19 @@ Had hadInAccounts(
       );
     }
   }
-  if (openings.values.any((o) => o.taken.isNotEmpty)) {
-    for (final t in data.txns) {
-      if (t.scheduled || t.entries.length < 2) continue;
-      final day = dateOnly(t.date);
-      if (!day.isAfter(eve)) continue;
-      final out = [
-        for (final e in t.entries)
-          if (openings[e.accountId]?.taken.containsKey(t.id) ?? false) e,
-      ];
-      if (out.isEmpty) continue;
-      for (final e in t.entries) {
-        final o = openings[e.accountId];
-        if (o == null || o.taken.containsKey(t.id) || day.isAfter(o.day)) {
-          continue;
-        }
-        if (accounts.contains(e.accountId)) {
-          count(o.dated, -e.amount);
-        } else if (data.accounts[e.accountId]!.isOwed && e.amount > 0) {
-          // A card or loan paid: what it owed was already less by it.
-          for (final x in out) {
-            if (accounts.contains(x.accountId) && x.amount < 0) {
-              count(openings[x.accountId]!.dated, x.amount);
-            }
-          }
-        }
-      }
-    }
-  }
-  added.removeWhere((_, v) => v == 0);
-  return (began: first, added: added);
+  return openings;
+}
+
+/// Whether [e], a side of [t], is still inside its account's opening balance
+/// though the other side of [t] came out of its own.
+bool _stillInside(_Openings openings, TxnData t, EntryData e) {
+  final o = openings[e.accountId];
+  return o != null &&
+      !o.taken.containsKey(t.id) &&
+      !dateOnly(t.date).isAfter(o.day) &&
+      t.entries.any(
+        (x) => openings[x.accountId]?.taken.containsKey(t.id) ?? false,
+      );
 }
 
 bool _isOpening(LedgerData data, TxnData t) => t.entries.any((e) {
@@ -3257,6 +3287,13 @@ Had hadOf(LedgerData whole, Currency c, DateTime? began) {
       for (final a in data.accounts.values)
         if (!a.deleted && a.type == AccountType.asset && a.currency == c) a.id,
     },
+    gone: data.prefs[BudgetKeys.hadAll] == null
+        ? const {}
+        : {
+            for (final a in data.accounts.values)
+              if (a.deleted && a.type == AccountType.asset && a.currency == c)
+                a.id,
+          },
     asOf: asOf,
     began: began,
   );

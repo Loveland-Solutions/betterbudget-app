@@ -585,7 +585,7 @@ void main() {
       expect((await pool()).notAssigned, 100000000);
     });
 
-    test('a card paid never leaves more than the bank holds', () async {
+    test('a card paid counts once, whatever it owed', () async {
       await opening();
       final card = await db.createAccount(
         name: 'Visa',
@@ -598,7 +598,7 @@ void main() {
       );
       await finish();
       final row = await move(card, 50000000);
-      expect((await pool()).notAssigned, lessThanOrEqualTo(80000000));
+      expect((await pool()).notAssigned, 80000000);
       await db.takeOutOfOpening(
         accountId: card,
         date: DateTime(2026, 11, 2),
@@ -606,6 +606,138 @@ void main() {
         rowId: row,
       );
       expect((await pool()).notAssigned, 80000000);
+    });
+
+    test('a card owing more than was paid, or a loan paid with interest, '
+        'counts once too', () async {
+      await opening();
+      final visa = await db.createAccount(
+        name: 'Visa',
+        type: AccountType.liability,
+      );
+      final loan = await db.createAccount(
+        name: 'Loan',
+        type: AccountType.liability,
+      );
+      for (final id in [visa, loan]) {
+        await db.postOpeningBalance(
+          accountId: id,
+          date: today,
+          balance: -100000000,
+        );
+      }
+      await finish();
+      await move(visa, 50000000);
+      expect((await pool()).notAssigned, 80000000);
+      final interest = await db.createCategory('Interest');
+      final row = await db.postTransaction(
+        date: DateTime(2026, 11, 2),
+        lines: [
+          (accountId: bank, amount: -100000000, cleared: Cleared.cleared),
+          (accountId: loan, amount: 90000000, cleared: Cleared.cleared),
+          (accountId: interest, amount: 10000000, cleared: Cleared.cleared),
+        ],
+      );
+      await takeOut(row, -100000000, 2);
+      // The bank holds ₮800,000.
+      final p = await pool();
+      expect(p.notAssigned, 80000000);
+      // What the card still owes comes off when it's paid, whole.
+      await db.postTransaction(
+        date: DateTime(2026, 11, 5),
+        lines: [
+          (accountId: bank, amount: -20000000, cleared: Cleared.cleared),
+          (accountId: visa, amount: 20000000, cleared: Cleared.cleared),
+        ],
+      );
+      final after = await pool();
+      expect(after.notAssigned, 60000000);
+    });
+  });
+
+  group('a deleted account whose money was moved', () {
+    late int other;
+    Future<void> moved({int card = 0}) async {
+      other = await db.createAccount(name: 'TDB', type: AccountType.asset);
+      if (card > 0) {
+        final visa = await db.createAccount(
+          name: 'Visa',
+          type: AccountType.liability,
+        );
+        await db.postOpeningBalance(
+          accountId: visa,
+          date: today,
+          balance: -card,
+        );
+        await db.postTransaction(
+          date: DateTime(2026, 11, 5),
+          lines: [
+            (accountId: bank, amount: -card, cleared: Cleared.cleared),
+            (accountId: visa, amount: card, cleared: Cleared.cleared),
+          ],
+        );
+      }
+      await db.postTransaction(
+        date: DateTime(2026, 11, 5),
+        lines: [
+          (accountId: bank, amount: card - 80000000, cleared: Cleared.cleared),
+          (accountId: other, amount: 80000000 - card, cleared: Cleared.cleared),
+        ],
+      );
+      await db.deleteAccount(bank);
+    }
+
+    test('stays in the budget', () async {
+      await opening();
+      await finish();
+      await moved();
+      final p = await pool();
+      expect((p.hadBefore, p.added, p.notAssigned), (80000000, 0, 80000000));
+    });
+
+    test('less what it paid on a card', () async {
+      await opening();
+      await finish();
+      await moved(card: 30000000);
+      expect((await pool()).notAssigned, 50000000);
+    });
+
+    test('and a budget from before isn\'t corrected out of it', () async {
+      await opening();
+      await finishedBefore(80000000);
+      await db.setPreference(SetupKeys.date, dateKey(today));
+      await moved();
+      expect((await pool()).notAssigned, 80000000);
+      expect(await correctHadBefore(db, today), isEmpty);
+      expect((await pool()).notAssigned, 80000000);
+    });
+  });
+
+  group('set up with nothing in the accounts', () {
+    Future<void> paid() async {
+      final row = await db.createAccount(name: 'TDB', type: AccountType.asset);
+      await db.postOpeningBalance(
+        accountId: row,
+        date: DateTime(2026, 11, 10),
+        balance: 80000000,
+      );
+    }
+
+    test('money that comes later is left to assign', () async {
+      await finish();
+      await paid();
+      expect((await pool()).notAssigned, 80000000);
+    });
+
+    test('and a budget from before that never began is corrected', () async {
+      await db.setPreference(SetupKeys.date, dateKey(today));
+      await db.setPreference(SetupKeys.done, '1');
+      await paid();
+      expect((await pool()).notAssigned, 0);
+      final said = await correctHadBefore(db, today);
+      expect((said.single.leftWas, said.single.leftNow), (0, 80000000));
+      expect(said.single.twice, isFalse);
+      expect(await db.preference(BudgetKeys.began), dateKey(began));
     });
   });
 
