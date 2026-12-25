@@ -14143,10 +14143,10 @@ abstract class Words {
   /// **'Projected Balance*'**
   String get barsTitle;
 
-  /// Ledger, small, under the bars: what barsTitle's star says (the owner's words, 2026-12-25).
+  /// Ledger, small, under the bars: what barsTitle's star says (the owner's words, 2026-12-25 and 2026-12-26). As needed is planTypeDay's.
   ///
   /// In en, this message translates to:
-  /// **'*Based on budgeted spending'**
+  /// **'*Based on budgeted spending. Assumes all “As needed” money is spent.'**
   String get barsNote;
 
   /// Ledger, how far ahead the bars look, in a dropdown.

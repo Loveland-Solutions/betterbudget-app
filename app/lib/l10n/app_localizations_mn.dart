@@ -10359,7 +10359,8 @@ class WordsMn extends Words {
   String get barsTitle => 'Төсөөлсөн үлдэгдэл*';
 
   @override
-  String get barsNote => '*Төсөвт тусгасан зарцуулалтаар тооцсон';
+  String get barsNote =>
+      '*Төсвөөр тооцсон. «Хэрэгцээгээр зарцуулах» мөнгө бүгд зарцуулагдана.';
 
   @override
   String barsAheadMonths(int count) {

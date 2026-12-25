@@ -2307,7 +2307,7 @@
   "phoneAssignedAmount": "Хуваарилсан: {amount}",
   "phoneGoalBy": "{date} гэхэд",
   "barsTitle": "Төсөөлсөн үлдэгдэл*",
-  "barsNote": "*Төсөвт тусгасан зарцуулалтаар тооцсон",
+  "barsNote": "*Төсвөөр тооцсон. «Хэрэгцээгээр зарцуулах» мөнгө бүгд зарцуулагдана.",
   "barsAheadMonths": "{count} сар",
   "barsAheadYear": "1 жил",
   "barsAheadCustom": "Өөр өдөр…",

@@ -10477,6 +10477,8 @@ first; the phone's is below.
   smaller type. Reconcile and "Last reconciled on" moved to the end of the account's title.
 - **"Projected Balance*"** at the top, "*Based on budgeted spending" a little smaller under
   the bars, with "Runs out on 09.03" at the left: all the owner's words and places.
+  Then (2026-12-26, computer and phone): "*Based on budgeted spending. Assumes all “As needed”
+  money is spent.", since the bars take all of it out. Rejected: one sentence for both.
 - **How far ahead is a dropdown**: 1, 3 or 6 months, 1 year, Custom date… (the
   owner's list). It opens on three months. One choice for every account.
 - **Up to three months, a bar is what is left the day before money comes in.** Every date
