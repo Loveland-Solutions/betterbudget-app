@@ -652,6 +652,8 @@ void main() {
       tester,
     ) async {
       final db = await pumpLedger(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('add-account')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('add-account')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -715,6 +717,8 @@ void main() {
 
     testWidgets('empty starts at ₮0 with the entry row open', (tester) async {
       final db = await pumpLedger(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('add-account')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('add-account')));
       await tester.pumpAndSettle();
       await tapAndWait(

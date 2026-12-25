@@ -322,6 +322,8 @@ void main() {
           .fold<int>(0, (s, e) => s + e.amount);
     }))!;
 
+    await tester.ensureVisible(find.byKey(const ValueKey('add-account')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('add-account')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -417,6 +419,8 @@ void main() {
   testWidgets('a dollar account: made in dollars, shown in dollars, and a '
       'transfer to it from tugrik takes both amounts', (tester) async {
     final db = await pumpLedger(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('add-account')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('add-account')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -508,6 +512,8 @@ void main() {
     );
 
     // From TDB Checking, a transfer to Chase asks what arrived there.
+    await tester.ensureVisible(find.text('TDB Checking').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('TDB Checking').first);
     await tester.pumpAndSettle();
     await openEntry(tester);
@@ -599,6 +605,8 @@ void main() {
       ),
     );
     final db = await pumpLedger(tester);
+    await tester.ensureVisible(find.text('Golomt Visa'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Golomt Visa'));
     await tester.pumpAndSettle();
 

@@ -207,6 +207,8 @@ void main() {
       // On Add account, only for a card or loan.
       await tester.tap(find.text('Ledger'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('add-account')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('add-account')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('new-account-rate')), findsNothing);

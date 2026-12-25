@@ -2280,8 +2280,14 @@ it should." An account page ran out of room at the old 1200-wide minimum
   and shrunk to fit (`FitWindow`). Nothing is cut off or striped.
 - **The register's Category, Amount and Balance columns are narrower** (190,
   156, 156; were 220, 170, 170), so the payee has the room.
-- **The sidebar's sections scroll** when the accounts outgrow the window;
-  Settings and Net worth stay at the bottom.
+- **The sidebar's accounts scroll by themselves** when they outgrow the
+  window (0.201.0; before, all the sections scrolled together, and Forecast's
+  "Runs out 11.05" could be out of sight under a long list of accounts).
+  Budget, Forecast, Savings, Payees and Reports stay in sight under them,
+  Settings and Net worth at the bottom. A thin bar beside the accounts shows
+  that there are more. Claude's call, not yet seen by the owner. What it
+  costs: in a small window fewer accounts show at once, and Add account can
+  be a scroll away.
 - Rejected: laying each page out again for narrow windows (the phone apps
   are their own design, ADR 0005).
 

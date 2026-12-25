@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert' show jsonDecode;
 import 'dart:io'
     show Directory, File, FileSystemEntityType, FileSystemException;
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:file_selector/file_selector.dart';
@@ -9640,128 +9640,156 @@ class _Sidebar extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // The sections scroll when the accounts outgrow the
-                    // window; Settings and Net worth stay put below.
+                    // The accounts scroll by themselves when they outgrow
+                    // the window, so the pages under them, and Forecast's
+                    // "Runs out", are always in sight (#405). Only where
+                    // that leaves the accounts next to nothing does the
+                    // whole list scroll.
                     Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Always, with New budget… in it (owner,
-                            // 2026-12-01: they looked for it here); in a
-                            // new budget's setup too, as the way back to
-                            // the others, but not in a new ledger's.
-                            if (data.budgets.length > 1 || !setup) ...[
-                              _BudgetSwitcher(
-                                budgets: data.budgets,
-                                open: openBudget,
-                                onOpen: onOpenBudget,
-                                onNew: onNewBudget,
-                                onDelete: onDeleteBudget,
+                      child: LayoutBuilder(
+                        builder: (context, box) => SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: max(
+                                box.maxHeight,
+                                MediaQuery.textScalerOf(context).scale(460),
                               ),
-                              const SizedBox(height: 14),
-                            ],
-                            if (!setup)
-                              header(
-                                AppSection.ledger,
-                                Icons.format_list_bulleted_rounded,
-                                t.ledgerSectionLedger,
-                              ),
-                            _Spill(
-                              open: setup || section == AppSection.ledger,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const SizedBox(height: 10),
-                                if (!setup)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: 26,
-                                      bottom: 12,
-                                    ),
-                                    child: _AllAccountsTile(
-                                      active: allActive,
-                                      onTap: onAll,
-                                    ),
+                                // Always, with New budget… in it (owner,
+                                // 2026-12-01: they looked for it here); in a
+                                // new budget's setup too, as the way back to
+                                // the others, but not in a new ledger's.
+                                if (data.budgets.length > 1 || !setup) ...[
+                                  _BudgetSwitcher(
+                                    budgets: data.budgets,
+                                    open: openBudget,
+                                    onOpen: onOpenBudget,
+                                    onNew: onNewBudget,
+                                    onDelete: onDeleteBudget,
                                   ),
-                                for (final g in groups.entries) ...[
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      38,
-                                      0,
-                                      12,
-                                      6,
-                                    ),
-                                    child: Text(
-                                      groupName(g.key),
-                                      style: onest(12, color: Mid.sideInk3),
-                                    ),
-                                  ),
-                                  for (final a in g.value)
-                                    Padding(
-                                      padding: const EdgeInsets.only(left: 26),
-                                      // In setup the list on the page is
-                                      // where an account is changed; here
-                                      // it only shows what's been added.
-                                      child: IgnorePointer(
-                                        ignoring: setup,
-                                        child: _AccountTile(
-                                          account: a,
-                                          runsOut: runsOut[a.id],
-                                          onRunsOut: () => onForecast(a.id),
-                                          floor: ForecastFloor.of(data, a),
-                                          balance: data.balanceOf(a.id),
-                                          active: a.id == selected,
-                                          onTap: () => onSelect(a.id),
-                                          actions: actionsFor(a),
-                                        ),
-                                      ),
-                                    ),
                                   const SizedBox(height: 14),
                                 ],
                                 if (!setup)
-                                  _AddAccountTile(
-                                    active: addingAccount,
-                                    onTap: onAddAccount,
+                                  header(
+                                    AppSection.ledger,
+                                    Icons.format_list_bulleted_rounded,
+                                    t.ledgerSectionLedger,
                                   ),
-                                const SizedBox(height: 10),
+                                Flexible(
+                                  child: _AccountsScroll(
+                                    child: _Spill(
+                                      open:
+                                          setup || section == AppSection.ledger,
+                                      children: [
+                                        const SizedBox(height: 10),
+                                        if (!setup)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              left: 26,
+                                              bottom: 12,
+                                            ),
+                                            child: _AllAccountsTile(
+                                              active: allActive,
+                                              onTap: onAll,
+                                            ),
+                                          ),
+                                        for (final g in groups.entries) ...[
+                                          Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              38,
+                                              0,
+                                              12,
+                                              6,
+                                            ),
+                                            child: Text(
+                                              groupName(g.key),
+                                              style: onest(
+                                                12,
+                                                color: Mid.sideInk3,
+                                              ),
+                                            ),
+                                          ),
+                                          for (final a in g.value)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                left: 26,
+                                              ),
+                                              // In setup the list on the page is
+                                              // where an account is changed; here
+                                              // it only shows what's been added.
+                                              child: IgnorePointer(
+                                                ignoring: setup,
+                                                child: _AccountTile(
+                                                  account: a,
+                                                  runsOut: runsOut[a.id],
+                                                  onRunsOut: () =>
+                                                      onForecast(a.id),
+                                                  floor: ForecastFloor.of(
+                                                    data,
+                                                    a,
+                                                  ),
+                                                  balance: data.balanceOf(a.id),
+                                                  active: a.id == selected,
+                                                  onTap: () => onSelect(a.id),
+                                                  actions: actionsFor(a),
+                                                ),
+                                              ),
+                                            ),
+                                          const SizedBox(height: 14),
+                                        ],
+                                        if (!setup)
+                                          _AddAccountTile(
+                                            active: addingAccount,
+                                            onTap: onAddAccount,
+                                          ),
+                                        const SizedBox(height: 10),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (!setup) ...[
+                                  const SizedBox(height: 2),
+                                  header(
+                                    AppSection.budget,
+                                    Icons.pie_chart_outline_rounded,
+                                    t.ledgerSectionBudget,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  header(
+                                    AppSection.forecast,
+                                    Icons.trending_up_rounded,
+                                    t.planForecast,
+                                  ),
+                                  // Savings is the first budget's only
+                                  // (owner's pick, #675).
+                                  if (openBudget == null) ...[
+                                    const SizedBox(height: 2),
+                                    header(
+                                      AppSection.savings,
+                                      Icons.savings_outlined,
+                                      t.ledgerSectionSavings,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 2),
+                                  header(
+                                    AppSection.payees,
+                                    Icons.storefront_outlined,
+                                    t.ledgerSectionPayees,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  header(
+                                    AppSection.spending,
+                                    Icons.bar_chart_rounded,
+                                    t.ledgerSectionSpending,
+                                  ),
+                                ],
                               ],
                             ),
-                            if (!setup) ...[
-                              const SizedBox(height: 2),
-                              header(
-                                AppSection.budget,
-                                Icons.pie_chart_outline_rounded,
-                                t.ledgerSectionBudget,
-                              ),
-                              const SizedBox(height: 2),
-                              header(
-                                AppSection.forecast,
-                                Icons.trending_up_rounded,
-                                t.planForecast,
-                              ),
-                              // Savings is the first budget's only
-                              // (owner's pick, #675).
-                              if (openBudget == null) ...[
-                                const SizedBox(height: 2),
-                                header(
-                                  AppSection.savings,
-                                  Icons.savings_outlined,
-                                  t.ledgerSectionSavings,
-                                ),
-                              ],
-                              const SizedBox(height: 2),
-                              header(
-                                AppSection.payees,
-                                Icons.storefront_outlined,
-                                t.ledgerSectionPayees,
-                              ),
-                              const SizedBox(height: 2),
-                              header(
-                                AppSection.spending,
-                                Icons.bar_chart_rounded,
-                                t.ledgerSectionSpending,
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -9896,6 +9924,44 @@ class _Sidebar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The sidebar's accounts, scrolled between Ledger and the pages under it.
+/// While some are out of sight a bar at the edge says so without a scroll:
+/// one of them may be the one that runs out.
+class _AccountsScroll extends StatefulWidget {
+  const _AccountsScroll({required this.child});
+  final Widget child;
+
+  @override
+  State<_AccountsScroll> createState() => _AccountsScrollState();
+}
+
+class _AccountsScrollState extends State<_AccountsScroll> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RawScrollbar(
+    controller: _scroll,
+    thumbVisibility: true,
+    thickness: 3,
+    radius: const Radius.circular(2),
+    thumbColor: Mid.sideInk3.withValues(alpha: 0.6),
+    child: ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        key: const ValueKey('sidebar-accounts'),
+        controller: _scroll,
+        child: widget.child,
+      ),
+    ),
+  );
 }
 
 /// Send feedback…, the last line under Net worth: opens lls.mn's contact

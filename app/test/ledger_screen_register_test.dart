@@ -94,10 +94,51 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('in the smallest window every page is in sight under the '
+      'accounts, which scroll by themselves', (tester) async {
+    final db = await pumpLedger(tester, size: const Size(1360, 760));
+    for (final page in [
+      'budget',
+      'forecast',
+      'savings',
+      'payees',
+      'spending',
+    ]) {
+      expect(
+        find.byKey(ValueKey('section-$page')).hitTestable(),
+        findsOneWidget,
+      );
+    }
+    final before = tester.getTopLeft(
+      find.byKey(const ValueKey('section-forecast')),
+    );
+    // The last account is a scroll away, and the pages stay put.
+    expect(find.text('Golomt Visa').hitTestable(), findsNothing);
+    await tester.drag(
+      find.byKey(const ValueKey('sidebar-accounts')),
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Golomt Visa').hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('section-forecast'))),
+      before,
+    );
+    // On another page the accounts fold up and leave no gap.
+    await tester.tap(find.byKey(const ValueKey('section-forecast')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('section-forecast'))).dy,
+      lessThan(before.dy),
+    );
+    await tidy(tester, db);
+  });
+
   testWidgets('the ledger section spills open and closes quicker', (
     tester,
   ) async {
-    final db = await pumpLedger(tester);
+    // Tall enough for every account, so the pages move with them.
+    final db = await pumpLedger(tester, size: const Size(1440, 1100));
     double savingsTop() => tester.getTopLeft(find.text('Savings')).dy;
     final open = savingsTop();
 
@@ -387,6 +428,8 @@ void main() {
   ) async {
     final db = await pumpLedger(tester);
     // A card is reconciled and has its forecast beside it.
+    await tester.ensureVisible(find.text('Golomt Visa').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Golomt Visa').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reconcile')));
