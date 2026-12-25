@@ -73,6 +73,12 @@ void _writeInbox(File arriving, Uint8List? key, PhoneInbox inbox) {
         'CREATE TABLE entry_memos (entry_id TEXT PRIMARY KEY, '
         'memo TEXT NOT NULL)',
       );
+      // The entry a corrected one takes the place of (#298), only where
+      // there is one. A file from before has no such table.
+      db.execute(
+        'CREATE TABLE entry_replaces (entry_id TEXT PRIMARY KEY, '
+        'old_id TEXT NOT NULL)',
+      );
       // A category's plan and the accounts it isn't paid from, as its New
       // category page set them. A computer from before reads neither and
       // makes the category bare.
@@ -155,6 +161,9 @@ void _writeInbox(File arriving, Uint8List? key, PhoneInbox inbox) {
         if (e.memo case final memo?) {
           db.execute('INSERT INTO entry_memos VALUES (?, ?)', [e.id, memo]);
         }
+        if (e.replaces case final old?) {
+          db.execute('INSERT INTO entry_replaces VALUES (?, ?)', [e.id, old]);
+        }
         for (final l in e.lines) {
           db.execute('INSERT INTO entry_lines VALUES (?, ?, ?)', [
             e.id,
@@ -197,6 +206,7 @@ String phoneInboxSaying(PhoneInbox inbox) => jsonEncode([
       for (final l in e.lines) [l.categoryId, l.amountMinor],
       // Only when there is one: an entry from before says the same.
       if (e.memo case final memo?) ['memo', memo],
+      if (e.replaces case final old?) ['replaces', old],
     ],
   for (final c in inbox.counts)
     [
@@ -232,6 +242,11 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
         if (has('entry_memos'))
           for (final r in db.select('SELECT * FROM entry_memos'))
             r['entry_id'] as String: r['memo'] as String,
+      };
+      final replaces = <String, String>{
+        if (has('entry_replaces'))
+          for (final r in db.select('SELECT * FROM entry_replaces'))
+            r['entry_id'] as String: r['old_id'] as String,
       };
       final plans = <String, CategoryPlan>{};
       if (has('category_plans')) {
@@ -306,6 +321,7 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
               madeAt: DateTime.parse(r['made_at'] as String),
               lines: lines[r['id']] ?? const [],
               memo: memos[r['id']],
+              replaces: replaces[r['id']],
             ),
         ],
         counts: [

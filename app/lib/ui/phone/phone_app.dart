@@ -556,16 +556,17 @@ class PhoneStore extends ChangeNotifier {
 
   /// Takes back [old], an entry the ledger has, and puts [entry] in its
   /// place. [entry] is kept on the phone first, so there is never a moment
-  /// with neither (#298): throws [PhoneNotKeptException] with [old] still
-  /// there when it can't be, and is false when the ledger wouldn't let go
-  /// of [old].
+  /// with neither (#298), saying it is in [old]'s place, so an app closed
+  /// before the ledger lets go of [old] doesn't come back with both. Throws
+  /// [PhoneNotKeptException] with [old] still there when it can't be kept,
+  /// and is false when the ledger wouldn't let go of [old].
   Future<bool> swap(
     String old,
     PhoneEntry entry, {
     PhoneSaving saving = PhoneSaving.transaction,
   }) async {
     await settle?.call();
-    final now = inbox;
+    final now = inbox, fixed = entry.inPlaceOf(old);
     swapping = true;
     try {
       _keepOnPhone(
@@ -574,14 +575,14 @@ class PhoneStore extends ChangeNotifier {
           entries: [
             for (final e in now.entries)
               if (e.id != old) e,
-            entry,
+            fixed,
           ],
           categories: now.categories,
           counts: now.counts,
         ),
         saving,
       );
-      if (await takeBack([old], adding: entry)) return true;
+      if (await takeBack([old], adding: fixed)) return true;
       try {
         keepIn?.call(inbox);
       } catch (e) {
@@ -777,7 +778,9 @@ class PhoneStore extends ChangeNotifier {
   }) {
     final at = _waiting.indexWhere((e) => e.id == entry.id);
     if (at < 0) return false;
-    _change(saving, () => _waiting[at] = entry);
+    // Still in the place of the one it was correcting (#298).
+    final fixed = entry.inPlaceOf(_waiting[at].replaces);
+    _change(saving, () => _waiting[at] = fixed);
     return true;
   }
 

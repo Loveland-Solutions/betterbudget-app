@@ -10729,7 +10729,8 @@ problems had a line about it.
   says the phone couldn't store it. What was typed stays, and the same Save tries again.
   Recent problems keeps the same sentence.
 - **A fix to an entry already in the phone's ledger is written before the old one is taken
-  out**, so there is no moment with neither. An app closed between the two has both, which can
-  be seen and deleted.
+  out**, so there is no moment with neither. What is written says which one it corrects, and the
+  ledger takes the one out and the other in as one step, so an app closed halfway comes
+  back with the corrected one only (the owner picked "Fix it first", 2026-12-25).
 - **On a computer** nothing was lost silently: "Couldn’t save that change", in the popup,
   with the row still filled in. A test with SQLite's own full disk now holds that.
