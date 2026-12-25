@@ -1051,6 +1051,7 @@ What's known so far:
       (a changed plan, an undo) are unlinked, so they don't count as skipped.
     - **A salary the user had scheduled by hand** within a week of the first
       payday is taken over by the new schedule, and undo brings it back.
+      Later paydays' too since #854 ("Pay typed by hand is expected once").
     - While a payday is overdue, the next one is scheduled too, so the forecast
       still has a payday to run to.
     - Confirming a bill never touches pay; confirming a payday schedules only its
@@ -10595,3 +10596,24 @@ use United States date regions." and "we definitely need to get that sorted out.
 - **Known:** a computer already set to the United States changes its dates on updating, and
   one set to a day-first country also reads 03.04 as April 3 from then on. A
   region that writes 25.12.2026 or 2026-12-25 gets the same order with our marks.
+
+## Pay typed by hand is expected once (2026-12-25, #854)
+
+₮2,500,000 typed for 10.10, then a regular income of ₮2,500,000 on the 10th and 25th added
+on 09.16: the first payday is 09.25, only a week around it was looked at, and the forecast
+expected 10.09 and 10.10 both. The owner's rule is that the worst a budget can do is make
+someone think they have more than they do.
+
+- **A row typed by hand near any payday of the pay gives way to it**, not only near the
+  first: within a week of the payday, into the same account, from the same payer, or of
+  the same amount where the pay or the row names no payer (before, a row with no payer
+  stayed beside a pay that had one). The toast says how many, and one Undo brings them
+  back with the pay.
+- **Past the first payday, one row for each payday**, the nearest to its amount, so a
+  bonus typed beside the pay stays. A bonus typed alone near a later payday, from the
+  same payer, does go, as it always did near the first: counting too little is the safer
+  mistake, and the toast says it went.
+- **Changing a pay already there takes later rows only of the pay's own amount.** A bonus
+  typed since was typed knowing the pay was there, and a new name for the pay mustn't take
+  it.
+- Nothing already in a ledger changes until a pay is saved.

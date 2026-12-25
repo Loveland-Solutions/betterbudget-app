@@ -5588,6 +5588,134 @@ void main() {
       expect(ids, containsAll([allowance, samePayer]));
     });
 
+    group('pay scheduled by hand further out than the first payday (#854)', () {
+      late int income;
+      Future<List<(DateTime, int)>> expected() async {
+        final data = await db.loadLedger();
+        final scheduled = data.registerFor(checking).scheduled;
+        return [
+          for (final r in [
+            ...scheduled,
+            ...projectScheduled(
+              scheduled,
+              until: DateTime(2026, 10, 31),
+              payById: data.payScheduleById,
+              planOf: (id) => data.plans[id],
+            ),
+          ])
+            if (r.amount > 0) (r.date, r.amount),
+        ]..sort((a, b) => a.$1.compareTo(b.$1));
+      }
+
+      setUp(() async {
+        income = await db.incomeCategory();
+        // The demo has a pay typed for 10.10 already; these type their own.
+        await db.softDeleteMany([
+          for (final r
+              in (await db.loadLedger()).registerFor(checking).scheduled)
+            if (r.amount > 0) r.txnId,
+        ]);
+        expect(await expected(), isEmpty);
+      });
+      Future<int> byHand(DateTime date, int amount, {String payee = ''}) =>
+          db.postSimple(
+            accountId: checking,
+            date: date,
+            today: today,
+            payee: payee,
+            counterAccountId: income,
+            amount: amount,
+          );
+      Future<PayChange> twice({int? id, String? payee, String? name}) =>
+          db.savePaySchedule(
+            id: id,
+            accountId: checking,
+            payee: payee,
+            name: name,
+            amount: 250000000,
+            rule: PayRule.twiceMonthly,
+            day1: 25,
+            day2: 10,
+            today: today,
+          );
+      test('is expected once, and undo and redo follow', () async {
+        final typed = await byHand(DateTime(2026, 10, 10), 250000000);
+        final change = await twice();
+        expect(change.replaced, [typed]);
+        final once = [
+          (DateTime(2026, 9, 25), 250000000),
+          (DateTime(2026, 10, 9), 250000000),
+          (DateTime(2026, 10, 23), 250000000),
+        ];
+        expect(await expected(), once);
+        await db.undoPayChange(change);
+        expect(await expected(), [(DateTime(2026, 10, 10), 250000000)]);
+        await db.redoPayChange(change);
+        expect(await expected(), once);
+      });
+
+      test('every one of them goes, with the payer named on neither, one or '
+          'both', () async {
+        final a = await byHand(DateTime(2026, 10, 10), 250000000);
+        final b = await byHand(
+          DateTime(2026, 10, 25),
+          240000000,
+          payee: 'Altan Gadas LLC',
+        );
+        final c = await byHand(DateTime(2027, 1, 25), 250000000);
+        final change = await twice(payee: 'Altan Gadas LLC');
+        expect(change.replaced, unorderedEquals([a, b, c]));
+      });
+
+      test('other income stays: another payer, another amount, a bonus '
+          'beside the pay, a day no payday is near', () async {
+        await byHand(DateTime(2026, 10, 10), 10000000);
+        await byHand(
+          DateTime(2026, 10, 10),
+          250000000,
+          payee: 'Хүүхдийн мөнгө',
+        );
+        await byHand(DateTime(2026, 10, 9), 90000000, payee: 'Altan Gadas LLC');
+        final pay = await byHand(
+          DateTime(2026, 10, 10),
+          250000000,
+          payee: 'Altan Gadas LLC',
+        );
+        expect((await twice(payee: 'Altan Gadas LLC')).replaced, [pay]);
+
+        await byHand(DateTime(2026, 11, 8), 70000000);
+        final monthly = await db.savePaySchedule(
+          accountId: checking,
+          amount: 70000000,
+          rule: PayRule.monthly,
+          day1: 25,
+          today: today,
+        );
+        expect(monthly.replaced, isEmpty);
+      });
+
+      test('changing a pay leaves a bonus typed since, and takes the pay '
+          'itself', () async {
+        final first = await twice(payee: 'Altan Gadas LLC');
+        await byHand(
+          DateTime(2026, 12, 24),
+          90000000,
+          payee: 'Altan Gadas LLC',
+        );
+        final same = await byHand(
+          DateTime(2026, 11, 10),
+          250000000,
+          payee: 'Altan Gadas LLC',
+        );
+        final change = await twice(
+          id: first.after.id,
+          payee: 'Altan Gadas LLC',
+          name: 'Jenny',
+        );
+        expect(change.replaced, [same]);
+      });
+    });
+
     // Code review, #497: an exchange spent from the merged category is
     // spent from the one it merged into, not counted as Exchanged again.
     test(

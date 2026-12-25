@@ -7403,9 +7403,7 @@ class AppDatabase extends _$AppDatabase {
   /// Adds or changes a pay schedule. With [definesPeriod] the Budget page
   /// is viewed by it and no other. Paydays it had scheduled from today on are replaced
   /// by ones from the new plan, and so is the same pay the user had
-  /// scheduled by hand in that account within a week of the first payday:
-  /// income from the same payer or, with no payer named, of the same
-  /// amount.
+  /// scheduled by hand in that account ([_payByHand]).
   Future<PayChange> savePaySchedule({
     int? id,
     required int accountId,
@@ -7502,31 +7500,16 @@ class AppDatabase extends _$AppDatabase {
       final first = await (select(
         transactions,
       )..where((t) => t.id.equals(created.first))).getSingle();
-      final day = parseDateKey(first.date);
-      String key(int n) => dateKey(DateTime(day.year, day.month, day.day + n));
-      final rows = await customSelect(
-        'SELECT DISTINCT t.id FROM transactions t '
-        'JOIN entries mine ON mine.transaction_id = t.id AND mine.account_id = ?1 '
-        'JOIN entries cat ON cat.transaction_id = t.id AND cat.account_id = ?2 '
-        'LEFT JOIN payees py ON py.id = t.payee_id '
-        'WHERE t.deleted_at IS NULL AND t.scheduled = 1 '
-        'AND t.pay_schedule_id IS NULL AND mine.amount_minor > 0 '
-        'AND t.date BETWEEN ?3 AND ?4 '
-        // Only what is this pay: from the same payer, or with none named,
-        // for the same amount. Other income (an allowance) stays.
-        'AND (py.name = ?5 OR (?5 IS NULL AND mine.amount_minor IN (?6, ?7)))',
-        variables: [
-          Variable.withInt(accountId),
-          Variable.withInt(categoryId),
-          Variable.withString(key(-7)),
-          Variable.withString(key(7)),
-          Variable<String>(companion.payee.value),
-          Variable.withInt(amount),
-          Variable.withInt(amount2 ?? amount),
-        ],
-        readsFrom: {transactions, entries},
-      ).get();
-      replaced.addAll(rows.map((r) => r.read<int>('id')));
+      final saved = await (select(
+        paySchedules,
+      )..where((p) => p.id.equals(sid))).getSingle();
+      replaced.addAll(
+        await _payByHand(
+          _schedule(saved),
+          first: parseDateKey(first.date),
+          isNew: id == null,
+        ),
+      );
       await softDeleteMany(replaced);
     }
     return PayChange(
@@ -7540,6 +7523,67 @@ class AppDatabase extends _$AppDatabase {
       periodBefore: periodBefore,
     );
   });
+
+  /// The rows scheduled by hand that are [pay] itself, so that it isn't
+  /// expected twice: income into its account, from its payer (any amount),
+  /// or of its amount where either names no payer. Other income (an
+  /// allowance) stays.
+  ///
+  /// Within a week of [first], the first payday, every such row is. After
+  /// that (#854), one row for each payday it is within a week of: the
+  /// nearest to that payday's amount, so a bonus typed beside the pay stays.
+  /// With a pay that was there already (not [isNew]) those later rows must be
+  /// of its amount too: a bonus from the same payer was typed knowing the pay
+  /// was there, and changing the pay's name mustn't take it.
+  Future<List<int>> _payByHand(
+    PaySchedule pay, {
+    required DateTime first,
+    required bool isNew,
+  }) async {
+    final rows = await customSelect(
+      'SELECT t.id AS id, t.date AS date, SUM(mine.amount_minor) AS amount '
+      'FROM transactions t '
+      'JOIN entries mine ON mine.transaction_id = t.id AND mine.account_id = ?1 '
+      'LEFT JOIN payees py ON py.id = t.payee_id '
+      'WHERE t.deleted_at IS NULL AND t.scheduled = 1 '
+      'AND t.pay_schedule_id IS NULL AND mine.amount_minor > 0 '
+      'AND EXISTS (SELECT 1 FROM entries cat '
+      'WHERE cat.transaction_id = t.id AND cat.account_id = ?2) '
+      'AND t.date >= ?3 '
+      'AND (py.name = ?4 OR ((?4 IS NULL OR py.name IS NULL) '
+      'AND mine.amount_minor IN (?5, ?6))) '
+      'GROUP BY t.id ORDER BY t.date, t.id',
+      variables: [
+        Variable.withInt(pay.accountId),
+        Variable.withInt(pay.categoryId),
+        Variable.withString(
+          dateKey(DateTime(first.year, first.month, first.day - 7)),
+        ),
+        Variable<String>(pay.payee),
+        Variable.withInt(pay.amount),
+        Variable.withInt(pay.amount2 ?? pay.amount),
+      ],
+      readsFrom: {transactions, entries, payees},
+    ).get();
+    final found = <int>[];
+    final later = <DateTime, ({int id, int off})>{};
+    for (final r in rows) {
+      final id = r.read<int>('id');
+      final date = parseDateKey(r.read<String>('date'));
+      final amount = r.read<int>('amount');
+      if (daysBefore(date, first).abs() <= 7) {
+        found.add(id);
+        continue;
+      }
+      if (!isNew && amount != pay.amount && amount != pay.amount2) continue;
+      final payday = pay.plannedFor(date);
+      if (daysBefore(date, payday).abs() > 7) continue;
+      final off = (amount - pay.amountOn(payday)).abs();
+      final best = later[payday];
+      if (best == null || off < best.off) later[payday] = (id: id, off: off);
+    }
+    return [...found, for (final r in later.values) r.id];
+  }
 
   /// Stops a pay schedule: paydays it scheduled from today on go; ones
   /// already past stay to be confirmed.
