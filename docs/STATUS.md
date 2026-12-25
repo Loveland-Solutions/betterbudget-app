@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-26** · version 0.208.2 · schema v29 · 1934 tests pass
+**Last updated: 2026-12-26** · version 0.209.1 · schema v29 · 1934 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -13,6 +13,8 @@ not for reading unless the owner asks.
 ## Next step
 
 **The owner redraws every screen (#831).** The owner, 2026-12-22: "I need to rework every single screen", and "I want every screen meticulously and accurately recreated by you in FigCraft. Then, I will modify it, and we'll put the changes back in." Each session: draw that session's screens from the app as it is now (the demo ledger, never real data), the owner changes them in FigCraft, read back what changed, build it, show it in the app. #831 has the list of screens and the order of the sessions. Session 0 is done (2026-12-22): every screen is drawn, 13 files in the owner's `~/Documents/BetterBudget screens`, with the files as built in "As built, do not edit" inside it. Session 1, the Kit and sidebar, waits on the owner's changes to `01 Kit and sidebar.figcraft`; when they say it's done, run `changes.py` on it and build what changed ([how](../app/tool/figcraft/README.md)). Files 01 to 09 were drawn again the same day with a Mac's spacing (record the computer's screens with `FIGCRAFT_AS=mac`). The Kit holds both Category lists, the entry row's and the one a click on a row's category opens: they do one job and look different, so the owner may draw one for both. The phone's "Setup: Income" (31b) has no drawing yet; add it before session 13. Don't propose layouts of our own for a screen the owner is redrawing.
+
+Income typed by hand is asked about (#877, 0.209.0, the owner's pick, 2026-12-26): "Is this your expected paycheck, or extra money?", with **Extra money** and **Expected paycheck, 09.25** in place of Add, or of Save on the phone. The paycheck takes its payday's place and is counted once; extra money is counted on top and still says who it's from. A row marked as Income is asked about too, and income typed ahead earlier once, on its row (ADR 0004, "Expected paycheck, or extra money?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
 With its storage full, a phone says over Save that the transaction, count or category wasn't saved, and what was typed stays to try again (#298, 0.207.3, 2026-12-25; ADR 0004, "A phone with full storage says the entry wasn't saved"). Next: the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
@@ -45,7 +47,7 @@ A savings goal is in the forecast as an amount expected on its Ready by date (#4
 
 Two Payees leftovers (0.192.1, #135, #284): a payee's card says **Show the N in another category** under its count when some of its rows are filed elsewhere, which opens All accounts on just those rows with a chip (and Esc) to clear, the card waiting on the Payees page; Tab stops on it. A typed row's category fill, on the computer and the phone, reads the memo for a spelling looked for as "contains", as the Payees page says. Next: the owner uses it; the phone has it with the next Play build.
 
-The amount to be warned under (#407) was removed on the computer and the phone (0.208.2, the owner, 2026-12-26; ADR 0004, "Warn under is removed"). An amount set before stays in the ledger, unread. Pay that is late and not confirmed is now said in every bar's sum, not only the first's, on the computer and the phone (ADR 0004, "Late pay is said in every bar").
+The amount to be warned under (#407) was removed on the computer and the phone (0.209.1, the owner, 2026-12-26; ADR 0004, "Warn under is removed"). An amount set before stays in the ledger, unread. Pay that is late and not confirmed is now said in every bar's sum, not only the first's, on the computer and the phone (ADR 0004, "Late pay is said in every bar").
 
 The forecast shows the money you have today apart from the money that comes in after it (#803, 0.191.0, the owner's pick of sketch C, 2026-12-19): under the Ledger's line, gray is what's left of today's balance and blue what comes in after today; a gold dot marks the row that spends the last of today's money, "Today's money spent 01.15", and pointing at a day says how much of each is left. Money out on a day with money in comes from that day's money in first; none on a card, and no dot over a shortfall or on a cash wallet (ADR 0004, "The money you have now, and what comes in after it"). The phone's forecast has the same gray, blue and gold dot, with a key under the chart naming each (#811, 0.194.0, the owner's answer of 2026-12-19); money moved in from their own savings stays blue (#810). Next: the owner and their wife use it, the phone with the next Play build; the leftovers are #812.
 

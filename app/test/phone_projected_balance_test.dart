@@ -26,7 +26,7 @@ void main() {
   /// A household paid twice a month, with groceries, transport and rent,
   /// amounts as long as a real household's; the Ledger open on its bank
   /// account, or its [savings]. [tuition] is a payment the account can't meet;
-  /// [latePay] was due two days ago and isn't confirmed.
+  /// with [latePay] the paycheck of two days ago isn't confirmed.
   Future<({AppDatabase db, int bank, LedgerData Function() data})> open(
     WidgetTester tester, {
     DateTime? tuition,
@@ -61,9 +61,9 @@ void main() {
           amount: 640000000,
           payee: 'Altan Gadas LLC',
           rule: PayRule.twiceMonthly,
-          day1: 10,
+          day1: latePay ? 5 : 10,
           day2: 25,
-          today: phoneNow,
+          today: latePay ? DateTime(2026, 10) : phoneNow,
         );
       }
       for (final (name, amount) in [
@@ -105,21 +105,6 @@ void main() {
             (
               accountId: category('Tuition'),
               amount: 4000000000,
-              cleared: Cleared.uncleared,
-            ),
-          ],
-        );
-      }
-      if (latePay) {
-        await db.postTransaction(
-          date: DateTime(2026, 10, 5),
-          scheduled: true,
-          payee: 'Altan Gadas LLC',
-          lines: [
-            (accountId: bank, amount: 250000000, cleared: Cleared.uncleared),
-            (
-              accountId: await db.incomeCategory(),
-              amount: -250000000,
               cleared: Cleared.uncleared,
             ),
           ],
@@ -309,7 +294,7 @@ void main() {
       await tap(tester, 'projected-bar-$i');
       expect(
         find.text(
-          'Altan Gadas LLC, ₮2,500,000, was due on 10.05. It isn’t counted '
+          'Altan Gadas LLC, ₮6,400,000, was due on 10.05. It isn’t counted '
           'until you confirm that it arrived.',
         ),
         findsOneWidget,

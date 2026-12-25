@@ -5488,43 +5488,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String ledgerPayReplaced(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'гараар товлосон $count орлогыг орлууллаа',
-      one: 'гараар товлосон орлогыг орлууллаа',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String ledgerPayCountedOnce(String date) {
-    return '$date өдрийн орлого тул нэг удаа тооцлоо';
-  }
-
-  @override
-  String ledgerPayAlreadyExpected(String amount, String date) {
-    return '$date өдөр $amount орохоор аль хэдийн тооцсон';
-  }
-
-  @override
-  String get ledgerPayItsExtra => 'Энэ нэмэлт орлого';
-
-  @override
-  String get ledgerPayItsTheSame => 'Энэ яг тэр орлого';
-
-  @override
-  String ledgerPayCountedAs(String date) {
-    return '$date өдрийн орлого тул нэг удаа тооцлоо';
-  }
-
-  @override
-  String ledgerPayCountedBesides(String date) {
-    return '$date өдрийн орлогоос тусад нь тооцлоо';
-  }
-
-  @override
   String get setupYourAccounts => 'Таны дансууд';
 
   @override
@@ -10351,5 +10314,26 @@ class WordsMn extends Words {
   @override
   String barsFromPutAside(String names) {
     return 'Хойш тавьсан мөнгөнөөс: $names';
+  }
+
+  @override
+  String get incomeAsk => 'Энэ хүлээж байсан цалин уу, эсвэл нэмэлт мөнгө үү?';
+
+  @override
+  String get incomeExtra => 'Нэмэлт мөнгө';
+
+  @override
+  String incomeExpected(String date) {
+    return 'Хүлээж байсан цалин, $date';
+  }
+
+  @override
+  String incomeExpectedFrom(String name, String date) {
+    return 'Хүлээж байсан цалин ($name), $date';
+  }
+
+  @override
+  String incomeIsPaycheck(String date) {
+    return 'Энэ таны цалин, $date';
   }
 }

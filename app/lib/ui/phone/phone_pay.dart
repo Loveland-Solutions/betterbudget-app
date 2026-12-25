@@ -505,15 +505,7 @@ class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
       return;
     }
     if (!mounted) return;
-    Navigator.of(context).pop(
-      _PayDone(
-        done,
-        [
-          t.ledgerPaySaved,
-          if (act.replaced > 0) t.ledgerPayReplaced(act.replaced),
-        ].join(' · '),
-      ),
-    );
+    Navigator.of(context).pop(_PayDone(done, t.ledgerPaySaved));
   }
 
   /// Stop counting on this income: says what will happen, with this
