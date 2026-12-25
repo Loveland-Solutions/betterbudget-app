@@ -1206,6 +1206,13 @@ computer"). No schema change; the change file's form is the same.
   does. The first time, the ledger is kept whole with its log
   (`before-history-cut-….betterbudget` in Backups, never cleared away). The folder's ledger
   shrinks at its next write, not at once.
+- **That cut, off for now (0.207.1; the owner's pick, 2026-12-25).** Two devices that
+  answered the same question differently at about the same time, each picking the other's
+  version, swap and don't notice. It is older than the cut (made-up runs do it as often
+  on 0.177.0), but the rule that settles crossed answers reads them in this log, so the
+  log is kept whole until that is fixed: `CloudFolder.cutsBySize` is false in the app and
+  true in the cut's own tests. The 45-day cut above it is unchanged. The cost: a large log
+  stays large, and is written twice at every save.
 - **Waits that end (#865, from the code review).** Being behind a cut is now ordinary, so
   a catch-up no longer waits up to 45 days for a member "about": something both changed
   that can't be asked row by row is the whole-ledger question once the folder's ledger has
