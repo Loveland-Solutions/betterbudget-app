@@ -281,6 +281,98 @@ int compactionCut({
   return cut;
 }
 
+/// How large a computer's log may grow, in bytes of the rows it holds, before
+/// it is cut without asking who has read it (#865), and what is left of it
+/// then. Every save writes the whole log, twice.
+const logCap = 512 * 1024;
+const logKept = 256 * 1024;
+
+/// How long the folder's ledger must have held a change before that ledger
+/// alone is trusted with it: another computer's older copy of the ledger may
+/// still be on its way up and land over it.
+const settleAfter = Duration(days: 1);
+
+/// A computer whose file was written this lately is in use, and a log is not
+/// cut past what it has read whatever its size: two in use whose folder isn't
+/// syncing would each cut what the other needs. One that is open writes its
+/// file at least weekly.
+const inUse = Duration(days: 8);
+
+/// How far computer [me] may cut a log over [logCap] (#865): to [settled],
+/// and no further than what every computer in use has read. A phone set up
+/// again, one lost, or a file nobody can open holds it back for days, not
+/// for good, since a computer behind the cut takes the folder's ledger, with
+/// its own changes made on it.
+///
+/// One kind holds it however long it is silent: a computer on a build that would pass over a cut
+/// unseen (before 0.109.0), and whose tables are not older than the folder's
+/// ledger's ([folderSchema]). One whose tables are older stops at that ledger
+/// until it is updated, and then knows a cut.
+int settledCut({
+  required String me,
+  required String? ledger,
+  required int settled,
+  required int folderSchema,
+  required List<ChangeFileHeader> files,
+  required DateTime now,
+}) {
+  var cut = settled;
+  for (final h in files) {
+    if (h.computer == me) continue;
+    // Either way: a clock set far ahead is not one in use for years.
+    final lately = now.difference(h.writtenAt).abs() <= inUse;
+    final wouldMiss = !h.knowsCuts && h.schema >= folderSchema;
+    if (!lately && !wouldMiss) continue;
+    if (h.ledger != null && ledger != null && h.ledger != ledger) continue;
+    final had = h.applied[me] ?? 0;
+    if (had < cut) cut = had;
+  }
+  return cut;
+}
+
+/// The last of a computer's own changes that the folder's ledger has held for
+/// [settleAfter] ([seq]), and the one being timed: the folder's ledger has
+/// held [next] at every look since [since]. One at a time, so a change made
+/// while an earlier one is being timed takes up to two days.
+class Settled {
+  const Settled({this.seq = 0, this.next = 0, this.since});
+  final int seq;
+  final int next;
+  final DateTime? since;
+
+  /// After a look at [now] that found the folder's ledger holding this
+  /// computer's changes up to [held]. This one itself when nothing moved.
+  Settled seen(int held, DateTime now) {
+    final since = this.since;
+    // An older ledger was put back over it: only what that holds counts.
+    if (held < seq) return Settled(seq: held, next: held, since: now);
+    // Nothing timed yet, or the clock was set back.
+    if (since == null || now.isBefore(since)) {
+      return Settled(seq: seq, next: held, since: now);
+    }
+    final all = held < next ? held : next;
+    if (now.difference(since) >= settleAfter) {
+      // Nothing new to time: the same again, so nothing is written down.
+      if (all == seq && held == next) return this;
+      return Settled(seq: all, next: held, since: now);
+    }
+    return all == next ? this : Settled(seq: seq, next: all, since: since);
+  }
+
+  Map<String, Object?> toJson() => {
+    'seq': seq,
+    'next': next,
+    'since': ?since?.toIso8601String(),
+  };
+
+  static Settled fromJson(Object? saved) => switch (saved) {
+    {'seq': final int seq, 'next': final int next, 'since': final String at}
+        when DateTime.tryParse(at) != null =>
+      Settled(seq: seq, next: next, since: DateTime.parse(at)),
+    _ => const Settled(),
+  };
+}
+
 /// The first change a file of [rows] holds, for its header: the row after
 /// the cut when the log was compacted (its first row only says where it
 /// was cut, [cutOfNote]); 0 when none.
