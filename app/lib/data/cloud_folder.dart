@@ -411,6 +411,13 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   int? get seenOfMine => _seenOfMine;
   int? _seenOfMine;
 
+  /// How far the folder's ledger alone can be trusted with this computer's
+  /// changes (#865). Kept in `cloud-folder`.
+  var _settled = const Settled();
+
+  /// Where the log's size was last worked out, so it isn't at every look.
+  (int, int)? _sized;
+
   /// The other computers' change files as last read.
   final _changeFiles = FolderFiles<ChangeFileRead>();
 
@@ -545,6 +552,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         }
       }
       _agreed = saved['agreed'] as String?;
+      _settled = Settled.fromJson(saved['settled']);
       _token = saved['token'] as String?;
       var path = saved['path'] as String?;
       if (_token != null) {
@@ -596,6 +604,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
             'first': _publishedFirst,
             'vector': _publishedVector,
           },
+        if (path != null && _settled.since != null)
+          'settled': _settled.toJson(),
       }),
       flush: true,
     );
@@ -647,10 +657,13 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       final tokenBefore = _token;
       final seenBefore = _seen;
       final askBefore = _askAbout;
+      final settledBefore = _settled;
       _token = await access.remember(path);
       value = CloudFolderState(path: path);
       _seen = null;
       _askAbout = null;
+      // Another folder's ledger is timed afresh.
+      _settled = const Settled();
       try {
         final found = writeWhole
             ? await _writeWhole(path, now)
@@ -673,6 +686,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         value = before;
         _seen = seenBefore;
         _askAbout = askBefore;
+        _settled = settledBefore;
         rethrow;
       }
     });
@@ -751,6 +765,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       _token = null;
       _seen = null;
       _askAbout = null;
+      _settled = const Settled();
       value = const CloudFolderState();
       await _save();
     });
@@ -1354,6 +1369,13 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         replaced: null,
       );
     }
+    // Looked at here, before anything can end the look early: a question left
+    // standing doesn't stop the clock.
+    final settled = _settled.seen(theirs.applied[me] ?? 0, now);
+    if (!identical(settled, _settled)) {
+      _settled = settled;
+      await _save();
+    }
     await _publish(path, me, state, now);
     final unreadable = <String>[];
     final files = await readChangeFiles(
@@ -1578,6 +1600,23 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           now: now,
         ),
       );
+    }
+    // Whatever the others have read, and whether their files open or not, the
+    // log stays small (#865).
+    final latestSeq = await db.lastChangeSeq();
+    if (_sized != (_settled.seq, latestSeq)) {
+      _sized = (_settled.seq, latestSeq);
+      final fits = await db.cutToFit(cap: logCap, keep: logKept);
+      if (fits != null) {
+        final far = settledCut(
+          me: me,
+          ledger: ledger,
+          settled: _settled.seq,
+          folderSchema: theirs.schemaVersion,
+          files: [for (final f in files) f.header],
+        );
+        await db.compactChanges(fits < far ? fits : far);
+      }
     }
     // The folder's ledger is behind this one: written afresh. Ahead on a
     // computer whose file didn't come: waited for, unless it holds every

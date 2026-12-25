@@ -1187,6 +1187,24 @@ computer"). No schema change; the change file's form is the same.
   holds on both: by then the other was away 45 days too, so this computer's
   log is cut past it, and the other, back, catches up from the folder's ledger
   that holds the choice (pinned by a test, no code needed).
+- **A log that stays small, whoever is behind (#865, 0.204.2; the owner's pick,
+  2026-12-25).** The rule above waits up to 45 days for each member, and a phone set up
+  again is a new member each time, so the owner's log reached 28 MB, written twice at
+  every save and carried in every copy of the ledger. "This will inevitably keep happening
+  to other people": nothing may depend on anyone tending old devices. So a log over 512 KB
+  (`logCap`) is cut to 256 KB (`logKept`) without asking who has read it, up to what is
+  *settled* (`Settled`, `settledCut` in `change_file.dart`): what the folder's ledger has
+  held at every look for a day (one stretch is timed at a time, so up to two), and still
+  holds. The day is for another computer's older copy still on its way up. An
+  older ledger put back takes the mark back with it, and a change the folder's ledger
+  doesn't hold is never cut, whatever the size. A file nobody can open no longer stops this
+  cut; nor does one from a build before 0.109.0 whose tables are older than the folder's
+  ledger's, since that build stops at the ledger until it is updated. A computer behind the
+  cut catches up as one back from away does. Rejected: small numbered files (a save of a few
+  KB, but pieces late or out of order, and a far bigger change), and no log at all (a
+  deleted purchase can't be told from one never seen). Left on #865: writing the ledger
+  itself less often, and a household of phones only, where no one writes the folder's
+  ledger, so nothing settles.
 - **Weighed and left:** waiting for every computer the folder's vector names (an
   id met there may be a computer long gone, which would hold every file back
   for ever); a computer away longer than 45 days costs one download of the

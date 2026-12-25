@@ -1427,6 +1427,129 @@ void main() {
       );
     });
 
+    // ---------- a log that stays small, whoever is behind (#865) ----------
+
+    /// Changes on [c] that make its log about 600 KB, over [logCap].
+    Future<void> fill(_Computer c, String mark) async {
+      for (var i = 0; i < 6; i++) {
+        await c.db.setPreference('test.$mark$i', mark * (100 * 1024));
+      }
+    }
+
+    Future<int> logBytes(_Computer c) async => (await c.db.changesSince(0))
+        .fold<int>(
+          0,
+          (n, r) => n + (r.before?.length ?? 0) + (r.after?.length ?? 0),
+        );
+
+    // What was there on Monday is timed first, then what came on Tuesday.
+    final wednesday = tuesday.add(const Duration(hours: 24));
+    final thursday = wednesday.add(const Duration(hours: 24));
+    Future<void> twoDaysOn(CloudFolder cloud) async {
+      await cloud.check(wednesday, fresh: true);
+      await cloud.check(thursday, fresh: true);
+    }
+
+    test('a phone that will never come back, seen last week, and a file '
+        'nobody can open hold nothing back: a large log is cut once the '
+        'folder’s ledger has held it a day', () async {
+      await agree();
+      await File('${drive.path}/${changeFileName('dead')}')
+          .writeAsBytes([1, 2, 3]);
+      await fill(mac, 'a');
+      await mac.cloud.check(tuesday, fresh: true);
+      await mac.cloud.check(tuesday, fresh: true);
+      final all = await logBytes(mac);
+      expect(all, greaterThan(logCap));
+      // Not before the day is out, whatever its size.
+      await mac.cloud.check(wednesday, fresh: true);
+      expect(await logBytes(mac), all);
+      await mac.cloud.check(thursday, fresh: true);
+      expect(await logBytes(mac), lessThanOrEqualTo(logKept));
+      expect((await fileOf(mac)).header.lastSeq, await mac.db.lastChangeSeq());
+      // Nothing of the ledger itself went.
+      expect(await mac.db.preference('test.a0'), isNotNull);
+    });
+
+    test('a change the folder’s ledger lacks is never cut, whatever the '
+        'log’s size', () async {
+      await agree();
+      final older = File('${root.path}/older.betterbudget');
+      await folderLedger().copy(older.path);
+      await fill(mac, 'a');
+      await mac.cloud.check(tuesday, fresh: true);
+      await mac.cloud.check(tuesday, fresh: true);
+      final all = await logBytes(mac);
+      // An older ledger lands over it (another computer's, on its way up):
+      // the day starts again.
+      await mac.cloud.check(wednesday, fresh: true);
+      await older.copy(folderLedger().path);
+      await mac.cloud.check(thursday, fresh: true);
+      await mac.cloud.check(thursday, fresh: true);
+      expect(await logBytes(mac), all);
+    });
+
+    test('a computer behind the cut, with a purchase of its own nobody has, '
+        'ends with everything once, and so does the other', () async {
+      await agree();
+      await mac.spend('Nomin', tuesday);
+      await fill(mac, 'a');
+      await mac.cloud.check(tuesday, fresh: true);
+      await mac.cloud.check(tuesday, fresh: true);
+      await twoDaysOn(mac.cloud);
+      final had =
+          (await fileOf(laptop)).header.applied[await mac.cloud.computerId()] ??
+          0;
+      expect((await fileOf(mac)).header.firstSeq, greaterThan(had + 1));
+
+      await laptop.spend('E-Mart', thursday);
+      expect(
+        await laptop.cloud.check(thursday, fresh: true),
+        FolderStanding.combine,
+      );
+      expect(await laptop.cloud.bringIn(thursday), isNotNull);
+      await settle(laptop, thursday);
+      await settle(mac, thursday);
+      await settle(laptop, thursday);
+      for (final c in [mac, laptop]) {
+        final payees = await c.payees();
+        expect(payees.where((p) => p == 'Nomin'), hasLength(1));
+        expect(payees.where((p) => p == 'E-Mart'), hasLength(1));
+        expect(await c.db.preference('test.a0'), isNotNull);
+      }
+      expect(
+        (await mac.db.sealState()).digest,
+        (await laptop.db.sealState()).digest,
+      );
+      // And with nothing of its own, the other way round: taken whole.
+      await fill(laptop, 'b');
+      await laptop.cloud.check(thursday, fresh: true);
+      await laptop.cloud.check(thursday, fresh: true);
+      final friday = thursday.add(const Duration(days: 1));
+      await laptop.cloud.check(friday, fresh: true);
+      final sunday = friday.add(const Duration(days: 2));
+      await laptop.cloud.check(sunday, fresh: true);
+      expect(await logBytes(laptop), lessThanOrEqualTo(logKept));
+      expect(await mac.cloud.check(sunday, fresh: true), FolderStanding.newer);
+      await mac.open(sunday);
+      await settle(mac, sunday);
+      expect(await mac.db.preference('test.b0'), isNotNull);
+    });
+
+    test('the day is counted across launches', () async {
+      await agree();
+      await fill(mac, 'a');
+      await mac.cloud.check(tuesday, fresh: true);
+      await mac.cloud.check(tuesday, fresh: true);
+      final again = CloudFolder(mac.backups, access: _Access(mac.name));
+      addTearDown(again.dispose);
+      await again.load(wednesday);
+      final third = CloudFolder(mac.backups, access: _Access(mac.name));
+      addTearDown(third.dispose);
+      await third.load(thursday);
+      expect(await logBytes(mac), lessThanOrEqualTo(logKept));
+    });
+
     test('a computer back from away with changes of its own takes the '
         'folder’s ledger with them made on it, without waiting for another '
         'computer to come back (#451)', () async {
