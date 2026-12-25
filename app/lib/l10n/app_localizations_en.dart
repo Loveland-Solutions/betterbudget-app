@@ -1343,7 +1343,7 @@ class WordsEn extends Words {
 
   @override
   String get forecastWarnUnderHow =>
-      'Below this amount the forecast\'s line turns amber, and the sidebar names the day.';
+      'A bar below this amount turns amber, and Accounts names the day.';
 
   @override
   String get forecastWarnUnderWrong => 'Type an amount, such as 500,000.';

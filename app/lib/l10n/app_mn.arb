@@ -296,7 +296,7 @@
   "forecastWarnUnder": "Доод хэмжээ: {amount}",
   "forecastWarnUnderNone": "Доод хэмжээ…",
   "forecastWarnUnderAsk": "{account} дансны үлдэгдэл доорх дүнгээс доош орохоос өмнө сануул:",
-  "forecastWarnUnderHow": "Энэ дүнгээс доош хэсэгт таамгийн шугам шар өнгөтэй болж, зүүн самбар тэр өдрийг хэлнэ.",
+  "forecastWarnUnderHow": "Энэ дүнгээс бага үлдэх багана шар өнгөтэй болж, Данс хуудас тэр өдрийг хэлнэ.",
   "forecastWarnUnderWrong": "Дүн бичнэ үү, жишээ нь 500,000.",
   "forecastWarnUnderOff": "Анхааруулгыг унтраах",
   "forecastWarnUnderSet": "Анхааруулга тавилаа: {account}, {amount}-аас доош",

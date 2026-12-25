@@ -1302,7 +1302,7 @@ class WordsMn extends Words {
 
   @override
   String get forecastWarnUnderHow =>
-      'Энэ дүнгээс доош хэсэгт таамгийн шугам шар өнгөтэй болж, зүүн самбар тэр өдрийг хэлнэ.';
+      'Энэ дүнгээс бага үлдэх багана шар өнгөтэй болж, Данс хуудас тэр өдрийг хэлнэ.';
 
   @override
   String get forecastWarnUnderWrong => 'Дүн бичнэ үү, жишээ нь 500,000.';

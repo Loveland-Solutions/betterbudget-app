@@ -6,7 +6,8 @@ part of 'phone_app.dart';
 // Uncleared, when it was last reconciled) and whether it runs out; the
 // Forecast opens the chart and the bills before its end, with the
 // computer's ranges. It is the computer's header, worked out by the same
-// code (`forecastOf`, `forecastSays`).
+// code (`forecastOf`, `forecastSays`). A bank account has Projected Balance
+// instead (`phone_projected.dart`), and what is under the balance collapses.
 
 /// What the budget expects spent from an account, kept for the ledger it was
 /// worked out for: a year of it is the slow part of a forecast, and the
@@ -52,7 +53,12 @@ class _AccountHeader extends StatefulWidget {
   State<_AccountHeader> createState() => _AccountHeaderState();
 }
 
-class _AccountHeaderState extends State<_AccountHeader> {
+class _AccountHeaderState extends State<_AccountHeader>
+    with AutomaticKeepAliveClientMixin {
+  /// A bar's sum stays open while the rows under it are scrolled through.
+  @override
+  bool get wantKeepAlive => _bar != null;
+
   var _open = false;
 
   /// The days a drag across the chart picked to look closer at (#807),
@@ -74,6 +80,24 @@ class _AccountHeaderState extends State<_AccountHeader> {
     final span = ForecastSpan.parse(_data.prefs[ForecastSpan.prefKey]);
     setState(() => _zoom = (account: _a.id, span: span, from: a, to: b));
   }
+
+  /// The two parts of the header that collapse, each by itself, kept on this
+  /// phone: what was tapped here until its write is read back.
+  final _shut = <String, bool>{};
+  bool _isShut(String key) => _shut[key] ?? _data.prefs[key] == '1';
+  void _toggle(String key) {
+    final now = !_isShut(key);
+    setState(() => _shut[key] = now);
+    unawaited(_writePrefs({key: now ? '1' : null}));
+  }
+
+  Widget _chevron({required bool open}) => Icon(
+    open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+    color: Mid.blue,
+  );
+
+  /// The bar whose sum is open, by its account and days.
+  ({int account, DateTime from, DateTime to})? _bar;
 
   LedgerData get _data => widget.store.snapshot.data!;
   AccountInfo get _a => widget.account;
@@ -178,71 +202,15 @@ class _AccountHeaderState extends State<_AccountHeader> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final t = context.t;
     final data = _data;
     final summary = data.summaryFor(_a.id);
     // A card's amounts are what is owed, positive, as the computer's header
     // shows them; owing is normal there, so never coral.
     int shown(int v) => _a.isOwed ? -v : v;
-    final chosen = ForecastSpan.parse(data.prefs[ForecastSpan.prefKey]);
-    // The pay period is offered only where there is pay to run to.
-    final spans = [
-      if (data.paySchedules.isNotEmpty) ...[
-        ForecastSpan.nextPay,
-        ForecastSpan.payPeriod,
-      ],
-      ForecastSpan.days30,
-      ForecastSpan.days90,
-      ForecastSpan.year,
-      ForecastSpan.custom,
-    ];
-    final span = spans.contains(chosen) ? chosen : ForecastSpan.days30;
-    final f = _forecast(span);
-    String money(int v) => formatShort(v.abs(), currency: _a.currency);
-    final says = forecastSays(t, f, money);
-    final coral = !_a.isOwed && (f.isShort || f.shortNow);
-    // A shortfall only the worst-case switches make is said as theirs
-    // (#760), as on the computer.
-    final atOnce = ForecastWorst.atOnce(data),
-        fundsOn = ForecastWorst.funds(data);
-    final plain = !_a.isOwed && (atOnce || fundsOn) && f.isShort && !f.shortNow
-        ? _plain(span)
-        : null;
-    // Theirs when the switches alone make it, or make it come sooner.
-    final onlyIfAllNow =
-        plain != null &&
-        (!plain.isShort || f.firstShort!.isBefore(plain.firstShort!));
-    final headline = onlyIfAllNow
-        ? worstShortSays(
-            t,
-            atOnce: atOnce,
-            amount: money(f.firstShortBalance),
-            date: sayDate(t, f.firstShort!),
-          )
-        : says.headline;
-    // Under the amount set for the account, with nothing worse to say
-    // (#407): the day, in amber.
-    final under = coral ? null : f.firstUnder(f.floor);
-    final saysUnder = under == null || under.date == f.start
-        ? null
-        : t.forecastUnderOn(money(f.floor), sayDate(t, under.date));
-    final worst = _a.isOwed ? null : _worstToday();
-    // The line that holds the switches is there for an account that pays
-    // day-to-day spending (code review: never "Day-to-day −₮0").
-    final offered = worst != null && worst.dayToDay.isNotEmpty;
-    // The days zoomed in on (#807), while they still belong to this
-    // account, this range and its days.
-    final z = _zoom;
-    final zoomed =
-        z != null &&
-        z.account == _a.id &&
-        z.span == chosen &&
-        !z.from.isBefore(f.start) &&
-        !z.to.isAfter(f.end);
-    // What the chart, its dates, the day-to-day line and the bills under it
-    // show: the whole forecast, or the days zoomed in on, as on the
-    // computer. The line above stays the whole forecast's.
-    final g = zoomed ? f.zoomed(z.from, z.to) : f;
+    final floor = ForecastFloor.of(data, _a);
+    final shut = _isShut(SyncKeys.balanceShut);
     return Container(
       key: ValueKey('account-header-${_a.id}'),
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -255,38 +223,54 @@ class _AccountHeaderState extends State<_AccountHeader> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(
-                child: Shrink(
-                  Text(
-                    formatMoney(shown(summary.working), currency: _a.currency),
-                    key: const ValueKey('account-working'),
-                    maxLines: 1,
-                    style: onest(
-                      26,
-                      weight: 700,
-                      tabular: true,
-                      color: !_a.isOwed && summary.working < 0
-                          ? Mid.coral
-                          : !_a.isOwed &&
-                                f.floor > 0 &&
-                                summary.working < f.floor
-                          ? Mid.gold
-                          : Mid.ink,
+          // A tap collapses what is under the balance (owner, 2026-12-25:
+          // "Real estate matters on the phone"); the balance stays.
+          Semantics(
+            button: true,
+            expanded: !shut,
+            child: InkWell(
+              key: const ValueKey('account-balance-toggle'),
+              onTap: () => _toggle(SyncKeys.balanceShut),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Shrink(
+                      Text(
+                        formatMoney(
+                          shown(summary.working),
+                          currency: _a.currency,
+                        ),
+                        key: const ValueKey('account-working'),
+                        maxLines: 1,
+                        style: onest(
+                          26,
+                          weight: 700,
+                          tabular: true,
+                          color: !_a.isOwed && summary.working < 0
+                              ? Mid.coral
+                              : !_a.isOwed &&
+                                    floor > 0 &&
+                                    summary.working < floor
+                              ? Mid.gold
+                              : Mid.ink,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _a.isOwed ? t.planOwed : t.planWorking,
+                    style: onest(13, color: Mid.ink2),
+                  ),
+                  _chevron(open: !shut),
+                ],
               ),
-              Text(
-                _a.isOwed ? t.planOwed : t.planWorking,
-                style: onest(13, color: Mid.ink2),
-              ),
-            ],
+            ),
           ),
-          if (!_a.isCash) ...[
+          if (shut)
+            const SizedBox.shrink()
+          else if (!_a.isCash) ...[
             const SizedBox(height: 8),
             Row(
               children: [
@@ -393,325 +377,398 @@ class _AccountHeaderState extends State<_AccountHeader> {
             ),
           ],
           const Divider(height: 20, thickness: 1),
+          if (hasForecastBars(_a)) ..._projected() else ..._line(),
+        ],
+      ),
+    );
+  }
+
+  /// A card's or a wallet's forecast: the line, with its ranges, its zoom
+  /// and the worst case. A bank account has [_projected] instead.
+  List<Widget> _line() {
+    final t = context.t;
+    final data = _data;
+    final summary = data.summaryFor(_a.id);
+    final chosen = ForecastSpan.parse(data.prefs[ForecastSpan.prefKey]);
+    // The pay period is offered only where there is pay to run to.
+    final spans = [
+      if (data.paySchedules.isNotEmpty) ...[
+        ForecastSpan.nextPay,
+        ForecastSpan.payPeriod,
+      ],
+      ForecastSpan.days30,
+      ForecastSpan.days90,
+      ForecastSpan.year,
+      ForecastSpan.custom,
+    ];
+    final span = spans.contains(chosen) ? chosen : ForecastSpan.days30;
+    final f = _forecast(span);
+    String money(int v) => formatShort(v.abs(), currency: _a.currency);
+    final says = forecastSays(t, f, money);
+    final coral = !_a.isOwed && (f.isShort || f.shortNow);
+    // A shortfall only the worst-case switches make is said as theirs
+    // (#760), as on the computer.
+    final atOnce = ForecastWorst.atOnce(data),
+        fundsOn = ForecastWorst.funds(data);
+    final plain = !_a.isOwed && (atOnce || fundsOn) && f.isShort && !f.shortNow
+        ? _plain(span)
+        : null;
+    // Theirs when the switches alone make it, or make it come sooner.
+    final onlyIfAllNow =
+        plain != null &&
+        (!plain.isShort || f.firstShort!.isBefore(plain.firstShort!));
+    final headline = onlyIfAllNow
+        ? worstShortSays(
+            t,
+            atOnce: atOnce,
+            amount: money(f.firstShortBalance),
+            date: sayDate(t, f.firstShort!),
+          )
+        : says.headline;
+    final worst = _a.isOwed ? null : _worstToday();
+    // The line that holds the switches is there for an account that pays
+    // day-to-day spending (code review: never "Day-to-day −₮0").
+    final offered = worst != null && worst.dayToDay.isNotEmpty;
+    // The days zoomed in on (#807), while they still belong to this
+    // account, this range and its days.
+    final z = _zoom;
+    final zoomed =
+        z != null &&
+        z.account == _a.id &&
+        z.span == chosen &&
+        !z.from.isBefore(f.start) &&
+        !z.to.isAfter(f.end);
+    // What the chart, its dates, the day-to-day line and the bills under it
+    // show: the whole forecast, or the days zoomed in on, as on the
+    // computer. The line above stays the whole forecast's.
+    final g = zoomed ? f.zoomed(z.from, z.to) : f;
+    return [
+      InkWell(
+        key: const ValueKey('account-forecast-toggle'),
+        onTap: () => setState(() => _open = !_open),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  headline,
+                  key: const ValueKey('account-says'),
+                  style: onest(14, color: coral ? Mid.coral : Mid.ink2),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                t.planForecast,
+                style: onest(14, weight: 600, color: Mid.blue),
+              ),
+              Icon(
+                _open
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                color: Mid.blue,
+              ),
+            ],
+          ),
+        ),
+      ),
+      if (_open) ...[
+        const SizedBox(height: 4),
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final s in spans)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    key: ValueKey('forecast-span-${s.name}'),
+                    label: Text(_spanLabel(t, s), style: onest(14)),
+                    selected: s == span,
+                    showCheckmark: false,
+                    selectedColor: Mid.blue,
+                    backgroundColor: Mid.raised,
+                    labelStyle: onest(
+                      14,
+                      color: s == span ? Mid.onAccent : Mid.ink2,
+                    ),
+                    side: BorderSide.none,
+                    onSelected: (_) => unawaited(_pickSpan(s)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        // A sideways drag picks days to look closer at (#807); the page
+        // scrolls up and down, so the two don't meet.
+        LayoutBuilder(
+          builder: (context, box) => GestureDetector(
+            key: const ValueKey('forecast-chart-drag'),
+            behavior: HitTestBehavior.opaque,
+            dragStartBehavior: DragStartBehavior.down,
+            onHorizontalDragStart: (d) => setState(
+              () => _pick = (d.localPosition.dx, d.localPosition.dx),
+            ),
+            onHorizontalDragUpdate: (d) {
+              final p = _pick;
+              if (p != null) {
+                setState(() => _pick = (p.$1, d.localPosition.dx));
+              }
+            },
+            onHorizontalDragEnd: (_) => _pickEnd(g, box.maxWidth),
+            onHorizontalDragCancel: () => setState(() => _pick = null),
+            child: SizedBox(
+              height: 120,
+              child: CustomPaint(
+                key: const ValueKey('forecast-chart'),
+                painter: _PhoneForecastPainter(g, pick: _pick),
+                size: Size.infinite,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        LayoutBuilder(
+          builder: (context, box) {
+            // While a drag is under way, the first and last day it takes
+            // in, in blue; otherwise where the chart starts and stops.
+            final p = _pick;
+            final (from, to) = p == null
+                ? (g.start, g.end)
+                : (
+                    _PhoneForecastPainter.dayAt(
+                      g,
+                      box.maxWidth,
+                      min(p.$1, p.$2),
+                    ),
+                    _PhoneForecastPainter.dayAt(
+                      g,
+                      box.maxWidth,
+                      max(p.$1, p.$2),
+                    ),
+                  );
+            final style = onest(
+              12,
+              color: p == null ? Mid.ink3 : Mid.blue,
+              tabular: true,
+            );
+            return Row(
+              children: [
+                Text(shortDate(from), style: style),
+                const Spacer(),
+                if (zoomed && p == null)
+                  TextButton.icon(
+                    key: const ValueKey('forecast-zoom-out'),
+                    onPressed: () => setState(() => _zoom = null),
+                    icon: Icon(Icons.zoom_out, size: 18, color: Mid.blue),
+                    label: Text(
+                      t.forecastZoomOut,
+                      style: onest(14, color: Mid.blue),
+                    ),
+                  ),
+                const Spacer(),
+                Text(
+                  shortDate(to),
+                  key: const ValueKey('forecast-chart-end'),
+                  style: style,
+                ),
+              ],
+            );
+          },
+        ),
+        // What the chart's two colors and its gold dot are (#811), named
+        // under it: the computer writes them on the chart, which this
+        // one has no room for. Only the parts the chart shows.
+        if (_PhoneForecastPainter.partsOf(g) case final parts when parts.mine)
+          Padding(
+            key: const ValueKey('forecast-parts'),
+            padding: const EdgeInsets.only(top: 2, bottom: 6),
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 4,
+              children: [
+                _part(Mid.ink.withValues(alpha: 0.32), t.planMineName, 'mine'),
+                if (parts.toCome)
+                  _part(
+                    Mid.blue.withValues(alpha: 0.45),
+                    t.planToComeName,
+                    'to-come',
+                  ),
+                if (parts.spentBy case final day?)
+                  _part(
+                    Mid.gold,
+                    t.planMineGoneOn(shortDate(day)),
+                    'spent',
+                    dot: true,
+                  ),
+              ],
+            ),
+          ),
+        // The money put aside for later that the line counts as there
+        // (#417), under the chart as on the computer.
+        if (builtUpIn(data, _a, today: widget.today, until: g.end)
+            case final b?)
+          Padding(
+            key: const ValueKey('forecast-put-aside'),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              builtUpSays(
+                t,
+                b,
+                account: _a.name,
+                holds: summary.working,
+                money: money,
+              ),
+              style: onest(14, color: Mid.ink2),
+            ),
+          ),
+        // The worst-case switches (#760), behind the day-to-day line as
+        // on the computer they are behind its chip.
+        if (offered)
           InkWell(
-            key: const ValueKey('account-forecast-toggle'),
-            onTap: () => setState(() => _open = !_open),
+            key: const ValueKey('forecast-worst-chip'),
+            onTap: () => _openWorst(worst, atOnce, fundsOn),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      saysUnder ?? headline,
-                      key: const ValueKey('account-says'),
-                      style: onest(
-                        14,
-                        color: coral
-                            ? Mid.coral
-                            : saysUnder != null
-                            ? Mid.gold
-                            : Mid.ink2,
-                      ),
+                      [
+                        atOnce
+                            ? t.planRailSpendAtOnce(money(g.spendingTotal))
+                            : t.planRailSpend(money(g.spendingTotal)),
+                        if (g.fundsTotal > 0)
+                          t.planRailFunds(money(g.fundsTotal)),
+                      ].join('\n'),
+                      style: onest(14, color: Mid.ink),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    t.planForecast,
-                    style: onest(14, weight: 600, color: Mid.blue),
-                  ),
-                  Icon(
-                    _open
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: Mid.blue,
-                  ),
+                  Icon(Icons.tune_rounded, size: 20, color: Mid.blue),
                 ],
               ),
             ),
           ),
-          if (_open) ...[
-            const SizedBox(height: 4),
-            SizedBox(
-              height: 40,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final s in spans)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        key: ValueKey('forecast-span-${s.name}'),
-                        label: Text(_spanLabel(t, s), style: onest(14)),
-                        selected: s == span,
-                        showCheckmark: false,
-                        selectedColor: Mid.blue,
-                        backgroundColor: Mid.raised,
-                        labelStyle: onest(
-                          14,
-                          color: s == span ? Mid.onAccent : Mid.ink2,
-                        ),
-                        side: BorderSide.none,
-                        onSelected: (_) => unawaited(_pickSpan(s)),
-                      ),
-                    ),
-                ],
-              ),
+        // What the savings goals are expected to take out (#418), as
+        // the computer's key has it.
+        if (g.goalsTotal > 0)
+          Padding(
+            key: const ValueKey('forecast-goals'),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              t.planRailGoals(money(g.goalsTotal)),
+              style: onest(14, color: Mid.ink),
             ),
-            const SizedBox(height: 8),
-            // A sideways drag picks days to look closer at (#807); the page
-            // scrolls up and down, so the two don't meet.
-            LayoutBuilder(
-              builder: (context, box) => GestureDetector(
-                key: const ValueKey('forecast-chart-drag'),
-                behavior: HitTestBehavior.opaque,
-                dragStartBehavior: DragStartBehavior.down,
-                onHorizontalDragStart: (d) => setState(
-                  () => _pick = (d.localPosition.dx, d.localPosition.dx),
-                ),
-                onHorizontalDragUpdate: (d) {
-                  final p = _pick;
-                  if (p != null) {
-                    setState(() => _pick = (p.$1, d.localPosition.dx));
-                  }
-                },
-                onHorizontalDragEnd: (_) => _pickEnd(g, box.maxWidth),
-                onHorizontalDragCancel: () => setState(() => _pick = null),
-                child: SizedBox(
-                  height: 120,
-                  child: CustomPaint(
-                    key: const ValueKey('forecast-chart'),
-                    painter: _PhoneForecastPainter(g, pick: _pick),
-                    size: Size.infinite,
+          ),
+        const SizedBox(height: 6),
+        Text(
+          zoomed ? forecastSays(t, g, money).detail : says.detail,
+          style: onest(13, color: Mid.ink2),
+        ),
+        const SizedBox(height: 6),
+        for (final s in g.rowSteps.take(8))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  child: Text(
+                    shortDate(s.date),
+                    style: onest(13, color: Mid.ink2, tabular: true),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            LayoutBuilder(
-              builder: (context, box) {
-                // While a drag is under way, the first and last day it takes
-                // in, in blue; otherwise where the chart starts and stops.
-                final p = _pick;
-                final (from, to) = p == null
-                    ? (g.start, g.end)
-                    : (
-                        _PhoneForecastPainter.dayAt(
-                          g,
-                          box.maxWidth,
-                          min(p.$1, p.$2),
-                        ),
-                        _PhoneForecastPainter.dayAt(
-                          g,
-                          box.maxWidth,
-                          max(p.$1, p.$2),
-                        ),
-                      );
-                final style = onest(
-                  12,
-                  color: p == null ? Mid.ink3 : Mid.blue,
-                  tabular: true,
-                );
-                return Row(
-                  children: [
-                    Text(shortDate(from), style: style),
-                    const Spacer(),
-                    if (zoomed && p == null)
-                      TextButton.icon(
-                        key: const ValueKey('forecast-zoom-out'),
-                        onPressed: () => setState(() => _zoom = null),
-                        icon: Icon(Icons.zoom_out, size: 18, color: Mid.blue),
-                        label: Text(
-                          t.forecastZoomOut,
-                          style: onest(14, color: Mid.blue),
-                        ),
-                      ),
-                    const Spacer(),
-                    Text(
-                      shortDate(to),
-                      key: const ValueKey('forecast-chart-end'),
-                      style: style,
-                    ),
-                  ],
-                );
-              },
-            ),
-            // What the chart's two colors and its gold dot are (#811), named
-            // under it: the computer writes them on the chart, which this
-            // one has no room for. Only the parts the chart shows.
-            if (_PhoneForecastPainter.partsOf(g) case final parts
-                when parts.mine)
-              Padding(
-                key: const ValueKey('forecast-parts'),
-                padding: const EdgeInsets.only(top: 2, bottom: 6),
-                child: Wrap(
-                  spacing: 14,
-                  runSpacing: 4,
-                  children: [
-                    _part(
-                      Mid.ink.withValues(alpha: 0.32),
-                      t.planMineName,
-                      'mine',
-                    ),
-                    if (parts.toCome)
-                      _part(
-                        Mid.blue.withValues(alpha: 0.45),
-                        t.planToComeName,
-                        'to-come',
-                      ),
-                    if (parts.spentBy case final day?)
-                      _part(
-                        Mid.gold,
-                        t.planMineGoneOn(shortDate(day)),
-                        'spent',
-                        dot: true,
-                      ),
-                  ],
-                ),
-              ),
-            // The money put aside for later that the line counts as there
-            // (#417), under the chart as on the computer.
-            if (builtUpIn(data, _a, today: widget.today, until: g.end)
-                case final b?)
-              Padding(
-                key: const ValueKey('forecast-put-aside'),
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  builtUpSays(
-                    t,
-                    b,
-                    account: _a.name,
-                    holds: summary.working,
-                    money: money,
-                  ),
-                  style: onest(14, color: Mid.ink2),
-                ),
-              ),
-            // The worst-case switches (#760), behind the day-to-day line as
-            // on the computer they are behind its chip.
-            if (offered)
-              InkWell(
-                key: const ValueKey('forecast-worst-chip'),
-                onTap: () => _openWorst(worst, atOnce, fundsOn),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Row(
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          [
-                            atOnce
-                                ? t.planRailSpendAtOnce(money(g.spendingTotal))
-                                : t.planRailSpend(money(g.spendingTotal)),
-                            if (g.fundsTotal > 0)
-                              t.planRailFunds(money(g.fundsTotal)),
-                          ].join('\n'),
-                          style: onest(14, color: Mid.ink),
-                        ),
+                      Text(
+                        s.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: onest(14),
                       ),
-                      Icon(Icons.tune_rounded, size: 20, color: Mid.blue),
+                      // A savings goal's money, not a row (#418).
+                      if (g.isGoal(s.row))
+                        Text(
+                          s.row.date.isBefore(g.start)
+                              ? t.planGoalStillCard
+                              : t.planGoalToSpendCard(shortDate(s.row.date)),
+                          style: onest(12.5, color: Mid.ink2),
+                        ),
                     ],
                   ),
                 ),
-              ),
-            // The amount to be warned under (#407), as on the computer
-            // the chip at the end of the chips' row.
-            if (ForecastFloor.offeredFor(_a))
-              InkWell(
-                key: const ValueKey('forecast-warn-under'),
-                onTap: () => _openWarnUnder(f.floor),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          f.floor > 0
-                              ? t.forecastWarnUnder(money(f.floor))
-                              : t.forecastWarnUnderNone,
-                          style: onest(
-                            14,
-                            color: f.floor > 0 ? Mid.ink : Mid.ink2,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        size: 22,
-                        color: Mid.blue,
-                      ),
-                    ],
+                const SizedBox(width: 8),
+                Text(
+                  formatShort(s.row.amount, currency: _a.currency),
+                  style: onest(
+                    14,
+                    tabular: true,
+                    color: s.row.amount > 0 ? Mid.green : Mid.ink,
                   ),
                 ),
-              ),
-            // What the savings goals are expected to take out (#418), as
-            // the computer's key has it.
-            if (g.goalsTotal > 0)
-              Padding(
-                key: const ValueKey('forecast-goals'),
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  t.planRailGoals(money(g.goalsTotal)),
-                  style: onest(14, color: Mid.ink),
-                ),
-              ),
-            const SizedBox(height: 6),
-            Text(
-              zoomed ? forecastSays(t, g, money).detail : says.detail,
-              style: onest(13, color: Mid.ink2),
+              ],
             ),
-            const SizedBox(height: 6),
-            for (final s in g.rowSteps.take(8))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 52,
-                      child: Text(
-                        shortDate(s.date),
-                        style: onest(13, color: Mid.ink2, tabular: true),
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: onest(14),
-                          ),
-                          // A savings goal's money, not a row (#418).
-                          if (g.isGoal(s.row))
-                            Text(
-                              s.row.date.isBefore(g.start)
-                                  ? t.planGoalStillCard
-                                  : t.planGoalToSpendCard(
-                                      shortDate(s.row.date),
-                                    ),
-                              style: onest(12.5, color: Mid.ink2),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      formatShort(s.row.amount, currency: _a.currency),
-                      style: onest(
-                        14,
-                        tabular: true,
-                        color: s.row.amount > 0 ? Mid.green : Mid.ink,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ],
+          ),
+        const SizedBox(height: 8),
+      ],
+    ];
+  }
+
+  /// A bank account's Projected Balance (owner, 2026-12-25).
+  List<Widget> _projected() {
+    final data = _data, today = dateOnly(widget.today);
+    final ahead = BarsAhead.parse(data.prefs[BarsAhead.prefKey], today);
+    final noPay =
+        data.paySchedules.isEmpty && data.prefs[noRegularPayKey] != '1';
+    return [
+      _ProjectedBars(
+        data: data,
+        account: _a,
+        bars: forecastBars(data, _a, today: today, until: ahead.endFrom(today)),
+        ahead: ahead,
+        floor: ForecastFloor.of(data, _a),
+        shut: _isShut(SyncKeys.projectedShut),
+        open: _bar?.account == _a.id ? _bar : null,
+        onShut: () => _toggle(SyncKeys.projectedShut),
+        onAhead: (a) {
+          setState(() => _bar = null);
+          updateKeepAlive();
+          if (a.stored != ahead.stored) {
+            unawaited(_writePrefs({BarsAhead.prefKey: a.stored}));
+          }
+        },
+        onBar: (b) {
+          final it = (account: _a.id, from: b.from, to: b.to);
+          setState(() => _bar = _bar == it ? null : it);
+          updateKeepAlive();
+        },
+        onRow: (r) {
+          widget.store.registerRow = r.txnId;
+          widget.store.registerRequest.value = _a.id;
+        },
+        maybePaid: [
+          for (final p in billPayments(
+            data,
+            today,
+            uncategorizedId: data.categories
+                .where(isUncategorized)
+                .firstOrNull
+                ?.id,
+          ).values)
+            if (p.bill.accountId == _a.id) p.bill,
+        ]..sort((a, b) => a.date.compareTo(b.date)),
+        onWarnUnder: () => _openWarnUnder(ForecastFloor.of(data, _a)),
+        onAddPay: noPay
+            ? () => unawaited(
+                _openPay(context, store: widget.store, today: widget.today),
+              )
+            : null,
       ),
-    );
+    ];
   }
 
   /// The worst-case switches (#760) on a sheet: the computer's two
@@ -974,13 +1031,13 @@ class _AccountHeaderState extends State<_AccountHeader> {
     );
   }
 
-  /// A worst-case switch written as the computer writes it: a view, kept
-  /// quietly, no Undo offered (#760).
+  /// A choice of what this page shows (the worst case, #760; how far the
+  /// bars look; what is collapsed), kept quietly, no Undo offered.
   Future<void> _writePrefs(Map<String, String?> prefs) async {
     try {
       await widget.store.actRow(PhoneSetPrefs(prefs));
     } catch (e) {
-      debugPrint('Choosing the forecast\'s worst case on the phone failed: $e');
+      debugPrint('Keeping what the header shows failed on the phone: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -1198,10 +1255,7 @@ class _PhoneForecastPainter extends CustomPainter {
     for (final s in f.steps) {
       points.add((s.date, s.balance));
     }
-    // The amount the person set (#407) is on the chart once the line goes
-    // under it.
-    final floor = f.firstUnder(f.floor) == null ? 0 : f.floor;
-    final values = [for (final (_, v) in points) v, 0, if (floor > 0) floor];
+    final values = [for (final (_, v) in points) v, 0];
     final hi = values.reduce(max), lo = values.reduce(min);
     final span = max(1, hi - lo);
     const pad = _pad;
@@ -1262,24 +1316,10 @@ class _PhoneForecastPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeJoin = StrokeJoin.round;
-    final floorY = floor > 0 ? y(floor) : zero;
     canvas.save();
-    canvas.clipRect(Rect.fromLTRB(0, 0, size.width, min(floorY, zero)));
+    canvas.clipRect(Rect.fromLTRB(0, 0, size.width, zero));
     canvas.drawPath(path, line..color = Mid.blue);
     canvas.restore();
-    if (floorY < zero) {
-      // Amber below the amount the person set, down to ₮0 (#407).
-      canvas.save();
-      canvas.clipRect(Rect.fromLTRB(0, floorY, size.width, zero));
-      canvas.drawPath(path, line..color = Mid.gold);
-      canvas.restore();
-      final amber = Paint()
-        ..color = Mid.gold.withValues(alpha: 0.55)
-        ..strokeWidth = 1;
-      for (var dx = pad; dx < size.width - pad; dx += 8) {
-        canvas.drawLine(Offset(dx, floorY), Offset(dx + 4, floorY), amber);
-      }
-    }
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(0, zero, size.width, size.height));
     canvas.drawPath(path, line..color = f.owed ? Mid.blue : Mid.coral);
@@ -1295,12 +1335,7 @@ class _PhoneForecastPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(x(f.lowDate), y(f.low)),
         4,
-        Paint()
-          ..color = f.low < 0
-              ? Mid.coral
-              : f.low < floor
-              ? Mid.gold
-              : Mid.ink2,
+        Paint()..color = f.low < 0 ? Mid.coral : Mid.ink2,
       );
     }
     // The day the money the account has today is all spent (#811): a gold

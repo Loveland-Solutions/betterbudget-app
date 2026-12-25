@@ -10441,7 +10441,7 @@ shipped the owner asked whether the Ledger's own room could do it. Of the commit
 five ideas the owner and Jen picked bars on the Ledger, and then: "I don't think we really
 need a separate page for forecast anymore. I think that top part does it just fine." It
 answers part of #830: what is planned can no longer look like money to spare. The computer
-only; the phone keeps its line, so the two can differ.
+first; the phone's is below.
 
 - **The balances take a third of the card, the bars the rest** (the owner's numbers), in
   smaller type. Reconcile and "Last reconciled on" moved to the end of the account's title.
@@ -10491,6 +10491,36 @@ Rejected: a page of its own; the balances' sum carried on to payday; the list of
 transactions carried on into the days to come; three piles (paid by today's money, waiting
 for pay, not covered); the pay as a box filled by what it must cover; a range of "5
 paydays"; the ranges as a row of buttons; a list of what comes and goes, and a calendar.
+
+## Projected Balance on the phone (owner, 2026-12-25, #873)
+
+The phone kept the line when the computer got its bars, so the two could disagree. Three
+sketches at phone size: **A** the computer's standing bars, where only half the amounts fit;
+**B** a line for each payday, its bar lying down with the whole amount beside it; **C** one
+line, "Runs out on 09.03", that opens. The owner took B and C together: "They should be able
+to collapse the forecast if they want to. Real estate matters on the phone." Then: "they
+should also be able to collapse the top section with the balance, etc."
+
+- **The same figures as the computer's**, from the same code (`forecastBars`), with its
+  title, small print, warnings and dropdown. How far ahead is one choice for every account
+  and for the computer too, as the old range was.
+- **A bar is a line**: the day before the payday (or the month) at the left, the bar, the
+  amount at the right. A shortfall's bar runs left from the ₮0 line, in coral.
+- **A tap on a line opens its sum under it**, where the computer puts it in place of the
+  transactions; one is open at a time. A dated thing in it opens its scheduled row. Warn
+  under… is at the sum's end. A tap on "Runs out on" opens the sum of those days, under the
+  warning when they are past the last line drawn.
+- **Two parts collapse, each by itself**: a tap on the balance puts away Cleared, Uncleared,
+  Last reconciled, Import transactions… and Reconcile (Count the cash on a wallet); a tap on
+  Projected Balance puts away the bars. The balance and the warning stay in sight. Both start
+  open, and each phone keeps its own (`sync.balanceShut`, `sync.projectedShut`), for every
+  account.
+- Accounts says "Runs out on" for a bank account as the bars do, a year ahead; it looked
+  sixty days ahead along the old line.
+
+A bank account on the phone no longer has the line, its ranges, the zoom (#807), today's
+money in gray (#811) or the worst case's boxes (#760). A card's and a wallet's keep them, as
+on the computer.
 
 ## Budget rows: how much is left (owner, 2026-12-25, #856)
 

@@ -1,4 +1,9 @@
+import 'dart:math';
+
 import '../domain/forecast.dart';
+import '../domain/forecast_bars.dart';
+import '../domain/ledger.dart';
+import 'data_words.dart';
 import 'language.dart';
 
 /// The sentences a forecast says about itself, as the computer's account
@@ -147,3 +152,141 @@ String worstShortSays(
 }) => atOnce
     ? t.planWorstShort(amount, date)
     : t.planWorstShortFunds(amount, date);
+
+// What the Projected Balance bars say (#405), for the computer's Ledger and
+// the phone's: the two never word one thing two ways.
+
+/// A date in the bars' words, with its year once it could be this year's.
+String barDay(Words t, DateTime d, DateTime today) =>
+    d.isBefore(DateTime(today.year + 1, today.month, today.day))
+    ? sayDate(t, d)
+    : sayFullDate(t, d);
+
+/// "Runs out on 09.03", as the card and the sidebar say it.
+String runsOutSays(Words t, DateTime on, DateTime today) =>
+    on == today ? t.planRunsOutToday : t.planRunsOutZero(barDay(t, on, today));
+
+/// The one warning the bars give, however far they look: below zero now,
+/// the day the account runs out, or ([short] false) the day it goes under
+/// the amount set for it, [floor]; null with nothing to warn about. [bar]
+/// is the one whose sum shows why. [money] writes an amount.
+({String says, bool short, ForecastBar bar})? barsWarn(
+  Words t,
+  ForecastBars bars,
+  int floor,
+  String Function(int) money,
+) {
+  if (bars.working < 0) {
+    return (says: t.planBelowZeroNow, short: true, bar: bars.stretches.first);
+  }
+  if (bars.runsOut case final r?) {
+    return (
+      says: runsOutSays(t, r.date, bars.today),
+      short: true,
+      bar: bars.shortBar!,
+    );
+  }
+  if (bars.goesUnder(floor) case final u?) {
+    return (
+      says: u.date == bars.today
+          ? t.forecastUnderToday(money(floor))
+          : t.forecastUnderOn(money(floor), barDay(t, u.date, bars.today)),
+      short: false,
+      bar: bars.stretches.firstWhere((b) => b.has(u.date)),
+    );
+  }
+  return null;
+}
+
+/// A dated line of a bar's sum. A payment by its category's name, as Budget
+/// has it; anything else by its payee, or which way a transfer goes.
+String barRowName(Words t, RegisterRow r, {required bool goal}) =>
+    (goal || r.planCategoryId != null) &&
+        r.kind != RowKind.transfer &&
+        r.categoryLabel.isNotEmpty
+    ? r.categoryLabel
+    : r.kind != RowKind.transfer
+    ? rowPayee(t, r)
+    : r.amount < 0
+    ? t.planTransferTo(rowPayee(t, r))
+    : t.planTransferFrom(rowPayee(t, r));
+
+/// A line of a bar's sum that is no dated row.
+String barLineFor(Words t, LedgerData data, BarLine l) {
+  final names = [for (final id in l.of) data.accounts[id]?.name].nonNulls;
+  switch (l.kind) {
+    case BarLineKind.owed:
+      return t.barsOwed(names.first);
+    case BarLineKind.putAside:
+      return t.barsPutAside(names.join(', '));
+    case BarLineKind.fromPutAside:
+      return t.barsFromPutAside(names.join(', '));
+    case BarLineKind.row || BarLineKind.goal || BarLineKind.spending:
+      final account = data.accounts[l.of.first];
+      if (account != null && account.isBalanceSheet) {
+        return account.isCash
+            ? t.barsWallet(account.name)
+            : t.barsCard(account.name);
+      }
+      return t.barsSpending(names.join(', '));
+  }
+}
+
+/// What a bar's sum leaves out until the person says, and the row each is
+/// put right on.
+List<({String key, String says, RegisterRow? row})> barNotes(
+  Words t,
+  LedgerData data,
+  AccountInfo account,
+  ForecastBars bars,
+  ForecastBar bar,
+  String Function(int) money,
+) {
+  final first = bar.from == bars.today;
+  // Only what the lines above can't say: more put aside than the account
+  // holds, or a Safety net nothing says the account of.
+  final kept = !first
+      ? null
+      : builtUpIn(
+          data,
+          account,
+          today: bars.today,
+          until: bars.today,
+          funds: false,
+        );
+  final aside = kept == null
+      ? ''
+      : builtUpSays(
+          t,
+          kept.amount > bars.working
+              ? kept
+              : (
+                  amount: 0,
+                  names: const [],
+                  byCategory: const {},
+                  noAccount: kept.noAccount,
+                ),
+          account: account.name,
+          holds: max(0, bars.working),
+          money: (v) => money(v.abs()),
+        );
+  return [
+    if (aside.isNotEmpty) (key: 'forecast-put-aside', says: aside, row: null),
+    if (bars.needsPay case final l? when bar.has(l.date))
+      (
+        key: 'forecast-needs-pay',
+        says: t.barsNeedsPay(
+          barRowName(t, l.row!, goal: l.kind == BarLineKind.goal),
+          barDay(t, l.date, bars.today),
+        ),
+        row: l.row,
+      ),
+    if (first)
+      for (final r in bars.late)
+        (
+          key: 'forecast-late',
+          says: t.barsLate(rowPayee(t, r), money(r.amount), sayDate(t, r.date)),
+          row: r,
+        ),
+  ];
+}

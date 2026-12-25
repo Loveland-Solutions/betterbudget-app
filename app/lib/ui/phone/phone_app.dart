@@ -97,6 +97,7 @@ import '../../domain/budget_amounts.dart' show billSwitches;
 import '../../domain/account_move.dart';
 import '../../domain/budget.dart';
 import '../../domain/forecast.dart';
+import '../../domain/forecast_bars.dart';
 import '../../domain/goals.dart';
 import '../../domain/ledger.dart';
 import '../../domain/money.dart';
@@ -162,6 +163,7 @@ part 'phone_payees.dart';
 part 'phone_move.dart';
 part 'phone_new_category.dart';
 part 'phone_pay.dart';
+part 'phone_projected.dart';
 part 'phone_reconcile.dart';
 part 'phone_savings.dart';
 part 'phone_settings.dart';
@@ -6325,7 +6327,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
     unawaited(store.refreshBackups());
   }
 
-  /// Which accounts run out within sixty days, worked out once per ledger.
+  /// Which wallets run out within sixty days, worked out once per ledger.
   LedgerData? _runsFor;
   Map<int, ({DateTime date, int low, bool ifAllNow})> _runs = const {};
   Map<int, ({DateTime date, int low, bool ifAllNow})> _runsOut(
@@ -6334,34 +6336,35 @@ class _AccountsScreenState extends State<_AccountsScreen> {
     if (identical(_runsFor, data)) return _runs;
     _runsFor = data;
     final today = widget.now();
-    _unders = {
+    _warns = {
       for (final a in data.openAccounts)
-        if (underSoon(
-              data,
-              a,
-              today: today,
-              spending: _spendingOf(data, a, today),
-            )
-            case final u?)
-          a.id: (date: u.date, floor: ForecastFloor.of(data, a)),
+        if (hasForecastBars(a) && data.balanceOf(a.id) >= 0)
+          a.id: ?barsWarn(
+            context.t,
+            forecastBars(data, a, today: today),
+            ForecastFloor.of(data, a),
+            (v) => formatShort(v, currency: a.currency),
+          ),
     };
     _floors = {
       for (final a in data.openAccounts) a.id: ForecastFloor.of(data, a),
     };
     return _runs = {
       for (final a in data.openAccounts)
-        a.id: ?shortSoon(
-          data,
-          a,
-          today: today,
-          spending: _spendingOf(data, a, today),
-        ),
+        if (!hasForecastBars(a))
+          a.id: ?shortSoon(
+            data,
+            a,
+            today: today,
+            spending: _spendingOf(data, a, today),
+          ),
     };
   }
 
-  /// Accounts going under the amount set for them within sixty days
-  /// (#407), and each account's amount, worked out with [_runsOut].
-  Map<int, ({DateTime date, int floor})> _unders = const {};
+  /// What each bank account's Projected Balance warns about, as its Ledger
+  /// and the computer's sidebar say it, and the amount each account is to be
+  /// warned under (#407); worked out with [_runsOut].
+  Map<int, ({String says, bool short, ForecastBar bar})> _warns = const {};
   Map<int, int> _floors = const {};
 
   @override
@@ -6497,7 +6500,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
     BuildContext context,
     PhoneAccount a,
     ({DateTime date, int low, bool ifAllNow})? runsOut, {
-    ({DateTime date, int floor})? under,
+    ({String says, bool short, ForecastBar bar})? warns,
     int floor = 0,
   }) {
     final t = context.t;
@@ -6546,7 +6549,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
     );
     // One only the forecast's worst-case switches make says so (#760).
     final says = runsOut == null
-        ? null
+        ? (warns?.short ?? false ? warns!.says : null)
         : runsOut.date == dateOnly(widget.now())
         ? (runsOut.ifAllNow ? t.planRunsOutTodayIfSpent : t.planRunsOutToday)
         : runsOut.ifAllNow
@@ -6591,14 +6594,11 @@ class _AccountsScreenState extends State<_AccountsScreen> {
                       )
                     // Under the amount set for it, as the computer's
                     // sidebar says it (#407).
-                    else if (under != null)
+                    else if (warns != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
-                          t.forecastUnderOn(
-                            formatShort(under.floor, currency: a.currency),
-                            sayDate(t, under.date),
-                          ),
+                          warns.says,
                           key: ValueKey('runs-under-${a.id}'),
                           style: onest(13, color: Mid.gold),
                         ),
@@ -6681,7 +6681,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
                 context,
                 a,
                 runs[int.tryParse(a.id)],
-                under: _unders[int.tryParse(a.id)],
+                warns: _warns[int.tryParse(a.id)],
                 floor: _floors[int.tryParse(a.id)] ?? 0,
               ),
               const SizedBox(height: 8),

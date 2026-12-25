@@ -19,16 +19,6 @@ import 'theme.dart';
 // point of each month, and the sum of a bar in place of the transactions.
 // Nothing here is green: none of it is money there is now.
 
-/// A date in the bars' words, with its year once it could be this year's.
-String _day(Words t, DateTime d, DateTime today) =>
-    d.isBefore(DateTime(today.year + 1, today.month, today.day))
-    ? sayDate(t, d)
-    : sayFullDate(t, d);
-
-/// "Runs out on 09.03", as the card and the sidebar say it.
-String runsOutSays(Words t, DateTime on, DateTime today) =>
-    on == today ? t.planRunsOutToday : t.planRunsOutZero(_day(t, on, today));
-
 /// The card's right two thirds.
 class ProjectedBalance extends StatelessWidget {
   const ProjectedBalance({
@@ -60,29 +50,16 @@ class ProjectedBalance extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final today = bars.today;
-    final (String, Color, VoidCallback)? says;
-    if (bars.working < 0) {
-      says = (t.planBelowZeroNow, Mid.coral, () => onBar(bars.stretches.first));
-    } else if (bars.runsOut case final r?) {
-      says = (
-        runsOutSays(t, r.date, today),
-        Mid.coral,
-        () => onBar(bars.shortBar!),
-      );
-    } else if (bars.goesUnder(floor) case final u?) {
-      final amount = roundedIn(context, floor);
-      says = (
-        u.date == today
-            ? t.forecastUnderToday(amount)
-            : t.forecastUnderOn(amount, _day(t, u.date, today)),
-        Mid.gold,
-        () => onBar(bars.stretches.firstWhere((b) => b.has(u.date))),
-      );
-    } else if (onAddPay case final add?) {
-      says = (t.barsAddPay, Mid.blue, add);
-    } else {
-      says = null;
-    }
+    final warns = barsWarn(t, bars, floor, (v) => roundedIn(context, v));
+    final (String, Color, VoidCallback)? says = warns != null
+        ? (
+            warns.says,
+            warns.short ? Mid.coral : Mid.gold,
+            () => onBar(warns.bar),
+          )
+        : onAddPay != null
+        ? (t.barsAddPay, Mid.blue, onAddPay!)
+        : null;
     return Column(
       key: const ValueKey('projected-balance'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,7 +101,7 @@ class ProjectedBalance extends StatelessWidget {
                         key: const ValueKey('projected-says'),
                         onTap: says.$3,
                         builder: (hover) => Text(
-                          says!.$1,
+                          says.$1,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style:
@@ -479,7 +456,7 @@ class _Chart extends StatelessWidget {
           child: Tooltip(
             message: months
                 ? t.barsLowestIn(monthName(t, b.month!.month), says[i])
-                : t.barsLeftOnAmount(_day(t, b.to, today), says[i]),
+                : t.barsLeftOnAmount(barDay(t, b.to, today), says[i]),
             child: Hoverable(
               key: ValueKey('forecast-pick-$i'),
               onTap: () => onBar(b),
@@ -610,7 +587,7 @@ class BarSum extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    String day(DateTime d) => _day(t, d, bars.today);
+    String day(DateTime d) => barDay(t, d, bars.today);
     var stripe = false;
     Widget line(
       String date,
@@ -744,7 +721,7 @@ class BarSum extends StatelessWidget {
                     if (l.row case final r?)
                       line(
                         shortDate(l.date),
-                        _name(t, r, l.kind == BarLineKind.goal),
+                        barRowName(t, r, goal: l.kind == BarLineKind.goal),
                         r.amount,
                         key: ValueKey('forecast-line-$i'),
                         note: l.kind == BarLineKind.goal
@@ -755,7 +732,7 @@ class BarSum extends StatelessWidget {
                     else
                       line(
                         '',
-                        _whatFor(t, l),
+                        barLineFor(t, data, l),
                         l.amount,
                         key: ValueKey('forecast-line-$i'),
                       ),
@@ -805,55 +782,20 @@ class BarSum extends StatelessWidget {
         ),
       ),
     );
-    // Only what the lines above can't say: more put aside than the account
-    // holds, or a Safety net nothing says the account of.
-    final kept = !_first
-        ? null
-        : builtUpIn(
-            data,
-            account,
-            today: bars.today,
-            until: bars.today,
-            funds: false,
-          );
-    final aside = kept == null
-        ? ''
-        : builtUpSays(
-            t,
-            kept.amount > bars.working
-                ? kept
-                : (
-                    amount: 0,
-                    names: const [],
-                    byCategory: const {},
-                    noAccount: kept.noAccount,
-                  ),
-            account: account.name,
-            holds: max(0, bars.working),
-            money: (v) => roundedIn(context, v.abs()),
-          );
     return [
-      if (aside.isNotEmpty) note('forecast-put-aside', aside, null),
-      if (bars.needsPay case final l? when bar.has(l.date))
+      for (final n in barNotes(
+        t,
+        data,
+        account,
+        bars,
+        bar,
+        (v) => roundedIn(context, v),
+      ))
         note(
-          'forecast-needs-pay',
-          t.barsNeedsPay(
-            _name(t, l.row!, l.kind == BarLineKind.goal),
-            _day(t, l.date, bars.today),
-          ),
-          l.row!.txnId == 0 ? null : () => onOpenRow(l.row!),
+          n.key,
+          n.says,
+          n.row == null || n.row!.txnId == 0 ? null : () => onOpenRow(n.row!),
         ),
-      if (_first)
-        for (final r in bars.late)
-          note(
-            'forecast-late',
-            t.barsLate(
-              rowPayee(t, r),
-              roundedIn(context, r.amount),
-              sayDate(t, r.date),
-            ),
-            () => onOpenRow(r),
-          ),
       if (_first && maybePaid > 0)
         note(
           'forecast-maybe-paid',
@@ -862,37 +804,4 @@ class BarSum extends StatelessWidget {
         ),
     ];
   }
-
-  String _whatFor(Words t, BarLine l) {
-    final names = [for (final id in l.of) data.accounts[id]?.name].nonNulls;
-    switch (l.kind) {
-      case BarLineKind.owed:
-        return t.barsOwed(names.first);
-      case BarLineKind.putAside:
-        return t.barsPutAside(names.join(', '));
-      case BarLineKind.fromPutAside:
-        return t.barsFromPutAside(names.join(', '));
-      case BarLineKind.row || BarLineKind.goal || BarLineKind.spending:
-        final account = data.accounts[l.of.first];
-        if (account != null && account.isBalanceSheet) {
-          return account.isCash
-              ? t.barsWallet(account.name)
-              : t.barsCard(account.name);
-        }
-        return t.barsSpending(names.join(', '));
-    }
-  }
 }
-
-/// A payment by its category's name, as Budget has it; anything else by its
-/// payee, or which way a transfer goes.
-String _name(Words t, RegisterRow r, bool goal) =>
-    (goal || r.planCategoryId != null) &&
-        r.kind != RowKind.transfer &&
-        r.categoryLabel.isNotEmpty
-    ? r.categoryLabel
-    : r.kind != RowKind.transfer
-    ? rowPayee(t, r)
-    : r.amount < 0
-    ? t.planTransferTo(rowPayee(t, r))
-    : t.planTransferFrom(rowPayee(t, r));
