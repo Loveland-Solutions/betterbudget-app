@@ -10753,3 +10753,12 @@ both; removed) they picked **remove it completely**: the setting, the amber bars
 balances, and the "Under …" lines, on the computer and the phone. One warning is left, the
 day the account runs out. An amount set before stays in the ledger's preferences, unread,
 so nothing in anyone's file changes.
+
+## Late pay is said in every bar (owner, 2026-12-26, #874)
+
+Pay that was due and isn't confirmed is in no bar, so every bar is lower by it, but only the
+first bar's sum said so: someone who opened a red bar further on wasn't told what was
+missing. Shown both on the real page, the owner picked **in every bar** ("yep, go ahead.
+Make sure it's on windows also"). The words are as they were, a click on them still opens
+the row, and they go once it is confirmed. On the computer (Mac and Windows) and the phone.
+**Rejected:** only in the first bar, as it was.

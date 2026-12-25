@@ -262,12 +262,12 @@ List<({String key, String says, RegisterRow? row})> barNotes(
         ),
         row: l.row,
       ),
-    if (first)
-      for (final r in bars.late)
-        (
-          key: 'forecast-late',
-          says: t.barsLate(rowPayee(t, r), money(r.amount), sayDate(t, r.date)),
-          row: r,
-        ),
+    // In every bar: each of them is lower by it.
+    for (final r in bars.late)
+      (
+        key: 'forecast-late',
+        says: t.barsLate(rowPayee(t, r), money(r.amount), sayDate(t, r.date)),
+        row: r,
+      ),
   ];
 }

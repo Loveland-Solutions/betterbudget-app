@@ -25,12 +25,14 @@ void main() {
 
   /// A household paid twice a month, with groceries, transport and rent,
   /// amounts as long as a real household's; the Ledger open on its bank
-  /// account, or its [savings]. [tuition] is a payment the account can't meet.
+  /// account, or its [savings]. [tuition] is a payment the account can't meet;
+  /// [latePay] was due two days ago and isn't confirmed.
   Future<({AppDatabase db, int bank, LedgerData Function() data})> open(
     WidgetTester tester, {
     DateTime? tuition,
     bool pay = true,
     bool savings = false,
+    bool latePay = false,
   }) async {
     late AppDatabase db;
     late LedgerData data;
@@ -103,6 +105,21 @@ void main() {
             (
               accountId: category('Tuition'),
               amount: 4000000000,
+              cleared: Cleared.uncleared,
+            ),
+          ],
+        );
+      }
+      if (latePay) {
+        await db.postTransaction(
+          date: DateTime(2026, 10, 5),
+          scheduled: true,
+          payee: 'Altan Gadas LLC',
+          lines: [
+            (accountId: bank, amount: 250000000, cleared: Cleared.uncleared),
+            (
+              accountId: await db.incomeCategory(),
+              amount: -250000000,
               cleared: Cleared.uncleared,
             ),
           ],
@@ -284,6 +301,23 @@ void main() {
     expect(key('projected-amount-0'), findsOneWidget);
     await tester.pumpAndSettle();
   }, tags: 'picture');
+
+  testWidgets('late pay is said in every bar, which are all without it '
+      '(#874)', (tester) async {
+    await open(tester, latePay: true);
+    for (final i in [0, 1, 3]) {
+      await tap(tester, 'projected-bar-$i');
+      expect(
+        find.text(
+          'Altan Gadas LLC, ₮2,500,000, was due on 10.05. It isn’t counted '
+          'until you confirm that it arrived.',
+        ),
+        findsOneWidget,
+        reason: 'bar $i',
+      );
+      await tap(tester, 'projected-bar-$i');
+    }
+  });
 
   testWidgets('Accounts says the day it runs out, as Ledger does; there is no '
       'Warn under (#874)', (tester) async {
