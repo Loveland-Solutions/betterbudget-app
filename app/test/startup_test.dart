@@ -187,6 +187,15 @@ void main() {
   /// Unmounts the app, then closes what it opened, outside the fake clock
   /// (real SQLite work never finishes under it).
   Future<void> tidy(WidgetTester tester) async {
+    // The ledger page reads and saves the small files beside the ledger as it
+    // opens. Under the fake clock each step of that waits for a pump, so one
+    // left halfway keeps its file open, and Windows won't delete it.
+    for (var round = 0; round < 20; round++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
     await tester.runAsync(() async {
       await tester.pumpWidget(const SizedBox());
       for (final db in opened) {
