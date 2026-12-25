@@ -291,9 +291,9 @@ void main() {
     await press(tester, 'setup-continue');
     await press(tester, 'pay-none');
     await press(tester, 'setup-continue');
-    // Money you have: all of it, and no question about emergencies, which
+    // Money you have: no choice of how much, and no question about emergencies, which
     // are Savings', the household's.
-    expect(find.byKey(const ValueKey('setup-had-all-MNT')), findsOneWidget);
+    expect(find.byKey(const ValueKey('setup-money-accounts')), findsOneWidget);
     expect(find.byKey(const ValueKey('setup-emergency')), findsNothing);
     await press(tester, 'setup-done');
 

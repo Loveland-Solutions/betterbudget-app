@@ -862,7 +862,7 @@ void main() {
     ).pools.first.notAssigned;
   }
 
-  testWidgets('Money you have: all of it to begin with, money for '
+  testWidgets('Money you have: the budget uses all of it, money for '
       'emergencies to the Safety net, in one undo (#475)', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await open(tester, db);
@@ -876,12 +876,12 @@ void main() {
     await press(tester, 'setup-continue');
     expect(find.text('The money in your accounts today'), findsOneWidget);
     // What a credit card owes isn't taken off: its payment is a category.
-    expect(find.text('All of it: ₮3,600,000'), findsOneWidget);
+    expect(find.text('₮3,600,000.00'), findsOneWidget);
     expect(find.byKey(const ValueKey('setup-owed-note')), findsOneWidget);
     expect(
       find.text(
-        'Your budget will use this ₮3,600,000 as well. You can change it '
-        'later in Settings, under Had before the budget.',
+        'Your budget uses what’s in your accounts, and the income that comes '
+        'in from today on.',
       ),
       findsOneWidget,
     );
@@ -938,43 +938,23 @@ void main() {
     await tidy(tester, db);
   }, tags: 'picture');
 
-  testWidgets('Money you have: part of it, none of it, and more for '
-      'emergencies than the budget uses is said, not refused (#475)', (
-    tester,
-  ) async {
+  testWidgets('Money you have: all of it is used, whatever an older version '
+      'was told, and more for emergencies than there is is said, not refused '
+      '(#475)', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await open(tester, db);
     await add(tester, 'setup-add-bank', 'TDB Checking', '1,000,000');
+    await tester.runAsync(
+      () => db.setPreference(SetupKeys.had(Currency.mnt), 'none'),
+    );
     await toPay(tester);
     await press(tester, 'pay-none');
     await press(tester, 'setup-continue');
-    await press(tester, 'setup-had-part-MNT');
-    await tester.enterText(
-      find.byKey(const ValueKey('setup-had-amount-MNT')),
-      '400,000',
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Your budget will use this ₮400,000 as well.'),
-      findsOneWidget,
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('setup-had-amount-MNT')),
-      '1,200,000',
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('That’s ₮200,000 more than your accounts hold'),
-      findsOneWidget,
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('setup-had-amount-MNT')),
-      '400,000',
-    );
-    await tester.pumpAndSettle();
+    expect(find.text('Some of it'), findsNothing);
+    expect(find.text('None of it'), findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('setup-emergency')),
-      '500,000',
+      '1,100,000',
     );
     await tester.pumpAndSettle();
     expect(
@@ -984,23 +964,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    // None of it: the question about emergencies goes, and its amount
-    // with it.
-    await press(tester, 'setup-had-none-MNT');
-    expect(
-      find.text(
-        'Your budget will use only the income that comes in from today on.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('setup-emergency')), findsNothing);
-    expect(find.text('Finish setup'), findsOneWidget);
-    // Part again keeps what was typed.
-    await press(tester, 'setup-had-part-MNT');
-    expect(find.text('400,000'), findsOneWidget);
     await press(tester, 'setup-done');
     final data = await ledger(tester, db);
-    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], '40000000');
+    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
+    expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], isNotNull);
     // Warned, then let go ahead: the budget starts ₮100,000 short.
     expect(notAssigned(data), -10000000);
     await tidy(tester, db);

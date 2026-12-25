@@ -8079,7 +8079,8 @@ Spending tab). The owner picked **B** ("let's do B").
     here." **The word is uses** (owner, 2026-11-22, on "counts": "Counts towards
     what?"). Under the answers: "Your budget will use these ₮3,600,000 as well."
   - **All of it** (the cash and bank total of the Accounts step, picked to begin with: a
-    default, not a required choice), **Part of it** with an amount, **None of it**;
+    default, not a required choice), **Part of it** with an amount, **None of it**
+    (all three gone since 2026-12-26: setup always uses all of it, see the end);
     one per currency. Savings included (the budget expert's pick): the saved part is
     then given its job, so Savings step 1 shows real progress from the first day, and
     spending from a savings account later isn't Over budget.
@@ -10729,8 +10730,16 @@ as Income. **The owner decided** (2026-12-25 and 26):
 - **Settings keeps showing the amount picked for Some of it** (`hadShown`). The money
   counted twice comes off Left to assign without changing it.
 
-**The rest is how Claude built it, and waits for the owner's answer** (items 93 to 104
-of the choices made without asking):
+- **Setup always budgets all of the money** (2026-12-26): All of it, Some of it and None
+  of it are gone from Money you have, on the computer and the phone (they were #475's).
+  The owner, on money that isn't theirs or is already promised: "Then you would put that
+  money in a category to keep it safe", and on budgeting only new pay: "Every dollar has
+  a job. If they don't want it in some category, then they should move it to savings."
+  The step now lists the accounts and asks about emergencies. A budget set up earlier
+  with Some of it or None of it keeps its answer, and Settings still takes any figure.
+
+**The rest is how Claude built it, and waits for the owner's answer** (items 93 to
+95 and 99 to 104 of the choices made without asking):
 
 
 - **All of it always follows the accounts.** It is what the bank and cash accounts held
@@ -10738,7 +10747,7 @@ of the choices made without asking):
   day. No other row from the first day on is in it, for those count in the period. So a
   row that comes out of an opening balance (an import, or Take it out of the opening
   balance) leaves Had before as it enters Income, undo and redo included.
-- **Some of it keeps out what the person kept out.** Of ₮800,000, using ₮500,000 keeps
+- **Some of it, in a budget set up before that, keeps out what the person kept out.** Of ₮800,000, using ₮500,000 keeps
   ₮300,000 out; the figure is what the accounts held as above, less that, and never
   starts the budget overdrawn when the accounts weren't. This is for balances from
   inside the first period; from before it, the amount stays as typed (#618).

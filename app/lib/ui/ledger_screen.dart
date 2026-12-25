@@ -6453,24 +6453,17 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// budget (#475), the budget begins in today's period, and what's kept
   /// for emergencies is assigned to the Safety net, all in one write and
   /// one undo, which opens setup again as it was.
-  Future<void> _finishSetup(
-    Map<Currency, int> had,
-    int emergency,
-    Set<Currency> follows,
-    Currency? saveIn,
-  ) async {
+  Future<void> _finishSetup(int emergency, Currency? saveIn) async {
     final t = context.t;
     late SetupDone done;
     final ok = await _accountWrite(() async {
       done = await finishSetup(
         db,
         budget: _openBudget,
-        had: had,
         // The Safety net is the first budget's (#675).
         emergency: _openBudget == null ? emergency : 0,
         today: today,
         safetyNetName: t.planFundCategoryName,
-        follows: follows,
         saveIn: saveIn,
       );
     }, what: 'category');
@@ -9012,11 +9005,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                                       scheduleId: existing?.id,
                                       payee: payee,
                                     ),
-                                onHad: (c, v) => _setPref(
-                                  SetupKeys.had(c),
-                                  v,
-                                  context.t.setupStepMoney,
-                                ),
                                 onEmergency: (v) async {
                                   try {
                                     await db.setPreference(

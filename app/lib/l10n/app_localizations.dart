@@ -12189,38 +12189,8 @@ abstract class Words {
   /// Line under the Money you have heading. The owner's word is 'uses', not 'counts'.
   ///
   /// In en, this message translates to:
-  /// **'Your budget uses the income that comes in from today on. To use the money you already have too, add it here.'**
+  /// **'Your budget uses what’s in your accounts, and the income that comes in from today on.'**
   String get setupMoneyLine;
-
-  /// Answer: the budget uses all the money the accounts hold. amount is that total.
-  ///
-  /// In en, this message translates to:
-  /// **'All of it: {amount}'**
-  String setupHadAll(String amount);
-
-  /// Answer: the budget uses part of the money, with an amount field beside it.
-  ///
-  /// In en, this message translates to:
-  /// **'Some of it'**
-  String get setupHadPart;
-
-  /// Answer: the budget uses none of the money already in the accounts.
-  ///
-  /// In en, this message translates to:
-  /// **'None of it'**
-  String get setupHadNone;
-
-  /// Under the answers. amount is what the budget will use.
-  ///
-  /// In en, this message translates to:
-  /// **'Your budget will use this {amount} as well. You can change it later in Settings, under Had before the budget.'**
-  String setupHadUses(String amount);
-
-  /// Under the answers when None of it is picked.
-  ///
-  /// In en, this message translates to:
-  /// **'Your budget will use only the income that comes in from today on.'**
-  String get setupHadNoneLine;
 
   /// Small heading over the list of accounts and what each holds.
   ///
@@ -12372,12 +12342,6 @@ abstract class Words {
   /// **'When money comes in, Fill categories, below, gives each category its money.'**
   String get walkAssignNoPay;
 
-  /// Setup, Money you have: warning when Some of it is more than the accounts hold. amount is the difference.
-  ///
-  /// In en, this message translates to:
-  /// **'That’s {amount} more than your accounts hold today, so your budget would start with money that isn’t there.'**
-  String setupHadMore(String amount);
-
   /// Phone's walkthrough band, the assign step. Fill category is in a category's open row on the phone, not above.
   ///
   /// In en, this message translates to:
@@ -12480,12 +12444,6 @@ abstract class Words {
   /// **'Other ways to start'**
   String get phoneOtherWays;
 
-  /// Phone setup, Money you have: under Some of it while its amount is empty.
-  ///
-  /// In en, this message translates to:
-  /// **'Type how much of it your budget uses.'**
-  String get phoneSetupHadType;
-
   /// Phone app: snack bar after I don't have regular income.
   ///
   /// In en, this message translates to:
@@ -12510,7 +12468,7 @@ abstract class Words {
   /// **'The money in your accounts on {date}'**
   String setupMoneyHeadingOn(String date);
 
-  /// Setup, Money you have, under All of it while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).
+  /// Setup, Money you have, under the accounts while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).
   ///
   /// In en, this message translates to:
   /// **'Your budget uses what was in your accounts on {start}. Rows you add from {from} to {end} change it.'**

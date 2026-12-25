@@ -9051,27 +9051,7 @@ class WordsEn extends Words {
 
   @override
   String get setupMoneyLine =>
-      'Your budget uses the income that comes in from today on. To use the money you already have too, add it here.';
-
-  @override
-  String setupHadAll(String amount) {
-    return 'All of it: $amount';
-  }
-
-  @override
-  String get setupHadPart => 'Some of it';
-
-  @override
-  String get setupHadNone => 'None of it';
-
-  @override
-  String setupHadUses(String amount) {
-    return 'Your budget will use this $amount as well. You can change it later in Settings, under Had before the budget.';
-  }
-
-  @override
-  String get setupHadNoneLine =>
-      'Your budget will use only the income that comes in from today on.';
+      'Your budget uses what’s in your accounts, and the income that comes in from today on.';
 
   @override
   String get setupFromAccounts => 'From your accounts';
@@ -9178,11 +9158,6 @@ class WordsEn extends Words {
       'When money comes in, Fill categories, below, gives each category its money.';
 
   @override
-  String setupHadMore(String amount) {
-    return 'That’s $amount more than your accounts hold today, so your budget would start with money that isn’t there.';
-  }
-
-  @override
   String get phoneWalkAssign =>
       'Now give each category its money: tap one, then Fill category gives it its plan’s amount.';
 
@@ -9247,9 +9222,6 @@ class WordsEn extends Words {
 
   @override
   String get phoneOtherWays => 'Other ways to start';
-
-  @override
-  String get phoneSetupHadType => 'Type how much of it your budget uses.';
 
   @override
   String get phoneNoRegularPayToast =>

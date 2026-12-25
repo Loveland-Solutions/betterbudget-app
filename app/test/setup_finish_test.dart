@@ -58,11 +58,9 @@ void main() {
     final khan = await account('Khan Checking', 80000000, asOf);
     await finishSetup(
       db,
-      had: {Currency.mnt: 80000000},
       emergency: 0,
       today: today,
       safetyNetName: 'Safety net',
-      follows: {Currency.mnt},
     );
     var data = await db.loadLedger();
     expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
@@ -101,11 +99,9 @@ void main() {
     await account('Khan Checking', 80000000, asOf);
     await finishSetup(
       db,
-      had: {Currency.mnt: 80000000},
       emergency: 0,
       today: today,
       safetyNetName: 'Safety net',
-      follows: {Currency.mnt},
     );
     var data = await db.loadLedger();
     // Follows the accounts, their opening balances only: rows from the
@@ -129,11 +125,9 @@ void main() {
     expect(setupAsksMoney(data), isTrue);
     await finishSetup(
       db,
-      had: {Currency.mnt: -40000000},
       emergency: 0,
       today: today,
       safetyNetName: 'Safety net',
-      follows: {Currency.mnt},
     );
     data = await db.loadLedger();
     expect(hadBeforeOf(data, Currency.mnt, began), -40000000);
@@ -171,11 +165,9 @@ void main() {
 
       final done = await finishSetup(
         db,
-        had: {Currency.mnt: 120000000, Currency.usd: 800000},
         emergency: 50000000,
         today: today,
         safetyNetName: 'Safety net',
-        follows: {Currency.mnt, Currency.usd},
         saveIn: Currency.mnt,
       );
       data = await db.loadLedger();

@@ -13305,18 +13305,8 @@
   "@setupStepMoney": {"description": "Setup step name across the top: what the accounts hold today."},
   "setupMoneyHeading": "The money in your accounts today",
   "@setupMoneyHeading": {"description": "Heading of setup's Money you have step."},
-  "setupMoneyLine": "Your budget uses the income that comes in from today on. To use the money you already have too, add it here.",
+  "setupMoneyLine": "Your budget uses what’s in your accounts, and the income that comes in from today on.",
   "@setupMoneyLine": {"description": "Line under the Money you have heading. The owner's word is 'uses', not 'counts'."},
-  "setupHadAll": "All of it: {amount}",
-  "@setupHadAll": {"description": "Answer: the budget uses all the money the accounts hold. amount is that total.", "placeholders": {"amount": {"type": "String"}}},
-  "setupHadPart": "Some of it",
-  "@setupHadPart": {"description": "Answer: the budget uses part of the money, with an amount field beside it."},
-  "setupHadNone": "None of it",
-  "@setupHadNone": {"description": "Answer: the budget uses none of the money already in the accounts."},
-  "setupHadUses": "Your budget will use this {amount} as well. You can change it later in Settings, under Had before the budget.",
-  "@setupHadUses": {"description": "Under the answers. amount is what the budget will use.", "placeholders": {"amount": {"type": "String"}}},
-  "setupHadNoneLine": "Your budget will use only the income that comes in from today on.",
-  "@setupHadNoneLine": {"description": "Under the answers when None of it is picked."},
   "setupFromAccounts": "From your accounts",
   "@setupFromAccounts": {"description": "Small heading over the list of accounts and what each holds."},
   "setupOwedNote": "What your credit cards and loans owe isn’t taken off here. Each one’s payment becomes a category on the Budget page.",
@@ -13367,8 +13357,6 @@
   "@walkAssignWait": {"description": "Walkthrough band, the assign step, before any money is there to give out. date is the next payday.", "placeholders": {"date": {"type": "String"}}},
   "walkAssignNoPay": "When money comes in, Fill categories, below, gives each category its money.",
   "@walkAssignNoPay": {"description": "Walkthrough band, the assign step, before any money is there and with no regular income."},
-  "setupHadMore": "That’s {amount} more than your accounts hold today, so your budget would start with money that isn’t there.",
-  "@setupHadMore": {"description": "Setup, Money you have: warning when Some of it is more than the accounts hold. amount is the difference.", "placeholders": {"amount": {"type": "String"}}},
   "phoneWalkAssign": "Now give each category its money: tap one, then Fill category gives it its plan’s amount.",
   "@phoneWalkAssign": {"description": "Phone's walkthrough band, the assign step. Fill category is in a category's open row on the phone, not above."},
   "phoneWalkAssignWait": "Your regular income is due {date}. Then tap a category, and Fill category gives it its money.",
@@ -13427,10 +13415,6 @@
   "@phoneOtherWays": {
     "description": "Phone app, first launch: link under a problem screen reached from Open ledger, back to How do you want to start?"
   },
-  "phoneSetupHadType": "Type how much of it your budget uses.",
-  "@phoneSetupHadType": {
-    "description": "Phone setup, Money you have: under Some of it while its amount is empty."
-  },
   "phoneNoRegularPayToast": "No regular income: the app won’t ask for it. Tap Income on Budget to change this.",
   "@phoneNoRegularPayToast": {
     "description": "Phone app: snack bar after I don't have regular income."
@@ -13463,7 +13447,7 @@
   },
   "setupHadFollows": "Your budget uses what was in your accounts on {start}. Rows you add from {from} to {end} change it.",
   "@setupHadFollows": {
-    "description": "Setup, Money you have, under All of it while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).",
+    "description": "Setup, Money you have, under the accounts while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).",
     "placeholders": {
       "start": {
         "type": "String"

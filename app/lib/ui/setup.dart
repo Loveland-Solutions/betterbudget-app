@@ -9,7 +9,6 @@ part of 'ledger_screen.dart';
 enum _SetupStep { accounts, pay, money }
 
 /// How much of a currency's money the budget uses: all, part or none.
-enum _Had { all, part, none }
 
 /// An amount as it's typed in a field: `2,000,000`, with cents only when
 /// there are some.
@@ -29,7 +28,6 @@ class _SetupPage extends StatefulWidget {
     required this.onPay,
     required this.onBudgetBy,
     required this.payHistory,
-    required this.onHad,
     required this.onEmergency,
     required this.onDone,
     required this.onSaveIn,
@@ -75,24 +73,12 @@ class _SetupPage extends StatefulWidget {
   )
   payHistory;
 
-  /// "Money you have" was answered for a currency: [SetupKeys.hadAll],
-  /// `hadNone`, or an amount in its smallest units.
-  final void Function(Currency c, String value) onHad;
-
   /// The amount kept for emergencies was typed (null: none).
   final Future<void> Function(int? amount) onEmergency;
 
-  /// Setup ends: [had] is what the budget uses of each currency's money,
-  /// [emergency] what goes into the Safety net; [follows] the currencies
-  /// whose money follows the accounts (All of it, or overdrawn, #618), and
-  /// [saveIn] the currency picked to save in (#616), null when none was.
-  final Future<void> Function(
-    Map<Currency, int> had,
-    int emergency,
-    Set<Currency> follows,
-    Currency? saveIn,
-  )
-  onDone;
+  /// Setup ends: [emergency] is what goes into the Safety net, and [saveIn]
+  /// the currency picked to save in (#616), null when none was.
+  final Future<void> Function(int emergency, Currency? saveIn) onDone;
 
   /// The currency the household saves in was picked (#616).
   final ValueChanged<Currency> onSaveIn;
@@ -108,18 +94,8 @@ class _SetupPageState extends State<_SetupPage> {
     _ => _SetupStep.accounts,
   };
 
-  /// Money you have: the amount typed beside Part of it, by currency, and
-  /// the amount kept for emergencies. Written when left, and read again
-  /// when setup ends, so what's typed and not yet left still counts.
-  final _part = <Currency, TextEditingController>{};
   final _emergency = TextEditingController();
   final _emergencyFocus = FocusNode(debugLabel: 'setup-emergency');
-  final _partFocus = <Currency, FocusNode>{};
-
-  /// The answer picked on this page, ahead of the ledger: Part of it with
-  /// nothing typed yet writes nothing, and a Part amount left as All or
-  /// None is clicked isn't written over them (code review).
-  final _picked = <Currency, _Had>{};
 
   /// Setup is ending: a second click waits.
   bool _finishing = false;
@@ -195,12 +171,6 @@ class _SetupPageState extends State<_SetupPage> {
     _dateFocus.dispose();
     _emergency.dispose();
     _emergencyFocus.dispose();
-    for (final c in _part.values) {
-      c.dispose();
-    }
-    for (final f in _partFocus.values) {
-      f.dispose();
-    }
     super.dispose();
   }
 
@@ -232,12 +202,12 @@ class _SetupPageState extends State<_SetupPage> {
   bool get _savings => widget.data.viewing?.id == null;
 
   /// The emergency amount that counts: only while its question is on the
-  /// page, which is while the budget uses some of its own currency's money.
+  /// page, which is while there's money in the budget's own currency.
   /// Null when it can't be read.
   int? get _emergencyCounted {
     if (!_savings) return 0;
     final held = setupHeld(widget.data)[_main];
-    if (held == null || (_hadNow(_main, held) ?? 0) <= 0) return 0;
+    if (held == null || held <= 0) return 0;
     return _emergencyAmount;
   }
 
@@ -247,82 +217,10 @@ class _SetupPageState extends State<_SetupPage> {
     widget.onEmergency(v == 0 ? null : v);
   }
 
-  TextEditingController _partOf(Currency c) => _part.putIfAbsent(c, () {
-    final kept = widget.data.prefs[SetupKeys.had(c)];
-    final v = int.tryParse(kept ?? '');
-    return TextEditingController(text: v == null ? '' : _fieldAmount(v, c));
-  });
-
-  FocusNode _partFocusOf(Currency c) => _partFocus.putIfAbsent(c, () {
-    final f = FocusNode(debugLabel: 'setup-part-${c.code}');
-    f.addListener(() {
-      if (!f.hasFocus) _partLeft(c);
-    });
-    return f;
-  });
-
-  int? _partAmount(Currency c) => parseAmount(_partOf(c).text, c);
-
-  void _partLeft(Currency c) {
-    final v = _partAmount(c);
-    if (v == null || _choice(c) != _Had.part) return;
-    if (widget.data.prefs[SetupKeys.had(c)] == '$v') return;
-    widget.onHad(c, '$v');
-  }
-
-  /// How [c]'s money was answered.
-  _Had _choice(Currency c) {
-    if (_picked[c] case final h?) return h;
-    return switch (widget.data.prefs[SetupKeys.had(c)]) {
-      null || SetupKeys.hadAll => _Had.all,
-      SetupKeys.hadNone => _Had.none,
-      _ => _Had.part,
-    };
-  }
-
-  void _pick(Currency c, _Had h) {
-    setState(() => _picked[c] = h);
-    switch (h) {
-      case _Had.all:
-        widget.onHad(c, SetupKeys.hadAll);
-      case _Had.none:
-        widget.onHad(c, SetupKeys.hadNone);
-      case _Had.part:
-        final v = _partAmount(c);
-        if (v != null) widget.onHad(c, '$v');
-        _partFocusOf(c).requestFocus();
-    }
-  }
-
-  /// What the budget will use of [c]'s money, as the page shows it now;
-  /// null while Part of it has no amount that can be read.
-  int? _hadNow(Currency c, int held) => held < 0
-      // Overdrawn: the budget starts that much short (#617).
-      ? held
-      : switch (_choice(c)) {
-          _Had.all => held,
-          _Had.none => 0,
-          _Had.part => _partAmount(c),
-        };
-
   /// Setup ends with what the page shows. An amount that can't be read is
   /// focused, and setup stays.
   Future<void> _finish() async {
     if (_finishing) return;
-    final had = <Currency, int>{};
-    // All of it, or overdrawn: follows the accounts (#618).
-    final follows = <Currency>{};
-    for (final MapEntry(key: c, value: held) in setupHeld(
-      widget.data,
-    ).entries) {
-      if (held < 0 || _choice(c) == _Had.all) follows.add(c);
-      final v = _hadNow(c, held);
-      if (v == null) {
-        _partFocusOf(c).requestFocus();
-        return;
-      }
-      had[c] = v;
-    }
     final emergency = _emergencyCounted;
     if (emergency == null) {
       _emergencyFocus.requestFocus();
@@ -331,9 +229,7 @@ class _SetupPageState extends State<_SetupPage> {
     _finishing = true;
     try {
       await widget.onDone(
-        had,
         emergency,
-        follows,
         widget.data.prefs[SetupKeys.saveIn] == null ? null : _main,
       );
     } finally {
@@ -646,18 +542,18 @@ class _SetupPageState extends State<_SetupPage> {
     );
   }
 
-  /// The Money you have step (#475): how much of what the accounts hold
-  /// the budget uses, since it counts income from the day it began and
-  /// never the bank; then how much of it is kept for emergencies.
+  /// The Money you have step (#475): what the accounts hold, all of which
+  /// the budget uses (owner, 2026-12-26), then how much of it is kept for
+  /// emergencies.
   List<Widget> _moneyBody(Words t, LedgerData data) {
     final held = setupHeld(data);
     final main = _main;
     final owes = data.openAccounts.any(
       (a) => a.isOwed && data.balanceOf(a.id) != 0,
     );
-    final usedMain = held.containsKey(main) ? _hadNow(main, held[main]!) : null;
+    final heldMain = held[main] ?? 0;
     final emergency = _emergencyAmount;
-    final short = (emergency ?? 0) - (usedMain ?? 0);
+    final short = (emergency ?? 0) - heldMain;
     final asOf = setupDate(data, widget.today);
     // The budget begins with this period: balances from before it are
     // followed up to its first day by the rows added in between (#618).
@@ -670,102 +566,6 @@ class _SetupPageState extends State<_SetupPage> {
           )
         : null;
     final currencies = setupCurrencies(data);
-    Widget answers(Currency c, int amount) {
-      // Overdrawn: said, and the budget starts that much short (#617).
-      if (amount < 0) {
-        return Text(
-          t.setupOverdrawn(formatShort(-amount, currency: c)),
-          key: ValueKey('setup-overdrawn-${c.code}'),
-          style: onest(13.5, color: Mid.coral, height: 1.4),
-        );
-      }
-      final choice = _choice(c);
-      final part = _partOf(c);
-      final used = _hadNow(c, amount);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _Segmented(
-                items: [
-                  (
-                    'setup-had-all-${c.code}',
-                    t.setupHadAll(formatShort(amount, currency: c)),
-                    choice == _Had.all,
-                    () => _pick(c, _Had.all),
-                  ),
-                  (
-                    'setup-had-part-${c.code}',
-                    t.setupHadPart,
-                    choice == _Had.part,
-                    () => _pick(c, _Had.part),
-                  ),
-                  (
-                    'setup-had-none-${c.code}',
-                    t.setupHadNone,
-                    choice == _Had.none,
-                    () => _pick(c, _Had.none),
-                  ),
-                ],
-              ),
-              if (choice == _Had.part)
-                SizedBox(
-                  width: 170,
-                  height: 34,
-                  child: TextField(
-                    key: ValueKey('setup-had-amount-${c.code}'),
-                    controller: part,
-                    focusNode: _partFocusOf(c),
-                    inputFormatters: [GroupedAmount(c)],
-                    textAlign: TextAlign.right,
-                    style: onest(13.5, tabular: true),
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => _partLeft(c),
-                    decoration: _fieldDecoration(
-                      hint: formatRounded(0, currency: c),
-                      wrong: part.text.trim().isNotEmpty && used == null,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            switch (used) {
-              null when part.text.trim().isNotEmpty => t.setupCantRead(
-                part.text.trim(),
-              ),
-              0 => t.setupHadNoneLine,
-              // Said, never refused: more than there is starts it short.
-              final int v when v > amount => t.setupHadMore(
-                formatShort(v - amount, currency: c),
-              ),
-              final int v => t.setupHadUses(formatShort(v, currency: c)),
-              null => '',
-            },
-            key: ValueKey('setup-had-line-${c.code}'),
-            style: onest(
-              13,
-              color: used == null || used > amount ? Mid.coral : Mid.ink2,
-              height: 1.4,
-            ),
-          ),
-          if (follows != null && choice == _Had.all) ...[
-            const SizedBox(height: 4),
-            Text(
-              follows,
-              key: ValueKey('setup-had-follows-${c.code}'),
-              style: onest(13, color: Mid.ink2, height: 1.4),
-            ),
-          ],
-        ],
-      );
-    }
-
     final accounts = Container(
       key: const ValueKey('setup-money-accounts'),
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
@@ -850,25 +650,25 @@ class _SetupPageState extends State<_SetupPage> {
       const SizedBox(height: 8),
       Text(t.setupMoneyLine, style: onest(13.5, color: Mid.ink2, height: 1.4)),
       const SizedBox(height: 20),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (i, MapEntry(key: c, value: v))
-                    in held.entries.indexed) ...[
-                  if (i > 0) const SizedBox(height: 18),
-                  answers(c, v),
-                ],
-              ],
-            ),
+      SizedBox(width: 460, child: accounts),
+      // Overdrawn: said, and the budget starts that much short (#617).
+      for (final MapEntry(key: c, value: v) in held.entries)
+        if (v < 0) ...[
+          const SizedBox(height: 12),
+          Text(
+            t.setupOverdrawn(formatShort(-v, currency: c)),
+            key: ValueKey('setup-overdrawn-${c.code}'),
+            style: onest(13.5, color: Mid.coral, height: 1.4),
           ),
-          const SizedBox(width: 32),
-          SizedBox(width: 360, child: accounts),
         ],
-      ),
+      if (follows != null && held.values.any((v) => v > 0)) ...[
+        const SizedBox(height: 12),
+        Text(
+          follows,
+          key: const ValueKey('setup-had-follows'),
+          style: onest(13, color: Mid.ink2, height: 1.4),
+        ),
+      ],
       // With money in more than one currency: which one is saved in
       // (owner, 2026-11-23, #616), the one most accounts are in to begin
       // with.
@@ -896,9 +696,9 @@ class _SetupPageState extends State<_SetupPage> {
           ],
         ),
       ],
-      // Asked while the budget uses some of its own currency's money:
-      // the Safety net is in that currency.
-      if (_savings && (usedMain ?? 0) > 0) ...[
+      // Asked while there's money in the budget's own currency: the Safety
+      // net is in it.
+      if (_savings && heldMain > 0) ...[
         const SizedBox(height: 24),
         Container(height: 1, color: Mid.rule),
         const SizedBox(height: 18),

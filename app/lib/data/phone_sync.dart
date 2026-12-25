@@ -371,25 +371,19 @@ class PhoneBudgetBy extends PhoneRowAct {
   final int? schedule;
 }
 
-/// Setup ends with Money you have's answers (#475, #534): [had], what the
-/// budget uses of each currency's money in the accounts; [emergency], in
-/// the budget's own currency, assigned to the Safety net, made as
+/// Setup ends (#475, #534), the budget using all of the money in the
+/// accounts: [emergency], in the budget's own currency, assigned to the Safety net, made as
 /// [safetyNetName] when there is none. `finishSetup`, the computer's too.
 class PhoneFinishSetup extends PhoneRowAct {
   const PhoneFinishSetup({
-    required this.had,
     required this.emergency,
     required this.safetyNetName,
-    this.follows = const {},
     this.saveIn,
   });
-  final Map<Currency, int> had;
   final int emergency;
   final String safetyNetName;
 
-  /// The currencies whose money follows the accounts (#618), and the one
-  /// picked to save in (#616): `finishSetup`'s.
-  final Set<Currency> follows;
+  /// The currency picked to save in (#616): `finishSetup`'s.
   final Currency? saveIn;
 }
 
@@ -2564,21 +2558,17 @@ Future<PhoneActed> actOnSetup(
         },
       );
     case PhoneFinishSetup(
-      :final had,
       :final emergency,
       :final safetyNetName,
-      :final follows,
       :final saveIn,
     ):
       final done = await finishSetup(
         db,
-        had: had,
         // The Safety net is the first budget's (Savings is its only).
         emergency: budget == null ? emergency : 0,
         budget: budget,
         today: dateOnly(now),
         safetyNetName: safetyNetName,
-        follows: follows,
         saveIn: saveIn,
       );
       return (

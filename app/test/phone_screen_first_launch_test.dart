@@ -384,13 +384,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('The money in your accounts on 10.01'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('setup-had-part-MNT')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('setup-had-MNT')),
-        '1000000',
-      );
-      await tester.pumpAndSettle();
+      expect(find.text('Some of it'), findsNothing);
       await tester.enterText(
         find.byKey(const ValueKey('setup-emergency')),
         '300000',
@@ -411,7 +405,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('setup-done')));
       await settle();
       expect(data.prefs[SetupKeys.done], '1');
-      expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], '100000000');
+      expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
+      expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], '2026-10-01');
       // Budget, where the first steps are.
       expect(find.text('Your accounts'), findsNothing);
       expect(find.byKey(const ValueKey('to-budget')), findsOneWidget);

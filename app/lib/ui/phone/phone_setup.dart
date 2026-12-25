@@ -11,7 +11,6 @@ part of 'phone_app.dart';
 enum _PhoneSetupStep { accounts, pay, money }
 
 /// How much of a currency's money the budget uses.
-enum _PhoneHad { all, part, none }
 
 class _PhoneSetup extends StatefulWidget {
   const _PhoneSetup({required this.store, required this.now});
@@ -29,10 +28,7 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
     _ => _PhoneSetupStep.accounts,
   };
 
-  /// Money you have: Some of it's amount by currency, the answer picked on
-  /// this page ahead of the ledger, and what is kept for emergencies.
-  final _part = <Currency, TextEditingController>{};
-  final _picked = <Currency, _PhoneHad>{};
+  /// Money you have: what is kept for emergencies.
   late final _emergency = TextEditingController(
     text: switch (setupEmergency(_data)) {
       0 => '',
@@ -77,18 +73,8 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
     unawaited(_keep({SetupKeys.emergency: v == 0 ? null : '$v'}));
   }
 
-  void _keepPart(Currency c) {
-    final v = _partAmount(c);
-    if (v == null || _choice(c) != _PhoneHad.part) return;
-    if (_data.prefs[SetupKeys.had(c)] == '$v') return;
-    unawaited(_keep({SetupKeys.had(c): '$v'}));
-  }
-
   @override
   void dispose() {
-    for (final c in _part.values) {
-      c.dispose();
-    }
     _emergency.dispose();
     _disposeFocuses();
     super.dispose();
@@ -195,51 +181,6 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
 
   // ---------- Money you have ----------
 
-  TextEditingController _partOf(Currency c) => _part.putIfAbsent(c, () {
-    final focus = _focus('setup-had-${c.code}');
-    focus.addListener(() {
-      if (!focus.hasFocus) _keepPart(c);
-    });
-    final v = int.tryParse(_data.prefs[SetupKeys.had(c)] ?? '');
-    return TextEditingController(text: v == null ? '' : _typedAmount(v, c));
-  });
-
-  _PhoneHad _choice(Currency c) {
-    if (_picked[c] case final h?) return h;
-    return switch (_data.prefs[SetupKeys.had(c)]) {
-      null || SetupKeys.hadAll => _PhoneHad.all,
-      SetupKeys.hadNone => _PhoneHad.none,
-      _ => _PhoneHad.part,
-    };
-  }
-
-  int? _partAmount(Currency c) => parseAmount(_partOf(c).text, c);
-
-  /// What the budget will use of [c]'s money as the page shows it; null
-  /// while Some of it has nothing that can be read.
-  int? _hadNow(Currency c, int held) => held < 0
-      // Overdrawn: the budget starts that much short (#617).
-      ? held
-      : switch (_choice(c)) {
-          _PhoneHad.all => held,
-          _PhoneHad.none => 0,
-          _PhoneHad.part => _partAmount(c),
-        };
-
-  void _pickHad(Currency c, _PhoneHad h) {
-    setState(() => _picked[c] = h);
-    final v = switch (h) {
-      _PhoneHad.all => SetupKeys.hadAll,
-      _PhoneHad.none => SetupKeys.hadNone,
-      _PhoneHad.part => switch (_partAmount(c)) {
-        final int v => '$v',
-        null => null,
-      },
-    };
-    if (v != null) unawaited(_keep({SetupKeys.had(c): v}));
-    if (h == _PhoneHad.part) _focus('setup-had-${c.code}').requestFocus();
-  }
-
   void _pickSaveIn(Currency c) {
     if (c == _currency) return;
     setState(() {
@@ -259,7 +200,7 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
     // Asked only in the first budget, whose Savings it is (#675).
     if (_data.viewing?.id != null) return 0;
     final held = setupHeld(_data)[_currency];
-    if (held == null || (_hadNow(_currency, held) ?? 0) <= 0) return 0;
+    if (held == null || held <= 0) return 0;
     return _emergencyAmount;
   }
 
@@ -276,18 +217,6 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
     if (_busy) return;
     final t = context.t;
     final messenger = ScaffoldMessenger.of(context);
-    final had = <Currency, int>{};
-    // All of it, or overdrawn: follows the accounts (#618).
-    final follows = <Currency>{};
-    for (final MapEntry(key: c, value: held) in setupHeld(_data).entries) {
-      if (held < 0 || _choice(c) == _PhoneHad.all) follows.add(c);
-      final v = _hadNow(c, held);
-      if (v == null) {
-        _focus('setup-had-${c.code}').requestFocus();
-        return;
-      }
-      had[c] = v;
-    }
     final emergency = _emergencyCounted;
     if (emergency == null) {
       _focus('setup-emergency').requestFocus();
@@ -298,18 +227,12 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
     _busy = true;
     try {
       // What was typed is kept with the finish.
-      await _keep({
-        for (final MapEntry(key: c, value: v) in had.entries)
-          if (_choice(c) == _PhoneHad.part) SetupKeys.had(c): '$v',
-        SetupKeys.emergency: emergency == 0 ? null : '$emergency',
-      });
+      await _keep({SetupKeys.emergency: emergency == 0 ? null : '$emergency'});
       if (!mounted) return;
       final done = await _act(
         PhoneFinishSetup(
-          had: had,
           emergency: emergency,
           safetyNetName: _safetyNetName(t),
-          follows: follows,
           saveIn: _data.prefs[SetupKeys.saveIn] == null ? null : _currency,
         ),
       );
@@ -795,9 +718,9 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
     final owes = data.openAccounts.any(
       (a) => a.isOwed && data.balanceOf(a.id) != 0,
     );
-    final usedMain = held.containsKey(main) ? _hadNow(main, held[main]!) : null;
+    final heldMain = held[main] ?? 0;
     final emergency = _emergencyAmount;
-    final short = (emergency ?? 0) - (usedMain ?? 0);
+    final short = (emergency ?? 0) - heldMain;
     final asOf = setupDate(data, _today);
     // The budget begins with this period: balances from before it are
     // followed up to its first day by the rows added in between (#618).
@@ -892,86 +815,19 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
           ),
         ),
       ),
-      for (final MapEntry(key: c, value: amount) in held.entries) ...[
-        const SizedBox(height: 16),
-        // Overdrawn: said, and the budget starts that much short (#617).
-        if (amount < 0)
+      // Overdrawn: said, and the budget starts that much short (#617).
+      for (final MapEntry(key: c, value: v) in held.entries)
+        if (v < 0) ...[
+          const SizedBox(height: 16),
           _line(
-            t.setupOverdrawn(formatShort(-amount, currency: c)),
+            t.setupOverdrawn(formatShort(-v, currency: c)),
             key: 'setup-overdrawn-${c.code}',
             color: Mid.coral,
-          )
-        else
-          Builder(
-            builder: (context) {
-              final choice = _choice(c);
-              final part = _partOf(c);
-              final used = _hadNow(c, amount);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _card([
-                    _choices([
-                      (
-                        'setup-had-all-${c.code}',
-                        t.setupHadAll(formatShort(amount, currency: c)),
-                        choice == _PhoneHad.all,
-                        () => _pickHad(c, _PhoneHad.all),
-                      ),
-                      (
-                        'setup-had-part-${c.code}',
-                        t.setupHadPart,
-                        choice == _PhoneHad.part,
-                        () => _pickHad(c, _PhoneHad.part),
-                      ),
-                      (
-                        'setup-had-none-${c.code}',
-                        t.setupHadNone,
-                        choice == _PhoneHad.none,
-                        () => _pickHad(c, _PhoneHad.none),
-                      ),
-                    ]),
-                    if (choice == _PhoneHad.part)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                        child: _amountField(
-                          'setup-had-${c.code}',
-                          part,
-                          c,
-                          wrong: part.text.trim().isNotEmpty && used == null,
-                          onDone: () => _keepPart(c),
-                        ),
-                      ),
-                  ]),
-                  _aside(
-                    switch (used) {
-                      null when part.text.trim().isNotEmpty => t.setupCantRead(
-                        part.text.trim(),
-                      ),
-                      null => t.phoneSetupHadType,
-                      0 => t.setupHadNoneLine,
-                      // Said, never refused: more than there is starts short.
-                      final int v when v > amount => t.setupHadMore(
-                        formatShort(v - amount, currency: c),
-                      ),
-                      // Settings has it (#534 piece 5), as on the computer.
-                      final int v => t.setupHadUses(
-                        formatShort(v, currency: c),
-                      ),
-                    },
-                    key: 'setup-had-line-${c.code}',
-                    color:
-                        (used == null && part.text.trim().isNotEmpty) ||
-                            (used != null && used > amount)
-                        ? Mid.coral
-                        : Mid.ink2,
-                  ),
-                  if (follows != null && choice == _PhoneHad.all)
-                    _aside(follows, key: 'setup-had-follows-${c.code}'),
-                ],
-              );
-            },
           ),
+        ],
+      if (follows != null && held.values.any((v) => v > 0)) ...[
+        const SizedBox(height: 8),
+        _aside(follows, key: 'setup-had-follows'),
       ],
       // With money in more than one currency: which one is saved in
       // (owner, 2026-11-23, #616), the one most accounts are in to begin
@@ -995,9 +851,9 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
         ]),
         _aside(t.setupSaveInHint),
       ],
-      // Asked while the budget uses some of its own currency's money: the
-      // Safety net is in that currency.
-      if ((usedMain ?? 0) > 0 && first) ...[
+      // Asked while there's money in the budget's own currency: the Safety
+      // net is in it.
+      if (heldMain > 0 && first) ...[
         const SizedBox(height: 20),
         _card([
           _asked(

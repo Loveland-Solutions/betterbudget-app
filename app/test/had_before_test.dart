@@ -39,26 +39,13 @@ void main() {
   Future<void> opening([int balance = 80000000]) =>
       db.postOpeningBalance(accountId: bank, date: today, balance: balance);
 
-  /// Setup finished using [used] of what the accounts hold, or all of it.
-  Future<SetupDone> finish({int? used, int? budget}) async {
-    final data = (await db.loadLedger()).viewOfBudget(budget);
-    final held = setupHeld(data)[c] ?? 0;
-    if (used != null) {
-      await db.setPreference(
-        BudgetListKeys.own(SetupKeys.had(c), budget),
-        '$used',
-      );
-    }
-    return finishSetup(
-      db,
-      budget: budget,
-      had: {c: used ?? held},
-      emergency: 0,
-      today: today,
-      safetyNetName: 'Safety net',
-      follows: {if (used == null) c},
-    );
-  }
+  Future<SetupDone> finish({int? budget}) => finishSetup(
+    db,
+    budget: budget,
+    emergency: 0,
+    today: today,
+    safetyNetName: 'Safety net',
+  );
 
   /// As an earlier version finished it: an amount, whatever comes later.
   Future<void> finishedBefore(int had, {String? choice}) async {
@@ -66,6 +53,13 @@ void main() {
     await db.setPreference(SetupKeys.had(c), choice);
     await db.setPreference(BudgetKeys.began, dateKey(began));
     await db.setPreference(SetupKeys.done, '1');
+  }
+
+  /// As an earlier version finished it with Some of it, [used], which setup
+  /// no longer asks, and this one opened it.
+  Future<void> finishedWithSome(int used) async {
+    await finishedBefore(used, choice: '$used');
+    await correctHadBefore(db, today);
   }
 
   Future<int> typed(int amount, int day, int category) => db.postSimple(
@@ -204,7 +198,7 @@ void main() {
   test('some of the money used stays that much, whatever comes out of the '
       'opening balance', () async {
     await opening();
-    await finish(used: 50000000);
+    await finishedWithSome(50000000);
     expect((await pool()).notAssigned, 50000000);
     final done = await import();
     var p = await pool();
@@ -229,7 +223,7 @@ void main() {
   test('some of it, with more pay in the file than was in the bank when '
       'the budget began: never overdrawn by what was kept out', () async {
     await opening();
-    await finish(used: 50000000);
+    await finishedWithSome(50000000);
     final row = await typed(70000000, 1, income);
     await takeOut(row, 70000000, 1);
     final p = await pool();
@@ -306,7 +300,7 @@ void main() {
 
   test('moving the account says what the figure goes down by', () async {
     await opening();
-    await finish(used: 50000000);
+    await finishedWithSome(50000000);
     final business = await db.createBudget('Business');
     expect(accountMovePlan(await load(), bank, business).had, [
       (budget: null, held: 50000000, typed: null),
@@ -585,7 +579,7 @@ void main() {
 
   test('a figure typed over some of it is that figure', () async {
     await opening();
-    await finish(used: 50000000);
+    await finishedWithSome(50000000);
     await import();
     // As an older app on another computer writes it: the amount alone.
     await db.setPreference(BudgetKeys.hadBefore(c), '20000000');

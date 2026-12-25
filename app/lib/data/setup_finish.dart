@@ -19,29 +19,24 @@ typedef SetupDone = ({
   Future<void> Function() redo,
 });
 
-/// Ends setup in [db] as of [today]. [had] is what the budget uses of each
-/// currency's money in the accounts, below zero when they're overdrawn
-/// (#617); a currency in [follows] (All of it, or overdrawn) keeps
-/// following the accounts from setup's balances' day as rows are added
-/// before the budget began (#618) or come out of the opening balances
-/// (#881). The others keep the amount, which only rows out of the opening
-/// balances change, when setup's balances are from inside the budget's
-/// first period (#881). [emergency],
-/// in [saveIn] (the currency picked on Money you have, #616; else the one
-/// most accounts are in), is assigned to the Safety net, made as
-/// [safetyNetName] when there is none; [saveIn] picked becomes the budget's
-/// own currency. The Safety net, once made, is kept on undo: there is only
-/// ever one. Throws what the ledger refuses; nothing of the finish is then
-/// written. [budget] is the budget being set up (null: the first; #675):
-/// its accounts, under its own keys.
+/// Ends setup in [db] as of [today]. The budget uses all of the money in the
+/// accounts (owner, 2026-12-26: "Every dollar has a job. If they don't want
+/// it in some category, then they should move it to savings"), below zero
+/// when they're overdrawn (#617), and follows them from setup's balances'
+/// day as rows are added before the budget began (#618) or come out of the
+/// opening balances (#881). [emergency], in [saveIn] (the currency picked
+/// on Money you have, #616; else the one most accounts are in), is assigned
+/// to the Safety net, made as [safetyNetName] when there is none; [saveIn]
+/// picked becomes the budget's own currency. The Safety net, once made, is
+/// kept on undo: there is only ever one. Throws what the ledger refuses;
+/// nothing of the finish is then written. [budget] is the budget being set
+/// up (null: the first; #675): its accounts, under its own keys.
 Future<SetupDone> finishSetup(
   AppDatabase db, {
   int? budget,
-  required Map<Currency, int> had,
   required int emergency,
   required DateTime today,
   required String safetyNetName,
-  Set<Currency> follows = const {},
   Currency? saveIn,
 }) async {
   String own(String key) => BudgetListKeys.own(key, budget);
@@ -50,33 +45,19 @@ Future<SetupDone> finishSetup(
   final period = budgetPeriod(today, data.periodSchedule);
   final start = period.start, end = period.end;
   final main = saveIn ?? mainCurrency(data);
-  // An amount out of balances from inside the first period is kept with
-  // what it was part of: a bank file's rows for the days before, out of the
-  // opening balance, count in the period and must come off it (#881).
-  final asOfDay = parseDateKey(asOf);
-  final held = setupHeld(data);
-  final parts = {
-    if (!asOfDay.isBefore(start))
-      for (final e in had.entries)
-        if (e.value != 0 && !follows.contains(e.key))
-          e.key: HadPart(asOf: asOfDay, held: held[e.key] ?? 0, used: e.value),
-  };
+  final held = setupHeld(data).keys.toList();
   // The currency picked is the budget's own, fixed here as the first
   // amount would fix it.
   final fixCurrency =
       saveIn != null && data.prefs[BudgetKeys.currency] != saveIn.code;
-  final using = {
-    for (final e in had.entries)
-      if (e.value != 0) e.key,
-    if (emergency > 0) main,
-  };
+  final using = {...held, if (emergency > 0) main};
   final keys = [
     SetupKeys.done,
     WalkKeys.started,
     BudgetKeys.keptStart,
     BudgetKeys.hadOnce,
     if (fixCurrency) BudgetKeys.currency,
-    for (final c in had.keys) ...[
+    for (final c in held) ...[
       BudgetKeys.hadBefore(c),
       BudgetKeys.hadFrom(c),
       BudgetKeys.hadOf(c),
@@ -102,17 +83,10 @@ Future<SetupDone> finishSetup(
     if (fixCurrency) {
       await db.setPreference(own(BudgetKeys.currency), saveIn.code);
     }
-    for (final e in had.entries) {
-      final follow = follows.contains(e.key);
-      await db.setPreference(
-        own(BudgetKeys.hadBefore(e.key)),
-        !follow && e.value != 0 ? '${e.value}' : null,
-      );
-      await db.setPreference(
-        own(BudgetKeys.hadFrom(e.key)),
-        follow ? asOf : null,
-      );
-      await db.setPreference(own(BudgetKeys.hadOf(e.key)), parts[e.key]?.value);
+    for (final c in held) {
+      await db.setPreference(own(BudgetKeys.hadBefore(c)), null);
+      await db.setPreference(own(BudgetKeys.hadFrom(c)), asOf);
+      await db.setPreference(own(BudgetKeys.hadOf(c)), null);
     }
     await writeBegan(began);
     // Setup said where the budget starts: the first-period offer to start

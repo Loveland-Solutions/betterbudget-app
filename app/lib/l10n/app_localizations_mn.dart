@@ -8746,27 +8746,7 @@ class WordsMn extends Words {
 
   @override
   String get setupMoneyLine =>
-      'Таны төсөв өнөөдрөөс хойш орж ирэх орлогыг ашиглана. Одоо байгаа мөнгөө ч ашиглах бол энд нэмээрэй.';
-
-  @override
-  String setupHadAll(String amount) {
-    return 'Бүгдийг нь: $amount';
-  }
-
-  @override
-  String get setupHadPart => 'Зарим хэсгийг нь';
-
-  @override
-  String get setupHadNone => 'Огт ашиглахгүй';
-
-  @override
-  String setupHadUses(String amount) {
-    return 'Таны төсөв энэ $amount-г бас ашиглана. Дараа нь Тохиргооны «Төсөв эхлэхэд байсан мөнгө» хэсэгт өөрчилж болно.';
-  }
-
-  @override
-  String get setupHadNoneLine =>
-      'Таны төсөв зөвхөн өнөөдрөөс хойш орж ирэх орлогыг ашиглана.';
+      'Таны төсөв дансанд тань байгаа мөнгө болон өнөөдрөөс хойш орж ирэх орлогыг ашиглана.';
 
   @override
   String get setupFromAccounts => 'Таны данснаас';
@@ -8872,11 +8852,6 @@ class WordsMn extends Words {
       'Мөнгө орж ирэхэд доорх «Ангиллуудыг дүүргэх» нь ангилал бүрд мөнгийг нь өгнө.';
 
   @override
-  String setupHadMore(String amount) {
-    return 'Энэ нь өнөөдөр таны дансанд байгаагаас $amount-аар их тул төсөв байхгүй мөнгөөр эхэлнэ.';
-  }
-
-  @override
   String get phoneWalkAssign =>
       'Одоо ангилал бүрд мөнгийг нь өгөөрэй: нэгийг нь товшоод «Ангиллыг дүүргэх» нь төлөвлөсөн дүнг нь өгнө.';
 
@@ -8942,9 +8917,6 @@ class WordsMn extends Words {
 
   @override
   String get phoneOtherWays => 'Эхлэх өөр арга';
-
-  @override
-  String get phoneSetupHadType => 'Төсөв үүнээс хэдийг ашиглахыг бичнэ үү.';
 
   @override
   String get phoneNoRegularPayToast =>

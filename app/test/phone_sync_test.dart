@@ -734,11 +734,7 @@ void main() {
 
     final done = await actOnSetup(
       db,
-      const PhoneFinishSetup(
-        had: {Currency.mnt: 100000000},
-        emergency: 30000000,
-        safetyNetName: 'Safety net',
-      ),
+      const PhoneFinishSetup(emergency: 30000000, safetyNetName: 'Safety net'),
       tuesday,
       again,
     );
@@ -749,7 +745,7 @@ void main() {
         .fold(0, (sum, b) => sum + b.amount);
     void finished(LedgerData d) {
       expect(d.prefs[SetupKeys.done], '1');
-      expect(d.prefs[BudgetKeys.hadBefore(Currency.mnt)], '100000000');
+      expect(d.prefs[BudgetKeys.hadFrom(Currency.mnt)], isNotNull);
       expect(d.prefs[BudgetKeys.keptStart], '1');
       expect(d.prefs[WalkKeys.started], isNotNull);
       expect(d.prefs[BudgetKeys.began], isNotNull);
@@ -761,7 +757,7 @@ void main() {
     await done.undo();
     data = await db.loadLedger();
     expect(data.prefs[SetupKeys.done], isNull);
-    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
+    expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], isNull);
     expect(data.prefs[BudgetKeys.began], isNull);
     expect(netAssigned(data), 0);
     expect(inSetup(data), isTrue);

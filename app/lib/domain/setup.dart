@@ -20,12 +20,12 @@ abstract final class SetupKeys {
   static const stepPay = 'pay';
   static const stepMoney = 'money';
 
-  /// How much of what a currency's accounts hold today the budget uses
-  /// (#475, "Money you have"): unset or [hadAll] for all of it, [hadNone],
-  /// or an amount in the currency's smallest units for part of it.
+  /// Asked until 0.207: how much of what a currency's accounts held the
+  /// budget uses (#475), unset or [hadAll] for all of it, `none`, or an
+  /// amount in the currency's smallest units. Setup always uses all of it
+  /// now (owner, 2026-12-26); only `correctHadBefore` still reads this.
   static String had(Currency c) => 'setup.had.${c.code}';
   static const hadAll = 'all';
-  static const hadNone = 'none';
 
   /// The currency the household saves in (owner, 2026-11-23, #616), asked
   /// on Money you have while the accounts hold more than one: the Safety
