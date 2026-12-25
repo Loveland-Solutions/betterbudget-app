@@ -209,6 +209,8 @@ class _AccountHeaderState extends State<_AccountHeader>
     // A card's amounts are what is owed, positive, as the computer's header
     // shows them; owing is normal there, so never coral.
     int shown(int v) => _a.isOwed ? -v : v;
+    // Paid past what was owed.
+    final bankOwes = _a.isOwed && summary.working > 0;
     final floor = ForecastFloor.of(data, _a);
     final shut = _isShut(SyncKeys.balanceShut);
     return Container(
@@ -238,7 +240,8 @@ class _AccountHeaderState extends State<_AccountHeader>
                     child: Shrink(
                       Text(
                         formatMoney(
-                          shown(summary.working),
+                          // "Bank owes you" says which way (#837).
+                          bankOwes ? summary.working : shown(summary.working),
                           currency: _a.currency,
                         ),
                         key: const ValueKey('account-working'),
@@ -260,7 +263,11 @@ class _AccountHeaderState extends State<_AccountHeader>
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    _a.isOwed ? t.planOwed : t.planWorking,
+                    !_a.isOwed
+                        ? t.planWorking
+                        : bankOwes
+                        ? t.planBankOwesYou
+                        : t.planOwed,
                     style: onest(13, color: Mid.ink2),
                   ),
                   _chevron(open: !shut),
