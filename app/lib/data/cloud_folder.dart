@@ -294,6 +294,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     this.io = const DirectoryFolderIo(),
     this.wait = const Duration(seconds: 5),
     this.writesLedger = true,
+    this.cutsBySize = false,
   }) : super(const CloudFolderState()) {
     // Any write to the ledger, the app's own scheduling included: what was
     // worked out about it no longer holds.
@@ -320,6 +321,13 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// it moves its ledger to a folder (#534 piece 4) is [keepIn]'s
   /// `writeWhole`.
   final bool writesLedger;
+
+  /// Whether a log over [logCap] is cut (#865). Off since 0.207.2, the
+  /// owner's pick: two devices that answered the same question differently
+  /// could each keep the other's version, and the rule that settles it reads
+  /// the answers in this log. To be turned on again once that is fixed; the
+  /// tests of the cut turn it on themselves.
+  final bool cutsBySize;
 
   /// How long after the last change the ledger is written: a run of edits
   /// makes one write, not one each.
@@ -1604,7 +1612,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     // Whatever the others have read, and whether their files open or not, the
     // log stays small (#865).
     final sized = (_settled.seq, await db.lastChangeSeq());
-    if (_sized != sized) {
+    if (cutsBySize && _sized != sized) {
       final fits = await db.cutToFit(cap: logCap, keep: logKept);
       final far = settledCut(
         me: me,

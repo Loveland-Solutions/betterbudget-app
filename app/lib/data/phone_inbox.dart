@@ -33,6 +33,17 @@ bool isPhoneInboxName(String name) =>
 /// null [key] writes it plain (tests).
 void writePhoneInbox(File file, Uint8List? key, PhoneInbox inbox) {
   final arriving = File('${file.path}.tmp');
+  try {
+    _writeInbox(arriving, key, inbox);
+    arriving.renameSync(file.path);
+  } catch (_) {
+    // Half a file is no use, and on a phone with no room left it takes some.
+    _dropQuietly(arriving);
+    rethrow;
+  }
+}
+
+void _writeInbox(File arriving, Uint8List? key, PhoneInbox inbox) {
   if (arriving.existsSync()) arriving.deleteSync();
   final db = sqlite3.open(arriving.path);
   try {
@@ -61,6 +72,12 @@ void writePhoneInbox(File file, Uint8List? key, PhoneInbox inbox) {
       db.execute(
         'CREATE TABLE entry_memos (entry_id TEXT PRIMARY KEY, '
         'memo TEXT NOT NULL)',
+      );
+      // The entry a corrected one takes the place of (#298), only where
+      // there is one. A file from before has no such table.
+      db.execute(
+        'CREATE TABLE entry_replaces (entry_id TEXT PRIMARY KEY, '
+        'old_id TEXT NOT NULL)',
       );
       // A category's plan and the accounts it isn't paid from, as its New
       // category page set them. A computer from before reads neither and
@@ -158,6 +175,9 @@ void writePhoneInbox(File file, Uint8List? key, PhoneInbox inbox) {
             e.extra,
           ]);
         }
+        if (e.replaces case final old?) {
+          db.execute('INSERT INTO entry_replaces VALUES (?, ?)', [e.id, old]);
+        }
         for (final l in e.lines) {
           db.execute('INSERT INTO entry_lines VALUES (?, ?, ?)', [
             e.id,
@@ -171,7 +191,6 @@ void writePhoneInbox(File file, Uint8List? key, PhoneInbox inbox) {
   } finally {
     db.close();
   }
-  arriving.renameSync(file.path);
 }
 
 /// Everything [writePhoneInbox] puts in the file, in one string: the phone
@@ -203,6 +222,7 @@ String phoneInboxSaying(PhoneInbox inbox) => jsonEncode([
       if (e.memo case final memo?) ['memo', memo],
       if (e.payday case final day?) ['payday', dateKey(day)],
       if (e.extra case final from?) ['extra', from],
+      if (e.replaces case final old?) ['replaces', old],
     ],
   for (final c in inbox.counts)
     [
@@ -249,6 +269,11 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
               },
               extra: r['extra'] as String?,
             ),
+      };
+      final replaces = <String, String>{
+        if (has('entry_replaces'))
+          for (final r in db.select('SELECT * FROM entry_replaces'))
+            r['entry_id'] as String: r['old_id'] as String,
       };
       final plans = <String, CategoryPlan>{};
       if (has('category_plans')) {
@@ -325,6 +350,7 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
               memo: memos[r['id']],
               payday: income[r['id']]?.payday,
               extra: income[r['id']]?.extra,
+              replaces: replaces[r['id']],
             ),
         ],
         counts: [
@@ -478,6 +504,47 @@ Future<List<PhoneInbox>> readPhoneInboxes(
   return found;
 }
 
+void _dropQuietly(File file) {
+  try {
+    if (file.existsSync()) file.deleteSync();
+  } on FileSystemException catch (e) {
+    debugPrint('Half a file couldn’t be removed: $e');
+  }
+}
+
+/// What the person was doing when the phone couldn't write it down (#298).
+enum PhoneSaving { transaction, count, category, undo, removal }
+
+/// The phone couldn't write down what was just typed, so nothing of it was
+/// saved: the screen it was typed on says so and keeps it there (#298).
+class PhoneNotKeptException implements Exception {
+  PhoneNotKeptException(this.saving, this.cause);
+  final PhoneSaving saving;
+  final Object cause;
+
+  /// There is no room left on the phone, which the person can do something
+  /// about.
+  bool get storageFull => isStorageFull(cause);
+
+  @override
+  String toString() => 'Not kept on the phone: $cause';
+}
+
+/// Whether [error] says there is no room left to write: SQLite's own word
+/// for it, or the system's (ENOSPC, or a quota used up).
+bool isStorageFull(Object error) => switch (error) {
+  CipherException(:final code?) => code & 0xff == 13,
+  SqliteException(:final resultCode) => resultCode == 13,
+  FileSystemException(:final osError?) =>
+    (Platform.isWindows
+            ? const {39, 112}
+            : Platform.isIOS || Platform.isMacOS
+            ? const {28, 69}
+            : const {28, 122})
+        .contains(osError.errorCode),
+  _ => false,
+};
+
 /// The phone's own copy of what it has waiting, kept across launches in
 /// [dir]: the same file it sends to the folder.
 class PhoneOutbox {
@@ -516,17 +583,30 @@ class PhoneOutbox {
     }
   }
 
+  /// What the file is known to hold, as [phoneInboxSaying] says it, so the
+  /// same isn't written twice; null before the first write.
+  String? _holds;
+
   /// Sets the file aside, not written over: what was waiting may be got
   /// back.
   void setAside() {
+    _holds = null;
     if (_file.existsSync()) _file.renameSync('${_file.path}.unreadable');
   }
 
-  /// Keeps [inbox] on the phone and gives the bytes of the file for the
-  /// folder: [send] when only part of it goes now (#119), else the same.
-  Uint8List save(PhoneInbox inbox, {PhoneInbox? send}) {
+  /// Keeps [inbox] on the phone. Throws when it can't be written, and the
+  /// file is then what it was before.
+  void keep(PhoneInbox inbox) {
+    final saying = phoneInboxSaying(inbox);
+    if (saying == _holds) return;
     dir.createSync(recursive: true);
     writePhoneInbox(_file, key, inbox);
+    _holds = saying;
+  }
+
+  /// The bytes for the folder of what was just kept: [send] when only part
+  /// of it goes now (#119), else the kept file's own.
+  Uint8List bytesToSend({PhoneInbox? send}) {
     if (send == null) return _file.readAsBytesSync();
     final sending = File('${dir.path}/sending.$phoneInboxExtension');
     writePhoneInbox(sending, key, send);
