@@ -1051,7 +1051,7 @@ What's known so far:
       (a changed plan, an undo) are unlinked, so they don't count as skipped.
     - **A salary the user had scheduled by hand** within a week of the first
       payday is taken over by the new schedule, and undo brings it back.
-      Later paydays' too since #854 ("Pay typed by hand is expected once").
+      Since 2026-12-26 it is asked about instead ("Expected paycheck, or extra money?").
     - While a payday is overdue, the next one is scheduled too, so the forecast
       still has a payday to run to.
     - Confirming a bill never touches pay; confirming a payday schedules only its
@@ -2615,8 +2615,8 @@ offer to remember that for the future."):
     list follows the same order: with `+` typed before the amount (money in) the pays
     and Income lead; otherwise the spending categories do. A payee's remembered
     category never fills in a pay by itself. A row dated ahead is only scheduled, and
-    is the paycheck once it is confirmed; its payday is counted once until then (#867,
-    "Pay typed after its regular income"). Not while editing a row: there the dropdown on
+    is the paycheck once it is confirmed. Since 2026-12-26 it is asked whether it is
+    the paycheck or extra ("Expected paycheck, or extra money?"). Not while editing a row: there the dropdown on
     the row does it.
 - **Loose ends:** the offer isn't made from a row's Edit, only from the dropdown.
   The list of rules, and the way to drop one, is the Payees section (below, "Payees:
@@ -9971,6 +9971,8 @@ shows when a day is pointed at.
 
 ## Warn under an amount: the line turns amber (owner, 2026-12-19, #407)
 
+**Removed, 2026-12-26**: "Warn under is removed", at the end.
+
 The owner, 2026-11-09: "Maybe have an amber warning when we hit a certain amount." The
 forecast only spoke at ₮0, and a balance that ends a month at ₮11,000 is not fine.
 
@@ -10537,7 +10539,7 @@ first; the phone's is below.
   thing in and out, what is left. The same bar again, Back to transactions or Esc brings
   the list back with its filter, search and place. A row half typed is saved or discarded
   first. What the sum can't count (late pay, a bill only that day's pay can cover) is said
-  under it, and Warn under (#407) is at its top.
+  under it. Warn under (#407) was at its top until it was removed.
 - Exactly ₮0 left with money still put aside isn't running out: a household that gives every
   tugrik a job would be warned each month. Below ₮0 it is.
 - "Runs out on" looks a year ahead, in every view, and is a click to the sum of those days;
@@ -10588,9 +10590,6 @@ should also be able to collapse the top section with the balance, etc."
   words are the same ones.
 - Accounts says "Runs out on" for a bank account as the bars do, a year ahead; it looked
   sixty days ahead along the old line.
-- **The nearer of the two warnings isn't lost** (review): when the day under the Warn under
-  amount comes before the day it runs out, the phone says both, the nearer first, on Ledger
-  and on Accounts. The computer still says only "Runs out on".
 - A whole ledger taken in from the folder leaves what this device has collapsed as it was
   (`SyncKeys.shown`).
 
@@ -10735,53 +10734,47 @@ use United States date regions." and "we definitely need to get that sorted out.
   one set to a day-first country also reads 03.04 as April 3 from then on. A
   region that writes 25.12.2026 or 2026-12-25 gets the same order with our marks.
 
-## Pay typed by hand is expected once (2026-12-25, #854)
+## Expected paycheck, or extra money? (2026-12-26, #854, #867, #877)
 
-₮2,500,000 typed for 10.10, then a regular income of ₮2,500,000 on the 10th and 25th added
-on 09.16: the first payday is 09.25, only a week around it was looked at, and the forecast
-expected 10.09 and 10.10 both. The owner's rule is that the worst a budget can do is make
-someone think they have more than they do.
+A regular income of ₮2,000,000 on the 25th, and ₮2,000,000 typed by hand for the 24th: is
+it that paycheck, or more money? For a day the app worked it out from the date, the amount
+and the payer (#854, #867), in rules the owner was never asked about, and each fix made
+more of them (#877).
 
-- **A row typed by hand near any payday of the pay gives way to it**, not only near the
-  first: within a week of the payday, into the same account, from the same payer, or of
-  the same amount where the pay or the row names no payer (before, a row with no payer
-  stayed beside a pay that had one). The toast says how many, and one Undo brings them
-  back with the pay.
-- **Past the first payday, one row for each payday**, so a bonus typed beside the pay
-  stays: the payer's own row first, then the nearest to the payday's amount (for a pay
-  that varies, not one below its least). A bonus typed alone near a later payday, from the
-  same payer, does go, as it always did near the first: counting too little is the safer
-  mistake, and the toast says it went.
-- **Changing a pay already there takes only rows of the pay's own amount**, the new one or
-  the one before a raise, near the next payday too. A bonus typed since was typed knowing
-  the pay was there, and a new name for the pay mustn't take it.
-- Nothing already in a ledger changes until a pay is saved.
+The owner: "We need a mechanism that matches their manually entered paycheck. This should
+take the guess work out of it. If they enter anything under income for a given source, they
+should be asked if it's extra money or the expected paycheck." And: "If they choose "Extra
+money", it could still be a bonus from Altan Gadas, but not a scheduled paycheck." And of
+the bonus's category: "This should still say "Income - Altan Gadas" because that's where it
+came from. It's just not a scheduled check." The third drawing: "Beautiful. Build it."
 
-## Pay typed after its regular income (2026-12-25, #867)
-
-The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500,000 typed for
-10.10 was expected beside the payday on 10.09, even with that pay picked as its category.
-
-- **The typed row is that payday's pay, and is counted once**, on the day typed, at the
-  smaller of the two amounts. Without being told, that takes a date within a week of the
-  payday, an amount within a tenth of it, and the pay's payer or no payer (its very amount,
-  where the pay names nobody). A pay that varies is known by its payer, from its least up.
-  One row for each payday, so a bonus beside it is still money on top.
-- **Picked as the pay in Category, it is the nearest payday still to come**, however far,
-  at the amount typed. Plain Income picked after that takes the answer back.
-- **It is worked out from the rows each time, never written.** Both rows stay in Scheduled;
-  delete the typed one or move it a month and the payday is expected as before. Doubles
-  already in a ledger stop counting twice with no change to the file. Rejected: tying the
-  typed row to the pay as the scheduled payday, since deleting it would then read as a
-  payday skipped, and the paydays between today and it would have to be filled in.
-- **The popup says it, with a button for the other answer**: "counted once, as your 10.09
-  income" with **It's extra**. Where only the person knows (the payer at another amount,
-  which may be a bonus, or the same amount from another name, "Salary" or the company
-  spelled another way), "₮2,500,000 is already expected 10.09" with **It's the same
-  income**; until they say so, both are counted. The answer is a setting on the row
-  (`income.payFor.<row>`). It says income, not pay: not all income is a salary.
-- **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
-  was typed for stops waiting beside it. One Undo for both.
+- **"Is this your expected paycheck, or extra money?"** shows under a typed row as soon as
+  it is money in under Income, into an account a regular income goes into. **Extra money**
+  and **Expected paycheck, 09.25** take the place of Add, and of Save on the phone. The
+  payday named is the one nearest the date typed, or the next when that one's pay is in.
+  Two regular incomes into the account: a button for each, unless Category names one.
+- **Expected paycheck**: the typed row takes the payday's place, on the day and at the
+  amount typed. One row, counted once, and "This is your 09.25 paycheck" with Undo.
+- **Extra money**: both rows stay and both are counted. Where it came from and whether it is
+  the paycheck are two things: a bonus picked as "Income · Altan Gadas" keeps that name,
+  and plain Income stays plain Income. On Budget's Income tab a bonus is received on top of
+  the paycheck, and it is left out of a regular income's last few paychecks.
+- **It asks for any day**, past, today or ahead, and also when a row already in is marked as
+  Income. Income typed ahead before this is asked about once, on its row in Scheduled.
+- **While a question is open, the lower figure is used** (the owner's rule: never make them
+  think they have more than they do): income typed ahead isn't counted until it is
+  answered, and while a row already in is asked about, the paycheck it may be isn't counted.
+- **Late pay is offered as the payday still waiting for it** in Scheduled (asked of the owner,
+  2026-12-26): with halves on the 10th and 25th, 09.25's pay in on 10.05 is offered as
+  09.25, not 10.09. Pay that comes on a payday is that one's.
+- **The rest of a paycheck** left as still owed isn't asked about; it says who it is from.
+  What was answered in 0.206 and 0.207 is kept.
+- **The answer is kept with the row**: a setting for the payday it is (`income.payday.<row>`),
+  that it is extra and from whom (`income.extra.<row>`), or that it is still to be asked
+  (`income.ask.<row>`). No column, and nothing in a ledger changes by itself.
+- **Rejected:** guessing, in either form it had (rows deleted when a regular income was
+  saved; a typed row counted as the payday when near enough, with a popup to correct it);
+  a bonus shown as plain Income (the second drawing).
 
 ## How important is it? (owner, 2026-12-26, #901)
 
@@ -10831,3 +10824,21 @@ problems had a line about it.
   statement" over Save. Before, both were kept and counted.
 - **On a computer** nothing was lost silently: "Couldn’t save that change", in the popup,
   with the row still filled in. A test with SQLite's own full disk now holds that.
+
+## Warn under is removed (owner, 2026-12-26, #874)
+
+Shown "Under ₮3,500,000 on 09.21" beside "Runs out on 02.03" under the bars, the owner: "I
+don't think I asked for this "Under" figure." Of three choices (never beside "Runs out on";
+both; removed) they picked **remove it completely**: the setting, the amber bars and
+balances, and the "Under …" lines, on the computer and the phone. One warning is left, the
+day the account runs out. An amount set before stays in the ledger's preferences, unread,
+so nothing in anyone's file changes.
+
+## Late pay is said in every bar (owner, 2026-12-26, #874)
+
+Pay that was due and isn't confirmed is in no bar, so every bar is lower by it, but only the
+first bar's sum said so: someone who opened a red bar further on wasn't told what was
+missing. Shown both on the real page, the owner picked **in every bar** ("yep, go ahead.
+Make sure it's on windows also"). The words are as they were, a click on them still opens
+the row, and they go once it is confirmed. On the computer (Mac and Windows) and the phone.
+**Rejected:** only in the first bar, as it was.

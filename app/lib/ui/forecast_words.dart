@@ -166,62 +166,17 @@ String barDay(Words t, DateTime d, DateTime today) =>
 String runsOutSays(Words t, DateTime on, DateTime today) =>
     on == today ? t.planRunsOutToday : t.planRunsOutZero(barDay(t, on, today));
 
-/// The one warning the bars give, however far they look: below zero now,
-/// the day the account runs out, or ([short] false) the day it goes under
-/// the amount set for it, [floor]; null with nothing to warn about. [bar]
-/// is the one whose sum shows why. [money] writes an amount.
-({String says, bool short, ForecastBar bar})? barsWarn(
-  Words t,
-  ForecastBars bars,
-  int floor,
-  String Function(int) money,
-) {
+/// The one warning the bars give, however far they look: below zero now, or
+/// the day the account runs out; null with nothing to warn about. [bar] is
+/// the one whose sum shows why.
+({String says, ForecastBar bar})? barsWarn(Words t, ForecastBars bars) {
   if (bars.working < 0) {
-    return (says: t.planBelowZeroNow, short: true, bar: bars.stretches.first);
+    return (says: t.planBelowZeroNow, bar: bars.stretches.first);
   }
   if (bars.runsOut case final r?) {
-    return (
-      says: runsOutSays(t, r.date, bars.today),
-      short: true,
-      bar: bars.shortBar!,
-    );
+    return (says: runsOutSays(t, r.date, bars.today), bar: bars.shortBar!);
   }
-  return _underWarn(t, bars, floor, money);
-}
-
-({String says, bool short, ForecastBar bar})? _underWarn(
-  Words t,
-  ForecastBars bars,
-  int floor,
-  String Function(int) money,
-) => switch (bars.goesUnder(floor)) {
-  null => null,
-  final u => (
-    says: u.date == bars.today
-        ? t.forecastUnderToday(money(floor))
-        : t.forecastUnderOn(money(floor), barDay(t, u.date, bars.today)),
-    short: false,
-    bar: bars.stretches.firstWhere((b) => b.has(u.date)),
-  ),
-};
-
-/// [barsWarn], after the day the account goes under [floor] when that comes
-/// first: "Runs out on" can be most of a year off, and the nearer day is the
-/// one the person asked to be told.
-List<({String says, bool short, ForecastBar bar})> barsWarns(
-  Words t,
-  ForecastBars bars,
-  int floor,
-  String Function(int) money,
-) {
-  final gravest = barsWarn(t, bars, floor, money);
-  if (gravest == null) return const [];
-  final out = bars.runsOut, under = bars.goesUnder(floor);
-  return [
-    if (out != null && under != null && under.date.isBefore(out.date))
-      _underWarn(t, bars, floor, money)!,
-    gravest,
-  ];
+  return null;
 }
 
 /// A dated line of a bar's sum. A payment by its category's name, as Budget
@@ -310,12 +265,12 @@ List<({String key, String says, RegisterRow? row})> barNotes(
         ),
         row: l.row,
       ),
-    if (first)
-      for (final r in bars.late)
-        (
-          key: 'forecast-late',
-          says: t.barsLate(rowPayee(t, r), money(r.amount), sayDate(t, r.date)),
-          row: r,
-        ),
+    // In every bar: each of them is lower by it.
+    for (final r in bars.late)
+      (
+        key: 'forecast-late',
+        says: t.barsLate(rowPayee(t, r), money(r.amount), sayDate(t, r.date)),
+        row: r,
+      ),
   ];
 }

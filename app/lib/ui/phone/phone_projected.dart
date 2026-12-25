@@ -12,14 +12,12 @@ class _ProjectedBars extends StatelessWidget {
     required this.account,
     required this.bars,
     required this.ahead,
-    required this.floor,
     required this.shut,
     required this.open,
     required this.onShut,
     required this.onAhead,
     required this.onBar,
     required this.onRow,
-    required this.onWarnUnder,
     required this.maybePaid,
     required this.onAddPay,
   });
@@ -29,8 +27,6 @@ class _ProjectedBars extends StatelessWidget {
   final ForecastBars bars;
   final BarsAhead ahead;
 
-  /// The amount to be warned under (#407); 0 for none.
-  final int floor;
   final bool shut;
 
   /// The days of the bar whose sum is open.
@@ -41,7 +37,6 @@ class _ProjectedBars extends StatelessWidget {
 
   /// Shows a line's scheduled row in the list.
   final ValueChanged<RegisterRow> onRow;
-  final VoidCallback onWarnUnder;
 
   /// Payments counted here that a row already in may have paid.
   final List<RegisterRow> maybePaid;
@@ -54,24 +49,13 @@ class _ProjectedBars extends StatelessWidget {
   /// Whole units, as the computer's bars have them.
   String _money(int v) => formatRounded(v, currency: account.currency);
 
-  Color _color(ForecastBar b) => b.left <= 0
-      ? Mid.coral
-      : b.left < floor
-      ? Mid.gold
-      : Mid.blue;
+  Color _color(ForecastBar b) => b.left <= 0 ? Mid.coral : Mid.blue;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final warns = barsWarns(t, bars, floor, _money);
-    TextStyle warnStyle(bool short) => onest(
-      14.5,
-      weight: 600,
-      tabular: true,
-      color: short ? Mid.coral : Mid.gold,
-    );
-    Key warnKey(bool short) =>
-        ValueKey(short ? 'projected-says' : 'projected-under');
+    final warns = barsWarn(t, bars);
+    final warnStyle = onest(14.5, weight: 600, tabular: true, color: Mid.coral);
     final title = Text(t.barsTitle, style: onest(16.5, weight: 600));
     // The title's line, collapsed by a tap anywhere on it but the dropdown;
     // its chevron is under the balance's, at the end.
@@ -109,19 +93,12 @@ class _ProjectedBars extends StatelessWidget {
       return toggle(
         ends(
           title,
-          warns.isEmpty
+          warns == null
               ? null
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (final w in warns)
-                      Text(
-                        w.says,
-                        key: warnKey(w.short),
-                        style: warnStyle(w.short),
-                      ),
-                  ],
+              : Text(
+                  warns.says,
+                  key: const ValueKey('projected-says'),
+                  style: warnStyle,
                 ),
         ),
       );
@@ -146,19 +123,14 @@ class _ProjectedBars extends StatelessWidget {
         _lines(context, view),
         const SizedBox(height: 4),
         ends(
-          warns.isNotEmpty
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final w in warns)
-                      _link(
-                        warnKey(w.short),
-                        w.says,
-                        warnStyle(w.short),
-                        () => onBar(w.bar),
-                      ),
-                  ],
+          warns != null
+              ? _link(
+                  const ValueKey('projected-says'),
+                  warns.says,
+                  warnStyle,
+                  () {
+                    onBar(warns.bar);
+                  },
                 )
               : onAddPay != null
               ? _link(
@@ -547,26 +519,6 @@ class _ProjectedBars extends StatelessWidget {
               ),
             ),
           ),
-        InkWell(
-          key: const ValueKey('forecast-warn-under'),
-          onTap: onWarnUnder,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    floor > 0
-                        ? t.forecastWarnUnder(_money(floor))
-                        : t.forecastWarnUnderNone,
-                    style: onest(14, color: floor > 0 ? Mid.ink : Mid.ink2),
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, size: 22, color: Mid.blue),
-              ],
-            ),
-          ),
-        ),
       ],
     );
   }

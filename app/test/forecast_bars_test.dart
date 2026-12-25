@@ -1,6 +1,7 @@
 import 'package:betterbudget/domain/budget.dart' show BudgetKeys;
 import 'package:betterbudget/domain/forecast.dart' show ForecastWorst;
 import 'package:betterbudget/domain/forecast_bars.dart';
+import 'package:betterbudget/domain/income_ask.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
@@ -227,6 +228,7 @@ void main() {
       int spent = 0,
       int rolled = 0,
       List<TxnData> more = const [],
+      Map<String, String> prefs = const {},
     }) {
       final now = on ?? DateTime(2026, 10);
       final pays = [
@@ -234,6 +236,7 @@ void main() {
           pay(i + 1, d, 200000000 ~/ days.length),
       ];
       final d = LedgerData(
+        prefs: prefs,
         plans: [
           CategoryPlan(
             categoryId: food,
@@ -322,18 +325,18 @@ void main() {
       expect(first(b), 7000000);
       // Money of any kind that comes in cuts a bar: none of it is in the
       // bar before.
+      final row = move(
+        DateTime(2026, 10, 20),
+        salary,
+        checking,
+        1000000,
+        scheduled: true,
+      );
       final gift = of(
         [10],
         on: DateTime(2026, 10, 12),
-        more: [
-          move(
-            DateTime(2026, 10, 20),
-            salary,
-            checking,
-            1000000,
-            scheduled: true,
-          ),
-        ],
+        more: [row],
+        prefs: {incomeExtraKey(row.id): incomeNoPay},
       );
       expect(first(gift), 7000000);
     });
@@ -485,26 +488,6 @@ void main() {
     );
     expect(b.runsOut, (date: DateTime(2027, 4, 20), low: -100000000));
     expect(b.view(BarsAhead.usual).every((x) => x.shortOn == null), isTrue);
-    expect(b.goesUnder(5000000)!.date, DateTime(2027, 4, 20));
-  });
-
-  test('under the amount the person set: the day it gets there', () {
-    final b = bars(
-      ledger(
-        rows: [
-          move(
-            DateTime(2026, 9, 25),
-            checking,
-            rent,
-            60000000,
-            scheduled: true,
-          ),
-        ],
-      ),
-    );
-    expect(b.goesUnder(50000000), (date: DateTime(2026, 9, 25), low: 40000000));
-    expect(b.goesUnder(30000000), isNull);
-    expect(b.goesUnder(0), isNull);
   });
 
   LedgerData weekly(int weeks) => ledger(

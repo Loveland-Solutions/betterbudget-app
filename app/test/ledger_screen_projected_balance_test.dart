@@ -1,5 +1,4 @@
 import 'package:betterbudget/data/database.dart';
-import 'package:betterbudget/domain/forecast.dart' show ForecastFloor;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/ui/balance_header.dart';
@@ -129,7 +128,12 @@ void main() {
     final db = await pumpLedger(tester);
     await paid(tester, db);
     expect(find.text('Projected Balance*'), findsOneWidget);
-    expect(find.text('*Based on budgeted spending. Assumes all “As needed” money is spent.'), findsOneWidget);
+    expect(
+      find.text(
+        '*Based on budgeted spending. Assumes all “As needed” money is spent.',
+      ),
+      findsOneWidget,
+    );
     expect(key('section-forecast'), findsNothing);
     final card = tester.getSize(find.byType(BalanceHeader)).width;
     expect(tester.getSize(key('sum-box')).width, closeTo(card / 3, 1));
@@ -307,39 +311,23 @@ void main() {
     await tidy(tester, db);
   }, tags: 'picture');
 
-  testWidgets('warn under an amount: the bar turns amber (#407)', (
-    tester,
-  ) async {
+  testWidgets('an amount set in Warn under… before it was removed says and '
+      'colors nothing (#874)', (tester) async {
     final db = await pumpLedger(tester);
     await paid(tester, db);
     final checking = (await tester.runAsync(db.loadLedger))!.accounts.values
         .firstWhere((a) => a.name == 'TDB Checking')
         .id;
+    await tester.runAsync(
+      () => db.setPreference('forecast.floor.$checking', '350000000'),
+    );
+    await settle(tester);
+    expect(find.textContaining('Under ₮'), findsNothing);
+    expect(find.byKey(const ValueKey('projected-says')), findsNothing);
     await tester.tap(key('forecast-pick-0'));
     await tester.pumpAndSettle();
-    await tester.tap(key('forecast-warn-under'));
-    await tester.pumpAndSettle();
-    await tester.enterText(key('forecast-warn-under-field'), '3500000');
-    await tester.tap(key('forecast-warn-under-save'));
-    await settle(tester);
-    expect(
-      (await tester.runAsync(db.loadLedger))!
-          .prefs[ForecastFloor.keyOf(checking)],
-      '350000000',
-    );
-    // Under the account in the sidebar, and under the bars.
-    expect(find.textContaining('Under ₮3,500,000 '), findsNWidgets(2));
-    await expectLater(
-      find.byType(LedgerScreen),
-      matchesGoldenFile('goldens/projected_balance_warn.png'),
-    );
-    // Undo takes it away, redo sets it again, and the box turns it off.
-    await tapAndWait(tester, find.text('Undo'));
-    expect(find.text('Warn under…'), findsOneWidget);
-    await redo(tester);
-    await tapAndWait(tester, find.text('Warn under ₮3,500,000'));
-    await tapAndWait(tester, find.text('Turn off the warning'));
-    expect(find.text('Warn under…'), findsOneWidget);
+    expect(key('forecast-sum'), findsOneWidget);
+    expect(find.textContaining('Warn under'), findsNothing);
     await tidy(tester, db);
-  }, tags: 'picture');
+  });
 }

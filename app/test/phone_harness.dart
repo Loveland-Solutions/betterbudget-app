@@ -508,6 +508,30 @@ class ActingSource {
         );
       case PhoneSavePay() || PhoneStopPay() || PhoneNoPay():
         return actOnPay(db, act, now(), _after);
+      case PhoneExpectedPaycheck(
+        :final txn,
+        :final account,
+        :final pay,
+        :final payday,
+      ):
+        final taken = await db.takeAsPay(
+          transactionId: txn,
+          accountId: account,
+          scheduleId: pay,
+          today: now(),
+          payday: payday,
+        );
+        return (
+          snapshot: await _after(),
+          undo: () async {
+            await db.undoTakeAsPay(taken);
+            return _after();
+          },
+          redo: () async {
+            await db.redoTakeAsPay(taken);
+            return _after();
+          },
+        );
       case PhoneSetSpan():
         return actOnSpan(db, act, _after);
       case PhoneSetPrefs():

@@ -37,6 +37,7 @@ import '../domain/budget_amounts.dart';
 import '../domain/combine.dart' show Ask, AskKind, AskSide, Pick;
 import '../domain/forecast.dart';
 import '../domain/forecast_bars.dart';
+import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import '../domain/pay.dart';
@@ -54,7 +55,6 @@ import '../domain/readiness.dart';
 import '../domain/setup.dart';
 import '../domain/spending.dart';
 import '../domain/sync.dart' show MadeHow, SyncKeys, sharedRowId;
-import '../domain/typed_pay.dart';
 import '../import/mapping.dart';
 import '../import/sheet.dart';
 import 'account_words.dart';
@@ -1098,6 +1098,8 @@ class _LedgerScreenState extends State<LedgerScreen>
           )
           ..onProblem = _entryProblem
           ..newCategory = _newCategoryForRow
+          ..incomeChoices = _entryIncome
+          ..payNamed = _payNamed
           ..remembered = (payee, category, pay) => _rememberedSo(
             _entryAccountId ?? _accountId,
             payee,
@@ -1523,6 +1525,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     int? made;
     var lineMade = const <({int id, String name})>[];
     PayTaken? paycheck;
+    var saidBefore = const <String, String?>{};
+    var saidAfter = const <String, String?>{};
     Remembered? remembered;
     try {
       late final int id;
@@ -1567,20 +1571,41 @@ class _LedgerScreenState extends State<LedgerScreen>
                 amount: amount,
                 memo: (d.memo?.trim().isEmpty ?? true) ? null : d.memo!.trim(),
               );
-        // A pay picked in Category: the row is its paycheck. One dated
-        // ahead is only scheduled, and is its paycheck when it comes; the
-        // pick is kept, so its payday isn't expected as well (#867).
-        if (d.payId case final pay?) {
-          if (d.date.isAfter(today)) {
-            await db.setPreference(payForKey(id), '$pay');
-          } else {
-            paycheck = await db.takeAsPay(
-              transactionId: id,
+        // Extra money keeps where it came from. One that couldn't be asked
+        // about while typing is asked about on its row.
+        final income =
+            splits == null && amount > 0 && (d.counter?.isIncome ?? false);
+        if (d.extra) {
+          saidAfter = {incomeExtraKey(id): incomeSource(d.payId)};
+        } else if (income &&
+            d.payday == null &&
+            _entryIncome(
               accountId: here,
-              scheduleId: pay,
-              today: today,
-            );
-          }
+              date: d.date,
+              amount: amount,
+              payId: d.payId,
+            ).isNotEmpty) {
+          saidAfter = {incomeAskKey(id): incomeSource(d.payId)};
+        } else if (income &&
+            d.payday == null &&
+            d.payId != null &&
+            d.date.isAfter(today)) {
+          // No payday is left it could be: it only says who it is from.
+          saidAfter = {incomeExtraKey(id): incomeSource(d.payId)};
+        }
+        if (saidAfter.isNotEmpty) {
+          saidBefore = await db.sayPreferences(saidAfter);
+        }
+        // "Expected paycheck", typed for any day; or a pay picked in
+        // Category with no payday left to ask about.
+        if (d.payId case final pay? when saidAfter.isEmpty) {
+          paycheck = await db.takeAsPay(
+            transactionId: id,
+            accountId: here,
+            scheduleId: pay,
+            today: today,
+            payday: d.payday,
+          );
         }
         // The box under the row: the category remembered for the payee.
         final category = made ?? d.counter?.id;
@@ -1599,10 +1624,12 @@ class _LedgerScreenState extends State<LedgerScreen>
         [?made, for (final m in lineMade) m.id],
         () async {
           if (taken != null) await db.undoTakeAsPay(taken);
+          await db.sayPreferences(saidBefore);
           _expect((await db.softDeleteMany([id])).length == 1);
         },
         () async {
           await db.restoreMany([id]);
+          await db.sayPreferences(saidAfter);
           if (taken != null) await db.redoTakeAsPay(taken);
         },
       );
@@ -1640,9 +1667,12 @@ class _LedgerScreenState extends State<LedgerScreen>
       final holds = kept == null && !d.date.isAfter(today)
           ? _openingsHolding(d, account)
           : const <_OpeningHeld>[];
-      final pay = future ? await _typedPaySaid(id, account) : null;
       final said =
-          madeAny || hidden || kept != null || holds.isNotEmpty || pay != null;
+          madeAny ||
+          hidden ||
+          kept != null ||
+          holds.isNotEmpty ||
+          d.payday != null;
       _did(
         t.ledgerAdded(d.payee),
         undo: pair.undo,
@@ -1656,16 +1686,18 @@ class _LedgerScreenState extends State<LedgerScreen>
                     : t.ledgerTakeOutOfOpening,
                 onTap: () => _takeOutOfOpening(d.date, holds, id),
               )
-            : kept?.more ?? pay?.more,
+            : kept?.more,
         // Whole clauses joined by " · ", as every toast is.
         message: said
             ? [
-                added,
+                if (d.payday case final day?)
+                  t.incomeIsPaycheck(sayDate(t, day))
+                else
+                  added,
                 if (made != null) t.ledgerNewCategory(d.newCategory!),
                 for (final m in lineMade) t.ledgerNewCategory(m.name),
-                if ((madeAny || pay != null) && d.date.isAfter(today))
+                if (madeAny && d.date.isAfter(today))
                   t.ledgerScheduledFor(sayFullDate(t, d.date)),
-                ?pay?.said,
                 if (kept != null) kept.said,
                 if (hidden) t.ledgerNotInThisView,
                 for (final h in holds)
@@ -1696,73 +1728,6 @@ class _LedgerScreenState extends State<LedgerScreen>
       _entryError = e;
       return t.ledgerCouldntSave;
     }
-  }
-
-  /// What to say of income typed ahead, near a payday the app expects by
-  /// itself (#867): that it is counted once, as that pay, or that the pay is
-  /// already expected, each with a button for the other. Null for any other
-  /// row.
-  Future<({String said, ({String label, VoidCallback onTap})? more})?>
-  _typedPaySaid(int txnId, int accountId) async {
-    if (_data?.paySchedules.isEmpty ?? true) return null;
-    final TypedPay? typed;
-    try {
-      typed = typedPays(await db.loadLedger(), accountId, today: today)[txnId];
-    } catch (e) {
-      // The row is saved: only the popup says less.
-      debugPrint('Looking for its payday failed: $e');
-      return null;
-    }
-    if (!mounted || typed == null) return null;
-    final t = context.t;
-    final date = sayDate(t, typed.payday);
-    if (typed.same) {
-      return (
-        said: t.ledgerPayCountedOnce(date),
-        // Picked as that pay: they said so already.
-        more: typed.picked
-            ? null
-            : (
-                label: t.ledgerPayItsExtra,
-                onTap: () => _sayPayFor(
-                  txnId,
-                  payIsExtra,
-                  t.ledgerPayCountedBesides(date),
-                ),
-              ),
-      );
-    }
-    if (typed.come) return null;
-    final pay = typed.pay;
-    return (
-      said: t.ledgerPayAlreadyExpected(
-        _accountMoney(accountId, pay.amountOn(typed.payday)),
-        date,
-      ),
-      more: (
-        label: t.ledgerPayItsTheSame,
-        onTap: () => _sayPayFor(txnId, '${pay.id}', t.ledgerPayCountedAs(date)),
-      ),
-    );
-  }
-
-  /// The popup's button: [value] ([payForKey]) said of the row, with undo.
-  Future<void> _sayPayFor(int txnId, String value, String label) async {
-    final key = payForKey(txnId);
-    final String? was;
-    try {
-      was = await db.preference(key);
-      await db.setPreference(key, value);
-    } catch (e) {
-      if (mounted) _showFailure(context.t.ledgerCouldntSave, error: e);
-      return;
-    }
-    if (!mounted) return;
-    _did(
-      label,
-      undo: () => db.setPreference(key, was),
-      redo: () => db.setPreference(key, value),
-    );
   }
 
   /// [minor] on [accountId]'s side, the way its page says it: on a card,
@@ -2760,7 +2725,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// picked the words, A of three). [line] is what it says, [more] its
   /// tooltip, with how much short. One already below zero shows its
   /// balance in coral there instead.
-  Map<int, ({String line, String more, bool amber})> _runsOut(LedgerData data) {
+  Map<int, ({String line, String more})> _runsOut(LedgerData data) {
     // Worked out once per ledger snapshot (and language), not on every
     // hover or keystroke: it's months of projection per account.
     final t = context.t;
@@ -2776,7 +2741,6 @@ class _LedgerScreenState extends State<LedgerScreen>
             // With late bills counted as due today, the day can be today:
             // "Runs out today", not today's date.
             a.id: (
-              amber: false,
               line: runsOutSays(t, s.date, dateOnly(today)),
               more: s.date == dateOnly(today)
                   ? s.low == 0
@@ -2785,23 +2749,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                   : s.low == 0
                   ? t.planRunsOutZero(sayDate(t, s.date))
                   : t.planRunsOutBy(sayDate(t, s.date), _short(a, s.low)),
-            )
-          // Under the amount the person set, and not running out (#407):
-          // amber, the day it gets there.
-          else if (bars.goesUnder(ForecastFloor.of(data, a)) case final u?)
-            a.id: (
-              amber: true,
-              line: u.date == dateOnly(today)
-                  ? t.forecastUnderToday(_short(a, ForecastFloor.of(data, a)))
-                  : t.forecastUnderOn(
-                      _short(a, ForecastFloor.of(data, a)),
-                      sayDate(t, u.date),
-                    ),
-              more: t.forecastUnderOnTip(
-                sayDate(t, u.date),
-                _short(a, ForecastFloor.of(data, a) - u.low),
-                _short(a, ForecastFloor.of(data, a)),
-              ),
             ),
     };
   }
@@ -2886,42 +2833,15 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (_accountId != accountId || _all) return;
     _endReconcile();
     final bars = forecastBars(data, account, today: today);
-    final floor = ForecastFloor.of(data, account);
-    final day = bars.runsOut?.date ?? bars.goesUnder(floor)?.date;
-    final bar = bars.stretches.where((b) => day != null && b.has(day));
-    if (bar.isEmpty) return;
+    final bar = bars.shortBar;
+    if (bar == null) return;
     _bar = null;
-    _showBar(account, bar.first);
-  }
-
-  /// The amount [a]'s forecast warns under, typed in the box under "Warn
-  /// under" (#407); 0 takes it away. A setting the person changed: a toast,
-  /// and undo and redo.
-  Future<void> _setFloor(AccountInfo a, int amount) async {
-    final key = ForecastFloor.keyOf(a.id);
-    final before = await db.preference(key);
-    final after = amount > 0 ? '$amount' : null;
-    if (before == after) return;
-    try {
-      await db.setPreference(key, after);
-    } catch (e) {
-      if (mounted) _showFailure(context.t.ledgerCouldntSave, error: e);
-      return;
-    }
-    if (!mounted) return;
-    final t = context.t;
-    _did(
-      amount > 0
-          ? t.forecastWarnUnderSet(a.name, roundedIn(context, amount))
-          : t.forecastWarnUnderCleared(a.name),
-      undo: () => db.setPreference(key, before),
-      redo: () => db.setPreference(key, after),
-    );
+    _showBar(account, bar);
   }
 
   LedgerData? _runsOutFor;
   Words? _runsOutWords;
-  Map<int, ({String line, String more, bool amber})> _runsOutCache = const {};
+  Map<int, ({String line, String more})> _runsOutCache = const {};
 
   /// Esc on the new-transaction row: it closes, and ⌘Z works again at
   /// once. The row drops focus on its way out, which left the screen's keys
@@ -3211,6 +3131,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     var lineMade = const <({int id, String name})>[];
     Remembered? remembered;
     PayLeft? left;
+    var saidBefore = const <String, String?>{};
+    var saidAfter = const <String, String?>{};
     // Change the amount… on a reconciled row: the reconciles it takes back,
     // newest first, in the same write as the edit.
     var takenBack = const <ReconcileRecord>[];
@@ -3284,7 +3206,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           // Filed under something else, a paycheck stops being one.
           final category = made ?? d.counter?.id;
           if (row.payScheduleId case final pay?
-              when !row.scheduled &&
+              when !_isOwnPayday(row) &&
                   category != null &&
                   category != row.categoryId) {
             left = await db.leavePay(
@@ -3293,6 +3215,26 @@ class _LedgerScreenState extends State<LedgerScreen>
               scheduleId: pay,
               today: today,
             );
+          }
+          // Marked as income, or come before it was answered for: asked on
+          // the row.
+          final income = _data?.income;
+          final asked = incomeAsked(_data!, row, today: today).isNotEmpty;
+          if (income != null &&
+              d.splits == null &&
+              (category == income.id || asked && category == null)) {
+            saidAfter = asked
+                ? {
+                    if (confirming || !d.date.isAfter(today))
+                      incomeAskKey(row.txnId):
+                          incomeSourceAsked(_data!.prefs, row.txnId) ??
+                          incomeNoPay,
+                  }
+                : row.categoryId != category && row.payScheduleId == null ||
+                      left != null
+                ? _markedIncome(row, income, date: d.date, amount: d.amount)
+                : const {};
+            saidBefore = await db.sayPreferences(saidAfter);
           }
           // The box under the row: the category remembered for the payee.
           if (d.remember && category != null && d.payee.trim().isNotEmpty) {
@@ -3315,15 +3257,6 @@ class _LedgerScreenState extends State<LedgerScreen>
       return t.ledgerCouldntSave;
     }
     // Saved: from here a failure mustn't read as "couldn't save".
-    // Whose paycheck a row typed ahead is, unless Confirm filed it elsewhere.
-    final filed = made ?? d.counter?.id;
-    final arriving =
-        confirming &&
-            over != null &&
-            d.splits == null &&
-            (filed == null || filed == row.categoryId)
-        ? payArriving(over, row, today: today)
-        : null;
     after = await db.snapshot(row.txnId);
     _entry.payeeNames = await db.payeeNames();
     _cancelEdit();
@@ -3342,23 +3275,6 @@ class _LedgerScreenState extends State<LedgerScreen>
       var nextBills = const <int>[];
       final schedule = row.payScheduleId;
       final planned = row.planCategoryId;
-      // Pay typed ahead has come: it is that pay's paycheck, and the payday
-      // it was typed for stops waiting beside it (#867).
-      PayTaken? paycheck;
-      if (arriving != null) {
-        try {
-          paycheck = await db.takeAsPay(
-            transactionId: row.txnId,
-            accountId: row.accountId,
-            scheduleId: arriving.pay,
-            payday: arriving.payday,
-            today: today,
-          );
-        } catch (e) {
-          debugPrint('Taking it as the paycheck failed: $e');
-        }
-      }
-      final came = paycheck;
       if (schedule != null) {
         try {
           next = await db.ensurePaydays(today, only: schedule);
@@ -3378,10 +3294,10 @@ class _LedgerScreenState extends State<LedgerScreen>
         // One action: the confirm, any rest still owed and the next payday
         // or bill come and go together.
         () => db.transaction(() async {
-          if (came != null) await db.undoTakeAsPay(came);
           await db.dropPaydays(next);
           await db.dropPlanBills(nextBills);
           await owed.undo();
+          await db.sayPreferences(saidBefore);
           await db.restoreSnapshot(before);
           if (owedId case final id?) {
             _expect((await db.softDeleteMany([id])).length == 1);
@@ -3389,9 +3305,9 @@ class _LedgerScreenState extends State<LedgerScreen>
         }),
         () => db.transaction(() async {
           await db.restoreSnapshot(after);
+          await db.sayPreferences(saidAfter);
           if (owedId case final id?) await db.restoreMany([id]);
           await owed.redo();
-          if (came != null) await db.redoTakeAsPay(came);
           if (schedule != null) await db.bringBackPaydays(next, schedule);
           if (planned != null) {
             await db.bringBackPlanBills(nextBills, planned);
@@ -3444,6 +3360,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         if (join != null) await db.undoTransferJoin(join);
         if (bankKept != null) await db.undoKeepBankSide(bankKept);
         await db.restoreSnapshot(before);
+        await db.sayPreferences(saidBefore);
         if (gone != null) await db.undoLeavePay(gone);
         for (final r in taken.reversed) {
           await db.relock(r);
@@ -3454,6 +3371,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           await db.unreconcile(r);
         }
         await db.restoreSnapshot(after);
+        await db.sayPreferences(saidAfter);
         if (join != null) await db.redoTransferJoin(join);
         if (bankKept != null) await db.redoKeepBankSide(bankKept);
         if (gone != null) await db.redoLeavePay(gone);
@@ -3469,21 +3387,12 @@ class _LedgerScreenState extends State<LedgerScreen>
       _openingsToPutBack(row.txnId, before, after),
     );
     final also = billsOwedWords(t, _data, owed);
-    // Only when what decides it changed: a new memo says nothing of pay.
-    final pay =
-        d.date.isAfter(today) &&
-            (d.date != row.date ||
-                (d.amount ?? row.amount) != row.amount ||
-                d.payee != (row.txnPayee ?? '') ||
-                (made ?? d.counter?.id ?? row.categoryId) != row.categoryId)
-        ? await _typedPaySaid(row.txnId, row.accountId)
-        : null;
     _did(
       t.ledgerEdited(name),
       undo: pair.undo,
       redo: pair.redo,
       detail: kept == null ? null : d.payee,
-      more: kept?.more ?? back.more ?? pay?.more,
+      more: kept?.more ?? back.more,
       // Whole clauses joined by " · ", as every toast is.
       message: [
         nowScheduled
@@ -3503,7 +3412,6 @@ class _LedgerScreenState extends State<LedgerScreen>
           ),
         ...also,
         ...back.said,
-        ?pay?.said,
       ].join(' · '),
     );
     _light(row.txnId);
@@ -4099,6 +4007,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     final previous = <int, Map<int, int>>{};
     final leftPay = <PayLeft>[];
+    final saidAfter = <String, String?>{};
+    var saidBefore = const <String, String?>{};
     final BillsOwed owed;
     try {
       (done: _, :owed) = await db.refiling(
@@ -4114,7 +4024,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           }
           // A paycheck filed elsewhere is no longer that pay's, as for one row.
           for (final r in rows) {
-            if (r.scheduled ||
+            if (_isOwnPayday(r) ||
                 r.payScheduleId == null ||
                 !(previous[r.accountId]?.containsKey(r.txnId) ?? false)) {
               continue;
@@ -4128,6 +4038,14 @@ class _LedgerScreenState extends State<LedgerScreen>
               ),
             );
           }
+          for (final r in rows) {
+            if (_isOwnPayday(r) ||
+                !(previous[r.accountId]?.containsKey(r.txnId) ?? false)) {
+              continue;
+            }
+            saidAfter.addAll(_markedIncome(r, c));
+          }
+          saidBefore = await db.sayPreferences(saidAfter);
         },
       );
     } catch (e) {
@@ -4161,6 +4079,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         for (final gone in leftPay.reversed) {
           await db.undoLeavePay(gone);
         }
+        await db.sayPreferences(saidBefore);
       }),
       redo: () => db.transaction(() async {
         for (final MapEntry(key: account, value: before) in previous.entries) {
@@ -4176,6 +4095,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         for (final gone in leftPay) {
           await db.redoLeavePay(gone);
         }
+        await db.sayPreferences(saidAfter);
         await owed.redo();
       }),
     );
@@ -5208,14 +5128,9 @@ class _LedgerScreenState extends State<LedgerScreen>
         _did(
           t.ledgerPaySaved,
           toast: toast,
-          message: [
-            payday == null
-                ? t.ledgerPaySaved
-                : t.ledgerPaySavedNext(sayFullDate(t, payday.date)),
-            // Said, since it's the user's own row that went.
-            if (change.replaced.isNotEmpty)
-              t.ledgerPayReplaced(change.replaced.length),
-          ].join(' · '),
+          message: payday == null
+              ? t.ledgerPaySaved
+              : t.ledgerPaySavedNext(sayFullDate(t, payday.date)),
           undo: () async {
             await db.undoPayChange(change);
             if (wasNone != null) {
@@ -5621,8 +5536,14 @@ class _LedgerScreenState extends State<LedgerScreen>
                 onBulkMove: (rows, to, left) => _bulkMove(data, rows, to, left),
                 onBulkDelete: _bulkDelete,
                 pays: _payChoices(data),
-                payOf: (r) => payPicked(data, r)?.id,
                 onSetPay: _setPay,
+                income: (
+                  asked: (r) => incomeAsked(data, r, today: today),
+                  from: (r) => incomeFrom(data, r),
+                  named: _payNamed,
+                  onExpected: _expectedPaycheck,
+                  onExtra: _extraMoney,
+                ),
               ),
             ),
           ),
@@ -5728,21 +5649,20 @@ class _LedgerScreenState extends State<LedgerScreen>
     RegisterRow r,
     AccountInfo c, {
     bool remember = false,
+    PaySchedule? from,
   }) async {
     final t = context.t;
     final over = _loaded;
     final which = _rowLine(t, r);
-    final waiting = remember ? _alwaysWaiting(r, c) : null;
-    final pay = r.scheduled ? null : r.payScheduleId;
-    // A pay picked for a row typed ahead (#867) goes with any other pick,
-    // plain Income too.
-    final picked = _data == null ? null : payPicked(_data!, r)?.id;
-    Future<void> pick(int? id) async {
-      if (picked != null) {
-        await db.setPreference(payForKey(r.txnId), id?.toString());
-      }
-    }
-
+    final waiting = remember ? _alwaysWaiting(r, c, pay: from) : null;
+    final pay = _isOwnPayday(r) ? null : r.payScheduleId;
+    final name = from == null || _data == null
+        ? c.name
+        : _payLabel(t, _data!, from);
+    final saidAfter = pay != r.payScheduleId
+        ? const <String, String?>{}
+        : _markedIncome(r, c, from: from?.id);
+    var saidBefore = const <String, String?>{};
     final Map<int, int> previous;
     final BillsOwed owed;
     PayLeft? left;
@@ -5756,7 +5676,6 @@ class _LedgerScreenState extends State<LedgerScreen>
             accountId: r.accountId,
             categoryId: c.id,
           );
-          await pick(null);
           if (pay != null) {
             left = await db.leavePay(
               transactionId: r.txnId,
@@ -5764,6 +5683,9 @@ class _LedgerScreenState extends State<LedgerScreen>
               scheduleId: pay,
               today: today,
             );
+          }
+          if (previous.isNotEmpty || left != null || from != null) {
+            saidBefore = await db.sayPreferences(saidAfter);
           }
           return previous;
         },
@@ -5777,11 +5699,11 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (!mounted) return;
     Future<void> undo() => db.transaction(() async {
       await owed.undo();
+      await db.sayPreferences(saidBefore);
       _expect(
         (await db.restoreCategories(previous, r.accountId)).length ==
             previous.length,
       );
-      await pick(picked);
       if (gone != null) await db.undoLeavePay(gone);
     });
     Future<void> redo() => db.transaction(() async {
@@ -5793,11 +5715,14 @@ class _LedgerScreenState extends State<LedgerScreen>
             )).length ==
             previous.length,
       );
-      await pick(null);
       if (gone != null) await db.redoLeavePay(gone);
+      if (saidBefore.isNotEmpty) await db.sayPreferences(saidAfter);
       await owed.redo();
     });
-    final changed = previous.isNotEmpty || gone != null || picked != null;
+    final changed =
+        previous.isNotEmpty ||
+        gone != null ||
+        saidBefore.entries.any((e) => saidAfter[e.key] != e.value);
     final also = billsOwedWords(t, _data, owed);
     if (waiting != null) {
       // Ticked, and something to remember: the row (if it changed) and
@@ -5806,20 +5731,21 @@ class _LedgerScreenState extends State<LedgerScreen>
         accountId: r.accountId,
         payee: (r.txnPayee ?? '').trim(),
         category: c,
-        label: c.name,
+        pay: from,
+        label: name,
         waiting: waiting,
         also: also,
         row: changed
-            ? (said: t.ledgerFiledUnder(c.name), undo: undo, redo: redo)
+            ? (said: t.ledgerFiledUnder(name), undo: undo, redo: redo)
             : null,
       );
     } else if (changed) {
-      final label = t.ledgerFiledUnder(c.name);
+      final label = t.ledgerFiledUnder(name);
       _did(
         label,
         message: [label, ...also].join(' · '),
         detail: which,
-        more: _alwaysOffer(r, c),
+        more: _alwaysOffer(r, c, pay: from, label: name),
         undo: undo,
         redo: redo,
       );
@@ -5857,6 +5783,124 @@ class _LedgerScreenState extends State<LedgerScreen>
         : t.rowsIncomeFrom(title);
   }
 
+  // ---------- expected paycheck, or extra money ----------
+
+  /// What income typed in the new-transaction row could be a paycheck of.
+  List<IncomeChoice> _entryIncome({
+    int? accountId,
+    required DateTime date,
+    int? amount,
+    int? payId,
+  }) {
+    final data = _data, account = accountId ?? _accountId;
+    if (data == null || account == null) return const [];
+    return incomeChoices(
+      data,
+      accountId: account,
+      date: date,
+      today: today,
+      amount: amount,
+      from: payId,
+    );
+  }
+
+  String _payNamed(PaySchedule p) => switch (_data) {
+    final data? => payTitle(context.t, data, p),
+    null => '',
+  };
+
+  /// A payday the app scheduled itself, not a paycheck typed ahead.
+  bool _isOwnPayday(RegisterRow r) =>
+      r.scheduled &&
+      r.payScheduleId != null &&
+      saidPayday(_data?.prefs ?? const {}, r.txnId) == null;
+
+  /// The settings of [r] as it is filed under [c]: under Income, with a
+  /// paycheck it could be, it is still to be asked about.
+  Map<String, String?> _markedIncome(
+    RegisterRow r,
+    AccountInfo c, {
+    int? from,
+    DateTime? date,
+    int? amount,
+  }) {
+    final data = _data;
+    if (data == null || !c.isIncome || r.kind != RowKind.simple) {
+      return const {};
+    }
+    final on = date ?? r.date, money = amount ?? r.amount;
+    final asks =
+        money > 0 &&
+        (!on.isAfter(today) || from != null) &&
+        incomeChoices(
+          data,
+          accountId: r.accountId,
+          date: on,
+          today: today,
+          amount: money,
+          from: from,
+          but: r.txnId,
+        ).isNotEmpty;
+    return {
+      incomeExtraKey(r.txnId): !asks && from != null && r.scheduled
+          ? incomeSource(from)
+          : null,
+      incomeAskKey(r.txnId): asks ? incomeSource(from) : null,
+    };
+  }
+
+  /// "Expected paycheck, 09.25" on a row: it takes that payday's place.
+  Future<void> _expectedPaycheck(RegisterRow r, IncomeChoice c) async {
+    final t = context.t;
+    final PayTaken taken;
+    try {
+      taken = await db.takeAsPay(
+        transactionId: r.txnId,
+        accountId: r.accountId,
+        scheduleId: c.pay.id,
+        today: today,
+        payday: c.payday,
+      );
+    } catch (e) {
+      debugPrint('Paycheck failed: $e');
+      if (mounted) _showFailure(t.ledgerCouldntSave, error: e);
+      return;
+    }
+    if (!mounted) return;
+    _did(
+      t.incomeIsPaycheck(sayDate(t, c.payday)),
+      detail: _rowLine(t, r),
+      undo: () => db.undoTakeAsPay(taken),
+      redo: () => db.redoTakeAsPay(taken),
+    );
+  }
+
+  /// "Extra money" on a row: it stays as it is, with where it came from,
+  /// and the paycheck is still expected.
+  Future<void> _extraMoney(RegisterRow r) async {
+    final t = context.t;
+    final after = {
+      incomeExtraKey(r.txnId):
+          incomeSourceAsked(_data?.prefs ?? const {}, r.txnId) ?? incomeNoPay,
+      incomeAskKey(r.txnId): null,
+    };
+    final Map<String, String?> before;
+    try {
+      before = await db.sayPreferences(after);
+    } catch (e) {
+      debugPrint('Extra money failed: $e');
+      if (mounted) _showFailure(t.ledgerCouldntSave, error: e);
+      return;
+    }
+    if (!mounted) return;
+    _did(
+      t.incomeExtra,
+      detail: _rowLine(t, r),
+      undo: () => db.sayPreferences(before),
+      redo: () => db.sayPreferences(after),
+    );
+  }
+
   /// A pay picked from a row's dropdown: the row is that pay's paycheck
   /// (owner, 2026-10-06). The Income tab counts it as received and the
   /// payday it stands for stops being expected.
@@ -5870,39 +5914,44 @@ class _LedgerScreenState extends State<LedgerScreen>
     final pay = data?.payScheduleById(payId);
     final income = data?.income;
     if (data == null || pay == null || income == null) return;
+    if (r.payScheduleId == payId) {
+      // Its paycheck already: only the box has something to do.
+      final waiting = remember ? _alwaysWaiting(r, income, pay: pay) : null;
+      if (waiting == null) return;
+      return _alwaysFile(
+        accountId: r.accountId,
+        payee: (r.txnPayee ?? '').trim(),
+        category: income,
+        pay: pay,
+        label: _payLabel(context.t, data, pay),
+        waiting: waiting,
+      );
+    }
+    // Is it the expected paycheck, or extra money? Asked on the row. The
+    // app's own payday, still scheduled, is a paycheck whoever's it is.
+    // One still scheduled that no payday is left for says who it's from.
+    if ((r.payScheduleId == null || !_isOwnPayday(r)) &&
+        (r.scheduled ||
+            incomeChoices(
+              data,
+              accountId: r.accountId,
+              date: r.date,
+              today: today,
+              amount: r.amount,
+              from: payId,
+              but: r.txnId,
+            ).isNotEmpty)) {
+      return _setCategory(r, income, remember: remember, from: pay);
+    }
     final waiting = remember ? _alwaysWaiting(r, income, pay: pay) : null;
-    final Future<void> Function() undo, redo;
+    final PayTaken taken;
     try {
-      if (r.scheduled && r.payScheduleId == null) {
-        // Typed ahead: only scheduled, so its payday is counted once now and
-        // it is the paycheck when it comes (#867).
-        final key = payForKey(r.txnId);
-        final was = data.prefs[key];
-        var before = <int, int>{};
-        Future<void> write() => db.transaction(() async {
-          before = await db.setCategoryMany(
-            transactionIds: [r.txnId],
-            accountId: r.accountId,
-            categoryId: pay.categoryId,
-          );
-          await db.setPreference(key, '$payId');
-        });
-        await write();
-        undo = () => db.transaction(() async {
-          await db.setPreference(key, was);
-          await db.restoreCategories(before, r.accountId);
-        });
-        redo = write;
-      } else {
-        final taken = await db.takeAsPay(
-          transactionId: r.txnId,
-          accountId: r.accountId,
-          scheduleId: payId,
-          today: today,
-        );
-        undo = () => db.undoTakeAsPay(taken);
-        redo = () => db.redoTakeAsPay(taken);
-      }
+      taken = await db.takeAsPay(
+        transactionId: r.txnId,
+        accountId: r.accountId,
+        scheduleId: payId,
+        today: today,
+      );
     } catch (e) {
       debugPrint('Paycheck failed: $e');
       if (mounted) _showFailure(t.ledgerCouldntChangeCategory, error: e);
@@ -5918,7 +5967,11 @@ class _LedgerScreenState extends State<LedgerScreen>
         pay: pay,
         label: label,
         waiting: waiting,
-        row: (said: t.ledgerFiledUnder(label), undo: undo, redo: redo),
+        row: (
+          said: t.ledgerFiledUnder(label),
+          undo: () => db.undoTakeAsPay(taken),
+          redo: () => db.redoTakeAsPay(taken),
+        ),
       );
       return;
     }
@@ -5926,8 +5979,8 @@ class _LedgerScreenState extends State<LedgerScreen>
       t.ledgerFiledUnder(label),
       detail: _rowLine(t, r),
       more: _alwaysOffer(r, income, pay: pay, label: label),
-      undo: undo,
-      redo: redo,
+      undo: () => db.undoTakeAsPay(taken),
+      redo: () => db.redoTakeAsPay(taken),
     );
   }
 
@@ -9346,7 +9399,6 @@ class _LedgerScreenState extends State<LedgerScreen>
         : _forecastFor(data, account, span: ForecastSpan.payPeriod);
     final payPeriodEnd = byPay?.payday != null ? byPay!.end : null;
     final ahead = _ahead(data);
-    final floor = ForecastFloor.of(data, account);
     final bars = hasForecastBars(account)
         ? forecastBars(
             data,
@@ -9455,7 +9507,6 @@ class _LedgerScreenState extends State<LedgerScreen>
               owed: account.isOwed,
               summary: summary,
               forecast: forecast,
-              floor: floor,
               // A category in use with a plan or an amount assigned; one
               // archived or deleted isn't the budget any more.
               maybePaid: maybePaid.length,
@@ -9558,7 +9609,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                   : ProjectedBalance(
                       bars: bars,
                       ahead: ahead,
-                      floor: floor,
                       open: bar,
                       onAhead: _setAhead,
                       onBar: (b) => _showBar(account, b),
@@ -9586,10 +9636,8 @@ class _LedgerScreenState extends State<LedgerScreen>
                       account: account,
                       bars: bars!,
                       bar: bar,
-                      floor: floor,
                       onBack: _closeBar,
                       onOpenRow: _openScheduled,
-                      onWarnUnder: (v) => _setFloor(account, v),
                       maybePaid: maybePaid.length,
                       onShowMaybePaid: maybePaid.isEmpty
                           ? null
@@ -9729,8 +9777,14 @@ class _LedgerScreenState extends State<LedgerScreen>
                               _bulkMove(data, rows, to, left),
                           onBulkDelete: _bulkDelete,
                           pays: _payChoices(data, into: account.id),
-                          payOf: (r) => payPicked(data, r)?.id,
                           onSetPay: _setPay,
+                          income: (
+                            asked: (r) => incomeAsked(data, r, today: today),
+                            from: (r) => incomeFrom(data, r),
+                            named: _payNamed,
+                            onExpected: _expectedPaycheck,
+                            onExtra: _extraMoney,
+                          ),
                         ),
                       ),
                     ),
@@ -9824,7 +9878,7 @@ class _Sidebar extends StatelessWidget {
 
   /// Accounts whose forecast goes below zero within a year, each with
   /// the warning's line and its tooltip.
-  final Map<int, ({String line, String more, bool amber})> runsOut;
+  final Map<int, ({String line, String more})> runsOut;
 
   /// Beside Ledger while the accounts are folded away: the first day a
   /// bank account runs out; null while none does.
@@ -10016,10 +10070,6 @@ class _Sidebar extends StatelessWidget {
                                                   runsOut: runsOut[a.id],
                                                   onRunsOut: () =>
                                                       onForecast(a.id),
-                                                  floor: ForecastFloor.of(
-                                                    data,
-                                                    a,
-                                                  ),
                                                   balance: data.balanceOf(a.id),
                                                   active: a.id == selected,
                                                   onTap: () => onSelect(a.id),
@@ -11743,20 +11793,17 @@ class _AccountTile extends StatefulWidget {
     required this.actions,
     this.runsOut,
     this.onRunsOut,
-    this.floor = 0,
   });
   final AccountInfo account;
   final int balance;
 
-  /// The amount to be warned under (#407): the balance is amber below it.
-  final int floor;
   final bool active;
   final VoidCallback onTap;
   final _AccountActions actions;
 
   /// Its forecast goes below zero within a year: what the line under its
   /// balance says, and that line's tooltip.
-  final ({String line, String more, bool amber})? runsOut;
+  final ({String line, String more})? runsOut;
 
   /// A click on that warning: the forecast it comes from.
   final VoidCallback? onRunsOut;
@@ -11828,8 +11875,6 @@ class _AccountTileState extends State<_AccountTile> {
                 12.5,
                 color: !widget.account.isOwed && widget.balance < 0
                     ? Mid.sideCoral
-                    : widget.floor > 0 && widget.balance < widget.floor
-                    ? Mid.sun
                     // The account being worked in reads clearly on its
                     // highlight; the others stay quiet.
                     : (widget.active || hover ? Mid.sideInk2 : Mid.sideInk3),
@@ -11848,17 +11893,12 @@ class _AccountTileState extends State<_AccountTile> {
                   builder: (over) => Text(
                     why.line,
                     key: ValueKey('runs-out-${widget.account.id}'),
-                    // An amount and a date: a second line rather than cut.
-                    maxLines: why.amber ? 2 : 1,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style:
-                        onest(
-                          12.5,
-                          color: why.amber ? Mid.sun : Mid.sideCoral,
-                          tabular: true,
-                        ).copyWith(
+                    style: onest(12.5, color: Mid.sideCoral, tabular: true)
+                        .copyWith(
                           decoration: over ? TextDecoration.underline : null,
-                          decorationColor: why.amber ? Mid.sun : Mid.sideCoral,
+                          decorationColor: Mid.sideCoral,
                         ),
                   ),
                 ),

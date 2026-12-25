@@ -6,12 +6,15 @@ import 'package:flutter/services.dart';
 
 import '../domain/budget.dart'
     show BillFit, BillPayment, billPaidPart, categoryTakes, isUncategorized;
+import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
+import '../domain/pay.dart';
 import '../domain/sync.dart' show MadeHow;
 import 'category_lines.dart';
 import 'data_words.dart';
 import 'entry_row.dart';
+import 'income_ask_line.dart';
 import 'language.dart';
 import 'theme.dart';
 
@@ -143,6 +146,17 @@ extension on String {
   T let<T>(T Function(String) f) => f(this);
 }
 
+/// What the register asks about income on a row: the paychecks it could be
+/// (none: no question), the pay it came from, what a pay is called, and the
+/// answers.
+typedef IncomeActions = ({
+  List<IncomeChoice> Function(RegisterRow row) asked,
+  int? Function(RegisterRow row) from,
+  String Function(PaySchedule pay) named,
+  void Function(RegisterRow row, IncomeChoice choice) onExpected,
+  void Function(RegisterRow row) onExtra,
+});
+
 /// Everything the register can ask the screen to do.
 class RegisterActions {
   const RegisterActions({
@@ -159,8 +173,8 @@ class RegisterActions {
     required this.onUnreconcile,
     required this.onMove,
     this.pays = const [],
-    this.payOf,
     this.onSetPay,
+    this.income,
     this.onSetPayRemembering,
     this.onSetCategoryRemembering,
     this.onBillPaid,
@@ -225,10 +239,11 @@ class RegisterActions {
   /// Loveland Solutions"), and the account it's paid into. Picking one on
   /// a row of money in makes the row that pay's paycheck.
   final List<({int id, int accountId, String label})> pays;
-
-  /// The pay picked for a row typed ahead (#867), not its paycheck yet.
-  final int? Function(RegisterRow row)? payOf;
   final void Function(RegisterRow row, int payId)? onSetPay;
+
+  /// Where income came from, and whether it's the expected paycheck or
+  /// extra money, asked on its row (`income_ask.dart`).
+  final IncomeActions? income;
   final void Function(RegisterRow row, int payId)? onSetPayRemembering;
 
   final ValueChanged<RegisterFilter> onFilter;
@@ -366,12 +381,14 @@ List<({int id, int accountId, String label})> paysFor(
       ]
     : const [];
 
-/// What a row's category chip says: its pay's name when it's a paycheck.
-String categoryShown(RegisterRow r, RegisterActions actions) {
-  final pay = r.payScheduleId ?? actions.payOf?.call(r);
-  return actions.pays.where((p) => p.id == pay).firstOrNull?.label ??
-      r.categoryLabel;
-}
+/// What a row's category chip says: the name of the pay it came from, its
+/// paycheck or not (owner, 2026-12-26: "that's where it came from").
+String categoryShown(RegisterRow r, RegisterActions actions) =>
+    actions.pays
+        .where((p) => p.id == (actions.income?.from(r) ?? r.payScheduleId))
+        .firstOrNull
+        ?.label ??
+    r.categoryLabel;
 
 /// The transaction open for editing, if any.
 typedef RegisterEditing = ({
@@ -750,6 +767,36 @@ class RegisterPanel extends StatelessWidget {
       );
     }
 
+    // Only a pay with a name says more than "Income" does.
+    String? scheduledCategory(RegisterRow r) {
+      if (actions.income?.from(r) == null) return null;
+      final said = categoryShown(r, actions);
+      return said == t.rowsIncomePaycheck ? null : said;
+    }
+
+    // "Is this your expected paycheck, or extra money?", under its row.
+    Widget? askLine(RegisterRow r) {
+      final income = actions.income;
+      if (income == null || through != null) return null;
+      final asks = income.asked(r);
+      if (asks.isEmpty) return null;
+      return Padding(
+        // From where Payee begins, as in the new row.
+        padding: const EdgeInsets.only(
+          top: 2,
+          bottom: 8,
+          left: Cols.check + Cols.bank + Cols.mark + 2 * Cols.gap + Cols.date,
+        ),
+        child: IncomeAskLine(
+          key: ValueKey('income-ask-${r.txnId}'),
+          choices: asks,
+          named: income.named,
+          onExpected: (c) => income.onExpected(r, c),
+          onExtra: () => income.onExtra(r),
+        ),
+      );
+    }
+
     Widget? editor(RegisterRow r) {
       final e = editing;
       if (e == null || e.txnId != r.txnId) return null;
@@ -852,6 +899,7 @@ class RegisterPanel extends StatelessWidget {
         striped: i.isOdd,
         pointed: isPointed ?? r.txnId == pointed,
         reconciling: through != null,
+        ask: isPointed == true ? null : askLine(r),
         bar: bar(r),
         onTap: (field) => tap(r.txnId, field),
         onToggleCleared: () => actions.onToggleCleared(r),
@@ -904,7 +952,8 @@ class RegisterPanel extends StatelessWidget {
                   onConfirm: () => actions.onConfirm(r),
                   extra: null,
                   accountName: _accountOf(r),
-                  paid: paidLine(r, open: false),
+                  category: scheduledCategory(r),
+                  paid: paidLine(r, open: false) ?? askLine(r),
                   bar: bar(r),
                   onTap: () => tap(r.txnId),
                 ),
@@ -952,7 +1001,8 @@ class RegisterPanel extends StatelessWidget {
                   accountName: _accountOf(next),
                   overdueMore: late > 1 ? t.rowsMoreOverdue(late - 1) : null,
                   onMore: () => actions.onFilter(RegisterFilter.scheduled),
-                  paid: paidLine(next, open: false),
+                  category: scheduledCategory(next),
+                  paid: paidLine(next, open: false) ?? askLine(next),
                   bar: bar(next),
                   onTap: () => tap(next.txnId),
                 ),
@@ -969,7 +1019,8 @@ class RegisterPanel extends StatelessWidget {
                     onConfirm: () => actions.onConfirm(r),
                     extra: null,
                     accountName: _accountOf(r),
-                    paid: paidLine(r, open: false),
+                    category: scheduledCategory(r),
+                    paid: paidLine(r, open: false) ?? askLine(r),
                     bar: bar(r),
                     onTap: () => tap(r.txnId),
                   ),
@@ -1997,6 +2048,7 @@ class _PostedRow extends StatelessWidget {
     required this.striped,
     this.pointed = false,
     required this.reconciling,
+    this.ask,
     required this.bar,
     required this.onTap,
     required this.onToggleCleared,
@@ -2047,6 +2099,9 @@ class _PostedRow extends StatelessWidget {
   final bool reconciling;
 
   /// The row's actions, attached under it while it's selected.
+
+  /// "Is this your expected paycheck, or extra money?"
+  final Widget? ask;
   final Widget? bar;
 
   /// Which cell was clicked, so a double-click edits that field.
@@ -2402,6 +2457,7 @@ class _PostedRow extends StatelessWidget {
                     ),
                   ]),
                 ),
+                ?ask,
                 ?bar,
               ],
             ),
@@ -2522,7 +2578,11 @@ class _ScheduledRow extends StatelessWidget {
     this.accountName,
     this.overdueMore,
     this.paid,
+    this.category,
   });
+
+  /// "Income · Altan Gadas": what it says when income is from a pay set up.
+  final String? category;
 
   /// "Looks paid · …": a row already in that looks to have paid this bill.
   final Widget? paid;
@@ -2666,7 +2726,7 @@ class _ScheduledRow extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             child: Text(
-                              rowCategory(t, r),
+                              category ?? rowCategory(t, r),
                               style: onest(12.5, color: Mid.ink3),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

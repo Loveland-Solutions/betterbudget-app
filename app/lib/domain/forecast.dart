@@ -6,11 +6,11 @@ import 'budget.dart'
         nextBudgetPeriod,
         previousBudgetPeriod,
         typeOf;
+import 'income_ask.dart';
 import 'ledger.dart';
 import 'loan_by_hand.dart';
 import 'pay.dart';
 import 'readiness.dart' show ReadyKeys, isSafetyNet, parseGoalMoved;
-import 'typed_pay.dart';
 
 /// How far the forecast looks (owner's request, 2026-10-05): through the
 /// next pay period, as it always has, a fixed span from today, or a day
@@ -111,27 +111,6 @@ abstract final class ForecastWorst {
   static bool funds(LedgerData data) => data.prefs[fundsKey] == 'yes';
 }
 
-/// The amount a person asked to be warned under, one per account (owner,
-/// 2026-11-09, #407: "Maybe have an amber warning when we hit a certain
-/// amount"; the amber line picked 2026-12-19). Kept in the ledger's
-/// preferences, so the phone and every computer warn alike. A card or loan
-/// (its line is what's owed) and a cash wallet (filled from the bank) have
-/// none.
-abstract final class ForecastFloor {
-  static const prefix = 'forecast.floor.';
-  static String keyOf(int accountId) => '$prefix$accountId';
-
-  /// What [account] is to be warned under, in minor units; 0 for none.
-  static int of(LedgerData data, AccountInfo account) {
-    if (!offeredFor(account)) return 0;
-    final v = int.tryParse(data.prefs[keyOf(account.id)] ?? '') ?? 0;
-    return v > 0 ? v : 0;
-  }
-
-  static bool offeredFor(AccountInfo account) =>
-      !account.isOwed && !account.isCash;
-}
-
 /// Only the next payday of a pay schedule, and the next bill of a plan,
 /// is ever scheduled. A forecast that looks further needs the ones after:
 /// each as a copy of its scheduled row, dated when it will come, through
@@ -143,14 +122,37 @@ List<RegisterRow> projectScheduled(
   required PaySchedule? Function(int? id) payById,
   required CategoryPlan? Function(int categoryId) planOf,
   Set<DateTime> Function(CategoryPlan plan)? skipped,
+
+  /// The payday a paycheck typed by hand is ([saidPayday]).
+  DateTime? Function(int txnId)? said,
+
+  /// The pays still going: one that was stopped has no paydays after those
+  /// already scheduled.
+  List<PaySchedule>? pays,
 }) {
   const atMost = 400;
   // From the latest scheduled one of each: an overdue payday beside the
   // next one mustn't project the same dates twice.
-  final paydays = <int, RegisterRow>{}, bills = <int, RegisterRow>{};
+  // A paycheck typed for a payday further on holds its own day only, and
+  // the ones before it still come.
+  final paydays = <int, RegisterRow>{}, held = <int, Set<DateTime>>{};
+  final bills = <int, RegisterRow>{};
   for (final r in scheduled) {
     if (r.payScheduleId case final id? when r.amount > 0) {
-      if ((paydays[id]?.date.isBefore(r.date)) ?? true) paydays[id] = r;
+      final day = said?.call(r.txnId);
+      if (day != null) {
+        (held[id] ??= {}).add(payById(id)?.plannedFor(day) ?? day);
+      }
+      final was = paydays[id];
+      final typed = day != null;
+      final wasTyped = was != null && said?.call(was.txnId) != null;
+      if (was == null ||
+          (typed == wasTyped
+              // Of two typed, the paydays go on from the first.
+              ? (typed ? r.date.isBefore(was.date) : was.date.isBefore(r.date))
+              : wasTyped)) {
+        paydays[id] = r;
+      }
     } else if (r.planCategoryId case final id? when r.amount < 0) {
       if ((bills[id]?.date.isBefore(r.date)) ?? true) bills[id] = r;
     }
@@ -158,14 +160,21 @@ List<RegisterRow> projectScheduled(
   final out = <RegisterRow>[];
   for (final MapEntry(key: id, value: r) in paydays.entries) {
     final pay = payById(id);
-    if (pay == null) continue;
+    if (pay == null || !(pays?.any((p) => p.id == id) ?? true)) continue;
+    // Typed before the pay went into another account: the paydays after it
+    // go there.
+    if (said?.call(r.txnId) != null && pay.accountId != r.accountId) continue;
     // From the payday it was planned as, like the one the app schedules
     // after it's confirmed.
-    var d = pay.plannedFor(r.date, paid: r.amount);
+    final own = said?.call(r.txnId);
+    var d = own == null
+        ? pay.plannedFor(r.date, paid: r.amount)
+        : pay.plannedFor(own);
     for (var i = 0; i < atMost; i++) {
       d = pay.nextAfter(d);
       if (d.isAfter(until)) break;
-      if (!d.isAfter(r.date)) continue;
+      if (own == null && !d.isAfter(r.date)) continue;
+      if (held[id]?.contains(d) ?? false) continue;
       out.add(r.copyWith(date: d, amount: pay.amountOn(d), projected: true));
     }
   }
@@ -512,17 +521,20 @@ _MoneyIn _moneyIn(
   final late = <int>{};
   var paidOn = <DateTime>[];
   for (final id in ids) {
-    final once = PayOnce(data, id, today: start);
-    final expected = once.without(data.registerFor(id).scheduled);
+    final expected = withoutAsked(
+      data,
+      data.registerFor(id).scheduled,
+      today: start,
+    );
     for (final r in [
-      ...once.dated(expected),
-      ...once.dated(
-        projectScheduled(
-          expected,
-          until: once.reach(end),
-          payById: data.payScheduleById,
-          planOf: (_) => null,
-        ),
+      ...withoutMaybeIn(data, id, expected, today: start),
+      ...projectScheduled(
+        expected,
+        until: end,
+        payById: data.payScheduleById,
+        planOf: (_) => null,
+        said: (id) => saidPayday(data.prefs, id),
+        pays: data.paySchedules,
       ),
     ]) {
       if (r.amount <= 0) continue;
@@ -1174,10 +1186,12 @@ List<({DateTime date, int amount})> projectFunding(
     ];
     // With every later copy of its bills, for the bars (code review, #405):
     // only the next of each is scheduled.
-    // Pay typed by hand into it is its payday's, expected once (#867).
-    final once = PayOnce(data, a.id, today: start);
-    final expected = once.without(data.registerFor(a.id).scheduled);
-    final rows = once.dated(expected);
+    final waiting = withoutAsked(
+      data,
+      data.registerFor(a.id).scheduled,
+      today: today,
+    );
+    final rows = withoutMaybeIn(data, a.id, waiting, today: today);
     final bills = !wholeLeft
         ? const <RegisterRow>[]
         : [
@@ -1186,15 +1200,15 @@ List<({DateTime date, int amount})> projectFunding(
                   r.amount < 0 ||
                   r.date.isAfter(start))
                 r,
-            ...once.dated(
-              projectScheduled(
-                expected,
-                until: once.reach(end),
-                payById: data.payScheduleById,
-                planOf: (id) =>
-                    data.accounts[id]?.deleted ?? false ? null : data.plans[id],
-                skipped: (plan) => Budget.skippedBills(data, plan),
-              ),
+            ...projectScheduled(
+              waiting,
+              until: end,
+              payById: data.payScheduleById,
+              planOf: (id) =>
+                  data.accounts[id]?.deleted ?? false ? null : data.plans[id],
+              skipped: (plan) => Budget.skippedBills(data, plan),
+              said: (id) => saidPayday(data.prefs, id),
+              pays: data.paySchedules,
             ),
           ];
     if (!a.isOwed && days.isEmpty && bills.isEmpty) continue;
@@ -1499,7 +1513,6 @@ class Forecast {
     required this.low,
     required this.lowDate,
     this.fixedEnd = false,
-    this.floor = 0,
     required this.firstShort,
     this.firstShortBalance = 0,
     this.expectedBills = 0,
@@ -1732,22 +1745,6 @@ class Forecast {
 
   bool get isShort => firstShort != null;
 
-  /// The amount the person asked to be warned under ([ForecastFloor],
-  /// #407): the chart draws the line amber below it. 0 for none.
-  final int floor;
-
-  /// The first day the balance is under [floor] (#407), and the balance
-  /// that day; null for none, for a card, or when [floor] is 0. Today when
-  /// it starts under.
-  ({DateTime date, int balance})? firstUnder(int floor) {
-    if (floor <= 0 || owed) return null;
-    if (startBalance < floor) return (date: start, balance: startBalance);
-    for (final s in steps) {
-      if (s.balance < floor) return (date: s.date, balance: s.balance);
-    }
-    return null;
-  }
-
   /// Below zero before any scheduled bill lands.
   bool get shortNow => !owed && startBalance < 0;
 
@@ -1839,7 +1836,6 @@ class Forecast {
       low: low,
       lowDate: lowDate,
       fixedEnd: fixedEnd,
-      floor: floor,
       firstShort: firstShort,
       firstShortBalance: firstShortBalance,
       expectedBills: expectedBills,
@@ -1969,7 +1965,6 @@ Forecast buildForecast({
   Set<String> owedAccounts = const {},
 
   /// What the person asked to be warned under (#407); 0 for none.
-  int floor = 0,
 }) {
   final start = dateOnly(today);
   // Overdue bills still have to be paid; treat them as due today.
@@ -2203,7 +2198,6 @@ Forecast buildForecast({
   }
 
   return Forecast(
-    floor: owed ? 0 : floor,
     start: start,
     startBalance: shown(working),
     end: end,
@@ -2252,9 +2246,17 @@ const forecastWarnSpan = ForecastSpan.days60;
   if (plan == null) return null;
   // From the payday it was planned as, by amount for split pay: one moved
   // a few days by hand mustn't make that same payday the next.
-  final next = plan.nextAfter(plan.plannedFor(row.date, paid: row.amount));
+  final next = plan.nextAfter(paydayOf(data, plan, row));
   // A pay that ends has no next payday after its last.
   if (next == payNever) return null;
+  // Typed by hand already: on its day, for its amount.
+  for (final r in data.registerFor(row.accountId).scheduled) {
+    if (r.payScheduleId == plan.id &&
+        saidPayday(data.prefs, r.txnId) != null &&
+        paydayOf(data, plan, r) == next) {
+      return (date: r.date, amount: r.amount);
+    }
+  }
   return (date: next, amount: plan.amountOn(next));
 }
 
@@ -2449,11 +2451,12 @@ Forecast forecastOf(
   // The payment an older version scheduled on a goal's date is not
   // counted beside what is expected of the goal (#418): the computer takes
   // those rows away, and a phone may still hold one.
-  // Pay typed by hand for a payday the app expects by itself is that
-  // payday's, not more money (#867).
-  final once = PayOnce(data, account.id, today: today);
   final scheduled = [
-    for (final r in once.without(data.registerFor(account.id).scheduled))
+    for (final r in withoutAsked(
+      data,
+      data.registerFor(account.id).scheduled,
+      today: today,
+    ))
       if (r.planCategoryId case final id?
           when typeOf(data, id) == CategoryType.goal)
         ...const <RegisterRow>[]
@@ -2474,19 +2477,15 @@ Forecast forecastOf(
   final untilChosen =
       to == null && chosen == ForecastSpan.custom && customEnd != null;
   return buildForecast(
-    floor: ForecastFloor.of(data, account),
     working: data.summaryFor(account.id).working,
     today: today,
-    scheduled: once.dated(scheduled),
+    scheduled: withoutMaybeIn(data, account.id, scheduled, today: today),
     owed: account.isOwed,
     owedAccounts: {
       for (final a in data.balanceSheetAccounts)
         if (a.isOwed) a.name,
     },
-    paydayAfter: (row) => switch (paydayAfter(data, row)) {
-      final next? => once.on(row.payScheduleId, next.date, next.amount) ?? next,
-      null => null,
-    },
+    paydayAfter: (row) => paydayAfter(data, row),
     payIsSetUp: data.paySchedules.isNotEmpty,
     until: until,
     untilChosen: untilChosen,
@@ -2495,16 +2494,16 @@ Forecast forecastOf(
     nextPayOnly: chosen == ForecastSpan.nextPay,
     projected: until == null
         ? const []
-        : once.dated(
-            projectScheduled(
-              scheduled,
-              until: once.reach(until),
-              payById: data.payScheduleById,
-              // A category deleted has no more to come than what's scheduled.
-              planOf: (id) =>
-                  data.accounts[id]?.deleted ?? false ? null : data.plans[id],
-              skipped: (plan) => Budget.skippedBills(data, plan),
-            ),
+        : projectScheduled(
+            scheduled,
+            until: until,
+            payById: data.payScheduleById,
+            // A category deleted has no more to come than what's scheduled.
+            planOf: (id) =>
+                data.accounts[id]?.deleted ?? false ? null : data.plans[id],
+            skipped: (plan) => Budget.skippedBills(data, plan),
+            said: (id) => saidPayday(data.prefs, id),
+            pays: data.paySchedules,
           ),
     // What the budget expects spent from it (#179): far enough for any pay
     // period; the forecast stops at its own end. The account pay goes into

@@ -8,6 +8,7 @@ import 'budget.dart';
 import 'budget_amounts.dart'
     show AssignRoom, OnceAssigned, RoomIs, assignRoomOf, onceAssigned;
 import 'forecast.dart' show goalStillExpected;
+import 'income_ask.dart';
 import 'ledger.dart';
 import 'money.dart';
 import 'pay.dart';
@@ -552,8 +553,19 @@ class PhoneEntry {
     this.lines = const [],
     this.remember = false,
     this.memo,
+    this.payday,
+    this.extra,
     this.replaces,
   });
+
+  /// "Expected paycheck": the payday this is the pay of; [categoryId] says
+  /// whose ([phonePayId]).
+  final DateTime? payday;
+
+  /// "Extra money": what it came from, as [incomeSource] has it.
+  /// [categoryId] is then [phoneIncomeId], so a computer from before the
+  /// question takes it in as Income and still expects the paycheck.
+  final String? extra;
 
   /// The entry this one corrects, by its row in the phone's ledger
   /// ([phoneRowOf]) or its own id: taking this one in takes that one out in
@@ -590,6 +602,8 @@ class PhoneEntry {
     lines: lines,
     remember: remember,
     memo: memo,
+    payday: payday,
+    extra: extra,
     replaces: old,
   );
 
@@ -605,6 +619,8 @@ class PhoneEntry {
     lines: lines,
     remember: remember,
     memo: memo,
+    payday: payday,
+    extra: extra,
   );
 
   /// The same entry with a category made on the phone named by the
@@ -619,6 +635,8 @@ class PhoneEntry {
     madeAt: madeAt,
     remember: remember,
     memo: memo,
+    payday: payday,
+    extra: extra,
     replaces: replaces,
     lines: [
       for (final l in lines)
@@ -1525,7 +1543,13 @@ List<PhoneEntry> ownEntriesOf(LedgerData data, Set<int> ids, String device) {
             ? phoneSplitId
             : to != null
             ? '${to.accountId}'
+            : data.payScheduleById(t.payScheduleId) != null
+            ? phonePayId(t.payScheduleId!)
             : category(others.single),
+        payday: data.payScheduleById(t.payScheduleId) == null
+            ? null
+            : saidPayday(data.prefs, t.id),
+        extra: saidExtra(data.prefs, t.id),
         accountId: '${account.accountId}',
         payee: to != null ? '' : t.payee ?? '',
         amountMinor: account.amount,

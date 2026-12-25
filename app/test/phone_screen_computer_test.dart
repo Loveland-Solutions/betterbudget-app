@@ -282,6 +282,39 @@ void main() {
       expect(await coming(), [DateTime(2026, 10, 23)]);
     });
 
+    test('the answer to "expected paycheck, or extra money?" is in the '
+        'phone\'s file', () {
+      final file = File('${phoneDir().path}/${phoneInboxName('ab12')}');
+      PhoneEntry income(String id, {DateTime? payday, String? extra}) =>
+          PhoneEntry(
+            id: id,
+            categoryId: payday == null ? phoneIncomeId : phonePayId(4),
+            accountId: '3',
+            payee: 'Altan Gadas',
+            amountMinor: 1000000,
+            date: DateTime(2026, 9, 15),
+            madeAt: today,
+            payday: payday,
+            extra: extra,
+          );
+      writePhoneInbox(
+        file,
+        null,
+        PhoneInbox(
+          device: 'ab12',
+          entries: [
+            income('p1', payday: DateTime(2026, 9, 25)),
+            income('p2', extra: '4'),
+            income('p3'),
+          ],
+        ),
+      );
+      final [paycheck, bonus, unsaid] = readPhoneInbox(file, null).entries;
+      expect((paycheck.payday, paycheck.extra), (DateTime(2026, 9, 25), null));
+      expect((bonus.payday, bonus.extra), (null, '4'));
+      expect((unsaid.payday, unsaid.extra), (null, null));
+    });
+
     test('a split on the phone is one split row on the computer', () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);

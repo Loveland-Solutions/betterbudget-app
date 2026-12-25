@@ -6,13 +6,16 @@ import 'package:flutter/services.dart';
 
 import '../domain/budget.dart' show categoryTakes, isUncategorized;
 import '../domain/date_style.dart' show datePieces;
+import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
+import '../domain/pay.dart';
 import 'data_words.dart';
 import 'date_format.dart' show dateStyle;
 import 'language.dart';
 import 'register.dart' show BarButton, Cols, SourceColumn;
 import 'amount_input.dart';
+import 'income_ask_line.dart';
 import 'category_lines.dart';
 import 'money_way_switch.dart';
 import 'theme.dart';
@@ -31,6 +34,8 @@ class EntryDraft {
     this.account,
     this.otherAmount,
     this.payId,
+    this.payday,
+    this.extra = false,
     this.remember = false,
     this.splits,
     this.amountUnlocked = false,
@@ -54,6 +59,12 @@ class EntryDraft {
   /// The pay whose paycheck this is, when one was picked in Category
   /// ("Income · Loveland Solutions"). [counter] is then Income.
   final int? payId;
+
+  /// "Expected paycheck": the payday of [payId] this is the pay of.
+  final DateTime? payday;
+
+  /// "Extra money": not a paycheck. [payId] is then only where it came from.
+  final bool extra;
 
   /// A transfer to or from an account in another currency: what arrived in
   /// it or left it, in its currency, unsigned. Null otherwise.
@@ -110,6 +121,20 @@ class EntryRowController {
   Future<AccountInfo?> Function(String name, Currency currency, int? account)?
   newCategory;
   List<String> payeeNames = const [];
+
+  /// Set by the screen on a new row: the paychecks income on [date] could be
+  /// ([incomeChoices]), from [payId] when Category names one. Empty asks
+  /// nothing.
+  List<IncomeChoice> Function({
+    int? accountId,
+    required DateTime date,
+    int? amount,
+    int? payId,
+  })?
+  incomeChoices;
+
+  /// Set with it: what a pay is called on its button.
+  String Function(PaySchedule pay) payNamed = (_) => '';
 
   /// Set by the screen when an edit opens from a row's quick list (#654):
   /// the account picked there, already in Category, and whether the box
@@ -377,6 +402,7 @@ class _EntryRowState extends State<EntryRow> {
   final _accountFocus = FocusNode(debugLabel: 'entry-account');
   final _amountFocus = FocusNode(debugLabel: 'entry-amount');
   final _otherAmountFocus = FocusNode(debugLabel: 'entry-other-amount');
+  final _answerFocus = FocusNode(debugLabel: 'entry-answer');
 
   /// A split: the row's amount shared over these categories, one line
   /// each. Null for a row with one category.
@@ -437,6 +463,7 @@ class _EntryRowState extends State<EntryRow> {
     _categoryFocus,
     _amountFocus,
     _otherAmountFocus,
+    _answerFocus,
     for (final l in _split ?? const <_SplitLine>[]) ...[
       l.categoryFocus,
       l.amountFocus,
@@ -576,6 +603,31 @@ class _EntryRowState extends State<EntryRow> {
     final q = _category.text.trim().toLowerCase();
     if (_payOptions.every((o) => o.label.toLowerCase() != q)) return null;
     return widget.pays.where((p) => p.label.toLowerCase() == q).firstOrNull?.id;
+  }
+
+  /// The paychecks this row could be, asked in place of Add ("Is this your
+  /// expected paycheck, or extra money?"): money in under Income, into an
+  /// account a regular income goes into.
+  List<IncomeChoice> get _asks {
+    final find = widget.controller.incomeChoices;
+    if (find == null || _editing || _split != null || !_moneyIn) {
+      return const [];
+    }
+    if (_picking && _hereId == null) return const [];
+    if (!(_counterFor(_category.text)?.account.isIncome ?? false)) {
+      return const [];
+    }
+    final date = parseRowDate(_date.text, widget.today);
+    if (date == null) return const [];
+    return find(
+      accountId: _hereId,
+      date: date,
+      amount: parseAmount(
+        _amount.text.trim().replaceFirst(RegExp(r'^\+'), ''),
+        _hereCurrency,
+      )?.abs(),
+      payId: _payPicked,
+    );
   }
 
   /// What the list offers: the same lines as the row's quick list
@@ -997,6 +1049,7 @@ class _EntryRowState extends State<EntryRow> {
       _amountFocus,
       _accountFocus,
       _otherAmountFocus,
+      _answerFocus,
     ]) {
       f.dispose();
     }
@@ -1796,8 +1849,9 @@ class _EntryRowState extends State<EntryRow> {
     );
   }
 
-  /// Enter in any field, or the Add/Save button, lands here.
-  Future<void> _submit() async {
+  /// Enter in any field, or the Add/Save button, lands here. Income that
+  /// could be a paycheck is saved by an answer: [expected], or [extra].
+  Future<void> _submit({IncomeChoice? expected, bool extra = false}) async {
     if (_busy) return;
     if (_category.text.trim().isEmpty && _split == null) {
       await _prefillCategory();
@@ -1938,6 +1992,12 @@ class _EntryRowState extends State<EntryRow> {
       newCategory = null;
     }
 
+    // Nothing left to fill in but the answer: the keys go to it.
+    if (expected == null && !extra && _asks.isNotEmpty) {
+      _answerFocus.requestFocus();
+      return;
+    }
+
     setState(() => _busy = true);
     final result = await widget.controller.onSubmit(
       EntryDraft(
@@ -1951,7 +2011,9 @@ class _EntryRowState extends State<EntryRow> {
         memo: _memo.text,
         keepOwed: _shortBy != null && _keepOwedFor(_shortBy!),
         newCategory: newCategory,
-        payId: _payPicked,
+        payId: expected?.pay.id ?? _payPicked,
+        payday: expected?.payday,
+        extra: extra,
         account: _picking ? widget.controller.account : null,
         otherAmount: _exchangeWith == null ? null : _otherParsed?.abs(),
         remember: _remember && _canRemember && splits == null,
@@ -1970,6 +2032,35 @@ class _EntryRowState extends State<EntryRow> {
   int? get _otherParsed => parseAmount(
     _otherAmount.text.trim().replaceFirst(RegExp(r'^\+'), ''),
     _exchangeWith?.currency ?? _hereCurrency,
+  );
+
+  /// The question and its buttons, with Cancel, across the row's foot.
+  Widget _askLine(List<IncomeChoice> asks) => Container(
+    // From where Payee begins.
+    margin: const EdgeInsets.only(
+      top: 10,
+      left: Cols.check + Cols.bank + Cols.mark + 2 * Cols.gap + Cols.date,
+    ),
+    padding: const EdgeInsets.only(top: 10),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: Mid.rule)),
+    ),
+    child: IncomeAskLine(
+      choices: asks,
+      named: widget.controller.payNamed,
+      ready: _missing.isEmpty && _error == null,
+      firstFocus: _answerFocus,
+      before: _AddButton(
+        key: const ValueKey('cancel-entry'),
+        label: context.t.rowsCancelEdit,
+        keyName: 'Esc',
+        quiet: true,
+        ready: false,
+        onTap: _escape,
+      ),
+      onExpected: (c) => _submit(expected: c),
+      onExtra: () => _submit(extra: true),
+    ),
   );
 
   /// The new row's Cancel, under Add.
@@ -2028,14 +2119,15 @@ class _EntryRowState extends State<EntryRow> {
   );
 
   /// The note (what's missing, the sum) and Add.
-  Widget _submitLine(int? preview, bool showsMath) => Row(
+  /// While the row asks which income it is ([_askLine]), only the note.
+  Widget _submitLine(int? preview, bool showsMath, {bool asks = false}) => Row(
     mainAxisAlignment: MainAxisAlignment.end,
     children: [
       Flexible(child: _note(preview, showsMath)),
       // A new row's Cancel is on a line of its own ([_cancelLine]), so it
       // doesn't squeeze what's missing; under All accounts' wide line it
       // fits here.
-      if (_editing || (_picking && _hasContent)) ...[
+      if (!asks && (_editing || (_picking && _hasContent))) ...[
         const SizedBox(width: 6),
         _AddButton(
           key: ValueKey(_editing ? 'cancel-edit' : 'cancel-entry'),
@@ -2046,7 +2138,7 @@ class _EntryRowState extends State<EntryRow> {
           onTap: _escape,
         ),
       ],
-      if (_hasContent || _active) ...[
+      if (!asks && (_hasContent || _active)) ...[
         SizedBox(width: _editing ? 4 : 10),
         _AddButton(
           key: const ValueKey('entry-submit'),
@@ -2131,6 +2223,7 @@ class _EntryRowState extends State<EntryRow> {
     final transferLine = _transferLine;
     final refundLine = _refundLine;
     final shortBy = _shortBy;
+    final asks = _asks;
     final t = context.t;
     // An amount a reconcile locked, and what changing it would take back.
     final takesBack = (initial?.lockAmount ?? false)
@@ -2412,7 +2505,11 @@ class _EntryRowState extends State<EntryRow> {
                                           onSubmit: _submit,
                                         ),
                                       )
-                                    : _submitLine(preview, showsMath),
+                                    : _submitLine(
+                                        preview,
+                                        showsMath,
+                                        asks: asks.isNotEmpty,
+                                      ),
                               ),
                             ],
                           ),
@@ -2452,7 +2549,11 @@ class _EntryRowState extends State<EntryRow> {
                             ),
                           // All accounts: the last column is the account, so the
                           // note and Add sit under it.
-                          if (_picking && (_hasContent || _active))
+                          if (_picking &&
+                              (_hasContent || _active) &&
+                              (asks.isEmpty ||
+                                  showsMath ||
+                                  _missing.isNotEmpty))
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: SizedBox(
@@ -2462,7 +2563,11 @@ class _EntryRowState extends State<EntryRow> {
                                     Cols.balance +
                                     2 * Cols.gap,
                                 height: 30,
-                                child: _submitLine(preview, showsMath),
+                                child: _submitLine(
+                                  preview,
+                                  showsMath,
+                                  asks: asks.isNotEmpty,
+                                ),
                               ),
                             ),
                           if (_split != null)
@@ -2541,7 +2646,10 @@ class _EntryRowState extends State<EntryRow> {
                           // A new row with something in it can be thrown away
                           // with the mouse too; an empty one closes with a
                           // click away.
-                          if (!_editing && !_picking && _hasContent)
+                          if (!_editing &&
+                              !_picking &&
+                              _hasContent &&
+                              asks.isEmpty)
                             _cancelLine(),
                           // In the bottom right corner, on a line of its own
                           // when there's no remember line to share.
@@ -2551,6 +2659,11 @@ class _EntryRowState extends State<EntryRow> {
                       ),
                     ],
                   ),
+                  if (asks.isNotEmpty)
+                    FocusTraversalOrder(
+                      order: const NumericFocusOrder(6),
+                      child: FocusTraversalGroup(child: _askLine(asks)),
+                    ),
                   // The row's whole width: it names another row.
                   ?widget.notice,
                 ],
