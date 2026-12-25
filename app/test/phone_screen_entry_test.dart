@@ -69,7 +69,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(store.waiting.single.amountMinor, -1250000);
-  });
+  }, tags: 'picture');
 
   testWidgets('a category is picked from the list, and Save takes it from '
       'what is left', (tester) async {
@@ -162,7 +162,7 @@ void main() {
     expect(find.text('Undo'), findsNothing);
     await toBudget(tester);
     expect(find.text('₮135,500'), findsOneWidget);
-  });
+  }, tags: 'picture');
 
   testWidgets('one receipt split over categories: the split page, Save '
       'waits, one entry with its lines', (tester) async {
@@ -238,7 +238,7 @@ void main() {
     await toBudget(tester);
     expect(find.text('₮50,000'), findsOneWidget);
     expect(find.text('₮42,500'), findsOneWidget);
-  });
+  }, tags: 'picture');
 
   testWidgets('the Category dropdown opens on the same screen, Split first '
       'with its icon', (tester) async {
@@ -495,7 +495,7 @@ void main() {
     expect(made.plan!.due, DateTime(2026, 10, 15));
     // A: it shows with the bills, by its date.
     expect(made.due, DateTime(2026, 10, 15));
-  });
+  }, tags: 'picture');
 
   testWidgets('on the phone a Goal asks for an amount to have ready, once; '
       'a Fund can wait for its amount (#429)', (tester) async {
@@ -750,7 +750,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('waiting-link')));
     await tester.pumpAndSettle();
     expect(colorOf(find.text('−₮12,500.00')), Mid.ink);
-  });
+  }, tags: 'picture');
 
   testWidgets('returns that come to more than was bought make the receipt '
       'money in', (tester) async {

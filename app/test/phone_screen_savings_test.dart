@@ -59,7 +59,7 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_budget_step.png'),
     );
-  });
+  }, tags: 'picture');
 
   testWidgets('Savings is a third tab: it opens on the step they are on, '
       'and a tap on a stop shows that one (#533)', (tester) async {
@@ -143,7 +143,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('savings-pages')), findsNothing);
-  });
+  }, tags: 'picture');
 
   testWidgets('Savings: the month of expenses, Assign to Safety net, skip a '
       'step, three to six months and step 4, each with Undo (#533)', (
@@ -403,7 +403,7 @@ void main() {
     expect(data.accounts[visa]!.role, AccountRole.paidMonthly);
     await undo();
     expect(data.accounts[visa]!.role, isNull);
-  });
+  }, tags: 'picture');
 
   testWidgets('Savings goals: a date passed short asks what to do, Move the '
       'date, Edit, and Add a goal opening on its Goal card (#533)', (
@@ -504,7 +504,7 @@ void main() {
       tester.widget<TypeCards>(find.byType(TypeCards)).type,
       CategoryType.goal,
     );
-  });
+  }, tags: 'picture');
 
   testWidgets('Budget: a tap on the step band opens Savings on that step '
       '(#533)', (tester) async {
@@ -642,7 +642,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('walk-pass')));
     await settle();
     expect(find.byKey(const ValueKey('walk-band')), findsNothing);
-  });
+  }, tags: 'picture');
 
   testWidgets('Budget: the walk’s buttons open New category on its card; the '
       'card’s bill has no Add another and comes in paying the card (#475)', (
@@ -775,5 +775,5 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_budget_groups.png'),
     );
-  });
+  }, tags: 'picture');
 }

@@ -39,6 +39,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       tolerance,
     );
   }
+  // GitHub's Linux half of the check (check.yml), where no picture can match.
+  if (Platform.environment['PICTURES'] == 'none') {
+    goldenFileComparator = _NoPictures();
+  }
   // Drawing the screens for FigCraft (#831): each golden's window is recorded
   // instead of compared.
   if (drawingsFolder != null) goldenFileComparator = _Drawings();
@@ -67,6 +71,20 @@ class _Tolerant extends LocalFileComparator {
     result.dispose();
     throw FlutterError(error);
   }
+}
+
+/// Fails a test that compares a picture without saying so: untagged, it would
+/// never reach the Mac that checks the pictures.
+class _NoPictures extends GoldenFileComparator {
+  @override
+  Future<bool> compare(Uint8List imageBytes, Uri golden) async =>
+      throw FlutterError(
+        "This test compares $golden, so it needs `tags: 'picture'`: "
+        'GitHub checks pictures on a Mac only (dart_test.yaml).',
+      );
+
+  @override
+  Future<void> update(Uri golden, Uint8List imageBytes) async {}
 }
 
 class _Drawings extends GoldenFileComparator {

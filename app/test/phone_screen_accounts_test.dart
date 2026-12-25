@@ -125,6 +125,7 @@ void main() {
       expect(data.prefs['forecast.span'], 'days90');
       expect(zoomOut, findsNothing);
     },
+    tags: 'picture',
   );
 
   testWidgets('the forecast\'s chart is gray for the money the account has '
@@ -196,7 +197,7 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_forecast_parts.png'),
     );
-  });
+  }, tags: 'picture');
 
   testWidgets('Warn under… on the phone sets the amount, the line turns '
       'amber and Accounts says the day (#407)', (tester) async {
@@ -252,7 +253,7 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_warn_under.png'),
     );
-  });
+  }, tags: 'picture');
 
   testWidgets('the Forecast\'s day-to-day line opens the worst case, the '
       'computer\'s two boxes on a sheet (#760)', (tester) async {
@@ -318,7 +319,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('forecast-worst-done')));
     await tester.pumpAndSettle();
     expect(find.textContaining('all at once'), findsOneWidget);
-  });
+  }, tags: 'picture');
 
   testWidgets('the phone\'s Funds box spends a Fund today too, and the line '
       'says so (#760)', (tester) async {
@@ -616,7 +617,7 @@ void main() {
         find.text('Reconcile of 10.07 undone · 3 rows back to cleared'),
         findsOneWidget,
       );
-    });
+    }, tags: 'picture');
 
     testWidgets('a difference nobody can find goes in as an adjustment, and '
         'Cancel leaves the reconcile with the rows as they are', (
@@ -978,7 +979,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle();
     expect(data.accounts[id]!.archived, isFalse);
-  });
+  }, tags: 'picture');
 
   testWidgets('an archived account is listed on Accounts, with what it holds, '
       'and Show again brings it back (#529)', (tester) async {
@@ -1110,7 +1111,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.counts, isEmpty);
       expect(find.text('₮86,000.00'), findsOneWidget);
-    });
+    }, tags: 'picture');
 
     test('a count measures the rows through its day, as the computer\'s '
         'does: a row dated ahead isn\'t in the wallet yet', () {

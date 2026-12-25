@@ -387,7 +387,7 @@ void main() {
     await until(tester, () => shown(find.byType(LedgerScreen)));
     expect(find.byType(LedgerScreen), findsOne);
     await tidy(tester);
-  });
+  }, tags: 'picture');
 
   testWidgets('a ledger a newer BetterBudget saved says so, offers no Try '
       'again, and is left as it was (#749)', (tester) async {
@@ -555,7 +555,7 @@ void main() {
     expect(keyOpens(file, Uint8List.fromList(base64Decode(kept))), isTrue);
     expect(await tester.runAsync(() => isPlainSqliteFile(file)), isFalse);
     await tidy(tester);
-  });
+  }, tags: 'picture');
 
   testWidgets(
     'starting new with a ledger here moves it aside, never opens it',
@@ -678,7 +678,7 @@ void main() {
     expect(ledger!.txns, isNotEmpty);
     expect(find.text('Where is your ledger?'), findsNothing);
     await tidy(tester);
-  });
+  }, tags: 'picture');
 
   /// A new computer with the key typed and the backup picked, then the
   /// restore cancelled: an empty ledger, and nothing answered.

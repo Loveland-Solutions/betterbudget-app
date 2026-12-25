@@ -359,7 +359,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Enter an amount'), findsOneWidget);
         expect(tester.getBottomLeft(save).dy, lessThanOrEqualTo(barTop()));
-      });
+      }, tags: 'picture');
     }
   }
 
@@ -382,7 +382,7 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_budget.png'),
     );
-  });
+  }, tags: 'picture');
 
   testWidgets("the register's rows a bank's file has show the small bank "
       'before the cleared mark, as on the computer (#557)', (tester) async {
@@ -443,7 +443,7 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_register_bank.png'),
     );
-  });
+  }, tags: 'picture');
 
   testWidgets('Ledger says so, above the rows, when the phone hasn’t brought '
       'anything in for more than a day, and nothing when it has (#765)', (
@@ -483,7 +483,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('from-mac')), findsNothing);
-  });
+  }, tags: 'picture');
 
   testWidgets('Ledger is the register: rows, an account, a search, and Add '
       'opens the pad (#527)', (tester) async {
@@ -1471,7 +1471,7 @@ void main() {
     await tester.tap(find.text('Save').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('clear')), findsNothing);
-  });
+  }, tags: 'picture');
 
   testWidgets("the phone's budget picker has a trash icon beside each "
       'budget but Household; typing the name deletes it, and Undo brings '

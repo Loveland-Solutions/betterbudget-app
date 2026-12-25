@@ -162,7 +162,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('sum-line')), findsOneWidget);
-  });
+  }, tags: 'picture');
 
   testWidgets('Add regular income on the Income page saves the pay form into '
       'the ledger, Edit changes it, Stop asks first, each with Undo (#528)', (
@@ -292,7 +292,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle();
     expect(data.paySchedules, hasLength(1));
-  });
+  }, tags: 'picture');
 
   testWidgets('Budget opens with the sum, the computer\'s terms with their '
       'signs, above the step and the categories (#528)', (tester) async {
@@ -355,7 +355,7 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_budget_sum.png'),
     );
-  });
+  }, tags: 'picture');
 
   testWidgets('Budget is in the computer\'s sections: As needed, Recurring '
       'payments, Savings goals, Saved', (tester) async {
@@ -466,7 +466,7 @@ void main() {
     await tester.pumpAndSettle();
     look();
     expect(seen, order);
-  });
+  }, tags: 'picture');
 
   testWidgets('a category on Budget opens where it is, with its figures', (
     tester,
@@ -747,7 +747,7 @@ void main() {
     // None left: it says so, and there's no button.
     expect(find.text('Nothing is left to assign'), findsOneWidget);
     expect(find.byKey(ValueKey('open-planned-$trip')), findsNothing);
-  });
+  }, tags: 'picture');
 
   testWidgets('Move money on a Budget row moves between two categories or '
       'back to Not assigned, warns past what is there, and Undo takes it back '
@@ -1009,7 +1009,7 @@ void main() {
       ),
       before,
     );
-  });
+  }, tags: 'picture');
 
   testWidgets('Edit on a Budget row opens the category on its type cards, '
       'saves a new name into the ledger, and Undo takes it back (#528)', (
@@ -1402,7 +1402,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle();
     expect(data.categories.any((a) => a.id == empty), isTrue);
-  });
+  }, tags: 'picture');
 
   testWidgets('Delete counts the rows when it is tapped: one filed after the '
       'page was drawn is asked about, never refused (#528)', (tester) async {
@@ -1672,7 +1672,7 @@ void main() {
       store.categories.firstWhere((c) => c.id == '$xmas').goalAfter?.left,
       20000000,
     );
-  });
+  }, tags: 'picture');
   testWidgets('a yearly goal after its date with nothing of it left: the '
       'forecast still expects the rest, and "I\'m done spending" ends it, '
       'with Undo (#819)', (tester) async {
@@ -1771,5 +1771,5 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle();
     expect(after()?.still, 60000000);
-  });
+  }, tags: 'picture');
 }

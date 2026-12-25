@@ -146,7 +146,7 @@ void main() {
     await run(find.byKey(const ValueKey('import-cancel')));
     expect(find.byType(Dialog), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('import: an OFX download, one line long and named .txt, opens '
       'on its rows; the same file again brings nothing new', (tester) async {
@@ -573,7 +573,7 @@ void main() {
       '',
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('import into a credit card: the preview shows each row as the '
       'register will', (tester) async {
@@ -746,7 +746,7 @@ void main() {
     final data = (await tester.runAsync(db.loadLedger))!;
     expect(data.balanceOf(id), 102300000);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('import: rows a reconciled opening balance holds are skipped, '
       'with nothing to read about them', (tester) async {
@@ -1055,7 +1055,7 @@ void main() {
     expect(row.amountMinor, -700000);
     expect(row.cleared, Cleared.cleared);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('import: a row on the opening balance\'s own day is counted by '
       'it too (a balance typed in setup today, then the bank\'s last days)', (
@@ -1197,5 +1197,5 @@ void main() {
       matchesGoldenFile('goldens/ledger_bank_mark.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 }

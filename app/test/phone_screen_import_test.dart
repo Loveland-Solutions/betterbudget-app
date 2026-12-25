@@ -194,7 +194,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('import-page')), findsNothing);
       expect(rows(), hasLength(1));
-    });
+    }, tags: 'picture');
 
     testWidgets('a file that ends before the opening balance\'s day starts '
         'the account where the file does, and the account\'s card says '
@@ -469,7 +469,7 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
       }
       await tester.pumpAndSettle();
-    });
+    }, tags: 'picture');
 
     /// A phone on [db]'s ledger with the import's acts wired to it.
     Future<(PhoneStore, LedgerData Function())> importPhone(
@@ -552,7 +552,7 @@ void main() {
       // The Ledger is on Khan Savings, its header over its rows.
       expect(find.byKey(const ValueKey('account-import')), findsOneWidget);
       expect(find.text('Khan Savings'), findsWidgets);
-    });
+    }, tags: 'picture');
 
     testWidgets('a file sent with one bank account goes straight to its '
         'page; with none, it says to add one; a locked or unreadable file '
