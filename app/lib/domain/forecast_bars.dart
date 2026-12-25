@@ -459,18 +459,24 @@ ForecastBars _build(
     each: (id, date, amount) =>
         spent.add((id: id, date: dateOnly(date), amount: amount)),
   );
-  // The second banks it fills, and those of them nothing else comes into.
-  final banks = <int, bool>{};
-  if (fundingAccount(data, account.currency) == account.id) {
+  // The second banks it fills.
+  final banks = <int, FilledBank>{};
+  if (fundingAccount(data, account) == account.id) {
     for (final a in data.openAccounts) {
       if (a.id == account.id ||
-          a.currency != account.currency ||
+          !fundedWith(a, account) ||
           !hasForecastBars(a)) {
         continue;
       }
       final there = forecastBars(data, a, today: today, until: horizon);
-      banks[a.id] = !there._days.rows.any(
-        (r) => r.row.amount > 0 && r.date.isAfter(today),
+      banks[a.id] = (
+        comesIn: [
+          for (final r in there._days.rows)
+            if (r.row.amount > 0 && r.date.isAfter(today))
+              (date: r.date, amount: r.row.amount),
+        ],
+        spent: there._days.spent,
+        owed: there._days.owed,
       );
       for (final x in _fillsFor(there, account.id)) {
         spent.add((id: a.id, date: x.date, amount: x.amount));
