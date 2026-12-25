@@ -272,7 +272,7 @@ void main() {
       );
       expect(find.text('Coffee & tea'), findsOneWidget);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('deleting a category whose rows are all deleted asks nothing', (
       tester,
@@ -344,7 +344,7 @@ void main() {
       await settle(tester);
       expect(find.text('Dining out'), findsNothing);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('money in on a new category says, on its own line, it is a '
         'refund', (tester) async {
@@ -417,7 +417,7 @@ void main() {
       expect(ledger!.categories.map((c) => c.name), isNot(contains('Coffee')));
       expect(find.text('Nomin Coffee'), findsNothing);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('typing part of a name and Enter picks it, not a new one', (
       tester,

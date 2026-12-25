@@ -84,7 +84,7 @@ void main() {
     await tester.pumpAndSettle();
     await toBudget(tester);
     expect(find.text('₮160,500'), findsOneWidget);
-  });
+  }, tags: 'picture');
 
   testWidgets('an account picked in the Category list makes a transfer: '
       'cash from an ATM, and a card paid', (tester) async {
@@ -214,7 +214,7 @@ void main() {
     await pickCategory(tester, 'Groceries');
     expect(find.text('Nomin'), findsNothing);
     expect(find.byKey(const ValueKey('payee-row')), findsOneWidget);
-  });
+  }, tags: 'picture');
 
   testWidgets('an account with no other in its currency is not offered to '
       'move money to', (tester) async {

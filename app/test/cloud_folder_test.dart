@@ -593,6 +593,7 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 50));
         });
       },
+      tags: 'picture',
     );
   });
 
@@ -918,7 +919,7 @@ void main() {
         await db.close();
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
-    });
+    }, tags: 'picture');
     testWidgets('another computer’s erase is said in its own words, with '
         'no Undo, and the copy from before is in Backups (#451)', (
       tester,
@@ -1046,7 +1047,7 @@ void main() {
         await db.close();
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
-    });
+    }, tags: 'picture');
 
     testWidgets('one row changed two ways on the two computers is asked '
         'about with both amounts, and the rest comes in with the answer', (
@@ -1269,7 +1270,7 @@ void main() {
         await db.close();
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
-    });
+    }, tags: 'picture');
 
     testWidgets('what an older build kept the popup that stayed in goes at '
         'launch: the plain file and the setting in the ledger', (tester) async {
@@ -1633,7 +1634,7 @@ void main() {
         await db.close();
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
-    });
+    }, tags: 'picture');
     testWidgets('Open ledger on a new computer: one pick of the folder brings '
         'the ledger here and keeps this computer on it', (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
@@ -1741,6 +1742,6 @@ void main() {
         await db.close();
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
-    });
+    }, tags: 'picture');
   });
 }

@@ -232,7 +232,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('phone-asking-line')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('ask-save')), findsOneWidget);
-  });
+  }, tags: 'picture');
 
   testWidgets('a snack bar from the page underneath doesn’t lie over Save on '
       'the asking page', (tester) async {

@@ -199,7 +199,7 @@ void main() {
       matchesGoldenFile('goldens/forecast_under_water.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a future bill turns the forecast into a warning', (
     tester,
@@ -254,7 +254,7 @@ void main() {
       matchesGoldenFile('goldens/ledger_short.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a late bill bigger than the balance: the sidebar says the '
       'account runs out today (#461)', (tester) async {
@@ -329,7 +329,7 @@ void main() {
     data = (await tester.runAsync(db.loadLedger))!;
     expect(data.prefs['forecast.span'], 'payPeriod');
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('Custom… picks the day the forecast runs to', (tester) async {
     final db = await pumpLedger(tester);
@@ -413,7 +413,7 @@ void main() {
     data = (await tester.runAsync(db.loadLedger))!;
     expect(data.prefs['forecast.span'], 'custom');
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('money due on the day picked waits, as on a payday', (
     tester,
@@ -614,7 +614,7 @@ void main() {
     );
     expect(zoomOut, findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a click on a bill that wobbles still opens it', (tester) async {
     final db = await pumpLedger(tester);
@@ -709,7 +709,7 @@ void main() {
       await settle(tester);
       expect(find.text('Khan Visa'), findsNothing);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('empty starts at ₮0 with the entry row open', (tester) async {
       final db = await pumpLedger(tester);
@@ -780,7 +780,7 @@ void main() {
       expect(find.text('Cash wallet'), findsNothing);
       expect(find.text('Khan Goal'), findsNWidgets(2)); // still open
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('archive says what it leaves; Settings brings it back', (
       tester,
@@ -820,7 +820,7 @@ void main() {
       expect(find.text('₮4,182,450.00'), findsOneWidget);
       expect(find.text('TDB Checking'), findsNWidgets(2)); // title, sidebar
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('delete says what goes and what stays, then does it', (
       tester,
@@ -878,7 +878,7 @@ void main() {
       );
       expect(checking.deleted, isTrue);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
   });
 
   group('all accounts', () {
@@ -902,7 +902,7 @@ void main() {
         matchesGoldenFile('goldens/all_accounts.png'),
       );
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('a new row goes in the account picked in the row', (
       tester,
@@ -953,7 +953,7 @@ void main() {
           .where((r) => r.payee == 'Хүнсний дэлгүүр');
       expect(row, hasLength(1));
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('a category’s Spent opens its rows, with a total', (
       tester,
@@ -1021,7 +1021,7 @@ void main() {
       expect(find.text('Sakura Coffee'), findsOneWidget);
 
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets(
       'a batch stays on the picked account; hovering its list keeps the row',
@@ -1205,7 +1205,7 @@ void main() {
       matchesGoldenFile('goldens/popup_offer_light.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('the popup stays while the pointer is on it', (tester) async {
     final db = await pumpLedger(tester);

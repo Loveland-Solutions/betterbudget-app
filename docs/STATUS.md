@@ -236,7 +236,8 @@ session loses the statement balance.
   `flutter_tester` or `dart pub get` processes (`ps -ax | grep -E "flutter|dart"`), then
   restart the Mac.
 - **Checks on GitHub:** `.github/workflows/check.yml` runs analyze and test on each pull
-  request touching `app/`, about 17 minutes, not required for merging (MAP.md "Checks on
+  request touching `app/`, the tests that compare pictures on one Mac and
+  the rest on Linux, not required for merging (MAP.md "Checks on
   GitHub").
 - **The logo** and the Savings pictures are made by `assets/logo/prepared/prepare.py` from
   the owner's five vectors in `assets/logo/Images/`; the rest of that folder is on the

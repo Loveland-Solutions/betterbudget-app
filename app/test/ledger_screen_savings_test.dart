@@ -116,7 +116,7 @@ void main() {
       isNull,
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets(
     'savings: a debt takes its interest rate, there or on Add account',
@@ -535,7 +535,7 @@ void main() {
     await settle(tester);
     expect((await prefs())[ReadyKeys.pay(visa)], isNull);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('savings: the fields by mouse alone and by keys', (tester) async {
     final db = await pumpLedger(tester);

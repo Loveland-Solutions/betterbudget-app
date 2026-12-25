@@ -448,5 +448,5 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, tags: 'picture');
 }

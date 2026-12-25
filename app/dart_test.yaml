@@ -1,0 +1,4 @@
+# A test that compares a picture in test/goldens/ says `tags: 'picture'`. GitHub's
+# check runs those on a Mac and every other test on Linux (check.yml).
+tags:
+  picture:
