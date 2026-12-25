@@ -1163,6 +1163,18 @@ abstract class Words {
   /// **'Couldn’t find the folder chosen before'**
   String get phoneProblemFolderLost;
 
+  /// Phone app, over the Save button, and kept in Recent problems: the phone has no storage left, so what was just typed wasn't saved. It is still on the screen. what: count (cash counted), category (a new or changed category, whose button is Add or Save), transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, count{This count wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.} category{This category wasn’t saved because the phone’s storage is full. Free up some space, then try again.} other{This transaction wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.}}'**
+  String phoneNotKeptFull(String what);
+
+  /// As phoneNotKeptFull, when the phone couldn't save for a reason other than full storage.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, count{This count wasn’t saved because the phone couldn’t store it. Tap Save again.} category{This category wasn’t saved because the phone couldn’t store it. Try again.} other{This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.}}'**
+  String phoneNotKept(String what);
+
   /// Kept in the phone's Recent problems when saving its waiting entries on the phone itself failed.
   ///
   /// In en, this message translates to:

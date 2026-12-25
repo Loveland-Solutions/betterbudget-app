@@ -329,6 +329,15 @@ class FakeFolder extends PhoneFolder {
 }
 
 /// A place for one test's phone to keep its files.
+/// The phone's storage is full from now on: nothing typed can be kept
+/// (#298), until [PhoneStore.keepIn] is null again.
+void fillStorage(PhoneStore store) => store.keepIn = (_) =>
+    throw const FileSystemException(
+      'writeFrom failed',
+      'waiting',
+      OSError('No space left on device', 28),
+    );
+
 Directory phoneDir() {
   final dir = Directory.systemTemp.createTempSync('bb-phone');
   addTearDown(() => dir.deleteSync(recursive: true));

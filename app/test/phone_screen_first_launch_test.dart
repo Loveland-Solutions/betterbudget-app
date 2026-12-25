@@ -1004,8 +1004,8 @@ void main() {
       expect(sent().plan!.amount, 5000000);
     });
 
-    testWidgets('entries the phone can’t save go in the record once, '
-        'not at every try', (tester) async {
+    testWidgets('an entry the phone can’t save stays on the screen, which '
+        'says so, and goes in the record once (#298)', (tester) async {
       final keys = FakeKeys()..kept = deriveDataKey(RecoveryKey.generate());
       final folder = FakeFolder()..picked = 'drive:BetterBudget';
       final dir = phoneDir();
@@ -1022,12 +1022,41 @@ void main() {
         problems: problems,
       );
       // A folder where the phone's file goes: saving it fails.
-      Directory('${dir.path}/waiting/waiting.$phoneInboxExtension')
-          .createSync(recursive: true);
+      final inTheWay = Directory(
+        '${dir.path}/waiting/waiting.$phoneInboxExtension',
+      )..createSync(recursive: true);
       await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
-      await spendEntry(tester, 'Transport', '5000', 'ub', pick: 'UB Cab');
+      const says =
+          'This transaction wasn’t saved because the phone couldn’t store '
+          'it. Tap Save again.';
+      expect(find.text(says), findsOneWidget);
+      expect(find.textContaining('Saved'), findsNothing);
+      // Nothing waits: it would be gone once the app closed.
+      expect(find.byKey(const ValueKey('waiting-link')), findsNothing);
+      expect(find.text('−₮8,000'), findsOneWidget);
+      expect(find.text('UB Cab'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text(says), findsOneWidget);
       expect(folder.written, isEmpty);
-      expect(problems.recent.single.message, startsWith('Couldn’t save'));
+      expect(problems.recent.single.message, says);
+      // Half a file isn't left behind to take up room.
+      expect(File('${inTheWay.path}.tmp').existsSync(), isFalse);
+
+      // Once there is room, the same Save puts it in, once.
+      inTheWay.deleteSync();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text(says), findsNothing);
+      expect(find.text('Saved · UB Cab −₮8,000.00'), findsOneWidget);
+      expect(find.text('1 entry isn’t on your computer yet'), findsOneWidget);
+      expect(
+        PhoneOutbox(
+          Directory('${dir.path}/waiting'),
+          keys.kept!,
+        ).load().entries.single.amountMinor,
+        -800000,
+      );
     });
 
     testWidgets('the folder is looked at every half minute while the app is '

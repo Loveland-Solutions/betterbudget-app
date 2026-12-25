@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-25** · version 0.206.0 · schema v29 · 1897 tests pass
+**Last updated: 2026-12-25** · version 0.206.3 · schema v29 · 1897 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -13,6 +13,8 @@ not for reading unless the owner asks.
 ## Next step
 
 **The owner redraws every screen (#831).** The owner, 2026-12-22: "I need to rework every single screen", and "I want every screen meticulously and accurately recreated by you in FigCraft. Then, I will modify it, and we'll put the changes back in." Each session: draw that session's screens from the app as it is now (the demo ledger, never real data), the owner changes them in FigCraft, read back what changed, build it, show it in the app. #831 has the list of screens and the order of the sessions. Session 0 is done (2026-12-22): every screen is drawn, 13 files in the owner's `~/Documents/BetterBudget screens`, with the files as built in "As built, do not edit" inside it. Session 1, the Kit and sidebar, waits on the owner's changes to `01 Kit and sidebar.figcraft`; when they say it's done, run `changes.py` on it and build what changed ([how](../app/tool/figcraft/README.md)). Files 01 to 09 were drawn again the same day with a Mac's spacing (record the computer's screens with `FIGCRAFT_AS=mac`). The Kit holds both Category lists, the entry row's and the one a click on a row's category opens: they do one job and look different, so the owner may draw one for both. The phone's "Setup: Income" (31b) has no drawing yet; add it before session 13. Don't propose layouts of our own for a screen the owner is redrawing.
+
+With its storage full, a phone says over Save that the transaction, count or category wasn't saved, and what was typed stays to try again (#298, 0.206.3, 2026-12-25; ADR 0004, "A phone with full storage says the entry wasn't saved"). Next: the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
 A gold Budget row's Assign button stops at what's left to assign (#858, 0.205.0, the owner's pick, 2026-12-25), on the computer and the phone: it gives what there is and says "Only ₮54,909 is left to assign", or that nothing is; typing more still works, and Tab reaches the button. Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 

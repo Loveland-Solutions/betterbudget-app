@@ -10670,3 +10670,22 @@ someone think they have more than they do.
   the one before a raise, near the next payday too. A bonus typed since was typed knowing
   the pay was there, and a new name for the pay mustn't take it.
 - Nothing already in a ledger changes until a pay is saved.
+
+## A phone with full storage says the entry wasn't saved (2026-12-25, #298)
+
+With the phone's storage full, Save said "Saved · UB Cab −₮8,000.00" and emptied the
+screen, while the entry was only in memory: closing the app lost it, and only Recent
+problems had a line about it.
+
+- **Written on the phone before the screen says Saved.** An entry, a cash count, or a new
+  or changed category that can't be written isn't in the app either, so it is never
+  counted and then gone.
+- **Said over Save, where it was typed**, in a box with the coral edge and mark a failure
+  has: "This transaction wasn’t saved because the phone’s storage is full. Free up some
+  space, then tap Save again." A count and a category say their own name. Any other reason
+  says the phone couldn't store it. What was typed stays, and the same Save tries again.
+  Recent problems keeps the same sentence.
+- **A fix to an entry already in the phone's ledger is written before the old one is taken
+  out**, so there is no moment with neither.
+- **On a computer** nothing was lost silently: "Couldn’t save that change", in the popup,
+  with the row still filled in. A test with SQLite's own full disk now holds that.

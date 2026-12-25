@@ -814,6 +814,26 @@ class WordsEn extends Words {
   String get phoneProblemFolderLost => 'Couldn’t find the folder chosen before';
 
   @override
+  String phoneNotKeptFull(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'This count wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.',
+      'category': 'This category wasn’t saved because the phone’s storage is full. Free up some space, then try again.',
+      'other': 'This transaction wasn’t saved because the phone’s storage is full. Free up some space, then tap Save again.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String phoneNotKept(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'This count wasn’t saved because the phone couldn’t store it. Tap Save again.',
+      'category': 'This category wasn’t saved because the phone couldn’t store it. Try again.',
+      'other': 'This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get phoneProblemNotKept =>
       'Couldn’t save this phone’s entries on the phone. While the app is open, it tries again every half minute.';
 

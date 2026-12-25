@@ -477,6 +477,24 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
       });
       // A bank file sent from another app, before now or while open.
       unawaited(IncomingFiles.listen((file) => made.sent.value = file));
+      _store!.keepIn = (inbox) {
+        final outbox = _outbox;
+        if (outbox == null) return;
+        try {
+          outbox.keep(inbox);
+          _saveFailing = false;
+        } catch (e) {
+          debugPrint('Keeping this phone’s entries failed: $e');
+          // What the file holds may not be what is on screen: the next look
+          // writes it again.
+          _sent = null;
+          rethrow;
+        }
+      };
+      _store!.notKept = (e) {
+        if (!_saveFailing) _record((t) => notKeptWords(t, e), e.cause);
+        _saveFailing = true;
+      };
       _store!.settle = () => _keeping;
       _store!.undoTake = (take) async {
         final source = _source;
@@ -705,9 +723,8 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
     _sent = saying;
     // Kept on the phone at once: only the folder waits its turn, and a
     // folder that hangs with no signal can't cost an entry.
-    final Uint8List bytes;
     try {
-      bytes = outbox.save(inbox, send: identical(send, inbox) ? null : send);
+      outbox.keep(inbox);
       _saveFailing = false;
     } catch (e) {
       debugPrint('Keeping this phone’s entries failed: $e');
@@ -715,6 +732,14 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
       _saveFailing = true;
       _sent = null;
       return;
+    }
+    // Kept: only the folder's copy can still fail, and that is tried again.
+    Uint8List? bytes;
+    try {
+      bytes = outbox.bytesToSend(send: identical(send, inbox) ? null : send);
+    } catch (e) {
+      debugPrint('This phone’s file for the folder couldn’t be made: $e');
+      _sent = null;
     }
     final source = _source;
     final nothingToTake =
@@ -775,9 +800,10 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
   Future<void> _writeOwnFile(
     String folder,
     PhoneInbox inbox,
-    Uint8List bytes,
+    Uint8List? bytes,
     String saying,
   ) async {
+    if (bytes == null) return;
     try {
       await widget.folder.write(folder, phoneInboxName(inbox.device), bytes);
     } catch (e) {

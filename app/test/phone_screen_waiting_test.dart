@@ -4,6 +4,7 @@
 
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
+import 'package:betterbudget/data/phone_inbox.dart' show PhoneNotKeptException;
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/combine.dart'
     show Ask, AskKind, AskLine, AskSide, Pick;
@@ -428,6 +429,64 @@ void main() {
     expect(store.waiting.single.amountMinor, -800000);
     expect(find.text('−₮9,500'), findsOneWidget);
   });
+
+  test(
+    'a fix the phone has no room for leaves the entry it was for in the '
+    'ledger, and one the ledger won’t let go of isn’t kept twice (#298)',
+    () async {
+      PhoneEntry entry(String id, int minor) => PhoneEntry(
+        id: id,
+        categoryId: 'food',
+        accountId: 'tdb',
+        payee: 'UB Cab',
+        amountMinor: minor,
+        date: DateTime(2026, 10, 7),
+        madeAt: phoneNow,
+      );
+      final snapshot = previewSnapshot(phoneNow);
+      final store = PhoneStore(snapshot);
+      final undone = <PhoneTake>[];
+      var refuses = false;
+      store.undoTake = (t) async {
+        if (refuses) throw StateError('no');
+        undone.add(t);
+        return snapshot;
+      };
+      fillStorage(store);
+      await expectLater(
+        store.swap('${phoneRowPrefix}7', entry('new', -950000)),
+        throwsA(
+          isA<PhoneNotKeptException>().having(
+            (e) => e.storageFull,
+            'full',
+            true,
+          ),
+        ),
+      );
+      // The old row was never touched.
+      expect(undone, isEmpty);
+      expect(store.waiting, isEmpty);
+
+      var kept = <String>[];
+      store.keepIn = (inbox) => kept = [for (final e in inbox.entries) e.id];
+      refuses = true;
+      expect(
+        await store.swap('${phoneRowPrefix}7', entry('new', -950000)),
+        isFalse,
+      );
+      expect(kept, isEmpty);
+      expect(store.waiting, isEmpty);
+
+      refuses = false;
+      expect(
+        await store.swap('${phoneRowPrefix}7', entry('new', -950000)),
+        isTrue,
+      );
+      expect(undone.single.transactionIds, [7]);
+      expect(kept, ['new']);
+      expect(store.waiting.single.id, 'new');
+    },
+  );
 
   testWidgets('a waiting split opens with its lines, a return among them', (
     tester,

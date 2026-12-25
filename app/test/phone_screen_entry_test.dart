@@ -677,6 +677,69 @@ void main() {
     },
   );
 
+  testWidgets('with the phone’s storage full an entry isn’t saved, the screen '
+      'says why, and what was typed stays (#298)', (tester) async {
+    final store = await pumpPhone(tester);
+    fillStorage(store);
+    await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
+    const says =
+        'This transaction wasn’t saved because the phone’s storage is full. '
+        'Free up some space, then tap Save again.';
+    expect(find.text(says), findsOneWidget);
+    expect(store.waiting, isEmpty);
+    expect(find.text('−₮8,000'), findsOneWidget);
+    expect(find.text('UB Cab'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Room again: the same Save.
+    store.keepIn = null;
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text(says), findsNothing);
+    expect(store.waiting.single.amountMinor, -800000);
+
+    // Full again: Undo takes it back out (that needs no room).
+    fillStorage(store);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.waiting, isEmpty);
+    expect(find.text('−₮8,000'), findsOneWidget);
+  });
+
+  testWidgets('on a small phone the full storage is said without covering the '
+      'pad or Save (#298)', (tester) async {
+    final store = await pumpPhone(tester, size: const Size(320, 568));
+    fillStorage(store);
+    await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const ValueKey('not-kept')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('Save').hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('pad-1')).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('with the phone’s storage full a new category isn’t added, and '
+      'its page stays as it was filled in (#298)', (tester) async {
+    final store = await pumpPhone(tester);
+    fillStorage(store);
+    await newCategory(tester, 'Coffee');
+    expect(
+      find.text(
+        'This category wasn’t saved because the phone’s storage is full. '
+        'Free up some space, then try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(store.made, isEmpty);
+    expect(find.text('Coffee'), findsWidgets);
+    store.keepIn = null;
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(store.made.single.name, 'Coffee');
+  });
+
   testWidgets('Clear empties the entry, and Undo brings a saved one back', (
     tester,
   ) async {
