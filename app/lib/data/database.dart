@@ -3949,6 +3949,10 @@ class AppDatabase extends _$AppDatabase {
         return ids;
       });
 
+  /// Whether any of these transactions is reconciled, and so locked.
+  Future<bool> anyReconciled(Iterable<int> transactionIds) async =>
+      (await _reconciledAmong(transactionIds)).isNotEmpty;
+
   /// Transactions with a reconciled account-side entry: they match a bank
   /// statement. Only asset and liability entries are ever reconciled.
   Future<Set<int>> _reconciledAmong(Iterable<int> transactionIds) async {
@@ -9171,6 +9175,27 @@ class AppDatabase extends _$AppDatabase {
         return uncategorized = id;
       }
 
+      // The row a corrected entry is in the place of (#298) goes in the
+      // step that brings the entry in. It is gone already unless the app
+      // closed halfway. Only in the phone's own ledger, and only a row that
+      // phone made: a computer is told of it by the phone's changes.
+      Future<void> letGoOfReplaced(PhoneEntry e) async {
+        final old = e.replaces;
+        if (old == null || inbox.device != thisComputer) return;
+        final id =
+            phoneRowOf(old) ?? sharedRowId('phone', '${inbox.device}|$old');
+        final row =
+            await (select(transactions)..where(
+                  (t) =>
+                      t.id.equals(id) &
+                      t.madeHow.equals(MadeHow.phone) &
+                      t.madeOn.equals(inbox.device) &
+                      t.deletedAt.isNull(),
+                ))
+                .getSingleOrNull();
+        if (row != null) await undoPhoneTake(PhoneTake([id], const []));
+      }
+
       Future<void> takeEntry(PhoneEntry e) async {
         if (entries.contains(e.id)) return;
         // One receipt over several categories: one split row, or nothing
@@ -9220,6 +9245,7 @@ class AppDatabase extends _$AppDatabase {
               unarchived.add(p.categoryId);
             }
           }
+          await letGoOfReplaced(e);
           added.add(
             await postSplit(
               accountId: account!,
@@ -9281,6 +9307,7 @@ class AppDatabase extends _$AppDatabase {
           await setArchived(category!, false);
           unarchived.add(category);
         }
+        await letGoOfReplaced(e);
         added.add(
           await postSimple(
             accountId: account!,

@@ -10717,6 +10717,34 @@ The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500
 - **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
   was typed for stops waiting beside it. One Undo for both.
 
+## A phone with full storage says the entry wasn't saved (2026-12-25, #298)
+
+With the phone's storage full, Save said "Saved · UB Cab −₮8,000.00" and emptied the
+screen, while the entry was only in memory: closing the app lost it, and only Recent
+problems had a line about it.
+
+- **Written on the phone before the screen says Saved.** An entry, a cash count, or a
+  category still waiting for the computer that can't be written isn't in the app either,
+  so it is never counted and then gone. Undo and Delete of what waits are the same: when
+  they can't be written they say so and the entry stays, or it would be back at the next
+  launch.
+- **Said over Save, where it was typed**, in a box with the coral edge and mark a failure
+  has: "This transaction wasn’t saved because the phone’s storage is full. Keep the
+  app open, free up some space, then tap Save again." (What was typed is only in the open
+  app: a full phone has nowhere to write it.) A count and a category say their own name. Any other reason
+  says the phone couldn't store it. What was typed stays, and the same Save tries again.
+  Recent problems keeps the same sentence.
+- **A fix to an entry already in the phone's ledger is written before the old one is taken
+  out**, so there is no moment with neither. What is written says which one it corrects, and the
+  ledger takes the one out and the other in as one step, so an app closed halfway comes
+  back with the corrected one only (the owner picked "Fix it first", 2026-12-25).
+- **An entry reconciled on the phone before a computer has it can't be corrected from the
+  list of what waits** (owner, 2026-12-26: "agreed"). It is locked, so it stays, the
+  correction isn't saved, and the phone says "Reconciled · the date and amount match a bank
+  statement" over Save. Before, both were kept and counted.
+- **On a computer** nothing was lost silently: "Couldn’t save that change", in the popup,
+  with the row still filled in. A test with SQLite's own full disk now holds that.
+
 ## Warn under is removed (owner, 2026-12-26, #874)
 
 Shown "Under ₮3,500,000 on 09.21" beside "Runs out on 02.03" under the bars, the owner: "I

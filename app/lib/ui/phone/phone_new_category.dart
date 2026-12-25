@@ -270,6 +270,10 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   /// Add was tried with something missing: say which.
   bool _tried = false;
 
+  /// Add or Save was pressed and the phone couldn't write the category down
+  /// (#298).
+  PhoneNotKeptException? _notKept;
+
   /// Each Add another starts the name's field afresh, keyboard up.
   int _round = 0;
 
@@ -455,6 +459,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   }
 
   void _add({bool another = false}) {
+    if (_notKept != null) setState(() => _notKept = null);
     final t = context.t;
     final name = _fullName;
     // Its own name is the ledger's now: Save says it was taken in.
@@ -485,15 +490,21 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
       }
       return;
     }
-    final made = widget.store.categoryCalled(
-      name,
-      _currency,
-      plan: _draft,
-      paidFromId: _paidFromId?.toString(),
-      type: _type,
-      outOfMonth: widget.outOfMonth,
-      paysLoan: widget.paying?.id,
-    );
+    final PhoneCategory made;
+    try {
+      made = widget.store.categoryCalled(
+        name,
+        _currency,
+        plan: _draft,
+        paidFromId: _paidFromId?.toString(),
+        type: _type,
+        outOfMonth: widget.outOfMonth,
+        paysLoan: widget.paying?.id,
+      );
+    } on PhoneNotKeptException catch (e) {
+      setState(() => _notKept = e);
+      return;
+    }
     if (!another) {
       Navigator.of(context).pop(made);
       return;
@@ -501,6 +512,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
     final keep = _currency;
     final old = _p;
     setState(() {
+      _notKept = null;
       _added.add(made.name);
       _name.clear();
       _emoji = null;
@@ -567,14 +579,20 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   /// Save, for a category still waiting: in place, or, when the computer
   /// took it in while the page was open, said so.
   Future<void> _save(PhoneCategory c, String name) async {
-    final kept = widget.store.changeCategory(
-      c.id,
-      name,
-      _currency,
-      plan: _draft,
-      paidFromId: _paidFromId?.toString(),
-      type: _type,
-    );
+    final bool kept;
+    try {
+      kept = widget.store.changeCategory(
+        c.id,
+        name,
+        _currency,
+        plan: _draft,
+        paidFromId: _paidFromId?.toString(),
+        type: _type,
+      );
+    } on PhoneNotKeptException catch (e) {
+      setState(() => _notKept = e);
+      return;
+    }
     if (!kept) {
       final t = context.t;
       await showDialog<void>(
@@ -1833,6 +1851,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  if (_notKept case final failed?) _NotKept(failed),
                   Row(
                     children: [
                       if (!widget.forEntry &&
