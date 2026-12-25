@@ -2,6 +2,7 @@ import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 
+import '../domain/budget_amounts.dart' show AssignRoom, RoomIs;
 import '../domain/money.dart';
 import '../domain/row_ready.dart';
 import 'language.dart';
@@ -19,6 +20,30 @@ Color toneColor(RowTone tone, {required bool over, Color? plain}) =>
       RowTone.enough when !over => Mid.green,
       _ => plain ?? Mid.ink2,
     };
+
+/// Under "Assign an additional ₮117,700 to be on track", when there isn't
+/// that much to assign: how much there is, or that there's none (#858).
+/// Null when [rest] fits in [room].
+String? assignLimitSays(
+  Words t, {
+  required int rest,
+  required AssignRoom room,
+  required Currency currency,
+}) {
+  if (rest <= room.most) return null;
+  if (room.most <= 0) {
+    return room.of == RoomIs.afterSpent
+        ? t.budgetAssignNoneAfterSpent
+        : t.budgetAssignNone;
+  }
+  final amount = formatGlance(room.most, currency: currency);
+  return switch (room.of) {
+    RoomIs.left => t.budgetAssignOnly(amount),
+    RoomIs.leftAndCovers => t.budgetAssignUpTo(amount),
+    RoomIs.covers => t.budgetAssignCovers(amount),
+    RoomIs.afterSpent => t.budgetAssignAfterSpent(amount),
+  };
+}
 
 /// "₮100,000 of ₮217,700": the first amount in [color], the rest quieter.
 /// [words] is the whole message, given two stand-ins for its amounts, so a

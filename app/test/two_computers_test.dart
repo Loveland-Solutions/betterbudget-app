@@ -1442,17 +1442,23 @@ void main() {
           (n, r) => n + (r.before?.length ?? 0) + (r.after?.length ?? 0),
         );
 
-    // What was there on Monday is timed first, then what came on Tuesday.
-    final wednesday = tuesday.add(const Duration(hours: 24));
-    final thursday = wednesday.add(const Duration(hours: 24));
-    Future<void> twoDaysOn(CloudFolder cloud) async {
-      await cloud.check(wednesday, fresh: true);
-      await cloud.check(thursday, fresh: true);
+    /// Two looks a day apart, once the laptop hasn't been seen for over a
+    /// week: what the folder's ledger held is settled at the second.
+    final idle = tuesday.add(const Duration(days: 9));
+    final idler = tuesday.add(const Duration(days: 10));
+
+    /// The Mac fills its log and cuts it, the laptop not having looked.
+    Future<void> macCuts() async {
+      await fill(mac, 'a');
+      for (final t in [tuesday, tuesday, idle, idler]) {
+        await mac.cloud.check(t, fresh: true);
+      }
+      expect(await logBytes(mac), lessThanOrEqualTo(logKept));
     }
 
-    test('a phone that will never come back, seen last week, and a file '
-        'nobody can open hold nothing back: a large log is cut once the '
-        'folder’s ledger has held it a day', () async {
+    test('a phone that will never come back, and a file nobody can open, '
+        'hold nothing back for long: a large log is cut, with a copy kept '
+        'from before', () async {
       await agree();
       await File('${drive.path}/${changeFileName('dead')}')
           .writeAsBytes([1, 2, 3]);
@@ -1461,14 +1467,38 @@ void main() {
       await mac.cloud.check(tuesday, fresh: true);
       final all = await logBytes(mac);
       expect(all, greaterThan(logCap));
-      // Not before the day is out, whatever its size.
-      await mac.cloud.check(wednesday, fresh: true);
-      expect(await logBytes(mac), all);
-      await mac.cloud.check(thursday, fresh: true);
+      // The laptop is in use, for all the Mac knows: kept for it.
+      final days = [
+        for (final d in [1, 2, 6]) tuesday.add(Duration(days: d)),
+      ];
+      for (final t in days) {
+        await mac.cloud.check(t, fresh: true);
+        expect(await logBytes(mac), all);
+      }
+      await mac.cloud.check(idle, fresh: true);
       expect(await logBytes(mac), lessThanOrEqualTo(logKept));
       expect((await fileOf(mac)).header.lastSeq, await mac.db.lastChangeSeq());
       // Nothing of the ledger itself went.
       expect(await mac.db.preference('test.a0'), isNotNull);
+      final kept = Directory('${mac.dir.path}/Backups')
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.contains(Backups.historyPrefix))
+          .toList();
+      expect(kept, hasLength(1));
+      expect(kept.single.lengthSync(), greaterThan(logCap));
+      // Once: cut again later, no second copy.
+      await fill(mac, 'b');
+      for (final d in [11, 12, 13, 14]) {
+        await mac.cloud.check(tuesday.add(Duration(days: d)), fresh: true);
+      }
+      expect(await logBytes(mac), lessThanOrEqualTo(logKept));
+      expect(
+        Directory('${mac.dir.path}/Backups')
+            .listSync()
+            .where((f) => f.path.contains(Backups.historyPrefix)),
+        hasLength(1),
+      );
     });
 
     test('a change the folder’s ledger lacks is never cut, whatever the '
@@ -1482,10 +1512,9 @@ void main() {
       final all = await logBytes(mac);
       // An older ledger lands over it (another computer's, on its way up):
       // the day starts again.
-      await mac.cloud.check(wednesday, fresh: true);
       await older.copy(folderLedger().path);
-      await mac.cloud.check(thursday, fresh: true);
-      await mac.cloud.check(thursday, fresh: true);
+      await mac.cloud.check(idle, fresh: true);
+      await mac.cloud.check(idle, fresh: true);
       expect(await logBytes(mac), all);
     });
 
@@ -1493,24 +1522,21 @@ void main() {
         'ends with everything once, and so does the other', () async {
       await agree();
       await mac.spend('Nomin', tuesday);
-      await fill(mac, 'a');
-      await mac.cloud.check(tuesday, fresh: true);
-      await mac.cloud.check(tuesday, fresh: true);
-      await twoDaysOn(mac.cloud);
+      await macCuts();
       final had =
           (await fileOf(laptop)).header.applied[await mac.cloud.computerId()] ??
           0;
       expect((await fileOf(mac)).header.firstSeq, greaterThan(had + 1));
 
-      await laptop.spend('E-Mart', thursday);
+      await laptop.spend('E-Mart', idler);
       expect(
-        await laptop.cloud.check(thursday, fresh: true),
+        await laptop.cloud.check(idler, fresh: true),
         FolderStanding.combine,
       );
-      expect(await laptop.cloud.bringIn(thursday), isNotNull);
-      await settle(laptop, thursday);
-      await settle(mac, thursday);
-      await settle(laptop, thursday);
+      expect(await laptop.cloud.bringIn(idler), isNotNull);
+      await settle(laptop, idler);
+      await settle(mac, idler);
+      await settle(laptop, idler);
       for (final c in [mac, laptop]) {
         final payees = await c.payees();
         expect(payees.where((p) => p == 'Nomin'), hasLength(1));
@@ -1521,19 +1547,6 @@ void main() {
         (await mac.db.sealState()).digest,
         (await laptop.db.sealState()).digest,
       );
-      // And with nothing of its own, the other way round: taken whole.
-      await fill(laptop, 'b');
-      await laptop.cloud.check(thursday, fresh: true);
-      await laptop.cloud.check(thursday, fresh: true);
-      final friday = thursday.add(const Duration(days: 1));
-      await laptop.cloud.check(friday, fresh: true);
-      final sunday = friday.add(const Duration(days: 2));
-      await laptop.cloud.check(sunday, fresh: true);
-      expect(await logBytes(laptop), lessThanOrEqualTo(logKept));
-      expect(await mac.cloud.check(sunday, fresh: true), FolderStanding.newer);
-      await mac.open(sunday);
-      await settle(mac, sunday);
-      expect(await mac.db.preference('test.b0'), isNotNull);
     });
 
     test('the day is counted across launches', () async {
@@ -1541,13 +1554,157 @@ void main() {
       await fill(mac, 'a');
       await mac.cloud.check(tuesday, fresh: true);
       await mac.cloud.check(tuesday, fresh: true);
-      final again = CloudFolder(mac.backups, access: _Access(mac.name));
-      addTearDown(again.dispose);
-      await again.load(wednesday);
-      final third = CloudFolder(mac.backups, access: _Access(mac.name));
-      addTearDown(third.dispose);
-      await third.load(thursday);
+      for (final t in [tuesday.add(const Duration(days: 1)), idle]) {
+        final again = CloudFolder(mac.backups, access: _Access(mac.name));
+        addTearDown(again.dispose);
+        await again.load(t);
+      }
       expect(await logBytes(mac), lessThanOrEqualTo(logKept));
+    });
+
+    /// The laptop's folder on its own disk, with what the shared one held:
+    /// the sync service has stopped between them. [join] is it going again,
+    /// each file taking its writer's version.
+    Future<Future<void> Function()> apart() async {
+      final other = await Directory('${root.path}/L/BetterBudget')
+          .create(recursive: true);
+      for (final f in drive.listSync().whereType<File>()) {
+        await f.copy('${other.path}/${f.uri.pathSegments.last}');
+      }
+      await laptop.cloud.keepIn(other.path, tuesday);
+      final macs = changeFileName(await mac.cloud.computerId());
+      final laptops = changeFileName(await laptop.cloud.computerId());
+      return () async {
+        await File('${drive.path}/$macs').copy('${other.path}/$macs');
+        await File('${other.path}/$laptops').copy('${drive.path}/$laptops');
+      };
+    }
+
+    /// Both make a large log and a purchase, looking for [days] days.
+    Future<void> bothGoOn(int days) async {
+      for (final (c, mark, payee) in [
+        (mac, 'a', 'Nomin'),
+        (laptop, 'b', 'E-Mart'),
+      ]) {
+        await fill(c, mark);
+        await c.spend(payee, tuesday);
+        await c.cloud.check(tuesday, fresh: true);
+        for (var d = 0; d <= days; d++) {
+          await c.cloud.check(tuesday.add(Duration(days: d)), fresh: true);
+        }
+      }
+    }
+
+    test('two computers in use whose folder stopped syncing for days don’t '
+        'cut what the other needs: both end with both purchases', () async {
+      await agree();
+      final join = await apart();
+      await bothGoOn(5);
+      expect(await logBytes(mac), greaterThan(logCap));
+      expect(await logBytes(laptop), greaterThan(logCap));
+      final later = tuesday.add(const Duration(days: 5));
+      await join();
+      // The Mac's ledger is the one that stands.
+      final theirs = File(
+        '${root.path}/L/BetterBudget/${CloudFolder.fileName}',
+      );
+      await folderLedger().copy(theirs.path);
+      await laptop.cloud.keepIn(drive.path, later);
+      for (var i = 0; i < 3; i++) {
+        await settle(laptop, later);
+        await settle(mac, later);
+      }
+      for (final c in [mac, laptop]) {
+        expect(await c.payees(), containsAll(['Nomin', 'E-Mart']));
+      }
+      expect(
+        (await mac.db.sealState()).digest,
+        (await laptop.db.sealState()).digest,
+      );
+    });
+
+    test('apart so long that each cut past the other, the two never wait on '
+        'each other for good: the question is asked', () async {
+      await agree();
+      final join = await apart();
+      await bothGoOn(12);
+      expect(await logBytes(mac), lessThanOrEqualTo(logKept));
+      expect(await logBytes(laptop), lessThanOrEqualTo(logKept));
+      await join();
+      final theirs = File(
+        '${root.path}/L/BetterBudget/${CloudFolder.fileName}',
+      );
+      await folderLedger().copy(theirs.path);
+      final later = tuesday.add(const Duration(days: 12, hours: 1));
+      expect(
+        await laptop.cloud.check(later, fresh: true),
+        FolderStanding.arriving,
+      );
+      expect(
+        await laptop.cloud.check(
+          later.add(const Duration(days: 1)),
+          fresh: true,
+        ),
+        FolderStanding.apart,
+      );
+      // Nothing of either was touched meanwhile.
+      expect(await laptop.payees(), contains('E-Mart'));
+      expect(await mac.payees(), contains('Nomin'));
+    });
+
+    test('a name changed on both, one behind the other’s cut and the other '
+        'shut, is asked about within minutes, not in six weeks', () async {
+      await agree();
+      final wallet = await mac.account('Cash wallet');
+      await mac.db.renameAccount(wallet, 'Purse');
+      await macCuts();
+      await laptop.db.renameAccount(wallet, 'Wallet');
+      expect(
+        await laptop.cloud.check(idler, fresh: true),
+        FolderStanding.arriving,
+      );
+      expect(
+        await laptop.cloud.check(
+          idler.add(const Duration(minutes: 11)),
+          fresh: true,
+        ),
+        FolderStanding.apart,
+      );
+    });
+
+    test('a third device gets a purchase from one that was behind the cut '
+        'and took the folder’s ledger whole', () async {
+      await agree();
+      final phone = _Computer(
+        await Directory('${root.path}/phone').create(),
+        'The phone',
+      );
+      addTearDown(phone.close);
+      await seedDemoIfEmpty(phone.db, monday);
+      await phone.backups.restore(
+        await phone.backups.inspect(folderLedger().path, monday),
+        monday,
+        fromFolder: true,
+      );
+      await phone.cloud.keepIn(drive.path, monday);
+      await settle(phone);
+      await settle(mac);
+      await settle(laptop);
+      await fill(mac, 'a');
+      for (final t in [tuesday, tuesday, idle]) {
+        await mac.cloud.check(t, fresh: true);
+        await settle(phone, t);
+      }
+      await mac.cloud.check(idler, fresh: true);
+      expect(await logBytes(mac), lessThanOrEqualTo(logKept));
+      await settle(phone, idler);
+      // The laptop, behind, sends a purchase and is shut; the Mac takes it.
+      await laptop.spend('E-Mart', idler);
+      await laptop.cloud.check(idler, fresh: true);
+      await settle(mac, idler);
+      await settle(laptop, idler);
+      await settle(phone, idler);
+      expect(await phone.payees(), contains('E-Mart'));
     });
 
     test('a computer back from away with changes of its own takes the '

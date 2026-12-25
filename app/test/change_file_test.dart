@@ -440,9 +440,11 @@ void main() {
     expect(Settled.fromJson(null).since, isNull);
   });
 
-  test('a log cut for its size waits for no one, but a build that would pass '
-      'over the cut unseen (#865)', () {
+  test('a log cut for its size waits for the computers in use, for a build '
+      'that would pass over the cut unseen, and for no one else (#865)', () {
+    final now = DateTime(2026, 12, 25);
     ChangeFileHeader file({
+      int daysAgo = 9,
       bool knowsCuts = true,
       int schema = 29,
       String ledger = 'abcd',
@@ -453,7 +455,7 @@ void main() {
       schema: schema,
       applied: const {'me': 5},
       lastSeq: 1,
-      writtenAt: DateTime(2026, 12),
+      writtenAt: now.subtract(Duration(days: daysAgo)),
       knowsCuts: knowsCuts,
     );
     int cut(ChangeFileHeader f) => settledCut(
@@ -462,8 +464,12 @@ void main() {
       settled: 40,
       folderSchema: 29,
       files: [f],
+      now: now,
     );
     expect(cut(file()), 40);
+    expect(cut(file(daysAgo: 7)), 5);
+    // A clock years ahead isn't one in use for years.
+    expect(cut(file(daysAgo: -700)), 40);
     // Its tables are older than the folder's ledger's: it stops there until
     // it is updated.
     expect(cut(file(knowsCuts: false, schema: 28)), 40);

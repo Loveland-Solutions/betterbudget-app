@@ -70,7 +70,7 @@ void main() {
       expect(find.byKey(const ValueKey('spending-all')), findsNothing);
       expect(find.text('Spent in September 2026'), findsOneWidget);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('Pie: the five biggest a slice each, the rest together '
         'and opened from their line; a category is a pie of its payees; '
@@ -125,7 +125,7 @@ void main() {
       await settle(tester);
       expect(find.byKey(const ValueKey('spending-pie-MNT')), findsNothing);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('Over time: the span\'s weeks or months as columns over '
         'the list, with the average (#704)', (tester) async {
@@ -147,7 +147,7 @@ void main() {
         matchesGoldenFile('goldens/spending_time.png'),
       );
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('the span moves by its own length and not past today; Show '
         'the rows opens them in All accounts', (tester) async {

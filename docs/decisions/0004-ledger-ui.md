@@ -1051,6 +1051,7 @@ What's known so far:
       (a changed plan, an undo) are unlinked, so they don't count as skipped.
     - **A salary the user had scheduled by hand** within a week of the first
       payday is taken over by the new schedule, and undo brings it back.
+      Later paydays' too since #854 ("Pay typed by hand is expected once").
     - While a payday is overdue, the next one is scheduled too, so the forecast
       still has a payday to run to.
     - Confirming a bill never touches pay; confirming a payday schedules only its
@@ -10548,6 +10549,18 @@ is:
   assigned. A category with nothing in it and no plan has no bar. Spent ahead of a paycheck
   but covered by its month (#468), the bar is empty and not red. Recurring payments,
   Savings goals and Saved have none: they fill up, and aren't spent down.
+- **The Assign button stops at what's left to assign** (#858; the owner's pick, 2026-12-25).
+  A row asking ₮117,700 with ₮54,909 left says "Only ₮54,909 is left to assign" in gold
+  under its sentence, and the button is **Assign ₮54,909**; with none left, "Nothing is left
+  to assign" and no button. The phone's opened row does the same. Typing a bigger amount
+  still works. Rejected: a button that assigns it all and says "Over-allocates by ₮62,791"
+  inside. Claude's calls: on an overspent row the button also gives what covers the
+  overspending, which already came off what's left, and says "You can assign ₮90,000 of it
+  without over-allocating", or with none left "₮30,000 of it covers what was overspent.
+  Nothing more is left to assign"; money a later month gave that category counts, so the
+  click never over-allocates; before the first amount ever, the page doesn't count what was
+  spent and the row says "Only ₮500,000 is left to assign after what was already spent"; Tab from the field goes to the button, then to the next row,
+  and Shift+Tab goes back.
 - What's set aside or saved is never more than the category holds, so a goal partly bought
   says what's left of it. A payment money was spent out of isn't green though its part went
   in; the last payment, not made yet and all there, is.
@@ -10595,3 +10608,25 @@ use United States date regions." and "we definitely need to get that sorted out.
 - **Known:** a computer already set to the United States changes its dates on updating, and
   one set to a day-first country also reads 03.04 as April 3 from then on. A
   region that writes 25.12.2026 or 2026-12-25 gets the same order with our marks.
+
+## Pay typed by hand is expected once (2026-12-25, #854)
+
+₮2,500,000 typed for 10.10, then a regular income of ₮2,500,000 on the 10th and 25th added
+on 09.16: the first payday is 09.25, only a week around it was looked at, and the forecast
+expected 10.09 and 10.10 both. The owner's rule is that the worst a budget can do is make
+someone think they have more than they do.
+
+- **A row typed by hand near any payday of the pay gives way to it**, not only near the
+  first: within a week of the payday, into the same account, from the same payer, or of
+  the same amount where the pay or the row names no payer (before, a row with no payer
+  stayed beside a pay that had one). The toast says how many, and one Undo brings them
+  back with the pay.
+- **Past the first payday, one row for each payday**, so a bonus typed beside the pay
+  stays: the payer's own row first, then the nearest to the payday's amount (for a pay
+  that varies, not one below its least). A bonus typed alone near a later payday, from the
+  same payer, does go, as it always did near the first: counting too little is the safer
+  mistake, and the toast says it went.
+- **Changing a pay already there takes only rows of the pay's own amount**, the new one or
+  the one before a raise, near the next payday too. A bonus typed since was typed knowing
+  the pay was there, and a new name for the pay mustn't take it.
+- Nothing already in a ledger changes until a pay is saved.

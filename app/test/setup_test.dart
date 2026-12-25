@@ -138,7 +138,7 @@ void main() {
       matchesGoldenFile('goldens/setup_first_launch.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('accounts are added with what is in them, on the one date', (
     tester,
@@ -197,7 +197,7 @@ void main() {
     expect(data.openAccounts.map((a) => a.name), ['TDB Checking', 'Wallet']);
     expect(data.txns, hasLength(2));
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('an amount that cannot be read is said, and nothing is added', (
     tester,
@@ -554,7 +554,7 @@ void main() {
     expect(data.paySchedules, isEmpty);
     expect(find.byKey(const ValueKey('pay-save')), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a saved pay is edited on the page, another is added, and '
       'Cancel closes the form', (tester) async {
@@ -629,7 +629,7 @@ void main() {
     expect(data.paySchedules, hasLength(1));
     expect(data.prefs['pay.none'], isNull);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('pay with no set day: saved as no regular pay; a pay with no '
       'name says what is missing (#175)', (tester) async {
@@ -936,7 +936,7 @@ void main() {
     expect(data.budgetAmounts, isEmpty);
     expect(find.text('The money in your accounts today'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('Money you have: part of it, none of it, and more for '
       'emergencies than the budget uses is said, not refused (#475)', (
@@ -1165,7 +1165,7 @@ void main() {
     expect(find.byKey(const ValueKey('walk-band')), findsNothing);
     expect(find.byKey(const ValueKey('budget-next')), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a ledger set up before the walkthrough is never walked '
       '(#475)', (tester) async {

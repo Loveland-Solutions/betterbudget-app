@@ -1,5 +1,6 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/budget.dart';
+import 'package:betterbudget/domain/budget_amounts.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
@@ -1018,6 +1019,75 @@ void main() {
     // With nothing left, only overspending can be covered.
     expect(assignWithin(b, [dining, food], 0), {food: 400});
     expect(assignWithin(b, [dining], -100), isEmpty);
+  });
+
+  test('a row’s Assign gives no more than there is, and what covers its own '
+      'overspending on top (#858)', () {
+    final month = budgetPeriod(oct.start, null);
+    LedgerData made({required int income, int? given, int next = 0}) => ledger(
+      prefs: {if (given != null) BudgetKeys.began: '2026-10-01'},
+      amounts: [
+        if (given != null) put(food, oct.start, given),
+        if (next != 0) put(food, DateTime(2026, 11), next),
+      ],
+      rows: [
+        move(DateTime(2026, 10, 2), salary, checking, income),
+        move(DateTime(2026, 10, 3), checking, food, 40000),
+      ],
+    );
+    AssignRoom roomIn(LedgerData d, int id) => assignRoomOf(
+      onceAssigned(d, of(d, oct), month, Currency.mnt, today: oct.start),
+      month,
+      id,
+      today: oct.start,
+    );
+    AssignRoom room(int id, {required int income, int? given}) =>
+        roomIn(made(income: income, given: given), id);
+
+    // ₮1,000 came, Food was given ₮100 and spent ₮400: ₮600 is left.
+    expect(room(dining, income: 100000, given: 10000), (
+      most: 60000,
+      of: RoomIs.left,
+    ));
+    // Food's own ₮300 already came off what is left.
+    expect(room(food, income: 100000, given: 10000), (
+      most: 90000,
+      of: RoomIs.leftAndCovers,
+    ));
+    // Nothing left, over-allocated, or less than one tugrik: nothing.
+    expect(room(dining, income: 40000, given: 10000).most, 0);
+    expect(room(dining, income: 20000, given: 10000).most, 0);
+    expect(room(dining, income: 40050, given: 10000).most, 0);
+    // Over-allocated, a category can still have its overspending covered.
+    expect(room(food, income: 20000, given: 10000), (
+      most: 30000,
+      of: RoomIs.covers,
+    ));
+    // The first amount ever begins the budget, and then October's ₮400
+    // counts as spent: ₮600 is there, not the ₮1,000 before it.
+    expect(room(dining, income: 100000), (most: 60000, of: RoomIs.afterSpent));
+    expect(room(dining, income: 20000), (most: 0, of: RoomIs.afterSpent));
+
+    // November already gave Food ₮300, which covers October's overspending:
+    // covering it here too would come out of what is left.
+    final d = made(income: 40000, given: 10000, next: 30000);
+    expect(of(d, oct).notAssigned, 0);
+    expect(roomIn(d, food), (most: 0, of: RoomIs.left));
+    // Never further below zero than before, whatever November holds.
+    for (final income in [30000, 40000, 55000, 100000]) {
+      for (final next in [0, 10000, 30000, 50000]) {
+        final d = made(income: income, given: 10000, next: next);
+        final was = of(d, oct).notAssigned;
+        final most = roomIn(d, food).most;
+        int after(int more) =>
+            of(d.withAmounts([put(food, oct.start, more)]), oct).notAssigned;
+        final floor = was < 0 ? was : 0;
+        final why = '$income, $next: $most';
+        expect(after(most), greaterThanOrEqualTo(floor), reason: why);
+        // And it is the most: a tugrik more would.
+        expect(after(most + 100), lessThan(floor), reason: why);
+      }
+    }
   });
 
   test('money out in a currency its category isn\'t in still went out', () {

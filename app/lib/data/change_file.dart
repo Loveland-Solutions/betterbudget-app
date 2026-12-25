@@ -292,12 +292,19 @@ const logKept = 256 * 1024;
 /// still be on its way up and land over it.
 const settleAfter = Duration(days: 1);
 
+/// A computer whose file was written this lately is in use, and a log is not
+/// cut past what it has read whatever its size: two in use whose folder isn't
+/// syncing would each cut what the other needs. One that is open writes its
+/// file at least weekly.
+const inUse = Duration(days: 8);
+
 /// How far computer [me] may cut a log over [logCap] (#865): to [settled],
-/// whoever hasn't read that far. A phone set up again, one lost, or a file
-/// nobody can open no longer holds it back, since a computer behind the cut
-/// takes the folder's ledger, with its own changes made on it.
+/// and no further than what every computer in use has read. A phone set up
+/// again, one lost, or a file nobody can open holds it back for days, not
+/// for good, since a computer behind the cut takes the folder's ledger, with
+/// its own changes made on it.
 ///
-/// One kind still does: a computer on a build that would pass over a cut
+/// One kind holds it however long it is silent: a computer on a build that would pass over a cut
 /// unseen (before 0.109.0), and whose tables are not older than the folder's
 /// ledger's ([folderSchema]). One whose tables are older stops at that ledger
 /// until it is updated, and then knows a cut.
@@ -307,10 +314,15 @@ int settledCut({
   required int settled,
   required int folderSchema,
   required List<ChangeFileHeader> files,
+  required DateTime now,
 }) {
   var cut = settled;
   for (final h in files) {
-    if (h.computer == me || h.knowsCuts || h.schema < folderSchema) continue;
+    if (h.computer == me) continue;
+    // Either way: a clock set far ahead is not one in use for years.
+    final lately = now.difference(h.writtenAt).abs() <= inUse;
+    final wouldMiss = !h.knowsCuts && h.schema >= folderSchema;
+    if (!lately && !wouldMiss) continue;
     if (h.ledger != null && ledger != null && h.ledger != ledger) continue;
     final had = h.applied[me] ?? 0;
     if (had < cut) cut = had;

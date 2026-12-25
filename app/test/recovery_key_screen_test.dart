@@ -86,7 +86,7 @@ void main() {
     // A minute later the clipboard no longer holds the key.
     await tester.pump(const Duration(seconds: 61));
     expect(clipboard, '');
-  });
+  }, tags: 'picture');
 
   testWidgets('continuing without saving or copying reports it', (
     tester,

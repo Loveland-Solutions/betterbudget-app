@@ -1442,7 +1442,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       final have = state.applied[h.computer] ?? 0;
       if (have > 0 &&
           have + 1 < h.firstSeq &&
-          (theirs.applied[h.computer] ?? 0) >= h.firstSeq) {
+          (theirs.applied[h.computer] ?? 0) >= h.firstSeq - 1) {
         takeWhole = true;
       }
     }
@@ -1512,7 +1512,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         // below.
         final have = applied[h.computer] ?? 0;
         if (have > 0 && have + 1 < h.firstSeq) {
-          if ((theirs.applied[h.computer] ?? 0) < h.firstSeq) {
+          if ((theirs.applied[h.computer] ?? 0) < h.firstSeq - 1) {
             await db.markApplied(h.computer, h.firstSeq - 1);
             applied[h.computer] = h.firstSeq - 1;
             moved = true;
@@ -1603,20 +1603,25 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     }
     // Whatever the others have read, and whether their files open or not, the
     // log stays small (#865).
-    final latestSeq = await db.lastChangeSeq();
-    if (_sized != (_settled.seq, latestSeq)) {
-      _sized = (_settled.seq, latestSeq);
+    final sized = (_settled.seq, await db.lastChangeSeq());
+    if (_sized != sized) {
       final fits = await db.cutToFit(cap: logCap, keep: logKept);
-      if (fits != null) {
-        final far = settledCut(
-          me: me,
-          ledger: ledger,
-          settled: _settled.seq,
-          folderSchema: theirs.schemaVersion,
-          files: [for (final f in files) f.header],
-        );
-        await db.compactChanges(fits < far ? fits : far);
+      final far = settledCut(
+        me: me,
+        ledger: ledger,
+        settled: _settled.seq,
+        folderSchema: theirs.schemaVersion,
+        files: [for (final f in files) f.header],
+        now: now,
+      );
+      final cut = fits == null || fits < far ? fits : far;
+      if (cut != null && cut >= await db.firstChangeSeq()) {
+        await backups.keepHistoryOnce(now);
+        await db.compactChanges(cut);
       }
+      // Not worked out again until something moves, unless a computer in the
+      // way is all that keeps the log large.
+      if (fits == null || fits <= far) _sized = sized;
     }
     // The folder's ledger is behind this one: written afresh. Ahead on a
     // computer whose file didn't come: waited for, unless it holds every
@@ -1629,7 +1634,10 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     final covered = (theirs.applied[me] ?? 0) >= latest.lastSeq;
     if (takeWhole) {
       if (covered) return (standing: FolderStanding.newer, replaced: null);
-      if (unreadable.isNotEmpty || (cutHeld && othersLately)) {
+      // Not for ever either way: a file nobody can open may never be
+      // replaced, and the member about may be waiting on this one (#865).
+      if ((unreadable.isNotEmpty || (cutHeld && othersLately)) &&
+          !_folderStood(found, now, _aDay)) {
         return (standing: FolderStanding.arriving, replaced: null);
       }
       // The folder's ledger doesn't hold up to another's cut, and no
@@ -1639,7 +1647,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       // whole-ledger question.
       if (cutHeld) {
         return (
-          standing: _folderStood(found, now)
+          standing: _folderStood(found, now, _aWhile)
               ? FolderStanding.apart
               : FolderStanding.arriving,
           replaced: null,
@@ -1674,15 +1682,20 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         return (standing: FolderStanding.arriving, replaced: null);
       }
       if (plan.found.conflict != null) {
-        // Something both changed that can't be asked row by row. While
-        // another member is about, it may yet bring this computer's
-        // changes in, and the question is put there, as before (from the
-        // review): waited for. With no one seen lately, asked here.
+        // Something both changed that can't be asked row by row, or a
+        // folder's ledger that lacks something. While another member is
+        // about, it may yet bring this computer's changes in or write that
+        // ledger afresh: waited for, but not for ever, since it may be shut,
+        // or waiting on this one the same way (#865).
+        final wait = switch ((plan.folderBehind, othersLately)) {
+          (true, true) => _aDay,
+          (true, false) || (false, true) => _aWhile,
+          (false, false) => Duration.zero,
+        };
         return (
-          standing:
-              othersLately || (plan.folderBehind && !_folderStood(found, now))
-              ? FolderStanding.arriving
-              : FolderStanding.apart,
+          standing: wait == Duration.zero || _folderStood(found, now, wait)
+              ? FolderStanding.apart
+              : FolderStanding.arriving,
           replaced: null,
         );
       }
@@ -2036,14 +2049,17 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// minutes of looks: one still coming down after a long time away has
   /// stopped changing by then, so one that lacks what this computer has
   /// was put back older (#451).
-  bool _folderStood(FolderTheirs found, DateTime now) {
+  bool _folderStood(FolderTheirs found, DateTime now, Duration wait) {
     final stood = _folderSince;
     if (stood == null || stood.modified != found.modified) {
       _folderSince = (modified: found.modified, since: now);
       return false;
     }
-    return now.difference(stood.since).abs() >= const Duration(minutes: 10);
+    return now.difference(stood.since).abs() >= wait;
   }
+
+  static const _aWhile = Duration(minutes: 10);
+  static const _aDay = Duration(days: 1);
 
   ({DateTime modified, DateTime since})? _folderSince;
 

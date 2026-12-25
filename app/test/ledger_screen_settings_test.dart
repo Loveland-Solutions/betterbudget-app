@@ -95,7 +95,7 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('backup-reminder')), findsNothing);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('a daily copy that keeps failing shows under Net worth', (
       tester,
@@ -143,7 +143,7 @@ void main() {
       expect(find.byKey(const ValueKey('settings-alert')), findsNothing);
       expect(find.text('Today 09:00 · on this computer'), findsOneWidget);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('back up, then restore that copy after a check, and undo', (
       tester,
@@ -283,7 +283,7 @@ void main() {
 
       await tidy(tester, db);
       await tester.runAsync(() => dir.delete(recursive: true));
-    });
+    }, tags: 'picture');
   });
 
   testWidgets('a new ledger clears everything, keeps categories, and undoes', (
@@ -402,7 +402,7 @@ void main() {
 
     await tidy(tester, db);
     await tester.runAsync(() => dir.delete(recursive: true));
-  });
+  }, tags: 'picture');
 
   test('a new ledger without categories starts with only Income', () async {
     final db = AppDatabase(NativeDatabase.memory());
@@ -432,7 +432,7 @@ void main() {
         matchesGoldenFile('goldens/savings_day.png'),
       );
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('follows the Mac, and Settings picks light or dark', (
       tester,
@@ -552,7 +552,7 @@ void main() {
       await tidy(tester, db);
       // Checked before tear-downs run; the tear-down covers a failed expect.
       debugDefaultTargetPlatformOverride = null;
-    });
+    }, tags: 'picture');
 
     test('the choice is kept in a file on this computer', () async {
       final dir = await Directory.systemTemp.createTemp('appearance');
@@ -691,7 +691,7 @@ void main() {
       expect(appearance.scheme, stormy);
       await tidy(tester, db);
       debugDefaultTargetPlatformOverride = null;
-    });
+    }, tags: 'picture');
 
     testWidgets("the app's own colors are the logo's: a navy sidebar, green "
         'buttons, and blue for the row you choose', (tester) async {
@@ -758,7 +758,7 @@ void main() {
         matchesGoldenFile('goldens/ledger_own_dark.png'),
       );
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
   });
 
   testWidgets('a failure is the plain popup, its reason behind Show details', (
@@ -836,7 +836,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('toast-message')), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a failure with Details goes in Settings’ Recent problems, '
       'with Copy all', (tester) async {
@@ -905,7 +905,7 @@ void main() {
     expect(find.text('Copied'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('an undo that fails keeps no payee in Recent problems', (
     tester,

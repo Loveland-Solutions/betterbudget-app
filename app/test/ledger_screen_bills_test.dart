@@ -165,7 +165,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('due 7 days ago · not in Working yet'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a late bill counts the other late ones, and its row asks '
       'about the row already in that may have paid it', (tester) async {
@@ -238,7 +238,7 @@ void main() {
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.byKey(const ValueKey('looks-paid')), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('an open Edit scrolled far out of sight keeps what was typed', (
     tester,
@@ -437,7 +437,7 @@ void main() {
     await tapAndWait(tester, find.text('Undo'));
     await expectState([DateTime(2026, 10, 12)], fee);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   group('a row filed elsewhere after it paid a payment (#824)', () {
     // Two payments of the same amount, and the bank's row that paid the
@@ -753,7 +753,7 @@ void main() {
       fee.category,
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a payment from another account names that account', (
     tester,
@@ -987,7 +987,7 @@ void main() {
     expect(find.text('Not the Интернэт payment.'), findsOneWidget);
     expect(await coming(), [(DateTime(2026, 10, 12), -12000000)]);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('one payment for two months pays both bills', (tester) async {
     final db = await pumpLedger(tester);
@@ -1215,7 +1215,7 @@ void main() {
     await keys(LogicalKeyboardKey.keyY);
     expect(await skipped(), isEmpty);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a payment saved for over three months says how much of it is '
       'set aside, and whether this month’s part is in (#764, #856)', (
@@ -1354,7 +1354,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a payment whose date passed with no row entered: the next '
       'month’s row stays on it, “not paid yet” '
@@ -1438,7 +1438,7 @@ void main() {
     expect(amountOf(tester, 'left-$id'), '₮0 of ₮100,000');
     expect(find.byKey(ValueKey('plan-state-$id')), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a bill’s switch turned and Edit cancelled skips nothing, and '
       'its Edit shows the bill as skipped once it is (#365)', (tester) async {
@@ -1753,7 +1753,7 @@ void main() {
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Sakura Coffee'), findsNothing); // Scheduled tab
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a salary confirmed short keeps the rest owed, undone as one', (
     tester,
@@ -1851,5 +1851,5 @@ void main() {
     );
     expect(await salaries(), isEmpty);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 }

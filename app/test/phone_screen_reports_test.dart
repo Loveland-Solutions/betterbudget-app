@@ -105,7 +105,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('to-spending')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('spending-page')), findsOneWidget);
-  });
+  }, tags: 'picture');
 
   testWidgets('Reports as a pie on the phone: the five biggest a slice each, '
       'the rest opened from their line, a category a pie of its payees '
@@ -160,7 +160,7 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_spending_category_pie.png'),
     );
-  });
+  }, tags: 'picture');
 
   testWidgets('Reports over time on the phone: columns over the list '
       '(#704)', (tester) async {
@@ -191,7 +191,7 @@ void main() {
       find.byType(PhoneApp),
       matchesGoldenFile('goldens/phone_spending_time.png'),
     );
-  });
+  }, tags: 'picture');
 
   testWidgets('Payees: a page from Accounts, a card with Save pinned, and the '
       'offer to file what waits in Not categorized (#532)', (tester) async {
@@ -364,5 +364,5 @@ void main() {
       data.registerAll().posted.where((r) => r.txnPayee == 'TENGIS GAS 0412'),
       hasLength(1),
     );
-  });
+  }, tags: 'picture');
 }
