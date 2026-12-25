@@ -2091,13 +2091,17 @@ void main() {
       await settle(tester);
       expect(tester.takeException(), isNull);
       expect(find.textContaining('From September'), findsNothing);
-      // It began overspent: said after its name.
-      expect(find.textContaining('started '), findsWidgets);
-      expect(amountOf(tester, 'started-$groceries'), contains('651'));
+      // It began overspent, which Available still says by itself.
+      expect(find.textContaining('started '), findsNothing);
       expect(
         saidOnPoint('₮651 of overspending from before 10.01 is taken off'),
         findsWidgets,
       );
+      // Assigned to since: Assigned less Spent isn't Available, so what it
+      // began with is said after its name, and on no other row.
+      await assignOnRow(tester, groceries, '1000');
+      expect(find.textContaining('started '), findsOneWidget);
+      expect(amountOf(tester, 'started-$groceries'), contains('651'));
       await tidy(tester, db);
     });
 

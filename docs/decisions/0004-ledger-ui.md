@@ -10582,7 +10582,8 @@ bar, and it came back with one plain meaning, on As needed only (below).
   "started -₮50,000", on the computer. The owner, of a row with nothing left
   though more was assigned than spent: "This is confusing to me… Is this because it's not
   showing what it was at the beginning of the month?" (2026-12-25). Picked over a Started
-  with column on every row, and over leaving it to the hover. Money carried in isn't said.
+  with column on every row, and over leaving it to the hover. Money carried in isn't said,
+  nor the overspending while Available still says the same amount.
 - **The phone's sum is one line**, Left to assign or Over-allocated, that opens to the rest.
 
 Claude's calls, along the owner's rule that a budget never says there is more than there

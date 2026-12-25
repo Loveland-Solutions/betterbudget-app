@@ -3291,8 +3291,9 @@ class _CategoryRowState extends State<_CategoryRow> {
           rank: state == t.planBillLate ? 1 : 3,
         ),
       // It began the period overspent, so Assigned less Spent isn't what is
-      // Available (owner, 2026-12-25). Money it began with isn't said here.
-      if (line != null && line.fromBefore < 0)
+      // Available (owner, 2026-12-25). Money it began with isn't said here,
+      // nor the overspending while Available still says the same amount.
+      if (line != null && line.fromBefore < 0 && line.left != line.fromBefore)
         (
           key: ValueKey('started-${c.id}'),
           text: t.budgetStarted(
