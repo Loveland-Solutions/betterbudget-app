@@ -1,5 +1,6 @@
 import 'forecast.dart';
 import 'ledger.dart';
+import 'put_aside.dart';
 
 // The Projected Balance bars at the top of a bank account's Ledger (owner,
 // 2026-12-25, #405, #830): what is left in it just before each date money is
@@ -292,9 +293,8 @@ class _Days {
   /// By card.
   final Map<int, int> owed;
 
-  /// What is put aside from each date on, the first from today: it only
-  /// goes down, as what it was for is paid.
-  final List<({DateTime date, int amount, Map<int, int> of})> aside;
+  /// What is put aside from each date on, the first from today.
+  final List<Aside> aside;
   final bool Function(int id) _isAccount;
 
   /// The balance after each day something happens, and whether money goes
@@ -323,10 +323,11 @@ class _Days {
     return at;
   }
 
-  ({int amount, Map<int, int> of}) _asideOn(DateTime day) {
-    final a = aside.where((a) => !a.date.isAfter(day)).last;
-    return (amount: a.amount, of: a.of);
-  }
+  Map<int, int> _asideOn(DateTime day) =>
+      aside.where((a) => !a.date.isAfter(day)).last.of;
+
+  bool _isOut(({DateTime date, int balance, bool out}) s) =>
+      s.balance < 0 || s.balance == 0 && _asideOn(s.date).isEmpty;
 
   ForecastBar bar(DateTime from, DateTime to, {DateTime? month}) {
     bool here(DateTime d) => !d.isBefore(from) && !d.isAfter(to);
@@ -349,10 +350,20 @@ class _Days {
             row: s.row,
           ),
     ];
-    final was = first
-        ? (amount: 0, of: const <int, int>{})
-        : _asideOn(_before(from));
+    // Each category by itself: one can fill up while another is spent.
+    final was = first ? const <int, int>{} : _asideOn(_before(from));
     final now = _asideOn(to);
+    final more = <int, int>{
+      for (final e in now.entries)
+        if (e.value > (was[e.key] ?? 0)) e.key: e.value - (was[e.key] ?? 0),
+    };
+    final less = <int, int>{
+      for (final e in was.entries)
+        if (e.value > (now[e.key] ?? 0)) e.key: e.value - (now[e.key] ?? 0),
+    };
+    int sum(Map<int, int> of) => of.values.fold(0, (a, v) => a + v);
+    List<int> mostFirst(Map<int, int> of) =>
+        of.keys.toList()..sort((a, b) => of[b]!.compareTo(of[a]!));
     final lines = [
       // The money that starts the stretch, what is due the same day, the
       // stretch's spending, then the rest on their dates.
@@ -361,14 +372,8 @@ class _Days {
       if (first)
         for (final e in owed.entries)
           BarLine(BarLineKind.owed, from, -e.value, of: [e.key]),
-      if (now.amount > was.amount)
-        BarLine(
-          BarLineKind.putAside,
-          from,
-          was.amount - now.amount,
-          of: now.of.keys.toList()
-            ..sort((a, b) => now.of[b]!.compareTo(now.of[a]!)),
-        ),
+      if (more.isNotEmpty)
+        BarLine(BarLineKind.putAside, from, -sum(more), of: mostFirst(more)),
       if (categories.isNotEmpty)
         BarLine(
           BarLineKind.spending,
@@ -380,23 +385,16 @@ class _Days {
       for (final id in ids.where(_isAccount))
         BarLine(BarLineKind.spending, from, -byId[id]!, of: [id]),
       ...mine.where((l) => l.amount <= 0 && l.date != from),
-      if (now.amount < was.amount)
-        BarLine(
-          BarLineKind.fromPutAside,
-          to,
-          was.amount - now.amount,
-          of: [
-            for (final e in was.of.entries)
-              if ((now.of[e.key] ?? 0) < e.value) e.key,
-          ],
-        ),
+      if (less.isNotEmpty)
+        BarLine(BarLineKind.fromPutAside, to, sum(less), of: mostFirst(less)),
     ];
     // Below zero from the first day when the money that came in doesn't
-    // bring it back; else the day it gets there.
+    // bring it back; else the day it gets there. Exactly nothing left to
+    // spend isn't running out while there is money put aside in it.
     final shortOn = on(from) < 0
         ? from
         : steps
-              .where((s) => here(s.date) && s.out && s.balance <= 0)
+              .where((s) => here(s.date) && s.out && _isOut(s))
               .firstOrNull
               ?.date;
     return ForecastBar(
@@ -453,6 +451,10 @@ ForecastBars _build(
       if (waits(s.row, s.date)) s.row,
   ];
 
+  final dueToday = rows
+      .where((r) => r.date == today && r.row.amount < 0)
+      .fold(0, (a, r) => a - r.row.amount);
+  final has = f.startBalance - dueToday;
   final days = _Days(
     today: today,
     horizon: horizon,
@@ -464,7 +466,16 @@ ForecastBars _build(
     },
     spent: spent,
     owed: owed,
-    aside: _asides(data, account, today, horizon, f.startBalance, rows, spent),
+    aside: asidesOf(
+      data,
+      account,
+      today: today,
+      horizon: horizon,
+      most: has < 0 ? 0 : has,
+      rows: rows,
+      spent: spent,
+      owed: owed,
+    ),
     isAccount: (id) => data.accounts[id]?.isBalanceSheet ?? false,
   );
 
@@ -508,70 +519,6 @@ ForecastBars _build(
     if (needsPay != null) break;
   }
   return ForecastBars._(days, stretches, late, needsPay);
-}
-
-/// What the account holds for later ([builtUpIn]) from today on, less each
-/// part of it as what it was for is paid: a bill saved up for takes nothing
-/// off what is free to spend. Never more than the account has (the rest is
-/// somewhere else, and the sum says so), and never given back faster than
-/// the bills go out, or the bars would show money that is on its way.
-List<({DateTime date, int amount, Map<int, int> of})> _asides(
-  LedgerData data,
-  AccountInfo account,
-  DateTime today,
-  DateTime horizon,
-  int working,
-  List<({DateTime date, RegisterRow row})> rows,
-  List<({int id, DateTime date, int amount})> spent,
-) {
-  BuiltUp? kept(DateTime until) =>
-      builtUpIn(data, account, today: today, until: until, funds: false);
-  int outOf(DateTime d) => rows
-      .where((r) => r.date == d && r.row.amount < 0)
-      .fold(0, (a, r) => a - r.row.amount);
-  final now = kept(today);
-  final has = working - outOf(today);
-  final most = has < 0 ? 0 : has;
-  int held(BuiltUp? b) {
-    final v = b?.amount ?? 0;
-    return v < most ? v : most;
-  }
-
-  final out = [
-    (date: today, amount: held(now), of: now?.byCategory ?? const <int, int>{}),
-  ];
-  if (out.first.amount == 0) return out;
-  // Only a row scheduled now or a goal's date brings it down, not a later
-  // copy of a bill: what is set aside for that one isn't here yet.
-  final dates = <DateTime>{
-    for (final r in rows)
-      if (r.row.txnId == 0 && r.date.isAfter(today)) r.date,
-    for (final t in data.txns)
-      if (t.scheduled && t.date.isAfter(today) && !t.date.isAfter(horizon))
-        dateOnly(t.date),
-  }.toList()..sort();
-  for (final d in dates) {
-    if (out.last.amount == 0) break;
-    final b = kept(d);
-    final free = out.last.amount - held(b);
-    if (free <= 0) continue;
-    final paid =
-        outOf(d) +
-        spent
-            .where(
-              (x) =>
-                  x.date == d && (data.accounts[x.id]?.isBalanceSheet ?? false),
-            )
-            .fold<int>(0, (a, x) => a + x.amount);
-    final given = free < paid ? free : paid;
-    if (given == 0) continue;
-    out.add((
-      date: d,
-      amount: out.last.amount - given,
-      of: b?.byCategory ?? const <int, int>{},
-    ));
-  }
-  return out;
 }
 
 int _daysBetween(DateTime a, DateTime b) => DateTime.utc(

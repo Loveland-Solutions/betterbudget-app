@@ -10457,9 +10457,11 @@ only; the phone keeps its line, so the two can differ.
   is to make them think they have more money than they do"):
   - everything planned for the stretch is out, whatever day it is spent on; a category takes
     its plan or what was assigned, whichever is more; one with no Paid from counts too;
-  - money put aside for later is out from the first bar, and comes back in the sum of the
-    bar its bill is paid in ("From money put aside: Car repairs"), so nothing is taken
-    twice. Never more than the account holds;
+  - money put aside for later is out from the first bar, and each payday to come puts aside
+    what the plan asks (never more than comes in), or a year's bars would climb by all the
+    household means to save. It comes back only when its own category is paid, on the day the
+    bank pays ("From money put aside: Car repairs"), so nothing is taken twice. Never more
+    than the account holds;
   - what a card owes is out today, and what goes on it on its day, less what a scheduled
     payment covers, on that payment's date. Any payment, however small, used to hide all of
     the card's spending;
@@ -10469,6 +10471,8 @@ only; the phone keeps its line, so the two can differ.
   the list back with its filter, search and place. A row half typed is saved or discarded
   first. What the sum can't count (late pay, a bill only that day's pay can cover) is said
   under it, and Warn under (#407) is at its top.
+- Exactly ₮0 left with money still put aside isn't running out: a household that gives every
+  tugrik a job would be warned each month. Below ₮0 it is.
 - "Runs out on" looks a year ahead, in every view, and is a click to the sum of those days;
   under the account in the sidebar it opens the account with it. On the other pages, where
   the accounts are folded away, it is beside Ledger.

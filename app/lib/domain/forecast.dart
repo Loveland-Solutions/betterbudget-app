@@ -545,7 +545,16 @@ BuiltUp? _builtUp(
             !a.isCash &&
             a.currency == account.currency,
       );
-      final net = keptBy(null);
+      // Any other category with none is taken to be here, as its spending
+      // is (code review, #405).
+      final none = keptBy(null);
+      final net = {
+        for (final e in none.entries)
+          if (isSafetyNet(data.accounts[e.key]!)) e.key: e.value,
+      };
+      for (final e in none.entries) {
+        if (!net.containsKey(e.key)) kept[e.key] = e.value;
+      }
       if (banks.length < 2) {
         kept.addAll(net);
       } else if (net.entries.firstOrNull case final n?) {
@@ -570,8 +579,7 @@ BuiltUp? _builtUp(
 }
 
 /// What each category paid from [payer] keeps for later, as [builtUpIn]
-/// counts it, by category; with [payer] null, the Safety net when it has no
-/// Paid from.
+/// counts it, by category; with [payer] null, the ones with no Paid from.
 Map<int, int> _keptBy(
   LedgerData data,
   int? payer, {
@@ -605,7 +613,6 @@ Map<int, int> _keptBy(
       continue;
     }
     final net = isSafetyNet(category);
-    if (payer == null && !net) continue;
     final type = typeOf(data, id);
     if (type == CategoryType.dayToDay) continue;
     final own = data.payScheduleById(data.plans[id]?.payScheduleId);

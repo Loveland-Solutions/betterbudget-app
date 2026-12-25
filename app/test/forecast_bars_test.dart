@@ -1,3 +1,4 @@
+import 'package:betterbudget/domain/budget.dart' show BudgetKeys;
 import 'package:betterbudget/domain/forecast.dart' show ForecastWorst;
 import 'package:betterbudget/domain/forecast_bars.dart';
 import 'package:betterbudget/domain/ledger.dart';
@@ -716,6 +717,205 @@ void main() {
       adds(b);
       expect(b.stretches.first.left, 0);
       // Nothing goes out, so it doesn't run out.
+      expect(b.runsOut, isNull);
+    });
+  });
+
+  group('what the plan puts aside later (code review, #405)', () {
+    const fund = 12, loanOf = 13;
+    CategoryPlan saves(int amount, {int? upTo}) => CategoryPlan(
+      categoryId: fund,
+      kind: PlanKind.each,
+      amount: amount,
+      start: DateTime(2026, 9),
+      spentEach: false,
+      upTo: upTo,
+    );
+    LedgerData d({
+      int has = 100000000,
+      int? from = checking,
+      int inFund = 40000000,
+      int inLoan = 0,
+      List<CategoryPlan>? plans,
+      List<TxnData> rows = const [],
+      List<PaySchedule> pays = const [],
+    }) => LedgerData(
+      prefs: {
+        BudgetKeys.fund(fund): 'yes',
+        '${BudgetKeys.loanPrefix}$card': '$loanOf',
+        BudgetKeys.fund(loanOf): 'yes',
+      },
+      plans: plans ?? const [],
+      paySchedules: pays,
+      paidFrom: {fund: ?from, loanOf: checking},
+      accounts: [
+        acct(checking, 'Checking', AccountType.asset),
+        acct(card, 'Card', AccountType.liability, group: LedgerGroups.credit),
+        acct(salary, 'Salary', AccountType.income),
+        acct(rent, 'Rent', AccountType.expense),
+        acct(fund, 'Car', AccountType.expense),
+        acct(loanOf, 'Card payment', AccountType.expense),
+        acct(opening, 'Opening balances', AccountType.equity),
+      ],
+      txns: [move(DateTime(2026, 7), opening, checking, has), ...rows],
+      budgetAmounts: [
+        for (final (id, v) in [(fund, inFund), (loanOf, inLoan)])
+          if (v > 0)
+            BudgetAmount(categoryId: id, date: DateTime(2026, 9), amount: v),
+      ],
+    );
+    TxnData paid(DateTime on, {int amount = 200000000}) =>
+        move(on, salary, checking, amount, scheduled: true, pay: 1);
+    final monthly = [pay(1, 15, 200000000)];
+
+    test('each payday puts aside what the plan asks', () {
+      final b = bars(
+        d(
+          plans: [saves(40000000)],
+          pays: monthly,
+          rows: [paid(DateTime(2026, 10, 15))],
+        ),
+      );
+      adds(b);
+      expect(b.stretches.take(4).map((x) => x.left), [
+        60000000,
+        220000000,
+        380000000,
+        540000000,
+      ]);
+    });
+
+    test('up to the most it holds', () {
+      final b = bars(
+        d(
+          plans: [saves(40000000, upTo: 60000000)],
+          pays: monthly,
+          rows: [paid(DateTime(2026, 10, 15))],
+        ),
+      );
+      adds(b);
+      expect(b.stretches.take(3).map((x) => x.left), [
+        60000000,
+        240000000,
+        440000000,
+      ]);
+    });
+
+    test('a yearly bill is saved for before it is due, and paid from that', () {
+      final b = bars(
+        d(
+          inFund: 0,
+          plans: [
+            CategoryPlan(
+              categoryId: fund,
+              kind: PlanKind.byDate,
+              amount: 60000000,
+              start: DateTime(2026, 9),
+              due: DateTime(2026, 12, 20),
+              everyMonths: 12,
+            ),
+          ],
+          pays: monthly,
+          rows: [
+            paid(DateTime(2026, 10, 15)),
+            move(
+              DateTime(2026, 12, 20),
+              checking,
+              fund,
+              60000000,
+              scheduled: true,
+              plan: fund,
+            ),
+          ],
+        ),
+      );
+      adds(b);
+      // Before it is due, less than the account has; once it is paid, the
+      // whole of it is out once.
+      expect(b.stretches[1].left, lessThan(300000000));
+      expect(b.stretches[2].left, lessThan(500000000));
+      expect(b.stretches[3].left, 700000000 - 60000000);
+    });
+
+    test('another bill doesn\'t free it; the card\'s payment does', () {
+      final b = bars(
+        d(
+          from: card,
+          pays: monthly,
+          rows: [
+            paid(DateTime(2026, 10, 15)),
+            move(DateTime(2026, 10, 5), card, fund, 40000000, scheduled: true),
+            move(
+              DateTime(2026, 10, 10),
+              checking,
+              rent,
+              30000000,
+              scheduled: true,
+            ),
+            move(
+              DateTime(2026, 10, 25),
+              checking,
+              card,
+              40000000,
+              scheduled: true,
+            ),
+          ],
+        ),
+      );
+      adds(b);
+      expect(b.stretches.first.left, 30000000);
+      expect(b.stretches[1].left, 230000000);
+      for (final l in b.stretches.expand((x) => x.lines)) {
+        expect(l.kind == BarLineKind.row || l.of.isNotEmpty, isTrue);
+      }
+    });
+
+    test('with no Paid from it is out all the same', () {
+      expect(bars(d(from: null)).stretches.first.left, 60000000);
+    });
+
+    test('a card\'s payment is taken out once', () {
+      final owes = move(DateTime(2026, 9, 1), card, rent, 20000000);
+      LedgerData with_(List<TxnData> rows) =>
+          d(has: 35000000, inFund: 0, inLoan: 20000000, rows: [owes, ...rows]);
+      final open = bars(with_([]));
+      adds(open);
+      expect(open.stretches.first.left, 15000000);
+      expect(open.runsOut, isNull);
+      final due = bars(
+        with_([
+          move(
+            DateTime(2026, 9, 28),
+            checking,
+            card,
+            20000000,
+            scheduled: true,
+            plan: loanOf,
+          ),
+        ]),
+      );
+      adds(due);
+      expect(due.stretches.first.left, 15000000);
+      expect(due.runsOut, isNull);
+    });
+
+    test('every tugrik given a job isn\'t running out', () {
+      final b = bars(
+        d(
+          has: 60000000,
+          rows: [
+            move(
+              DateTime(2026, 9, 25),
+              checking,
+              rent,
+              20000000,
+              scheduled: true,
+            ),
+          ],
+        ),
+      );
+      adds(b);
+      expect(b.stretches.first.left, 0);
       expect(b.runsOut, isNull);
     });
   });
