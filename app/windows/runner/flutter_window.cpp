@@ -91,6 +91,11 @@ void FlutterWindow::ApplyLook() {
   // Windows 11 only; Windows 10 keeps its own dark or light title bar.
   DwmSetWindowAttribute(GetHandle(), DWMWA_CAPTION_COLOR, &look_->ground,
                         sizeof(look_->ground));
+  // Windows 10 leaves the bar as it was drawn until the window is next made
+  // active or not: drawn as the other for a moment, it is drawn again.
+  const BOOL active = GetForegroundWindow() == GetHandle();
+  DefWindowProc(GetHandle(), WM_NCACTIVATE, !active, 0);
+  DefWindowProc(GetHandle(), WM_NCACTIVATE, active, 0);
 }
 
 void FlutterWindow::OnDestroy() {

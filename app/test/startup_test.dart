@@ -171,12 +171,16 @@ void main() {
   });
   tearDown(() async {
     opened.clear();
-    try {
-      await dir.delete(recursive: true);
-    } on FileSystemException {
-      // Windows won't delete a file still open, and some tests leave their
-      // ledger so. Its temporary folder goes with GitHub's machine.
-      if (!Platform.isWindows) rethrow;
+    // Windows won't delete a file still open, and a ledger's is let go a
+    // moment after its close is done.
+    for (var tries = 0; ; tries++) {
+      try {
+        await dir.delete(recursive: true);
+        break;
+      } on FileSystemException {
+        if (!Platform.isWindows || tries == 50) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
     }
   });
 

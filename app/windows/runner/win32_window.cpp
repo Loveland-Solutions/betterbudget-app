@@ -219,11 +219,20 @@ Win32Window::MessageHandler(HWND hwnd,
 
     case WM_DPICHANGED: {
       auto newRectSize = reinterpret_cast<RECT*>(lparam);
-      LONG newWidth = newRectSize->right - newRectSize->left;
-      LONG newHeight = newRectSize->bottom - newRectSize->top;
+      // No larger than the screen it has come to has room for, and inside it.
+      const RECT room =
+          RoomOn(MonitorFromRect(newRectSize, MONITOR_DEFAULTTONEAREST));
+      const LONG asked_width = newRectSize->right - newRectSize->left;
+      const LONG asked_height = newRectSize->bottom - newRectSize->top;
+      const LONG width = std::min(asked_width, room.right - room.left);
+      const LONG height = std::min(asked_height, room.bottom - room.top);
+      // One that fits goes where Windows says, over an edge or not: it is
+      // still being dragged.
+      const LONG left = width < asked_width ? room.left : newRectSize->left;
+      const LONG top = height < asked_height ? room.top : newRectSize->top;
 
-      SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
-                   newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+      SetWindowPos(hwnd, nullptr, left, top, width, height,
+                   SWP_NOZORDER | SWP_NOACTIVATE);
 
       return 0;
     }

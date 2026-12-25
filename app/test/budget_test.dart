@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/budget_amounts.dart';
@@ -2001,7 +2003,10 @@ void main() {
       // Loose enough for a busy machine: GitHub's took 289 and 311 ms where
       // a Mac takes well under 100 (#505), and its Windows 2578. A walk that redoes every week
       // for each week is many times past this.
-      expect(watch.elapsedMilliseconds, lessThan(8000));
+      expect(
+        watch.elapsedMilliseconds,
+        lessThan(Platform.isWindows ? 8000 : 1500),
+      );
       // Twenty years of weeks, about ₮5,000 each.
       expect(l.plan!.each, inInclusiveRange(490000, 500000));
     });
