@@ -10425,16 +10425,24 @@ boxes; E, only the money now, with Coming beside it. Gone with them: the sum's l
 Spent sentence and card (2026-11-26, the Total row says it), and the Savings step's band
 (2026-11-17), with the button on it that offered a debt's extra payment.
 
-## Budget rows: how much is left, without bars (owner, 2026-12-25, #856)
+## Budget rows: how much is left (owner, 2026-12-25, #856)
 
 The owner: "I don't know that those colored bars are doing what I want them to, so we need
 a way to provide information to the person that's very easy to understand at a glance, both
 on the phone and on the computer, of how much they have left to spend before the next
 payday." Fifteen rounds of pictures, with the design committee on four of them, then
-"Yeah, let's do."
+"Yeah, let's do." Built without bars at first; the owner tried it with Jen, who uses the
+bar, and it came back with one plain meaning, on As needed only (below).
 
-- **A row says amounts, and nothing beside them.** On the computer: the name, what's left,
-  Assigned, Spent. The bars, the ring on the phone, "₮500,000 of ₮1,500,000 ready", its
+- **A bar empties as the money is spent, from left to right**, so what's left stands at the
+  right end. The owner: "when it's full, should be green, meaning I have like all $100 of my
+  allocated groceries that I haven't spent… Green means go. The yellow means it's in
+  progress… when it's at 0 or below, it should be red", then "We should see an empty bar
+  when it's red" and "it should empty from left to right". The amount left takes the bar's
+  color. On the computer it stands between what's left and Assigned, on the phone under the
+  name. Zero is red too, whether it was spent as planned or never assigned.
+- **Beside the bar a row says amounts, and nothing else.** On the computer: the name,
+  what's left, Assigned, Spent. The old bars, the ring on the phone, "₮500,000 of ₮1,500,000 ready", its
   tick, "September's part is in", "₮8,000 under plan" and "building up" are gone from
   Budget's rows. This takes back the bars of #241, #460 and #465 and the words of #764 and
   #774. "Late", "Skipped", "paid 12.05" and "not paid yet" stay: no amount says them.
@@ -10444,8 +10452,8 @@ payday." Fifteen rounds of pictures, with the design committee on four of them, 
   and the page is titled Budget.
 - **Assigned says what this period was to assign**: "₮100,000 of ₮217,700" (the owner: "I
   can't see the amount I was supposed to assign from this screen, so I need help").
-- **Green has the proper amount in, gold is short of it, coral is only "₮35,000
-  overspent".** The set-aside and saved amounts take the same green and gold ("It also
+- **In Assigned, and in what's set aside or saved, green has the proper amount in and gold is
+  short of it.** The set-aside and saved amounts take the same green and gold ("It also
   means that you've set aside the proper amount of money"). A row assigned in full stays
   green there when it's overspent: "There is nothing wrong with this. Only with the
   overspent".
@@ -10470,6 +10478,10 @@ is:
 - Nothing is green while the budget is over-allocated.
 - An As needed category with some of its part in is in plain ink and asks nothing more
   (2026-12-14's rule).
+- The bar's full length is what the category had: what came from before and what was
+  assigned. A category with nothing in it and no plan has no bar. Spent ahead of a paycheck
+  but covered by its month (#468), the bar is empty and not red. Recurring payments,
+  Savings goals and Saved have none: they fill up, and aren't spent down.
 - What's set aside or saved is never more than the category holds, so a goal partly bought
   says what's left of it. A payment money was spent out of isn't green though its part went
   in; the last payment, not made yet and all there, is.
@@ -10479,7 +10491,10 @@ is:
 - The Total row's first amount reads "₮828,259 left", since it stands under Saved so far.
 - Move money is in the row's ⋯ too, since a click on a gold amount assigns.
 
-Rejected: B, a row that empties as it's spent; C, "₮X left of ₮Y"; "On track", "Fully
+Rejected: a bar full and red when overspent ("Why are you showing a full bar when it's
+red?"); a bar whose spent part is gold beside a green rest; a hover saying what is planned
+for the next payday ("the column heading kind of tells us"); B, a row that empties as it's
+spent; C, "₮X left of ₮Y"; "On track", "Fully
 assigned" and "Needs ₮117,700 more" beside Assigned ("nice, but redundant"); a green check
 and other icons ("I don't know what that icon is for"); a note about last period's
 overspending on the row; a second sentence in the hover ("nothing is assigned is

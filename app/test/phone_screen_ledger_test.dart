@@ -21,6 +21,7 @@ import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/domain/sync.dart' show MadeHow;
 import 'package:betterbudget/import/mapping.dart' show ImportRow, importKeys;
 import 'package:betterbudget/phone_preview.dart';
+import 'package:betterbudget/ui/budget_figures.dart' show LeftBar;
 import 'package:betterbudget/ui/phone/phone_app.dart';
 import 'package:betterbudget/ui/schemes.dart';
 import 'package:betterbudget/ui/theme.dart';
@@ -374,6 +375,7 @@ void main() {
     expect(find.text('From your computer today 08:10'), findsOneWidget);
     expect(find.text('₮148,000'), findsOneWidget);
     expect(find.text('₮18,400 overspent'), findsOneWidget);
+    expect(find.byType(LeftBar), findsWidgets);
     // No + on the rows (owner, 2026-10-08).
     expect(find.byIcon(Icons.add), findsNothing);
     await expectLater(

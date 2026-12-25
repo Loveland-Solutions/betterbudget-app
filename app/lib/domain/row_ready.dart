@@ -164,3 +164,27 @@ int? askedOf(Budget budget, int id) {
   final p = budget.lines[id]?.plan;
   return p == null || p.waiting || p.ended || p.planned <= 0 ? null : p.planned;
 }
+
+/// How much of a category's money to spend is still there (#856; owner,
+/// 2026-12-25): all of it (green, "Green means go"), some of it (gold), or
+/// none, spent to zero or past it (coral). [ahead] is below zero, but this
+/// month's money still covers it (#468), so it is no shortfall.
+enum LeftTone { all, some, none, ahead }
+
+/// The bar on an As needed row: its [tone], and the [share] of what it had
+/// that is left, 0 to 1. [had] is what it had this period to spend
+/// (`EnvelopeLine.had`). Null with nothing to picture: nothing in it, and
+/// nothing [asked] of it either.
+({LeftTone tone, double share})? leftBarOf({
+  required int left,
+  required int had,
+  required bool asked,
+  required bool ahead,
+}) {
+  if (left == 0 && had == 0 && !asked) return null;
+  if (left < 0 && ahead) return (tone: LeftTone.ahead, share: 0);
+  if (left <= 0) return (tone: LeftTone.none, share: 0);
+  // A refund can leave more than it had.
+  if (left >= had) return (tone: LeftTone.all, share: 1);
+  return (tone: LeftTone.some, share: left / had);
+}

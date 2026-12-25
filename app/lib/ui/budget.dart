@@ -2073,22 +2073,37 @@ const double _tabFeet = 41;
 /// the tabs and a few rows (#234).
 const double _categoriesRoom = 240;
 
+/// Between what's left and its bar.
+const double _barGap = 18;
+
 /// How tall a section's name is, with the titles on its line.
 const double _headHeight = 40;
 
 /// Where a Budget row's amounts stand, from its inside width (#856): its name
 /// and any words after it, then the amount that matters most close beside
-/// it, a gap where what a gold amount says is shown, Assigned, and Spent.
-/// [end] is the ⋯ and the gap before it.
-({double name, double left, double assigned, double spent, double end})
+/// it, a gap where the bar of what's left is drawn ([bar], inside
+/// [assigned]; 0 where there's no room) or what a gold amount says is
+/// shown, Assigned, and Spent. [end] is the ⋯ and the gap before it.
+({
+  double name,
+  double left,
+  double bar,
+  double assigned,
+  double spent,
+  double end,
+})
 _rowWidths(double width) {
   const left = 200.0, spent = 136.0, end = 40.0, assignedLeast = 230.0;
   final room = width - end - spent - assignedLeast;
   final leftEnd = min(width * 0.47, room).clamp(left, double.infinity);
+  final assigned = (width - end - spent - leftEnd).clamp(0.0, double.infinity);
+  // As long as there is room for, up to 200.
+  final bar = min(200.0, assigned - assignedLeast - _barGap);
   return (
     name: leftEnd - left,
     left: left,
-    assigned: (width - end - spent - leftEnd).clamp(0.0, double.infinity),
+    bar: bar < 40 ? 0 : bar,
+    assigned: assigned,
     spent: spent,
     end: end,
   );
@@ -3266,6 +3281,15 @@ class _CategoryRowState extends State<_CategoryRow> {
         ),
     ];
     final spokenFor = widget.bill || widget.saved;
+    // How much is left to spend; money for a payment or a goal has none.
+    final bar = line == null || spokenFor || widget.dueDay != null
+        ? null
+        : shared.leftBarOf(
+            left: line.left,
+            had: line.had,
+            asked: widget.asked != null,
+            ahead: widget.ahead != null,
+          );
     final size = spokenFor ? 14.5 : 17.0;
     Widget leftOf(EnvelopeLine line) {
       final aside = overspent ? null : widget.aside;
@@ -3277,6 +3301,8 @@ class _CategoryRowState extends State<_CategoryRow> {
           tone == shared.RowTone.short;
       final color = overspent
           ? Mid.coral
+          : bar != null
+          ? leftColor(bar.tone, over: widget.short)
           : aside == null && line.left < 0
           ? Mid.ink
           : (aside?.amount ?? line.left) == 0 && !gold
@@ -3457,8 +3483,23 @@ class _CategoryRowState extends State<_CategoryRow> {
                           child: leftOf(line),
                         ),
                       ),
+                      if (w.bar > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(left: _barGap),
+                          child: SizedBox(
+                            width: w.bar,
+                            child: bar == null
+                                ? null
+                                : LeftBar(
+                                    key: ValueKey('bar-${c.id}'),
+                                    tone: bar.tone,
+                                    share: bar.share,
+                                    over: widget.short,
+                                  ),
+                          ),
+                        ),
                       SizedBox(
-                        width: w.assigned,
+                        width: w.assigned - (w.bar > 0 ? w.bar + _barGap : 0),
                         child: Align(
                           alignment: Alignment.centerRight,
                           child: _AssignField(

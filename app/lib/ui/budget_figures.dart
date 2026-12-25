@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 
 import '../domain/money.dart';
@@ -6,7 +8,7 @@ import 'language.dart';
 import 'theme.dart';
 
 // How a Budget row's amounts are drawn, on the computer and the phone (#856;
-// ADR 0004 "Budget rows: how much is left, without bars").
+// ADR 0004 "Budget rows: how much is left").
 
 /// Green when the proper amount is in, gold when it's short. While the
 /// budget is over-allocated ([over]) nothing is green, since some of it
@@ -56,3 +58,67 @@ String leftWords(
 }) => overspent
     ? t.budgetOverspentBy(formatGlance(-left, up: true, currency: currency))
     : formatGlance(left, currency: currency);
+
+/// The color of what's left to spend and of its bar. While the budget is
+/// over-allocated ([over]) a whole amount isn't green, as [toneColor].
+Color leftColor(LeftTone tone, {required bool over}) => switch (tone) {
+  LeftTone.all => over ? Mid.ink2 : Mid.green,
+  LeftTone.some => Mid.gold,
+  LeftTone.none => Mid.coral,
+  LeftTone.ahead => Mid.ink,
+};
+
+/// How much is left to spend, as a bar that empties from left to right
+/// (owner, 2026-12-25): what's left stands at the right end. With nothing
+/// left it is empty, outlined in coral. The amount beside it says the same,
+/// so a screen reader skips it.
+class LeftBar extends StatelessWidget {
+  const LeftBar({
+    super.key,
+    required this.tone,
+    required this.share,
+    required this.over,
+  });
+  final LeftTone tone;
+  final double share;
+
+  /// The budget is over-allocated in this currency.
+  final bool over;
+
+  static const double height = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = leftColor(tone, over: over);
+    final round = BorderRadius.circular(height / 2);
+    final empty = tone == LeftTone.none;
+    return ExcludeSemantics(
+      child: Container(
+        height: height,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: empty
+              ? color.withValues(alpha: 0.15)
+              : Mid.ink.withValues(alpha: 0.12),
+          borderRadius: round,
+          border: empty ? Border.all(color: color, width: 1.5) : null,
+        ),
+        child: share <= 0
+            ? null
+            : LayoutBuilder(
+                builder: (context, box) => Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    // Never shorter than a dot, so a little money is seen.
+                    width: max(height, box.maxWidth * share),
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: round,
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}

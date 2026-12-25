@@ -107,7 +107,8 @@ import '../../domain/sync.dart' show MadeHow, SyncKeys;
 import '../../domain/payee_rules.dart';
 import '../../domain/phone.dart';
 import '../../domain/readiness.dart';
-import '../../domain/row_ready.dart' show RowTone, asideOf, restOf;
+import '../../domain/row_ready.dart'
+    show asideOf, leftBarOf, LeftTone, restOf, RowTone;
 import '../../domain/spending.dart';
 import '../../domain/setup.dart'
     show
@@ -3232,6 +3233,16 @@ class _CategoryRow extends StatelessWidget {
                           alignment: Alignment.centerRight,
                           child: Shrink(amount!),
                         ),
+                      if (_bar case final bar? when amount != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, bottom: 2),
+                          child: LeftBar(
+                            key: ValueKey('bar-${category.id}'),
+                            tone: bar.tone,
+                            share: bar.share,
+                            over: short,
+                          ),
+                        ),
                       if (onBudget) ..._says(context),
                     ];
                     final row = Row(
@@ -3309,18 +3320,34 @@ class _CategoryRow extends StatelessWidget {
 }
 
 extension on _CategoryRow {
+  /// Its money is for a payment or a goal, or kept: not to spend.
+  bool get _spokenFor =>
+      category.saved ||
+      category.kind == CategoryType.bill ||
+      category.kind == CategoryType.goal;
+
+  /// How much is left to spend, for the bar; null on a row with none.
+  ({LeftTone tone, double share})? get _bar => _spokenFor || category.madeHere
+      ? null
+      : leftBarOf(
+          left: left,
+          had: category.hadMinor,
+          asked: category.askedMinor != null,
+          ahead: !category.overAt(left),
+        );
+
   /// The amount across from the name, the computer's (#856): left to spend,
   /// set aside for a payment out of the whole of it, or saved. Green has
   /// the proper amount, gold is short of it, coral is overspent.
   Text _amount(BuildContext context) {
     final t = context.t;
     final c = category;
+    final bar = _bar;
     String money(int v, {bool up = false}) =>
         formatGlance(v, up: up, currency: c.currency);
     final overspent = category.overAt(left);
     final r = overspent ? null : c.ready;
-    final spokenFor =
-        c.saved || c.kind == CategoryType.bill || c.kind == CategoryType.goal;
+    final spokenFor = _spokenFor;
     // Entries still waiting on this phone are in [left], so what they spent
     // is out of what's set aside too.
     final held = r == null
@@ -3339,6 +3366,8 @@ extension on _CategoryRow {
     final gold = spokenFor && tone == RowTone.short;
     final color = overspent
         ? Mid.coral
+        : bar != null
+        ? leftColor(bar.tone, over: short)
         : amount < 0
         ? Mid.ink
         : gold

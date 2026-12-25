@@ -4,6 +4,8 @@ import 'package:betterbudget/domain/forecast.dart' show goalStillExpected;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/readiness.dart';
+import 'package:betterbudget/domain/row_ready.dart' show LeftTone;
+import 'package:betterbudget/ui/budget_figures.dart' show LeftBar;
 import 'package:betterbudget/ui/entry_row.dart' show Calendar;
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
@@ -219,7 +221,29 @@ void main() {
       // The heading says what the money is and until when (#856).
       expect(find.text('Left to spend before 10.01'), findsOneWidget);
       expect(amountOf(tester, 'left-$groceries'), '₮623,349');
-      expect(toneIn(tester, 'left-$groceries'), Mid.green);
+      // Its bar (owner, 2026-12-25): gold once some is spent, what's left
+      // at the right end; whole and green with nothing spent.
+      LeftBar bar(int id) => tester.widget(find.byKey(ValueKey('bar-$id')));
+      expect(toneIn(tester, 'left-$groceries'), Mid.gold);
+      expect(bar(groceries).tone, LeftTone.some);
+      expect(bar(groceries).share, closeTo(0.6926, 0.0001));
+      final track = tester.getRect(find.byKey(ValueKey('bar-$groceries')));
+      final part = tester.getRect(
+        find
+            .descendant(
+              of: find.byKey(ValueKey('bar-$groceries')),
+              matching: find.byType(DecoratedBox),
+            )
+            .last,
+      );
+      expect(part.right, track.right);
+      expect(part.width, closeTo(track.width * 0.6926, 0.1));
+      expect(toneIn(tester, 'left-$health'), Mid.green);
+      expect(bar(health).tone, LeftTone.all);
+      // Overspent: empty. Nothing in it and nothing planned: no bar.
+      expect(bar(id('Transport')).tone, LeftTone.none);
+      expect(bar(id('Transport')).share, 0);
+      expect(find.byKey(ValueKey('bar-${id('Clothing')}')), findsNothing);
       expect(notAssigned(), isNot(before));
       // Quiet: no toast for an amount.
       expect(find.textContaining('Put ₮'), findsNothing);
@@ -657,10 +681,12 @@ void main() {
       // (#365).
       expect(find.byKey(ValueKey('plan-state-$tuition')), findsNothing);
       expect(find.textContaining('on track'), findsNothing);
-      // No bars and no words beside the amounts (#856): what's left to
-      // spend, what's set aside of a payment, what's saved.
+      // No words beside the amounts (#856): what's left to spend, what's
+      // set aside of a payment, what's saved. A bar only on money to spend.
       expect(amountOf(tester, 'left-$groceries'), '₮623,349');
-      expect(toneIn(tester, 'left-$groceries'), Mid.green);
+      expect(toneIn(tester, 'left-$groceries'), Mid.gold);
+      expect(find.byKey(ValueKey('bar-$groceries')), findsOneWidget);
+      expect(find.byKey(ValueKey('bar-$clothing')), findsNothing);
       expect(amountOf(tester, 'left-$clothing'), '₮150,000 of ₮600,000');
       expect(amountOf(tester, 'assigned-$clothing'), '₮150,000 of ₮150,000');
       expect(amountOf(tester, 'left-${id('Transport')}'), '₮120,000 overspent');

@@ -101,6 +101,7 @@ class PhoneCategory {
     this.tone = RowTone.plain,
     this.askedMinor,
     this.towardMinor = 0,
+    this.hadMinor = 0,
     this.paidOn,
     this.skipped = false,
     this.notPaid = false,
@@ -133,6 +134,10 @@ class PhoneCategory {
   /// What has gone toward the payment or goal, spent since or not
   /// ([asideOf]).
   final int towardMinor;
+
+  /// What it had this period to spend (`EnvelopeLine.had`), for its bar
+  /// ([leftBarOf]), which counts what's left now, waiting entries too.
+  final int hadMinor;
 
   /// This period's payment is made, on this day; or it is [skipped]. Said
   /// where its date stands, as the computer's row says it.
@@ -1260,6 +1265,7 @@ PhoneSnapshot snapshotOf(
             tone: rowsOf(c.id).tone,
             askedMinor: rowsOf(c.id).asked,
             towardMinor: budget.lines[c.id]!.plan?.toward ?? 0,
+            hadMinor: budget.lines[c.id]!.had,
             paidOn: typeOf(data, c.id) == CategoryType.bill
                 ? budget.lines[c.id]!.paidOn
                 : null,

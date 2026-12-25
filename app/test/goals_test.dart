@@ -1057,4 +1057,24 @@ void main() {
     expect(restOf(part: 200, over: 350), 350);
     expect(restOf(part: 200, over: -100), 200);
   });
+
+  test('the bar of what is left to spend: whole, part, empty, or none '
+      '(owner, 2026-12-25)', () {
+    ({LeftTone tone, double share})? bar(
+      int left,
+      int had, {
+      bool asked = true,
+      bool ahead = false,
+    }) => leftBarOf(left: left, had: had, asked: asked, ahead: ahead);
+    expect(bar(100, 100), (tone: LeftTone.all, share: 1.0));
+    expect(bar(120, 100), (tone: LeftTone.all, share: 1.0));
+    expect(bar(25, 100), (tone: LeftTone.some, share: 0.25));
+    expect(bar(0, 100), (tone: LeftTone.none, share: 0.0));
+    expect(bar(-30, 100), (tone: LeftTone.none, share: 0.0));
+    // Planned, and nothing assigned yet: there is nothing to spend.
+    expect(bar(0, 0), (tone: LeftTone.none, share: 0.0));
+    expect(bar(0, 0, asked: false), isNull);
+    // Past this paycheck's part, but the month's money covers it (#468).
+    expect(bar(-30, 100, ahead: true), (tone: LeftTone.ahead, share: 0.0));
+  });
 }
