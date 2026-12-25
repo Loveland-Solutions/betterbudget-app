@@ -2,6 +2,8 @@
 // what the budget uses of the money already in the accounts, the day the
 // budget began, the Safety net's money, and that setup is done, in one write
 // and one undo. The computer's setup and the phone's (#534) both call it.
+import 'package:drift/drift.dart' show Variable;
+
 import '../domain/budget.dart' show Budget, BudgetKeys, HadPart, hadBeforeOf;
 import '../domain/budget_amounts.dart' show BudgetBegan, beganBy, budgetRows;
 import '../domain/ledger.dart';
@@ -192,6 +194,21 @@ typedef HadCorrected = ({
 /// since, stays as typed. Returns the figures that changed.
 Future<List<HadCorrected>> correctHadBefore(AppDatabase db) => db.transaction(
   () async {
+    // The whole ledger is read only while a budget waits to be looked at:
+    // this runs at every launch, before the first page.
+    final waits = await db
+        .customSelect(
+          'SELECT 1 FROM preferences d WHERE (d.key = ?1 OR d.key LIKE ?2) '
+          'AND NOT EXISTS (SELECT 1 FROM preferences o '
+          'WHERE o.key = REPLACE(d.key, ?1, ?3)) LIMIT 1',
+          variables: [
+            Variable.withString(SetupKeys.done),
+            Variable.withString('budgets.%.${SetupKeys.done}'),
+            Variable.withString(BudgetKeys.hadOnce),
+          ],
+        )
+        .get();
+    if (waits.isEmpty) return const [];
     final data = await db.loadLedger();
     final changed = <HadCorrected>[];
     for (final b in data.budgets) {
