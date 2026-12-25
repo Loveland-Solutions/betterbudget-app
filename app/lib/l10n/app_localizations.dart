@@ -1902,12 +1902,6 @@ abstract class Words {
   /// **'Warning turned off for {account}'**
   String forecastWarnUnderCleared(String account);
 
-  /// Forecast, amber line above the Forecast title when the balance goes under the amount the person set later than the span on screen reaches (#407; {end} is the span's last day, {amount} the amount set, {date} the first day under it). A click looks that far.
-  ///
-  /// In en, this message translates to:
-  /// **'After {end}: under {amount} on {date}'**
-  String forecastUnderAhead(String end, String amount, String date);
-
   /// Sidebar, amber line under an account's balance (#407): the first day within 60 days its balance goes under the amount the person set for it.
   ///
   /// In en, this message translates to:
@@ -13886,133 +13880,61 @@ abstract class Words {
     String date,
   );
 
-  /// Sidebar, beside Forecast, when a bank account runs out within 60 days. Short: it shares the line. {date} is like 11.10.
+  /// Sidebar, beside Ledger while its accounts are folded away, when a bank account runs out. Short: it shares the line. {date} is like 11.10.
   ///
   /// In en, this message translates to:
   /// **'Runs out {date}'**
   String forecastRunsOutTag(String date);
 
-  /// Forecast page, over the amount short, when one payment takes the account below zero. {date} is like 11.10.
-  ///
-  /// In en, this message translates to:
-  /// **'Short on {date}, if you spend everything you planned'**
-  String barsShortOn(String date);
-
-  /// Forecast page, over the amount short by the end of the bar, when the account goes on falling after the day it runs out. {date} and {end} are like 11.10.
-  ///
-  /// In en, this message translates to:
-  /// **'Short on {end}, if you spend everything you planned. Runs out on {date}.'**
-  String barsShortBy(String date, String end);
-
-  /// Forecast page, over the lowest bar's amount when the account doesn't run out.
-  ///
-  /// In en, this message translates to:
-  /// **'Least left in the bank, on {date}, if you spend everything you planned'**
-  String barsLeast(String date);
-
-  /// Forecast page, the title of the bars: each is what is left the day before pay comes in.
-  ///
-  /// In en, this message translates to:
-  /// **'Left in the bank before each payday'**
-  String get barsByPayday;
-
-  /// As barsByPayday, when money moved in from another account or a refund is among what comes in.
-  ///
-  /// In en, this message translates to:
-  /// **'Left in the bank before more money comes in'**
-  String get barsByMoneyIn;
-
-  /// As barsByPayday, for an account no money is expected in.
-  ///
-  /// In en, this message translates to:
-  /// **'Left in the bank at the end of each month'**
-  String get barsByMonth;
-
-  /// Forecast page, over the gray bars: what really was in the account.
-  ///
-  /// In en, this message translates to:
-  /// **'What was left'**
-  String get barsWas;
-
-  /// Forecast page, over the blue bars: what the forecast expects.
-  ///
-  /// In en, this message translates to:
-  /// **'Expected'**
-  String get barsExpected;
-
-  /// Forecast page, the first line of the sum under the bars, for the bar that starts today.
+  /// The sum of a Projected Balance bar, the first line of the sum under the bars, for the bar that starts today.
   ///
   /// In en, this message translates to:
   /// **'Working Balance today'**
   String get barsToday;
 
-  /// Forecast page, the first and last line of a bar's sum. {date} is like 10.31.
+  /// The sum of a Projected Balance bar, the first and last line of a bar's sum. {date} is like 10.31.
   ///
   /// In en, this message translates to:
   /// **'Left on {date}'**
   String barsLeftOn(String date);
 
-  /// Forecast page, a line of a bar's sum: what is planned for the categories money is spent from as needed. {names} is a list like Groceries, Transport.
+  /// The sum of a Projected Balance bar, a line of a bar's sum: what is planned for the categories money is spent from as needed. {names} is a list like Groceries, Transport.
   ///
   /// In en, this message translates to:
   /// **'Spending: {names}'**
   String barsSpending(String names);
 
-  /// Forecast page, under the amount at the top: pay that is late, so in no bar. A click opens the row.
+  /// The sum of a Projected Balance bar, under it: pay that is late, so in no bar. A click opens the row.
   ///
   /// In en, this message translates to:
   /// **'{name}, {amount}, was due on {date}. It isn’t counted until you confirm that it arrived.'**
   String barsLate(String name, String amount, String date);
 
-  /// Forecast page, when the budget has no bank account.
+  /// Ledger, a link under the Projected Balance bars, until the ledger has regular income.
   ///
   /// In en, this message translates to:
-  /// **'The forecast needs a bank account. Add one to see what will be left in it before each payday.'**
-  String get barsNoBank;
-
-  /// Forecast page, a link under the amount at the top, until the ledger has regular income.
-  ///
-  /// In en, this message translates to:
-  /// **'Add your regular income to see what is left before each payday'**
+  /// **'Add your regular income'**
   String get barsAddPay;
 
-  /// Forecast page, in the box under Warn under…: what the amount does. The phone, whose forecast is a line, has forecastWarnUnderHow.
+  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, whose forecast is a line, has forecastWarnUnderHow.
   ///
   /// In en, this message translates to:
-  /// **'A bar below this amount turns amber on the Forecast page, and the sidebar names the day.'**
+  /// **'A bar below this amount turns amber, and the sidebar names the day.'**
   String get barsWarnHow;
 
-  /// Forecast page, beside a zero: the account is down to nothing on {date}, and not below it.
-  ///
-  /// In en, this message translates to:
-  /// **'Left on {date}, if you spend everything you planned'**
-  String barsNothingLeft(String date);
-
-  /// As barsByPayday, when some bars end with a month and others the day before money comes in.
-  ///
-  /// In en, this message translates to:
-  /// **'Left in the bank on these dates'**
-  String get barsOnDates;
-
-  /// Forecast page, a line of a bar's sum: what the bank has to give a cash wallet for what is planned from it. {name} is like Cash wallet.
+  /// The sum of a Projected Balance bar, a line of a bar's sum: what the bank has to give a cash wallet for what is planned from it. {name} is like Cash wallet.
   ///
   /// In en, this message translates to:
   /// **'Cash for {name}'**
   String barsWallet(String name);
 
-  /// Forecast page, a line of a bar's sum: what is planned to go on a credit card. {name} is like Golomt Visa.
+  /// The sum of a Projected Balance bar, a line of a bar's sum: what is planned to go on a credit card. {name} is like Golomt Visa.
   ///
   /// In en, this message translates to:
   /// **'Spending on {name}'**
   String barsCard(String name);
 
-  /// Forecast page, under the amount at the top: a card's debt that is in no bar. A click opens the card.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: {amount} owed isn’t counted, because no payment is scheduled.'**
-  String barsCardOwed(String name, String amount);
-
-  /// Forecast page, under the amount at the top: a bill due on a payday that what was left the day before can't pay. A click opens the row.
+  /// The sum of a Projected Balance bar, under it: a bill due on a payday that what was left the day before can't pay. A click opens the row.
   ///
   /// In en, this message translates to:
   /// **'{name} on {date} can only be paid after that day’s income arrives.'**
@@ -14095,6 +14017,78 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'By {date}'**
   String phoneGoalBy(String date);
+
+  /// Ledger, over the bars beside a bank account's balances (the owner's words, 2026-12-25). The star goes with barsNote's.
+  ///
+  /// In en, this message translates to:
+  /// **'Projected Balance*'**
+  String get barsTitle;
+
+  /// Ledger, small, under the bars: what barsTitle's star says (the owner's words, 2026-12-25).
+  ///
+  /// In en, this message translates to:
+  /// **'*Based on budgeted spending'**
+  String get barsNote;
+
+  /// Ledger, how far ahead the bars look, in a dropdown.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 month ahead} other{{count} months ahead}}'**
+  String barsAheadMonths(int count);
+
+  /// As barsAheadMonths, for twelve months.
+  ///
+  /// In en, this message translates to:
+  /// **'1 year ahead'**
+  String get barsAheadYear;
+
+  /// The dropdown's last line: it opens a calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom date…'**
+  String get barsAheadCustom;
+
+  /// The dropdown, with a day picked. {date} is like 2027.10.15.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {date}'**
+  String barsAheadUntil(String date);
+
+  /// Resting the mouse on a bar that ends the day before a payday. {date} is like 01.09.
+  ///
+  /// In en, this message translates to:
+  /// **'Left on {date}: {amount}'**
+  String barsLeftOnAmount(String date, String amount);
+
+  /// Resting the mouse on a month's bar. {month} is like June.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest in {month}: {amount}'**
+  String barsLowestIn(String month, String amount);
+
+  /// The button over a bar's sum, which is in place of the transactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to transactions'**
+  String get barsBack;
+
+  /// A line of a bar's sum: what a credit card owes today that no scheduled payment covers.
+  ///
+  /// In en, this message translates to:
+  /// **'Owed on {name}'**
+  String barsOwed(String name);
+
+  /// A line of a bar's sum, taken away: the money saved up in {names}, like Car repairs, Safety net.
+  ///
+  /// In en, this message translates to:
+  /// **'Put aside for later: {names}'**
+  String barsPutAside(String names);
+
+  /// A line of a bar's sum, added: money put aside earlier that pays for one of the bills above it.
+  ///
+  /// In en, this message translates to:
+  /// **'From money put aside: {names}'**
+  String barsFromPutAside(String names);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

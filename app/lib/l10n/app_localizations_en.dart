@@ -1345,11 +1345,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String forecastUnderAhead(String end, String amount, String date) {
-    return 'After $end: under $amount on $date';
-  }
-
-  @override
   String forecastUnderOn(String amount, String date) {
     return 'Under $amount on $date';
   }
@@ -10588,36 +10583,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String barsShortOn(String date) {
-    return 'Short on $date, if you spend everything you planned';
-  }
-
-  @override
-  String barsShortBy(String date, String end) {
-    return 'Short on $end, if you spend everything you planned. Runs out on $date.';
-  }
-
-  @override
-  String barsLeast(String date) {
-    return 'Least left in the bank, on $date, if you spend everything you planned';
-  }
-
-  @override
-  String get barsByPayday => 'Left in the bank before each payday';
-
-  @override
-  String get barsByMoneyIn => 'Left in the bank before more money comes in';
-
-  @override
-  String get barsByMonth => 'Left in the bank at the end of each month';
-
-  @override
-  String get barsWas => 'What was left';
-
-  @override
-  String get barsExpected => 'Expected';
-
-  @override
   String get barsToday => 'Working Balance today';
 
   @override
@@ -10636,24 +10601,11 @@ class WordsEn extends Words {
   }
 
   @override
-  String get barsNoBank =>
-      'The forecast needs a bank account. Add one to see what will be left in it before each payday.';
-
-  @override
-  String get barsAddPay =>
-      'Add your regular income to see what is left before each payday';
+  String get barsAddPay => 'Add your regular income';
 
   @override
   String get barsWarnHow =>
-      'A bar below this amount turns amber on the Forecast page, and the sidebar names the day.';
-
-  @override
-  String barsNothingLeft(String date) {
-    return 'Left on $date, if you spend everything you planned';
-  }
-
-  @override
-  String get barsOnDates => 'Left in the bank on these dates';
+      'A bar below this amount turns amber, and the sidebar names the day.';
 
   @override
   String barsWallet(String name) {
@@ -10663,11 +10615,6 @@ class WordsEn extends Words {
   @override
   String barsCard(String name) {
     return 'Spending on $name';
-  }
-
-  @override
-  String barsCardOwed(String name, String amount) {
-    return '$name: $amount owed isn’t counted, because no payment is scheduled.';
   }
 
   @override
@@ -10730,5 +10677,61 @@ class WordsEn extends Words {
   @override
   String phoneGoalBy(String date) {
     return 'By $date';
+  }
+
+  @override
+  String get barsTitle => 'Projected Balance*';
+
+  @override
+  String get barsNote => '*Based on budgeted spending';
+
+  @override
+  String barsAheadMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count months ahead',
+      one: '1 month ahead',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get barsAheadYear => '1 year ahead';
+
+  @override
+  String get barsAheadCustom => 'Custom date…';
+
+  @override
+  String barsAheadUntil(String date) {
+    return 'Until $date';
+  }
+
+  @override
+  String barsLeftOnAmount(String date, String amount) {
+    return 'Left on $date: $amount';
+  }
+
+  @override
+  String barsLowestIn(String month, String amount) {
+    return 'Lowest in $month: $amount';
+  }
+
+  @override
+  String get barsBack => 'Back to transactions';
+
+  @override
+  String barsOwed(String name) {
+    return 'Owed on $name';
+  }
+
+  @override
+  String barsPutAside(String names) {
+    return 'Put aside for later: $names';
+  }
+
+  @override
+  String barsFromPutAside(String names) {
+    return 'From money put aside: $names';
   }
 }

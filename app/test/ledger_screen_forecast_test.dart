@@ -53,9 +53,8 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
-    expect(find.text('Runs out on 10.15'), findsOneWidget);
-    await openSection(tester, 'forecast');
-    expect(find.textContaining('hort on 10.15'), findsOneWidget);
+    expect(find.text('Runs out on 10.15'), findsNWidgets(2));
+    await openBar(tester);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('forecast-late')),
@@ -66,7 +65,7 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('money put aside for later is said under the sum (#417)', (
+  testWidgets('money put aside for later is a line of the sum (#417)', (
     tester,
   ) async {
     final db = await pumpLedger(tester);
@@ -101,16 +100,15 @@ void main() {
         paidFrom: checking.id,
       );
     });
-    await openSection(tester, 'forecast');
+    await openBar(tester);
     await hold(100000000);
     await settle(tester);
     expect(
-      find.text(
-        '₮1,000,000 of the money in this forecast is put aside for later: '
-        'Car repairs.',
-      ),
+      find.text('Put aside for later: Car repairs', findRichText: true),
       findsOneWidget,
     );
+    expect(find.text('−₮1,000,000'), findsOneWidget);
+    expect(said, findsNothing);
     // More than the account has is said as that.
     await hold(900000000);
     await settle(tester);
@@ -147,7 +145,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await settle(tester);
-    await openSection(tester, 'forecast');
+    await openBar(tester);
     // No payment is scheduled for it.
     final data = (await tester.runAsync(() async {
       await db.ensurePlanBills(DateTime(2026, 9, 16));
@@ -229,10 +227,8 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await settle(tester);
-    // No headline: the chart says it, going coral under ₮0 with the dip's
-    // own figure (ADR 0004, "The forecast's chart does the talking"). The
-    // sidebar carries the words, for an account you aren't on: a line
-    // under the account's balance (owner, 2026-11-14, #461).
+    // Said under the bars, and in the sidebar for an account you aren't
+    // on: a line under the account's balance (owner, 2026-11-14, #461).
     final short = find.byWidgetPredicate(
       (w) =>
           w.key is ValueKey<String> &&
@@ -240,8 +236,8 @@ void main() {
     );
     expect(short, findsOneWidget);
     expect(tester.widget<Text>(short).data, 'Runs out on 09.30');
-    expect(find.textContaining('Runs out on'), findsOneWidget);
-    // Its tooltip says how short by the next payday, as the Forecast page
+    expect(find.textContaining('Runs out on'), findsNWidgets(2));
+    // Its tooltip says how short by the next payday, as the bar
     // does: ₮357,750 that day, and the kindergarten's ₮350,000 on 10.01.
     expect(
       find.byTooltip('Runs out on 09.30 · ₮707,750 short'),

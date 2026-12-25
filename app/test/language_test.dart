@@ -374,9 +374,10 @@ void main() {
     // longer fits (an overflow fails the test).
     final sections = {
       'budget': find.byIcon(Icons.pie_chart_outline_rounded),
-      'forecast_page': find.byIcon(Icons.trending_up_rounded),
       'savings': find.byIcon(Icons.savings_outlined),
       'ledger': find.text(mn.ledgerSectionLedger),
+      // A bar's sum, in place of the transactions.
+      'projected_balance': find.byKey(const ValueKey('forecast-pick-0')),
     };
     for (final MapEntry(key: name, value: tab) in sections.entries) {
       await tester.tap(tab);

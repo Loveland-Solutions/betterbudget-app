@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
@@ -42,7 +42,13 @@ class BalanceHeader extends StatelessWidget {
     this.lastCount,
     this.worstCase,
     this.putAside,
+    this.projected,
   });
+
+  /// A bank account's Projected Balance bars, in the card's right two
+  /// thirds (owner, 2026-12-25: "The left side should take up 33.33%, the
+  /// right should take up the rest"). [forecast] is null then.
+  final Widget? projected;
 
   /// The money put aside for later that the forecast counts (#417): see
   /// [ForecastPanel].
@@ -96,9 +102,8 @@ class BalanceHeader extends StatelessWidget {
   final ValueChanged<RegisterRow>? onOpenScheduled;
   final AccountSummary summary;
 
-  /// Null on a bank account, whose forecast has its own page (owner,
-  /// 2026-12-24, #405): the balances have the card to themselves. A card's,
-  /// what will be owed, and a wallet's stay here.
+  /// Null on a bank account, which has [projected] instead. A card's, what
+  /// will be owed, and a wallet's are here.
   final Forecast? forecast;
 
   /// The amount to be warned under (#407): Working is amber below it.
@@ -133,68 +138,165 @@ class BalanceHeader extends StatelessWidget {
           ),
         ],
       ),
-      child: IntrinsicHeight(
-        child: Row(
+      child: projected != null && reconcile == null
+          ? _thirds(context, projected!)
+          : IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The balances take the width their own figures need; the chart
+                  // takes everything left (owner, 2026-11-08). Pinned at 440 it
+                  // sat against the right edge with dead space in the middle, and
+                  // a wide window bought the chart nothing.
+                  // A reconcile keeps its half; the balances are only as wide as
+                  // their figures. As a `Flexible` the balances were offered half
+                  // the card and the half they didn't use went to nobody.
+                  if (reconcile case final r?)
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(32, 22, 18, 20),
+                        child: r,
+                      ),
+                    )
+                  else ...[
+                    _Balances(
+                      s: summary,
+                      owed: owed,
+                      floor: floor,
+                      hovered: hoveredStatus,
+                      active: activeStatus,
+                      onTap: onStatusTap,
+                      onReconcile: onReconcile,
+                      onCount: onCount,
+                      lastCount: lastCount,
+                    ),
+                    // The balances are a pane of the card, not a box on it: its
+                    // edge is this one rule and the card's own (owner, 2026-12-22).
+                    if (forecast != null) Container(width: 1, color: Mid.rule),
+                  ],
+                  if (forecast case final forecast?)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(26, 22, 32, 20),
+                        child: ForecastPanel(
+                          forecast,
+                          onOpen: onOpenScheduled,
+                          onAddPay: onAddPay,
+                          span: span,
+                          payPeriodEnd: payPeriodEnd,
+                          customEnd: customEnd,
+                          onSpan: onSpan,
+                          onCustomEnd: onCustomEnd,
+                          budgeted: budgeted,
+                          maybePaid: maybePaid,
+                          onShowMaybePaid: onShowMaybePaid,
+                          worstCase: worstCase,
+                          putAside: putAside,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _thirds(BuildContext context, Widget projected) => SizedBox(
+    height: 204 * max(1, MediaQuery.textScalerOf(context).scale(10) / 10),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        // Never so narrow that a balance in the tens of millions can't be
+        // read.
+        final left = max(box.maxWidth / 3, 300.0);
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // The balances take the width their own figures need; the chart
-            // takes everything left (owner, 2026-11-08). Pinned at 440 it
-            // sat against the right edge with dead space in the middle, and
-            // a wide window bought the chart nothing.
-            // A reconcile keeps its half; the balances are only as wide as
-            // their figures. As a `Flexible` the balances were offered half
-            // the card and the half they didn't use went to nobody.
-            if (reconcile case final r?)
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 22, 18, 20),
-                  child: r,
-                ),
-              )
-            else ...[
-              Expanded(
-                flex: forecast == null ? 1 : 0,
-                child: _Balances(
-                  s: summary,
-                  owed: owed,
-                  floor: floor,
-                  wide: forecast == null,
-                  hovered: hoveredStatus,
-                  active: activeStatus,
-                  onTap: onStatusTap,
-                  onReconcile: onReconcile,
-                  onCount: onCount,
-                  lastCount: lastCount,
-                ),
-              ),
-              // The balances are a pane of the card, not a box on it: its
-              // edge is this one rule and the card's own (owner, 2026-12-22).
-              if (forecast != null) Container(width: 1, color: Mid.rule),
-            ],
-            if (forecast case final forecast?)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(26, 22, 32, 20),
-                  child: ForecastPanel(
-                    forecast,
-                    onOpen: onOpenScheduled,
-                    onAddPay: onAddPay,
-                    span: span,
-                    payPeriodEnd: payPeriodEnd,
-                    customEnd: customEnd,
-                    onSpan: onSpan,
-                    onCustomEnd: onCustomEnd,
-                    budgeted: budgeted,
-                    maybePaid: maybePaid,
-                    onShowMaybePaid: onShowMaybePaid,
-                    worstCase: worstCase,
-                    putAside: putAside,
+            SizedBox(
+              key: const ValueKey('sum-box'),
+              width: left,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Center(
+                  child: SizedBox(
+                    height:
+                        140 *
+                        max(1, MediaQuery.textScalerOf(context).scale(10) / 10),
+                    child: _Balances(
+                      third: left - 32,
+                      s: summary,
+                      owed: owed,
+                      floor: floor,
+                      hovered: hoveredStatus,
+                      active: activeStatus,
+                      onTap: onStatusTap,
+                      onReconcile: null,
+                    ),
                   ),
                 ),
               ),
+            ),
+            Container(
+              width: 1,
+              margin: const EdgeInsets.symmetric(vertical: 18),
+              color: Mid.rule,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 24, 12),
+                child: projected,
+              ),
+            ),
           ],
+        );
+      },
+    ),
+  );
+}
+
+/// "Last reconciled on 12.10" and Reconcile at the end of a bank account's
+/// title: its card has room for the balances and the bars alone (owner's
+/// pick, 2026-12-25).
+class ReconcileBar extends StatelessWidget {
+  const ReconcileBar({
+    super.key,
+    required this.reconciledOn,
+    required this.hovered,
+    required this.active,
+    required this.onStatusTap,
+    required this.onReconcile,
+  });
+
+  final DateTime? reconciledOn;
+  final ValueNotifier<Cleared?> hovered;
+  final Cleared? active;
+  final ValueChanged<Cleared> onStatusTap;
+  final VoidCallback onReconcile;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: _StatusLine(
+            status: Cleared.reconciled,
+            // When matters here, not how much: no amount.
+            label: reconciledOn == null
+                ? t.planNeverReconciled
+                : t.planLastReconciled(sayDate(t, reconciledOn!)),
+            hovered: hovered,
+            active: active == Cleared.reconciled,
+            onTap: () => onStatusTap(Cleared.reconciled),
+          ),
         ),
-      ),
+        const SizedBox(width: 6),
+        BarButton(
+          key: const ValueKey('reconcile'),
+          label: t.planReconcile,
+          onTap: onReconcile,
+        ),
+      ],
     );
   }
 }
@@ -202,7 +304,7 @@ class BalanceHeader extends StatelessWidget {
 class _Balances extends StatelessWidget {
   const _Balances({
     this.floor = 0,
-    this.wide = false,
+    this.third,
     required this.s,
     required this.hovered,
     required this.active,
@@ -218,9 +320,9 @@ class _Balances extends StatelessWidget {
   final AccountSummary s;
   final bool owed;
 
-  /// The whole card's width, with no forecast beside it: the sum at the
-  /// left, and Reconcile at the other end of its last line.
-  final bool wide;
+  /// The width of the sum alone, in smaller type beside the bars; null for
+  /// the pane beside a card's or a wallet's forecast.
+  final double? third;
 
   /// The amount to be warned under (#407): Working is amber below it.
   final int floor;
@@ -239,7 +341,7 @@ class _Balances extends StatelessWidget {
       children: [
         Expanded(
           child: Align(
-            alignment: wide ? Alignment.centerRight : Alignment.centerLeft,
+            alignment: Alignment.centerLeft,
             child: _StatusLine(
               status: Cleared.reconciled,
               // When matters here, not how much: no amount.
@@ -252,7 +354,6 @@ class _Balances extends StatelessWidget {
             ),
           ),
         ),
-        if (wide) const SizedBox(width: 6),
         BarButton(
           key: const ValueKey('reconcile'),
           label: t.planReconcile,
@@ -342,10 +443,12 @@ class _Balances extends StatelessWidget {
     // it, every digit under the one above (owner, 2026-12-22: "I want it show
     // like a regular math problem"). The two parts still double as the key to
     // the register's symbols.
-    final look = _SumLook.of(context, [
-      shown(s.cleared),
-      shown(s.uncleared).abs(),
-    ], total: shown(s.working));
+    final look = _SumLook.of(
+      context,
+      [shown(s.cleared), shown(s.uncleared).abs()],
+      total: shown(s.working),
+      third: third,
+    );
     final sum = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -383,7 +486,9 @@ class _Balances extends StatelessWidget {
             padding: const EdgeInsets.only(right: _Line.inset),
             child: Container(
               key: const ValueKey('sum-line'),
-              width: _Line._sign + _Line.amountWidth,
+              width: third == null
+                  ? _Line._sign + _Line.amountWidth
+                  : third! - _Line.inset * 2,
               height: 2,
               color: Mid.blue,
             ),
@@ -400,31 +505,7 @@ class _Balances extends StatelessWidget {
         ),
       ],
     );
-    if (wide) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 20, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            SizedBox(
-              key: const ValueKey('sum-box'),
-              width: _Line.width(context),
-              height: 150 * MediaQuery.textScalerOf(context).scale(10) / 10,
-              child: sum,
-            ),
-            const SizedBox(width: 24),
-            if (onReconcile case final reconcile?)
-              Expanded(
-                child: SizedBox(
-                  key: const ValueKey('sum-foot'),
-                  height: 52,
-                  child: reconciled(reconcile),
-                ),
-              ),
-          ],
-        ),
-      );
-    }
+    if (third != null) return sum;
     return pane(
       key: const ValueKey('sum-box'),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -465,12 +546,20 @@ class _Balances extends StatelessWidget {
 /// under another: at one size, smaller for all three when one is too wide for
 /// the column, never for one alone.
 class _SumLook {
-  const _SumLook(this.size, {required this.cents});
+  const _SumLook(
+    this.size, {
+    required this.cents,
+    this.label = 15,
+    this.totalLabel = 17,
+    double? total,
+    this.third = false,
+  }) : total = total ?? size;
 
   factory _SumLook.of(
     BuildContext context,
     List<int> parts, {
     required int total,
+    double? third,
   }) {
     final scale = MediaQuery.textScalerOf(context).scale(_full) / _full;
     final amounts = [...parts, total];
@@ -479,6 +568,31 @@ class _SumLook {
     final widest = [
       for (final a in amounts) _wide(_say(context, a, cents), 400),
     ].reduce(max);
+    if (third != null) {
+      // A third of the card: the names smaller, and the amounts as large as
+      // the room beside the longest name lets all of them be.
+      final label = third < 330 ? 12.5 : 13.5;
+      final names = [
+        context.t.planAccountBalance,
+        context.t.planUnclearedTransactions,
+      ].map((n) => _wide(n, 500) * label / _full).reduce(max);
+      final room =
+          third / scale -
+          _Line.inset * 2 -
+          _Line._mark -
+          min(names, third * 0.5) -
+          _Line._thirdSign -
+          6;
+      final size = min(third < 330 ? 16.5 : 18.0, _full * room / widest);
+      return _SumLook(
+        max(size, 9),
+        cents: cents,
+        label: label,
+        totalLabel: label + 1,
+        total: max(size, 9) * 7 / 6,
+        third: true,
+      );
+    }
     // A pixel spare, or rounding leaves a shrunk amount a hair too wide.
     final room = (_Line.amountWidth - 1) / scale;
     return _SumLook(
@@ -490,6 +604,16 @@ class _SumLook {
   static const _full = 26.0;
 
   final double size;
+
+  /// The answer's size: the parts' own in the pane, a little larger in the
+  /// third.
+  final double total;
+
+  /// The sizes of the names.
+  final double label, totalLabel;
+
+  /// In a third of the card, where a name takes what the amount leaves.
+  final bool third;
 
   /// Whether the amounts show cents. In a currency whose people leave out
   /// `,00` (rupiah), all three show them as soon as one has some, or its
@@ -535,9 +659,9 @@ class _SumLook {
         TextSpan(
           text: c,
           style: _style(
-            size,
+            total,
             700,
-            spacing: (_wide(c, 400) - _wide(c, 700)) * size / _full,
+            spacing: (_wide(c, 400) - _wide(c, 700)) * total / _full,
           ).copyWith(color: color),
         ),
     ],
@@ -556,7 +680,7 @@ class _Line extends StatelessWidget {
   });
 
   /// The marks' column, so every name starts at one left edge.
-  static const _mark = 26.0, _sign = 22.0;
+  static const _mark = 26.0, _sign = 22.0, _thirdSign = 16.0;
   static const amountWidth = 211.0;
 
   /// From a line's edge, which shows when it's pointed at, to its words and
@@ -582,8 +706,23 @@ class _Line extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = look.style;
+    final name = Align(
+      alignment: Alignment.centerLeft,
+      child: Shrink(
+        Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          style: onest(
+            look.label,
+            weight: 500,
+            color: lit ? Mid.ink : Mid.ink2,
+          ),
+        ),
+      ),
+    );
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisSize: look.third ? MainAxisSize.max : MainAxisSize.min,
       children: [
         // The mark the register's rows carry.
         SizedBox(
@@ -596,26 +735,24 @@ class _Line extends StatelessWidget {
             ),
           ),
         ),
+        if (look.third)
+          Expanded(child: name)
+        else
+          SizedBox(width: _label, child: name),
         SizedBox(
-          width: _label,
-          child: Shrink(
-            Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              style: onest(15, weight: 500, color: lit ? Mid.ink : Mid.ink2),
-            ),
-          ),
-        ),
-        SizedBox(
-          width: _sign + amountWidth,
+          width: look.third ? null : _sign + amountWidth,
           child: Row(
+            mainAxisSize: look.third ? MainAxisSize.min : MainAxisSize.max,
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (signed && amount != 0)
                 SizedBox(
-                  width: _sign,
-                  child: Text(amount < 0 ? '−' : '+', style: style),
+                  width: look.third ? _thirdSign : _sign,
+                  child: Text(
+                    amount < 0 ? '−' : '+',
+                    textAlign: look.third ? TextAlign.center : null,
+                    style: style,
+                  ),
                 ),
               Text(
                 look.say(context, signed ? amount.abs() : amount),
@@ -684,7 +821,7 @@ class _SumTotal extends StatelessWidget {
             owed ? context.t.planOwed : context.t.planWorkingBalance,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: onest(17, weight: 600),
+            style: onest(look.totalLabel, weight: 600),
           ),
         ),
         Text.rich(

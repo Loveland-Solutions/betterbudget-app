@@ -176,9 +176,16 @@ Future<void> openSection(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
 }
 
-/// TDB Checking as a wallet. A bank account's forecast is the Forecast
-/// page's bars (#405); the chart beside the balances is a wallet's and a
-/// card's, and the demo's rows are in TDB Checking.
+/// Clicks bar [i] of Projected Balance: its sum takes the transactions'
+/// place.
+Future<void> openBar(WidgetTester tester, [int i = 0]) async {
+  await tester.tap(find.byKey(ValueKey('forecast-pick-$i')));
+  await tester.pumpAndSettle();
+}
+
+/// TDB Checking as a wallet. A bank account has the Projected Balance bars
+/// (#405); the chart beside the balances is a wallet's and a card's, and
+/// the demo's rows are in TDB Checking.
 Future<void> asWallet(WidgetTester tester, AppDatabase db) async {
   await tester.runAsync(
     () => (db.update(db.accounts)..where((a) => a.name.equals('TDB Checking')))

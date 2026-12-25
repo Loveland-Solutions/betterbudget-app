@@ -97,20 +97,14 @@ void main() {
   testWidgets('in the smallest window every page is in sight under the '
       'accounts, which scroll by themselves', (tester) async {
     final db = await pumpLedger(tester, size: const Size(1360, 760));
-    for (final page in [
-      'budget',
-      'forecast',
-      'savings',
-      'payees',
-      'spending',
-    ]) {
+    for (final page in ['budget', 'savings', 'payees', 'spending']) {
       expect(
         find.byKey(ValueKey('section-$page')).hitTestable(),
         findsOneWidget,
       );
     }
     final before = tester.getTopLeft(
-      find.byKey(const ValueKey('section-forecast')),
+      find.byKey(const ValueKey('section-savings')),
     );
     // The last account is a scroll away, and the pages stay put.
     expect(find.text('Golomt Visa').hitTestable(), findsNothing);
@@ -121,14 +115,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Golomt Visa').hitTestable(), findsOneWidget);
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey('section-forecast'))),
+      tester.getTopLeft(find.byKey(const ValueKey('section-savings'))),
       before,
     );
     // On another page the accounts fold up and leave no gap.
-    await tester.tap(find.byKey(const ValueKey('section-forecast')));
+    await tester.tap(find.byKey(const ValueKey('section-savings')));
     await tester.pumpAndSettle();
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey('section-forecast'))).dy,
+      tester.getTopLeft(find.byKey(const ValueKey('section-savings'))).dy,
       lessThan(before.dy),
     );
     await tidy(tester, db);
@@ -739,7 +733,8 @@ void main() {
     final db = await pumpLedger(tester);
     double size(String key) =>
         tester.widget<Text>(find.byKey(ValueKey(key))).style!.fontSize!;
-    expect(size('sum-account'), 26);
+    final full = size('sum-account');
+    expect(full, greaterThan(16));
     await openEntry(tester);
     await tester.enterText(
       find.widgetWithText(TextField, 'New transaction — payee'),
@@ -758,15 +753,16 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
-    // Nothing overflows (that alone fails a test), and all three are one size.
-    expect(size('sum-account'), lessThan(26));
+    // Nothing overflows (that alone fails a test), the two parts are one
+    // size, and the answer a little larger.
+    expect(size('sum-account'), lessThan(full));
     expect(size('sum-uncleared'), size('sum-account'));
     final total =
         tester.widget<Text>(find.byKey(const ValueKey('sum-total'))).textSpan!
             as TextSpan;
     expect(
       (total.children!.first as TextSpan).style!.fontSize,
-      size('sum-account'),
+      closeTo(size('sum-account') * 7 / 6, 0.01),
     );
     expect(
       tester.getRect(find.byKey(const ValueKey('sum-total'))).right,
@@ -778,12 +774,10 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('the balance sum lines up, digit under digit', (tester) async {
+  testWidgets('the balance sum lines up at its end', (tester) async {
     final db = await pumpLedger(tester);
     Rect at(String key) => tester.getRect(find.byKey(ValueKey(key)));
-    // Two amounts of the same length start and end at the same place, the
-    // bold total included.
-    expect(at('sum-total').left, closeTo(at('sum-account').left, 1.01));
+    // Every amount ends at the same place.
     expect(at('sum-total').right, closeTo(at('sum-account').right, 0.01));
     expect(at('sum-uncleared').right, closeTo(at('sum-account').right, 0.01));
     expect(at('sum-line').right, closeTo(at('sum-account').right, 0.01));

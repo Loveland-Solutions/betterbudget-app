@@ -202,21 +202,21 @@ void main() {
     expect(find.text('due 7 days ago · not in Working yet'), findsOneWidget);
     expect(find.text('· 1 more overdue'), findsOneWidget);
 
-    // Asked on the bill's row, without opening it, and on the Forecast page
-    // (below).
+    // Asked on the bill's row, without opening it, and under the sum
+    // of the first bar (below).
     expect(find.text('Paid on 09.10? Mobicom, −₮41,500.00'), findsOneWidget);
     await expectLater(
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/looks_paid.png'),
     );
-    await openSection(tester, 'forecast');
+    await openBar(tester);
     expect(
       find.text(
         "A payment may already be made. It's counted until you say yes.",
       ),
       findsOneWidget,
     );
-    await openSection(tester, 'ledger');
+    await tapAndWait(tester, find.byKey(const ValueKey('forecast-back')));
     // Opening it to confirm asks the same.
     await tapAndWait(tester, find.text('Confirm'));
     expect(find.byKey(const ValueKey('looks-paid')), findsOneWidget);
@@ -1734,7 +1734,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
-    await openSection(tester, 'forecast');
+    await openBar(tester);
     // In no bar until it arrives; the rent is counted today, and says how
     // late it is.
     expect(find.textContaining('+₮2,500,000'), findsNothing);

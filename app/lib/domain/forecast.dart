@@ -211,7 +211,7 @@ typedef SpendDay = void Function(int id, DateTime date, int amount);
 /// pace no longer caps it: all of what's left, not the days' share.
 /// [byCategory], when given, gets what each category comes to.
 ///
-/// [wholeLeft] (the Forecast page's bars, #830): all of what this period
+/// [wholeLeft] (the Ledger's bars, #830): all of what this period
 /// still has is spent by its end, however far behind the pace the
 /// household is, so an underspent month doesn't read as money to spare.
 /// It also counts what the line above leaves out: money assigned past the
@@ -457,6 +457,7 @@ List<({DateTime date, int amount})> projectFunds(
 typedef BuiltUp = ({
   int amount,
   List<String> names,
+  Map<int, int> byCategory,
   ({String name, int amount})? noAccount,
 });
 
@@ -563,6 +564,7 @@ BuiltUp? _builtUp(
   return (
     amount: byAmount.fold(0, (a, e) => a + e.value),
     names: [for (final e in byAmount) data.accounts[e.key]!.name],
+    byCategory: kept,
     noAccount: noAccount,
   );
 }
@@ -932,10 +934,11 @@ List<GoalSpend> projectGoals(
 /// What the account pay goes into ([accountId]) will pay out for the
 /// others, day by day, from [today] through [until] (owner, 2026-10-28):
 /// cash taken out to fill a wallet the budget's spending would take below
-/// zero, and a card's spending when nothing scheduled pays the card (a
-/// card paid by a dated bill is counted through that bill). Only accounts
-/// in its currency, and only for the one account pay goes into there (else
-/// its first bank account).
+/// zero, and the part of a card's spending no scheduled payment into the
+/// card covers (the rest is counted through that payment, on its date).
+/// Only accounts in its currency, and only for the one account pay goes
+/// into there (else its first bank account). [owedToday], when given, gets
+/// what each card owes already that no scheduled payment covers.
 List<({DateTime date, int amount})> projectFunding(
   LedgerData data, {
   required int accountId,
@@ -944,6 +947,7 @@ List<({DateTime date, int amount})> projectFunding(
   bool? atOnce,
   bool? funds,
   Map<int, int>? byAccount,
+  Map<int, int>? owedToday,
   bool wholeLeft = false,
   SpendDay? each,
 }) {
@@ -1000,7 +1004,7 @@ List<({DateTime date, int amount})> projectFunding(
               skipped: (plan) => Budget.skippedBills(data, plan),
             ),
           ];
-    if (days.isEmpty && bills.isEmpty) continue;
+    if (!a.isOwed && days.isEmpty && bills.isEmpty) continue;
     if (a.isCash) {
       // The wallet as it goes, with what's scheduled in it: what would take
       // it below zero is taken out of the bank that day.
@@ -1027,30 +1031,29 @@ List<({DateTime date, int amount})> projectFunding(
           bal = 0;
         }
       }
-    } else if (a.isOwed && !_paidByBill(data, a.id)) {
-      for (final x in days) {
-        byDay[x.date] = (byDay[x.date] ?? 0) + x.amount;
+    } else if (a.isOwed) {
+      // What goes on the card, and what is charged to it on a date.
+      final charged = [
+        for (final x in days)
+          if (x.amount < 0) (date: x.date, amount: -x.amount),
+        if (isCard(a))
+          for (final r in bills)
+            if (r.amount < 0 &&
+                (r.planCategoryId == null ||
+                    typeOf(data, r.planCategoryId!) != CategoryType.goal))
+              (
+                date: r.date.isBefore(start) ? start : dateOnly(r.date),
+                amount: -r.amount,
+              ),
+      ].where((x) => !x.date.isAfter(end)).toList();
+      final left = _notPaidByBills(data, a, charged, start: start, until: end);
+      if (left.today > 0) owedToday?[a.id] = left.today;
+      for (final x in left.charged) {
+        byDay[x.date] = (byDay[x.date] ?? 0) - x.amount;
         if (byAccount != null) {
-          byAccount[a.id] = (byAccount[a.id] ?? 0) - x.amount;
+          byAccount[a.id] = (byAccount[a.id] ?? 0) + x.amount;
         }
-        each?.call(a.id, x.date, -x.amount);
-      }
-      // What is charged to the card on a date reaches the bank too.
-      if (isCard(a)) {
-        for (final r in bills) {
-          if (r.amount >= 0) continue;
-          if (r.planCategoryId case final id?
-              when typeOf(data, id) == CategoryType.goal) {
-            continue;
-          }
-          final d = r.date.isBefore(start) ? start : dateOnly(r.date);
-          if (d.isAfter(end)) continue;
-          byDay[d] = (byDay[d] ?? 0) + r.amount;
-          if (byAccount != null) {
-            byAccount[a.id] = (byAccount[a.id] ?? 0) - r.amount;
-          }
-          each?.call(a.id, d, -r.amount);
-        }
+        each?.call(a.id, x.date, x.amount);
       }
     }
   }
@@ -1074,40 +1077,74 @@ int? fundingAccount(LedgerData data, Currency currency) {
 /// A credit card, not a loan.
 bool isCard(AccountInfo a) => a.isOwed && a.group == LedgerGroups.credit;
 
-/// What the cards the bank account [accountId] pays for owe today with
-/// nothing scheduled to pay it: in no forecast, so the Forecast page says so.
-List<({AccountInfo card, int amount})> cardsNotCounted(
+/// The part of what is owed on [card] today, and of what is still to be
+/// [charged] to it, that no payment scheduled into it covers. A payment
+/// pays for what was on the card before its date, whatever its size: a small
+/// one leaves the rest to come out of the bank all the same. The latest
+/// charges are matched with the latest payments first, so as much as can be
+/// is covered.
+({int today, List<({DateTime date, int amount})> charged}) _notPaidByBills(
   LedgerData data,
-  int accountId,
-) {
-  final here = data.accounts[accountId];
-  if (here == null || fundingAccount(data, here.currency) != accountId) {
-    return const [];
+  AccountInfo card,
+  List<({DateTime date, int amount})> charged, {
+  required DateTime start,
+  required DateTime until,
+}) {
+  // Past [until] too: what is charged in the last weeks is paid after it.
+  final last = DateTime(until.year, until.month, until.day + 62);
+  final into = {
+    for (final t in data.txns)
+      if (t.scheduled &&
+          t.entries.any((e) => e.accountId == card.id && e.amount > 0))
+        t.id,
+  };
+  final payments = <({DateTime date, int amount})>[];
+  for (final from in data.openAccountsInEveryBudget) {
+    if (from.id == card.id) continue;
+    final rows = [
+      for (final r in data.registerFor(from.id).scheduled)
+        if (r.amount < 0 && into.contains(r.txnId)) r,
+    ];
+    for (final r in [
+      ...rows,
+      ...projectScheduled(
+        rows,
+        until: last,
+        payById: data.payScheduleById,
+        planOf: (id) =>
+            data.accounts[id]?.deleted ?? false ? null : data.plans[id],
+        skipped: (plan) => Budget.skippedBills(data, plan),
+      ),
+    ]) {
+      payments.add((
+        date: r.date.isBefore(start) ? start : dateOnly(r.date),
+        amount: -r.amount,
+      ));
+    }
   }
-  return [
-    for (final a in data.openAccounts)
-      if (isCard(a) && a.currency == here.currency && !_paidByBill(data, a.id))
-        if (-data.summaryFor(a.id).working -
-                data
-                    .registerFor(a.id)
-                    .scheduled
-                    .where((r) => r.amount > 0)
-                    .fold<int>(0, (sum, r) => sum + r.amount)
-            case final owed when owed > 0)
-          (card: a, amount: owed),
-  ];
-}
+  payments.sort((a, b) => b.date.compareTo(a.date));
+  final byDate = [...charged]..sort((a, b) => b.date.compareTo(a.date));
+  final owed = -data.summaryFor(card.id).working;
+  // A card paid ahead has that much more to go on it.
+  var pool = owed < 0 ? -owed : 0, next = 0;
+  int cover(int amount, {DateTime? after}) {
+    while (next < payments.length &&
+        (after == null || payments[next].date.isAfter(after))) {
+      pool += payments[next++].amount;
+    }
+    final covered = amount < pool ? amount : pool;
+    pool -= covered;
+    return amount - covered;
+  }
 
-/// A card a dated bill pays: its category, or any dated plan scheduled to
-/// pay into it.
-bool _paidByBill(LedgerData data, int card) {
-  final c = Budget.loanCategory(data, card);
-  if (c != null && data.plans[c]?.kind == PlanKind.byDate) return true;
-  return data.txns.any(
-    (t) =>
-        t.scheduled &&
-        t.planCategoryId != null &&
-        t.entries.any((e) => e.accountId == card && e.amount > 0),
+  final left = [
+    for (final x in byDate)
+      if (cover(x.amount, after: x.date) case final rest when rest > 0)
+        (date: x.date, amount: rest),
+  ];
+  return (
+    today: owed > 0 && isCard(card) ? cover(owed) : 0,
+    charged: left.reversed.toList(),
   );
 }
 
@@ -1902,6 +1939,7 @@ List<({DateTime date, int amount})> forecastSpending(
   bool? atOnce,
   bool? funds,
   bool wholeLeft = false,
+  Map<int, int>? owedToday,
   SpendDay? each,
 }) {
   final to = until ?? today.add(const Duration(days: 120));
@@ -1923,6 +1961,7 @@ List<({DateTime date, int amount})> forecastSpending(
       atOnce: atOnce,
       funds: funds,
       wholeLeft: wholeLeft,
+      owedToday: owedToday,
       each: each,
     ),
   ]..sort((a, b) => a.date.compareTo(b.date));
@@ -2073,7 +2112,7 @@ Forecast forecastOf(
   bool? funds,
 
   /// The day it runs to, whatever the ledger's choice, with [spendingGiven]
-  /// as the budget's spending: the Forecast page's bars.
+  /// as the budget's spending: the Ledger's bars.
   DateTime? to,
   List<({DateTime date, int amount})>? spendingGiven,
 }) {
