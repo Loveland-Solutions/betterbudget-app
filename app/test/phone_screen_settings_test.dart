@@ -590,7 +590,6 @@ void main() {
         'settings-appearance',
         'settings-language',
         'settings-budgets',
-        'settings-budget',
         'settings-this-phone',
         'settings-security',
         'settings-archived',
@@ -615,6 +614,8 @@ void main() {
       for (var i = 1; i < order.length; i++) {
         expect(top(order[i]), greaterThan(top(order[i - 1])), reason: order[i]);
       }
+      // By month or by paycheck is asked only with regular income (#881).
+      expect(find.byKey(const ValueKey('settings-budget')), findsNothing);
     }, tags: 'picture');
 
     testWidgets('a phone on a computer\'s folder has no Start over', (
