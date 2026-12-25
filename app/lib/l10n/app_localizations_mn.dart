@@ -4753,16 +4753,27 @@ class WordsMn extends Words {
   String get planSumExchanged => 'Валют сольсон';
 
   @override
-  String get settingsHadBefore => 'Төсөв эхлэхэд байсан мөнгө';
+  String get planSumAdded => 'Нэмсэн дансууд';
 
   @override
-  String settingsHadBeforeHintOn(String date) {
-    return 'Төсөв $date-с хойш орж ирсэн орлого болон тэр өдөр танд байсан, энд бичсэн мөнгийг ашиглана.';
+  String budgetUsesAll(String left, String was) {
+    return 'Таны төсөв одоо дансанд тань байгаа бүх мөнгийг ашиглана. Танд хуваарилаагүй $left байна, $was биш.';
   }
 
   @override
-  String get settingsHadBeforeHintOff =>
-      'Төсөв анх мөнгө хуваарилсан өдрөөс хойш орж ирсэн орлого болон тэр өдөр танд байсан, энд бичсэн мөнгийг ашиглана.';
+  String budgetUsesAllOver(String over) {
+    return 'Таны төсөв одоо дансанд тань байгаа бүх мөнгийг ашиглана. Төсөв $over-өөр хэт хуваарилагдсан байна.';
+  }
+
+  @override
+  String budgetUsesAllOf(String budget, String left, String was) {
+    return '$budget: төсөв одоо дансанд байгаа бүх мөнгийг ашиглана. Хуваарилаагүй $left байна, $was биш.';
+  }
+
+  @override
+  String budgetUsesAllOverOf(String budget, String over) {
+    return '$budget: төсөв одоо дансанд байгаа бүх мөнгийг ашиглана. Төсөв $over-өөр хэт хуваарилагдсан байна.';
+  }
 
   @override
   String budgetFixedIn(String twice, String left, String was) {
@@ -4808,15 +4819,6 @@ class WordsMn extends Words {
   String budgetFixedOutOverOf(String budget, String twice, String over) {
     return '$budget: BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа хассан байсан. Энэ төсөв $over-өөр хэт хуваарилагдсан байна.';
   }
-
-  @override
-  String settingsHadBeforeSet(String amount) {
-    return 'Төсөв эхлэхэд байсан мөнгө: $amount';
-  }
-
-  @override
-  String get settingsHadBeforeCleared =>
-      'Төсөв эхлэхэд байсан мөнгийг ашиглахаа больсон';
 
   @override
   String get planSumFromPay => 'Өмнөх орлогын үеийн үлдэгдэл';
@@ -9178,16 +9180,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String settingsHadBeforeSetLeft(String amount, String left) {
-    return 'Төсөв эхлэхэд байсан мөнгө: $amount · Хуваарилаагүй мөнгө одоо $left';
-  }
-
-  @override
-  String settingsHadBeforeIn(String currency) {
-    return 'Төсөв эхлэхэд байсан мөнгө, $currency-р';
-  }
-
-  @override
   String phoneCopyBeforeStartOver(String when) {
     return '$when · Шинээр эхлэхээс өмнө хадгалсан';
   }
@@ -9622,11 +9614,6 @@ class WordsMn extends Words {
   @override
   String accountMoveHadUp(String budget, String amount) {
     return '$budget-н «Төсөв эхлэхэд байсан мөнгө» $amount-аар нэмэгдэнэ: $budget эхлэхэд энэ дансанд тэр мөнгө байсан.';
-  }
-
-  @override
-  String accountMoveHadTyped(String budget, String had, String amount) {
-    return '$budget-н «Төсөв эхлэхэд байсан мөнгө» Тохиргоонд бичсэнээр $had хэвээр үлдэнэ, гэвч $budget эхлэхэд энэ дансанд $amount байсан. Хэрэв өөрчлөх бол Тохиргооны Төсөв хэсэгт өөрчилнө үү.';
   }
 
   @override

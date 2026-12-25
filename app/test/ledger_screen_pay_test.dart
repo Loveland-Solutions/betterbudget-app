@@ -1,4 +1,4 @@
-import 'package:betterbudget/domain/budget.dart' show BudgetKeys, hadBeforeOf;
+import 'package:betterbudget/domain/budget.dart' show BudgetKeys, hadOf;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
@@ -699,22 +699,6 @@ void main() {
   });
 
   group('categories', () {
-    testWidgets('Settings\' Had before the budget takes a minus typed in: '
-        'an overdrawn start (#617)', (tester) async {
-      final db = await pumpLedger(tester);
-      await tester.tap(find.text('Settings').first);
-      await tester.pumpAndSettle();
-      final field = find.byKey(const ValueKey('had-before-field-MNT'));
-      await reveal(tester, field);
-      await tester.pumpAndSettle();
-      await tester.enterText(field, '-500000');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await settle(tester);
-      final data = (await tester.runAsync(db.loadLedger))!;
-      expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], '-50000000');
-      await tidy(tester, db);
-    });
-
     group('by keys alone (#163)', () {
       // Whether focus is on, or inside, the widget keyed [k].
       bool focusIn(Key k) {
@@ -1157,7 +1141,7 @@ void main() {
           amount: 50000,
           rowId: row,
         );
-        await db.setPreference(BudgetKeys.hadOnce, null);
+        await db.setPreference(BudgetKeys.hadAll, null);
       });
       Future<void> launch() => tester.runAsync(() async {
         await tester.pumpWidget(const SizedBox());
@@ -1165,7 +1149,7 @@ void main() {
           MaterialApp(
             theme: appTheme(),
             home: LedgerScreen(
-              demo: true,
+              demo: false,
               db: db,
               clock: () => DateTime(2026, 9, 16, 10),
             ),
@@ -1178,7 +1162,7 @@ void main() {
       await tester.pump();
       expect(find.textContaining('A mistake in BetterBudget'), findsOneWidget);
       final data = (await tester.runAsync(db.loadLedger))!;
-      expect(hadBeforeOf(data, Currency.usd, DateTime(2026, 9)), 30000);
+      expect(hadOf(data, Currency.usd, DateTime(2026, 9)).began, 30000);
       await launch();
       await tester.pump();
       expect(find.textContaining('A mistake in BetterBudget'), findsNothing);

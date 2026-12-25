@@ -365,6 +365,7 @@ void main() {
           pool.toCome +
           pool.fromBefore +
           pool.hadBefore +
+          pool.added +
           pool.exchanged -
           terms.given -
           terms.aside -

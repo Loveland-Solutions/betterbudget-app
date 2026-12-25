@@ -37,6 +37,15 @@ String _hadCorrected(Words t, HadCorrected h) {
   final twice = money((h.leftNow - h.leftWas).abs());
   final left = money(h.leftNow), was = money(h.leftWas);
   final over = money(h.leftNow.abs());
+  // The budget left some money out, or had a figure typed: all of it now.
+  if (!h.twice) {
+    return switch ((h.budget, h.leftNow < 0)) {
+      (null, false) => t.budgetUsesAll(left, was),
+      (null, true) => t.budgetUsesAllOver(over),
+      (final b?, false) => t.budgetUsesAllOf(budgetNameOf(t, b), left, was),
+      (final b?, true) => t.budgetUsesAllOverOf(budgetNameOf(t, b), over),
+    };
+  }
   // Money in counted twice, or money out taken off twice; what is left to
   // assign now, or how far over the budget is.
   return switch ((h.budget, h.leftNow < h.leftWas, h.leftNow < 0)) {
@@ -410,14 +419,9 @@ List<String> accountMoveLines(
         into,
       ),
     for (final h in p.had)
-      if (h.budget == account.budgetId)
-        h.typed == null
-            ? t.accountMoveHadDown(from, money(h.held))
-            : t.accountMoveHadTyped(from, money(h.typed!), money(h.held))
-      else
-        h.typed == null
-            ? t.accountMoveHadUp(into, money(h.held))
-            : t.accountMoveHadTyped(into, money(h.typed!), money(h.held)),
+      h.budget == account.budgetId
+          ? t.accountMoveHadDown(from, money(h.held))
+          : t.accountMoveHadUp(into, money(h.held)),
     if (p.paymentsIn > 0)
       if (p.paymentsCategory case final c?)
         t.accountMovePaymentsUnder(

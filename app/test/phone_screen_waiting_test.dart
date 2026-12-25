@@ -108,8 +108,7 @@ void main() {
     store.corrected.value = [
       (
         currency: Currency.mnt,
-        was: 80000000,
-        now: 40000000,
+        twice: true,
         leftWas: 120000000,
         leftNow: 80000000,
         budget: null,

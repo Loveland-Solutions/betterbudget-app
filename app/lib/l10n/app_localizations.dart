@@ -6928,23 +6928,35 @@ abstract class Words {
   /// **'Exchanged'**
   String get planSumExchanged;
 
-  /// Settings' Budget card: the label of a box for the money the household already had when the budget began, in cash and the bank (#461). The owner's own words.
+  /// Phone, Budget’s sum: what bank and cash accounts added in this period held when they were added. A short label.
   ///
   /// In en, this message translates to:
-  /// **'Had before the budget'**
-  String get settingsHadBefore;
+  /// **'Accounts you added'**
+  String get planSumAdded;
 
-  /// Settings' Budget card, under Had before the budget, once the budget has begun. {date} is the day it began, like 10.01.
+  /// Popup once, after an update, when a budget that left some money out, or had a typed figure for it, starts using all of it.
   ///
   /// In en, this message translates to:
-  /// **'The budget uses the income that comes in from {date} on, and the money you had that day, typed here.'**
-  String settingsHadBeforeHintOn(String date);
+  /// **'Your budget now uses all the money in your accounts. You have {left} left to assign, not {was}.'**
+  String budgetUsesAll(String left, String was);
 
-  /// Settings' Budget card, under Had before the budget, before any money is assigned.
+  /// As budgetUsesAll, when more is assigned than there is.
   ///
   /// In en, this message translates to:
-  /// **'The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.'**
-  String get settingsHadBeforeHintOff;
+  /// **'Your budget now uses all the money in your accounts. It is over-allocated by {over}.'**
+  String budgetUsesAllOver(String over);
+
+  /// As budgetUsesAll, for one of several budgets; {budget} is its name.
+  ///
+  /// In en, this message translates to:
+  /// **'{budget} now uses all the money in its accounts. You have {left} left to assign there, not {was}.'**
+  String budgetUsesAllOf(String budget, String left, String was);
+
+  /// As budgetUsesAllOver, for one of several budgets; {budget} is its name.
+  ///
+  /// In en, this message translates to:
+  /// **'{budget} now uses all the money in its accounts. It is over-allocated by {over}.'**
+  String budgetUsesAllOverOf(String budget, String over);
 
   /// Popup once, after the app corrects a budget that counted the same money twice (#881). Money that came in was counted twice. Amounts with their currency, like ₮400,000.
   ///
@@ -6993,18 +7005,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'A mistake in BetterBudget took off {twice} twice in {budget}. That budget is over-allocated by {over}.'**
   String budgetFixedOutOverOf(String budget, String twice, String over);
-
-  /// Toast after the amount had before the budget is typed in Settings. {amount} with its currency, like ₮2,000,000.
-  ///
-  /// In en, this message translates to:
-  /// **'Had before the budget: {amount}'**
-  String settingsHadBeforeSet(String amount);
-
-  /// Toast after the amount had before the budget is emptied in Settings: it no longer counts.
-  ///
-  /// In en, this message translates to:
-  /// **'Had before the budget no longer used'**
-  String get settingsHadBeforeCleared;
 
   /// Budget page, the top card's sum (#461): Income + From October − Assigned − Saved − Overspent = Not assigned. As planSumFromMonth, when the Budget page is by pay period.
   ///
@@ -12822,18 +12822,6 @@ abstract class Words {
   /// **'{name} back in Accounts'**
   String phoneBackInAccounts(String name);
 
-  /// Phone Settings: toast after Had before the budget is saved; left is the budget's Not assigned after it, such as ₮2,500,000 or −₮300,000.
-  ///
-  /// In en, this message translates to:
-  /// **'Had before the budget: {amount} · Left to assign is now {left}'**
-  String settingsHadBeforeSetLeft(String amount, String left);
-
-  /// Phone Settings: the label of Had before the budget when the budget has more than one currency; currency is its code, such as USD.
-  ///
-  /// In en, this message translates to:
-  /// **'Had before the budget, in {currency}'**
-  String settingsHadBeforeIn(String currency);
-
   /// Phone, Backups page: a copy kept on the phone, saved just before Settings' Start over erased the ledger. when reads Today 08:10.
   ///
   /// In en, this message translates to:
@@ -13334,12 +13322,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{budget}\'s Had before the budget goes up by {amount}, which this account held when {budget} began.'**
   String accountMoveHadUp(String budget, String amount);
-
-  /// Move to budget's window: a budget whose Had before the budget was typed in Settings doesn't follow the move.
-  ///
-  /// In en, this message translates to:
-  /// **'{budget}\'s Had before the budget stays {had}, as typed in Settings, though this account held {amount} when {budget} began. Change it in Settings, under Budget, if it should.'**
-  String accountMoveHadTyped(String budget, String had, String amount);
 
   /// Move to budget's window: payments into a card from the budget it leaves, counted under the card's payment category there (owner's pick, #685).
   ///

@@ -55,13 +55,6 @@ void main() {
     await db.setPreference(SetupKeys.done, '1');
   }
 
-  /// As an earlier version finished it with Some of it, [used], which setup
-  /// no longer asks, and this one opened it.
-  Future<void> finishedWithSome(int used) async {
-    await finishedBefore(used, choice: '$used');
-    await correctHadBefore(db, today);
-  }
-
   Future<int> typed(int amount, int day, int category) => db.postSimple(
     accountId: bank,
     date: DateTime(2026, 11, day),
@@ -140,24 +133,11 @@ void main() {
     expect((await pool()).notAssigned, 80000000);
   });
 
-  test('Settings shows all of the money as the budget counts it', () async {
-    await opening();
-    await finish();
-    await import();
-    expect(hadShown(await load(), c, began), 40000000);
-  });
-
   test('what the app corrected is said as Left to assign, in both '
       'languages', () {
     final en = lookupWords(const Locale('en'));
-    HadCorrected fixed(int was, int now, {BudgetInfo? budget}) => (
-      currency: c,
-      was: 0,
-      now: 0,
-      leftWas: was,
-      leftNow: now,
-      budget: budget,
-    );
+    HadCorrected fixed(int was, int now, {bool twice = true}) =>
+        (currency: c, twice: twice, leftWas: was, leftNow: now, budget: null);
     expect(
       hadCorrectedLabel(en, [fixed(120000000, 80000000)]),
       'A mistake in BetterBudget counted ₮400,000 twice. You have ₮800,000 '
@@ -172,6 +152,11 @@ void main() {
       hadCorrectedLabel(en, [fixed(70000000, 80000000)]),
       'A mistake in BetterBudget took off ₮100,000 twice. You have ₮800,000 '
       'left to assign, not ₮700,000.',
+    );
+    expect(
+      hadCorrectedLabel(en, [fixed(50000000, 80000000, twice: false)]),
+      'Your budget now uses all the money in your accounts. You have ₮800,000 '
+      'left to assign, not ₮500,000.',
     );
     expect(hadCorrectedLabel(en, [fixed(80000000, 80000000)]), isNull);
     expect(
@@ -195,41 +180,95 @@ void main() {
     expect((await pool()).hadBefore, 80000000);
   });
 
-  test('some of the money used stays that much, whatever comes out of the '
-      'opening balance', () async {
+  test('an account added after setup brings its money the day it is added, '
+      'and rows out of its opening balance count once', () async {
     await opening();
-    await finishedWithSome(50000000);
-    expect((await pool()).notAssigned, 50000000);
-    final done = await import();
+    await finish();
+    final late = await db.createAccount(name: 'TDB', type: AccountType.asset);
+    final day = DateTime(2026, 11, 10);
+    await db.postOpeningBalance(accountId: late, date: day, balance: 100000000);
     var p = await pool();
-    // ₮400,000 at the start, ₮300,000 of it kept out, and ₮400,000 more
-    // came in than went out.
-    expect((p.hadBefore, p.notAssigned), (10000000, 50000000));
-    // Settings keeps the amount picked (owner, 2026-12-25).
-    expect(hadShown(await load(), c, began), 50000000);
-    // One typed there since is that figure, in both.
-    final of = await db.preference(BudgetKeys.hadOf(c));
-    await db.setPreference(BudgetKeys.hadBefore(c), '20000000');
-    await db.setPreference(BudgetKeys.hadOf(c), null);
-    expect(hadShown(await load(), c, began), 20000000);
-    expect((await pool()).hadBefore, 20000000);
-    await db.setPreference(BudgetKeys.hadBefore(c), '50000000');
-    await db.setPreference(BudgetKeys.hadOf(c), of);
-    await db.undoImport(done);
+    expect((p.hadBefore, p.added), (80000000, 100000000));
+    expect(p.notAssigned, 180000000);
+    // ₮300,000 of pay on the 8th was in it.
+    final row = await db.postSimple(
+      accountId: late,
+      date: DateTime(2026, 11, 8),
+      today: day,
+      payee: 'Pay',
+      counterAccountId: income,
+      amount: 30000000,
+    );
+    await db.takeOutOfOpening(
+      accountId: late,
+      date: DateTime(2026, 11, 8),
+      amount: 30000000,
+      rowId: row,
+    );
     p = await pool();
-    expect((p.hadBefore, p.notAssigned), (50000000, 50000000));
+    expect((p.added, p.income), (70000000, 30000000));
+    expect(p.notAssigned, 180000000);
+    // The month after, it is part of what November left.
+    final dec = Budget.of(
+      await load(),
+      start: DateTime(2026, 12),
+      end: DateTime(2026, 12, 31),
+      today: DateTime(2026, 12, 2),
+    ).pools.first;
+    expect((dec.hadBefore, dec.added), (0, 0));
+    expect((dec.fromBefore, dec.notAssigned), (180000000, 180000000));
   });
 
-  test('some of it, with more pay in the file than was in the bank when '
-      'the budget began: never overdrawn by what was kept out', () async {
+  test('an account added in a later month counts from that month, and an '
+      'overdrawn one takes it down', () async {
     await opening();
-    await finishedWithSome(50000000);
-    final row = await typed(70000000, 1, income);
-    await takeOut(row, 70000000, 1);
-    final p = await pool();
-    expect(p.hadBefore, 0);
-    expect(p.notAssigned, 70000000);
-    expect(p.notAssigned, lessThanOrEqualTo((await load()).balanceOf(bank)));
+    await finish();
+    for (final (name, day, balance) in [
+      ('TDB', 4, 100000000),
+      ('Golomt', 5, -30000000),
+    ]) {
+      await db.postOpeningBalance(
+        accountId: await db.createAccount(name: name, type: AccountType.asset),
+        date: DateTime(2026, 12, day),
+        balance: balance,
+      );
+    }
+    expect((await pool()).notAssigned, 80000000);
+    final dec = Budget.of(
+      await load(),
+      start: DateTime(2026, 12),
+      end: DateTime(2026, 12, 31),
+      today: DateTime(2026, 12, 6),
+    ).pools.first;
+    expect((dec.fromBefore, dec.added), (80000000, 70000000));
+    expect(dec.notAssigned, 150000000);
+    expect(dec.assigned, 0);
+  });
+
+  test('the first account in another currency, added after setup, brings its '
+      'money too', () async {
+    await opening();
+    await finish();
+    await db.postOpeningBalance(
+      accountId: await db.createAccount(
+        name: 'Dollars',
+        type: AccountType.asset,
+        currency: Currency.usd,
+      ),
+      date: DateTime(2026, 11, 10),
+      balance: 50000,
+    );
+    final pools = Budget.of(
+      await load(),
+      start: began,
+      end: DateTime(2026, 11, 30),
+      today: DateTime(2026, 11, 10),
+    ).pools;
+    expect(
+      pools.singleWhere((p) => p.currency == Currency.usd).notAssigned,
+      50000,
+    );
+    expect(pools.singleWhere((p) => p.currency == c).notAssigned, 80000000);
   });
 
   test('spending taken out of the opening balance counts once too', () async {
@@ -300,10 +339,10 @@ void main() {
 
   test('moving the account says what the figure goes down by', () async {
     await opening();
-    await finishedWithSome(50000000);
+    await finish();
     final business = await db.createBudget('Business');
     expect(accountMovePlan(await load(), bank, business).had, [
-      (budget: null, held: 50000000, typed: null),
+      (budget: null, held: 80000000),
     ]);
   });
 
@@ -316,8 +355,7 @@ void main() {
       expect(await correctHadBefore(db, today), [
         (
           currency: c,
-          was: 80000000,
-          now: 40000000,
+          twice: true,
           leftWas: 120000000,
           leftNow: 80000000,
           budget: null,
@@ -348,13 +386,59 @@ void main() {
       expect((await pool()).notAssigned, 80000000);
     });
 
-    test('using some of its money', () async {
+    test('using some of its money: all of it from now on', () async {
       await opening();
       await finishedBefore(50000000, choice: '50000000');
       await import();
       expect((await pool()).notAssigned, 90000000);
-      await correctHadBefore(db, today);
+      expect(await correctHadBefore(db, today), [
+        (
+          currency: c,
+          twice: false,
+          leftWas: 90000000,
+          leftNow: 80000000,
+          budget: null,
+        ),
+      ]);
+      expect((await pool()).notAssigned, 80000000);
+    });
+
+    test('using none of its money: all of it from now on', () async {
+      await opening();
+      await finishedBefore(0, choice: 'none');
+      expect((await pool()).notAssigned, 0);
+      final done = await correctHadBefore(db, today);
+      expect((done.single.twice, done.single.leftNow), (false, 80000000));
+      expect((await pool()).notAssigned, 80000000);
+    });
+
+    test('with an account added since: its money comes in, said', () async {
+      await opening();
+      await finish();
+      await db.setPreference(BudgetKeys.hadAll, null);
+      await db.postOpeningBalance(
+        accountId: await db.createAccount(name: 'TDB', type: AccountType.asset),
+        date: DateTime(2026, 11, 10),
+        balance: 100000000,
+      );
+      expect((await pool()).notAssigned, 80000000);
+      final done = await correctHadBefore(db, today);
+      expect((done.single.twice, done.single.leftNow), (false, 180000000));
+    });
+
+    test('begun before there was a setup: what its accounts held', () async {
+      await db.setPreference(SetupKeys.date, null);
+      await db.postOpeningBalance(
+        accountId: bank,
+        date: DateTime(2026, 10, 20),
+        balance: 40000000,
+      );
+      await typed(50000000, 1, income);
+      await db.setPreference(BudgetKeys.began, dateKey(began));
       expect((await pool()).notAssigned, 50000000);
+      final done = await correctHadBefore(db, today);
+      expect((done.single.twice, done.single.leftNow), (false, 90000000));
+      expect((await load()).balanceOf(bank), 90000000);
     });
 
     test('nothing brought in yet: the same figure, and right from then '
@@ -367,13 +451,13 @@ void main() {
       expect((await pool()).notAssigned, 80000000);
     });
 
-    test('a figure typed in Settings since stays as typed', () async {
+    test('a figure typed in Settings gives way to the accounts', () async {
       await opening();
-      await finishedBefore(40000000);
+      await finishedBefore(30000000);
       await import();
-      expect(await correctHadBefore(db, today), isEmpty);
-      expect(await db.preference(BudgetKeys.hadBefore(c)), '40000000');
-      expect((await pool()).notAssigned, 80000000);
+      final done = await correctHadBefore(db, today);
+      expect((done.single.twice, done.single.leftNow), (false, 80000000));
+      expect(await db.preference(BudgetKeys.hadBefore(c)), isNull);
     });
 
     test('with an account that started before setup\'s day', () async {
@@ -389,21 +473,6 @@ void main() {
       await typed(-1000000, 3, food);
       await correctHadBefore(db, today);
       expect((await pool()).notAssigned, 89000000);
-    });
-
-    test('using some of the money of an account that started before '
-        'setup\'s day', () async {
-      await db.postOpeningBalance(
-        accountId: bank,
-        date: DateTime(2026, 10, 20),
-        balance: 40000000,
-      );
-      await typed(50000000, 1, income);
-      await typed(-10000000, 2, food);
-      await finishedBefore(50000000, choice: '50000000');
-      expect((await pool()).notAssigned, 90000000);
-      await correctHadBefore(db, today);
-      expect((await pool()).notAssigned, 50000000);
     });
 
     test('a second budget set up by an older app after the first was put '
@@ -446,50 +515,37 @@ void main() {
       );
       final done = await correctHadBefore(db, today);
       expect(done.single.budget?.id, business);
-      expect(done.single.now, 30000000);
+      expect(done.single.leftNow, 80000000);
       expect((await pool(budget: business)).notAssigned, 80000000);
     });
 
-    test('restored over a typed figure: undoing the restore brings the '
-        'typed figure back', () async {
+    test('restored over a budget already put right: undoing the restore '
+        'brings it back', () async {
       await opening();
-      await finishedBefore(80000000);
+      await finish();
       await import();
-      await correctHadBefore(db, today);
-      await db.setPreference(BudgetKeys.hadFrom(c), null);
-      await db.setPreference(BudgetKeys.hadBefore(c), '30000000');
       // The restore, as the ledger's own changes.
       final from = await db.lastChangeSeq();
       await db.setPreference(BudgetKeys.hadBefore(c), '80000000');
-      await db.setPreference(BudgetKeys.hadOnce, null);
+      await db.setPreference(BudgetKeys.hadFrom(c), null);
+      await db.setPreference(BudgetKeys.hadAll, null);
+      expect((await pool()).hadBefore, 80000000);
       final changes = await correctRestored(
         db,
         await db.changesSince(from),
         today,
       );
       expect((await pool()).hadBefore, 40000000);
-      final undone = await db.revertChanges(changes!);
-      expect((await pool()).hadBefore, 30000000);
-      await db.revertChanges(undone);
+      await db.revertChanges(changes!);
+      expect(await db.preference(BudgetKeys.hadAll), '1');
       expect((await pool()).hadBefore, 40000000);
     });
 
     test('still in setup: looked at again once it\'s through', () async {
       await opening();
       expect(await correctHadBefore(db, today), isEmpty);
-      expect(await db.preference(BudgetKeys.hadOnce), isNull);
+      expect(await db.preference(BudgetKeys.hadAll), isNull);
     });
-  });
-
-  test('the same amount typed in Settings after setup stays at the next '
-      'launch', () async {
-    await opening();
-    await finish();
-    await import();
-    await db.setPreference(BudgetKeys.hadFrom(c), null);
-    await db.setPreference(BudgetKeys.hadBefore(c), '80000000');
-    expect(await correctHadBefore(db, today), isEmpty);
-    expect((await pool()).hadBefore, 80000000);
   });
 
   group('money moved between accounts, out of one opening balance only', () {
@@ -575,14 +631,5 @@ void main() {
       keepStated: true,
     );
     expect((await pool()).hadBefore, 10000000);
-  });
-
-  test('a figure typed over some of it is that figure', () async {
-    await opening();
-    await finishedWithSome(50000000);
-    await import();
-    // As an older app on another computer writes it: the amount alone.
-    await db.setPreference(BudgetKeys.hadBefore(c), '20000000');
-    expect((await pool()).hadBefore, 20000000);
   });
 }

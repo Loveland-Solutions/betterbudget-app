@@ -399,20 +399,9 @@ class _SettingsPageState extends State<_SettingsPage> {
     );
   }
 
-  /// By month or by paycheck, and what was had before the budget: the
-  /// computer's Budget card.
+  /// By month or by paycheck: the computer's Budget card.
   Widget _budget(BuildContext context, LedgerData data) {
     final t = context.t;
-    final main = Budget.currencyOf(data);
-    final currencies = <Currency>[main];
-    for (final a in data.accounts.values) {
-      if (Budget.counts(a, a.currency) &&
-          !a.archived &&
-          !currencies.contains(a.currency)) {
-        currencies.add(a.currency);
-      }
-    }
-    final began = data.prefs[BudgetKeys.began];
     final by = data.periodSchedule;
     final one = data.paySchedules.length == 1;
     return _SettingsCard(
@@ -430,96 +419,33 @@ class _SettingsPageState extends State<_SettingsPage> {
               ),
             ),
       children: [
-        if (data.paySchedules.isNotEmpty) ...[
-          Text(t.budgetByHint, style: onest(14, color: Mid.ink2)),
-          const SizedBox(height: 10),
-          for (final row in [
-            (key: 'budget-by-month', label: t.planByMonth, schedule: null),
-            for (final p in data.paySchedules)
-              (
-                key: 'budget-by-${p.id}',
-                label: one
-                    ? t.planByPaycheck
-                    : t.planByPaychecksOf(payTitle(t, data, p)),
-                schedule: p.id as int?,
-              ),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: _SettingTap(
-                key: ValueKey(row.key),
-                label: row.label,
-                chosen: by?.id == row.schedule,
-                onTap: () async {
-                  if (by?.id == row.schedule) return;
-                  // A view, as on the computer: no toast.
-                  await _act(PhoneBudgetBy(row.schedule));
-                },
-              ),
+        Text(t.budgetByHint, style: onest(14, color: Mid.ink2)),
+        const SizedBox(height: 10),
+        for (final row in [
+          (key: 'budget-by-month', label: t.planByMonth, schedule: null),
+          for (final p in data.paySchedules)
+            (
+              key: 'budget-by-${p.id}',
+              label: one
+                  ? t.planByPaycheck
+                  : t.planByPaychecksOf(payTitle(t, data, p)),
+              schedule: p.id as int?,
             ),
-          const SizedBox(height: 10),
-        ],
-        for (final c in currencies)
-          _PhoneHadBefore(
-            key: ValueKey('had-before-${c.code}'),
-            currency: c,
-            amount: hadShown(
-              data,
-              c,
-              switch (data.prefs[BudgetKeys.beganIn(c)] ?? began) {
-                final String d => parseDateKey(d),
-                null => null,
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _SettingTap(
+              key: ValueKey(row.key),
+              label: row.label,
+              chosen: by?.id == row.schedule,
+              onTap: () async {
+                if (by?.id == row.schedule) return;
+                // A view, as on the computer: no toast.
+                await _act(PhoneBudgetBy(row.schedule));
               },
             ),
-            label: currencies.length > 1
-                ? t.settingsHadBeforeIn(c.code)
-                : t.settingsHadBefore,
-            onSave: (v, {required closing}) =>
-                unawaited(_hadBefore(c, v, closing: closing)),
           ),
-        Text(
-          began == null
-              ? t.settingsHadBeforeHintOff
-              : t.settingsHadBeforeHintOn(sayDate(t, parseDateKey(began))),
-          style: onest(14, color: Mid.ink2),
-        ),
       ],
-    );
-  }
-
-  /// A figure typed takes the place of setup's, which followed the
-  /// accounts (#618). Saved too when the page closes with it typed, with
-  /// nothing said, since the page is gone; otherwise the toast says what it
-  /// made of Not assigned, so a figure mistyped shows at once.
-  Future<void> _hadBefore(Currency c, int? v, {bool closing = false}) async {
-    final done = await _act(
-      PhoneSetPrefs({
-        BudgetKeys.hadBefore(c): v?.toString(),
-        BudgetKeys.hadFrom(c): null,
-        BudgetKeys.hadOf(c): null,
-      }),
-      quiet: closing,
-    );
-    if (done == null || closing || !mounted) return;
-    final t = context.t;
-    final pool = done.snapshot.sums
-        .where((x) => x.pool.currency == c)
-        .firstOrNull
-        ?.pool;
-    final amount = formatMoney(v ?? 0, currency: c);
-    _saidWithUndo(
-      context,
-      store,
-      done,
-      v == null
-          ? t.settingsHadBeforeCleared
-          : pool == null
-          ? t.settingsHadBeforeSet(amount)
-          : t.settingsHadBeforeSetLeft(
-              amount,
-              formatMoney(pool.notAssigned, currency: c),
-            ),
-      'had-before-done',
     );
   }
 
@@ -766,7 +692,8 @@ class _SettingsPageState extends State<_SettingsPage> {
                 if (language != null) _language(context, language),
                 if (dates != null) _dateFormat(context, dates),
                 if (whole != null) _budgets(context, whole),
-                if (data != null) _budget(context, data),
+                if (data != null && data.paySchedules.isNotEmpty)
+                  _budget(context, data),
                 if (data != null) _thisPhone(context, data),
                 _security(context),
                 if (data != null && data.archivedAccounts.isNotEmpty)
@@ -814,116 +741,6 @@ ButtonStyle _outlined(Color color) => OutlinedButton.styleFrom(
   textStyle: onest(16),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
 );
-
-/// One currency's Had before the budget: saved as it is left or submitted,
-/// emptied to take it out. Only what was typed is saved, so leaving the
-/// page never rewrites a figure that follows the accounts (#618).
-class _PhoneHadBefore extends StatefulWidget {
-  const _PhoneHadBefore({
-    super.key,
-    required this.currency,
-    required this.amount,
-    required this.label,
-    required this.onSave,
-  });
-  final Currency currency;
-  final int? amount;
-  final String label;
-
-  /// [closing]: the page is going, so nothing can be said.
-  final void Function(int? amount, {required bool closing}) onSave;
-
-  @override
-  State<_PhoneHadBefore> createState() => _PhoneHadBeforeState();
-}
-
-class _PhoneHadBeforeState extends State<_PhoneHadBefore> {
-  late final _controller = TextEditingController(text: _shown(widget.amount));
-  final _focus = FocusNode();
-  var _wrong = false;
-  late int? _saved = widget.amount == 0 ? null : widget.amount;
-  var _edited = false;
-
-  String _shown(int? v) {
-    if (v == null || v == 0) return '';
-    final c = widget.currency, abs = v.abs();
-    return '${v < 0 ? '-' : ''}${formatWhole(abs, c)}'
-        '${c.hasCents(abs) ? formatCents(abs, c) : ''}';
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _focus.addListener(() {
-      if (!_focus.hasFocus) _save();
-    });
-  }
-
-  void _save({bool closing = false}) {
-    if (!_edited) return;
-    final text = _controller.text.trim();
-    final v = text.isEmpty ? null : parseAmount(text, widget.currency);
-    // A minus is an overdrawn start, which setup can set (#617).
-    if (text.isNotEmpty && v == null) {
-      if (!closing && mounted) setState(() => _wrong = true);
-      return;
-    }
-    final now = v == 0 ? null : v;
-    _edited = false;
-    if (now == _saved) return;
-    _saved = now;
-    widget.onSave(now, closing: closing);
-  }
-
-  @override
-  void didUpdateWidget(_PhoneHadBefore old) {
-    super.didUpdateWidget(old);
-    // Changed by Undo or on another computer; what is being typed stays.
-    if (!_focus.hasFocus && widget.amount != old.amount) {
-      _saved = widget.amount == 0 ? null : widget.amount;
-      _controller.text = _shown(widget.amount);
-      _edited = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    _save(closing: true);
-    _controller.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
-        key: ValueKey('had-before-field-${widget.currency.code}'),
-        controller: _controller,
-        focusNode: _focus,
-        keyboardType: const TextInputType.numberWithOptions(
-          signed: true,
-          decimal: true,
-        ),
-        inputFormatters: [GroupedAmount(widget.currency)],
-        style: onest(16, color: Mid.ink, tabular: true),
-        decoration: InputDecoration(
-          labelText: widget.label,
-          labelStyle: onest(14, color: Mid.ink2),
-          hintText: '0',
-          suffixText: widget.currency.symbol,
-          errorText: _wrong ? '' : null,
-        ),
-        onChanged: (_) {
-          _edited = true;
-          if (_wrong) setState(() => _wrong = false);
-        },
-        onSubmitted: (_) => _save(),
-      ),
-    );
-  }
-}
 
 /// This phone's name: saved as it is left or submitted.
 class _PhoneNameField extends StatefulWidget {

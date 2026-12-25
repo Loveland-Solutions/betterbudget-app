@@ -5,7 +5,7 @@
 // began, the Income and the money moved between the two that changes sides,
 // and which of the budget it leaves' categories were paid from it.
 
-import 'budget.dart' show BudgetKeys, HadPart, hadInAccounts, isUncategorized;
+import 'budget.dart' show BudgetKeys, hadAsOf, hadInAccounts, isUncategorized;
 import 'ledger.dart';
 import 'money.dart';
 
@@ -22,10 +22,8 @@ typedef RepaidCategory = ({
 /// A category the account's rows are in: what they spent there, in its
 /// currency, and whether the other budget gets one made.
 /// What a budget had before it began, as the move changes it (#719):
-/// [held] is what the account held on [budget]'s first day. [typed] null:
-/// the budget follows its accounts, so the figure moves by [held]; else
-/// it is the figure typed in Settings, which stays.
-typedef HadBeforeMove = ({int? budget, int held, int? typed});
+/// [held] is what the account held on [budget]'s first day.
+typedef HadBeforeMove = ({int? budget, int held});
 
 typedef MovedCategory = ({
   String name,
@@ -63,7 +61,7 @@ class AccountMovePlan {
   final List<AccountInfo> onPayday;
 
   /// The budget it leaves, then the one it goes into, where the money it
-  /// held changes Had before the budget, or would if it weren't typed.
+  /// held changes Had before the budget.
   final List<HadBeforeMove> had;
 
   final AccountInfo account;
@@ -291,48 +289,20 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
   );
 }
 
-/// What [account] held when budget [budget] began, as Had before the
-/// budget counts it (`hadBeforeOf`): a bank or cash account only. When the
-/// figure follows the accounts, what it goes up or down by; else what the
-/// account held the day before, beside the amount typed. Null when it held
-/// nothing then, or the budget has no such figure.
+/// What [account] held when budget [budget] began, which its Had before the
+/// budget goes up or down by: a bank or cash account only. Null when it held
+/// nothing then, or the budget doesn't follow its accounts.
 HadBeforeMove? _hadBefore(LedgerData data, AccountInfo account, int? budget) {
   if (account.type != AccountType.asset) return null;
-  final view = data.viewOfBudget(budget);
-  final prefs = view.prefs;
+  final prefs = data.viewOfBudget(budget).prefs;
   final c = account.currency;
   final began = DateTime.tryParse(
     prefs[BudgetKeys.beganIn(c)] ?? prefs[BudgetKeys.began] ?? '',
   );
-  final typed = int.tryParse(prefs[BudgetKeys.hadBefore(c)] ?? '');
-  int held(DateTime asOf) =>
-      hadInAccounts(data, {account.id}, asOf: asOf, began: began);
-  if (prefs[BudgetKeys.hadFrom(c)] case final String from) {
-    final h = held(parseDateKey(from));
-    return h == 0 ? null : (budget: budget, held: h, typed: null);
-  }
-  if (HadPart.of(prefs[BudgetKeys.hadOf(c)], typed) case final part?) {
-    // Some of it: the figure moves by what's left once what was kept out
-    // of it still is.
-    final all = hadInAccounts(
-      view,
-      {
-        for (final a in view.accounts.values)
-          if (!a.deleted && a.type == AccountType.asset && a.currency == c)
-            a.id,
-      },
-      asOf: part.asOf,
-      began: began,
-    );
-    final h = held(part.asOf);
-    final moved = budget == account.budgetId
-        ? part.partOf(all) - part.partOf(all - h)
-        : part.partOf(all + h) - part.partOf(all);
-    return moved == 0 ? null : (budget: budget, held: moved, typed: null);
-  }
-  if (typed == null || began == null) return null;
-  final h = held(DateTime(began.year, began.month, began.day - 1));
-  return h == 0 ? null : (budget: budget, held: h, typed: typed);
+  final asOf = hadAsOf(prefs, c, began);
+  if (asOf == null) return null;
+  final h = hadInAccounts(data, {account.id}, asOf: asOf, began: began).began;
+  return h == 0 ? null : (budget: budget, held: h);
 }
 
 /// What Move to budget…'s window hands back: the budget, the recurring

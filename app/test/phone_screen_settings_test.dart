@@ -12,9 +12,7 @@ import 'package:betterbudget/data/keys.dart';
 import 'package:betterbudget/data/phone_ledger.dart';
 import 'package:betterbudget/data/problem_log.dart';
 import 'package:betterbudget/domain/since_backup.dart';
-import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/ledger.dart' show LedgerData;
-import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/ui/appearance.dart';
 import 'package:betterbudget/ui/language.dart';
@@ -672,29 +670,11 @@ void main() {
       expect(find.text('Хэл'), findsOneWidget);
     });
 
-    testWidgets('Had before the budget is saved with Undo; this phone\'s '
-        'name is saved quietly', (tester) async {
+    testWidgets('this phone\'s name is saved quietly', (tester) async {
       final (store, db, _, _) = await pumpSettings(tester);
-      final field = find.byKey(const ValueKey('had-before-field-MNT'));
-      await tapShown(tester, field);
-      await tester.enterText(field, '500000');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await settle(tester);
       Future<String?> pref(String key) async =>
           await tester.runAsync<String?>(() => db.preference(key));
-      expect(await pref(BudgetKeys.hadBefore(Currency.mnt)), '50000000');
-      expect(find.byKey(const ValueKey('had-before-done')), findsOneWidget);
-      // What it made of Left to assign, so a figure mistyped shows at once.
-      expect(
-        find.textContaining(
-          'Had before the budget: ₮500,000.00 · Left to assign is now ',
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Undo'));
-      await settle(tester);
-      expect(await pref(BudgetKeys.hadBefore(Currency.mnt)), isNull);
-
+      expect(find.byKey(const ValueKey('had-before-field-MNT')), findsNothing);
       final name = find.byKey(const ValueKey('phone-name-field'));
       await tapShown(tester, name);
       await tester.enterText(name, ' Pixel ');
@@ -703,13 +683,8 @@ void main() {
       expect(await pref('$phoneNamePrefix${store.device}'), 'Pixel');
     });
 
-    testWidgets('a figure or name typed and left with Back is saved', (
-      tester,
-    ) async {
+    testWidgets('a name typed and left with Back is saved', (tester) async {
       final (store, db, _, _) = await pumpSettings(tester);
-      final field = find.byKey(const ValueKey('had-before-field-MNT'));
-      await tapShown(tester, field);
-      await tester.enterText(field, '700000');
       final name = find.byKey(const ValueKey('phone-name-field'));
       await tapShown(tester, name);
       await tester.enterText(name, 'Pixel');
@@ -717,7 +692,6 @@ void main() {
       await settle(tester);
       Future<String?> pref(String key) =>
           tester.runAsync<String?>(() => db.preference(key)).then((v) => v);
-      expect(await pref(BudgetKeys.hadBefore(Currency.mnt)), '70000000');
       expect(await pref('$phoneNamePrefix${store.device}'), 'Pixel');
       expect(tester.takeException(), isNull);
     });

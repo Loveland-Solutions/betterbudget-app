@@ -2545,6 +2545,15 @@ class _SumLines extends StatelessWidget {
               hue: Mid.coral,
               key: 'sum-had',
             ),
+          // What accounts added in the period held (owner, 2026-12-26).
+          if (p.added != 0)
+            line(
+              p.added > 0 ? '+' : '−',
+              t.planSumAdded,
+              p.added.abs(),
+              hue: p.added > 0 ? Mid.green : Mid.coral,
+              key: 'sum-added',
+            ),
           if (p.exchanged != 0)
             line(
               p.exchanged > 0 ? '+' : '−',

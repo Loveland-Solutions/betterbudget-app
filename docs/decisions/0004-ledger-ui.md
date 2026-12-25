@@ -8284,8 +8284,8 @@ money on both platforms.
   nothing, red the person can do nothing about, and by paycheck several such periods.
 - **From the code review** (decided along the lines above): All of it follows the
   accounts only while the balances are from before the budget's first day, the case the
-  "Rows you add … change it" line names; (replaced by #881, "Had before the budget
-  counts once" at the end) balances from inside the first period are kept
+  "Rows you add … change it" line names; (replaced by #881, "The budget uses all
+  the money in the accounts" at the end) balances from inside the first period are kept
   as an amount, as before, since a row typed later counts in the period itself and
   following it too counted it twice. An overdrawn start is its own box in the sum on both
   platforms, coral, "− Overdrawn when the budget began", and when it leaves the result
@@ -10713,58 +10713,49 @@ The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500
 - **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
   was typed for stops waiting beside it. One Undo for both.
 
-## Had before the budget counts once (2026-12-25, #881)
+## The budget uses all the money in the accounts (2026-12-25 and 26, #881)
 
 Setup on 11.03 with ₮800,000 in the bank kept Had before the budget at ₮800,000. The
 bank's file for 11.01 to 11.03 (₮500,000 in, ₮100,000 out) moved the opening balance
 back to ₮400,000, and Left to assign read ₮1,200,000: the same money as Had before and
-as Income. **The owner decided** (2026-12-25 and 26):
+as Income. **The owner decided:**
 
 - **A budget already counting twice is corrected without asking.** They first picked a
   message with a button, then, told it was the app's bug: "Oof, then don't ask. Just fix
   it."
 - **What it says is Left to assign**, not Had before the budget: "A mistake in
   BetterBudget counted ₮400,000 twice. You have ₮800,000 left to assign, not
-  ₮1,200,000." Rejected: naming Had before the budget, and "Left to assign counts
-  ₮400,000 twice", which didn't say it was a bug.
-- **Settings keeps showing the amount picked for Some of it** (`hadShown`). The money
-  counted twice comes off Left to assign without changing it.
+  ₮1,200,000."
+- **Setup always budgets all of the money.** All of it, Some of it and None of it (#475)
+  are gone from Money you have. On money that isn't theirs or is already promised: "Then
+  you would put that money in a category to keep it safe", and on budgeting only new
+  pay: "Every dollar has a job. If they don't want it in some category, then they should
+  move it to savings."
+- **Had before the budget is gone from Settings, and an account added after setup brings
+  its money into Left to assign** ("yes, do both"). A figure typed there left money out
+  with nothing saying so, or was counted again after an import; but it was also the only
+  way to budget the money in an account added later. This replaces keeping the amount
+  picked for Some of it on show, picked a day earlier.
 
-- **Setup always budgets all of the money** (2026-12-26): All of it, Some of it and None
-  of it are gone from Money you have, on the computer and the phone (they were #475's).
-  The owner, on money that isn't theirs or is already promised: "Then you would put that
-  money in a category to keep it safe", and on budgeting only new pay: "Every dollar has
-  a job. If they don't want it in some category, then they should move it to savings."
-  The step now lists the accounts and asks about emergencies. A budget set up earlier
-  with Some of it or None of it keeps its answer, and Settings still takes any figure.
+How it works (`BudgetKeys.hadAll`, `hadOf`, `hadInAccounts`):
 
-**The rest is how Claude built it, and waits for the owner's answer** (items 93 to
-95 and 99 to 104 of the choices made without asking):
+- What the budget had is what the bank and cash accounts held the day before it began,
+  and the opening balances dated from then to setup's day. No other row from the first
+  day on is in it, for those count in the period. So a row that comes out of an opening
+  balance (an import, or Take it out of the opening balance) leaves it as it enters
+  Income, undo and redo included.
+- An account added later counts on the day of its opening balance, below zero when it is
+  overdrawn; a credit card or loan doesn't.
+- A new budget given its first money by another budget on its first day counts that money
+  once, as what came in that day (#693).
+- Money moved between two accounts and taken out of only one's opening balance isn't
+  counted twice.
+- A budget from before is changed once, at the first launch, whatever it had: setup's
+  amount, a typed figure, or nothing. The popup says the mistake where the difference is
+  money counted twice, else "Your budget now uses all the money in your accounts. You
+  have ₮800,000 left to assign, not ₮500,000." No Undo, for the app did it. After a
+  restore it is done with the restore and nothing is said.
 
-
-- **All of it always follows the accounts.** It is what the bank and cash accounts held
-  the day before the budget began, and the opening balances dated from then to setup's
-  day. No other row from the first day on is in it, for those count in the period. So a
-  row that comes out of an opening balance (an import, or Take it out of the opening
-  balance) leaves Had before as it enters Income, undo and redo included.
-- **Some of it, in a budget set up before that, keeps out what the person kept out.** Of ₮800,000, using ₮500,000 keeps
-  ₮300,000 out; the figure is what the accounts held as above, less that, and never
-  starts the budget overdrawn when the accounts weren't. This is for balances from
-  inside the first period; from before it, the amount stays as typed (#618).
-- **A figure typed in Settings is that figure**, whatever is imported later: it says what
-  there was when the budget began.
-- **A new budget given its first money by another budget on its first day** counts that
-  money once, as what came in that day (#693).
-- **Money moved between two accounts, out of only one's opening balance, isn't counted
-  twice.** Cash taken from the bank on 11.02, before the cash was counted on 11.03, stays
-  in Cash's own balance until it's taken out of that too; the budget leaves it out until
-  then. A card paid the same way never leaves more to assign than the bank holds.
-- **Once for each budget**, at the first launch, and only where the figure is still
-  setup's own. The popup has its own sentence where spending was taken off twice, where
-  the budget is over-allocated after it, and for a named budget where there are several.
-  It has no Undo, for the app did it; Settings takes any other figure. A ledger from
-  another computer has it said in that popup's second line; after a restore nothing is
-  said. A restored ledger is put right with the restore, whose Undo takes both
-  back. Can't be told apart: in a ledger from an older version, the very amount setup
-  chose typed again in Settings. A computer still on an older version shows the figure
-  counted twice until it's updated.
+**Not picked by the owner, and to be confirmed:** the words of that second popup, the
+phone's sum line "Accounts you added", setup's line "Your budget uses what’s in your
+accounts, and the income that comes in from today on.", and the silence after a restore.

@@ -6807,12 +6807,13 @@ class _LedgerScreenState extends State<LedgerScreen>
     });
   }
 
-  /// Had before the budget where an earlier version counted money twice in
-  /// it (#881): put right once per budget, without asking (owner,
-  /// 2026-12-26). Returns what to say about it, null when Left to assign is
-  /// as it was. Not undoable: the app did it, not the person
-  /// (owner-corrections); Settings still takes any figure typed.
+  /// A budget from before it used all of the money in its accounts (#881):
+  /// put right once per budget, without asking (owner, 2026-12-26). Returns
+  /// what to say about it, null when Left to assign is as it was. Not
+  /// undoable: the app did it, not the person (owner-corrections).
   Future<String?> _correctHadBefore() async {
+    // The demo ledger is made up, and made as it should look.
+    if (widget.demo) return null;
     try {
       final corrected = await correctHadBefore(db, today);
       return mounted ? hadCorrectedLabel(context.t, corrected) : null;
@@ -9108,26 +9109,12 @@ class _LedgerScreenState extends State<LedgerScreen>
                                       now: widget.clock,
                                     ),
                                   },
-                                  budget: _BudgetSettings(
-                                    data: budgetData,
-                                    onPick: _budgetBy,
-                                    // A figure typed here takes the place
-                                    // of setup's, which followed the
-                                    // accounts (#618).
-                                    onHadBefore: (c, v) => _setPrefs(
-                                      {
-                                        BudgetKeys.hadBefore(c): v?.toString(),
-                                        BudgetKeys.hadFrom(c): null,
-                                        BudgetKeys.hadOf(c): null,
-                                      },
-                                      v == null
-                                          ? context.t.settingsHadBeforeCleared
-                                          : context.t.settingsHadBeforeSet(
-                                              formatMoney(v, currency: c),
-                                            ),
-                                      toast: true,
-                                    ),
-                                  ),
+                                  budget: budgetData.paySchedules.isEmpty
+                                      ? null
+                                      : _BudgetSettings(
+                                          data: budgetData,
+                                          onPick: _budgetBy,
+                                        ),
                                   budgets: _BudgetsSettings(
                                     budgets: data.budgets,
                                     open: _openBudget,

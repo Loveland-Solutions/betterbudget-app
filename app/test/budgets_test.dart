@@ -800,8 +800,7 @@ void main() {
       BudgetKeys.keptStart,
       BudgetKeys.hadBefore(c),
       BudgetKeys.hadFrom(c),
-      BudgetKeys.hadOf(c),
-      BudgetKeys.hadOnce,
+      BudgetKeys.hadAll,
       SetupKeys.date,
       SetupKeys.done,
       SetupKeys.step,
@@ -1553,8 +1552,7 @@ void main() {
     });
 
     test('the window says what Had before the budget does: down in the '
-        'household, which follows its accounts, and kept as typed in the '
-        'business (#719)', () async {
+        'household and up in the business (#719)', () async {
       await db.setPreference(BudgetKeys.began, '2026-11-01');
       await db.setPreference(BudgetKeys.hadFrom(Currency.mnt), '2026-10-31');
       await db.setPreference(
@@ -1562,8 +1560,8 @@ void main() {
         '2026-11-01',
       );
       await db.setPreference(
-        BudgetListKeys.own(BudgetKeys.hadBefore(Currency.mnt), business),
-        '2000000',
+        BudgetListKeys.own(BudgetKeys.hadAll, business),
+        '1',
       );
       await db.postTransaction(
         date: DateTime(2026, 10, 20),
@@ -1575,8 +1573,8 @@ void main() {
       final data = await db.loadLedger();
       final plan = accountMovePlan(data, home, business);
       expect(plan.had, [
-        (budget: null, held: 8000000, typed: null),
-        (budget: business, held: 8000000, typed: 2000000),
+        (budget: null, held: 8000000),
+        (budget: business, held: 8000000),
       ]);
       final t = lookupWords(const Locale('en'));
       final lines = accountMoveLines(

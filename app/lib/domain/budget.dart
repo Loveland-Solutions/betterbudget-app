@@ -47,28 +47,21 @@ abstract final class BudgetKeys {
   /// '1' once the first-month offer was answered with "Keep".
   static const keptStart = 'budget.keptStart';
 
-  /// What the household had when the budget began, in a currency's
-  /// smallest units (`budget.hadBefore.MNT`): counted as income on the day
-  /// the budget began, so money assigned out of it isn't Assigned too much
-  /// for ever (owner, 2026-11-17, #461). Set in Settings' Budget card.
-  static String hadBefore(Currency c) => 'budget.hadBefore.${c.code}';
+  /// '1': the budget uses all of the money in its bank and cash accounts
+  /// (owner, 2026-12-26: "Every dollar has a job"): what they held when it
+  /// began, and what an account added since held when it was added
+  /// ([hadOf]). Set by setup, and once for a budget from before
+  /// (`correctHadBefore`).
+  static const hadAll = 'budget.hadAll';
 
-  /// Set by setup's All of it (owner, 2026-11-23, #618): the day setup's
-  /// balances are as of. While it's set, what the household had follows
-  /// the accounts ([hadBeforeOf]); a figure typed in Settings takes its
-  /// place.
+  /// The day setup's balances are as of (owner, 2026-11-23, #618): opening
+  /// balances up to it are what the household had when the budget began.
   static String hadFrom(Currency c) => 'budget.hadFrom.${c.code}';
 
-  /// Set by setup's Some of it when its balances are from inside the
-  /// budget's first period (#881): what [hadBefore]'s amount was part of
-  /// ([HadPart]), so rows that come out of the opening balances afterwards
-  /// come out of it too, and count once.
-  static String hadOf(Currency c) => 'budget.hadOf.${c.code}';
-
-  /// Set once this budget's Had before was looked at for an amount an
-  /// earlier version kept, which rows out of the opening balance count in
-  /// again (#881), and by a setup finished since, which keeps none.
-  static const hadOnce = 'budget.hadOnce';
+  /// Before [hadAll]: what the household had when the budget began, as an
+  /// amount in the currency's smallest units (#461), typed in Settings or
+  /// kept by setup. Read only where neither of the two above is set.
+  static String hadBefore(Currency c) => 'budget.hadBefore.${c.code}';
 
   /// 'yes': a category picked as a Fund with no amount set (#429). With no
   /// plan to say its money is built up, this keeps it on the Fund card;
@@ -427,17 +420,22 @@ class BudgetPool {
     this.toCome = 0,
     this.fromBefore = 0,
     this.hadBefore = 0,
+    this.added = 0,
     this.exchanged = 0,
     this.later = 0,
     this.oldDebt = 0,
   });
   final Currency currency;
 
-  /// What the person said they had when the budget began
-  /// ([BudgetKeys.hadBefore]), in the period the budget began in; in a
-  /// later one it is part of [fromBefore]. Counted as income on that day
-  /// (owner, 2026-11-17, #461).
+  /// What the bank and cash accounts held when the budget began ([hadOf]),
+  /// in the period it began in; in a later one it is part of [fromBefore].
+  /// Counted as income on that day (owner, 2026-11-17, #461).
   final int hadBefore;
+
+  /// What the accounts added in the period held when they were added
+  /// (owner, 2026-12-26); below zero, overdrawn. Earlier periods' is in
+  /// [fromBefore].
+  final int added;
 
   /// Money exchanged into this currency in the period, less money
   /// exchanged out of it: gone from one currency's count and come into the
@@ -495,6 +493,7 @@ class BudgetPool {
       income +
       fromBefore +
       hadBefore +
+      added +
       exchanged -
       overspent -
       loose -
@@ -523,8 +522,9 @@ class BudgetPool {
     // So is starting overdrawn (#617): not "short from October" in a
     // budget's first period, which had no October. This period's income
     // covers it first.
-    final od = hadBefore < 0 ? -hadBefore : 0;
-    final there = income + fromBefore + hadBefore + exchanged + out + od;
+    final had = hadBefore + added;
+    final od = had < 0 ? -had : 0;
+    final there = income + fromBefore + had + exchanged + out + od;
     final carried = there < 0 ? min(-there, short) : 0;
     final overdrawnPart = (od - max(there, 0))
         .clamp(0, short - carried)
@@ -1438,13 +1438,21 @@ class Budget {
           // day: in the period it began in, its own term; later, part of
           // what the periods before left.
           final starts = beganFor(c);
-          final had = hadBeforeOf(data, c, starts);
-          var hadIn = 0, hadEarlier = 0;
-          if (had != null && had != 0 && starts != null && !starts.isAfter(e)) {
+          // What an account added since held counts the day it was added.
+          final had = hadOf(data, c, starts);
+          var hadIn = 0, hadEarlier = 0, addedIn = 0;
+          if (starts != null && !starts.isAfter(e)) {
             if (starts.isBefore(s)) {
-              hadEarlier = had;
+              hadEarlier = had.began;
             } else {
-              hadIn = had;
+              hadIn = had.began;
+            }
+            for (final MapEntry(key: day, value: v) in had.added.entries) {
+              if (day.isBefore(s)) {
+                hadEarlier += v;
+              } else if (!day.isAfter(e)) {
+                addedIn += v;
+              }
             }
           }
           final before =
@@ -1458,6 +1466,7 @@ class Budget {
               before +
               income +
               hadIn +
+              addedIn +
               exchanged -
               loose -
               (spentThrough[c] ?? 0) -
@@ -1469,6 +1478,7 @@ class Budget {
             toCome: toCome[c] ?? 0,
             fromBefore: before - (givenBefore[c] ?? 0),
             hadBefore: hadIn,
+            added: addedIn,
             exchanged: exchanged,
             // A shortfall carries: nothing here is reset at a period's
             // end (owner, 2026-11-14: "If you overspend, you have to make
@@ -3121,48 +3131,23 @@ bool _fromItsPayer(TxnData x, PaySchedule p) {
       payeeWords(x.memo ?? '').contains(payer);
 }
 
-/// The part of the accounts' money setup was told to use (#881): of
-/// [held], what they held on [asOf], [used], the amount kept under
-/// [BudgetKeys.hadBefore].
-class HadPart {
-  const HadPart({required this.asOf, required this.held, required this.used});
+/// What bank and cash accounts brought a budget: [began], what they held
+/// when it began, and [added], by day, what the ones added since held.
+typedef Had = ({int began, Map<DateTime, int> added});
 
-  final DateTime asOf;
-  final int held;
-  final int used;
-
-  /// As kept under [BudgetKeys.hadOf].
-  String get value => '${dateKey(asOf)}|$held|$used';
-
-  /// [kept], read back; null when there's none, it can't be read, or the
-  /// amount kept beside it ([typed]) is another, typed since.
-  static HadPart? of(String? kept, int? typed) {
-    final parts = kept?.split('|');
-    if (parts == null || parts.length != 3 || typed == null) return null;
-    final asOf = DateTime.tryParse(parts[0]);
-    final held = int.tryParse(parts[1]), used = int.tryParse(parts[2]);
-    if (asOf == null || held == null || used != typed) return null;
-    return HadPart(asOf: dateOnly(asOf), held: held, used: typed);
-  }
-
-  /// What the budget had, when the accounts held [had] as it began: that,
-  /// less what the person kept out of it. Keeping some out never makes the
-  /// budget start overdrawn when the accounts didn't.
-  int partOf(int had) => max(had - (held - used), min(had, 0));
-}
-
-/// What [accounts] held when a budget began ([began]), from balances as of
-/// [asOf]: every row through the day before it began and, when the balances
-/// are from a later day, the opening balances up to that day too. Other
-/// rows from the first day on count in the periods themselves, so they are
-/// never in it: money that comes out of an opening balance as a row of its
-/// own counts once (#881).
+/// What [accounts] brought a budget that began on [began]: every row through
+/// the day before it, and the opening balances since. Those up to [asOf],
+/// the day of setup's balances, are what it began with; a later one is an
+/// account added since, and counts on its own day. Other rows from the first
+/// day on count in the periods themselves, so they are never in it: money
+/// that comes out of an opening balance as a row of its own counts once
+/// (#881).
 ///
 /// Money moved between two accounts that comes out of only one's opening
 /// balance is still inside the other's (cash taken from the bank before the
 /// cash was counted): until it's out of both, what the other account shows
 /// has it twice, and it is left out here so the budget doesn't.
-int hadInAccounts(
+Had hadInAccounts(
   LedgerData data,
   Set<int> accounts, {
   required DateTime asOf,
@@ -3171,60 +3156,69 @@ int hadInAccounts(
   final eve = began == null
       ? asOf
       : DateTime(began.year, began.month, began.day - 1);
-  var sum = 0;
+  var first = 0;
+  final added = <DateTime, int>{};
+  void count(DateTime day, int amount) {
+    if (day.isAfter(eve) && day.isAfter(asOf)) {
+      added[day] = (added[day] ?? 0) + amount;
+    } else {
+      first += amount;
+    }
+  }
+
+  // Each opening balance: the day it is dated, the day it was true for, and
+  // the rows taken out of it, from the settings kept with it.
+  final openings =
+      <int, ({DateTime dated, DateTime day, Map<int, int> taken})>{};
   for (final t in data.txns) {
     if (t.scheduled) continue;
     final day = dateOnly(t.date);
-    if (day.isAfter(eve) && (day.isAfter(asOf) || !_isOpening(data, t))) {
-      continue;
+    final opening = _isOpening(data, t);
+    if (opening || !day.isAfter(eve)) {
+      for (final e in t.entries) {
+        if (accounts.contains(e.accountId)) count(day, e.amount);
+      }
     }
-    for (final e in t.entries) {
-      if (accounts.contains(e.accountId)) sum += e.amount;
-    }
-  }
-  // Rows taken out of each account's opening balance, and the day it was
-  // true for, from the settings kept with it.
-  final openings = <int, ({DateTime day, Map<int, int> taken})>{};
-  for (final t in data.txns) {
-    if (t.scheduled || !_isOpening(data, t)) continue;
+    if (!opening) continue;
     for (final e in t.entries) {
       if (!(data.accounts[e.accountId]?.isBalanceSheet ?? false)) continue;
       openings[e.accountId] ??= (
-        day: openingAsOf(
-          data.prefs[openingAsOfKey(e.accountId)],
-          t.id,
-          dateOnly(t.date),
-        ),
+        dated: day,
+        day: openingAsOf(data.prefs[openingAsOfKey(e.accountId)], t.id, day),
         taken: openingTaken(data.prefs[openingTakenKey(e.accountId)], t.id),
       );
     }
   }
-  if (!openings.values.any((o) => o.taken.isNotEmpty)) return sum;
-  for (final t in data.txns) {
-    if (t.scheduled || t.entries.length < 2) continue;
-    final day = dateOnly(t.date);
-    if (!day.isAfter(eve) || day.isAfter(asOf)) continue;
-    final out = [
-      for (final e in t.entries)
-        if (openings[e.accountId]?.taken.containsKey(t.id) ?? false) e,
-    ];
-    if (out.isEmpty) continue;
-    for (final e in t.entries) {
-      final o = openings[e.accountId];
-      if (o == null || o.taken.containsKey(t.id) || day.isAfter(o.day)) {
-        continue;
-      }
-      if (accounts.contains(e.accountId)) {
-        sum -= e.amount;
-      } else if (data.accounts[e.accountId]!.isOwed && e.amount > 0) {
-        // A card or loan paid: what it owed was already less by it.
-        for (final x in out) {
-          if (accounts.contains(x.accountId) && x.amount < 0) sum += x.amount;
+  if (openings.values.any((o) => o.taken.isNotEmpty)) {
+    for (final t in data.txns) {
+      if (t.scheduled || t.entries.length < 2) continue;
+      final day = dateOnly(t.date);
+      if (!day.isAfter(eve)) continue;
+      final out = [
+        for (final e in t.entries)
+          if (openings[e.accountId]?.taken.containsKey(t.id) ?? false) e,
+      ];
+      if (out.isEmpty) continue;
+      for (final e in t.entries) {
+        final o = openings[e.accountId];
+        if (o == null || o.taken.containsKey(t.id) || day.isAfter(o.day)) {
+          continue;
+        }
+        if (accounts.contains(e.accountId)) {
+          count(o.dated, -e.amount);
+        } else if (data.accounts[e.accountId]!.isOwed && e.amount > 0) {
+          // A card or loan paid: what it owed was already less by it.
+          for (final x in out) {
+            if (accounts.contains(x.accountId) && x.amount < 0) {
+              count(openings[x.accountId]!.dated, x.amount);
+            }
+          }
         }
       }
     }
   }
-  return sum;
+  added.removeWhere((_, v) => v == 0);
+  return (began: first, added: added);
 }
 
 bool _isOpening(LedgerData data, TxnData t) => t.entries.any((e) {
@@ -3234,16 +3228,30 @@ bool _isOpening(LedgerData data, TxnData t) => t.entries.any((e) {
       a.name == openingBalancesAccountName;
 });
 
+/// The day up to which opening balances are what a budget keeping [prefs]
+/// had when it began ([began]) in [c]; null when it doesn't follow its
+/// accounts ([BudgetKeys.hadAll]).
+DateTime? hadAsOf(Map<String, String> prefs, Currency c, DateTime? began) {
+  if (prefs[BudgetKeys.hadFrom(c)] case final String from) {
+    return parseDateKey(from);
+  }
+  if (prefs[BudgetKeys.hadAll] == null || began == null) return null;
+  return DateTime(began.year, began.month, began.day - 1);
+}
+
 /// What the household had in [c] when the budget began ([began]), counted
-/// as income that day (#461). Setup's All of it (#618) follows the bank and
-/// cash accounts in [c] ([hadInAccounts]), so a row typed later from before
-/// the budget began changes it, as it changed the bank's balance. Setup's
-/// Some of it, from inside the first period, is that less what was kept out
-/// ([HadPart]). Otherwise the amount kept, as typed in setup or Settings;
-/// null for none.
-int? hadBeforeOf(LedgerData whole, Currency c, DateTime? began) {
+/// as income that day (#461), and what accounts added since held
+/// ([BudgetKeys.hadAll]). It follows the bank and cash accounts in [c]
+/// ([hadInAccounts]), so a row typed later from before the budget began
+/// changes it, as it changed the bank's balance.
+Had hadOf(LedgerData whole, Currency c, DateTime? began) {
   final data = whole.budgetView();
-  int held(DateTime asOf) => hadInAccounts(
+  final asOf = hadAsOf(data.prefs, c, began);
+  if (asOf == null) {
+    final kept = int.tryParse(data.prefs[BudgetKeys.hadBefore(c)] ?? '');
+    return (began: kept ?? 0, added: const {});
+  }
+  final had = hadInAccounts(
     data,
     {
       for (final a in data.accounts.values)
@@ -3252,26 +3260,10 @@ int? hadBeforeOf(LedgerData whole, Currency c, DateTime? began) {
     asOf: asOf,
     began: began,
   );
-  if (data.prefs[BudgetKeys.hadFrom(c)] case final String from) {
-    return held(parseDateKey(from));
-  }
-  final typed = int.tryParse(data.prefs[BudgetKeys.hadBefore(c)] ?? '');
-  if (HadPart.of(data.prefs[BudgetKeys.hadOf(c)], typed) case final part?) {
-    return part.partOf(held(part.asOf));
-  }
-  return typed;
-}
-
-/// Had before the budget as Settings shows it: the amount typed or picked in
-/// setup, whatever has come out of the opening balances since (owner,
-/// 2026-12-25: "Keep showing ₮500,000"); all of the money, as [hadBeforeOf]
-/// counts it.
-int? hadShown(LedgerData data, Currency c, DateTime? began) {
-  final typed = int.tryParse(data.prefs[BudgetKeys.hadBefore(c)] ?? '');
-  final part = HadPart.of(data.prefs[BudgetKeys.hadOf(c)], typed);
-  return data.prefs[BudgetKeys.hadFrom(c)] == null && part != null
-      ? typed
-      : hadBeforeOf(data, c, began);
+  // A budget from before is looked at once ([correctHadBefore]) and said.
+  return data.prefs[BudgetKeys.hadAll] == null
+      ? (began: had.began, added: const {})
+      : had;
 }
 
 /// How often a recurring payment comes, for the groups under Recurring

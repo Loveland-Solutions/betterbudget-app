@@ -64,7 +64,7 @@ void main() {
     );
     var data = await db.loadLedger();
     expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
-    expect(hadBeforeOf(data, Currency.mnt, began), 80000000);
+    expect(hadOf(data, Currency.mnt, began).began, 80000000);
 
     // October's salary and rent, typed a week later, and November's food.
     final income = await db.incomeCategory();
@@ -75,7 +75,7 @@ void main() {
     await spend(khan, food, -5000000, DateTime(2026, 11, 1));
     data = await db.loadLedger();
     // What the bank showed on November 1: ₮800,000 + ₮2,500,000 − ₮900,000.
-    expect(hadBeforeOf(data, Currency.mnt, began), 240000000);
+    expect(hadOf(data, Currency.mnt, began).began, 240000000);
     // The budget counts it on its first day.
     final b = Budget.of(
       data,
@@ -84,12 +84,6 @@ void main() {
       today: today,
     );
     expect(b.pools.single.hadBefore, 240000000);
-
-    // A figure typed in Settings takes its place.
-    await db.setPreference(BudgetKeys.hadBefore(Currency.mnt), '100000000');
-    await db.setPreference(BudgetKeys.hadFrom(Currency.mnt), null);
-    data = await db.loadLedger();
-    expect(hadBeforeOf(data, Currency.mnt, began), 100000000);
   });
 
   test('balances as of a day in the budget\'s first period are what it had, '
@@ -113,7 +107,7 @@ void main() {
     );
     await spend(khan.id, await category('Food'), -5000000, asOf);
     data = await db.loadLedger();
-    expect(hadBeforeOf(data, Currency.mnt, began), 80000000);
+    expect(hadOf(data, Currency.mnt, began).began, 80000000);
   });
 
   test('an overdrawn start is asked about, and the budget starts that much '
@@ -130,7 +124,7 @@ void main() {
       safetyNetName: 'Safety net',
     );
     data = await db.loadLedger();
-    expect(hadBeforeOf(data, Currency.mnt, began), -40000000);
+    expect(hadOf(data, Currency.mnt, began).began, -40000000);
     expect(data.prefs[BudgetKeys.began], dateKey(began));
     final b = Budget.of(
       data,

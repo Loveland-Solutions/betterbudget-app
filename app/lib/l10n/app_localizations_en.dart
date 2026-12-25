@@ -4927,16 +4927,27 @@ class WordsEn extends Words {
   String get planSumExchanged => 'Exchanged';
 
   @override
-  String get settingsHadBefore => 'Had before the budget';
+  String get planSumAdded => 'Accounts you added';
 
   @override
-  String settingsHadBeforeHintOn(String date) {
-    return 'The budget uses the income that comes in from $date on, and the money you had that day, typed here.';
+  String budgetUsesAll(String left, String was) {
+    return 'Your budget now uses all the money in your accounts. You have $left left to assign, not $was.';
   }
 
   @override
-  String get settingsHadBeforeHintOff =>
-      'The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.';
+  String budgetUsesAllOver(String over) {
+    return 'Your budget now uses all the money in your accounts. It is over-allocated by $over.';
+  }
+
+  @override
+  String budgetUsesAllOf(String budget, String left, String was) {
+    return '$budget now uses all the money in its accounts. You have $left left to assign there, not $was.';
+  }
+
+  @override
+  String budgetUsesAllOverOf(String budget, String over) {
+    return '$budget now uses all the money in its accounts. It is over-allocated by $over.';
+  }
 
   @override
   String budgetFixedIn(String twice, String left, String was) {
@@ -4982,14 +4993,6 @@ class WordsEn extends Words {
   String budgetFixedOutOverOf(String budget, String twice, String over) {
     return 'A mistake in BetterBudget took off $twice twice in $budget. That budget is over-allocated by $over.';
   }
-
-  @override
-  String settingsHadBeforeSet(String amount) {
-    return 'Had before the budget: $amount';
-  }
-
-  @override
-  String get settingsHadBeforeCleared => 'Had before the budget no longer used';
 
   @override
   String get planSumFromPay => 'From the pay period before';
@@ -9497,16 +9500,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String settingsHadBeforeSetLeft(String amount, String left) {
-    return 'Had before the budget: $amount · Left to assign is now $left';
-  }
-
-  @override
-  String settingsHadBeforeIn(String currency) {
-    return 'Had before the budget, in $currency';
-  }
-
-  @override
   String phoneCopyBeforeStartOver(String when) {
     return '$when · saved before Start over';
   }
@@ -9961,11 +9954,6 @@ class WordsEn extends Words {
   @override
   String accountMoveHadUp(String budget, String amount) {
     return '$budget\'s Had before the budget goes up by $amount, which this account held when $budget began.';
-  }
-
-  @override
-  String accountMoveHadTyped(String budget, String had, String amount) {
-    return '$budget\'s Had before the budget stays $had, as typed in Settings, though this account held $amount when $budget began. Change it in Settings, under Budget, if it should.';
   }
 
   @override
