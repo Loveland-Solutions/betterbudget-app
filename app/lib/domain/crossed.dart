@@ -20,17 +20,13 @@ class Crossed {
   final List<CrossedRow> rows;
 
   /// Those to write down as this device's answer, when it gives any of a
-  /// thing up: each row that isn't as it was here, or as it is there.
+  /// thing up: every row of it, so the next answer is compared with all.
   Iterable<CrossedRow> get told {
     final changed = {
       for (final r in rows)
         if (!sameRow(r.here, r.after)) _unitOfRow(r),
     };
-    return rows.where(
-      (r) =>
-          changed.contains(_unitOfRow(r)) &&
-          (!sameRow(r.here, r.after) || !sameRow(r.there, r.after)),
-    );
+    return rows.where((r) => changed.contains(_unitOfRow(r)));
   }
 
   static String _unitOfRow(CrossedRow r) => unitOf(
@@ -82,6 +78,22 @@ class _Answer {
   int? get knew => changes.last.knew;
   late final byRow = _byRow(changes);
 
+  /// Only the other's version taken as it is, by the person or by
+  /// [Crossed.told]: it says again what another already said.
+  bool get echo =>
+      byRow.values.every((c) => sameRow(c.last.before, c.last.after));
+
+  /// Whether it was made knowing everything a third device had told
+  /// [other]'s writer, but for the two themselves.
+  bool covers(_Answer other, Set<String> but) {
+    final mine = changes.last.knewAll, its = other.changes.last.knewAll;
+    return mine != null &&
+        its != null &&
+        its.entries.every(
+          (e) => but.contains(e.key) || e.value <= (mine[e.key] ?? 0),
+        );
+  }
+
   /// A row as this device left it.
   Row? version(String row) => _replay(byRow[row]?.last.after, since[row]);
 
@@ -119,9 +131,11 @@ class _Answer {
   /// device, nor one [other] has changed since.
   bool knewOf(_Answer other) => {...byRow.keys, ...other.byRow.keys}.every((k) {
     final a = byRow[k], b = other.byRow[k];
-    return a != null &&
-        b != null &&
-        sameRow(_versions(a).saw, other._versions(b).own);
+    // A part only one of them has (a split's): none of it on the other.
+    return sameRow(
+      a == null ? null : _versions(a).saw,
+      b == null ? null : other._versions(b).own,
+    );
   });
 }
 
@@ -152,17 +166,21 @@ Row? _replay(Row? row, List<FoldChange>? since) {
 
 /// Finds them in this device's log ([mine], each change with what this device
 /// had of the other's) and the other's ([theirs]), and settles each. An
-/// answer given over the other's very version stands over one that wasn't;
-/// between two that were, the [lower] device id's does. Where only one of them
+/// answer given over the other's very version stands over one that wasn't,
+/// and a person's over one that only repeats what it already knew; between
+/// two alike, the lower device id's does ([me], [them]). Where only one of them
 /// changed a column, that is kept, and what either changed since its answer
 /// is made on the outcome. [here] is a row as this device has it.
 ///
 /// Asked again ([Crossed.asked]): a thing where neither had been shown the
-/// other's version when it answered, and one both changed two ways since.
+/// other's version when it answered, one both changed two ways since, one
+/// deleted on one and changed on the other since, and one whose reconciled
+/// row would change.
 Crossed crossedAnswers(
   List<FoldChange> mine,
   List<FoldChange> theirs, {
-  required bool lower,
+  required String me,
+  required String them,
   required Row? Function(String table, Row key) here,
 }) {
   Map<String, List<FoldChange>> byUnit(List<FoldChange> of) {
@@ -173,6 +191,7 @@ Crossed crossedAnswers(
     return out;
   }
 
+  final lower = me.compareTo(them) < 0;
   final units = <String>{};
   final rows = <CrossedRow>[], asked = <CrossedRow>[];
 
@@ -217,16 +236,20 @@ Crossed crossedAnswers(
     } else {
       if (t.knew! >= m.seq || m.knew! >= t.seq) continue;
       final iKnew = m.knewOf(t), theyKnew = t.knewOf(m);
-      if (!iKnew && !theyKnew) {
+      final two = {me, them};
+      if (m.echo != t.echo && (m.echo ? t.covers(m, two) : m.covers(t, two))) {
+        iWin = t.echo;
+      } else if (!iKnew && !theyKnew) {
         ask(unit, t);
         continue;
+      } else {
+        iWin = iKnew == theyKnew ? lower : iKnew;
       }
-      iWin = iKnew == theyKnew ? lower : iKnew;
     }
     final news = _byRow(all);
     final wins = iWin ? m : t, loses = iWin ? t : m;
     final out = <CrossedRow>[];
-    var fits = true;
+    var fits = !_deletedAndChanged(m.since, t.since);
     for (final k in {
       ...wins.byRow.keys,
       ...loses.byRow.keys,
@@ -271,7 +294,7 @@ Crossed crossedAnswers(
         after: after,
       ));
     }
-    if (!fits || !_addsUp(out)) {
+    if (!fits || !_addsUp(out) || _unlocks(out)) {
       ask(unit, t);
       continue;
     }
@@ -318,6 +341,12 @@ List<CrossedRow>? _answered(
     for (final c in mine)
       if (c.seq > t.knew!) c,
   ]);
+  if (_deletedAndChanged(unseen, {
+    for (final k in {...t.byRow.keys, ...t.since.keys})
+      k: [...?t.byRow[k], ...?t.since[k]],
+  })) {
+    return null;
+  }
   final news = _byRow(theirs);
   final out = <CrossedRow>[];
   for (final k in {...t.byRow.keys, ...t.since.keys, ...unseen.keys}) {
@@ -346,7 +375,56 @@ List<CrossedRow>? _answered(
       after: after,
     ));
   }
-  return _addsUp(out) ? out : null;
+  return _addsUp(out) && !_unlocks(out) ? out : null;
+}
+
+/// Whether one side deleted the transaction and the other changed anything
+/// of it.
+bool _deletedAndChanged(
+  Map<String, List<FoldChange>> a,
+  Map<String, List<FoldChange>> b,
+) {
+  bool deleted(Map<String, List<FoldChange>> of) => of.values.any(
+    (l) =>
+        l.last.tbl == 'transactions' &&
+        l.first.before?['deleted_at'] == null &&
+        l.last.after?['deleted_at'] != null,
+  );
+  bool changed(Map<String, List<FoldChange>> of) =>
+      of.values.any((l) => l.any((c) => !sameRow(c.before, c.after)));
+  return deleted(a) != deleted(b) && changed(a) && changed(b);
+}
+
+/// Whether a row reconciled on either device would change under its lock.
+bool _unlocks(List<CrossedRow> rows) {
+  for (final side in <Row? Function(CrossedRow)>[
+    (r) => r.here,
+    (r) => r.there,
+  ]) {
+    bool differs(CrossedRow r, List<String> columns) =>
+        columns.any((k) => r.after?[k] != side(r)![k]);
+    final locked = [
+      for (final r in rows)
+        if (r.table == 'entries' && side(r)?['reconciliation_id'] != null) r,
+    ];
+    if (locked.isEmpty) continue;
+    if (locked.any(
+          (r) => differs(r, const [
+            'amount_minor',
+            'account_id',
+            'reconciliation_id',
+          ]),
+        ) ||
+        rows.any(
+          (r) =>
+              r.table == 'transactions' &&
+              side(r) != null &&
+              differs(r, const ['date', 'deleted_at']),
+        )) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// Whether two devices changed a row two ways since they answered.
@@ -366,7 +444,8 @@ bool _addsUp(List<CrossedRow> rows) {
   for (final r in rows) {
     if (r.table != 'entries' || r.after == null) continue;
     final c = r.after!['currency'];
-    sums[c] = (sums[c] ?? 0) + (r.after!['amount_minor'] as int? ?? 0);
+    sums[c] =
+        (sums[c] ?? 0) + ((r.after!['amount_minor'] as num?)?.toInt() ?? 0);
   }
   return sums.values.every((s) => s == 0);
 }

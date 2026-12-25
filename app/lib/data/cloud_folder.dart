@@ -1827,10 +1827,10 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
 
     // What the other had of this computer's when it made each change, and
     // this one of the other's.
-    final knew = f.knewOf(me);
+    final knew = f.knewOf(me), knewAll = f.knewAll();
     final theirs = [
       for (final (i, c) in f.changes.indexed)
-        if (!c.isMarker) _fold(c, knew: knew[i]),
+        if (!c.isMarker) _fold(c, knew: knew[i], knewAll: knewAll[i]),
     ];
     final log = await backups.db.changesSince(0);
     final all = [for (final c in log) ChangeRecord.fromRow(c)];
@@ -1839,10 +1839,17 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         ? 0
         : cutOfNote(log.first.op, log.first.before) ?? 0;
     // What it had when the log was cut isn't in it.
-    int? had = cut == 0 ? 0 : null;
+    var had = cut == 0 ? const <String, int>{} : null;
     for (final c in all) {
-      if (c.isApplied) had = c.vector[f.header.computer] ?? 0;
-      if (!c.isMarker) mine.add(_fold(c, knew: had));
+      if (c.isApplied) had = c.vector;
+      if (c.isMarker) continue;
+      mine.add(
+        _fold(
+          c,
+          knew: had == null ? null : had[f.header.computer] ?? 0,
+          knewAll: had,
+        ),
+      );
     }
     Row? rowIn(LedgerRows of, String table, Row key) =>
         (of[table] ?? const <Row>[])
@@ -1853,7 +1860,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     final crossed = crossedAnswers(
       mine,
       theirs,
-      lower: me.compareTo(f.header.computer) < 0,
+      me: me,
+      them: f.header.computer,
       here: (table, key) => rowIn(rows, table, key),
     );
     if (crossed.units.isNotEmpty) {
@@ -2082,7 +2090,12 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   static String _rowKey(ChangeRecord c) =>
       '${c.tbl}|${(combineKeys[c.tbl] ?? const <String>[]).map((k) => c.pk[k]).join('|')}';
 
-  static FoldChange _fold(ChangeRecord c, {int? knew}) => FoldChange(
+  static FoldChange _fold(
+    ChangeRecord c, {
+    int? knew,
+    Map<String, int>? knewAll,
+  }) => FoldChange(
+    knewAll: knewAll,
     tbl: c.tbl,
     pk: c.pk,
     op: c.op,

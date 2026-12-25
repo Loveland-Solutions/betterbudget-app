@@ -3333,6 +3333,91 @@ void main() {
         }
       }
 
+      for (final locks in ['lower', 'higher']) {
+        for (final pick in [Pick.mine, Pick.theirs]) {
+          test('answered on one (${pick.name}), and the $locks reconciles its '
+              'own version: the reconciled amount is never changed unasked '
+              '(#865)', () async {
+            await bothChanged();
+            final c = locks == 'lower' ? lower() : higher();
+            final other = locks == 'lower' ? higher() : lower();
+            await answer(other, pick);
+            await tick(c);
+            await c.db.reconcile(
+              accountId: await c.account('TDB Checking'),
+              statementDate: monday,
+              today: tuesday,
+              balance: 0,
+              adjust: true,
+            );
+            final locked = await bank(c);
+            await converge();
+            expect(await bank(c), locked);
+            expect((await bankLine(c)).cleared, Cleared.reconciled);
+            // Never ok on two amounts: the same there, or held and said.
+            if (await bank(other) != locked) {
+              expect(c.cloud.value.standing, isNot(FolderStanding.ok));
+            }
+          });
+        }
+      }
+
+      for (final deletes in ['lower', 'higher']) {
+        test('answers that crossed, then deleted on the $deletes and changed '
+            'on the other: asked, never dropped (#865)', () async {
+          await bothChanged();
+          final id = (await bought(mac, 'Nomin')).id;
+          await answer(mac, Pick.mine);
+          await answer(laptop, Pick.mine);
+          final c = deletes == 'lower' ? lower() : higher();
+          final other = deletes == 'lower' ? higher() : lower();
+          await c.db.softDelete(id);
+          await edit(other, -550000);
+          await converge();
+          expect((await c.db.snapshot(id)).header.deletedAt, isNotNull);
+          expect(await bank(other), -550000);
+          expect([...c.cloud.asks, ...other.cloud.asks], isNotEmpty);
+          await answer(other, Pick.mine);
+          await converge();
+          for (final c in [mac, laptop]) {
+            expect(c.cloud.asks, isEmpty);
+            expect((await c.db.snapshot(id)).header.deletedAt, isNull);
+            expect(await bank(c), -550000);
+          }
+          await expectSame();
+        });
+      }
+
+      test('three computers that each keep their own aren’t asked for ever: '
+          'the same on all, and no question left (#865)', () async {
+        await mac.spend('Nomin', monday);
+        await agree();
+        final all = [mac, laptop, await third()];
+        for (final (i, c) in all.indexed) {
+          await edit(c, -100000 * (i + 5));
+        }
+        for (final c in all) {
+          await c.cloud.check(tuesday, fresh: true);
+        }
+        var asked = 0;
+        for (var i = 0; i < 6; i++) {
+          for (final c in all) {
+            await step(c);
+            if (c.cloud.asks.isEmpty) continue;
+            asked++;
+            await answer(c, Pick.mine);
+            await step(c);
+          }
+        }
+        expect(asked, lessThanOrEqualTo(6));
+        final amount = await bank(mac);
+        for (final c in all) {
+          expect(c.cloud.asks, isEmpty);
+          expect(c.cloud.value.standing, FolderStanding.ok);
+          expect(await bank(c), amount);
+        }
+      });
+
       for (final what in ['the tick', 'the category']) {
         test('$what changed on the higher after the lower answered, then '
             'answered there: kept, and both end the same (#865)', () async {

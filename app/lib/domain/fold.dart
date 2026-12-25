@@ -18,6 +18,7 @@ class FoldChange {
     this.after,
     this.seq = 0,
     this.knew,
+    this.knewAll,
   });
   final String tbl;
   final Row pk;
@@ -32,6 +33,10 @@ class FoldChange {
   /// applied when it made it; null where its file doesn't say (ADR 0005
   /// step 4, from the reviews).
   final int? knew;
+
+  /// Everything its writer had applied of the others when it made it, by
+  /// device; null where its file doesn't say.
+  final Map<String, int>? knewAll;
 }
 
 /// The base and the other's ledger, worked out from [mine], the other
