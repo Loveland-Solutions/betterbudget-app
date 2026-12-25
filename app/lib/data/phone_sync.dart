@@ -817,6 +817,10 @@ abstract class PhoneLedgerSource {
   Future<PhoneSnapshot> undoTake(PhoneTake take, DateTime now) =>
       throw UnsupportedError('This source keeps no ledger to take back from');
 
+  /// Whether a row [take] brought in is reconciled, so it can't be taken
+  /// back: it matches a bank statement.
+  Future<bool> takeLocked(PhoneTake take) async => false;
+
   /// Edits a row of the phone's own ledger, as a change the computers see
   /// (#527). Throws what the ledger refuses (a reconciled row's amount).
   Future<PhoneEdited> editRow(PhoneRowEdit edit, DateTime now) =>
@@ -1577,6 +1581,10 @@ class PhoneSync implements PhoneLedgerSource {
     );
     return (snapshot: await asItStands(now), take: took);
   }
+
+  @override
+  Future<bool> takeLocked(PhoneTake take) async =>
+      (await _ledger()).anyReconciled(take.transactionIds);
 
   @override
   Future<PhoneSnapshot> undoTake(PhoneTake take, DateTime now) async {

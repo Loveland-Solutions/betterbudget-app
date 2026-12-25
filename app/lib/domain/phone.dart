@@ -552,7 +552,13 @@ class PhoneEntry {
     this.lines = const [],
     this.remember = false,
     this.memo,
+    this.replaces,
   });
+
+  /// The entry this one corrects, by its row in the phone's ledger
+  /// ([phoneRowOf]) or its own id: taking this one in takes that one out in
+  /// the same step, so an app closed in between can't leave both (#298).
+  final String? replaces;
 
   /// What she wrote under Memo (#386): the row's memo once taken in. Null
   /// when nothing was.
@@ -572,7 +578,22 @@ class PhoneEntry {
   Iterable<String> get categoryIds =>
       isSplit ? lines.map((l) => l.categoryId) : [categoryId];
 
-  /// The same entry under another id.
+  /// The same entry, in the place of [old].
+  PhoneEntry inPlaceOf(String? old) => PhoneEntry(
+    id: id,
+    categoryId: categoryId,
+    accountId: accountId,
+    payee: payee,
+    amountMinor: amountMinor,
+    date: date,
+    madeAt: madeAt,
+    lines: lines,
+    remember: remember,
+    memo: memo,
+    replaces: old,
+  );
+
+  /// The same entry under another id: a new one, in no other's place.
   PhoneEntry withId(String id) => PhoneEntry(
     id: id,
     categoryId: categoryId,
@@ -598,6 +619,7 @@ class PhoneEntry {
     madeAt: madeAt,
     remember: remember,
     memo: memo,
+    replaces: replaces,
     lines: [
       for (final l in lines)
         (

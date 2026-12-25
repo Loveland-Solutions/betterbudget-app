@@ -16,6 +16,7 @@ import 'package:betterbudget/data/folder_io.dart';
 import 'package:betterbudget/data/import_figures.dart';
 import 'package:betterbudget/data/keys.dart';
 import 'package:betterbudget/data/ledger_file.dart';
+import 'package:betterbudget/data/phone_inbox.dart';
 import 'package:betterbudget/data/phone_sync.dart';
 import 'package:betterbudget/domain/budget.dart'
     show
@@ -39,7 +40,8 @@ import 'package:betterbudget/domain/setup.dart'
     show SetupKeys, WalkKeys, inSetup;
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/import/mapping.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:betterbudget/ui/phone/phone_app.dart' show PhoneStore;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -1948,6 +1950,155 @@ void main() {
     final after = await phone.undoTake(PhoneTake([row], const []), tuesday);
     expect(after.mine, isEmpty);
     expect(await payees(), isNot(contains('Nomin')));
+  });
+
+  group('the app closes while an entry the ledger has is corrected (#298)', () {
+    late PhoneOutbox outbox;
+
+    setUp(() => outbox = PhoneOutbox(Directory('${root.path}/waiting'), key));
+
+    Future<PhoneEntry> entry(String id0, int amount) async {
+      final ledger = await phone.db!.loadLedger();
+      int id(String name) =>
+          ledger.accounts.values.singleWhere((a) => a.name == name).id;
+      return PhoneEntry(
+        id: id0,
+        categoryId: '${id('Groceries')}',
+        accountId: '${id('TDB Checking')}',
+        payee: 'Nomin',
+        amountMinor: amount,
+        date: tuesday,
+        madeAt: tuesday,
+      );
+    }
+
+    Future<List<int>> kept() async => [
+      for (final t in (await phone.db!.loadLedger()).txns)
+        if (t.payee == 'Nomin')
+          t.entries.map((e) => e.amount).reduce((a, b) => a < b ? a : b),
+    ];
+
+    /// Corrects [old] to [fix], and the app closes once [fix] is written
+    /// on the phone, before the ledger lets go of [old]. Then it opens.
+    Future<void> closedHalfway(
+      PhoneSnapshot snapshot,
+      String old,
+      PhoneEntry fix, {
+      PhoneTake? took,
+    }) async {
+      final store = PhoneStore(snapshot, device: 'bbbb')..tookInto([old], took);
+      store.undoTake = (_) => throw StateError('closed');
+      var writes = 0;
+      store.keepIn = (inbox) {
+        if (++writes > 1) throw StateError('closed');
+        outbox.keep(inbox);
+      };
+      expect(await store.swap(old, fix), isFalse);
+      final waiting = PhoneOutbox(outbox.dir, key).load();
+      expect(waiting.entries.single.id, fix.id);
+      await phone.take(waiting, tuesday);
+    }
+
+    test('only the corrected one is kept, by its row', () async {
+      await phone.look(drive.path, monday);
+      final took = await phone.take(
+        PhoneInbox(device: 'bbbb', entries: [await entry('e1', -800000)]),
+        tuesday,
+      );
+      expect(await kept(), [-800000]);
+      await closedHalfway(
+        took!.snapshot,
+        took.snapshot.mine.single.id,
+        await entry('e2', -900000),
+      );
+      expect(await kept(), [-900000]);
+      // And the computer gets that one alone.
+      await phone.look(drive.path, tuesday);
+      await mac.check(tuesday);
+      await mac.bringIn(tuesday);
+      expect(
+        [
+          for (final t in (await macDb.loadLedger()).txns)
+            if (t.payee == 'Nomin') t.entries.map((e) => e.amount.abs()).first,
+        ],
+        [900000],
+      );
+    });
+
+    test('a reconciled one stays, and the fix isn’t saved', () async {
+      await phone.look(drive.path, monday);
+      final took = await phone.take(
+        PhoneInbox(device: 'bbbb', entries: [await entry('e1', -800000)]),
+        tuesday,
+      );
+      final old = took!.snapshot.mine.single;
+      final db = phone.db!;
+      await (db.update(db.entries)
+            ..where((e) => e.transactionId.equals(phoneRowOf(old.id)!)))
+          .write(const EntriesCompanion(cleared: Value(Cleared.reconciled)));
+      final store = PhoneStore(await phone.asItStands(tuesday), device: 'bbbb')
+        ..keepIn = outbox.keep
+        ..takeLocked = phone.takeLocked
+        ..undoTake = (t) => phone.undoTake(t, tuesday);
+      await expectLater(
+        store.swap(old.id, await entry('e2', -900000)),
+        throwsA(isA<LockedException>()),
+      );
+      expect(store.waiting, isEmpty);
+      expect(outbox.exists, isFalse);
+      await phone.take(store.inbox, tuesday);
+      expect(await kept(), [-800000]);
+    });
+
+    test('and by its own id, as Undo names it, leaving what was taken '
+        'with it', () async {
+      await phone.look(drive.path, monday);
+      final took = await phone.take(
+        PhoneInbox(
+          device: 'bbbb',
+          entries: [await entry('e1', -800000), await entry('e0', -300000)],
+        ),
+        tuesday,
+      );
+      await closedHalfway(
+        took!.snapshot,
+        'e1',
+        await entry('e2', -900000),
+        took: took.take,
+      );
+      expect(await kept(), unorderedEquals([-300000, -900000]));
+    });
+
+    test('a computer reading the phone’s file removes nothing', () async {
+      await phone.look(drive.path, monday);
+      final first = PhoneInbox(
+        device: 'bbbb',
+        entries: [await entry('e1', -800000)],
+      );
+      await macDb.takePhoneEntries([first], today: tuesday);
+      final fix = (await entry('e2', -900000)).inPlaceOf('e1');
+      await macDb.takePhoneEntries([
+        PhoneInbox(device: 'bbbb', entries: [fix]),
+      ], today: tuesday);
+      expect(
+        (await macDb.loadLedger()).txns.where((t) => t.payee == 'Nomin'),
+        hasLength(2),
+      );
+    });
+
+    test('a fix corrected again before it is taken still takes the first '
+        'one’s place', () async {
+      final fix = (await entry('e2', -900000)).inPlaceOf('row:7');
+      final store = PhoneStore(
+        await phone.asItStands(tuesday),
+        device: 'bbbb',
+        waiting: [fix],
+      );
+      store.replace(await entry('e2', -950000));
+      expect(store.waiting.single.amountMinor, -950000);
+      expect(store.waiting.single.replaces, 'row:7');
+      expect(fix.withCategory('a', 'b').replaces, 'row:7');
+    });
   });
 
   group('three members: one away while the other two take in each other’s '

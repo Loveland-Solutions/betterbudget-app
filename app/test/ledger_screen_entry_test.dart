@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 
 import 'drawings/recorder.dart';
 import 'ledger_harness.dart';
@@ -103,6 +104,66 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Modern Nomads'), findsOneWidget);
       expect(find.text('Lunch with Bat'), findsOneWidget); // saved, row reset
+      await tidy(tester, db);
+    });
+
+    testWidgets('with the computer’s disk full a transaction isn’t added, a '
+        'popup says so, and what was typed stays (#298)', (tester) async {
+      final db = await pumpLedger(tester);
+      // SQLite's own "disk is full": the file may not grow, and what room
+      // was left in it is used up.
+      Future<void> most(int pages) =>
+          db.customStatement('PRAGMA max_page_count = $pages');
+      await tester.runAsync(() async {
+        final now = await db.customSelect('PRAGMA page_count').getSingle();
+        await most(now.data.values.single as int);
+        for (final size in [2000, 20]) {
+          for (var i = 0; i < 5000; i++) {
+            try {
+              await db.setPreference('fill.$size.$i', 'x' * size);
+            } on SqliteException catch (e) {
+              expect(e.resultCode, 13);
+              break;
+            }
+          }
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      Future<void> add() async {
+        await tester.runAsync(() async {
+          await tester.tap(find.widgetWithText(GestureDetector, 'Add').last);
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await tester.pumpAndSettle();
+      }
+
+      await openEntry(tester);
+      await tester.enterText(field('Category'), 'Dining out');
+      await tester.enterText(field('New transaction — payee'), 'Modern Nomads');
+      await tester.enterText(field('₮0.00'), '42000');
+      await tester.pump();
+      final memo = List.filled(400, 'Lunch with Bat').join(' ');
+      await tester.enterText(field('Memo'), memo);
+      await tester.pump();
+      await add();
+      expect(find.text('Couldn’t save that change'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(field('New transaction — payee'))
+            .controller!
+            .text,
+        'Modern Nomads',
+      );
+      expect(
+        tester.widget<TextField>(field('₮0.00')).controller!.text,
+        '42,000',
+      );
+
+      // Room again: the same Add.
+      await tester.runAsync(() => most(1000000));
+      await add();
+      expect(find.text('Modern Nomads'), findsOneWidget);
       await tidy(tester, db);
     });
 
