@@ -252,7 +252,10 @@ String barLineFor(Words t, LedgerData data, BarLine l) {
       if (account != null && account.isBalanceSheet) {
         return account.isCash
             ? t.barsWallet(account.name)
-            : t.barsCard(account.name);
+            : isCard(account)
+            ? t.barsCard(account.name)
+            // A loan's payment, or what a second bank needs: money moved.
+            : t.planTransferTo(account.name);
       }
       return t.barsSpending(names.join(', '));
   }

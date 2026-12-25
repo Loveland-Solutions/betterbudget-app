@@ -1096,6 +1096,37 @@ class Readiness {
     return charged;
   }
 
+  /// What goes into [a] in a month with no plan to say it: typed on its
+  /// line, else what was paid lately, else what was paid this month (a debt
+  /// whose first payment that was). 0 when nothing says.
+  static int monthInto(LedgerData data, AccountInfo a, DateTime today) {
+    final typed = int.tryParse(data.prefs[ReadyKeys.pay(a.id)] ?? '') ?? 0;
+    if (typed > 0) return typed;
+    final lately = _paidLately(data, a.id, today);
+    return lately > 0
+        ? lately
+        : paidInto(data, a.id, DateTime(today.year, today.month), today);
+  }
+
+  /// Paid into [id] from another account, [from] through [to].
+  static int paidInto(LedgerData data, int id, DateTime from, DateTime to) {
+    var paid = 0;
+    for (final t in data.txns) {
+      if (t.scheduled) continue;
+      final d = dateOnly(t.date);
+      if (d.isBefore(from) || d.isAfter(to)) continue;
+      for (final e in t.entries) {
+        if (e.accountId != id || e.amount <= 0) continue;
+        if (t.entries.any(
+          (o) => o.id != e.id && data.accounts[o.accountId]!.isBalanceSheet,
+        )) {
+          paid += e.amount;
+        }
+      }
+    }
+    return paid;
+  }
+
   /// Paid into [id] from a bank, cash or another card over the last three
   /// whole months (fewer for a younger debt: its first row's month isn't
   /// whole), a month's share in whole units; 0 for none.
@@ -1113,20 +1144,7 @@ class Readiness {
     final months = (end.year - start.year) * 12 + end.month - start.month + 1;
     if (months < 1) return 0;
     final scale = data.accounts[id]!.currency.scale;
-    var paid = 0;
-    for (final t in data.txns) {
-      if (t.scheduled || t.date.isBefore(start) || t.date.isAfter(end)) {
-        continue;
-      }
-      for (final e in t.entries) {
-        if (e.accountId != id || e.amount <= 0) continue;
-        if (t.entries.any(
-          (o) => o.id != e.id && data.accounts[o.accountId]!.isBalanceSheet,
-        )) {
-          paid += e.amount;
-        }
-      }
-    }
+    final paid = paidInto(data, id, start, end);
     return (paid / months / scale).round() * scale;
   }
 

@@ -17,8 +17,8 @@ enum BarLineKind {
   /// A savings goal's money, on its date: no transaction is behind the row.
   goal,
 
-  /// The budget's spending, from the categories (or for the wallet or card
-  /// the account fills) in [BarLine.of].
+  /// The budget's spending, from the categories (or for the wallet, card,
+  /// loan or second bank the account fills) in [BarLine.of].
   spending,
 
   /// What the card in [BarLine.of] owes today with nothing scheduled to pay
@@ -235,11 +235,40 @@ ForecastBars forecastBars(
   final year = DateTime(start.year, start.month + 13, 0);
   final last = until == null ? year : DateTime(until.year, until.month + 1, 0);
   final horizon = last.isAfter(year) ? last : year;
-  return (_memo[data] ??= {}).putIfAbsent((
-    account.id,
+  // Not putIfAbsent: one account's bars can ask for another's.
+  final memo = _memo[data] ??= {};
+  return memo[(account.id, start, horizon)] ??= _build(
+    data,
+    account,
     start,
     horizon,
-  ), () => _build(data, account, start, horizon));
+  );
+}
+
+/// What the account pay goes into, [from], has to move to the second bank
+/// account whose bars are [there] to keep it from going below zero, day by
+/// day (#860): its categories can't be paid otherwise. A transfer between
+/// the two that is due by today and not made is left out: it is out of the
+/// one it leaves and not yet in the other.
+List<({DateTime date, int amount})> _fillsFor(ForecastBars there, int from) {
+  var was = there.working;
+  int bal = was;
+  for (final r in [
+    ...there.late,
+    for (final r in there._days.rows)
+      if (r.date == there.today) r.row,
+  ]) {
+    if (r.otherAccountId == from) bal += r.amount.abs();
+  }
+  final out = <({DateTime date, int amount})>[];
+  for (final s in there._days.steps) {
+    bal += s.balance - was;
+    was = s.balance;
+    if (bal >= 0) continue;
+    out.add((date: s.date, amount: -bal));
+    bal = 0;
+  }
+  return out;
 }
 
 /// Everything known to happen in the account, day by day.
@@ -381,7 +410,8 @@ class _Days {
           -categories.fold(0, (a, id) => a + byId[id]!),
           of: categories,
         ),
-      // What a wallet takes and what goes on a card each have a line.
+      // What a wallet takes, what goes on a card, and what a loan or a
+      // second bank needs each have a line.
       for (final id in ids.where(_isAccount))
         BarLine(BarLineKind.spending, from, -byId[id]!, of: [id]),
       ...mine.where((l) => l.amount <= 0 && l.date != from),
@@ -429,6 +459,24 @@ ForecastBars _build(
     each: (id, date, amount) =>
         spent.add((id: id, date: dateOnly(date), amount: amount)),
   );
+  // The second banks it fills, and those of them nothing else comes into.
+  final banks = <int, bool>{};
+  if (fundingAccount(data, account.currency) == account.id) {
+    for (final a in data.openAccounts) {
+      if (a.id == account.id ||
+          a.currency != account.currency ||
+          !hasForecastBars(a)) {
+        continue;
+      }
+      final there = forecastBars(data, a, today: today, until: horizon);
+      banks[a.id] = !there._days.rows.any(
+        (r) => r.row.amount > 0 && r.date.isAfter(today),
+      );
+      for (final x in _fillsFor(there, account.id)) {
+        spent.add((id: a.id, date: x.date, amount: x.amount));
+      }
+    }
+  }
   final f = forecastOf(
     data,
     account,
@@ -475,6 +523,7 @@ ForecastBars _build(
       rows: rows,
       spent: spent,
       owed: owed,
+      banks: banks,
     ),
     isAccount: (id) => data.accounts[id]?.isBalanceSheet ?? false,
   );

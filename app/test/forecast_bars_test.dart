@@ -4,6 +4,7 @@ import 'package:betterbudget/domain/forecast_bars.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
+import 'package:betterbudget/domain/readiness.dart' show ReadyKeys;
 import 'package:flutter_test/flutter_test.dart';
 
 /// The Projected Balance bars (#405, #830): what is left just before each
@@ -939,6 +940,286 @@ void main() {
       adds(b);
       expect(b.stretches.first.left, 0);
       expect(b.runsOut, isNull);
+    });
+  });
+
+  group('money the bars couldn\'t tell is spoken for (#860)', () {
+    const net = 14, loan = 5, payment = 15, fund = 16;
+    LedgerData d({
+      int inChecking = 100000000,
+      int inSavings = 0,
+      Map<String, String> prefs = const {},
+      Map<int, int> from = const {},
+      Map<int, int> assigned = const {},
+      List<CategoryPlan> plans = const [],
+      List<TxnData> rows = const [],
+      List<PaySchedule> pays = const [],
+    }) => LedgerData(
+      prefs: {BudgetKeys.fund(fund): 'yes', ...prefs},
+      plans: plans,
+      paySchedules: pays,
+      paidFrom: from,
+      accounts: [
+        acct(checking, 'Checking', AccountType.asset),
+        acct(savings, 'Savings', AccountType.asset),
+        acct(card, 'Card', AccountType.liability, group: LedgerGroups.credit),
+        acct(loan, 'Car loan', AccountType.liability),
+        acct(salary, 'Salary', AccountType.income),
+        acct(food, 'Groceries', AccountType.expense),
+        acct(rent, 'Rent', AccountType.expense),
+        const AccountInfo(
+          id: net,
+          name: 'Safety net',
+          type: AccountType.expense,
+          currency: Currency.mnt,
+          role: AccountRole.emergencyFund,
+        ),
+        acct(payment, 'Car payment', AccountType.expense),
+        acct(fund, 'Car repairs', AccountType.expense),
+        acct(opening, 'Opening balances', AccountType.equity),
+      ],
+      txns: [
+        move(DateTime(2026, 5), opening, checking, inChecking),
+        if (inSavings > 0) move(DateTime(2026, 5), opening, savings, inSavings),
+        ...rows,
+      ],
+      budgetAmounts: [
+        for (final e in assigned.entries)
+          BudgetAmount(
+            categoryId: e.key,
+            date: DateTime(2026, 9),
+            amount: e.value,
+          ),
+      ],
+    );
+    CategoryPlan monthly(int id, int amount, {bool spent = true}) =>
+        CategoryPlan(
+          categoryId: id,
+          kind: PlanKind.each,
+          amount: amount,
+          start: DateTime(2026, 9),
+          spentEach: spent,
+        );
+    TxnData owes(int amount) => move(DateTime(2026, 5), loan, opening, amount);
+    List<int> lefts(ForecastBars b, [int n = 3]) {
+      adds(b);
+      return [for (final x in b.stretches.take(n)) x.left];
+    }
+
+    group('a Safety net with no Paid from', () {
+      test('is out of the account with room for it', () {
+        final here = d(inSavings: 10000000, assigned: {net: 60000000});
+        expect(lefts(bars(here)), [40000000, 40000000, 40000000]);
+        expect(line(bars(here), BarLineKind.putAside), -60000000);
+        expect(lefts(bars(here, account: savings), 1), [10000000]);
+        // In Savings when that holds the most: no false alarm in Checking.
+        final there = d(inSavings: 300000000, assigned: {net: 60000000});
+        expect(lefts(bars(there), 1), [100000000]);
+        expect(lefts(bars(there, account: savings), 1), [240000000]);
+      });
+
+      test('is out of both when neither has room for all of it', () {
+        final x = d(inSavings: 50000000, assigned: {net: 120000000});
+        expect(lefts(bars(x), 1), [0]);
+        expect(lefts(bars(x, account: savings), 1), [30000000]);
+        expect(bars(x).runsOut, isNull);
+      });
+
+      test('stays where money put aside by name leaves room', () {
+        final x = d(
+          inSavings: 100000000,
+          from: {fund: savings},
+          assigned: {net: 50000000, fund: 70000000},
+        );
+        expect(lefts(bars(x), 1), [50000000]);
+        expect(lefts(bars(x, account: savings), 1), [30000000]);
+      });
+    });
+
+    group('a loan paid by hand', () {
+      test('comes out each month as it was paid lately', () {
+        final x = d(
+          rows: [
+            owes(500000000),
+            for (final m in [6, 7, 8])
+              move(DateTime(2026, m, 25), checking, loan, 10000000),
+          ],
+        );
+        // ₮300,000 is paid; the bank has ₮700,000 before September's.
+        final b = bars(x);
+        expect(lefts(b), [60000000, 50000000, 40000000]);
+        final l = b.stretches[1].lines.single;
+        expect((l.kind, l.amount), (BarLineKind.spending, -10000000));
+        expect(l.of, [loan]);
+        expect(lefts(bars(x, account: savings), 1), [0]);
+      });
+
+      test('as typed on its line, less what is paid or scheduled', () {
+        final typed = {ReadyKeys.pay(loan): '10000000'};
+        expect(lefts(bars(d(prefs: typed, rows: [owes(500000000)]))), [
+          90000000,
+          80000000,
+          70000000,
+        ]);
+        final x = d(
+          prefs: typed,
+          rows: [
+            owes(500000000),
+            move(DateTime(2026, 9, 5), checking, loan, 10000000),
+            move(
+              DateTime(2026, 10, 5),
+              checking,
+              loan,
+              4000000,
+              scheduled: true,
+            ),
+          ],
+        );
+        expect(lefts(bars(x)), [90000000, 80000000, 70000000]);
+      });
+
+      test('no further than what is owed', () {
+        final x = d(
+          prefs: {ReadyKeys.pay(loan): '10000000'},
+          rows: [owes(15000000)],
+        );
+        expect(lefts(bars(x), 4), [90000000, 85000000, 85000000, 85000000]);
+      });
+
+      test('once, with a plan for its payment or money in its category', () {
+        final prefs = {
+          ReadyKeys.pay(loan): '10000000',
+          '${BudgetKeys.loanPrefix}$loan': '$payment',
+        };
+        final planned = d(
+          prefs: prefs,
+          from: {payment: checking},
+          plans: [monthly(payment, 10000000)],
+          rows: [owes(500000000)],
+        );
+        expect(lefts(bars(planned)), [90000000, 80000000, 70000000]);
+        for (final kept in [false, true]) {
+          final assigned = d(
+            prefs: {...prefs, if (kept) BudgetKeys.fund(payment): 'yes'},
+            from: {payment: checking},
+            assigned: {payment: 10000000},
+            rows: [owes(500000000)],
+          );
+          expect(lefts(bars(assigned)), [90000000, 80000000, 70000000]);
+        }
+      });
+    });
+
+    group('paid from a second bank with no transfer to it', () {
+      test('comes out of the account pay goes into once the other is '
+          'empty', () {
+        final x = d(
+          inSavings: 40000000,
+          from: {food: savings},
+          plans: [monthly(food, 30000000)],
+        );
+        expect(lefts(bars(x)), [100000000, 80000000, 50000000]);
+        final l = bars(x).stretches[1].lines.single;
+        expect(l.kind, BarLineKind.spending);
+        expect(l.of, [savings]);
+        // Savings still says it runs out: nothing is scheduled to fill it.
+        expect(bars(x, account: savings).runsOut!.date.month, 10);
+      });
+
+      test('not twice, with the transfer scheduled or due today', () {
+        for (final on in [DateTime(2026, 9, 25), today]) {
+          final x = d(
+            inSavings: 10000000,
+            from: {food: savings},
+            plans: [monthly(food, 30000000)],
+            rows: [move(on, checking, savings, 90000000, scheduled: true)],
+          );
+          final b = bars(x);
+          adds(b);
+          expect(b.stretches[1].left, 10000000, reason: '$on');
+        }
+      });
+
+      test('a transfer from it that hasn\'t come takes nothing more', () {
+        TxnData back(DateTime on) =>
+            move(on, savings, checking, 20000000, scheduled: true);
+        expect(lefts(bars(d(rows: [back(DateTime(2026, 9, 10))])), 1), [
+          100000000,
+        ]);
+        // One to come that Savings can't make isn't money to count on.
+        expect(
+          bars(d(rows: [back(DateTime(2026, 10, 5))])).stretches[1].left,
+          100000000,
+        );
+      });
+
+      test('a bill there with money put aside in Checking', () {
+        final x = d(
+          from: {fund: savings},
+          assigned: {fund: 40000000},
+          rows: [
+            move(
+              DateTime(2026, 10, 5),
+              savings,
+              fund,
+              40000000,
+              scheduled: true,
+            ),
+          ],
+        );
+        expect(lefts(bars(x)), [60000000, 60000000, 60000000]);
+      });
+
+      test('what its plan puts aside comes out of the pay', () {
+        final x = d(
+          from: {fund: savings},
+          plans: [monthly(fund, 10000000, spent: false)],
+          pays: [pay(1, 1, 50000000)],
+          rows: [
+            move(
+              DateTime(2026, 10),
+              salary,
+              checking,
+              50000000,
+              scheduled: true,
+              pay: 1,
+            ),
+          ],
+        );
+        final b = bars(x);
+        adds(b);
+        // September's part too, out of the next pay.
+        expect(b.stretches[1].left, 130000000);
+        expect(b.stretches[2].left, 170000000);
+      });
+    });
+
+    group('a card paid from the second bank', () {
+      final owed = move(DateTime(2026, 9), card, rent, 30000000);
+      final paid = move(DateTime(2026, 8, 5), savings, card, 1000000);
+      final ahead = move(DateTime(2026, 7), card, rent, 1000000);
+
+      test('its debt comes out there, by the last payment or Paid from', () {
+        for (final x in [
+          d(inSavings: 51000000, rows: [ahead, paid, owed]),
+          d(
+            inSavings: 50000000,
+            prefs: {'${BudgetKeys.loanPrefix}$card': '$payment'},
+            from: {payment: savings},
+            rows: [owed],
+          ),
+        ]) {
+          expect(lefts(bars(x), 1), [100000000]);
+          final s = bars(x, account: savings);
+          expect(lefts(s, 1), [20000000]);
+          expect(line(s, BarLineKind.owed), -30000000);
+        }
+      });
+
+      test('what that bank can\'t pay comes out of Checking', () {
+        final x = d(inSavings: 11000000, rows: [ahead, paid, owed]);
+        expect(lefts(bars(x), 1), [80000000]);
+      });
     });
   });
 

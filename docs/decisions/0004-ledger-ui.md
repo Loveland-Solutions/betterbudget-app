@@ -10467,6 +10467,21 @@ first; the phone's is below.
     payment covers, on that payment's date. Any payment, however small, used to hide all of
     the card's spending;
   - late pay, and money due to be moved in by today, are in no bar until they are here.
+- **What the app isn't told is still taken out** (#860, 2026-12-25), on the computer and the
+  phone:
+  - a Safety net with no Paid from, where there are several bank accounts, is taken out of
+    the one with the most room for it, then the next, and the bar's sum still asks for its
+    Account paid from. Always taking it from the account pay goes into would say "Runs out
+    on" in Checking to everyone whose net is in Savings;
+  - a loan with no payment scheduled and no plan comes out each month, as typed on its line
+    on Savings, else as it was paid over the last three months, on the day it was last paid,
+    until nothing is owed;
+  - what a second bank account can't pay itself comes out of the account pay goes into, the
+    day it is needed; so does what its categories put aside, when nothing comes in there;
+  - a card or loan comes out of the account that pays it: its category's Paid from, else
+    where its scheduled or last payment came from, else the account pay goes into.
+  A loan's payment and money for a second bank are said "To Car loan", "To Savings", the
+  words a scheduled transfer has.
 - **A click on a bar shows its sum** in place of the transactions: what there was, each
   thing in and out, what is left. The same bar again, Back to transactions or Esc brings
   the list back with its filter, search and place. A row half typed is saved or discarded
