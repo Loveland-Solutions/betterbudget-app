@@ -1678,6 +1678,28 @@ void main() {
       expect(after(), 'No longer over-allocated');
       await tester.tap(find.byKey(const ValueKey('take-back-cancel')));
       await tester.pumpAndSettle();
+      // A payment still due this month is left to the person, whatever its
+      // level.
+      await tester.runAsync(() async {
+        await db.setCategoryPlan(
+          tuition,
+          CategoryPlan(
+            categoryId: tuition,
+            kind: PlanKind.byDate,
+            amount: 165000000,
+            start: sep,
+            due: DateTime(2026, 9, 29),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('take-back')));
+      await tester.pumpAndSettle();
+      expect(typed(gifts), '278,259');
+      expect(typed(tuition), '');
+      await tester.tap(find.byKey(const ValueKey('take-back-cancel')));
+      await tester.pumpAndSettle();
       await tidy(tester, db);
     });
 
@@ -1726,6 +1748,31 @@ void main() {
         await chord(tester, LogicalKeyboardKey.keyZ);
         await settle(tester);
       }
+      // The Safety net still comes last: Groceries, which can wait here,
+      // gets the money before it.
+      final net = data.accounts.values.firstWhere(isSafetyNet).id;
+      await tester.runAsync(() async {
+        await db.setCategoryPlan(gifts, null);
+        await db.setPreference(BudgetKeys.importance(groceries), 'canWait');
+        await db.setCategoryPlan(
+          net,
+          CategoryPlan(
+            categoryId: net,
+            kind: PlanKind.each,
+            amount: 2000000000,
+            start: DateTime(2026, 9, 1),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('fill-categories')));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(await given(groceries), greaterThan(27665050));
+      expect(await given(net), 0);
       await tidy(tester, db);
     });
 

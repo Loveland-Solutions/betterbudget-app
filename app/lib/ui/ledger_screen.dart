@@ -7506,10 +7506,8 @@ class _LedgerScreenState extends State<LedgerScreen>
           inMonth: e.inMonth,
           goal: e.goal,
           fund: e.fund,
+          importance: e.importance,
           // What it had stays unless the window gave it something new.
-          importance: e.importance == Importance.mustHave
-              ? importanceOf(data, existing.id)
-              : e.importance,
           group: e.group ?? existing.budgetGroup,
           note: e.note ?? existing.note,
         ));

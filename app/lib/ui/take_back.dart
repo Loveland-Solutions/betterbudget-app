@@ -15,7 +15,8 @@ typedef _TakeFrom = ({
 /// category has left fills in what is still needed from it. Taking past
 /// what's left is said, never stopped ("warn, don't block"). It opens with
 /// the amounts filled in from what can wait, then from what's important,
-/// as far as they go; a Must have's is always left to the person (#901).
+/// as far as they go. A Must have's, and a payment's still due this period,
+/// are left to the person (#901).
 class _TakeBackWindow extends StatefulWidget {
   const _TakeBackWindow({
     required this.short,
@@ -53,7 +54,8 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
   void initState() {
     super.initState();
     for (final x in widget.from) {
-      if (x.importance != Importance.mustHave) _put(x);
+      final dueSoon = x.due != null && !x.due!.isAfter(widget.soon);
+      if (x.importance != Importance.mustHave && !dueSoon) _put(x);
     }
   }
 

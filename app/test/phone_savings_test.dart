@@ -194,6 +194,23 @@ void main() {
       expect(importanceOf(data, id('Wedding')), Importance.canWait);
       expect(importanceOf(data, id('Car')), Importance.mustHave);
     });
+
+    test('an archived category of that name comes back as important as the '
+        'phone said, with an exact Undo and Redo (#901)', () async {
+      final gym = await db.createCategory('Gym');
+      final key = BudgetKeys.importance(gym);
+      await db.setPreference(key, 'important');
+      await db.setArchived(gym, true);
+      final take = (await db.takePhoneEntries([
+        PhoneInbox(device: 'ab12', categories: [goal('Gym', outOfMonth: true)]),
+      ], today: today))!;
+      expect(take.unarchivedIds, [gym]);
+      expect(await db.preference(key), 'canWait');
+      await db.undoPhoneTake(take);
+      expect(await db.preference(key), 'important');
+      await db.redoPhoneTake(take);
+      expect(await db.preference(key), 'canWait');
+    });
   });
 
   test('the walkthrough’s bill that pays a card (#475): the card’s payments '

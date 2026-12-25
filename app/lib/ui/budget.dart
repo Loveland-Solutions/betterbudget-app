@@ -1396,8 +1396,9 @@ class _BudgetPageState extends State<_BudgetPage> {
         budget.unassignedSpent.count > 0;
 
     // Assign what's planned, in the order the money should run out in: what's
-    // most important first (#901), and among those alike the payments by their date, then what's spent as needed, then goals, and
-    // the Safety net last.
+    // most important first (#901), and among those alike the payments by
+    // their date, then what's spent as needed, then goals. The Safety net
+    // is last of all, however important the rest.
     List<AccountInfo> fillOrder(Currency c) {
       final xs = spending.where((x) => x.currency == c).toList();
       final billsByDue =
@@ -1410,15 +1411,17 @@ class _BudgetPageState extends State<_BudgetPage> {
               return compareNames(a.name, b.name);
             });
       final open = xs.where((x) => !saved.contains(x.id));
-      return byImportance(
-        data,
-        {
-          ...billsByDue.where((x) => !saved.contains(x.id)),
-          ...open.where((x) => isAsNeeded(typeIn(x))),
-          ...open,
-          ...xs,
-        }.toList(),
-      );
+      return {
+        ...byImportance(
+          data,
+          {
+            ...billsByDue.where((x) => !saved.contains(x.id)),
+            ...open.where((x) => isAsNeeded(typeIn(x))),
+            ...open,
+          }.toList(),
+        ),
+        ...xs,
+      }.toList();
     }
 
     // Fill categories, beside Add category (owner, 2026-12-24): what's

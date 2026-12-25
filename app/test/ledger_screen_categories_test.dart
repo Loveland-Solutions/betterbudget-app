@@ -156,6 +156,25 @@ void main() {
       await chord(tester, LogicalKeyboardKey.keyZ);
       await settle(tester);
       expect(await now(), isNull);
+
+      // An archived one comes back as the window shows it, not as it was.
+      late int gifts;
+      await tester.runAsync(() async {
+        gifts = (await db.loadLedger()).categories
+            .firstWhere((c) => c.name == 'Gifts')
+            .id;
+        await db.setPreference(BudgetKeys.importance(gifts), 'canWait');
+        await db.setArchived(gifts, true);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      await tap('add-category');
+      await tester.enterText(find.byKey(const ValueKey('edit-name')), 'Gifts');
+      await tester.pumpAndSettle();
+      await tap('new-category-add');
+      final data = (await tester.runAsync(db.loadLedger))!;
+      expect(data.accounts[gifts]!.archived, isFalse);
+      expect(importanceOf(data, gifts), Importance.mustHave);
       await tidy(tester, db);
     });
 

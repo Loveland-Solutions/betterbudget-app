@@ -10387,7 +10387,8 @@ On the pictures of it: "Build it". Computer only; the phone keeps its card.
   to come. This takes back "Income still to come counts from the period's first day"
   (2026-11-14). It is still income, never the bank's balance.
 - **Fill categories** gives each category its plan's amount, and stops when the money runs
-  out: the payments by their date, then As needed, then Savings goals, then the Safety net.
+  out: what's a Must have first (below, #901), and among those alike the payments by their
+  date, then As needed, then Savings goals; the Safety net last of all.
   It was **Assign what's planned**, green, beside the number, until the owner saw it: "I
   don't like the 'Assign what's planned' button. Let's think of a better title, and put it
   next to the add category button in a different color." It is blue, left of Add category,
@@ -10724,3 +10725,24 @@ The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500
   (`income.payFor.<row>`). It says income, not pay: not all income is a salary.
 - **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
   was typed for stops waiting beside it. One Undo for both.
+
+## How important is it? (owner, 2026-12-26, #901)
+
+"Dining out, clothing, that kind of thing. When I'm short money, those are the first places
+I take money from. It would be nice if we could prioritize the categories so that the budget
+could be smarter about where to pull it from."
+
+- **Each category is Must have, Important or Can wait**, answered in New category and in
+  Edit, on the computer and the phone. The owner picked this over one list of every category
+  dragged into order: "I like A best. Let's not over complicate it."
+- **Every category is Must have until it's changed** (owner), those already there too, so
+  nothing in a ledger changes by itself. Must have is stored as nothing at all
+  (`budget.importance.<id>`), so no schema upgrade is needed.
+- **Fix over-allocation opens filled in**, from what can wait and then what's important, as
+  far as is needed, under a heading for each level. A Must have is never filled in, nor a
+  payment still due this period: both are the person's to pick with a click. With every
+  category a Must have, the window is as it was. Nothing moves until **Reduce by** is clicked.
+- **Fill categories gives to the most important first.** The Safety net is still last.
+- Changed on two computers at once, the more important answer stands on both. It moves no
+  money, so nobody is asked.
+- Not done here: a nicer way to move money between categories (#898).
