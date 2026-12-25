@@ -1888,6 +1888,180 @@ void main() {
       await tidy(tester, db);
     }, tags: 'picture');
 
+    testWidgets('Assign on a gold row stops at what is left to assign, says '
+        'so, and Tab reaches it (#858)', (tester) async {
+      final db = await pumpLedger(tester, size: const Size(1440, 1200));
+      final data = (await tester.runAsync(db.loadLedger))!;
+      final groceries = data.categories
+          .firstWhere((c) => c.name == 'Groceries')
+          .id;
+      final sep = DateTime(2026, 9), sepEnd = DateTime(2026, 9, 30);
+      late int trip;
+      Future<LedgerData> now() async => (await tester.runAsync(db.loadLedger))!;
+      Future<int> given() async => (await now()).budgetAmounts
+          .where((b) => b.categoryId == trip)
+          .fold<int>(0, (s, b) => s + b.amount);
+      Future<Budget> budget() async => Budget.of(
+        await now(),
+        start: sep,
+        end: sepEnd,
+        today: DateTime(2026, 9, 30),
+      );
+      await tester.runAsync(() async {
+        // ₮600,000 by 12.25 asks ₮150,000 a month, ₮90,000 of it in.
+        trip = await db.createCategory('Trip');
+        await db.setPreference(ReadyKeys.goal(trip), 'yes');
+        await db.setCategoryPlan(
+          trip,
+          CategoryPlan(
+            categoryId: trip,
+            kind: PlanKind.byDate,
+            amount: 60000000,
+            start: sep,
+            due: DateTime(2026, 12, 25),
+          ),
+        );
+        await db.setBudgetAmount(trip, sep, sepEnd, 9000000);
+        await db.setPreference(BudgetKeys.began, '2026-09-01');
+      });
+      // Groceries takes all but [left].
+      Future<void> leave(int left) async {
+        // Twice: the first covers what Groceries overspent, which takes
+        // nothing from what is left.
+        for (var i = 0; i < 2; i++) {
+          final b = await budget();
+          final free = b.pools.first.notAssigned;
+          await tester.runAsync(
+            () => db.setBudgetAmount(
+              groceries,
+              sep,
+              sepEnd,
+              b.lines[groceries]!.assigned + free - left,
+            ),
+          );
+        }
+        expect((await budget()).pools.first.notAssigned, left);
+        await settle(tester);
+      }
+
+      await leave(2000050);
+      await openBudget(tester);
+      await shown(tester, find.byKey(ValueKey('category-row-$trip')));
+      final field = find.byKey(const ValueKey('assign-field'));
+      final button = find.byKey(const ValueKey('assign-rest'));
+      Future<void> open() async {
+        await tester.tap(find.byKey(ValueKey('fix-$trip')));
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      expect(
+        find.text('Assign an additional ₮60,000 to be on track'),
+        findsOneWidget,
+      );
+      expect(find.text('Only ₮20,000 is left to assign'), findsOneWidget);
+      expect(find.text('Assign ₮20,000'), findsOneWidget);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/budget_gold_only_left.png'),
+      );
+
+      // Tab goes to the button, Shift+Tab back, and Esc from it changes
+      // nothing. Enter on it assigns.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'assign-rest');
+      expect(field, findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'put-in');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(field, findsNothing);
+      expect(await given(), 9000000);
+
+      await open();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      // All there was, and not over-allocated.
+      expect(await given(), 11000050);
+      expect((await budget()).pools.first.notAssigned, 0);
+      expect(find.byKey(const ValueKey('assigned-over')), findsNothing);
+
+      // Nothing left: it says so, with no button, and Tab goes on.
+      await open();
+      expect(find.text('Nothing is left to assign'), findsOneWidget);
+      expect(button, findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'put-in');
+      expect(find.text('Nothing is left to assign'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      // ⌘Z from the button takes back what the last one gave, and going on
+      // with Tab doesn't write it in again.
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await given(), 9000000);
+      await redo(tester);
+      await settle(tester);
+      expect(await given(), 11000050);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      await tester.tap(find.byKey(ValueKey('assigned-$trip')));
+      await tester.pumpAndSettle();
+      await tester.enterText(field, '100000');
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(await given(), 10000000);
+      await open();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await given(), 9000000);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await settle(tester);
+      expect(await given(), 9000000);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      // From the button, a click away closes it, and changes nothing.
+      await open();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(900, 40), kind: PointerDeviceKind.mouse);
+      await settle(tester);
+      expect(field, findsNothing);
+      expect(button, findsNothing);
+      expect(await given(), 9000000);
+
+      // Typing more still works.
+      await open();
+      await tester.enterText(field, '150000');
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      expect(await given(), 15000000);
+      expect(find.byKey(const ValueKey('assigned-over')), findsOneWidget);
+      await tidy(tester, db);
+    }, tags: 'picture');
+
     testWidgets('what a row brought in from the month before is said when '
         'what’s left is pointed at, with no column (#856)', (tester) async {
       final db = await pumpLedger(tester, size: const Size(1440, 960));
