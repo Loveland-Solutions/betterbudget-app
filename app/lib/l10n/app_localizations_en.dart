@@ -1361,54 +1361,6 @@ class WordsEn extends Words {
   String get forecastZoomOut => 'Zoom out';
 
   @override
-  String forecastWarnUnder(String amount) {
-    return 'Warn under $amount';
-  }
-
-  @override
-  String get forecastWarnUnderNone => 'Warn under…';
-
-  @override
-  String forecastWarnUnderAsk(String account) {
-    return 'Warn me before $account goes under:';
-  }
-
-  @override
-  String get forecastWarnUnderHow =>
-      'A bar below this amount turns amber, and Accounts names the day.';
-
-  @override
-  String get forecastWarnUnderWrong => 'Type an amount, such as 500,000.';
-
-  @override
-  String get forecastWarnUnderOff => 'Turn off the warning';
-
-  @override
-  String forecastWarnUnderSet(String account, String amount) {
-    return 'Warning set: $account under $amount';
-  }
-
-  @override
-  String forecastWarnUnderCleared(String account) {
-    return 'Warning turned off for $account';
-  }
-
-  @override
-  String forecastUnderOn(String amount, String date) {
-    return 'Under $amount on $date';
-  }
-
-  @override
-  String forecastUnderOnTip(String date, String balance, String amount) {
-    return 'On $date the balance is $balance under the $amount you set.';
-  }
-
-  @override
-  String forecastUnderToday(String amount) {
-    return 'Under $amount today';
-  }
-
-  @override
   String planRailOut(String amount) {
     return 'Money out −$amount';
   }
@@ -5714,43 +5666,6 @@ class WordsEn extends Words {
   @override
   String rowsNewCategoryRefundNote(String category) {
     return 'Money in counts as a refund to $category. If it’s income, pick Income.';
-  }
-
-  @override
-  String ledgerPayReplaced(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'replaced $count incomes you scheduled by hand',
-      one: 'replaced the income you scheduled by hand',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String ledgerPayCountedOnce(String date) {
-    return 'counted once, as your $date income';
-  }
-
-  @override
-  String ledgerPayAlreadyExpected(String amount, String date) {
-    return '$amount is already expected $date';
-  }
-
-  @override
-  String get ledgerPayItsExtra => 'It’s extra';
-
-  @override
-  String get ledgerPayItsTheSame => 'It’s the same income';
-
-  @override
-  String ledgerPayCountedAs(String date) {
-    return 'Counted once, as your $date income';
-  }
-
-  @override
-  String ledgerPayCountedBesides(String date) {
-    return 'Counted on top of your $date income';
   }
 
   @override
@@ -10681,10 +10596,6 @@ class WordsEn extends Words {
   String get barsAddPay => 'Add your regular income';
 
   @override
-  String get barsWarnHow =>
-      'A bar below this amount turns amber, and the sidebar names the day.';
-
-  @override
   String barsWallet(String name) {
     return 'Cash for $name';
   }
@@ -10837,5 +10748,26 @@ class WordsEn extends Words {
   @override
   String barsFromPutAside(String names) {
     return 'From money put aside: $names';
+  }
+
+  @override
+  String get incomeAsk => 'Is this your expected paycheck, or extra money?';
+
+  @override
+  String get incomeExtra => 'Extra money';
+
+  @override
+  String incomeExpected(String date) {
+    return 'Expected paycheck, $date';
+  }
+
+  @override
+  String incomeExpectedFrom(String name, String date) {
+    return 'Expected paycheck from $name, $date';
+  }
+
+  @override
+  String incomeIsPaycheck(String date) {
+    return 'This is your $date paycheck';
   }
 }

@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import '../domain/forecast.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
-import 'amount_input.dart' show GroupedAmount;
 import 'data_words.dart';
 import 'forecast_words.dart';
 import 'language.dart';
@@ -21,7 +20,6 @@ class BalanceHeader extends StatelessWidget {
     super.key,
     required this.summary,
     required this.forecast,
-    this.floor = 0,
     required this.hoveredStatus,
     required this.activeStatus,
     required this.onStatusTap,
@@ -106,9 +104,6 @@ class BalanceHeader extends StatelessWidget {
   /// will be owed, and a wallet's are here.
   final Forecast? forecast;
 
-  /// The amount to be warned under (#407): Working is amber below it.
-  final int floor;
-
   /// Shared with the register: hovering a line here lights up matching rows,
   /// hovering a row's symbol lights up its line here.
   final ValueNotifier<Cleared?> hoveredStatus;
@@ -162,7 +157,6 @@ class BalanceHeader extends StatelessWidget {
                     _Balances(
                       s: summary,
                       owed: owed,
-                      floor: floor,
                       hovered: hoveredStatus,
                       active: activeStatus,
                       onTap: onStatusTap,
@@ -225,7 +219,6 @@ class BalanceHeader extends StatelessWidget {
                       third: left - 32,
                       s: summary,
                       owed: owed,
-                      floor: floor,
                       hovered: hoveredStatus,
                       active: activeStatus,
                       onTap: onStatusTap,
@@ -345,7 +338,6 @@ class _ReconciledLine extends StatelessWidget {
 
 class _Balances extends StatelessWidget {
   const _Balances({
-    this.floor = 0,
     this.third,
     required this.s,
     required this.hovered,
@@ -366,8 +358,6 @@ class _Balances extends StatelessWidget {
   /// the pane beside a card's or a wallet's forecast.
   final double? third;
 
-  /// The amount to be warned under (#407): Working is amber below it.
-  final int floor;
   final VoidCallback? onReconcile;
   final ValueNotifier<Cleared?> hovered;
   final Cleared? active;
@@ -541,7 +531,6 @@ class _Balances extends StatelessWidget {
             amount: shown(s.working),
             owed: owed,
             bankOwes: owed && s.working > 0,
-            floor: floor,
             look: look,
           ),
         ),
@@ -818,7 +807,6 @@ class _SumTotal extends StatelessWidget {
     required this.amount,
     required this.owed,
     required this.bankOwes,
-    required this.floor,
     required this.look,
   });
 
@@ -827,17 +815,14 @@ class _SumTotal extends StatelessWidget {
 
   /// A card or loan paid past what was owed.
   final bool bankOwes;
-  final int floor;
   final _SumLook look;
 
-  /// Coral below zero, amber under the amount to be warned under (#407);
-  /// what's owed on a card is neither, since owing on a card is normal.
+  /// Coral below zero; what's owed on a card isn't, since owing on a card
+  /// is normal.
   Color get _color => owed
       ? Mid.blue
       : amount < 0
       ? Mid.coral
-      : amount < floor
-      ? Mid.gold
       : Mid.blue;
 
   @override
@@ -1667,291 +1652,6 @@ class WorstCase {
   /// be noise (code review); the choice is the ledger's, so any other
   /// account's chip reaches it.
   bool get offered => today.dayToDay.isNotEmpty;
-}
-
-/// The amount an account's forecast warns under (#407), as the ledger
-/// hands it to the card: 0 for none, and how to change it (0 takes it away).
-class WarnUnder {
-  const WarnUnder({
-    required this.amount,
-    required this.currency,
-    required this.accountName,
-    required this.onChange,
-  });
-  final int amount;
-  final Currency currency;
-  final String accountName;
-  final ValueChanged<int> onChange;
-}
-
-/// "Warn under ₮500,000" at the end of the chips' row (owner, 2026-12-19,
-/// #407, sketch A): a click opens a box under it to type the amount; Save
-/// or Enter keeps it, Cancel, Esc or a click away leaves it as it was.
-class WarnUnderChip extends StatefulWidget {
-  const WarnUnderChip({super.key, required this.warn});
-  final WarnUnder warn;
-
-  @override
-  State<WarnUnderChip> createState() => _WarnUnderChipState();
-}
-
-class _WarnUnderChipState extends State<WarnUnderChip> {
-  final _portal = OverlayPortalController();
-  final _link = LayerLink();
-  FocusNode? _returnFocus;
-
-  void _toggle() {
-    if (_portal.isShowing) return _close();
-    _returnFocus = FocusManager.instance.primaryFocus;
-    setState(_portal.show);
-  }
-
-  void _close() {
-    if (!_portal.isShowing) return;
-    setState(_portal.hide);
-    _returnFocus?.requestFocus();
-  }
-
-  void _save(int amount) {
-    _close();
-    if (amount != widget.warn.amount) widget.warn.onChange(amount);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final warn = widget.warn;
-    final set = warn.amount > 0;
-    return TapRegion(
-      groupId: _link,
-      onTapOutside: (_) => _close(),
-      child: CompositedTransformTarget(
-        link: _link,
-        child: OverlayPortal(
-          controller: _portal,
-          overlayChildBuilder: (context) => CompositedTransformFollower(
-            link: _link,
-            targetAnchor: Alignment.bottomRight,
-            followerAnchor: Alignment.topRight,
-            offset: const Offset(0, 8),
-            child: Align(
-              alignment: Alignment.topRight,
-              child: TapRegion(
-                groupId: _link,
-                child: CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.escape): _close,
-                  },
-                  child: _WarnUnderCard(
-                    warn: warn,
-                    onSave: _save,
-                    onCancel: _close,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          child: Hoverable(
-            key: const ValueKey('forecast-warn-under'),
-            onTap: _toggle,
-            builder: (hover) => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: hover ? Mid.hover : Mid.chip,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: set ? Mid.gold.withValues(alpha: 0.6) : Mid.rule,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (set) ...[
-                    // The chart's own mark for it: a short dashed line.
-                    for (var i = 0; i < 2; i++)
-                      Container(
-                        width: 4,
-                        height: 1.5,
-                        margin: const EdgeInsets.only(right: 2),
-                        color: Mid.gold,
-                      ),
-                    const SizedBox(width: 4),
-                  ],
-                  Text(
-                    set
-                        ? t.forecastWarnUnder(
-                            formatRounded(warn.amount, currency: warn.currency),
-                          )
-                        : t.forecastWarnUnderNone,
-                    maxLines: 1,
-                    style: onest(
-                      12.5,
-                      weight: 500,
-                      color: set ? Mid.ink : Mid.ink2,
-                      tabular: true,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    _portal.isShowing
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 16,
-                    color: hover ? Mid.ink : Mid.ink3,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The box under "Warn under": what it does, the amount, and its buttons.
-class _WarnUnderCard extends StatefulWidget {
-  const _WarnUnderCard({
-    required this.warn,
-    required this.onSave,
-    required this.onCancel,
-  });
-  final WarnUnder warn;
-  final ValueChanged<int> onSave;
-  final VoidCallback onCancel;
-
-  @override
-  State<_WarnUnderCard> createState() => _WarnUnderCardState();
-}
-
-class _WarnUnderCardState extends State<_WarnUnderCard> {
-  late final _controller = TextEditingController(
-    text: widget.warn.amount > 0
-        ? '${formatWhole(widget.warn.amount, widget.warn.currency)}'
-              '${widget.warn.currency.hasCents(widget.warn.amount) ? formatCents(widget.warn.amount, widget.warn.currency) : ''}'
-        : '',
-  );
-  final _focus = FocusNode(debugLabel: 'forecast-warn-under-field');
-  var _wrong = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _focus.requestFocus();
-      _controller.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: _controller.text.length,
-      );
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final text = _controller.text.trim();
-    final v = text.isEmpty ? 0 : parseAmount(text, widget.warn.currency);
-    if (v == null || v < 0) {
-      setState(() => _wrong = true);
-      return;
-    }
-    widget.onSave(v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final warn = widget.warn;
-    return Material(
-      key: const ValueKey('forecast-warn-under-card'),
-      color: Mid.raised,
-      elevation: 12,
-      shadowColor: Colors.black,
-      borderRadius: BorderRadius.circular(10),
-      child: SizedBox(
-        width: 360,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                t.forecastWarnUnderAsk(warn.accountName),
-                style: onest(13, color: Mid.ink, weight: 500),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                t.barsWarnHow,
-                style: onest(12, color: Mid.ink2, height: 1.4),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('forecast-warn-under-field'),
-                controller: _controller,
-                focusNode: _focus,
-                inputFormatters: [GroupedAmount(warn.currency)],
-                style: onest(13.5, color: Mid.ink, tabular: true),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: '0',
-                  suffixText: warn.currency.symbol,
-                  errorText: _wrong ? t.forecastWarnUnderWrong : null,
-                ),
-                onChanged: (_) {
-                  if (_wrong) setState(() => _wrong = false);
-                },
-                onSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (warn.amount > 0)
-                    BarButton(
-                      key: const ValueKey('forecast-warn-under-off'),
-                      label: t.forecastWarnUnderOff,
-                      onTap: () => widget.onSave(0),
-                    ),
-                  const Spacer(),
-                  BarButton(
-                    key: const ValueKey('forecast-warn-under-cancel'),
-                    label: t.planCancel,
-                    onTap: widget.onCancel,
-                  ),
-                  Hoverable(
-                    key: const ValueKey('forecast-warn-under-save'),
-                    onTap: _submit,
-                    builder: (hover) => Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: hover
-                            ? Color.lerp(Mid.fill, Mid.ink, 0.12)
-                            : Mid.fill,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        t.planSave,
-                        style: onest(13, weight: 600, color: Mid.onFill),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The Spending chip as the worst-case switch (owner, 2026-12-15, #760,
@@ -3327,11 +3027,6 @@ class _ChartGeometry {
       if (hi < 0) hi = 0;
       if (lo > 0) lo = 0;
     }
-    // Under the amount the person asked to be warned under (#407): its
-    // dashed line is drawn, so the amber stretch has something to be under.
-    if (!f.owed && f.floor > 0 && lo < f.floor && hi < f.floor) {
-      hi = f.floor;
-    }
     // A month whose money barely moves is drawn as it is. Without this a 2%
     // wobble fills the box and the card shouts every month.
     final least = (hi.abs() / 4).round();
@@ -3411,10 +3106,6 @@ class _ChartGeometry {
 
   /// ₮0 falls inside the frame, so the line and the fill under it are drawn.
   bool get showsZero => _lo <= 0 && _hi >= 0;
-
-  /// The line goes under the amount the person set (#407) somewhere in
-  /// view: its dashed line is drawn, and the stroke is amber below it.
-  bool get showsFloor => f.firstUnder(f.floor) != null;
 
   /// The rail of what happens, under the plot, and the dates under that.
   double get railY => h + _railBand / 2;
@@ -4436,31 +4127,6 @@ class _ForecastPainter extends CustomPainter {
       }
     }
 
-    // The amount the person asked to be warned under (#407): a dashed line
-    // in amber, its amount at the left end, clear of the ₮0 label.
-    Rect? floorLabel;
-    final floorY = y(f.floor);
-    if (g.showsFloor) {
-      final dash = Paint()
-        ..color = Mid.gold.withValues(alpha: 0.55)
-        ..strokeWidth = 1;
-      for (var dx = 0.0; dx < w; dx += 7) {
-        canvas.drawLine(
-          Offset(dx, floorY),
-          Offset((dx + 3).clamp(0, w), floorY),
-          dash,
-        );
-      }
-      final text = formatRounded(f.floor, currency: currency);
-      final size = _measure(text).size;
-      var at = Offset(0, (floorY - 18).clamp(0.0, (h - 14).clamp(0.0, h)));
-      if (zeroLabel != null && (at & size).inflate(2).overlaps(zeroLabel)) {
-        at = Offset(0, (floorY + 4).clamp(0.0, (h - 14).clamp(0.0, h)));
-      }
-      _label(canvas, text, at, Mid.gold);
-      floorLabel = at & size;
-    }
-
     // The event being read, from the top of the plot down to its tick on
     // the rail: the card is clamped inside the chart, so on a long span it
     // can sit well away from the event it speaks for. Drawn under the
@@ -4514,18 +4180,10 @@ class _ForecastPainter extends CustomPainter {
         ..color = Mid.blue.withValues(alpha: 0.28)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.2),
     );
-    // Amber below the amount the person set (#407), down to ₮0.
-    final blueTo = g.showsFloor && floorY < bottom ? floorY : bottom;
     canvas.save();
-    canvas.clipRect(Rect.fromLTRB(-4, -4, w + 4, blueTo));
+    canvas.clipRect(Rect.fromLTRB(-4, -4, w + 4, bottom));
     canvas.drawPath(path, stroke..color = Mid.blue);
     canvas.restore();
-    if (blueTo < bottom) {
-      canvas.save();
-      canvas.clipRect(Rect.fromLTRB(-4, blueTo, w + 4, bottom));
-      canvas.drawPath(path, stroke..color = Mid.gold);
-      canvas.restore();
-    }
     if (g.showsZero) {
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(-4, zero, w + 4, h + 4));
@@ -4551,8 +4209,6 @@ class _ForecastPainter extends CustomPainter {
             ..strokeWidth = 2.5
             ..color = g.showsZero && mid > zero
                 ? (under ? Mid.coral : Mid.blue)
-                : mid > blueTo
-                ? Mid.gold
                 : Mid.blue,
         );
       }
@@ -4620,7 +4276,7 @@ class _ForecastPainter extends CustomPainter {
     // The figures sit at their points, and only where nothing else on the
     // card says them: the dip, drawn large, and where you land.
     final bigLow = !f.owed && f.low < f.startBalance;
-    final placed = <Rect>[?zeroLabel, ?floorLabel];
+    final placed = <Rect>[?zeroLabel];
     void tag(
       String text,
       Offset at,
@@ -4689,13 +4345,7 @@ class _ForecastPainter extends CustomPainter {
     // Zero counts as short (`buildForecast`, owner 2026-10-05), so a balance
     // that lands exactly on ₮0 is coral like any other shortfall.
     final lowShort = under && f.low <= 0;
-    // Under the amount the person set (#407), and not short: amber.
-    final lowUnder = !lowShort && g.showsFloor && f.low < f.floor;
-    final lowInk = lowShort
-        ? Mid.coral
-        : lowUnder
-        ? Mid.gold
-        : Mid.ink;
+    final lowInk = lowShort ? Mid.coral : Mid.ink;
     // The dip is the card's one big number now that no sentence says it.
     if (bigLow) {
       tag(
@@ -4715,11 +4365,7 @@ class _ForecastPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.25
-          ..color = lowShort
-              ? Mid.coral
-              : lowUnder
-              ? Mid.gold
-              : Mid.blue,
+          ..color = lowShort ? Mid.coral : Mid.blue,
       );
     }
     // Where you land: the figure the card never said, and the one whose

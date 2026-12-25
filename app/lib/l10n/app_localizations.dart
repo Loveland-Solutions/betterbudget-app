@@ -1895,72 +1895,6 @@ abstract class Words {
   /// **'Zoom out'**
   String get forecastZoomOut;
 
-  /// Forecast, the button at the right end of the chips' row once an amount is set (#407): the amount the person asked to be warned under. Clicking it opens a box to change it.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn under {amount}'**
-  String forecastWarnUnder(String amount);
-
-  /// Forecast, the button at the right end of the chips' row while no amount is set (#407). Clicking it opens a box to type an amount the account is not to go under.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn under…'**
-  String get forecastWarnUnderNone;
-
-  /// Forecast, the box Warn under… opens (#407): its first line, over the amount field. {account} is the account's name.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn me before {account} goes under:'**
-  String forecastWarnUnderAsk(String account);
-
-  /// Forecast, the box Warn under… opens (#407): the line under the question, saying what the amount does.
-  ///
-  /// In en, this message translates to:
-  /// **'A bar below this amount turns amber, and Accounts names the day.'**
-  String get forecastWarnUnderHow;
-
-  /// Forecast, the box Warn under… opens (#407): under the field when what was typed isn't an amount.
-  ///
-  /// In en, this message translates to:
-  /// **'Type an amount, such as 500,000.'**
-  String get forecastWarnUnderWrong;
-
-  /// Forecast, the box Warn under… opens (#407): a button, shown only while an amount is set, that takes it away.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn off the warning'**
-  String get forecastWarnUnderOff;
-
-  /// Toast once an amount to be warned under is saved (#407).
-  ///
-  /// In en, this message translates to:
-  /// **'Warning set: {account} under {amount}'**
-  String forecastWarnUnderSet(String account, String amount);
-
-  /// Toast once the amount to be warned under is taken away (#407).
-  ///
-  /// In en, this message translates to:
-  /// **'Warning turned off for {account}'**
-  String forecastWarnUnderCleared(String account);
-
-  /// Sidebar, amber line under an account's balance (#407): the first day within 60 days its balance goes under the amount the person set for it.
-  ///
-  /// In en, this message translates to:
-  /// **'Under {amount} on {date}'**
-  String forecastUnderOn(String amount, String date);
-
-  /// Sidebar, tooltip on the amber line under an account (#407): {balance} is how far under the amount the balance goes that day.
-  ///
-  /// In en, this message translates to:
-  /// **'On {date} the balance is {balance} under the {amount} you set.'**
-  String forecastUnderOnTip(String date, String balance, String amount);
-
-  /// Sidebar, amber line under an account (#407) when the balance goes under the amount the person set today, from bills due today or late.
-  ///
-  /// In en, this message translates to:
-  /// **'Under {amount} today'**
-  String forecastUnderToday(String amount);
-
   /// Forecast, the line under the chart: what the bills before the end come to. Money moved to the person's own other account is NOT in this — that is planRailMoveOut. Money out keeps its minus, as everywhere else in the app.
   ///
   /// In en, this message translates to:
@@ -8048,48 +7982,6 @@ abstract class Words {
   /// **'Money in counts as a refund to {category}. If it’s income, pick Income.'**
   String rowsNewCategoryRefundNote(String category);
 
-  /// Toast after a pay schedule is saved, joined after "Pay saved · next payday …": the user's own scheduled rows for the same pay were taken over.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{replaced the income you scheduled by hand} other{replaced {count} incomes you scheduled by hand}}'**
-  String ledgerPayReplaced(int count);
-
-  /// Part of a toast, after " · ": income typed for a later day is the pay the app already expects on date, so it isn't counted twice.
-  ///
-  /// In en, this message translates to:
-  /// **'counted once, as your {date} income'**
-  String ledgerPayCountedOnce(String date);
-
-  /// Part of a toast, after " · ": income typed for a later day may be the pay the app already expects; amount and date are that pay's. The button ledgerPayItsTheSame follows.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} is already expected {date}'**
-  String ledgerPayAlreadyExpected(String amount, String date);
-
-  /// Button on the toast with ledgerPayCountedOnce: the money typed is besides the pay, so count both.
-  ///
-  /// In en, this message translates to:
-  /// **'It’s extra'**
-  String get ledgerPayItsExtra;
-
-  /// Button on the toast with ledgerPayAlreadyExpected: count the two once.
-  ///
-  /// In en, this message translates to:
-  /// **'It’s the same income'**
-  String get ledgerPayItsTheSame;
-
-  /// Toast after ledgerPayItsTheSame.
-  ///
-  /// In en, this message translates to:
-  /// **'Counted once, as your {date} income'**
-  String ledgerPayCountedAs(String date);
-
-  /// Toast after ledgerPayItsExtra.
-  ///
-  /// In en, this message translates to:
-  /// **'Counted on top of your {date} income'**
-  String ledgerPayCountedBesides(String date);
-
   /// Setup, first screen: the page heading.
   ///
   /// In en, this message translates to:
@@ -13999,12 +13891,6 @@ abstract class Words {
   /// **'Add your regular income'**
   String get barsAddPay;
 
-  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, which has no sidebar, has forecastWarnUnderHow.
-  ///
-  /// In en, this message translates to:
-  /// **'A bar below this amount turns amber, and the sidebar names the day.'**
-  String get barsWarnHow;
-
   /// The sum of a Projected Balance bar, a line of a bar's sum: what the bank has to give a cash wallet for what is planned from it. {name} is like Cash wallet.
   ///
   /// In en, this message translates to:
@@ -14208,6 +14094,36 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'From money put aside: {names}'**
   String barsFromPutAside(String names);
+
+  /// Asked when income is typed, or a row is marked as income, in an account that regular income goes into. Answered by the buttons beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this your expected paycheck, or extra money?'**
+  String get incomeAsk;
+
+  /// Button: this income isn't the scheduled paycheck (a bonus, a gift); the paycheck is still expected.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra money'**
+  String get incomeExtra;
+
+  /// Button: this income is the paycheck expected on that payday.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected paycheck, {date}'**
+  String incomeExpected(String date);
+
+  /// The same button when two regular incomes go into the account: name is the income's.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected paycheck from {name}, {date}'**
+  String incomeExpectedFrom(String name, String date);
+
+  /// Popup with Undo, after the Expected paycheck button.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your {date} paycheck'**
+  String incomeIsPaycheck(String date);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

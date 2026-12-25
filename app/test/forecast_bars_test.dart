@@ -361,26 +361,6 @@ void main() {
     );
     expect(b.runsOut, (date: DateTime(2027, 4, 20), low: -100000000));
     expect(b.view(BarsAhead.usual).every((x) => x.shortOn == null), isTrue);
-    expect(b.goesUnder(5000000)!.date, DateTime(2027, 4, 20));
-  });
-
-  test('under the amount the person set: the day it gets there', () {
-    final b = bars(
-      ledger(
-        rows: [
-          move(
-            DateTime(2026, 9, 25),
-            checking,
-            rent,
-            60000000,
-            scheduled: true,
-          ),
-        ],
-      ),
-    );
-    expect(b.goesUnder(50000000), (date: DateTime(2026, 9, 25), low: 40000000));
-    expect(b.goesUnder(30000000), isNull);
-    expect(b.goesUnder(0), isNull);
   });
 
   LedgerData weekly(int weeks) => ledger(

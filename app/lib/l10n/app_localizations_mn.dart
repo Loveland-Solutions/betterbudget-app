@@ -1320,54 +1320,6 @@ class WordsMn extends Words {
   String get forecastZoomOut => 'Бүгдийг харах';
 
   @override
-  String forecastWarnUnder(String amount) {
-    return 'Доод хэмжээ: $amount';
-  }
-
-  @override
-  String get forecastWarnUnderNone => 'Доод хэмжээ…';
-
-  @override
-  String forecastWarnUnderAsk(String account) {
-    return '$account дансны үлдэгдэл доорх дүнгээс доош орохоос өмнө сануул:';
-  }
-
-  @override
-  String get forecastWarnUnderHow =>
-      'Энэ дүнгээс бага үлдэх багана шар өнгөтэй болж, Данс хуудас тэр өдрийг хэлнэ.';
-
-  @override
-  String get forecastWarnUnderWrong => 'Дүн бичнэ үү, жишээ нь 500,000.';
-
-  @override
-  String get forecastWarnUnderOff => 'Анхааруулгыг унтраах';
-
-  @override
-  String forecastWarnUnderSet(String account, String amount) {
-    return 'Анхааруулга тавилаа: $account, $amount-аас доош';
-  }
-
-  @override
-  String forecastWarnUnderCleared(String account) {
-    return '$account: анхааруулгыг унтраалаа';
-  }
-
-  @override
-  String forecastUnderOn(String amount, String date) {
-    return '$amount-аас доош: $date';
-  }
-
-  @override
-  String forecastUnderOnTip(String date, String balance, String amount) {
-    return '$date өдөр үлдэгдэл таны тавьсан $amount-аас $balance-аар доош орно.';
-  }
-
-  @override
-  String forecastUnderToday(String amount) {
-    return 'Өнөөдөр $amount-аас доош орно';
-  }
-
-  @override
   String planRailOut(String amount) {
     return 'Зарлага −$amount';
   }
@@ -5533,43 +5485,6 @@ class WordsMn extends Words {
   @override
   String rowsNewCategoryRefundNote(String category) {
     return 'Орсон мөнгө $category ангилалд буцаалт болж тооцогдоно. Орлого бол Орлого-г сонгоно.';
-  }
-
-  @override
-  String ledgerPayReplaced(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'гараар товлосон $count орлогыг орлууллаа',
-      one: 'гараар товлосон орлогыг орлууллаа',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String ledgerPayCountedOnce(String date) {
-    return '$date өдрийн орлого тул нэг удаа тооцлоо';
-  }
-
-  @override
-  String ledgerPayAlreadyExpected(String amount, String date) {
-    return '$date өдөр $amount орохоор аль хэдийн тооцсон';
-  }
-
-  @override
-  String get ledgerPayItsExtra => 'Энэ нэмэлт орлого';
-
-  @override
-  String get ledgerPayItsTheSame => 'Энэ яг тэр орлого';
-
-  @override
-  String ledgerPayCountedAs(String date) {
-    return '$date өдрийн орлого тул нэг удаа тооцлоо';
-  }
-
-  @override
-  String ledgerPayCountedBesides(String date) {
-    return '$date өдрийн орлогоос тусад нь тооцлоо';
   }
 
   @override
@@ -10253,10 +10168,6 @@ class WordsMn extends Words {
   String get barsAddPay => 'Тогтмол орлогоо нэмэх';
 
   @override
-  String get barsWarnHow =>
-      'Энэ дүнгээс бага үлдэх багана шар өнгөтэй болж, зүүн самбар тэр өдрийг хэлнэ.';
-
-  @override
   String barsWallet(String name) {
     return 'Бэлэн мөнгө: $name';
   }
@@ -10403,5 +10314,26 @@ class WordsMn extends Words {
   @override
   String barsFromPutAside(String names) {
     return 'Хойш тавьсан мөнгөнөөс: $names';
+  }
+
+  @override
+  String get incomeAsk => 'Энэ хүлээж байсан цалин уу, эсвэл нэмэлт мөнгө үү?';
+
+  @override
+  String get incomeExtra => 'Нэмэлт мөнгө';
+
+  @override
+  String incomeExpected(String date) {
+    return 'Хүлээж байсан цалин, $date';
+  }
+
+  @override
+  String incomeExpectedFrom(String name, String date) {
+    return 'Хүлээж байсан цалин ($name), $date';
+  }
+
+  @override
+  String incomeIsPaycheck(String date) {
+    return 'Энэ таны цалин, $date';
   }
 }

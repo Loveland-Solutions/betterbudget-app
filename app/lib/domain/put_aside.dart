@@ -1,5 +1,6 @@
 import 'budget.dart';
 import 'forecast.dart';
+import 'income_ask.dart';
 import 'ledger.dart';
 import 'pay.dart';
 
@@ -259,6 +260,8 @@ List<_Spend> _spendsOf(
       planOf: (id) =>
           data.accounts[id]?.deleted ?? false ? null : data.plans[id],
       skipped: (plan) => Budget.skippedBills(data, plan),
+      said: (id) => saidPayday(data.prefs, id),
+      pays: data.paySchedules,
     )) {
       if (r.planCategoryId case final id?) add(r.date, id, -r.amount);
     }
