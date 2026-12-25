@@ -814,6 +814,30 @@ class WordsEn extends Words {
   String get phoneProblemFolderLost => 'Couldn’t find the folder chosen before';
 
   @override
+  String phoneNotKeptFull(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'This count wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'category': 'This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'undo': 'The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'removal': 'This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.',
+      'other': 'This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String phoneNotKept(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'This count wasn’t saved because the phone couldn’t store it. Try again.',
+      'category': 'This category wasn’t saved because the phone couldn’t store it. Try again.',
+      'undo': 'The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.',
+      'removal': 'This wasn’t deleted because the phone couldn’t store the change. Try again.',
+      'other': 'This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get phoneProblemNotKept =>
       'Couldn’t save this phone’s entries on the phone. While the app is open, it tries again every half minute.';
 
@@ -941,6 +965,11 @@ class WordsEn extends Words {
 
   @override
   String get ledgerRestore => 'Restore';
+
+  @override
+  String ledgerBankOwesYou(String amount) {
+    return 'Bank owes you $amount';
+  }
 
   @override
   String ledgerOwed(String amount) {
@@ -1109,6 +1138,9 @@ class WordsEn extends Words {
 
   @override
   String get planOwed => 'Owed';
+
+  @override
+  String get planBankOwesYou => 'Bank owes you';
 
   @override
   String get planNeverReconciled => 'Never reconciled';
@@ -1327,54 +1359,6 @@ class WordsEn extends Words {
 
   @override
   String get forecastZoomOut => 'Zoom out';
-
-  @override
-  String forecastWarnUnder(String amount) {
-    return 'Warn under $amount';
-  }
-
-  @override
-  String get forecastWarnUnderNone => 'Warn under…';
-
-  @override
-  String forecastWarnUnderAsk(String account) {
-    return 'Warn me before $account goes under:';
-  }
-
-  @override
-  String get forecastWarnUnderHow =>
-      'A bar below this amount turns amber, and Accounts names the day.';
-
-  @override
-  String get forecastWarnUnderWrong => 'Type an amount, such as 500,000.';
-
-  @override
-  String get forecastWarnUnderOff => 'Turn off the warning';
-
-  @override
-  String forecastWarnUnderSet(String account, String amount) {
-    return 'Warning set: $account under $amount';
-  }
-
-  @override
-  String forecastWarnUnderCleared(String account) {
-    return 'Warning turned off for $account';
-  }
-
-  @override
-  String forecastUnderOn(String amount, String date) {
-    return 'Under $amount on $date';
-  }
-
-  @override
-  String forecastUnderOnTip(String date, String balance, String amount) {
-    return 'On $date the balance is $balance under the $amount you set.';
-  }
-
-  @override
-  String forecastUnderToday(String amount) {
-    return 'Under $amount today';
-  }
 
   @override
   String planRailOut(String amount) {
@@ -3638,11 +3622,11 @@ class WordsEn extends Words {
 
   @override
   String get rowsDueYesterdayNotInWorking =>
-      'due yesterday · not in Working yet';
+      'due yesterday · not in your balance yet';
 
   @override
   String rowsDueDaysAgoNotInWorking(int days) {
-    return 'due $days days ago · not in Working yet';
+    return 'due $days days ago · not in your balance yet';
   }
 
   @override
@@ -5328,6 +5312,22 @@ class WordsEn extends Words {
   String get planRollover => 'Rollover?';
 
   @override
+  String get planImportanceQ => 'How important is it?';
+
+  @override
+  String get planMustHave => 'Must have';
+
+  @override
+  String get planImportant => 'Important';
+
+  @override
+  String get planCanWait => 'Can wait';
+
+  @override
+  String get planCanWaitMeans =>
+      'When money is short, take from this one first.';
+
+  @override
   String get planRolloverTip =>
       'Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.';
 
@@ -5666,43 +5666,6 @@ class WordsEn extends Words {
   @override
   String rowsNewCategoryRefundNote(String category) {
     return 'Money in counts as a refund to $category. If it’s income, pick Income.';
-  }
-
-  @override
-  String ledgerPayReplaced(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'replaced $count incomes you scheduled by hand',
-      one: 'replaced the income you scheduled by hand',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String ledgerPayCountedOnce(String date) {
-    return 'counted once, as your $date income';
-  }
-
-  @override
-  String ledgerPayAlreadyExpected(String amount, String date) {
-    return '$amount is already expected $date';
-  }
-
-  @override
-  String get ledgerPayItsExtra => 'It’s extra';
-
-  @override
-  String get ledgerPayItsTheSame => 'It’s the same income';
-
-  @override
-  String ledgerPayCountedAs(String date) {
-    return 'Counted once, as your $date income';
-  }
-
-  @override
-  String ledgerPayCountedBesides(String date) {
-    return 'Counted on top of your $date income';
   }
 
   @override
@@ -6123,11 +6086,6 @@ class WordsEn extends Words {
   @override
   String phoneTransferTitle(String from, String to) {
     return '$from → $to';
-  }
-
-  @override
-  String phoneInCredit(String amount) {
-    return '$amount in credit';
   }
 
   @override
@@ -8949,7 +8907,7 @@ class WordsEn extends Words {
 
   @override
   String reconcileWorkingWillBe(String amount) {
-    return 'Working will be $amount.';
+    return 'Working Balance will be $amount.';
   }
 
   @override
@@ -10638,10 +10596,6 @@ class WordsEn extends Words {
   String get barsAddPay => 'Add your regular income';
 
   @override
-  String get barsWarnHow =>
-      'A bar below this amount turns amber, and the sidebar names the day.';
-
-  @override
   String barsWallet(String name) {
     return 'Cash for $name';
   }
@@ -10694,9 +10648,12 @@ class WordsEn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return '$amount of it covers what was overspent. Nothing more is left to assign';
+  String budgetCoverSays(String zero) {
+    return 'Covers what was overspent. $zero is still left to assign.';
   }
+
+  @override
+  String get budgetCoverSaysOver => 'Covers what was overspent.';
 
   @override
   String budgetAssignAfterSpent(String amount) {
@@ -10791,5 +10748,26 @@ class WordsEn extends Words {
   @override
   String barsFromPutAside(String names) {
     return 'From money put aside: $names';
+  }
+
+  @override
+  String get incomeAsk => 'Is this your expected paycheck, or extra money?';
+
+  @override
+  String get incomeExtra => 'Extra money';
+
+  @override
+  String incomeExpected(String date) {
+    return 'Expected paycheck, $date';
+  }
+
+  @override
+  String incomeExpectedFrom(String name, String date) {
+    return 'Expected paycheck from $name, $date';
+  }
+
+  @override
+  String incomeIsPaycheck(String date) {
+    return 'This is your $date paycheck';
   }
 }

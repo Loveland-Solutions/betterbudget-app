@@ -2,7 +2,7 @@ import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/phone_sync.dart';
 import 'package:betterbudget/domain/budget.dart'
-    show Budget, BudgetKeys, CategoryType;
+    show Budget, BudgetKeys, CategoryType, Importance, importanceOf;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/domain/readiness.dart';
@@ -161,6 +161,7 @@ void main() {
           madeHere: true,
           type: CategoryType.goal,
           outOfMonth: outOfMonth,
+          importance: outOfMonth ? Importance.canWait : Importance.mustHave,
           plan: CategoryPlan(
             categoryId: 0,
             kind: PlanKind.byDate,
@@ -189,6 +190,26 @@ void main() {
       expect(data.prefs[ReadyKeys.goal(id('Car'))], 'yes');
       expect(inMonthOfExpenses(data, id('Wedding')), isFalse);
       expect(inMonthOfExpenses(data, id('Car')), isTrue);
+      // How important it was said to be comes in with it (#901).
+      expect(importanceOf(data, id('Wedding')), Importance.canWait);
+      expect(importanceOf(data, id('Car')), Importance.mustHave);
+    });
+
+    test('an archived category of that name comes back as important as the '
+        'phone said, with an exact Undo and Redo (#901)', () async {
+      final gym = await db.createCategory('Gym');
+      final key = BudgetKeys.importance(gym);
+      await db.setPreference(key, 'important');
+      await db.setArchived(gym, true);
+      final take = (await db.takePhoneEntries([
+        PhoneInbox(device: 'ab12', categories: [goal('Gym', outOfMonth: true)]),
+      ], today: today))!;
+      expect(take.unarchivedIds, [gym]);
+      expect(await db.preference(key), 'canWait');
+      await db.undoPhoneTake(take);
+      expect(await db.preference(key), 'important');
+      await db.redoPhoneTake(take);
+      expect(await db.preference(key), 'canWait');
     });
   });
 

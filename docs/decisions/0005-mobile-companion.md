@@ -1213,7 +1213,7 @@ computer"). No schema change; the change file's form is the same.
   log is kept whole until that is fixed: `CloudFolder.cutsBySize` is false in the app and
   true in the cut's own tests. The 45-day cut above it is unchanged. The cost: a large log
   stays large, and is written twice at every save.
-- **Answers that crossed, whatever each picked (#865, 0.207.3).** When each device picked
+- **Answers that crossed, whatever each picked (#865, 0.209.2).** When each device picked
   the *other's* version, the two swapped and both said they were up to date: an answer
   was written down only as "the other's version → the chosen one", which says nothing
   changed when the other's is the one chosen. Now one that gives this device's version up
@@ -1226,16 +1226,28 @@ computer"). No schema change; the change file's form is the same.
     lower id's stands, as before.
   - A column only one of them changed is kept, and so is what either changed after its
     answer (a category, a tick, a memo).
-  - Neither shown the other's version, or both changed the same thing two ways since: it is
-    asked, never taken in quiet.
+  - An answer that only took the other's version as it is says nothing new, so with a third
+    device a person's own pick stands over it once it has seen all that one had. Without
+    this, three devices asked each other the same thing for ever.
+  - Asked, never taken in quiet: neither was shown the other's version, both changed the
+    same thing two ways since, or one deleted the purchase and the other changed it.
+  - A reconciled amount, account, date or deletion is never changed this way. The row waits
+    as it is; when it can't be asked about, it is the whole-ledger question.
   - An answer made knowing everything this device had told it is taken as one, too.
 
   Settling row by row was tried first and refused by the review: one half of a purchase
   could be settled and the other compared, and a third device's memo or a tick was lost.
-  Made-up runs mixing amounts, categories, ticks, assigned amounts and answers on two and
-  three devices: before, 21 of 100 didn't end the same (5 different and saying "up to
-  date", 16 at the whole-ledger question); now none of 660 end different, and 2 reach that
-  question. It doesn't mend rows that already differ, and every device needs the update.
+
+  Made-up runs, each device changing one purchase and one category's assigned amount and
+  answering in any order. Amounts, categories, ticks, assigned amounts: two devices ended
+  the same in 80 of 80 (72 of 80 before), three in 79 of 80 (59 of 80 before). With memos,
+  dates, splits, deleting and restoring as well: two devices 80 of 80 (81 of 100 before),
+  three 67 of 80 (56 of 100 before).
+
+  What is left: three devices changing the same purchase in all those ways at once reached
+  the whole-ledger question in 12 of 80 and ended different while saying "up to date" in 1;
+  three people who each insist on their own version every time are asked until one gives
+  in. It doesn't mend rows that already differ, and every device needs the update.
 - **Waits that end (#865, from the code review).** Being behind a cut is now ordinary, so
   a catch-up no longer waits up to 45 days for a member "about": something both changed
   that can't be asked row by row is the whole-ledger question once the folder's ledger has

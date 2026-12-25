@@ -808,6 +808,30 @@ class WordsMn extends Words {
   String get phoneProblemFolderLost => 'Өмнө сонгосон хавтсыг олсонгүй';
 
   @override
+  String phoneNotKeptFull(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'Утасны санах ой дүүрсэн тул энэ тооллогыг хадгалсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
+      'category': 'Утасны санах ой дүүрсэн тул энэ ангиллыг хадгалсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
+      'undo': 'Утасны санах ой дүүрсэн тул буцааж чадсангүй, гүйлгээ хадгалагдсан хэвээр байна. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
+      'removal': 'Утасны санах ой дүүрсэн тул устгаж чадсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
+      'other': 'Утасны санах ой дүүрсэн тул энэ гүйлгээг хадгалсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад «Хадгалах»-ыг дахин дарна уу.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String phoneNotKept(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'count': 'Утас өөрчлөлтийг бичиж чадаагүй тул энэ тооллогыг хадгалсангүй. Дахин оролдоно уу.',
+      'category': 'Утас өөрчлөлтийг бичиж чадаагүй тул энэ ангиллыг хадгалсангүй. Дахин оролдоно уу.',
+      'undo': 'Утас өөрчлөлтийг бичиж чадаагүй тул буцааж чадсангүй, гүйлгээ хадгалагдсан хэвээр байна. Дахин оролдоно уу.',
+      'removal': 'Утас өөрчлөлтийг бичиж чадаагүй тул устгаж чадсангүй. Дахин оролдоно уу.',
+      'other': 'Утас өөрчлөлтийг бичиж чадаагүй тул энэ гүйлгээг хадгалсангүй. «Хадгалах»-ыг дахин дарна уу.',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String get phoneProblemNotKept =>
       'Энэ утасны гүйлгээнүүдийг утсанд хадгалж чадсангүй. Апп нээлттэй байх үед хагас минут тутам дахин оролдоно.';
 
@@ -932,6 +956,11 @@ class WordsMn extends Words {
 
   @override
   String get ledgerRestore => 'Сэргээх';
+
+  @override
+  String ledgerBankOwesYou(String amount) {
+    return 'Банк танд $amount өртэй';
+  }
 
   @override
   String ledgerOwed(String amount) {
@@ -1098,6 +1127,9 @@ class WordsMn extends Words {
 
   @override
   String get planOwed => 'Өр';
+
+  @override
+  String get planBankOwesYou => 'Банк танд өртэй';
 
   @override
   String get planNeverReconciled => 'Тулгаж байгаагүй';
@@ -1286,54 +1318,6 @@ class WordsMn extends Words {
 
   @override
   String get forecastZoomOut => 'Бүгдийг харах';
-
-  @override
-  String forecastWarnUnder(String amount) {
-    return 'Доод хэмжээ: $amount';
-  }
-
-  @override
-  String get forecastWarnUnderNone => 'Доод хэмжээ…';
-
-  @override
-  String forecastWarnUnderAsk(String account) {
-    return '$account дансны үлдэгдэл доорх дүнгээс доош орохоос өмнө сануул:';
-  }
-
-  @override
-  String get forecastWarnUnderHow =>
-      'Энэ дүнгээс бага үлдэх багана шар өнгөтэй болж, Данс хуудас тэр өдрийг хэлнэ.';
-
-  @override
-  String get forecastWarnUnderWrong => 'Дүн бичнэ үү, жишээ нь 500,000.';
-
-  @override
-  String get forecastWarnUnderOff => 'Анхааруулгыг унтраах';
-
-  @override
-  String forecastWarnUnderSet(String account, String amount) {
-    return 'Анхааруулга тавилаа: $account, $amount-аас доош';
-  }
-
-  @override
-  String forecastWarnUnderCleared(String account) {
-    return '$account: анхааруулгыг унтраалаа';
-  }
-
-  @override
-  String forecastUnderOn(String amount, String date) {
-    return '$amount-аас доош: $date';
-  }
-
-  @override
-  String forecastUnderOnTip(String date, String balance, String amount) {
-    return '$date өдөр үлдэгдэл таны тавьсан $amount-аас $balance-аар доош орно.';
-  }
-
-  @override
-  String forecastUnderToday(String amount) {
-    return 'Өнөөдөр $amount-аас доош орно';
-  }
 
   @override
   String planRailOut(String amount) {
@@ -5151,6 +5135,21 @@ class WordsMn extends Words {
   String get planRollover => 'Үлдсэн мөнгө шилжих үү?';
 
   @override
+  String get planImportanceQ => 'Хэр чухал вэ?';
+
+  @override
+  String get planMustHave => 'Заавал хэрэгтэй';
+
+  @override
+  String get planImportant => 'Чухал';
+
+  @override
+  String get planCanWait => 'Хүлээж болно';
+
+  @override
+  String get planCanWaitMeans => 'Мөнгө хүрэлцэхгүй бол эхлээд үүнээс авна.';
+
+  @override
   String get planRolloverTip =>
       'Зарцуулаагүй мөнгө ангилалдаа үлдэх эсэх. Жишээ нь, сар дуусахад Хүнс ангилалд ₮20,000 үлджээ. Тийм: ₮20,000 Хүнс ангилалд үлдэнэ. Үгүй: ₮20,000 хуваарилаагүй мөнгө рүү буцна.';
 
@@ -5486,43 +5485,6 @@ class WordsMn extends Words {
   @override
   String rowsNewCategoryRefundNote(String category) {
     return 'Орсон мөнгө $category ангилалд буцаалт болж тооцогдоно. Орлого бол Орлого-г сонгоно.';
-  }
-
-  @override
-  String ledgerPayReplaced(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'гараар товлосон $count орлогыг орлууллаа',
-      one: 'гараар товлосон орлогыг орлууллаа',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String ledgerPayCountedOnce(String date) {
-    return '$date өдрийн орлого тул нэг удаа тооцлоо';
-  }
-
-  @override
-  String ledgerPayAlreadyExpected(String amount, String date) {
-    return '$date өдөр $amount орохоор аль хэдийн тооцсон';
-  }
-
-  @override
-  String get ledgerPayItsExtra => 'Энэ нэмэлт орлого';
-
-  @override
-  String get ledgerPayItsTheSame => 'Энэ яг тэр орлого';
-
-  @override
-  String ledgerPayCountedAs(String date) {
-    return '$date өдрийн орлого тул нэг удаа тооцлоо';
-  }
-
-  @override
-  String ledgerPayCountedBesides(String date) {
-    return '$date өдрийн орлогоос тусад нь тооцлоо';
   }
 
   @override
@@ -5943,11 +5905,6 @@ class WordsMn extends Words {
   @override
   String phoneTransferTitle(String from, String to) {
     return '$from → $to';
-  }
-
-  @override
-  String phoneInCredit(String amount) {
-    return '$amount илүү төлсөн';
   }
 
   @override
@@ -10211,10 +10168,6 @@ class WordsMn extends Words {
   String get barsAddPay => 'Тогтмол орлогоо нэмэх';
 
   @override
-  String get barsWarnHow =>
-      'Энэ дүнгээс бага үлдэх багана шар өнгөтэй болж, зүүн самбар тэр өдрийг хэлнэ.';
-
-  @override
   String barsWallet(String name) {
     return 'Бэлэн мөнгө: $name';
   }
@@ -10267,9 +10220,12 @@ class WordsMn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return 'Үүнээс $amount нь хэтэрсэн зардлыг нөхнө. Өөр хуваарилах мөнгө үлдээгүй';
+  String budgetCoverSays(String zero) {
+    return 'Хэтэрсэн зардлыг нөхнө. Хуваарилах үлдэгдэл $zero хэвээр.';
   }
+
+  @override
+  String get budgetCoverSaysOver => 'Хэтэрсэн зардлыг нөхнө.';
 
   @override
   String budgetAssignAfterSpent(String amount) {
@@ -10358,5 +10314,26 @@ class WordsMn extends Words {
   @override
   String barsFromPutAside(String names) {
     return 'Хойш тавьсан мөнгөнөөс: $names';
+  }
+
+  @override
+  String get incomeAsk => 'Энэ хүлээж байсан цалин уу, эсвэл нэмэлт мөнгө үү?';
+
+  @override
+  String get incomeExtra => 'Нэмэлт мөнгө';
+
+  @override
+  String incomeExpected(String date) {
+    return 'Хүлээж байсан цалин, $date';
+  }
+
+  @override
+  String incomeExpectedFrom(String name, String date) {
+    return 'Хүлээж байсан цалин ($name), $date';
+  }
+
+  @override
+  String incomeIsPaycheck(String date) {
+    return 'Энэ таны цалин, $date';
   }
 }

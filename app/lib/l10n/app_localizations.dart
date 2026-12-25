@@ -1163,6 +1163,18 @@ abstract class Words {
   /// **'Couldn’t find the folder chosen before'**
   String get phoneProblemFolderLost;
 
+  /// Phone app, over the Save button (or in a snack bar), and kept in Recent problems: the phone has no storage left, so what was just typed wasn't saved. It is still on the screen. what: count (cash counted), category (a new or changed category, whose button is Add or Save), undo (Undo couldn't take the entry or count back out), removal (Delete on the list of what waits), transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, count{This count wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} category{This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} undo{The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.} removal{This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.} other{This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.}}'**
+  String phoneNotKeptFull(String what);
+
+  /// As phoneNotKeptFull, when the phone couldn't save for a reason other than full storage.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, count{This count wasn’t saved because the phone couldn’t store it. Try again.} category{This category wasn’t saved because the phone couldn’t store it. Try again.} undo{The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.} removal{This wasn’t deleted because the phone couldn’t store the change. Try again.} other{This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.}}'**
+  String phoneNotKept(String what);
+
   /// Kept in the phone's Recent problems when saving its waiting entries on the phone itself failed.
   ///
   /// In en, this message translates to:
@@ -1354,6 +1366,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Restore'**
   String get ledgerRestore;
+
+  /// Sidebar, and the phone's Accounts list: under a credit card or loan paid more than was owed, in place of ledgerOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank owes you {amount}'**
+  String ledgerBankOwesYou(String amount);
 
   /// A card or loan’s balance in the sidebar and Erase-everything dialog.
   ///
@@ -1600,6 +1618,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Owed'**
   String get planOwed;
+
+  /// Account header, balance sum, and the phone's account page: name of the total, in place of planOwed, on a credit card or loan paid more than was owed. The amount after it has no minus.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank owes you'**
+  String get planBankOwesYou;
 
   /// Account header, balance sum: the account was never reconciled
   ///
@@ -1870,72 +1894,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Zoom out'**
   String get forecastZoomOut;
-
-  /// Forecast, the button at the right end of the chips' row once an amount is set (#407): the amount the person asked to be warned under. Clicking it opens a box to change it.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn under {amount}'**
-  String forecastWarnUnder(String amount);
-
-  /// Forecast, the button at the right end of the chips' row while no amount is set (#407). Clicking it opens a box to type an amount the account is not to go under.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn under…'**
-  String get forecastWarnUnderNone;
-
-  /// Forecast, the box Warn under… opens (#407): its first line, over the amount field. {account} is the account's name.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn me before {account} goes under:'**
-  String forecastWarnUnderAsk(String account);
-
-  /// Forecast, the box Warn under… opens (#407): the line under the question, saying what the amount does.
-  ///
-  /// In en, this message translates to:
-  /// **'A bar below this amount turns amber, and Accounts names the day.'**
-  String get forecastWarnUnderHow;
-
-  /// Forecast, the box Warn under… opens (#407): under the field when what was typed isn't an amount.
-  ///
-  /// In en, this message translates to:
-  /// **'Type an amount, such as 500,000.'**
-  String get forecastWarnUnderWrong;
-
-  /// Forecast, the box Warn under… opens (#407): a button, shown only while an amount is set, that takes it away.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn off the warning'**
-  String get forecastWarnUnderOff;
-
-  /// Toast once an amount to be warned under is saved (#407).
-  ///
-  /// In en, this message translates to:
-  /// **'Warning set: {account} under {amount}'**
-  String forecastWarnUnderSet(String account, String amount);
-
-  /// Toast once the amount to be warned under is taken away (#407).
-  ///
-  /// In en, this message translates to:
-  /// **'Warning turned off for {account}'**
-  String forecastWarnUnderCleared(String account);
-
-  /// Sidebar, amber line under an account's balance (#407): the first day within 60 days its balance goes under the amount the person set for it.
-  ///
-  /// In en, this message translates to:
-  /// **'Under {amount} on {date}'**
-  String forecastUnderOn(String amount, String date);
-
-  /// Sidebar, tooltip on the amber line under an account (#407): {balance} is how far under the amount the balance goes that day.
-  ///
-  /// In en, this message translates to:
-  /// **'On {date} the balance is {balance} under the {amount} you set.'**
-  String forecastUnderOnTip(String date, String balance, String amount);
-
-  /// Sidebar, amber line under an account (#407) when the balance goes under the amount the person set today, from bills due today or late.
-  ///
-  /// In en, this message translates to:
-  /// **'Under {amount} today'**
-  String forecastUnderToday(String amount);
 
   /// Forecast, the line under the chart: what the bills before the end come to. Money moved to the person's own other account is NOT in this — that is planRailMoveOut. Money out keeps its minus, as everywhere else in the app.
   ///
@@ -5114,16 +5072,16 @@ abstract class Words {
   /// **'due {days} days ago'**
   String startDueDaysAgo(int days);
 
-  /// Register row, small note on a scheduled bill or income one day past its date: Working leaves scheduled rows out until they are confirmed. Lowercase in English.
+  /// Register row, small note on a scheduled bill or income one day past its date: the balances leave scheduled rows out until they are confirmed. Lowercase in English.
   ///
   /// In en, this message translates to:
-  /// **'due yesterday · not in Working yet'**
+  /// **'due yesterday · not in your balance yet'**
   String get rowsDueYesterdayNotInWorking;
 
-  /// Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in Working yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.
+  /// Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in your balance yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.
   ///
   /// In en, this message translates to:
-  /// **'due {days} days ago · not in Working yet'**
+  /// **'due {days} days ago · not in your balance yet'**
   String rowsDueDaysAgoNotInWorking(int days);
 
   /// A day of the month something happens on, inside the pay phrases below: English '25th'. Mongolian puts the dative ending on the number ('25-нд', '2-т'); isTwo is 'yes' when the number ends in 2 (хоёр → хоёрт).
@@ -7485,6 +7443,36 @@ abstract class Words {
   /// **'Rollover?'**
   String get planRollover;
 
+  /// New category and a category's Edit: how important the category is, answered Must have, Important or Can wait
+  ///
+  /// In en, this message translates to:
+  /// **'How important is it?'**
+  String get planImportanceQ;
+
+  /// How important is it?: the most important level, and every category's until it's changed. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Must have'**
+  String get planMustHave;
+
+  /// How important is it?: the middle level. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Important'**
+  String get planImportant;
+
+  /// How important is it?: the least important level. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Can wait'**
+  String get planCanWait;
+
+  /// Beside How important is it?, while Can wait is picked
+  ///
+  /// In en, this message translates to:
+  /// **'When money is short, take from this one first.'**
+  String get planCanWaitMeans;
+
   /// Tooltip on Rollover?, explaining what it is
   ///
   /// In en, this message translates to:
@@ -7993,48 +7981,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Money in counts as a refund to {category}. If it’s income, pick Income.'**
   String rowsNewCategoryRefundNote(String category);
-
-  /// Toast after a pay schedule is saved, joined after "Pay saved · next payday …": the user's own scheduled rows for the same pay were taken over.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{replaced the income you scheduled by hand} other{replaced {count} incomes you scheduled by hand}}'**
-  String ledgerPayReplaced(int count);
-
-  /// Part of a toast, after " · ": income typed for a later day is the pay the app already expects on date, so it isn't counted twice.
-  ///
-  /// In en, this message translates to:
-  /// **'counted once, as your {date} income'**
-  String ledgerPayCountedOnce(String date);
-
-  /// Part of a toast, after " · ": income typed for a later day may be the pay the app already expects; amount and date are that pay's. The button ledgerPayItsTheSame follows.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} is already expected {date}'**
-  String ledgerPayAlreadyExpected(String amount, String date);
-
-  /// Button on the toast with ledgerPayCountedOnce: the money typed is besides the pay, so count both.
-  ///
-  /// In en, this message translates to:
-  /// **'It’s extra'**
-  String get ledgerPayItsExtra;
-
-  /// Button on the toast with ledgerPayAlreadyExpected: count the two once.
-  ///
-  /// In en, this message translates to:
-  /// **'It’s the same income'**
-  String get ledgerPayItsTheSame;
-
-  /// Toast after ledgerPayItsTheSame.
-  ///
-  /// In en, this message translates to:
-  /// **'Counted once, as your {date} income'**
-  String ledgerPayCountedAs(String date);
-
-  /// Toast after ledgerPayItsExtra.
-  ///
-  /// In en, this message translates to:
-  /// **'Counted on top of your {date} income'**
-  String ledgerPayCountedBesides(String date);
 
   /// Setup, first screen: the page heading.
   ///
@@ -8677,12 +8623,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{from} → {to}'**
   String phoneTransferTitle(String from, String to);
-
-  /// Phone app, Accounts list: a card or loan that has been paid more than was owed.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} in credit'**
-  String phoneInCredit(String amount);
 
   /// Phone app, the first screen: heading over the categories whose money is waiting for a bill (rent, with “Due 10.20” under its name), listed after the categories with money to spend.
   ///
@@ -12088,7 +12028,7 @@ abstract class Words {
   /// Under reconcileStayUncleared: the account's Working balance once the adjustment is in.
   ///
   /// In en, this message translates to:
-  /// **'Working will be {amount}.'**
+  /// **'Working Balance will be {amount}.'**
   String reconcileWorkingWillBe(String amount);
 
   /// Under reconcileStayUncleared, on a card or loan: what is owed once the adjustment is in.
@@ -13951,12 +13891,6 @@ abstract class Words {
   /// **'Add your regular income'**
   String get barsAddPay;
 
-  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, which has no sidebar, has forecastWarnUnderHow.
-  ///
-  /// In en, this message translates to:
-  /// **'A bar below this amount turns amber, and the sidebar names the day.'**
-  String get barsWarnHow;
-
   /// The sum of a Projected Balance bar, a line of a bar's sum: what the bank has to give a cash wallet for what is planned from it. {name} is like Cash wallet.
   ///
   /// In en, this message translates to:
@@ -14029,11 +13963,17 @@ abstract class Words {
   /// **'You can assign {amount} of it without over-allocating'**
   String budgetAssignUpTo(String amount);
 
-  /// Budget, gold, in place of budgetAssignOnly on an overspent category when nothing is left to assign: that money already came off, so the button gives just it (#858).
+  /// Budget, under the Assign button of an overspent category when nothing is left to assign: that money already came off, so nothing more does. {zero} is ₮0 (#871).
   ///
   /// In en, this message translates to:
-  /// **'{amount} of it covers what was overspent. Nothing more is left to assign'**
-  String budgetAssignCovers(String amount);
+  /// **'Covers what was overspent. {zero} is still left to assign.'**
+  String budgetCoverSays(String zero);
+
+  /// As budgetCoverSays, when what is left to assign is not ₮0: over-allocated, or on the phone, spending not in the ledger yet (#871).
+  ///
+  /// In en, this message translates to:
+  /// **'Covers what was overspent.'**
+  String get budgetCoverSaysOver;
 
   /// Budget, gold, in place of budgetAssignOnly before anything was ever assigned: the page's Left to assign doesn't count what was spent yet, and will once something is assigned (#858).
   ///
@@ -14154,6 +14094,36 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'From money put aside: {names}'**
   String barsFromPutAside(String names);
+
+  /// Asked when income is typed, or a row is marked as income, in an account that regular income goes into. Answered by the buttons beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this your expected paycheck, or extra money?'**
+  String get incomeAsk;
+
+  /// Button: this income isn't the scheduled paycheck (a bonus, a gift); the paycheck is still expected.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra money'**
+  String get incomeExtra;
+
+  /// Button: this income is the paycheck expected on that payday.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected paycheck, {date}'**
+  String incomeExpected(String date);
+
+  /// The same button when two regular incomes go into the account: name is the income's.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected paycheck from {name}, {date}'**
+  String incomeExpectedFrom(String name, String date);
+
+  /// Popup with Undo, after the Expected paycheck button.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your {date} paycheck'**
+  String incomeIsPaycheck(String date);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

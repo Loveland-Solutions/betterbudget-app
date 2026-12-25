@@ -76,6 +76,7 @@ Future<_EditDone?> _openEditCategory(
                   ?.toString(),
           plan: data.plans[id],
           type: typeOf(data, id),
+          importance: importanceOf(data, id),
           group: data.accounts[id]?.budgetGroup,
           note: data.accounts[id]?.note,
         );
@@ -222,6 +223,11 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   late final _note = TextEditingController(text: widget.editing?.note ?? '');
   late final List<String> _groupNames = [...widget.groups];
 
+  /// How important it is (#901): a waiting one's as made, a ledger one's
+  /// as the ledger has it.
+  late Importance _importance =
+      widget.editing?.importance ?? Importance.mustHave;
+
   /// The switches turned in Edit, by date: only their flips (#365).
   final _flips = <DateTime>{};
 
@@ -269,6 +275,10 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
 
   /// Add was tried with something missing: say which.
   bool _tried = false;
+
+  /// Add or Save was pressed and the phone couldn't write the category down
+  /// (#298).
+  PhoneNotKeptException? _notKept;
 
   /// Each Add another starts the name's field afresh, keyboard up.
   int _round = 0;
@@ -455,6 +465,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   }
 
   void _add({bool another = false}) {
+    if (_notKept != null) setState(() => _notKept = null);
     final t = context.t;
     final name = _fullName;
     // Its own name is the ledger's now: Save says it was taken in.
@@ -485,15 +496,22 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
       }
       return;
     }
-    final made = widget.store.categoryCalled(
-      name,
-      _currency,
-      plan: _draft,
-      paidFromId: _paidFromId?.toString(),
-      type: _type,
-      outOfMonth: widget.outOfMonth,
-      paysLoan: widget.paying?.id,
-    );
+    final PhoneCategory made;
+    try {
+      made = widget.store.categoryCalled(
+        name,
+        _currency,
+        plan: _draft,
+        paidFromId: _paidFromId?.toString(),
+        type: _type,
+        outOfMonth: widget.outOfMonth,
+        paysLoan: widget.paying?.id,
+        importance: _importance,
+      );
+    } on PhoneNotKeptException catch (e) {
+      setState(() => _notKept = e);
+      return;
+    }
     if (!another) {
       Navigator.of(context).pop(made);
       return;
@@ -501,6 +519,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
     final keep = _currency;
     final old = _p;
     setState(() {
+      _notKept = null;
       _added.add(made.name);
       _name.clear();
       _emoji = null;
@@ -508,6 +527,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
       // would make Food a bill unseen.
       _p = _fresh(keep);
       _goal = false;
+      _importance = Importance.mustHave;
       _repeatSet = _repeatAtStart;
       _capWas = false;
       _tried = false;
@@ -531,6 +551,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
           paidFrom: picked != null && '$picked' != c.paidFromId ? picked : null,
           group: widget.groupable ? _group : c.group,
           note: _note.text,
+          importance: _importance == c.importance ? null : _importance,
           skip: [
             for (final b in widget.bills)
               if (!b.skipped && _flips.contains(b.date)) b.date,
@@ -567,14 +588,21 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
   /// Save, for a category still waiting: in place, or, when the computer
   /// took it in while the page was open, said so.
   Future<void> _save(PhoneCategory c, String name) async {
-    final kept = widget.store.changeCategory(
-      c.id,
-      name,
-      _currency,
-      plan: _draft,
-      paidFromId: _paidFromId?.toString(),
-      type: _type,
-    );
+    final bool kept;
+    try {
+      kept = widget.store.changeCategory(
+        c.id,
+        name,
+        _currency,
+        plan: _draft,
+        paidFromId: _paidFromId?.toString(),
+        type: _type,
+        importance: _importance,
+      );
+    } on PhoneNotKeptException catch (e) {
+      setState(() => _notKept = e);
+      return;
+    }
     if (!kept) {
       final t = context.t;
       await showDialog<void>(
@@ -691,6 +719,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
         text(_note.text) != text(c.note) ||
         (widget.groupable && text(_group) != text(c.group)) ||
         _flips.isNotEmpty ||
+        _importance != c.importance ||
         (id != null && _draft?.forCategory(id) != c.plan);
   }
 
@@ -1708,6 +1737,23 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                         TypeCards(type: _type, columns: 2, onPick: _pickType),
                         const SizedBox(height: 14),
                         ..._planRows(t, line: line),
+                        const SizedBox(height: 14),
+                        _card([
+                          _asked(
+                            t.planImportanceQ,
+                            _segments([
+                              for (final x in Importance.values)
+                                (
+                                  'plan-importance-${x.name}',
+                                  importanceLabel(t, x),
+                                  _importance == x,
+                                  () => setState(() => _importance = x),
+                                ),
+                            ]),
+                          ),
+                        ]),
+                        if (_importance == Importance.canWait)
+                          _aside(t.planCanWaitMeans),
                         if (_inLedger && widget.bills.isNotEmpty) ...[
                           const SizedBox(height: 14),
                           _aside(
@@ -1833,6 +1879,7 @@ class _NewCategoryPageState extends State<_NewCategoryPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  if (_notKept case final failed?) _NotKept(failed),
                   Row(
                     children: [
                       if (!widget.forEntry &&

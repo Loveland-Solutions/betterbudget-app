@@ -1199,6 +1199,24 @@
   "@phoneProblemFolderLost": {
     "description": "Kept in the phone's Recent problems when the folder chosen earlier couldn't be asked for, and the phone asked for the folder again."
   },
+  "phoneNotKeptFull": "{what, select, count{This count wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} category{This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} undo{The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.} removal{This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.} other{This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.}}",
+  "@phoneNotKeptFull": {
+    "description": "Phone app, over the Save button (or in a snack bar), and kept in Recent problems: the phone has no storage left, so what was just typed wasn't saved. It is still on the screen. what: count (cash counted), category (a new or changed category, whose button is Add or Save), undo (Undo couldn't take the entry or count back out), removal (Delete on the list of what waits), transaction.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneNotKept": "{what, select, count{This count wasn’t saved because the phone couldn’t store it. Try again.} category{This category wasn’t saved because the phone couldn’t store it. Try again.} undo{The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.} removal{This wasn’t deleted because the phone couldn’t store the change. Try again.} other{This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.}}",
+  "@phoneNotKept": {
+    "description": "As phoneNotKeptFull, when the phone couldn't save for a reason other than full storage.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "phoneProblemNotKept": "Couldn’t save this phone’s entries on the phone. While the app is open, it tries again every half minute.",
   "@phoneProblemNotKept": {
     "description": "Kept in the phone's Recent problems when saving its waiting entries on the phone itself failed."
@@ -1362,6 +1380,15 @@
   "ledgerRestore": "Restore",
   "@ledgerRestore": {
     "description": "Restore dialog, main button."
+  },
+  "ledgerBankOwesYou": "Bank owes you {amount}",
+  "@ledgerBankOwesYou": {
+    "description": "Sidebar, and the phone's Accounts list: under a credit card or loan paid more than was owed, in place of ledgerOwed.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   },
   "ledgerOwed": "{amount} owed",
   "@ledgerOwed": {
@@ -1567,6 +1594,10 @@
   "planOwed": "Owed",
   "@planOwed": {
     "description": "Account header, balance sum: name of the total on a credit card or loan"
+  },
+  "planBankOwesYou": "Bank owes you",
+  "@planBankOwesYou": {
+    "description": "Account header, balance sum, and the phone's account page: name of the total, in place of planOwed, on a credit card or loan paid more than was owed. The amount after it has no minus."
   },
   "planNeverReconciled": "Never reconciled",
   "@planNeverReconciled": {
@@ -1905,28 +1936,6 @@
   "@forecastZoomOut": {
     "description": "Forecast, a button at the top right of the chart, shown only while the chart shows a stretch of days the person dragged across (#805). Clicking it shows the whole forecast again; Esc does the same."
   },
-  "forecastWarnUnder": "Warn under {amount}",
-  "@forecastWarnUnder": {"description": "Forecast, the button at the right end of the chips' row once an amount is set (#407): the amount the person asked to be warned under. Clicking it opens a box to change it.", "placeholders": {"amount": {"type": "String"}}},
-  "forecastWarnUnderNone": "Warn under…",
-  "@forecastWarnUnderNone": {"description": "Forecast, the button at the right end of the chips' row while no amount is set (#407). Clicking it opens a box to type an amount the account is not to go under."},
-  "forecastWarnUnderAsk": "Warn me before {account} goes under:",
-  "@forecastWarnUnderAsk": {"description": "Forecast, the box Warn under… opens (#407): its first line, over the amount field. {account} is the account's name.", "placeholders": {"account": {"type": "String"}}},
-  "forecastWarnUnderHow": "A bar below this amount turns amber, and Accounts names the day.",
-  "@forecastWarnUnderHow": {"description": "Forecast, the box Warn under… opens (#407): the line under the question, saying what the amount does."},
-  "forecastWarnUnderWrong": "Type an amount, such as 500,000.",
-  "@forecastWarnUnderWrong": {"description": "Forecast, the box Warn under… opens (#407): under the field when what was typed isn't an amount."},
-  "forecastWarnUnderOff": "Turn off the warning",
-  "@forecastWarnUnderOff": {"description": "Forecast, the box Warn under… opens (#407): a button, shown only while an amount is set, that takes it away."},
-  "forecastWarnUnderSet": "Warning set: {account} under {amount}",
-  "@forecastWarnUnderSet": {"description": "Toast once an amount to be warned under is saved (#407).", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}}},
-  "forecastWarnUnderCleared": "Warning turned off for {account}",
-  "@forecastWarnUnderCleared": {"description": "Toast once the amount to be warned under is taken away (#407).", "placeholders": {"account": {"type": "String"}}},
-  "forecastUnderOn": "Under {amount} on {date}",
-  "@forecastUnderOn": {"description": "Sidebar, amber line under an account's balance (#407): the first day within 60 days its balance goes under the amount the person set for it.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
-  "forecastUnderOnTip": "On {date} the balance is {balance} under the {amount} you set.",
-  "@forecastUnderOnTip": {"description": "Sidebar, tooltip on the amber line under an account (#407): {balance} is how far under the amount the balance goes that day.", "placeholders": {"date": {"type": "String"}, "balance": {"type": "String"}, "amount": {"type": "String"}}},
-  "forecastUnderToday": "Under {amount} today",
-  "@forecastUnderToday": {"description": "Sidebar, amber line under an account (#407) when the balance goes under the amount the person set today, from bills due today or late.", "placeholders": {"amount": {"type": "String"}}},
   "planRailOut": "Money out −{amount}",
   "@planRailOut": {
     "description": "Forecast, the line under the chart: what the bills before the end come to. Money moved to the person's own other account is NOT in this — that is planRailMoveOut. Money out keeps its minus, as everywhere else in the app.",
@@ -5243,13 +5252,13 @@
       }
     }
   },
-  "rowsDueYesterdayNotInWorking": "due yesterday · not in Working yet",
+  "rowsDueYesterdayNotInWorking": "due yesterday · not in your balance yet",
   "@rowsDueYesterdayNotInWorking": {
-    "description": "Register row, small note on a scheduled bill or income one day past its date: Working leaves scheduled rows out until they are confirmed. Lowercase in English."
+    "description": "Register row, small note on a scheduled bill or income one day past its date: the balances leave scheduled rows out until they are confirmed. Lowercase in English."
   },
-  "rowsDueDaysAgoNotInWorking": "due {days} days ago · not in Working yet",
+  "rowsDueDaysAgoNotInWorking": "due {days} days ago · not in your balance yet",
   "@rowsDueDaysAgoNotInWorking": {
-    "description": "Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in Working yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.",
+    "description": "Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in your balance yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.",
     "placeholders": {
       "days": {
         "type": "int"
@@ -7763,6 +7772,26 @@
   "@planRollover": {
     "description": "New category window and a category's Edit, As needed: Yes or No, whether what a month leaves unspent stays in the category"
   },
+  "planImportanceQ": "How important is it?",
+  "@planImportanceQ": {
+    "description": "New category and a category's Edit: how important the category is, answered Must have, Important or Can wait"
+  },
+  "planMustHave": "Must have",
+  "@planMustHave": {
+    "description": "How important is it?: the most important level, and every category's until it's changed. Also its heading in Fix over-allocation"
+  },
+  "planImportant": "Important",
+  "@planImportant": {
+    "description": "How important is it?: the middle level. Also its heading in Fix over-allocation"
+  },
+  "planCanWait": "Can wait",
+  "@planCanWait": {
+    "description": "How important is it?: the least important level. Also its heading in Fix over-allocation"
+  },
+  "planCanWaitMeans": "When money is short, take from this one first.",
+  "@planCanWaitMeans": {
+    "description": "Beside How important is it?, while Can wait is picked"
+  },
   "planRolloverTip": "Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.",
   "@planRolloverTip": {
     "description": "Tooltip on Rollover?, explaining what it is"
@@ -8205,62 +8234,6 @@
     "description": "Entry row, gold line under the row when the typed category doesn't exist and the amount has a +: the new category will be a spending one, so the money is a refund, not income. {category} is the name typed, like “Nomin”.",
     "placeholders": {
       "category": {
-        "type": "String"
-      }
-    }
-  },
-  "ledgerPayReplaced": "{count, plural, =1{replaced the income you scheduled by hand} other{replaced {count} incomes you scheduled by hand}}",
-  "@ledgerPayReplaced": {
-    "description": "Toast after a pay schedule is saved, joined after \"Pay saved · next payday …\": the user's own scheduled rows for the same pay were taken over.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "ledgerPayCountedOnce": "counted once, as your {date} income",
-  "@ledgerPayCountedOnce": {
-    "description": "Part of a toast, after \" · \": income typed for a later day is the pay the app already expects on date, so it isn't counted twice.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "ledgerPayAlreadyExpected": "{amount} is already expected {date}",
-  "@ledgerPayAlreadyExpected": {
-    "description": "Part of a toast, after \" · \": income typed for a later day may be the pay the app already expects; amount and date are that pay's. The button ledgerPayItsTheSame follows.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "ledgerPayItsExtra": "It’s extra",
-  "@ledgerPayItsExtra": {
-    "description": "Button on the toast with ledgerPayCountedOnce: the money typed is besides the pay, so count both."
-  },
-  "ledgerPayItsTheSame": "It’s the same income",
-  "@ledgerPayItsTheSame": {
-    "description": "Button on the toast with ledgerPayAlreadyExpected: count the two once."
-  },
-  "ledgerPayCountedAs": "Counted once, as your {date} income",
-  "@ledgerPayCountedAs": {
-    "description": "Toast after ledgerPayItsTheSame.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "ledgerPayCountedBesides": "Counted on top of your {date} income",
-  "@ledgerPayCountedBesides": {
-    "description": "Toast after ledgerPayItsExtra.",
-    "placeholders": {
-      "date": {
         "type": "String"
       }
     }
@@ -8806,15 +8779,6 @@
         "type": "String"
       },
       "to": {
-        "type": "String"
-      }
-    }
-  },
-  "phoneInCredit": "{amount} in credit",
-  "@phoneInCredit": {
-    "description": "Phone app, Accounts list: a card or loan that has been paid more than was owed.",
-    "placeholders": {
-      "amount": {
         "type": "String"
       }
     }
@@ -13123,7 +13087,7 @@
       }
     }
   },
-  "reconcileWorkingWillBe": "Working will be {amount}.",
+  "reconcileWorkingWillBe": "Working Balance will be {amount}.",
   "@reconcileWorkingWillBe": {
     "description": "Under reconcileStayUncleared: the account's Working balance once the adjustment is in.",
     "placeholders": {
@@ -14810,8 +14774,6 @@
   "@barsLate": {"description": "The sum of a Projected Balance bar, under it: pay that is late, so in no bar. A click opens the row.", "placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}},
   "barsAddPay": "Add your regular income",
   "@barsAddPay": {"description": "Ledger, a link under the Projected Balance bars, until the ledger has regular income.", "placeholders": {}},
-  "barsWarnHow": "A bar below this amount turns amber, and the sidebar names the day.",
-  "@barsWarnHow": {"description": "In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, which has no sidebar, has forecastWarnUnderHow.", "placeholders": {}},
   "barsWallet": "Cash for {name}",
   "@barsWallet": {"description": "The sum of a Projected Balance bar, a line of a bar's sum: what the bank has to give a cash wallet for what is planned from it. {name} is like Cash wallet.", "placeholders": {"name": {"type": "String"}}},
   "barsCard": "Spending on {name}",
@@ -14879,14 +14841,18 @@
       }
     }
   },
-  "budgetAssignCovers": "{amount} of it covers what was overspent. Nothing more is left to assign",
-  "@budgetAssignCovers": {
-    "description": "Budget, gold, in place of budgetAssignOnly on an overspent category when nothing is left to assign: that money already came off, so the button gives just it (#858).",
+  "budgetCoverSays": "Covers what was overspent. {zero} is still left to assign.",
+  "@budgetCoverSays": {
+    "description": "Budget, under the Assign button of an overspent category when nothing is left to assign: that money already came off, so nothing more does. {zero} is ₮0 (#871).",
     "placeholders": {
-      "amount": {
+      "zero": {
         "type": "String"
       }
     }
+  },
+  "budgetCoverSaysOver": "Covers what was overspent.",
+  "@budgetCoverSaysOver": {
+    "description": "As budgetCoverSays, when what is left to assign is not ₮0: over-allocated, or on the phone, spending not in the ledger yet (#871)."
   },
   "budgetAssignAfterSpent": "Only {amount} is left to assign after what was already spent",
   "@budgetAssignAfterSpent": {
@@ -14987,5 +14953,47 @@
   "barsPutAside": "Put aside for later: {names}",
   "@barsPutAside": {"description": "A line of a bar's sum, taken away: the money saved up in {names}, like Car repairs, Safety net.", "placeholders": {"names": {"type": "String"}}},
   "barsFromPutAside": "From money put aside: {names}",
-  "@barsFromPutAside": {"description": "A line of a bar's sum, added: money put aside earlier that pays for one of the bills above it.", "placeholders": {"names": {"type": "String"}}}
+  "@barsFromPutAside": {"description": "A line of a bar's sum, added: money put aside earlier that pays for one of the bills above it.", "placeholders": {"names": {"type": "String"}}},
+  "incomeAsk": "Is this your expected paycheck, or extra money?",
+  "@incomeAsk": {
+    "description": "Asked when income is typed, or a row is marked as income, in an account that regular income goes into. Answered by the buttons beside it."
+  },
+  "incomeExtra": "Extra money",
+  "@incomeExtra": {
+    "description": "Button: this income isn't the scheduled paycheck (a bonus, a gift); the paycheck is still expected."
+  },
+  "incomeExpected": "Expected paycheck, {date}",
+  "@incomeExpected": {
+    "description": "Button: this income is the paycheck expected on that payday.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "09.25"
+      }
+    }
+  },
+  "incomeExpectedFrom": "Expected paycheck from {name}, {date}",
+  "@incomeExpectedFrom": {
+    "description": "The same button when two regular incomes go into the account: name is the income's.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Altan Gadas"
+      },
+      "date": {
+        "type": "String",
+        "example": "09.25"
+      }
+    }
+  },
+  "incomeIsPaycheck": "This is your {date} paycheck",
+  "@incomeIsPaycheck": {
+    "description": "Popup with Undo, after the Expected paycheck button.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "09.25"
+      }
+    }
+  }
 }

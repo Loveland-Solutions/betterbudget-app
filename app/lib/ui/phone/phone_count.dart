@@ -34,7 +34,15 @@ Future<void> _openCount(
         action: SnackBarAction(
           label: t.ledgerUndo,
           textColor: Mid.blue,
-          onPressed: () => unawaited(store.takeBack([saved.count.id])),
+          onPressed: () => unawaited(
+            _orSayWhy(context, () async {
+              if (await store.takeBack([saved.count.id])) return;
+              throw PhoneNotKeptException(
+                PhoneSaving.undo,
+                StateError('The ledger kept the count'),
+              );
+            }),
+          ),
         ),
       ),
     );
@@ -60,6 +68,9 @@ class _CountPageState extends State<_CountPage> {
   /// Save was pressed with nothing typed.
   bool _missing = false;
 
+  /// Save was pressed and the phone couldn't write the count down (#298).
+  PhoneNotKeptException? _notKept;
+
   PhoneAccount get _account => widget.account;
 
   /// It has an opening balance, or a count waiting here that will make it
@@ -73,6 +84,7 @@ class _CountPageState extends State<_CountPage> {
   void _press(String key) => setState(() {
     _typed = pressAmountKey(_typed, key, _currency);
     _missing = false;
+    _notKept = null;
   });
 
   String _money(int v) => formatShort(v, currency: _currency);
@@ -99,7 +111,12 @@ class _CountPageState extends State<_CountPage> {
       heldMinor: held,
       categoryId: _category?.id,
     );
-    widget.store.addCount(count);
+    try {
+      widget.store.addCount(count);
+    } on PhoneNotKeptException catch (e) {
+      setState(() => _notKept = e);
+      return;
+    }
     Navigator.of(context).pop((
       count: count,
       said: diff == 0
@@ -277,6 +294,7 @@ class _CountPageState extends State<_CountPage> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (_notKept case final failed?) _NotKept(failed),
                       if (_missing)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),

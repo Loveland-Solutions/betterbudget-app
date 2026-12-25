@@ -28,6 +28,47 @@ import 'phone_harness.dart';
 void main() {
   setUpPhoneTests();
 
+  testWidgets('a card paid past what was owed says the bank owes you, in the '
+      'list and on its page (#837)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int card;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      card = await db.addAccount(name: 'Overpaid', type: AccountType.liability);
+      final checking = (await db.loadLedger()).balanceSheetAccounts.first.id;
+      await db.postTransaction(
+        date: phoneNow,
+        lines: [
+          (accountId: checking, amount: -5000000, cleared: Cleared.uncleared),
+          (accountId: card, amount: 5000000, cleared: Cleared.uncleared),
+        ],
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    await toBudget(tester);
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(ValueKey('open-account-$card')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bank owes you ₮50,000.00'), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('open-account-$card')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bank owes you'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('account-working'))).data,
+      '₮50,000.00',
+    );
+  });
+
   testWidgets(
     'Accounts shows Net worth and which account runs out; a tap opens '
     'the Ledger on it with its header, which says so too (#529)',
@@ -643,7 +684,7 @@ void main() {
         findsOneWidget,
       );
       await drawing(tester, 'phone_reconcile_adjust_ask');
-      expect(find.text('Working will be ₮67,000.'), findsOneWidget);
+      expect(find.text('Working Balance will be ₮67,000.'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('reconcile-adjust-ask-cancel')),
       );
@@ -1116,6 +1157,29 @@ void main() {
         balanceNow(wallet, waiting, const [], DateTime(2026, 10, 9)),
         5500000,
       );
+    });
+
+    testWidgets('with the phone’s storage full a count isn’t saved, and the '
+        'page keeps it (#298)', (tester) async {
+      final store = await pumpPhone(tester);
+      await openCount(tester);
+      await type(tester, '50000');
+      fillStorage(store);
+      await tester.tap(find.byKey(const ValueKey('count-save')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'This count wasn’t saved because the phone’s storage is full. Keep '
+          'the app open, free up some space, then try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(store.counts, isEmpty);
+      expect(find.textContaining('You counted ₮50,000.'), findsOneWidget);
+      store.keepIn = null;
+      await tester.tap(find.byKey(const ValueKey('count-save')));
+      await tester.pumpAndSettle();
+      expect(store.counts.single.countedMinor, 5000000);
     });
 
     testWidgets('a count waits with the entries, and can be deleted', (

@@ -329,6 +329,15 @@ class FakeFolder extends PhoneFolder {
 }
 
 /// A place for one test's phone to keep its files.
+/// The phone's storage is full from now on: nothing typed can be kept
+/// (#298), until [PhoneStore.keepIn] is null again.
+void fillStorage(PhoneStore store) => store.keepIn = (_) =>
+    throw FileSystemException(
+      'writeFrom failed',
+      'waiting',
+      OSError('No space left on device', Platform.isWindows ? 112 : 28),
+    );
+
 Directory phoneDir() {
   final dir = Directory.systemTemp.createTempSync('bb-phone');
   addTearDown(() => dir.deleteSync(recursive: true));
@@ -499,6 +508,30 @@ class ActingSource {
         );
       case PhoneSavePay() || PhoneStopPay() || PhoneNoPay():
         return actOnPay(db, act, now(), _after);
+      case PhoneExpectedPaycheck(
+        :final txn,
+        :final account,
+        :final pay,
+        :final payday,
+      ):
+        final taken = await db.takeAsPay(
+          transactionId: txn,
+          accountId: account,
+          scheduleId: pay,
+          today: now(),
+          payday: payday,
+        );
+        return (
+          snapshot: await _after(),
+          undo: () async {
+            await db.undoTakeAsPay(taken);
+            return _after();
+          },
+          redo: () async {
+            await db.redoTakeAsPay(taken);
+            return _after();
+          },
+        );
       case PhoneSetSpan():
         return actOnSpan(db, act, _after);
       case PhoneSetPrefs():
@@ -642,6 +675,9 @@ class FakeSource implements PhoneLedgerSource {
   /// computer in the folder, as before the phone's own ledger.
   @override
   Future<PhoneTook?> take(PhoneInbox inbox, DateTime now) async => null;
+
+  @override
+  Future<bool> takeLocked(PhoneTake take) async => false;
 
   @override
   Future<PhoneSnapshot> undoTake(PhoneTake take, DateTime now) =>

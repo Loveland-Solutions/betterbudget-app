@@ -54,14 +54,18 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('Runs out on 10.15'), findsNWidgets(2));
-    await openBar(tester);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('forecast-late')),
-        matching: find.textContaining('₮2,500,000'),
-      ),
-      findsOneWidget,
-    );
+    // In every bar, not only the first: each is lower by it (#874).
+    for (final i in [0, 1, 3]) {
+      await openBar(tester, i);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('forecast-late')),
+          matching: find.textContaining('₮2,500,000'),
+        ),
+        findsOneWidget,
+        reason: 'bar $i',
+      );
+    }
     await tidy(tester, db);
   });
 

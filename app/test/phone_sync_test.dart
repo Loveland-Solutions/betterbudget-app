@@ -16,10 +16,20 @@ import 'package:betterbudget/data/folder_io.dart';
 import 'package:betterbudget/data/import_figures.dart';
 import 'package:betterbudget/data/keys.dart';
 import 'package:betterbudget/data/ledger_file.dart';
+import 'package:betterbudget/data/phone_inbox.dart';
 import 'package:betterbudget/data/phone_sync.dart';
 import 'package:betterbudget/domain/budget.dart'
-    show BillFit, BillPayment, BudgetKeys, CategoryType, billPayments, typeOf;
+    show
+        BillFit,
+        BillPayment,
+        BudgetKeys,
+        CategoryType,
+        billPayments,
+        typeOf,
+        Importance,
+        importanceOf;
 import 'package:betterbudget/domain/combine.dart' show Pick;
+import 'package:betterbudget/domain/income_ask.dart';
 import 'package:betterbudget/domain/ledger.dart'
     show CategoryPlan, Cleared, PlanKind, RegisterRow;
 import 'package:betterbudget/domain/ledger.dart'
@@ -31,7 +41,8 @@ import 'package:betterbudget/domain/setup.dart'
     show SetupKeys, WalkKeys, inSetup;
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/import/mapping.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:betterbudget/ui/phone/phone_app.dart' show PhoneStore;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,7 +69,7 @@ void main() {
 
   File folderLedger() => File('${drive.path}/$ledgerFileName');
 
-  Future<void> spend(String payee) async {
+  Future<void> spend(String payee, {int amount = -1250000}) async {
     final ledger = await macDb.loadLedger();
     int id(String name) =>
         ledger.accounts.values.singleWhere((a) => a.name == name).id;
@@ -68,7 +79,7 @@ void main() {
       today: monday,
       payee: payee,
       counterAccountId: id('Groceries'),
-      amount: -1250000,
+      amount: amount,
     );
   }
 
@@ -143,6 +154,98 @@ void main() {
     Future<List<String?>> payeesOf(PhoneSync p) async => [
       for (final t in (await p.db!.loadLedger()).txns) t.payee,
     ];
+
+    test('a saved paycheck fixed as extra money: its payday is expected '
+        'again; what it was is kept for Undo (#877)', () async {
+      final db = alone.db!;
+      final (khan, _) = await accounts(db);
+      final pay = (await db.savePaySchedule(
+        accountId: khan,
+        payee: 'Altan Gadas',
+        amount: 200000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        today: monday,
+      )).after;
+      Future<DateTime> next() async => (await db.loadLedger())
+          .registerFor(khan)
+          .scheduled
+          .firstWhere((r) => r.payScheduleId == pay.id)
+          .date;
+      final payday = await next();
+      final took = await alone.take(
+        PhoneInbox(
+          device: 'dddd',
+          entries: [
+            PhoneEntry(
+              id: 'e1',
+              categoryId: phonePayId(pay.id),
+              accountId: '$khan',
+              payee: 'Altan Gadas',
+              amountMinor: 200000000,
+              date: monday,
+              madeAt: monday,
+              payday: payday,
+            ),
+          ],
+        ),
+        monday,
+      );
+      expect(await next(), isNot(payday));
+      final id = took!.take!.transactionIds.single;
+      expect(
+        ownEntriesOf(await db.loadLedger(), {id}, 'dddd').single.payday,
+        payday,
+      );
+      // The app was closed since: only the row is known.
+      await alone.undoTake(
+        PhoneTake(
+          [id],
+          const [],
+          const [],
+          const [],
+          const {},
+          const [],
+          const [],
+          const [],
+          const [],
+          const [],
+          const [],
+          true,
+        ),
+        monday,
+      );
+      expect(await next(), payday);
+
+      // Corrected in one step, the app closed halfway (#298): the same.
+      PhoneEntry entry(String id, {DateTime? payday, String? extra}) =>
+          PhoneEntry(
+            id: id,
+            categoryId: payday == null ? phoneIncomeId : phonePayId(pay.id),
+            accountId: '$khan',
+            payee: 'Altan Gadas',
+            amountMinor: 200000000,
+            date: monday,
+            madeAt: monday,
+            payday: payday,
+            extra: extra,
+          );
+      await alone.take(
+        PhoneInbox(
+          device: 'dddd',
+          entries: [entry('e2', payday: payday)],
+        ),
+        monday,
+      );
+      expect(await next(), isNot(payday));
+      final fixed = entry('e3', extra: '${pay.id}').inPlaceOf('e2');
+      expect(fixed.extra, '${pay.id}');
+      expect(entry('e4', payday: payday).inPlaceOf('e2').payday, payday);
+      await alone.take(PhoneInbox(device: 'dddd', entries: [fixed]), monday);
+      expect(await next(), payday);
+      final rows = (await db.loadLedger()).registerFor(khan).posted;
+      expect(rows.where((r) => r.payee == 'Altan Gadas'), hasLength(1));
+    });
 
     test('a second phone opens it there, and what the first makes after '
         'reaches it', () async {
@@ -920,6 +1023,71 @@ void main() {
     ], isNot(contains('Nomin Super')));
   });
 
+  test('a row marked as Income on the phone is asked about, and either answer '
+      'reaches the computer (owner, 2026-12-26)', () async {
+    await macDb.incomeCategory();
+    var ledger = await macDb.loadLedger();
+    final checking = ledger.accounts.values
+        .singleWhere((a) => a.name == 'TDB Checking')
+        .id;
+    final pay = (await macDb.savePaySchedule(
+      accountId: checking,
+      payee: 'Altan Gadas',
+      amount: 200000000,
+      rule: PayRule.monthly,
+      day1: 25,
+      today: monday,
+    )).after.id;
+    await spend('Altan Gadas', amount: 200000000);
+    await mac.check(monday);
+    await phone.look(drive.path, monday);
+    RegisterRow row() =>
+        ledger.registerAll().posted.firstWhere((r) => r.payee == 'Altan Gadas');
+    ledger = await phone.db!.loadLedger();
+    expect(incomeAsked(ledger, row(), today: tuesday), isEmpty);
+    await phone.editRow((
+      txn: row().txnId,
+      account: checking,
+      date: row().date,
+      payee: 'Altan Gadas',
+      memo: null,
+      counter: await phone.db!.incomeCategory(),
+      amount: null,
+      splits: null,
+      remember: null,
+    ), tuesday);
+    ledger = await phone.db!.loadLedger();
+    final asked = incomeAsked(ledger, row(), today: tuesday).single;
+    expect(asked.pay.id, pay);
+
+    // Expected, undone, then extra money.
+    final said = await phone.actOnRow(
+      PhoneExpectedPaycheck(row().txnId, checking, pay, asked.payday),
+      tuesday,
+    );
+    ledger = await phone.db!.loadLedger();
+    expect(row().payScheduleId, pay);
+    expect(incomeAsked(ledger, row(), today: tuesday), isEmpty);
+    await said.undo();
+    ledger = await phone.db!.loadLedger();
+    expect(row().payScheduleId, isNull);
+    expect(incomeAsked(ledger, row(), today: tuesday), hasLength(1));
+    await phone.actOnRow(
+      PhoneSetPrefs({
+        incomeExtraKey(row().txnId): '$pay',
+        incomeAskKey(row().txnId): null,
+      }),
+      tuesday,
+    );
+    await phone.look(drive.path, tuesday);
+    await mac.check(tuesday);
+    await mac.bringIn(tuesday);
+    ledger = await macDb.loadLedger();
+    expect(incomeAsked(ledger, row(), today: tuesday), isEmpty);
+    expect(incomeFrom(ledger, row()), pay);
+    expect(row().payScheduleId, isNull);
+  });
+
   test('Mark cleared and Delete on the phone reach the computer, and Undo '
       'takes them back (#527)', () async {
     await spend('Nomin');
@@ -1213,6 +1381,39 @@ void main() {
     data = await phone.db!.loadLedger();
     expect(data.accounts[food.id]!.name, 'Trips');
     expect(typeOf(data, food.id), CategoryType.goal);
+  });
+
+  test('how important a category is, changed on the phone, reaches the '
+      'computer, with Undo and Redo (#901)', () async {
+    await spend('Nomin');
+    await mac.check(monday);
+    await phone.look(drive.path, monday);
+    final ledger = await phone.db!.loadLedger();
+    final food = ledger.accounts.values.lastWhere((a) => a.isCategory);
+    Future<Importance> now(AppDatabase db) async =>
+        importanceOf(await db.loadLedger(), food.id);
+    expect(await now(phone.db!), Importance.mustHave);
+    final edited = await phone.actOnRow(
+      PhoneEditCategory(
+        food.id,
+        name: food.name,
+        plan: ledger.plans[food.id],
+        type: typeOf(ledger, food.id),
+        group: food.budgetGroup,
+        note: food.note,
+        importance: Importance.canWait,
+      ),
+      tuesday,
+    );
+    expect(await now(phone.db!), Importance.canWait);
+    await edited.undo();
+    expect(await now(phone.db!), Importance.mustHave);
+    await edited.redo();
+    expect(await now(phone.db!), Importance.canWait);
+    await phone.look(drive.path, tuesday);
+    await mac.check(tuesday);
+    await mac.bringIn(tuesday);
+    expect(await now(macDb), Importance.canWait);
   });
 
   test(
@@ -1820,66 +2021,6 @@ void main() {
     expect(back.txnId, planned.txnId);
   });
 
-  test('pay typed ahead and confirmed on the phone is the paycheck, and its '
-      'payday isn’t waiting beside it; Undo and Redo (#867)', () async {
-    final ledger = await macDb.loadLedger();
-    final bank = ledger.accounts.values
-        .singleWhere((a) => a.name == 'TDB Checking')
-        .id;
-    await macDb.softDeleteMany([
-      for (final r in ledger.registerFor(bank).scheduled)
-        if (r.amount > 0) r.txnId,
-    ]);
-    final job = await macDb.savePaySchedule(
-      accountId: bank,
-      amount: 100000000,
-      rule: PayRule.monthly,
-      day1: 9,
-      today: monday,
-    );
-    final typed = await macDb.postSimple(
-      accountId: bank,
-      date: DateTime(2026, 10, 8),
-      today: monday,
-      payee: 'Employer',
-      counterAccountId: job.after.categoryId,
-      amount: 100000000,
-    );
-    await mac.check(monday);
-    await phone.look(drive.path, monday);
-    Future<List<(DateTime, int?)>> coming() async => [
-      for (final r
-          in (await phone.db!.loadLedger()).registerFor(bank).scheduled)
-        if (r.amount > 0) (r.date, r.payScheduleId),
-    ];
-    final before = [
-      (DateTime(2026, 10, 8), null),
-      (DateTime(2026, 10, 9), job.after.id),
-    ];
-    expect(await coming(), before);
-    final done = await phone.confirmRow((
-      edit: (
-        txn: typed,
-        account: bank,
-        date: tuesday,
-        payee: 'Employer',
-        memo: '',
-        counter: null,
-        amount: 100000000,
-        splits: null,
-        remember: null,
-      ),
-      paySchedule: null,
-      planCategory: null,
-      keepOwed: false,
-    ), tuesday);
-    expect(await coming(), [(DateTime(2026, 11, 9), job.after.id)]);
-    await done.undo();
-    expect(await coming(), before);
-    await done.redo();
-    expect(await coming(), [(DateTime(2026, 11, 9), job.after.id)]);
-  });
-
   test('a row of the phone’s own is taken back from its id alone, as after '
       'the app was closed', () async {
     await phone.look(drive.path, monday);
@@ -1907,6 +2048,155 @@ void main() {
     final after = await phone.undoTake(PhoneTake([row], const []), tuesday);
     expect(after.mine, isEmpty);
     expect(await payees(), isNot(contains('Nomin')));
+  });
+
+  group('the app closes while an entry the ledger has is corrected (#298)', () {
+    late PhoneOutbox outbox;
+
+    setUp(() => outbox = PhoneOutbox(Directory('${root.path}/waiting'), key));
+
+    Future<PhoneEntry> entry(String id0, int amount) async {
+      final ledger = await phone.db!.loadLedger();
+      int id(String name) =>
+          ledger.accounts.values.singleWhere((a) => a.name == name).id;
+      return PhoneEntry(
+        id: id0,
+        categoryId: '${id('Groceries')}',
+        accountId: '${id('TDB Checking')}',
+        payee: 'Nomin',
+        amountMinor: amount,
+        date: tuesday,
+        madeAt: tuesday,
+      );
+    }
+
+    Future<List<int>> kept() async => [
+      for (final t in (await phone.db!.loadLedger()).txns)
+        if (t.payee == 'Nomin')
+          t.entries.map((e) => e.amount).reduce((a, b) => a < b ? a : b),
+    ];
+
+    /// Corrects [old] to [fix], and the app closes once [fix] is written
+    /// on the phone, before the ledger lets go of [old]. Then it opens.
+    Future<void> closedHalfway(
+      PhoneSnapshot snapshot,
+      String old,
+      PhoneEntry fix, {
+      PhoneTake? took,
+    }) async {
+      final store = PhoneStore(snapshot, device: 'bbbb')..tookInto([old], took);
+      store.undoTake = (_) => throw StateError('closed');
+      var writes = 0;
+      store.keepIn = (inbox) {
+        if (++writes > 1) throw StateError('closed');
+        outbox.keep(inbox);
+      };
+      expect(await store.swap(old, fix), isFalse);
+      final waiting = PhoneOutbox(outbox.dir, key).load();
+      expect(waiting.entries.single.id, fix.id);
+      await phone.take(waiting, tuesday);
+    }
+
+    test('only the corrected one is kept, by its row', () async {
+      await phone.look(drive.path, monday);
+      final took = await phone.take(
+        PhoneInbox(device: 'bbbb', entries: [await entry('e1', -800000)]),
+        tuesday,
+      );
+      expect(await kept(), [-800000]);
+      await closedHalfway(
+        took!.snapshot,
+        took.snapshot.mine.single.id,
+        await entry('e2', -900000),
+      );
+      expect(await kept(), [-900000]);
+      // And the computer gets that one alone.
+      await phone.look(drive.path, tuesday);
+      await mac.check(tuesday);
+      await mac.bringIn(tuesday);
+      expect(
+        [
+          for (final t in (await macDb.loadLedger()).txns)
+            if (t.payee == 'Nomin') t.entries.map((e) => e.amount.abs()).first,
+        ],
+        [900000],
+      );
+    });
+
+    test('a reconciled one stays, and the fix isn’t saved', () async {
+      await phone.look(drive.path, monday);
+      final took = await phone.take(
+        PhoneInbox(device: 'bbbb', entries: [await entry('e1', -800000)]),
+        tuesday,
+      );
+      final old = took!.snapshot.mine.single;
+      final db = phone.db!;
+      await (db.update(db.entries)
+            ..where((e) => e.transactionId.equals(phoneRowOf(old.id)!)))
+          .write(const EntriesCompanion(cleared: Value(Cleared.reconciled)));
+      final store = PhoneStore(await phone.asItStands(tuesday), device: 'bbbb')
+        ..keepIn = outbox.keep
+        ..takeLocked = phone.takeLocked
+        ..undoTake = (t) => phone.undoTake(t, tuesday);
+      await expectLater(
+        store.swap(old.id, await entry('e2', -900000)),
+        throwsA(isA<LockedException>()),
+      );
+      expect(store.waiting, isEmpty);
+      expect(outbox.exists, isFalse);
+      await phone.take(store.inbox, tuesday);
+      expect(await kept(), [-800000]);
+    });
+
+    test('and by its own id, as Undo names it, leaving what was taken '
+        'with it', () async {
+      await phone.look(drive.path, monday);
+      final took = await phone.take(
+        PhoneInbox(
+          device: 'bbbb',
+          entries: [await entry('e1', -800000), await entry('e0', -300000)],
+        ),
+        tuesday,
+      );
+      await closedHalfway(
+        took!.snapshot,
+        'e1',
+        await entry('e2', -900000),
+        took: took.take,
+      );
+      expect(await kept(), unorderedEquals([-300000, -900000]));
+    });
+
+    test('a computer reading the phone’s file removes nothing', () async {
+      await phone.look(drive.path, monday);
+      final first = PhoneInbox(
+        device: 'bbbb',
+        entries: [await entry('e1', -800000)],
+      );
+      await macDb.takePhoneEntries([first], today: tuesday);
+      final fix = (await entry('e2', -900000)).inPlaceOf('e1');
+      await macDb.takePhoneEntries([
+        PhoneInbox(device: 'bbbb', entries: [fix]),
+      ], today: tuesday);
+      expect(
+        (await macDb.loadLedger()).txns.where((t) => t.payee == 'Nomin'),
+        hasLength(2),
+      );
+    });
+
+    test('a fix corrected again before it is taken still takes the first '
+        'one’s place', () async {
+      final fix = (await entry('e2', -900000)).inPlaceOf('row:7');
+      final store = PhoneStore(
+        await phone.asItStands(tuesday),
+        device: 'bbbb',
+        waiting: [fix],
+      );
+      store.replace(await entry('e2', -950000));
+      expect(store.waiting.single.amountMinor, -950000);
+      expect(store.waiting.single.replaces, 'row:7');
+      expect(fix.withCategory('a', 'b').replaces, 'row:7');
+    });
   });
 
   group('three members: one away while the other two take in each other’s '

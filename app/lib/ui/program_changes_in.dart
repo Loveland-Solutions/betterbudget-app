@@ -375,6 +375,7 @@ extension _ProgramsIn on _LedgerScreenState {
       inMonth: inMonthOfExpenses(data, c.id),
       goal: data.prefs[ReadyKeys.goal(c.id)] == 'yes',
       fund: data.prefs[BudgetKeys.fund(c.id)] == 'yes',
+      importance: importanceOf(data, c.id),
       group: c.budgetGroup,
       note: c.note,
     );
@@ -397,6 +398,7 @@ extension _ProgramsIn on _LedgerScreenState {
           inMonth: change.inMonth,
           goal: change.goal,
           fund: change.fund,
+          importance: Importance.mustHave,
           group: change.group,
           note: change.note,
         ), made: (v) => id = v);
@@ -442,6 +444,7 @@ extension _ProgramsIn on _LedgerScreenState {
           inMonth: e.inMonth,
           goal: e.goal,
           fund: e.fund,
+          importance: e.importance,
           group: change.group ?? e.group,
           note: change.note ?? e.note,
         ));

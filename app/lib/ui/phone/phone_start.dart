@@ -72,6 +72,10 @@ enum _Step {
   ready,
 }
 
+/// How taking what waits into the phone's own ledger went: in, no ledger
+/// here to take it, or it failed and is tried again.
+enum _Took { taken, noLedger, failed }
+
 /// How long the folder is given to answer before the phone stops waiting:
 /// with no signal a cloud provider may never answer at all.
 const phoneFolderPatience = Duration(seconds: 8);
@@ -125,6 +129,9 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
   /// to say writes nothing; null after a write that failed, to try again.
   String? _sent;
   Future<void> _keeping = Future.value();
+
+  /// The last take into the phone's own ledger, one at a time.
+  Future<void> _taking = Future.value();
 
   /// The key as typed, until it has opened the ledger: only a key that fits
   /// is kept (a key that didn't would be asked about on every launch).
@@ -477,12 +484,32 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
       });
       // A bank file sent from another app, before now or while open.
       unawaited(IncomingFiles.listen((file) => made.sent.value = file));
-      _store!.settle = () => _keeping;
+      _store!.keepIn = (inbox) {
+        final outbox = _outbox;
+        if (outbox == null) return;
+        try {
+          outbox.keep(inbox);
+          _saveFailing = false;
+        } catch (e) {
+          debugPrint('Keeping this phone’s entries failed: $e');
+          // What the file holds may not be what is on screen: the next look
+          // writes it again.
+          _sent = null;
+          rethrow;
+        }
+      };
+      _store!.notKept = (e) {
+        if (!_saveFailing) _record((t) => notKeptWords(t, e), e.cause);
+        _saveFailing = true;
+      };
+      _store!.settle = () => _taking;
       _store!.undoTake = (take) async {
         final source = _source;
         if (source == null) throw StateError('The phone has no ledger open');
         return source.undoTake(take, widget.now());
       };
+      _store!.takeLocked = (take) async =>
+          await _source?.takeLocked(take) ?? false;
       _store!.editRowIn = (edit) async {
         final source = _source;
         if (source == null) throw StateError('The phone has no ledger open');
@@ -690,7 +717,7 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
   /// next read.
   void _keep() {
     final store = _store, outbox = _outbox, folder = _folder;
-    if (store == null || outbox == null) return;
+    if (store == null || outbox == null || store.swapping) return;
     if (folder == null && !_onItsOwn) return;
     final inbox = store.inbox;
     final send = store.sending;
@@ -705,9 +732,8 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
     _sent = saying;
     // Kept on the phone at once: only the folder waits its turn, and a
     // folder that hangs with no signal can't cost an entry.
-    final Uint8List bytes;
     try {
-      bytes = outbox.save(inbox, send: identical(send, inbox) ? null : send);
+      outbox.keep(inbox);
       _saveFailing = false;
     } catch (e) {
       debugPrint('Keeping this phone’s entries failed: $e');
@@ -715,6 +741,14 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
       _saveFailing = true;
       _sent = null;
       return;
+    }
+    // Kept: only the folder's copy can still fail, and that is tried again.
+    Uint8List? bytes;
+    try {
+      bytes = outbox.bytesToSend(send: identical(send, inbox) ? null : send);
+    } catch (e) {
+      debugPrint('This phone’s file for the folder couldn’t be made: $e');
+      _sent = null;
     }
     final source = _source;
     final nothingToTake =
@@ -725,31 +759,21 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
       // Into the phone's own ledger at once (#526 piece 4): the change file
       // the next look writes carries it to the others, and what was taken
       // is let go of here as the ledger lists it.
+      final taking = _taking.then((_) => _take(source, store, saying));
+      _taking = taking;
+      // The folder waits its turn apart from the ledger: one that never
+      // answers mustn't hold up a change that waits for the take (#298).
       _keeping = _keeping.then((_) async {
-        try {
-          final took = await source.take(inbox, widget.now());
-          if (took != null) {
-            store.tookInto([
-              for (final e in inbox.entries) e.id,
-              for (final c in inbox.counts) c.id,
-              for (final c in inbox.categories) c.id,
-            ], took.take);
-            if (identical(_source, source) && mounted) {
-              store.snapshot = took.snapshot;
-            }
+        switch (await taking) {
+          case _Took.taken:
             if (folder != null) await _dropOwnFile(folder, inbox.device);
             unawaited(_load());
-            return;
-          }
-        } catch (e) {
-          // Kept on the phone: the next change tries again.
-          debugPrint('Taking this phone’s entries into its ledger failed: $e');
-          if (!_saveFailing) _record((t) => t.phoneProblemNotKept, e);
-          _saveFailing = true;
-          if (_sent == saying) _sent = null;
-          return;
+          case _Took.noLedger:
+            if (folder != null) {
+              await _writeOwnFile(folder, inbox, bytes, saying);
+            }
+          case _Took.failed:
         }
-        if (folder != null) await _writeOwnFile(folder, inbox, bytes, saying);
       });
       return;
     }
@@ -758,6 +782,36 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
     _keeping = _keeping.then(
       (_) => _writeOwnFile(folder, inbox, bytes, saying),
     );
+  }
+
+  /// Takes what waits, as it is when its turn comes (an entry deleted or
+  /// changed since isn't taken as it was), into the phone's own ledger.
+  Future<_Took> _take(
+    PhoneLedgerSource source,
+    PhoneStore store,
+    String saying,
+  ) async {
+    final inbox = store.inbox;
+    try {
+      final took = await source.take(inbox, widget.now());
+      if (took == null) return _Took.noLedger;
+      store.tookInto([
+        for (final e in inbox.entries) e.id,
+        for (final c in inbox.counts) c.id,
+        for (final c in inbox.categories) c.id,
+      ], took.take);
+      if (identical(_source, source) && mounted) {
+        store.snapshot = took.snapshot;
+      }
+      return _Took.taken;
+    } catch (e) {
+      // Kept on the phone: the next change tries again.
+      debugPrint('Taking this phone’s entries into its ledger failed: $e');
+      if (!_saveFailing) _record((t) => t.phoneProblemNotKept, e);
+      _saveFailing = true;
+      if (_sent == saying) _sent = null;
+      return _Took.failed;
+    }
   }
 
   /// A phone's own file of entries, which the computers took in before the
@@ -775,9 +829,10 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
   Future<void> _writeOwnFile(
     String folder,
     PhoneInbox inbox,
-    Uint8List bytes,
+    Uint8List? bytes,
     String saying,
   ) async {
+    if (bytes == null) return;
     try {
       await widget.folder.write(folder, phoneInboxName(inbox.device), bytes);
     } catch (e) {
