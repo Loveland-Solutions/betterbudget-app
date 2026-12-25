@@ -30,7 +30,7 @@ void main() {
       matchesGoldenFile('goldens/ledger.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   // The Mac window stops at 1360 wide (MainFlutterWindow.swift): there the
   // account page shows everything. A smaller screen squeezes it instead of
@@ -69,7 +69,7 @@ void main() {
       await tester.tap(find.text('Settings').first);
       await tester.pumpAndSettle();
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
   }
 
   testWidgets('sidebar sections: the one you are in expands', (tester) async {
@@ -92,7 +92,7 @@ void main() {
     expect(find.text('Cash wallet'), findsOneWidget);
     expect(find.text('Spending'), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('in the smallest window every page is in sight under the '
       'accounts, which scroll by themselves', (tester) async {
@@ -238,7 +238,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Sak'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('the date field opens a calendar; typing still works', (
     tester,
@@ -287,7 +287,7 @@ void main() {
     expect(find.text('October 2026'), findsNothing);
     expect(find.widgetWithText(TextField, '2026.10.03'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets(
     'Confirm opens the payment to check its amount; early posts today',
@@ -350,6 +350,7 @@ void main() {
       expect(find.textContaining('next of 4 scheduled'), findsOneWidget);
       await tidy(tester, db);
     },
+    tags: 'picture',
   );
 
   testWidgets('a toast can only undo while its action is the newest', (
@@ -605,7 +606,7 @@ void main() {
     expect(find.text('Nothing scheduled'), findsNothing);
     expect(find.text('Sakura Coffee'), findsNothing); // posted rows hidden
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('the bill count lists every bill before payday', (tester) async {
     final db = await pumpLedger(tester);
@@ -642,7 +643,7 @@ void main() {
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Sakura Coffee'), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a category typed without its emoji is the one with it (#486)', (
     tester,
@@ -725,7 +726,7 @@ void main() {
     );
     await mouse.removePointer();
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a balance too wide for the sum shrinks all three amounts', (
     tester,
@@ -891,7 +892,7 @@ void main() {
     expect(marks(Cleared.cleared), 0);
     expect(marks(Cleared.reconciled), greaterThan(0));
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('the line chosen and the line pointed at look different; cash '
       'has one number', (tester) async {
@@ -915,7 +916,7 @@ void main() {
     );
     await mouse.removePointer();
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('rows in Not categorized get a tab while there are any', (
     tester,
@@ -989,7 +990,7 @@ void main() {
     expect(find.text('POS 4417'), findsOneWidget);
     expect(find.text('Sakura Coffee'), findsWidgets);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('clicking a row shows its actions under it', (tester) async {
     final db = await pumpLedger(tester);
@@ -1028,7 +1029,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Delete'), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('no key deletes a row; Delete on its bar or its right-click '
       'menu does, and a reconciled row offers neither (#750)', (tester) async {
@@ -1589,7 +1590,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Last reconciled on 09.10'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   group('keys and the mouse (#162)', () {
     Future<void> undoKey(WidgetTester tester) async {
@@ -2029,5 +2030,5 @@ void main() {
     // Back, chosen as it was, and locked by its statement again.
     expect(find.textContaining('can still change'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 }

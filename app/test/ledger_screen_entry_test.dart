@@ -53,7 +53,7 @@ void main() {
       expect(find.text('Enter a payee'), findsOneWidget);
       expect(find.text('Sakura Coffee'), findsOneWidget); // nothing added yet
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('amount first, payee last, Enter in payee adds it', (
       tester,
@@ -143,7 +143,7 @@ void main() {
       expect(litGlowFinder, findsNothing);
       expect(find.text('Modern Nomads'), findsOneWidget);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('a row saved from Edit lights up too (#546)', (tester) async {
       final db = await pumpLedger(tester);
@@ -333,6 +333,7 @@ void main() {
         expect(find.text('−₮30,000.00', findRichText: true), findsWidgets);
         await tidy(tester, db);
       },
+      tags: 'picture',
     );
 
     testWidgets('a row opening into the editor grows, then shrinks back', (
@@ -623,7 +624,7 @@ void main() {
     expect(find.byKey(const ValueKey('split-card')), findsNothing);
     expect(find.widgetWithText(TextField, 'Groceries'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('the Category list opens whole on every click, narrows as '
       'typed, and closes on a click off it or Esc (#548, #555)', (
@@ -827,7 +828,7 @@ void main() {
       matchesGoldenFile('goldens/rupiah_entry.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a sum in Amount: Add with a payee missing keeps saying so, '
       'and the box shows the answer (#547)', (tester) async {
@@ -1043,7 +1044,7 @@ void main() {
     expect(row.categoryLabel, 'Groceries');
     expect(row.amount, -13550000);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('split parts: a failed Add leaves Amount as it was; the fill '
       'waits while another part is typed; Enter in the last part adds '
@@ -1468,7 +1469,7 @@ void main() {
       ('Clothing', 3750000),
     ]);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a split shows its shares unrounded, then its memo; search '
       'finds it by a line', (tester) async {
@@ -1545,7 +1546,7 @@ void main() {
     expect(find.text('Type a payee'), findsNothing); // transfers need none
     expect(find.text('Type an amount'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('Move to puts a row in another account, and undoes', (
     tester,
@@ -1595,7 +1596,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('move-to')), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('the editor has Delete in its bottom right corner; a '
       'reconciled row\'s asks first (#776, #778)', (tester) async {

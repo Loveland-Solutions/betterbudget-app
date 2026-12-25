@@ -174,7 +174,7 @@ void main() {
     expect(key('forecast-pick-1'), findsOneWidget);
     expect(key('forecast-pick-2'), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a click on a bar shows its sum in place of the transactions, '
       'and another brings them back', (tester) async {
@@ -215,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(key('forecast-sum'), findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a payment of millions: said under the bars, under the account '
       'and beside Ledger from another page', (tester) async {
@@ -267,7 +267,7 @@ void main() {
       matchesGoldenFile('goldens/ledger_runs_out_tag.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a shortfall past the bars shown is still said', (tester) async {
     final db = await pumpLedger(tester);
@@ -305,7 +305,7 @@ void main() {
       matchesGoldenFile('goldens/projected_balance_small.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('warn under an amount: the bar turns amber (#407)', (
     tester,
@@ -341,5 +341,5 @@ void main() {
     await tapAndWait(tester, find.text('Turn off the warning'));
     expect(find.text('Warn under…'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 }

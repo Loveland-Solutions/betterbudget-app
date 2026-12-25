@@ -186,7 +186,7 @@ void main() {
         matchesGoldenFile('goldens/payees.png'),
       );
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('Delete stops it; rows already filed stay; undo and redo', (
       tester,
@@ -726,7 +726,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('a payee can be money moved to another account: its list '
         'offers the others, not its own, and Save says so (#117)', (

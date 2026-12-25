@@ -125,7 +125,7 @@ void main() {
       find.byKey(const ValueKey('problems-send-feedback')),
       findsOneWidget,
     );
-  });
+  }, tags: 'picture');
 
   group('another phone or computer (#534 piece 4)', () {
     Future<(PhoneStore, FakeShare)> pumpShare(WidgetTester tester) async {
@@ -212,7 +212,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(fake.backs, 1);
       expect(find.byKey(const ValueKey('move-to-folder')), findsOneWidget);
-    });
+    }, tags: 'picture');
 
     testWidgets('a folder that holds a ledger is asked about: Cancel moves '
         'nothing, Replace it moves over it', (tester) async {
@@ -478,7 +478,7 @@ void main() {
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(fake.undone, 1);
-    });
+    }, tags: 'picture');
 
     testWidgets('a backup the phone refuses says why, and nothing is asked', (
       tester,
@@ -617,7 +617,7 @@ void main() {
       for (var i = 1; i < order.length; i++) {
         expect(top(order[i]), greaterThan(top(order[i - 1])), reason: order[i]);
       }
-    });
+    }, tags: 'picture');
 
     testWidgets('a phone on a computer\'s folder has no Start over', (
       tester,
@@ -661,7 +661,7 @@ void main() {
         find.byType(PhoneApp),
         matchesGoldenFile('goldens/phone_budget_light.png'),
       );
-    });
+    }, tags: 'picture');
 
     testWidgets('Монгол puts the phone in Mongolian', (tester) async {
       final (_, _, _, language) = await pumpSettings(tester);

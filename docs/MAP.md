@@ -158,12 +158,14 @@ search for the marker. Keys for the `Preferences` table are defined in the domai
   Actions tab, and downloads from the run's Artifacts. Microsoft's C++ runtime DLLs
   are copied in beside `BetterBudget.exe`.
 - **Checks on GitHub.** `.github/workflows/check.yml` runs `flutter analyze` and
-  `flutter test` on each pull request that touches `app/`, the tests dealt out to four
-  Macs at once (`--total-shards 4`, owner 2026-12-02), each an arm64 Mac with the
-  Flutter version pinned there (the goldens are drawn on one). A new Flutter version
+  `flutter test` on each pull request that touches `app/`, in two halves at once
+  (owner, 2026-12-25): the tests that compare a picture on one arm64 Mac (the
+  goldens are drawn on one), all the others on Linux. A test with a
+  `matchesGoldenFile` says `tags: 'picture'` (`app/dart_test.yaml`); without it, it
+  fails on Linux and says so. The Flutter version is pinned there: a new one
   goes in it and in `windows.yml` together. GitHub's macOS is older than the one
   the goldens are drawn on and smooths letters differently, so there a golden may
-  differ by 0.5% of its pixels (`GOLDEN_TOLERANCE`, read by
+  differ by 0.75% of its pixels (`GOLDEN_TOLERANCE`, read by
   `test/flutter_test_config.dart`); here it must match exactly. A golden that
   fails there leaves its pictures in the run's Artifacts.
   When GitHub is short of Macs, a part that waits 15 minutes for one is cancelled

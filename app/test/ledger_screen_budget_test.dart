@@ -141,7 +141,7 @@ void main() {
       expect(await nameOf(groceries), '🍎 Groceries');
       await mouse.removePointer();
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets("the figure at the top of Budget can be highlighted with "
         'the mouse and copied; a click elsewhere lets go of it (owner, '
@@ -330,7 +330,7 @@ void main() {
       final h = data.budgetAmounts.firstWhere((b) => b.categoryId == health);
       expect((h.amount, h.date), (7000000, DateTime(2026, 9)));
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('the Spending tab in sections by type, bills soonest due '
         'first (#469)', (tester) async {
@@ -833,7 +833,7 @@ void main() {
       await reload();
       expect(data.plans[clothing]!.amount, 60000000);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('Custom…: the second Tuesday of the month, three times', (
       tester,
@@ -937,7 +937,7 @@ void main() {
       expect(Budget.dueAfter(weekly, 0), DateTime(2026, 10, 15));
       expect(Budget.dueAfter(weekly, 1), DateTime(2026, 10, 26));
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('a bill twice a month: both days asked for, and shown again', (
       tester,
@@ -1037,7 +1037,7 @@ void main() {
       expect(data.plans[tuition]!.due, DateTime(y, 3, 15));
       expect(data.plans[tuition]!.monthDays, [1, 15]);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets(
       'an end before the first payment is said under it, and still saves (#800)',
@@ -1392,7 +1392,7 @@ void main() {
       expect(data.plans[gifts]!.once, {sep: 8000000});
 
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets(
       'clearing a month from the Total row, undone with ⌘Z (#100, #762)',
@@ -1502,6 +1502,7 @@ void main() {
         expect(assigned(), 0);
         await tidy(tester, db);
       },
+      tags: 'picture',
     );
 
     testWidgets(
@@ -1726,6 +1727,7 @@ void main() {
         expect(over(), '₮350,000');
         await tidy(tester, db);
       },
+      tags: 'picture',
     );
 
     testWidgets('transactions with no category are counted beside Ledger, and '
@@ -1884,7 +1886,7 @@ void main() {
       await settle(tester);
       expect(await given(), 15000000);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('what a row brought in from the month before is said when '
         'what’s left is pointed at, with no column (#856)', (tester) async {
@@ -2317,7 +2319,7 @@ void main() {
       expect(data.budgetAmounts.single.amount, 12000);
       expect(data.prefs['budget.from.$insurance'], isNull);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('money in still in Not categorized is said under Income, and '
         'shows its rows (#182)', (tester) async {
@@ -2501,7 +2503,7 @@ void main() {
     await show();
     expect(left, findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
   testWidgets('a yearly goal after its date with nothing of it left: the '
       'forecast still expects the rest, and "I\'m done spending" ends it '
       '(#819)', (tester) async {
@@ -2606,5 +2608,5 @@ void main() {
     await show();
     expect(left, findsNothing);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 }

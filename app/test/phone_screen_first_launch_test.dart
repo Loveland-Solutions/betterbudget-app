@@ -113,7 +113,7 @@ void main() {
         find.byType(PhoneFrame),
         matchesGoldenFile('goldens/phone_demo.png'),
       );
-    });
+    }, tags: 'picture');
 
     testWidgets('a phone with no ledger asks how to start, as the computer '
         'does; Open ledger takes the key, then the folder, then Ledger', (
@@ -164,7 +164,7 @@ void main() {
       expect(find.text('From your computer today 13:30'), findsOneWidget);
       expect(find.text('₮148,000'), findsOneWidget);
       expect(sameBytes(s.keys.kept!, deriveDataKey(key)), isTrue);
-    });
+    }, tags: 'picture');
 
     testWidgets('the next launch goes straight to Ledger', (tester) async {
       final keys = FakeKeys()..kept = deriveDataKey(RecoveryKey.generate());
@@ -260,7 +260,7 @@ void main() {
       expect(folder.asked, isEmpty);
       // The copied key is cleared from the clipboard a minute later.
       await tester.pump(const Duration(minutes: 1));
-    });
+    }, tags: 'picture');
 
     testWidgets('Restore from backup takes the key, then the file, and opens '
         'it on the phone; a backup the key doesn’t open says so in the row', (
@@ -421,7 +421,7 @@ void main() {
       await settle();
       expect(data.prefs[SetupKeys.done], isNull);
       expect(find.text('The money in your accounts on 10.01'), findsOneWidget);
-    });
+    }, tags: 'picture');
 
     group('a way that is left part way (from the review of #534)', () {
       File mark(Directory dir) =>

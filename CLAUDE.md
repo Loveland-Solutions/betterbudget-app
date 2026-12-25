@@ -148,11 +148,13 @@ untenable", after one feature cost about 70 minutes of test runs). The rule:
    only that test's goldens; look at the PNGs you changed in `test/goldens/`. A change
    that moves every page's picture (the top of a page, a font, a color) is the one case
    for `--update-goldens` over a whole file, once.
+   A test that compares a picture says `tags: 'picture'`, so GitHub runs it on a Mac.
 4. **The whole suite once per pull request**, plain (`cd app && flutter test`, into a
    log, in the background), after the owner has the app in hand, and not again for a
    follow-up fix unless it touched something the named tests don't cover. Don't build
    the app while it runs: the two together took 20 minutes. On "ship it", merge on
-   that one local pass; GitHub runs the suite again on four Macs.
+   that one local pass; GitHub runs the suite again, the pictures on a Mac and the rest
+   on Linux.
 
 Also before a PR:
 

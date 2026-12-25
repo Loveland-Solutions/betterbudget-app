@@ -94,7 +94,7 @@ void main() {
     await settle(tester);
     expect(find.text('Last reconciled on 09.10'), findsOneWidget);
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a difference nobody can find goes in as an adjustment', (
     tester,
@@ -159,7 +159,7 @@ void main() {
       matchesGoldenFile('goldens/ledger_card.png'),
     );
     await tidy(tester, db);
-  });
+  }, tags: 'picture');
 
   testWidgets('a past reconcile can be undone from its rows, then redone', (
     tester,

@@ -148,7 +148,7 @@ void main() {
       final ledger = await tester.runAsync(db.loadLedger);
       expect(ledger!.paySchedules, isEmpty);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('what the budget plans to spend is a band on the chart '
         'and its own part of the key line', (tester) async {
@@ -203,7 +203,7 @@ void main() {
         findsWidgets,
       );
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('the Spending chip opens the worst case: what is left '
         'goes out at once (#760)', (tester) async {
@@ -274,7 +274,7 @@ void main() {
       expect(data.prefs['forecast.atOnce'], isNull);
       expect(find.textContaining('all at once'), findsNothing);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('the Funds box: the keyboard ticks, and the band lists what '
         'it holds (#760)', (tester) async {
@@ -426,7 +426,7 @@ void main() {
         matchesGoldenFile('goldens/forecast_budgeted_card.png'),
       );
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('with bills, the chart names its amounts', (tester) async {
       final db = await pumpLedger(tester);
@@ -452,7 +452,7 @@ void main() {
         matchesGoldenFile('goldens/forecast_labeled.png'),
       );
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('twice a month: an advance, then the rest', (tester) async {
       final db = await pumpLedger(tester);
@@ -555,7 +555,7 @@ void main() {
         (day: 25, amount: 160000000),
       ]);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets(
       '“I don’t have regular pay” stops the asking; Settings undoes it',
@@ -647,7 +647,7 @@ void main() {
       expect(find.byKey(const ValueKey('pay-amount')), findsOneWidget);
       expect(find.byKey(const ValueKey('pay-category')), findsNothing);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('pay that varies, confirmed under the estimate', (
       tester,
@@ -1366,6 +1366,7 @@ void main() {
         expect(title(), 'This pay period · 09.11–09.24');
         await tidy(tester, db);
       },
+      tags: 'picture',
     );
 
     testWidgets(
@@ -1937,7 +1938,7 @@ void main() {
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts()[groceries], 91000000);
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
 
     testWidgets('a move to a category by a pay lands in one of its pays', (
       tester,
@@ -2077,6 +2078,6 @@ void main() {
       data = (await tester.runAsync(db.loadLedger))!;
       expect(amounts(), {groceries: 230000000});
       await tidy(tester, db);
-    });
+    }, tags: 'picture');
   });
 }

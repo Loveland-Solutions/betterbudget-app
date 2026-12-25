@@ -220,6 +220,6 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/restore_since_$locale.png'),
       );
-    });
+    }, tags: 'picture');
   }
 }
