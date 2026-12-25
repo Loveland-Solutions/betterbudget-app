@@ -160,7 +160,8 @@ search for the marker. Keys for the `Preferences` table are defined in the domai
 - **Checks on GitHub.** `.github/workflows/check.yml` runs `flutter analyze` and
   `flutter test` on each pull request that touches `app/`, in two halves at once
   (owner, 2026-12-25): the tests that compare a picture on one arm64 Mac (the
-  goldens are drawn on one), all the others on Linux. A test with a
+  goldens are drawn on one), all the others on Linux and again on Windows, where the
+  Windows app is built too (#880). A test with a
   `matchesGoldenFile` says `tags: 'picture'` (`app/dart_test.yaml`); without it, it
   fails on Linux and says so. The Flutter version is pinned there: a new one
   goes in it and in `windows.yml` together. GitHub's macOS is older than the one

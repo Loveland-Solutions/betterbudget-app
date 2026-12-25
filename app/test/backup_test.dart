@@ -89,18 +89,23 @@ void main() {
     final old = File('${folder.path}/betterbudget-20260916-070000.sqlite');
     await db.copyTo(old.path);
     expect(await backups.automaticIfDue(today), isNull);
-    expect((await backups.automatic()).single.path, old.path);
+    expect((await backups.automatic()).single.uri, old.uri);
 
     for (var d = 1; d <= 2; d++) {
       final made = await backups.automaticIfDue(today.add(Duration(days: d)));
       expect(made!.path, endsWith('.betterbudget'));
     }
     // The newest two, and the first of the month, which is the old one.
-    expect((await backups.automatic()).map((f) => f.path.split('/').last), [
-      'betterbudget-20260918-093000.betterbudget',
-      'betterbudget-20260917-093000.betterbudget',
-      'betterbudget-20260916-070000.sqlite',
-    ]);
+    expect(
+      (await backups.automatic()).map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
+      [
+        'betterbudget-20260918-093000.betterbudget',
+        'betterbudget-20260917-093000.betterbudget',
+        'betterbudget-20260916-070000.sqlite',
+      ],
+    );
   });
 
   test('one automatic copy a day, the newest kept', () async {
@@ -127,7 +132,7 @@ void main() {
     }
     final kept = await backups.automatic();
     // The newest 3, and the first of the month.
-    expect(kept.map((f) => f.path.split('/').last), [
+    expect(kept.map((f) => f.path.split(RegExp(r'[/\\]')).last), [
       'betterbudget-20260920-093000.betterbudget',
       'betterbudget-20260919-093000.betterbudget',
       'betterbudget-20260918-093000.betterbudget',
@@ -151,7 +156,7 @@ void main() {
     File('${folder.path}/betterbudget-20260916-080000.sqlite.tmp')
         .writeAsStringSync('half a copy');
     expect(await backups.automaticIfDue(today), isNotNull);
-    expect(folder.listSync().map((f) => f.path.split('/').last), [
+    expect(folder.listSync().map((f) => f.path.split(RegExp(r'[/\\]')).last), [
       'betterbudget-20260916-093000.betterbudget',
     ]);
   });
@@ -250,7 +255,7 @@ void main() {
       expect(
         (await backups.folder())!
             .listSync()
-            .map((f) => f.path.split('/').last)
+            .map((f) => f.path.split(RegExp(r'[/\\]')).last)
             .where((n) => n.startsWith('incoming-')),
         isEmpty,
       );
@@ -578,7 +583,7 @@ void main() {
       final saves =
           (await backups.folder())!
               .listSync()
-              .map((f) => f.path.split('/').last)
+              .map((f) => f.path.split(RegExp(r'[/\\]')).last)
               .where((n) => n.startsWith('before-restore-'))
               .toList()
             ..sort();
@@ -619,7 +624,7 @@ void main() {
       await backups.discard(await backups.inspect(fine.path, today));
       expect(
         (await backups.folder())!.listSync().where(
-          (f) => f.path.split('/').last.startsWith('incoming-'),
+          (f) => f.path.split(RegExp(r'[/\\]')).last.startsWith('incoming-'),
         ),
         isEmpty,
       );

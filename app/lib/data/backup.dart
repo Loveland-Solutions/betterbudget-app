@@ -932,6 +932,7 @@ class Backups {
     return DateTime(p[0], p[1], p[2], p[3], p[4], p[5]);
   }
 
-  static String _basename(String path) =>
-      path.substring(path.lastIndexOf(Platform.pathSeparator) + 1);
+  /// Not by looking for the system's own separator: a path made here ends in
+  /// `/name` on Windows too, where the folder is listed as `\name` (#880).
+  static String _basename(String path) => File(path).uri.pathSegments.last;
 }
