@@ -93,8 +93,12 @@ void main() {
       // pick of sketch A, 2026-12-19): the line is amber below it, on the
       // computer's chart and the phone's, and the phone's Accounts line.
       'phone_account.dart',
-      // The same amount: a Projected Balance bar under it is amber.
+      // The amount the person asked to be warned under (#407, the owner's
+      // pick of sketch A, 2026-12-19): a Projected Balance bar under it is
+      // amber, on the computer and the phone, as is the line that names the
+      // day.
       'projected_balance.dart',
+      'phone_projected.dart',
     };
     final using = [
       for (final f in Directory('lib/ui').listSync(recursive: true))
