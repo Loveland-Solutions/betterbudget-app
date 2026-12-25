@@ -1037,7 +1037,7 @@ class WordsEn extends Words {
   String get ledgerEraseEverything => 'Erase everything';
 
   @override
-  String get ledgerSearchHint => 'Search payee, memo, amount';
+  String get ledgerSearchHint => 'Payee, memo, amount';
 
   @override
   String ledgerPeriodChip(String period, String start, String end) {

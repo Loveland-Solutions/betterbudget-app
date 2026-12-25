@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-25** · version 0.206.2 · schema v29 · 1912 tests pass
+**Last updated: 2026-12-25** · version 0.206.3 · schema v29 · 1914 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:

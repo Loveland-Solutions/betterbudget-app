@@ -822,57 +822,82 @@ class _RegisterState extends State<_RegisterScreen>
               )
             : Row(
                 children: [
-                  Flexible(
-                    child: Text(
-                      t.ledgerSectionLedger,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: onest(22, weight: 600, color: Mid.ink),
+                  // The title whole, and the account's name in what's left:
+                  // a Spacer took half the room and cut the title (#883).
+                  // Very large text shrinks to leave the name some.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 100),
+                    child: Shrink(
+                      Text(
+                        t.ledgerSectionLedger,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: onest(22, weight: 600, color: Mid.ink),
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  PopupMenuButton<int?>(
-                    key: const ValueKey('register-account'),
-                    color: Mid.raised,
-                    onSelected: (id) => setState(() {
-                      _account = id;
-                      _open = null;
-                    }),
-                    itemBuilder: (_) => [
-                      PopupMenuItem<int?>(
-                        value: null,
-                        child: Text(
-                          t.ledgerAllAccounts,
-                          style: onest(16, color: Mid.ink),
-                        ),
-                      ),
-                      for (final a in accounts)
-                        PopupMenuItem<int?>(
-                          value: int.tryParse(a.id),
-                          child: Text(a.name, style: onest(16, color: Mid.ink)),
-                        ),
-                    ],
-                    child: Container(
-                      height: 40,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: Mid.card,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 130),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: PopupMenuButton<int?>(
+                        key: const ValueKey('register-account'),
+                        color: Mid.raised,
+                        onSelected: (id) => setState(() {
+                          _account = id;
+                          _open = null;
+                        }),
+                        itemBuilder: (_) => [
+                          PopupMenuItem<int?>(
+                            value: null,
                             child: Text(
-                              chosen?.name ?? t.ledgerAllAccounts,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: onest(15, weight: 600, color: Mid.ink),
+                              t.ledgerAllAccounts,
+                              style: onest(16, color: Mid.ink),
                             ),
                           ),
-                          Icon(Icons.arrow_drop_down_rounded, color: Mid.ink2),
+                          for (final a in accounts)
+                            PopupMenuItem<int?>(
+                              value: int.tryParse(a.id),
+                              child: Text(
+                                a.name,
+                                style: onest(16, color: Mid.ink),
+                              ),
+                            ),
                         ],
+                        child: Container(
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: Mid.card,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 130,
+                                  ),
+                                  child: Text(
+                                    chosen?.name ?? t.ledgerAllAccounts,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: onest(
+                                      15,
+                                      weight: 600,
+                                      color: Mid.ink,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.arrow_drop_down_rounded,
+                                color: Mid.ink2,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),

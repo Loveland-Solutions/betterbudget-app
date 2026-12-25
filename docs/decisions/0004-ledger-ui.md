@@ -10713,3 +10713,12 @@ The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500
   (`income.payFor.<row>`). It says income, not pay: not all income is a salary.
 - **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
   was typed for stops waiting beside it. One Undo for both.
+
+## Words cut off with room beside them (2026-12-25, #883)
+
+- **The phone's Ledger title is whole** at 360 wide: the account's name takes what is left
+  beside it, and is the one cut when it is long. A blank gap had been taking half the room.
+- **The search box says "Payee, memo, amount"**, not "Search payee, memo, amo…": the
+  magnifying glass already says search, as the Mongolian hint does without the word. A
+  wider box would have made the tabs beside it smaller.
+- **"Add interest rate" fits** on Savings: its column is a little wider.
