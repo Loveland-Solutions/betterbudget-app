@@ -80,7 +80,7 @@ void main() {
     await convertPlainFileInPlace(file, key);
     expect(await isPlainSqliteFile(file), isFalse);
     expect(
-      dir.listSync().map((f) => f.path.split('/').last),
+      dir.listSync().map((f) => f.path.split(RegExp(r'[/\\]')).last),
       unorderedEquals(['tidy.sqlite']),
     );
   });

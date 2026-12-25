@@ -50,18 +50,16 @@ class ProjectedBalance extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final today = bars.today;
-    final says = [
-      for (final w in barsWarns(t, bars, floor, (v) => roundedIn(context, v)))
-        (
-          w.short ? 'projected-says' : 'projected-under',
-          w.says,
-          w.short ? Mid.coral : Mid.gold,
-          () => onBar(w.bar),
-        ),
-    ];
-    if (says.isEmpty && onAddPay != null) {
-      says.add(('projected-says', t.barsAddPay, Mid.blue, onAddPay!));
-    }
+    final warns = barsWarn(t, bars, floor, (v) => roundedIn(context, v));
+    final (String, Color, VoidCallback)? says = warns != null
+        ? (
+            warns.says,
+            warns.short ? Mid.coral : Mid.gold,
+            () => onBar(warns.bar),
+          )
+        : onAddPay != null
+        ? (t.barsAddPay, Mid.blue, onAddPay!)
+        : null;
     return Column(
       key: const ValueKey('projected-balance'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,39 +93,32 @@ class ProjectedBalance extends StatelessWidget {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  for (final (i, (name, words, color, onTap))
-                      in says.indexed) ...[
-                    if (i > 0) const SizedBox(width: 18),
-                    Flexible(
+              child: says == null
+                  ? const SizedBox()
+                  : Align(
+                      alignment: Alignment.centerLeft,
                       child: Hoverable(
-                        key: ValueKey(name),
-                        onTap: onTap,
+                        key: const ValueKey('projected-says'),
+                        onTap: says.$3,
                         builder: (hover) => Text(
-                          words,
+                          says.$1,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style:
                               onest(
                                 14.5,
                                 weight: 600,
-                                color: color,
+                                color: says.$2,
                                 tabular: true,
                               ).copyWith(
                                 decoration: hover
                                     ? TextDecoration.underline
                                     : null,
-                                decorationColor: color,
+                                decorationColor: says.$2,
                               ),
                         ),
                       ),
                     ),
-                  ],
-                ],
-              ),
             ),
             const SizedBox(width: 12),
             Text(t.barsNote, style: onest(11.5, color: Mid.ink2)),

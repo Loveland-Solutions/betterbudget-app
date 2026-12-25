@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/budget_amounts.dart';
@@ -5,6 +7,7 @@ import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/phone.dart';
+import 'package:betterbudget/domain/row_ready.dart' show askedOf;
 import 'package:betterbudget/ui/language.dart';
 import 'package:betterbudget/ui/plan_form.dart' show planNote;
 import 'package:drift/native.dart';
@@ -223,6 +226,31 @@ void main() {
     expect(b.cameIn[salary], {Currency.mnt: 420000000});
     expect(b.notAssigned, 420000000);
     expect(b.pools.first.income, 420000000);
+  });
+
+  test('assigned more than was spent, and still nothing left: the period '
+      'before was overspent', () {
+    final o = of(
+      ledger(
+        rows: [
+          move(DateTime(2026, 9, 20), checking, food, 5000000),
+          move(DateTime(2026, 10, 5), checking, food, 2000000),
+        ],
+        amounts: [
+          put(dining, DateTime(2026, 9, 1), 100000),
+          put(food, DateTime(2026, 10, 1), 7000000),
+        ],
+      ),
+      oct,
+    );
+    final line = o.lines[food]!;
+    expect(line.fromBefore, -5000000);
+    expect(line.assigned, 7000000);
+    expect(line.spent, 2000000);
+    expect(line.left, 0);
+    expect(line.fromBefore + line.assigned - line.spent, line.left);
+    // No plan, so the row says no "of".
+    expect(askedOf(o, food), isNull);
   });
 
   test('overspending carries as minus into the next period', () {
@@ -1999,9 +2027,12 @@ void main() {
         today: today,
       ).lines[coffee]!;
       // Loose enough for a busy machine: GitHub's took 289 and 311 ms where
-      // a Mac takes well under 100 (#505). A walk that redoes every week
+      // a Mac takes well under 100 (#505), and its Windows 2578. A walk that redoes every week
       // for each week is many times past this.
-      expect(watch.elapsedMilliseconds, lessThan(1500));
+      expect(
+        watch.elapsedMilliseconds,
+        lessThan(Platform.isWindows ? 8000 : 1500),
+      );
       // Twenty years of weeks, about ₮5,000 each.
       expect(l.plan!.each, inInclusiveRange(490000, 500000));
     });

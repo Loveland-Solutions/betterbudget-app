@@ -6,7 +6,6 @@ import 'package:betterbudget/ui/balance_header.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -277,42 +276,6 @@ void main() {
     expect(find.textContaining('Runs out on'), findsNWidgets(2));
     await tapAndWait(tester, key('projected-says'));
     expect(key('forecast-sum'), findsOneWidget);
-    await tidy(tester, db);
-  });
-
-  testWidgets('a nearer day under the amount is said before the day it runs '
-      'out, and each opens its own sum (#874)', (tester) async {
-    final db = await pumpLedger(tester, size: const Size(1360, 760));
-    await paid(tester, db);
-    await tuition(tester, db, DateTime(2027, 2, 3));
-    final checking = (await tester.runAsync(db.loadLedger))!.accounts.values
-        .firstWhere((a) => a.name == 'TDB Checking')
-        .id;
-    await tester.runAsync(
-      () => db.setPreference(ForecastFloor.keyOf(checking), '350000000'),
-    );
-    await settle(tester);
-    // Under the bars and in the sidebar, whole in the smallest window.
-    expect(find.textContaining('Under ₮3,500,000 '), findsNWidgets(2));
-    expect(find.textContaining('Runs out on'), findsNWidgets(2));
-    for (final name in ['projected-under', 'projected-says']) {
-      final line = tester.renderObject<RenderParagraph>(
-        find.descendant(of: key(name), matching: find.byType(RichText)),
-      );
-      expect(line.didExceedMaxLines, isFalse);
-    }
-    expect(
-      tester.getTopLeft(key('runs-under-$checking')).dy,
-      lessThan(tester.getTopLeft(key('runs-out-$checking')).dy),
-    );
-    // The tuition is in the sum of the day it runs out, not the nearer one.
-    await tapAndWait(tester, key('runs-under-$checking'));
-    expect(key('forecast-sum'), findsOneWidget);
-    expect(inSum('School tuition'), findsNothing);
-    await tapAndWait(tester, key('runs-out-$checking'));
-    expect(inSum('School tuition'), findsOneWidget);
-    await tapAndWait(tester, key('projected-under'));
-    expect(inSum('School tuition'), findsNothing);
     await tidy(tester, db);
   });
 

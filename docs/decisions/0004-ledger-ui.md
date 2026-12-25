@@ -59,7 +59,7 @@ be quietly undone.
   already means "what you click". Rejected: sun yellow (too close to gold, which means
   reconciled or scheduled) and green (it means money in). There is no red token now.
 - The sidebar has its own constants (`Mid.side*`, `Mid.sun`) because it is dark in
-  both modes; the wordmark uses them too. The macOS title bar follows the page color
+  both modes; the wordmark uses them too. The title bar follows the page color, on a Mac and on Windows 11 (Windows 10 has only a dark or a light one; #880)
   over a `betterbudget/window` channel.
 
 - Brand colors were measured from the pixels of `assets/logo/logo-english.png`: navy
@@ -2276,8 +2276,15 @@ it should." An account page ran out of room at the old 1200-wide minimum
 - **The window stops at 1360 × 760**, where the header's key sits whole
   beside the forecast and the payee column can be read. On a screen smaller
   than that the window gets what the screen has.
-- **Where a window can still be smaller** (such a screen, or Windows and
-  Linux until their windows stop too), the whole app is drawn at 1360 × 760
+- **Windows' window does the same** (0.207.1, #880): it opens at 1440 × 900 in the
+  middle of the screen and stops at 1360 × 760. Until then it opened at
+  1280 × 720, so the app was always drawn shrunk there. Built before the owner
+  was asked; approved by them 2026-12-25 ("Match the Mac this way on Windows":
+  "Yes, all of it"), with three things the Mac has no example of: Windows 10's
+  title bar is plain dark or light, switching Windows' own light or dark leaves
+  the title bar as the app's, and a window dragged to a screen with different
+  scaling and too little room is cut to fit it.
+- **Where a window can still be smaller** (such a screen, or Linux), the whole app is drawn at 1360 × 760
   and shrunk to fit (`FitWindow`). Nothing is cut off or striped.
 - **The register's Category, Amount and Balance columns are narrower** (190,
   156, 156; were 220, 170, 170), so the payee has the room.
@@ -10525,10 +10532,7 @@ should also be able to collapse the top section with the balance, etc."
   sixty days ahead along the old line.
 - **The nearer of the two warnings isn't lost** (review): when the day under the Warn under
   amount comes before the day it runs out, the phone says both, the nearer first, on Ledger
-  and on Accounts. The computer does too (#874): side by side under the bars, one under the
-  other in the sidebar, each a click to its own sum.
-- **Late pay, and pay due today, is explained in every bar's sum** (#874), not only the
-  first: none of them counts it.
+  and on Accounts. The computer still says only "Runs out on".
 - A whole ledger taken in from the folder leaves what this device has collapsed as it was
   (`SyncKeys.shown`).
 
@@ -10557,8 +10561,10 @@ bar, and it came back with one plain meaning, on As needed only (below).
   tick, "September's part is in", "₮8,000 under plan" and "building up" are gone from
   Budget's rows. This takes back the bars of #241, #460 and #465 and the words of #764 and
   #774. "Late", "Skipped", "paid 12.05" and "not paid yet" stay: no amount says them.
-- **Each section names its amount**: **Left to spend before 10.01** (the day the next
-  period starts), **Set aside so far** for Recurring payments, **Saved so far** for Savings
+- **Each section names its amount**: **Available** ("Left to spend before 10.01" at first;
+  the owner, 2026-12-25: "let's change 'Left to spend...' to 'Available'", and "Assigned
+  this pay period" to **Assigned** too; a month's page and a
+  period that is over say the same, and so does the phone's opened row), **Set aside so far** for Recurring payments, **Saved so far** for Savings
   goals and the Safety net. On the phone the title is at the right of the section's name,
   and the page is titled Budget.
 - **Assigned says what this period was to assign**: "₮100,000 of ₮217,700" (the owner: "I
@@ -10579,6 +10585,14 @@ bar, and it came back with one plain meaning, on As needed only (below).
 - **What came from the period before has no column** ("I don't think this column is
   necessary", undoing 2026-11-26's): it's said when Left is pointed at, "Includes ₮300,000
   from before 09.16", and in the phone's opened row.
+- **A category that began the period overspent says so** in small gray words by its name,
+  "started -₮50,000", on the computer. On the phone it stands across from the assigned amount,
+  where a payment has its date, so the row is no taller ("can we afford the real estate on a
+  phone?"); under the name, and only in the row tapped open, were not picked. The owner, of a row with nothing left
+  though more was assigned than spent: "This is confusing to me… Is this because it's not
+  showing what it was at the beginning of the month?" (2026-12-25). Picked over a Started
+  with column on every row, and over leaving it to the hover. Money carried in isn't said,
+  nor the overspending while Available still says the same amount.
 - **The phone's sum is one line**, Left to assign or Over-allocated, that opens to the rest.
 
 Claude's calls, along the owner's rule that a budget never says there is more than there
@@ -10586,7 +10600,10 @@ is:
 
 - Whole tugriks, money that's there rounded down and money gone or asked for up. Other
   currencies keep their cents.
-- Nothing is green while the budget is over-allocated: a whole bar is gray then.
+- Amounts assigned, set aside and saved aren't green while the budget is over-allocated.
+  An As needed row's bar and what's Available were gray then too, a choice never shown to
+  the owner, who took it back (2026-12-25): "Make it green. The red overallocated at the
+  top works fine."
 - An As needed category with some of its part in is in plain ink and asks nothing more
   (2026-12-14's rule).
 - The bar's full length is what the category had: what came from before and what was
