@@ -749,6 +749,9 @@ void main() {
       findsOneWidget,
     );
     expect(store.made, isEmpty);
+    // Its name is at the top, which the longer page has scrolled away.
+    await tester.drag(find.byType(ListView).last, const Offset(0, 1500));
+    await tester.pumpAndSettle();
     expect(find.text('Coffee'), findsWidgets);
     store.keepIn = null;
     await tester.tap(find.text('Add'));
