@@ -2295,8 +2295,13 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (_restoring) return KeyEventResult.handled;
     if (undo || redo) {
       // Right after Add the next row is empty: ⌘Z undoes the Add, not
-      // typing that isn't there.
-      final emptyRow = _adding && !_entry.isDirty() && !_searchFocus.hasFocus;
+      // typing that isn't there. Only on Ledger: on another page the
+      // typing is in that page's field (#904).
+      final emptyRow =
+          _section == AppSection.ledger &&
+          _adding &&
+          !_entry.isDirty() &&
+          !_searchFocus.hasFocus;
       if (_typing && !emptyRow) return KeyEventResult.ignored;
       if (event is KeyDownEvent) undo ? _undo() : _redoLast();
       return KeyEventResult.handled;
@@ -7587,7 +7592,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     String? was;
     try {
       was = await db.preference(key);
-      await db.setPreference(key, '$id');
+      await db.setLoanCategory(loan.id, '$id');
     } catch (err) {
       _showFailure(t.ledgerCouldntSave, error: err);
       return added;
@@ -7595,8 +7600,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     _did(
       e.name,
       toast: false,
-      undo: () => db.setPreference(key, was),
-      redo: () => db.setPreference(key, '$id'),
+      undo: () => db.setLoanCategory(loan.id, was),
+      redo: () => db.setLoanCategory(loan.id, '$id'),
     );
     _joinHistory(mark, t.ledgerAdded(e.name));
     // The add's own popup undid only half: this one takes back both, and

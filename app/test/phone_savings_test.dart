@@ -261,6 +261,60 @@ void main() {
     expect(await db.preference(key), '777');
   });
 
+  test('the walkthrough’s payment that pays a card goes into the card the '
+      'first time too: confirming it pays the debt', () async {
+    final bank = await db.createAccount(
+      name: 'Bank',
+      type: AccountType.asset,
+    );
+    final card = await db.createAccount(
+      name: 'Golomt card',
+      type: AccountType.liability,
+    );
+    final take = await db.takePhoneEntries([
+      PhoneInbox(
+        device: 'ab12',
+        categories: [
+          PhoneCategory(
+            id: 'new-card-bill',
+            name: 'Card payment',
+            leftMinor: 0,
+            madeHere: true,
+            type: CategoryType.bill,
+            paysLoan: card,
+            paidFromId: '$bank',
+            plan: CategoryPlan(
+              categoryId: 0,
+              kind: PlanKind.byDate,
+              amount: 30000000,
+              start: DateTime(2026, 10),
+              due: DateTime(2026, 10, 25),
+              everyMonths: 1,
+              paidFrom: bank,
+            ),
+          ),
+        ],
+      ),
+    ], today: today);
+    Future<Set<int>> goesTo() async {
+      final rows = await db
+          .customSelect(
+            'SELECT e.account_id AS id FROM entries e '
+            'JOIN transactions t ON t.id = e.transaction_id '
+            'WHERE t.scheduled AND t.deleted_at IS NULL '
+            'AND e.amount_minor > 0',
+          )
+          .get();
+      return {for (final r in rows) r.read<int>('id')};
+    }
+
+    expect(await goesTo(), {card});
+    await db.undoPhoneTake(take!);
+    expect(await goesTo(), isEmpty);
+    await db.redoPhoneTake(take);
+    expect(await goesTo(), {card});
+  });
+
   test('a card gone before the take ties nothing', () async {
     await db.takePhoneEntries([
       const PhoneInbox(

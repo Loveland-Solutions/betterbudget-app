@@ -6642,6 +6642,62 @@ class AppDatabase extends _$AppDatabase {
     return null;
   }
 
+  /// Says which category [loanId]'s payments come out of ([categoryId], null
+  /// for none), and points the payments already waiting where that makes
+  /// them go: a new one's into the card or loan, so confirming it pays the
+  /// debt, and the ones of the category it was before back into that
+  /// category (#904). Written with what was there before, it undoes itself.
+  Future<void> setLoanCategory(int loanId, String? categoryId) =>
+      transaction(() async {
+        final key = '${BudgetKeys.loanPrefix}$loanId';
+        final before = int.tryParse(await preference(key) ?? '');
+        await setPreference(key, categoryId);
+        final now = int.tryParse(categoryId ?? '');
+        if (before == now) return;
+        if (before != null) await _repointWaiting(before, loanId, before);
+        if (now == null) return;
+        final loan = await (select(
+          accounts,
+        )..where((a) => a.id.equals(loanId))).getSingleOrNull();
+        if (loan == null ||
+            await _loanPaidThrough(now, loan.currency) != loanId) {
+          return;
+        }
+        await _repointWaiting(now, now, loanId);
+      });
+
+  /// The payments of [categoryId]'s plan still waiting for Confirm: their
+  /// line on account or category [from] goes to [to]. One paid from [to]
+  /// itself, or in another currency, stays.
+  Future<void> _repointWaiting(int categoryId, int from, int to) async {
+    final waiting =
+        await (select(transactions)..where(
+              (t) =>
+                  t.planCategoryId.equals(categoryId) &
+                  t.scheduled.equals(true) &
+                  t.deletedAt.isNull(),
+            ))
+            .get();
+    final target = await (select(
+      accounts,
+    )..where((a) => a.id.equals(to))).getSingleOrNull();
+    if (target == null) return;
+    for (final t in waiting) {
+      final lines = await (select(
+        entries,
+      )..where((e) => e.transactionId.equals(t.id))).get();
+      if (lines.any((e) => e.accountId == to)) continue;
+      final line = lines
+          .where((e) => e.accountId == from && e.currency == target.currency)
+          .firstOrNull;
+      if (line == null) continue;
+      await (update(entries)..where((e) => e.id.equals(line.id))).write(
+        EntriesCompanion(accountId: Value(to)),
+      );
+      await _touch(t.id);
+    }
+  }
+
   /// Schedules the next bill of each plan paid from an account, or of the
   /// one plan [only]. [gone] is the days gone by that plan has a bill on
   /// too ([changeCategoryPlan]); they go on those dates, already overdue.
@@ -9057,7 +9113,7 @@ class AppDatabase extends _$AppDatabase {
               )) {
             final key = '${BudgetKeys.loanPrefix}$loan';
             loans.add((loan: loan, category: id, was: await preference(key)));
-            await setPreference(key, '$id');
+            await setLoanCategory(loan, '$id');
           }
           if (!took) {
             leftOut.add((
