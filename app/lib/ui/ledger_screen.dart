@@ -1641,8 +1641,14 @@ class _LedgerScreenState extends State<LedgerScreen>
           ? _openingsHolding(d, account)
           : const <_OpeningHeld>[];
       final pay = future ? await _typedPaySaid(id, account) : null;
+      final replaced = taken?.replaced.length ?? 0;
       final said =
-          madeAny || hidden || kept != null || holds.isNotEmpty || pay != null;
+          madeAny ||
+          hidden ||
+          kept != null ||
+          holds.isNotEmpty ||
+          pay != null ||
+          replaced > 0;
       _did(
         t.ledgerAdded(d.payee),
         undo: pair.undo,
@@ -1666,6 +1672,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                 if ((madeAny || pay != null) && d.date.isAfter(today))
                   t.ledgerScheduledFor(sayFullDate(t, d.date)),
                 ?pay?.said,
+                if (replaced > 0) t.ledgerPayReplaced(replaced),
                 if (kept != null) kept.said,
                 if (hidden) t.ledgerNotInThisView,
                 for (final h in holds)
@@ -3324,6 +3331,14 @@ class _LedgerScreenState extends State<LedgerScreen>
             (filed == null || filed == row.categoryId)
         ? payArriving(over, row, today: today)
         : null;
+    // A payday the app scheduled, and the row typed by hand for it; or a
+    // typed one whose payday's pay is in already (#877).
+    final beside = confirming && over != null
+        ? typedBeside(over, row, today: today)
+        : null;
+    final already = confirming && over != null
+        ? payInAlready(over, row, today: today)
+        : null;
     after = await db.snapshot(row.txnId);
     _entry.payeeNames = await db.payeeNames();
     _cancelEdit();
@@ -3359,8 +3374,12 @@ class _LedgerScreenState extends State<LedgerScreen>
         }
       }
       final came = paycheck;
+      var typedGone = const <int>[];
       if (schedule != null) {
         try {
+          if (beside != null) {
+            typedGone = await db.softDeleteMany([beside.txnId]);
+          }
           next = await db.ensurePaydays(today, only: schedule);
         } catch (e) {
           debugPrint('Scheduling the next payday failed: $e');
@@ -3381,6 +3400,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           if (came != null) await db.undoTakeAsPay(came);
           await db.dropPaydays(next);
           await db.dropPlanBills(nextBills);
+          await db.restoreMany(typedGone);
           await owed.undo();
           await db.restoreSnapshot(before);
           if (owedId case final id?) {
@@ -3392,6 +3412,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           if (owedId case final id?) await db.restoreMany([id]);
           await owed.redo();
           if (came != null) await db.redoTakeAsPay(came);
+          await db.softDeleteMany(typedGone);
           if (schedule != null) await db.bringBackPaydays(next, schedule);
           if (planned != null) {
             await db.bringBackPlanBills(nextBills, planned);
@@ -3426,6 +3447,8 @@ class _LedgerScreenState extends State<LedgerScreen>
                 ? t.ledgerPostedToday(sayDate(t, today))
                 : t.ledgerPostedOn(sayDate(t, d.date)),
           if (under != null) t.ledgerUnderEstimate(money(under)),
+          if (typedGone.isNotEmpty) t.ledgerPayReplaced(typedGone.length),
+          if (already != null) t.ledgerPayInAlready(sayDate(t, already)),
         ].join(' · '),
       );
       _light(row.txnId);
@@ -5872,6 +5895,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (data == null || pay == null || income == null) return;
     final waiting = remember ? _alwaysWaiting(r, income, pay: pay) : null;
     final Future<void> Function() undo, redo;
+    var replaced = 0;
     try {
       if (r.scheduled && r.payScheduleId == null) {
         // Typed ahead: only scheduled, so its payday is counted once now and
@@ -5900,6 +5924,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           scheduleId: payId,
           today: today,
         );
+        replaced = taken.replaced.length;
         undo = () => db.undoTakeAsPay(taken);
         redo = () => db.redoTakeAsPay(taken);
       }
@@ -5919,12 +5944,19 @@ class _LedgerScreenState extends State<LedgerScreen>
         label: label,
         waiting: waiting,
         row: (said: t.ledgerFiledUnder(label), undo: undo, redo: redo),
+        also: [if (replaced > 0) t.ledgerPayReplaced(replaced)],
       );
       return;
     }
     _did(
       t.ledgerFiledUnder(label),
       detail: _rowLine(t, r),
+      message: replaced == 0
+          ? null
+          : [
+              t.ledgerFiledUnder(label),
+              t.ledgerPayReplaced(replaced),
+            ].join(' · '),
       more: _alwaysOffer(r, income, pay: pay, label: label),
       undo: undo,
       redo: redo,

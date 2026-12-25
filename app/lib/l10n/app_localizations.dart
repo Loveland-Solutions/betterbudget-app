@@ -8036,6 +8036,12 @@ abstract class Words {
   /// **'Counted once, as your {date} income'**
   String ledgerPayCountedAs(String date);
 
+  /// Part of a toast, after " · ": the scheduled income just confirmed was typed for a payday whose income had already come, so the money is now in the ledger twice unless it is Undone. date is that payday.
+  ///
+  /// In en, this message translates to:
+  /// **'your {date} income was in already, so this is on top of it'**
+  String ledgerPayInAlready(String date);
+
   /// Toast after ledgerPayItsExtra.
   ///
   /// In en, this message translates to:

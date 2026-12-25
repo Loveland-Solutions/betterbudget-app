@@ -1429,6 +1429,36 @@ void main() {
       await settle(tester);
       expect((await row('Picked')).payScheduleId, pay);
       expect(await coming(), [(DateTime(2026, 10, 23), pay)]);
+
+      // The app's own payday confirmed instead: the typed row goes with it,
+      // or confirming that too would add the income twice (#877).
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await coming(), before);
+      await tester.tap(find.text('Scheduled').first);
+      await tester.pumpAndSettle();
+      // The app's own, a day after the typed one: above it or below.
+      final buttons = find.text('Confirm');
+      expect(buttons, findsNWidgets(2));
+      final typedY = tester.getCenter(find.text('Picked')).dy;
+      final own = [0, 1].firstWhere(
+        (i) => (tester.getCenter(buttons.at(i)).dy - typedY).abs() > 20,
+      );
+      await tester.tap(buttons.at(own));
+      await tester.pumpAndSettle();
+      await tapAndWrite(tester, own == 0 ? buttons.first : buttons.last);
+      await settle(tester);
+      expect(
+        find.textContaining('replaced the income you scheduled by hand'),
+        findsOneWidget,
+      );
+      expect(await coming(), [(DateTime(2026, 10, 23), pay)]);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await coming(), before);
+      await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
+      await settle(tester);
+      expect(await coming(), [(DateTime(2026, 10, 23), pay)]);
       await tidy(tester, db);
     });
 

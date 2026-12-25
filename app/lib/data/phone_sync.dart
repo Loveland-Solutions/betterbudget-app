@@ -68,7 +68,7 @@ import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
 import '../domain/setup.dart' show SetupKeys;
 import '../domain/sync.dart'
     show PersonAct, SyncKeys, actOp, appliedMarkerOp, sharedRowId;
-import '../domain/typed_pay.dart' show payArriving;
+import '../domain/typed_pay.dart';
 import 'account_edit.dart';
 import 'backup.dart';
 import 'cloud_folder.dart';
@@ -1640,6 +1640,9 @@ class PhoneSync implements PhoneLedgerSource {
         row == null || (edit.counter != null && edit.counter != row.categoryId)
         ? null
         : payArriving(was, row, today: now);
+    // A payday the app scheduled, and the row typed by hand for it (#877).
+    final beside = row == null ? null : typedBeside(was, row, today: now);
+    var typedGone = const <int>[];
     final before = await db.snapshot(edit.txn);
     final owedId = await db.editTransaction(
       transactionId: edit.txn,
@@ -1677,6 +1680,9 @@ class PhoneSync implements PhoneLedgerSource {
     final came = paycheck;
     if (schedule != null) {
       try {
+        if (beside != null) {
+          typedGone = await db.softDeleteMany([beside.txnId]);
+        }
         next = await db.ensurePaydays(now, only: schedule);
       } catch (e) {
         debugPrint('Scheduling the next payday failed: $e');
@@ -1698,6 +1704,7 @@ class PhoneSync implements PhoneLedgerSource {
           if (came != null) await db.undoTakeAsPay(came);
           await db.dropPaydays(next);
           await db.dropPlanBills(nextBills);
+          await db.restoreMany(typedGone);
           await db.restoreSnapshot(before);
           if (owedId != null) await db.softDeleteMany([owedId]);
         });
@@ -1708,6 +1715,7 @@ class PhoneSync implements PhoneLedgerSource {
           await db.restoreSnapshot(after);
           if (owedId != null) await db.restoreMany([owedId]);
           if (came != null) await db.redoTakeAsPay(came);
+          await db.softDeleteMany(typedGone);
           if (schedule != null) await db.bringBackPaydays(next, schedule);
           if (planned != null) await db.bringBackPlanBills(nextBills, planned);
           if (remembered != null) await db.redoRemembered(remembered);

@@ -10697,3 +10697,11 @@ The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500
   (`income.payFor.<row>`). It says income, not pay: not all income is a salary.
 - **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
   was typed for stops waiting beside it. One Undo for both.
+- **The pay comes another way, and the typed row goes** (2026-12-25, #877): the app's own
+  payday confirmed, or the bank's row taken as the paycheck, deletes the row counted as that
+  payday, and the popup says "replaced the income you scheduled by hand", the words saving a
+  regular income already used. One Undo brings all of it back. Left waiting, its Confirm
+  added the income a second time, and one near the amount went back to counting on top.
+  Money said to be extra, or that the app only asked about, stays. A row left from before
+  this still confirms, and the popup says "your 10.09 income was in already, so this is on
+  top of it", with Undo. Rejected: asking before each Confirm.

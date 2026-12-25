@@ -1498,6 +1498,11 @@ class _RegisterState extends State<_RegisterScreen>
   ) async {
     final t = context.t;
     final store = widget.store;
+    // What it does to income typed by hand (#877), from the ledger as it is.
+    final data = store.snapshot.data;
+    final day = dateOnly(widget.now());
+    final beside = data == null ? null : typedBeside(data, r, today: day);
+    final already = data == null ? null : payInAlready(data, r, today: day);
     final PhoneActed done;
     try {
       done = await store.confirmRow((
@@ -1538,6 +1543,8 @@ class _RegisterState extends State<_RegisterScreen>
                   ),
                   sayDate(t, r.date),
                 ),
+              if (beside != null) t.ledgerPayReplaced(1),
+              if (already != null) t.ledgerPayInAlready(sayDate(t, already)),
             ].join(' · '),
             style: onest(15, color: Mid.ink),
           ),

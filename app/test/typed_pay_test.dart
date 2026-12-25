@@ -305,4 +305,90 @@ void main() {
     await typed(bonus.$1, bonus.$2);
     expect(await expected(on: sep25.$1), contains(bonus));
   });
+
+  // The pay comes another way than by confirming the typed row (#877).
+  Future<PayTaken> fromBank(DateTime date, int amount) async {
+    final id = await db.postSimple(
+      accountId: bank,
+      date: date,
+      today: date,
+      payee: 'ALTAN GADAS 0925',
+      counterAccountId: income,
+      amount: amount,
+    );
+    return db.takeAsPay(
+      transactionId: id,
+      accountId: bank,
+      scheduleId: pay,
+      today: date,
+    );
+  }
+
+  Future<List<int>> byHand() async => [
+    for (final r in (await db.loadLedger()).registerFor(bank).scheduled)
+      if (r.payScheduleId == null) r.txnId,
+  ];
+
+  test('the bank’s paycheck takes the typed row’s place too, its amount or '
+      'near it; Undo and Redo', () async {
+    // Near the amount: left, it would be counted on top once the pay is in.
+    await typed(DateTime(2026, 9, 24), 240000000);
+    final rows = await byHand();
+    final before = await expected();
+    final taken = await fromBank(DateTime(2026, 9, 25), 250000000);
+    expect(taken.replaced, rows);
+    expect(await byHand(), isEmpty);
+    await db.undoTakeAsPay(taken);
+    expect(await byHand(), rows);
+    await db.softDeleteMany([taken.transactionId]);
+    expect(await expected(), before);
+    await db.restoreMany([taken.transactionId]);
+    await db.redoTakeAsPay(taken);
+    expect(await byHand(), isEmpty);
+  });
+
+  test('money said to be extra, or only asked about, stays when the pay '
+      'comes, as does the next payday’s', () async {
+    final extra = await typed(DateTime(2026, 9, 24), 250000000);
+    await db.setPreference(payForKey(extra), payIsExtra);
+    // Another name: only the person knows.
+    await typed(DateTime(2026, 9, 25), 250000000, payee: 'Salary');
+    await typed(DateTime(2026, 10, 9), 250000000);
+    final rows = await byHand();
+    expect(rows, hasLength(3));
+    final taken = await fromBank(DateTime(2026, 9, 25), 250000000);
+    expect(taken.replaced, isEmpty);
+    expect(await byHand(), rows);
+  });
+
+  test('confirming a payday: the typed row beside it, and a typed row whose '
+      'pay is in already', () async {
+    final id = await typed(DateTime(2026, 9, 24), 250000000);
+    RegisterRow find(LedgerData d, bool Function(RegisterRow) which) =>
+        d.registerFor(bank).scheduled.firstWhere(which);
+    final data = await db.loadLedger();
+    final payday = find(data, (r) => r.payScheduleId == pay);
+    final row = find(data, (r) => r.txnId == id);
+    expect(typedBeside(data, payday, today: today)?.txnId, id);
+    expect(typedBeside(data, row, today: today), isNull);
+    expect(payInAlready(data, row, today: today), isNull);
+    // As a ledger from before #877 has it: the payday confirmed alone.
+    await db.editTransaction(
+      transactionId: payday.txnId,
+      accountId: bank,
+      date: DateTime(2026, 9, 25),
+      today: DateTime(2026, 9, 25),
+      confirm: true,
+    );
+    await db.ensurePaydays(DateTime(2026, 9, 25));
+    final later = await db.loadLedger();
+    expect(
+      payInAlready(
+        later,
+        find(later, (r) => r.txnId == id),
+        today: DateTime(2026, 9, 25),
+      ),
+      sep25.$1,
+    );
+  });
 }

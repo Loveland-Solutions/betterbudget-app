@@ -1310,6 +1310,7 @@
   "ledgerPayItsExtra": "Энэ нэмэлт орлого",
   "ledgerPayItsTheSame": "Энэ яг тэр орлого",
   "ledgerPayCountedAs": "{date} өдрийн орлого тул нэг удаа тооцлоо",
+  "ledgerPayInAlready": "{date} өдрийн орлого аль хэдийн орсон тул энэ нь түүн дээр нэмэгдлээ",
   "ledgerPayCountedBesides": "{date} өдрийн орлогоос тусад нь тооцлоо",
   "setupYourAccounts": "Таны дансууд",
   "setupAddTracked": "Хөтлөхийг хүсэж байгаа дансуудаа нэмээрэй.",

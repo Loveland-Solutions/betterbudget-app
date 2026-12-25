@@ -1878,6 +1878,34 @@ void main() {
     expect(await coming(), before);
     await done.redo();
     expect(await coming(), [(DateTime(2026, 11, 9), job.after.id)]);
+
+    // The app's own payday confirmed instead: the typed row goes (#877).
+    await done.undo();
+    final payday = (await phone.db!.loadLedger())
+        .registerFor(bank)
+        .scheduled
+        .firstWhere((r) => r.payScheduleId == job.after.id);
+    final other = await phone.confirmRow((
+      edit: (
+        txn: payday.txnId,
+        account: bank,
+        date: tuesday,
+        payee: null,
+        memo: '',
+        counter: null,
+        amount: 100000000,
+        splits: null,
+        remember: null,
+      ),
+      paySchedule: job.after.id,
+      planCategory: null,
+      keepOwed: false,
+    ), tuesday);
+    expect(await coming(), [(DateTime(2026, 11, 9), job.after.id)]);
+    await other.undo();
+    expect(await coming(), before);
+    await other.redo();
+    expect(await coming(), [(DateTime(2026, 11, 9), job.after.id)]);
   });
 
   test('a row of the phone’s own is taken back from its id alone, as after '

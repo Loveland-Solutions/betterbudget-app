@@ -18,6 +18,7 @@ import '../domain/readiness.dart' show ReadyKeys;
 import 'phone_inbox.dart' show planToJson;
 import '../domain/setup.dart' show SetupKeys;
 import '../domain/sync.dart';
+import '../domain/typed_pay.dart' show typedForPayday;
 import '../import/mapping.dart';
 import 'encryption.dart';
 import 'ledger_file.dart';
@@ -615,6 +616,7 @@ class PayTaken {
     required this.categoryBefore,
     required this.removed,
     required this.created,
+    this.replaced = const [],
   });
   final int transactionId;
   final int accountId;
@@ -631,6 +633,9 @@ class PayTaken {
   /// scheduled after it.
   final List<int> removed;
   final List<int> created;
+
+  /// The row typed by hand for the same payday, deleted (#877).
+  final List<int> replaced;
 }
 
 /// The payments that are to pay again because the rows that made them were
@@ -7838,10 +7843,14 @@ class AppDatabase extends _$AppDatabase {
       categoryBefore: before,
       removed: taken.removed,
       created: taken.created,
+      replaced: taken.replaced,
     );
   });
 
-  Future<({int? payBefore, List<int> removed, List<int> created})> _takePayday(
+  Future<
+    ({int? payBefore, List<int> removed, List<int> created, List<int> replaced})
+  >
+  _takePayday(
     int transactionId,
     int accountId,
     PaySchedule p,
@@ -7858,11 +7867,16 @@ class AppDatabase extends _$AppDatabase {
                   e.accountId.equals(accountId),
             ))
             .getSingleOrNull();
-    await (update(transactions)..where((t) => t.id.equals(transactionId)))
-        .write(TransactionsCompanion(payScheduleId: Value(p.id)));
     // The payday this paycheck is: early or late, the nearest planned one.
     final planned =
         payday ?? p.plannedFor(parseDateKey(txn.date), paid: mine?.amountMinor);
+    // Before the row is the pay's, or the payday would read as paid. With
+    // [payday] known, the row is the typed one itself.
+    final replaced = payday == null
+        ? await _typedFor(p, planned, today, but: transactionId)
+        : const <int>[];
+    await (update(transactions)..where((t) => t.id.equals(transactionId)))
+        .write(TransactionsCompanion(payScheduleId: Value(p.id)));
     final removed =
         await (selectOnly(transactions)
               ..addColumns([transactions.id])
@@ -7875,8 +7889,43 @@ class AppDatabase extends _$AppDatabase {
             .map((r) => r.read(transactions.id)!)
             .get();
     await _dropPaydays(removed);
+    final gone = await softDeleteMany(replaced);
     final created = await ensurePaydays(today, only: p.id, came: payday);
-    return (payBefore: txn.payScheduleId, removed: removed, created: created);
+    return (
+      payBefore: txn.payScheduleId,
+      removed: removed,
+      created: created,
+      replaced: gone,
+    );
+  }
+
+  /// The row typed by hand counted as [payday] of [p], other than [but]
+  /// (#877). The ledger is read only where something is typed ahead: an
+  /// import asks once for each paycheck.
+  Future<List<int>> _typedFor(
+    PaySchedule p,
+    DateTime payday,
+    DateTime today, {
+    required int but,
+  }) async {
+    final any = await customSelect(
+      'SELECT 1 FROM transactions t '
+      'JOIN entries e ON e.transaction_id = t.id AND e.account_id = ?1 '
+      'WHERE t.deleted_at IS NULL AND t.scheduled = 1 '
+      'AND t.pay_schedule_id IS NULL AND e.amount_minor > 0 '
+      'AND t.id != ?2 LIMIT 1',
+      variables: [Variable.withInt(p.accountId), Variable.withInt(but)],
+      readsFrom: {transactions, entries},
+    ).get();
+    if (any.isEmpty) return const [];
+    final typed = typedForPayday(
+      await loadLedger(),
+      p.accountId,
+      payId: p.id,
+      payday: payday,
+      today: today,
+    );
+    return [if (typed != null && typed.txnId != but) typed.txnId];
   }
 
   Future<void> undoTakeAsPay(PayTaken r) => transaction(() async {
@@ -7952,6 +8001,7 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _untakePayday(PayTaken r) async {
     await _dropPaydays(r.created);
     await _bringBackPaydays(r.removed, r.scheduleId);
+    await restoreMany(r.replaced);
     await (update(transactions)..where((t) => t.id.equals(r.transactionId)))
         .write(TransactionsCompanion(payScheduleId: Value(r.payBefore)));
   }
@@ -7960,6 +8010,7 @@ class AppDatabase extends _$AppDatabase {
     await (update(transactions)..where((t) => t.id.equals(r.transactionId)))
         .write(TransactionsCompanion(payScheduleId: Value(r.scheduleId)));
     await _dropPaydays(r.removed);
+    await softDeleteMany(r.replaced);
     await _bringBackPaydays(r.created, r.scheduleId);
   }
 
@@ -9326,6 +9377,7 @@ class AppDatabase extends _$AppDatabase {
               categoryBefore: const {},
               removed: took.removed,
               created: took.created,
+              replaced: took.replaced,
             ),
           );
         }
@@ -10984,6 +11036,7 @@ class AppDatabase extends _$AppDatabase {
                   categoryBefore: const {},
                   removed: taken.removed,
                   created: taken.created,
+                  replaced: taken.replaced,
                 ),
               );
             }

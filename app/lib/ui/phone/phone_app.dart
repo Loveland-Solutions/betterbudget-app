@@ -111,6 +111,7 @@ import '../../domain/readiness.dart';
 import '../../domain/row_ready.dart'
     show asideOf, leftBarOf, LeftTone, restOf, RowTone;
 import '../../domain/spending.dart';
+import '../../domain/typed_pay.dart';
 import '../../domain/setup.dart'
     show
         SetupKeys,

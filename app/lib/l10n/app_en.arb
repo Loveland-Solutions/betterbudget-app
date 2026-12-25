@@ -8260,6 +8260,15 @@
       }
     }
   },
+  "ledgerPayInAlready": "your {date} income was in already, so this is on top of it",
+  "@ledgerPayInAlready": {
+    "description": "Part of a toast, after \" · \": the scheduled income just confirmed was typed for a payday whose income had already come, so the money is now in the ledger twice unless it is Undone. date is that payday.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "ledgerPayCountedBesides": "Counted on top of your {date} income",
   "@ledgerPayCountedBesides": {
     "description": "Toast after ledgerPayItsExtra.",

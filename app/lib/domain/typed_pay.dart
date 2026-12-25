@@ -186,6 +186,56 @@ Map<int, TypedPay> typedPays(
       : (pay: typed.pay.id, payday: typed.payday);
 }
 
+/// The row typed by hand that is counted as [payday] of the pay [payId]:
+/// when that pay comes another way (its own payday confirmed, or the bank's
+/// row), the typed one has nothing left to wait for (#877). Null when there
+/// is none, or when only the person knows whether it is.
+RegisterRow? typedForPayday(
+  LedgerData data,
+  int accountId, {
+  required int payId,
+  required DateTime payday,
+  required DateTime today,
+}) => typedPays(data, accountId, today: today, arriving: true).values
+    .where((t) => t.same && !t.come && t.pay.id == payId && t.payday == payday)
+    .firstOrNull
+    ?.row;
+
+/// [typedForPayday] of a payday the app scheduled itself, [row], about to
+/// be confirmed.
+RegisterRow? typedBeside(
+  LedgerData data,
+  RegisterRow row, {
+  required DateTime today,
+}) {
+  final pay = data.payScheduleById(row.payScheduleId);
+  if (!row.scheduled || pay == null) return null;
+  return typedForPayday(
+    data,
+    row.accountId,
+    payId: pay.id,
+    payday: pay.plannedFor(row.date, paid: row.amount),
+    today: today,
+  );
+}
+
+/// The payday [row], typed ahead, was counted as, when its pay is in
+/// already: confirming it adds that income a second time (#877).
+DateTime? payInAlready(
+  LedgerData data,
+  RegisterRow row, {
+  required DateTime today,
+}) {
+  if (!row.scheduled || row.payScheduleId != null) return null;
+  final typed = typedPays(
+    data,
+    row.accountId,
+    today: today,
+    arriving: true,
+  )[row.txnId];
+  return typed != null && typed.same && typed.come ? typed.payday : null;
+}
+
 /// The pay picked in Category for [row], typed ahead: it is only scheduled,
 /// and becomes that pay's paycheck when it is confirmed.
 PaySchedule? payPicked(LedgerData data, RegisterRow row) {

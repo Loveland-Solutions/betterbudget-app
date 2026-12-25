@@ -5524,6 +5524,11 @@ class WordsMn extends Words {
   }
 
   @override
+  String ledgerPayInAlready(String date) {
+    return '$date өдрийн орлого аль хэдийн орсон тул энэ нь түүн дээр нэмэгдлээ';
+  }
+
+  @override
   String ledgerPayCountedBesides(String date) {
     return '$date өдрийн орлогоос тусад нь тооцлоо';
   }

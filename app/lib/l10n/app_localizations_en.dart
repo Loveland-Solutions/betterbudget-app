@@ -5704,6 +5704,11 @@ class WordsEn extends Words {
   }
 
   @override
+  String ledgerPayInAlready(String date) {
+    return 'your $date income was in already, so this is on top of it';
+  }
+
+  @override
   String ledgerPayCountedBesides(String date) {
     return 'Counted on top of your $date income';
   }
