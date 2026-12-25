@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-25** · version 0.206.1 · schema v29 · 1900 tests pass
+**Last updated: 2026-12-25** · version 0.206.2 · schema v29 · 1912 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -18,7 +18,7 @@ A gold Budget row's Assign button stops at what's left to assign (#858, 0.205.0,
 
 Dates follow the region the computer or phone is set to (#107, 0.204.0, 2026-12-25): 12/25/2026 in the United States, 25/12/2026 where the day comes first, 2026.12.25 in Mongolia and where it isn't known; **Date format** in Settings picks another. Typed dates are read in the same order, and nothing stored changed (ADR 0004, "Dates the region's way"). Next: the owner and Jen use it; the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
-The Ledger header's balances are a sum on paper (#835, 0.196.0, the owner's pick, 2026-12-22, computer only): Account Balance, + or − Uncleared Transactions, a line, and Working Balance in blue, digits aligned, on a pane at the card's left with Last reconciled on and Reconcile under it (ADR 0004, "The header's balances are a sum on paper"). A click on Account Balance lists the cleared and the reconciled rows, under a tab named **In Account Balance** on its own line (#836, 0.197.0). A late row says "not in your balance yet", and a card paid past what was owed "Bank owes you ₮50,000", on the phone too (#837, 0.206.1). The Mongolian words wait for Tanan (#90).
+The Ledger header's balances are a sum on paper (#835, 0.196.0, the owner's pick, 2026-12-22, computer only): Account Balance, + or − Uncleared Transactions, a line, and Working Balance in blue, digits aligned, on a pane at the card's left with Last reconciled on and Reconcile under it (ADR 0004, "The header's balances are a sum on paper"). A click on Account Balance lists the cleared and the reconciled rows, under a tab named **In Account Balance** on its own line (#836, 0.197.0). A late row says "not in your balance yet", and a card paid past what was owed "Bank owes you ₮50,000", on the phone too (#837, 0.206.2). The Mongolian words wait for Tanan (#90).
 
 The New category form and Edit (0.199.0, the owner's words, 2026-12-24): the heading is "Choose a budget category type:", the name has the title Category name and is no wider than a name needs, Account paid from: is above the amount, which is labelled Amount per month on As needed (no pay period choice; a category saved per pay period keeps it) and Amount on the other two, whose dropdowns say How often this payment is due and How often you need this money, the account picked sets a new category's currency (no Currency menu there), the emoji has its own row above the name, labelled Category Icon, on the phone too, and an empty amount says "It's okay if the amount varies. You can update the amount later." on As needed and Recurring payment (ADR 0004, "New category: its heading, name, emoji and amount note").
 

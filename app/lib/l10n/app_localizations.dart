@@ -8018,6 +8018,42 @@ abstract class Words {
   /// **'{count, plural, =1{replaced the income you scheduled by hand} other{replaced {count} incomes you scheduled by hand}}'**
   String ledgerPayReplaced(int count);
 
+  /// Part of a toast, after " · ": income typed for a later day is the pay the app already expects on date, so it isn't counted twice.
+  ///
+  /// In en, this message translates to:
+  /// **'counted once, as your {date} income'**
+  String ledgerPayCountedOnce(String date);
+
+  /// Part of a toast, after " · ": income typed for a later day may be the pay the app already expects; amount and date are that pay's. The button ledgerPayItsTheSame follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is already expected {date}'**
+  String ledgerPayAlreadyExpected(String amount, String date);
+
+  /// Button on the toast with ledgerPayCountedOnce: the money typed is besides the pay, so count both.
+  ///
+  /// In en, this message translates to:
+  /// **'It’s extra'**
+  String get ledgerPayItsExtra;
+
+  /// Button on the toast with ledgerPayAlreadyExpected: count the two once.
+  ///
+  /// In en, this message translates to:
+  /// **'It’s the same income'**
+  String get ledgerPayItsTheSame;
+
+  /// Toast after ledgerPayItsTheSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted once, as your {date} income'**
+  String ledgerPayCountedAs(String date);
+
+  /// Toast after ledgerPayItsExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted on top of your {date} income'**
+  String ledgerPayCountedBesides(String date);
+
   /// Setup, first screen: the page heading.
   ///
   /// In en, this message translates to:

@@ -159,6 +159,7 @@ class RegisterActions {
     required this.onUnreconcile,
     required this.onMove,
     this.pays = const [],
+    this.payOf,
     this.onSetPay,
     this.onSetPayRemembering,
     this.onSetCategoryRemembering,
@@ -224,6 +225,9 @@ class RegisterActions {
   /// Loveland Solutions"), and the account it's paid into. Picking one on
   /// a row of money in makes the row that pay's paycheck.
   final List<({int id, int accountId, String label})> pays;
+
+  /// The pay picked for a row typed ahead (#867), not its paycheck yet.
+  final int? Function(RegisterRow row)? payOf;
   final void Function(RegisterRow row, int payId)? onSetPay;
   final void Function(RegisterRow row, int payId)? onSetPayRemembering;
 
@@ -363,9 +367,11 @@ List<({int id, int accountId, String label})> paysFor(
     : const [];
 
 /// What a row's category chip says: its pay's name when it's a paycheck.
-String categoryShown(RegisterRow r, RegisterActions actions) =>
-    actions.pays.where((p) => p.id == r.payScheduleId).firstOrNull?.label ??
-    r.categoryLabel;
+String categoryShown(RegisterRow r, RegisterActions actions) {
+  final pay = r.payScheduleId ?? actions.payOf?.call(r);
+  return actions.pays.where((p) => p.id == pay).firstOrNull?.label ??
+      r.categoryLabel;
+}
 
 /// The transaction open for editing, if any.
 typedef RegisterEditing = ({

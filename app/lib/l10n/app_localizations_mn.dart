@@ -5511,6 +5511,32 @@ class WordsMn extends Words {
   }
 
   @override
+  String ledgerPayCountedOnce(String date) {
+    return '$date өдрийн орлого тул нэг удаа тооцлоо';
+  }
+
+  @override
+  String ledgerPayAlreadyExpected(String amount, String date) {
+    return '$date өдөр $amount орохоор аль хэдийн тооцсон';
+  }
+
+  @override
+  String get ledgerPayItsExtra => 'Энэ нэмэлт орлого';
+
+  @override
+  String get ledgerPayItsTheSame => 'Энэ яг тэр орлого';
+
+  @override
+  String ledgerPayCountedAs(String date) {
+    return '$date өдрийн орлого тул нэг удаа тооцлоо';
+  }
+
+  @override
+  String ledgerPayCountedBesides(String date) {
+    return '$date өдрийн орлогоос тусад нь тооцлоо';
+  }
+
+  @override
   String get setupYourAccounts => 'Таны дансууд';
 
   @override
