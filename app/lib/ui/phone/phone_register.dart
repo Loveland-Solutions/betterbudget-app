@@ -469,6 +469,7 @@ class _RegisterState extends State<_RegisterScreen>
           ? last
           : DateTime(2000);
       final picked = await showDatePicker(
+        calendarDelegate: const StyledCalendar(),
         context: context,
         initialDate: rec.date.isBefore(first) ? first : rec.date,
         firstDate: first,
@@ -1904,6 +1905,7 @@ class _RowEditState extends State<_RowEdit> {
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
+      calendarDelegate: const StyledCalendar(),
       context: context,
       initialDate: _date,
       firstDate: DateTime(2000),

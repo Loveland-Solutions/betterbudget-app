@@ -10565,3 +10565,33 @@ assigned" and "Needs ₮117,700 more" beside Assigned ("nice, but redundant"); a
 and other icons ("I don't know what that icon is for"); a note about last period's
 overspending on the row; a second sentence in the hover ("nothing is assigned is
 confusing"); a figure per day, wrong for clothes or fuel bought once.
+
+## Dates the region's way (2026-12-25, #107)
+
+Jen, used to dates in the United States, read 12.25 on the Ledger. The owner: "If someone
+were using this in the United States, the dates wouldn't look like that, right? They would
+use United States date regions." and "we definitely need to get that sorted out."
+
+- **Dates follow the region the computer or phone is set to**, not its language (asked of the system itself, `data/system_region.dart`; Flutter only
+  knows the language, and Android has one setting for both): 12/25/2026
+  in the United States (12/25 where the year is plain), 25/12/2026 where the day comes
+  first, 2026.12.25 in Mongolia, wherever else the year comes first, and where the region
+  isn't known. Rows, charts, sentences, fields and their examples, on the computer and the
+  phone. Numbers keep their two digits (09/16), so a column of dates stays straight.
+- **Date format** in Settings, under Language, picks another: Same as this Mac, 2026.12.25,
+  12/25/2026 or 25/12/2026, each shown as it writes December 25, whose 25 can only be the
+  day. Kept on each computer and phone, like the language; ⌘Z takes it back.
+- **A typed date is read in the order dates are written**: 3/4 is March 4 in the United
+  States and April 3 day first. Any of . - and / goes between the numbers, 12/25/26 is
+  2026 (year first, 26.12.25 is, and 12/05/26 is asked again, since it could be two days),
+  and a year of four digits typed first is read in every format. The phone's calendar reads
+  a date typed into it the same way. A date sitting in an open
+  form when the format changes is written the new way, so it stays the same day.
+- **What is stored is as it was.** A backup's file name and the recovery key's file keep
+  2026.12.25. Mongolian sentences keep "12-р сарын 25".
+- Import's Day first and Month first say the date with its month's name ("March 4, 2026"):
+  in numbers, 03/04/2026 and 04/03/2026 looked alike.
+- Amounts still follow their currency, not the region (#621).
+- **Known:** a computer already set to the United States changes its dates on updating, and
+  one set to a day-first country also reads 03.04 as April 3 from then on. A
+  region that writes 25.12.2026 or 2026-12-25 gets the same order with our marks.

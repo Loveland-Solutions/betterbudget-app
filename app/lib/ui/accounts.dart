@@ -401,7 +401,7 @@ class _AccountStart extends StatefulWidget {
 
 class _AccountStartState extends State<_AccountStart> {
   final _balance = TextEditingController();
-  late final _date = TextEditingController(text: fullDate(widget.today));
+  late final _date = DateText(text: fullDate(widget.today));
   final _balanceFocus = FocusNode(debugLabel: 'start-balance');
   final _dateFocus = FocusNode(debugLabel: 'start-date');
 

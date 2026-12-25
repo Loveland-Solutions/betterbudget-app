@@ -35,6 +35,7 @@ mixin _FormRows<W extends StatefulWidget> on State<W> {
   Future<DateTime?> _pickDay(DateTime? from) {
     final first = DateTime(_today.year - 1);
     return showDatePicker(
+      calendarDelegate: const StyledCalendar(),
       context: context,
       initialDate: from == null || from.isBefore(first) ? _today : from,
       firstDate: first,

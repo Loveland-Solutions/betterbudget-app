@@ -124,6 +124,7 @@ import '../../domain/setup.dart'
         setupSaveIn,
         walkOf;
 import '../appearance.dart';
+import '../date_format.dart';
 import '../language.dart';
 import '../plan_form.dart';
 import '../schemes.dart';
@@ -4594,6 +4595,7 @@ class _EntryState extends State<_EntryScreen> {
   Future<void> _pickDate() async {
     final today = _day(widget.now());
     final picked = await showDatePicker(
+      calendarDelegate: const StyledCalendar(),
       context: context,
       initialDate: _draft.date ?? today,
       firstDate: DateTime(today.year - 1, today.month, today.day),

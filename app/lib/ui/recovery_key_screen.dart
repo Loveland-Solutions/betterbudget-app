@@ -72,7 +72,7 @@ Future<bool> saveRecoveryKeyToFile(
   if (location == null) return false;
   try {
     await File(location.path)
-        .writeAsString(t.startKeyFileText(display, fullDate(made)));
+        .writeAsString(t.startKeyFileText(display, fileDate(made)));
     return true;
   } catch (_) {
     return false;

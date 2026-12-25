@@ -699,7 +699,7 @@ class _ImportPageState extends State<_ImportPage> {
       _choiceRow(t.importDateOrder, [
         (
           t.importDayFirst(
-            sayFullDate(t, parseDateText(ambiguous, DateOrder.dmy)!),
+            sayNamedDate(t, parseDateText(ambiguous, DateOrder.dmy)!),
           ),
           _mapping.dateOrder == DateOrder.dmy,
           () => _set(_mapping.copyWith(dateOrder: DateOrder.dmy)),
@@ -707,7 +707,7 @@ class _ImportPageState extends State<_ImportPage> {
         ),
         (
           t.importMonthFirst(
-            sayFullDate(t, parseDateText(ambiguous, DateOrder.mdy)!),
+            sayNamedDate(t, parseDateText(ambiguous, DateOrder.mdy)!),
           ),
           _mapping.dateOrder == DateOrder.mdy,
           () => _set(_mapping.copyWith(dateOrder: DateOrder.mdy)),
@@ -1169,6 +1169,7 @@ class _ImportPageState extends State<_ImportPage> {
                         ? last
                         : from;
                     final d = await showDatePicker(
+                      calendarDelegate: const StyledCalendar(),
                       context: context,
                       initialDate: initial,
                       firstDate: span.$1.isAfter(last) ? last : span.$1,

@@ -661,7 +661,7 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
         try {
           final saved = await widget.folder.save(
             copy.path,
-            'BetterBudget ${fullDate(now)}.${Backups.extension}',
+            'BetterBudget ${fileDate(now)}.${Backups.extension}',
           );
           // A copy left on this phone is no backup off it.
           if (saved == SavedTo.elsewhere) await source.backedUp(widget.now());

@@ -139,6 +139,18 @@ abstract class Words {
   /// **'Language: {choice}'**
   String languageUndoLabel(String choice);
 
+  /// Settings, computer and phone: heading over how dates are written (Same as this Mac, 2026.12.25, 12/25/2026, 25/12/2026).
+  ///
+  /// In en, this message translates to:
+  /// **'Date format'**
+  String get dateFormatTitle;
+
+  /// What Undo names after Settings' Date format is changed. choice is like 12/25/2026, or Same as this Mac.
+  ///
+  /// In en, this message translates to:
+  /// **'Date format: {choice}'**
+  String dateFormatUndoLabel(String choice);
+
   /// No description provided for @theMac.
   ///
   /// In en, this message translates to:
@@ -151,20 +163,25 @@ abstract class Words {
   /// **'Windows'**
   String get windowsName;
 
-  /// A date inside a sentence or list, year left out. month and day come zero-padded (09, 05).
+  /// A date inside a sentence or list, year left out. date is in numbers as Settings' Date format writes it (09.16, 09/16).
   ///
   /// In en, this message translates to:
-  /// **'{month}.{day}'**
-  String dayMonth(String month, String day, int monthNumber, int dayNumber);
+  /// **'{date}'**
+  String dayMonth(String date, int monthNumber, int dayNumber);
 
-  /// A full date inside a sentence or list.
+  /// A full date inside a sentence or list. date is in numbers as Settings' Date format writes it (2026.09.16, 09/16/2026).
   ///
   /// In en, this message translates to:
-  /// **'{year}.{month}.{day}'**
-  String dayMonthYear(
-    String year,
+  /// **'{date}'**
+  String dayMonthYear(String date, String year, int monthNumber, int dayNumber);
+
+  /// A full date with its month's name, where the same numbers could be two dates (Import's Day first or Month first).
+  ///
+  /// In en, this message translates to:
+  /// **'{month} {dayNumber}, {year}'**
+  String dayNamedMonth(
     String month,
-    String day,
+    String year,
     int monthNumber,
     int dayNumber,
   );
@@ -3418,12 +3435,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} from {from} to {to}'**
   String rowsTransferAmountFromTo(String amount, String from, String to);
-
-  /// Popup at the bottom when an entry row can’t be saved when the date typed isn’t a real date. Keep the example date as is
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the date like 2026.09.16'**
-  String get rowsErrorDate;
 
   /// Popup at the bottom when an entry row can’t be saved: a transfer to the account the row is in
   ///
@@ -7826,12 +7837,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Dates'**
   String get planDatesLabel;
-
-  /// Budget page, Edit under a category's row (Yes): grey example inside the empty dates field
-  ///
-  /// In en, this message translates to:
-  /// **'04.15, 06.15, 09.15, 01.15'**
-  String get planDatesHint;
 
   /// Budget page, Edit under a category's row (Yes): what the How often button says once dates are typed
   ///

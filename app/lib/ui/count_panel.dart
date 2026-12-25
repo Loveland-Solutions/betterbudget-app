@@ -22,7 +22,7 @@ class CountSession {
     required this.accountId,
     required DateTime today,
     this.currency = Currency.mnt,
-  }) : date = TextEditingController(text: fullDate(today)),
+  }) : date = DateText(text: fullDate(today)),
        // Empty: a count is only worth anything because the cash was counted.
        counted = TextEditingController();
 

@@ -24,45 +24,48 @@
       }
     }
   },
-  "theMac": "the Mac",
-  "windowsName": "Windows",
-  "dayMonth": "{month}.{day}",
-  "@dayMonth": {
-    "description": "A date inside a sentence or list, year left out. month and day come zero-padded (09, 05).",
+  "dateFormatTitle": "Date format",
+  "@dateFormatTitle": {
+    "description": "Settings, computer and phone: heading over how dates are written (Same as this Mac, 2026.12.25, 12/25/2026, 25/12/2026)."
+  },
+  "dateFormatUndoLabel": "Date format: {choice}",
+  "@dateFormatUndoLabel": {
+    "description": "What Undo names after Settings' Date format is changed. choice is like 12/25/2026, or Same as this Mac.",
     "placeholders": {
-      "month": {
+      "choice": {
         "type": "String"
-      },
-      "day": {
-        "type": "String"
-      },
-      "monthNumber": {
-        "type": "int"
-      },
-      "dayNumber": {
-        "type": "int"
       }
     }
   },
-  "dayMonthYear": "{year}.{month}.{day}",
-  "@dayMonthYear": {
-    "description": "A full date inside a sentence or list.",
+  "theMac": "the Mac",
+  "windowsName": "Windows",
+  "dayMonth": "{date}",
+  "@dayMonth": {
+    "description": "A date inside a sentence or list, year left out. date is in numbers as Settings' Date format writes it (09.16, 09/16).",
     "placeholders": {
-      "year": {
-        "type": "String"
-      },
-      "month": {
-        "type": "String"
-      },
-      "day": {
-        "type": "String"
-      },
-      "monthNumber": {
-        "type": "int"
-      },
-      "dayNumber": {
-        "type": "int"
-      }
+      "date": {"type": "String"},
+      "monthNumber": {"type": "int"},
+      "dayNumber": {"type": "int"}
+    }
+  },
+  "dayMonthYear": "{date}",
+  "@dayMonthYear": {
+    "description": "A full date inside a sentence or list. date is in numbers as Settings' Date format writes it (2026.09.16, 09/16/2026).",
+    "placeholders": {
+      "date": {"type": "String"},
+      "year": {"type": "String"},
+      "monthNumber": {"type": "int"},
+      "dayNumber": {"type": "int"}
+    }
+  },
+  "dayNamedMonth": "{month} {dayNumber}, {year}",
+  "@dayNamedMonth": {
+    "description": "A full date with its month's name, where the same numbers could be two dates (Import's Day first or Month first).",
+    "placeholders": {
+      "month": {"type": "String"},
+      "year": {"type": "String"},
+      "monthNumber": {"type": "int"},
+      "dayNumber": {"type": "int"}
     }
   },
   "calendarMonth": "{month} {year}",
@@ -3593,10 +3596,6 @@
         "type": "String"
       }
     }
-  },
-  "rowsErrorDate": "Enter the date like 2026.09.16",
-  "@rowsErrorDate": {
-    "description": "Popup at the bottom when an entry row can’t be saved when the date typed isn’t a real date. Keep the example date as is"
   },
   "rowsErrorSameAccount": "Can’t transfer to the same account",
   "@rowsErrorSameAccount": {
@@ -8026,10 +8025,6 @@
   "planDatesLabel": "Dates",
   "@planDatesLabel": {
     "description": "Budget page, Edit under a category's row (Yes): label of the field that takes the list of dates"
-  },
-  "planDatesHint": "04.15, 06.15, 09.15, 01.15",
-  "@planDatesHint": {
-    "description": "Budget page, Edit under a category's row (Yes): grey example inside the empty dates field"
   },
   "planDatesAYear": "{count, plural, =0{On these dates} =1{1 date a year} other{{count} dates a year}}",
   "@planDatesAYear": {

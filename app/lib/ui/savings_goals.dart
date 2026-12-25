@@ -10,7 +10,7 @@ part of 'ledger_screen.dart';
 class _GoalDraft {
   final name = TextEditingController();
   final amount = TextEditingController();
-  final date = TextEditingController();
+  final date = DateText();
 
   /// The field Add found missing or unreadable, said under it.
   String? wrong;

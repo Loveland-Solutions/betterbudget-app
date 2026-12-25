@@ -35,21 +35,38 @@ class WordsMn extends Words {
   }
 
   @override
+  String get dateFormatTitle => 'Огнооны хэлбэр';
+
+  @override
+  String dateFormatUndoLabel(String choice) {
+    return 'Огнооны хэлбэр: $choice';
+  }
+
+  @override
   String get theMac => 'Mac';
 
   @override
   String get windowsName => 'Windows';
 
   @override
-  String dayMonth(String month, String day, int monthNumber, int dayNumber) {
+  String dayMonth(String date, int monthNumber, int dayNumber) {
     return '$monthNumber-р сарын $dayNumber';
   }
 
   @override
   String dayMonthYear(
+    String date,
     String year,
+    int monthNumber,
+    int dayNumber,
+  ) {
+    return '$year оны $monthNumber-р сарын $dayNumber';
+  }
+
+  @override
+  String dayNamedMonth(
     String month,
-    String day,
+    String year,
     int monthNumber,
     int dayNumber,
   ) {
@@ -2377,9 +2394,6 @@ class WordsMn extends Words {
   String rowsTransferAmountFromTo(String amount, String from, String to) {
     return '$from данснаас $to данс руу $amount';
   }
-
-  @override
-  String get rowsErrorDate => 'Огноог 2026.09.16 хэлбэрээр бичнэ үү';
 
   @override
   String get rowsErrorSameAccount =>
@@ -5360,9 +5374,6 @@ class WordsMn extends Words {
 
   @override
   String get planDatesLabel => 'Өдрүүд';
-
-  @override
-  String get planDatesHint => '04.15, 06.15, 09.15, 01.15';
 
   @override
   String planDatesAYear(int count) {

@@ -5,9 +5,11 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../domain/budget.dart' show categoryTakes, isUncategorized;
+import '../domain/date_style.dart' show datePieces;
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import 'data_words.dart';
+import 'date_format.dart' show dateStyle;
 import 'language.dart';
 import 'register.dart' show BarButton, Cols, SourceColumn;
 import 'amount_input.dart';
@@ -227,8 +229,7 @@ class EditInitial {
 DateTime? parseRowDate(String input, DateTime today) {
   final d = parseEntryDate(input, today);
   if (d == null) return null;
-  final pieces = input.trim().split(RegExp(r'[.\-/]'));
-  if (pieces.where((p) => p.isNotEmpty).length != 2) return d;
+  if (datePieces(input).length != 2) return d;
   final ahead = d.difference(dateOnly(today)).inDays;
   final y = ahead > 183
       ? d.year - 1
@@ -240,26 +241,11 @@ DateTime? parseRowDate(String input, DateTime today) {
   return moved.day == d.day ? moved : d;
 }
 
-/// `09.16`, `9.16`, `2026.09.16` or `2026-09-16`. Null when not a real date.
-DateTime? parseEntryDate(String input, DateTime today) {
-  final parts = input
-      .trim()
-      .split(RegExp(r'[.\-/]'))
-      .where((p) => p.isNotEmpty)
-      .map(int.tryParse)
-      .toList();
-  if (parts.any((p) => p == null)) return null;
-  final int y, m, d;
-  if (parts.length == 2) {
-    (y, m, d) = (today.year, parts[0]!, parts[1]!);
-  } else if (parts.length == 3) {
-    (y, m, d) = (parts[0]!, parts[1]!, parts[2]!);
-  } else {
-    return null;
-  }
-  final date = DateTime(y, m, d);
-  return date.month == m && date.day == d ? date : null;
-}
+/// `09.16`, `9.16`, `2026.09.16` or `2026-09-16`, or in the order dates are
+/// written here ([dateStyle]): `9/16`, `09/16/2026`, `9/16/26`. Null when not
+/// a real date.
+DateTime? parseEntryDate(String input, DateTime today) =>
+    dateStyle.value.read(input, today.year);
 
 /// Why a row's category can't be changed while it's edited.
 String _lockedCategoryTip(Words t, RegisterRow r, String reconciledTip) =>
@@ -339,9 +325,7 @@ class _EntryRowState extends State<EntryRow> {
   late final EditInitial? _initial = widget.initial;
   bool get _editing => _initial != null;
 
-  late final _date = TextEditingController(
-    text: fullDate(_initial?.date ?? widget.today),
-  );
+  late final _date = DateText(text: fullDate(_initial?.date ?? widget.today));
   late final _payee = TextEditingController(text: _initial?.payee ?? '');
   late final _memo = TextEditingController(text: _initial?.memo ?? '');
   late final _category = TextEditingController(
@@ -379,8 +363,13 @@ class _EntryRowState extends State<EntryRow> {
     _otherAmount,
   ];
   late final Map<TextEditingController, String> _start = {
-    for (final c in _all) c: c.text,
+    for (final c in _all) c: _textOf(c),
   };
+
+  /// What's in a field, a date the same however dates are written, so
+  /// changing Date format leaves an untouched row untouched.
+  static String _textOf(TextEditingController c) =>
+      c is DateText ? c.plain : c.text;
 
   final _dateFocus = FocusNode(debugLabel: 'entry-date');
   final _memoFocus = FocusNode(debugLabel: 'entry-memo');
@@ -629,7 +618,7 @@ class _EntryRowState extends State<EntryRow> {
     _category.addListener(_rememberTyped);
     _splitStart; // the lines it opened with
     widget.controller.isDirty = () =>
-        _all.any((c) => c.text != _start[c]) || _splitSig != _splitStart;
+        _all.any((c) => _textOf(c) != _start[c]) || _splitSig != _splitStart;
     widget.controller.cancel = _escape;
     widget.controller.holdsFocus = () {
       final f = FocusManager.instance.primaryFocus?.context;
@@ -1087,7 +1076,7 @@ class _EntryRowState extends State<EntryRow> {
     // The next row starts here: a date kept from the last one isn't typing,
     // so ⌘Z after Add still undoes the Add.
     for (final c in _all) {
-      _start[c] = c.text;
+      _start[c] = _textOf(c);
     }
     _problem(null);
     if (keepFocus) _payeeFocus.requestFocus();
@@ -1845,7 +1834,10 @@ class _EntryRowState extends State<EntryRow> {
     String? error;
     FocusNode? fix;
     if (date == null) {
-      (error, fix) = (t.rowsErrorDate, _dateFocus);
+      (error, fix) = (
+        t.setupDateShouldLook(fullDate(widget.today)),
+        _dateFocus,
+      );
     } else if (_picking &&
         counter == null &&
         _category.text.trim().toLowerCase() ==

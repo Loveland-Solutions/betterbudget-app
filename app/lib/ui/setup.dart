@@ -150,7 +150,7 @@ class _SetupPageState extends State<_SetupPage> {
   /// clicked, and is added before setup is left.
   final _entryKey = GlobalKey<_SetupAccountEntryState>();
   Future<void>? _added;
-  late final _date = TextEditingController(text: fullDate(_stored));
+  late final _date = DateText(text: fullDate(_stored));
   final _dateFocus = FocusNode(debugLabel: 'setup-date');
 
   /// The day last handed to [_SetupPage.onDate], until the ledger has it.

@@ -13,6 +13,7 @@ import 'data/problem_log.dart';
 import 'data/store_folder.dart';
 import 'ui/amount_input.dart';
 import 'ui/appearance.dart';
+import 'ui/date_format.dart';
 import 'ui/language.dart';
 import 'ui/phone/phone_app.dart';
 import 'ui/phone/phone_start.dart';
@@ -47,13 +48,19 @@ Future<void> main() async {
     final language = await LanguageController.load(
       File('${dir.path}/language'),
     );
+    final dates = await DateFormatController.load(
+      File('${dir.path}/date-format'),
+    );
     runApp(
       AppearanceScope(
         controller: appearance,
         child: LanguageScope(
           controller: language,
-          child: PhoneFrame(
-            child: PhoneStart(keys: keys, dir: dir),
+          child: DateFormatScope(
+            controller: dates,
+            child: PhoneFrame(
+              child: PhoneStart(keys: keys, dir: dir),
+            ),
           ),
         ),
       ),
@@ -67,6 +74,10 @@ Future<void> main() async {
   );
   // English, Mongolian or the system's; the same small-file arrangement.
   final language = await LanguageController.load(File('${dir.path}/language'));
+  // Dates the region's way, or as picked in Settings.
+  final dates = await DateFormatController.load(
+    File('${dir.path}/date-format'),
+  );
   // Before anything opens it: a ledger under its earlier name gets the new one.
   final ledgerFile = await ledgerFileIn(dir);
   runApp(
@@ -74,39 +85,42 @@ Future<void> main() async {
       controller: appearance,
       child: LanguageScope(
         controller: language,
-        child: BetterBudgetStartup(
-          store: KeyStore(),
-          ledgerFile: ledgerFile,
-          // Beside the ledger, plain, so it's there when the ledger won't
-          // open (#294).
-          problems: ProblemLog(File('${dir.path}/problems')),
-          open: (dataKey) async {
-            final db = await AppDatabase.openEncrypted(dataKey);
-            final backups = Backups(db, dataKey: dataKey);
-            final ConversionReport report;
-            try {
-              report = await backups.convertPlainBackups();
-            } catch (_) {
-              // Try again opens it afresh; this one mustn't stay open beside.
-              await db.close();
-              rethrow;
-            }
-            return (
-              db: db,
-              backups: backups,
-              report: report,
-              // One copy a day beside the database (14 days, plus the first
-              // of each of 12 months). Checked hourly too, for an app left
-              // open past midnight.
-              startDaily: () {
-                unawaited(backups.runDaily(DateTime.now()));
-                Timer.periodic(
-                  const Duration(hours: 1),
-                  (_) => backups.runDaily(DateTime.now()),
-                );
-              },
-            );
-          },
+        child: DateFormatScope(
+          controller: dates,
+          child: BetterBudgetStartup(
+            store: KeyStore(),
+            ledgerFile: ledgerFile,
+            // Beside the ledger, plain, so it's there when the ledger won't
+            // open (#294).
+            problems: ProblemLog(File('${dir.path}/problems')),
+            open: (dataKey) async {
+              final db = await AppDatabase.openEncrypted(dataKey);
+              final backups = Backups(db, dataKey: dataKey);
+              final ConversionReport report;
+              try {
+                report = await backups.convertPlainBackups();
+              } catch (_) {
+                // Try again opens it afresh; this one mustn't stay open beside.
+                await db.close();
+                rethrow;
+              }
+              return (
+                db: db,
+                backups: backups,
+                report: report,
+                // One copy a day beside the database (14 days, plus the first
+                // of each of 12 months). Checked hourly too, for an app left
+                // open past midnight.
+                startDaily: () {
+                  unawaited(backups.runDaily(DateTime.now()));
+                  Timer.periodic(
+                    const Duration(hours: 1),
+                    (_) => backups.runDaily(DateTime.now()),
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     ),

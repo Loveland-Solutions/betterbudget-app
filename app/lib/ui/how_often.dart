@@ -451,7 +451,7 @@ class _HowOftenRows extends StatelessWidget {
                                   (p.typedDates == null ||
                                       p.typedDates!.isEmpty),
                             ).copyWith(
-                              hintText: t.planDatesHint,
+                              hintText: datesExample,
                               hintStyle: onest(13.5, color: Mid.ink3),
                             ),
                       ),

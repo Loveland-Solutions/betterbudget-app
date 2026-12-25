@@ -364,6 +364,41 @@ class _SettingsPageState extends State<_SettingsPage> {
     );
   }
 
+  /// How dates are written: the phone's region's way, or one picked.
+  Widget _dateFormat(BuildContext context, DateFormatController c) {
+    final t = context.t;
+    final example = dateFormatExample(widget.now());
+    Widget choice(DateStyle? s, String label) => _SettingTap(
+      key: ValueKey('date-format-${s?.name ?? 'system'}'),
+      label: label,
+      chosen: c.value == s,
+      onTap: () => unawaited(c.set(s)),
+    );
+    return _SettingsCard(
+      key: const ValueKey('settings-date-format'),
+      title: t.dateFormatTitle,
+      children: [
+        // Two rows: four in one break a date over two lines.
+        _settingRow([
+          choice(null, t.languageSameAsPhone),
+          choice(DateStyle.yearFirst, DateStyle.yearFirst.full(example)),
+        ]),
+        const SizedBox(height: 8),
+        _settingRow([
+          for (final s in [DateStyle.monthFirst, DateStyle.dayFirst])
+            choice(s, s.full(example)),
+        ]),
+        if (c.value == null) ...[
+          const SizedBox(height: 8),
+          Text(
+            t.languageShowingNow(c.style.full(example), t.thePhone),
+            style: onest(14, color: Mid.ink2),
+          ),
+        ],
+      ],
+    );
+  }
+
   /// By month or by paycheck, and what was had before the budget: the
   /// computer's Budget card.
   Widget _budget(BuildContext context, LedgerData data) {
@@ -704,6 +739,7 @@ class _SettingsPageState extends State<_SettingsPage> {
     final t = context.t;
     final appearance = AppearanceScope.maybeOf(context);
     final language = LanguageScope.maybeOf(context);
+    final dates = DateFormatScope.maybeOf(context);
     return Scaffold(
       backgroundColor: Mid.ground,
       appBar: AppBar(
@@ -727,6 +763,7 @@ class _SettingsPageState extends State<_SettingsPage> {
               for (final card in [
                 if (appearance != null) _appearance(context, appearance),
                 if (language != null) _language(context, language),
+                if (dates != null) _dateFormat(context, dates),
                 if (whole != null) _budgets(context, whole),
                 if (data != null) _budget(context, data),
                 if (data != null) _thisPhone(context, data),
