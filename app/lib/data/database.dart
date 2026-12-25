@@ -2003,6 +2003,22 @@ class AppDatabase extends _$AppDatabase {
     return true;
   });
 
+  /// Where to cut this computer's log so that no more than [keep] bytes of
+  /// changes are left, or null while it holds no more than [cap] (#865).
+  Future<int?> cutToFit({required int cap, required int keep}) async {
+    const size =
+        'LENGTH(CAST(pk AS BLOB)) + '
+        "LENGTH(CAST(COALESCE(before, '') AS BLOB)) + "
+        "LENGTH(CAST(COALESCE(after, '') AS BLOB))";
+    final row = await customSelect(
+      'SELECT MAX(left) AS total, MAX(CASE WHEN left > ? THEN seq END) AS cut '
+      'FROM (SELECT seq, SUM($size) OVER (ORDER BY seq DESC) AS left '
+      'FROM $changeLogTable)',
+      variables: [Variable.withInt(keep)],
+    ).getSingle();
+    return (row.read<int?>('total') ?? 0) <= cap ? null : row.read<int?>('cut');
+  }
+
   /// v13 (rule 30): every income category becomes the one Income. Their
   /// rows and pay schedules move to it; the names go.
   Future<void> _oneIncome() async {

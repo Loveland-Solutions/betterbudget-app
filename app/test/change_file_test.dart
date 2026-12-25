@@ -405,6 +405,78 @@ void main() {
     );
   });
 
+  test('a change is settled once the folder’s ledger has held it for a day; '
+      'an older ledger put back over it counts only for what it holds '
+      '(#865)', () {
+    final start = DateTime(2026, 12, 1, 9);
+    DateTime at(int hours) => start.add(Duration(hours: hours));
+    var s = const Settled().seen(10, start);
+    expect(s.seq, 0);
+    // More comes meanwhile: the ten are still what is being timed.
+    s = s.seen(14, at(12));
+    expect(s.seq, 0);
+    s = s.seen(14, at(24));
+    expect(s.seq, 10);
+    s = s.seen(14, at(48));
+    expect(s.seq, 14);
+    // Nothing new: the same again, with nothing to write down.
+    expect(identical(s.seen(14, at(100)), s), isTrue);
+    // A new change after a quiet week is timed from when it is seen.
+    s = s.seen(15, at(200));
+    expect(s.seq, 14);
+    expect(s.seen(15, at(210)).seq, 14);
+    // The folder's ledger went back during the day, then forward: only what
+    // it held all along.
+    expect(s.seen(14, at(210)).seen(15, at(224)).seq, 14);
+    // Older than what was settled: that no longer is.
+    s = s.seen(3, at(230));
+    expect(s.seq, 3);
+    // A clock set back starts the day again.
+    expect(s.seen(9, at(300)).seen(9, at(10)).seen(9, at(33)).seq, 3);
+    // Kept across launches; anything unreadable starts over.
+    final again = Settled.fromJson(s.toJson());
+    expect((again.seq, again.next, again.since), (s.seq, s.next, s.since));
+    expect(Settled.fromJson('?').seq, 0);
+    expect(Settled.fromJson(null).since, isNull);
+  });
+
+  test('a log cut for its size waits for the computers in use, for a build '
+      'that would pass over the cut unseen, and for no one else (#865)', () {
+    final now = DateTime(2026, 12, 25);
+    ChangeFileHeader file({
+      int daysAgo = 9,
+      bool knowsCuts = true,
+      int schema = 29,
+      String ledger = 'abcd',
+    }) => ChangeFileHeader(
+      computer: 'phone',
+      name: null,
+      ledger: ledger,
+      schema: schema,
+      applied: const {'me': 5},
+      lastSeq: 1,
+      writtenAt: now.subtract(Duration(days: daysAgo)),
+      knowsCuts: knowsCuts,
+    );
+    int cut(ChangeFileHeader f) => settledCut(
+      me: 'me',
+      ledger: 'abcd',
+      settled: 40,
+      folderSchema: 29,
+      files: [f],
+      now: now,
+    );
+    expect(cut(file()), 40);
+    expect(cut(file(daysAgo: 7)), 5);
+    // A clock years ahead isn't one in use for years.
+    expect(cut(file(daysAgo: -700)), 40);
+    // Its tables are older than the folder's ledger's: it stops there until
+    // it is updated.
+    expect(cut(file(knowsCuts: false, schema: 28)), 40);
+    expect(cut(file(knowsCuts: false)), 5);
+    expect(cut(file(knowsCuts: false, ledger: 'ffff')), 40);
+  });
+
   group('what the person did, from the act notes (#451)', () {
     const erase = (act: actErase, undone: false, made: null);
     const unerase = (act: actErase, undone: true, made: null);
