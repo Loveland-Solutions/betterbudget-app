@@ -42,7 +42,6 @@ void main() {
   Future<SetupDone> finish({int? budget}) => finishSetup(
     db,
     budget: budget,
-    emergency: 0,
     today: today,
     safetyNetName: 'Safety net',
   );

@@ -2,15 +2,12 @@ part of 'phone_app.dart';
 
 // Setup on the phone (#534, ADR 0004 "Setup on the phone"): the computer's
 // first-time setup in the phone's form, for a ledger that has never had an
-// account, as one started on the phone has. Three steps named across the
-// top, Accounts, Income, and Money you have while there's money to ask
-// about, with Back and the way on pinned at the foot. Everything is written
+// account, as one started on the phone has. Two steps named across the
+// top, Accounts and Income, with Back and the way on pinned at the foot. Everything is written
 // as it's given, so leaving and coming back loses nothing; each change is
 // said with an Undo, the phone's way.
 
-enum _PhoneSetupStep { accounts, pay, money }
-
-/// How much of a currency's money the budget uses.
+enum _PhoneSetupStep { accounts, pay }
 
 class _PhoneSetup extends StatefulWidget {
   const _PhoneSetup({required this.store, required this.now});
@@ -23,18 +20,9 @@ class _PhoneSetup extends StatefulWidget {
 
 class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
   late var _step = switch (_data.prefs[SetupKeys.step]) {
-    SetupKeys.stepPay => _PhoneSetupStep.pay,
-    SetupKeys.stepMoney => _PhoneSetupStep.money,
+    SetupKeys.stepPay || SetupKeys.stepMoneyBefore => _PhoneSetupStep.pay,
     _ => _PhoneSetupStep.accounts,
   };
-
-  /// Money you have: what is kept for emergencies.
-  late final _emergency = TextEditingController(
-    text: switch (setupEmergency(_data)) {
-      0 => '',
-      final v => _typedAmount(v, setupSaveIn(_data)),
-    },
-  );
 
   /// A write is under way: a second tap waits.
   var _busy = false;
@@ -42,8 +30,7 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
   /// The open budget's (#675): its own setup's answers and accounts.
   LedgerData get _data => widget.store.snapshot.data!.budgetView();
 
-  /// The currency saved in (#616): the Safety net's, and the emergency
-  /// question's.
+  /// The currency saved in (#616): the Safety net's.
   @override
   Currency get _currency => setupSaveIn(_data);
 
@@ -59,29 +46,13 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
     if (_data.prefs[SetupKeys.date] == null) {
       unawaited(_keep({SetupKeys.date: dateKey(_today)}));
     }
-    // An amount is kept when its field is left, as on the computer, so
-    // closing the app loses nothing typed.
-    final emergency = _focus('setup-emergency');
-    emergency.addListener(() {
-      if (!emergency.hasFocus) _keepEmergency();
-    });
-  }
-
-  void _keepEmergency() {
-    final v = _emergencyAmount;
-    if (v == null || v == setupEmergency(_data)) return;
-    unawaited(_keep({SetupKeys.emergency: v == 0 ? null : '$v'}));
   }
 
   @override
   void dispose() {
-    _emergency.dispose();
     _disposeFocuses();
     super.dispose();
   }
-
-  static String _typedAmount(int v, Currency c) =>
-      '${formatWhole(v, c)}${c.hasCents(v) ? formatCents(v, c) : ''}';
 
   /// Does [act]; a refusal is said, and nothing else changes.
   Future<PhoneActed?> _act(PhoneRowAct act) async {
@@ -124,7 +95,7 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
   }
 
   /// An answer kept as it's given, with nothing to say: where setup is, and
-  /// Money you have's answers, as the computer keeps them.
+  /// its answers, as the computer keeps them.
   Future<void> _keep(Map<String, String?> values) async {
     try {
       await widget.store.actRow(PhoneSavingsAnswer(values));
@@ -143,7 +114,6 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
         SetupKeys.step: switch (step) {
           _PhoneSetupStep.accounts => SetupKeys.stepAccounts,
           _PhoneSetupStep.pay => SetupKeys.stepPay,
-          _PhoneSetupStep.money => SetupKeys.stepMoney,
         },
       }),
     );
@@ -179,29 +149,13 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
     await _actSaid(PhoneSetupDate(dateOnly(d)), context.t.setupDateChanged);
   }
 
-  // ---------- Money you have ----------
+  // ---------- the end ----------
 
   void _pickSaveIn(Currency c) {
     if (c == _currency) return;
-    setState(() {
-      // An amount typed in the other currency means nothing in this one.
-      _emergency.clear();
-    });
+    // An amount an older version kept in the other currency means nothing in
+    // this one.
     unawaited(_keep({SetupKeys.saveIn: c.code, SetupKeys.emergency: null}));
-  }
-
-  /// The emergency amount as typed: 0 when empty, null when unreadable.
-  int? get _emergencyAmount => _emergency.text.trim().isEmpty
-      ? 0
-      : parseAmount(_emergency.text, _currency);
-
-  /// It counts only while its question is on the page.
-  int? get _emergencyCounted {
-    // Asked only in the first budget, whose Savings it is (#675).
-    if (_data.viewing?.id != null) return 0;
-    final held = setupHeld(_data)[_currency];
-    if (held == null || held <= 0) return 0;
-    return _emergencyAmount;
   }
 
   String _safetyNetName(Words t) =>
@@ -211,29 +165,20 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
           ?.name ??
       t.planFundCategoryName;
 
-  /// Setup ends with what the page shows: an amount that can't be read is
-  /// focused and setup stays.
+  /// Setup ends with what the page shows.
   Future<void> _finish() async {
     if (_busy) return;
     final t = context.t;
     final messenger = ScaffoldMessenger.of(context);
-    final emergency = _emergencyCounted;
-    if (emergency == null) {
-      _focus('setup-emergency').requestFocus();
-      return;
-    }
     // Held from the first tap: a second one would finish a finished setup,
     // and its Undo would put back "done" (code review).
     _busy = true;
     try {
-      // What was typed is kept with the finish.
-      await _keep({SetupKeys.emergency: emergency == 0 ? null : '$emergency'});
-      if (!mounted) return;
       final done = await _act(
         PhoneFinishSetup(
-          emergency: emergency,
           safetyNetName: _safetyNetName(t),
-          saveIn: _data.prefs[SetupKeys.saveIn] == null ? null : _currency,
+          // The one on show counts, picked or not.
+          saveIn: _asksSaveIn ? _currency : null,
         ),
       );
       // Setup has left the screen: the bar goes on Budget.
@@ -482,6 +427,7 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
           ),
         ],
       ),
+      ..._underAccounts(t),
       // Asked only while the answer can change something: with a Cash
       // account there, there is nothing left to warn about.
       if (accounts.isNotEmpty && !accounts.any((a) => a.isCash)) ...[
@@ -683,206 +629,60 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
     );
   }
 
-  /// A field for an amount in [c], on its own line.
-  Widget _amountField(
-    String key,
-    TextEditingController controller,
-    Currency c, {
-    required bool wrong,
-    VoidCallback? onDone,
-  }) => TextField(
-    key: ValueKey(key),
-    controller: controller,
-    focusNode: _focus(key),
-    onChanged: (_) => setState(() {}),
-    onSubmitted: (_) => onDone?.call(),
-    inputFormatters: [GroupedAmount(c)],
-    keyboardType: TextInputType.numberWithOptions(decimal: c.decimals > 0),
-    textInputAction: TextInputAction.done,
-    style: onest(17, weight: 500, tabular: true),
-    cursorColor: Mid.blue,
-    decoration: InputDecoration(
-      prefixText: c.prefix,
-      hintText: formatRounded(0, currency: c),
-      hintStyle: onest(17, color: Mid.ink3),
-      enabledBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: wrong ? Mid.coral : Mid.rule),
-      ),
-    ),
-  );
+  /// Which currency is saved in is asked while the bank and cash accounts
+  /// hold more than one (owner, 2026-11-23, #616), in the first budget,
+  /// whose Savings it is (#675).
+  bool get _asksSaveIn =>
+      _data.viewing?.id == null && setupCurrencies(_data).length > 1;
 
-  List<Widget> _moneyBody(Words t) {
+  /// Under the accounts: what an overdrawn start and balances from before
+  /// the budget begins mean for it, then the currency saved in.
+  List<Widget> _underAccounts(Words t) {
     final data = _data;
     final held = setupHeld(data);
-    final main = _currency;
-    final owes = data.openAccounts.any(
-      (a) => a.isOwed && data.balanceOf(a.id) != 0,
-    );
-    final heldMain = held[main] ?? 0;
-    final emergency = _emergencyAmount;
-    final short = (emergency ?? 0) - heldMain;
     final asOf = setupDate(data, _today);
     // The budget begins with this period: balances from before it are
     // followed up to its first day by the rows added in between (#618).
     final starts = budgetPeriod(_today, data.periodSchedule).start;
-    final follows = asOf.isBefore(starts)
-        ? t.setupHadFollows(
-            sayDate(t, starts),
-            sayDate(t, asOf.add(const Duration(days: 1))),
-            sayDate(t, starts.subtract(const Duration(days: 1))),
-          )
-        : null;
-    final currencies = setupCurrencies(data);
-    final first = data.viewing?.id == null;
     return [
-      _heading(
-        asOf == _today
-            ? t.setupMoneyHeading
-            : t.setupMoneyHeadingOn(sayDate(t, asOf)),
-      ),
-      _line(t.setupMoneyLine),
-      const SizedBox(height: 16),
-      Material(
-        key: const ValueKey('setup-money-accounts'),
-        color: Mid.card,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(t.setupFromAccounts, style: onest(14, color: Mid.ink3)),
-              const SizedBox(height: 6),
-              for (final a in data.openAccounts)
-                if (!a.isOwed)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            a.name,
-                            overflow: TextOverflow.ellipsis,
-                            style: onest(15),
-                          ),
-                        ),
-                        Text(
-                          formatMoney(
-                            data.balanceOf(a.id),
-                            currency: a.currency,
-                          ),
-                          style: onest(15, tabular: true),
-                        ),
-                      ],
-                    ),
-                  ),
-              for (final MapEntry(key: c, value: v) in held.entries)
-                // Over one account the total only repeats it.
-                if (data.openAccounts
-                        .where((a) => !a.isOwed && a.currency == c)
-                        .length >
-                    1)
-                  Container(
-                    margin: const EdgeInsets.only(top: 6),
-                    padding: const EdgeInsets.only(top: 8),
-                    decoration: BoxDecoration(
-                      border: Border(top: BorderSide(color: Mid.rule)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            cashBankLabel(t, data),
-                            style: onest(15, weight: 600),
-                          ),
-                        ),
-                        Text(
-                          formatMoney(v, currency: c),
-                          style: onest(15, weight: 600, tabular: true),
-                        ),
-                      ],
-                    ),
-                  ),
-              if (owes) ...[
-                const SizedBox(height: 8),
-                Text(
-                  t.setupOwedNote,
-                  key: const ValueKey('setup-owed-note'),
-                  style: onest(14, color: Mid.ink3, height: 1.4),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
       // Overdrawn: said, and the budget starts that much short (#617).
       for (final MapEntry(key: c, value: v) in held.entries)
         if (v < 0) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           _line(
             t.setupOverdrawn(formatShort(-v, currency: c)),
             key: 'setup-overdrawn-${c.code}',
             color: Mid.coral,
           ),
         ],
-      if (follows != null && held.values.any((v) => v > 0)) ...[
+      if (asOf.isBefore(starts) && held.values.any((v) => v > 0)) ...[
         const SizedBox(height: 8),
-        _aside(follows, key: 'setup-had-follows'),
+        _aside(
+          t.setupHadFollows(
+            sayDate(t, starts),
+            sayDate(t, asOf.add(const Duration(days: 1))),
+            sayDate(t, starts.subtract(const Duration(days: 1))),
+          ),
+          key: 'setup-had-follows',
+        ),
       ],
-      // With money in more than one currency: which one is saved in
-      // (owner, 2026-11-23, #616), the one most accounts are in to begin
-      // with.
-      // Savings, and so the Safety net, is the first budget's (#675).
-      if (currencies.length > 1 && first) ...[
+      if (_asksSaveIn) ...[
         const SizedBox(height: 20),
         _card([
           _asked(
             t.setupSaveInQ,
             _choices([
-              for (final c in currencies)
+              for (final c in setupCurrencies(data))
                 (
                   'setup-save-in-${c.code}',
                   '${c.code} ${c.symbol}',
-                  c == main,
+                  c == _currency,
                   () => _pickSaveIn(c),
                 ),
             ]),
           ),
         ]),
         _aside(t.setupSaveInHint),
-      ],
-      // Asked while there's money in the budget's own currency: the Safety
-      // net is in it.
-      if (heldMain > 0 && first) ...[
-        const SizedBox(height: 20),
-        _card([
-          _asked(
-            t.setupEmergencyQ,
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: _amountField(
-                'setup-emergency',
-                _emergency,
-                main,
-                wrong: emergency == null,
-                onDone: _keepEmergency,
-              ),
-            ),
-          ),
-        ]),
-        _aside(
-          emergency == null
-              ? t.setupCantRead(_emergency.text.trim())
-              : t.setupEmergencyHint(_safetyNetName(t)),
-          color: emergency == null ? Mid.coral : Mid.ink2,
-        ),
-        // Said, never refused: more than the budget uses starts it short.
-        if (emergency != null && short > 0)
-          _aside(
-            t.setupEmergencyMore(formatShort(short, currency: main)),
-            key: 'setup-emergency-more',
-            color: Mid.coral,
-          ),
       ],
     ];
   }
@@ -933,30 +733,12 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
       final t = context.t;
       final data = _data;
       final some = data.openAccounts.isNotEmpty;
-      final asksMoney = some && setupAsksMoney(data);
       // Pay is answered, never skipped: by a pay or "I don't have regular
       // income".
       final payAnswered =
           data.paySchedules.isNotEmpty || data.prefs[noRegularPayKey] == '1';
-      // Undo took the last account away: back to where one is added; the
-      // money away: back to pay.
-      final step = !some
-          ? _PhoneSetupStep.accounts
-          : _step == _PhoneSetupStep.money && !asksMoney
-          ? _PhoneSetupStep.pay
-          : _step;
-      final emergency = asksMoney ? _emergencyCounted ?? 0 : 0;
-      final finish = _filled(
-        'setup-done',
-        // A tap that moves money says where it goes (owner-corrections).
-        emergency > 0
-            ? t.setupFinishAssign(
-                formatShort(emergency, currency: _currency),
-                _safetyNetName(t),
-              )
-            : t.setupOpenLedger,
-        _finish,
-      );
+      // Undo took the last account away: back to where one is added.
+      final step = some ? _step : _PhoneSetupStep.accounts;
       final forward = switch (step) {
         // Nothing to go on to until there's an account.
         _PhoneSetupStep.accounts when some => _filled(
@@ -964,13 +746,11 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
           t.setupContinue,
           () => _go(_PhoneSetupStep.pay),
         ),
-        _PhoneSetupStep.pay when payAnswered && asksMoney => _filled(
-          'setup-continue',
-          t.setupContinue,
-          () => _go(_PhoneSetupStep.money),
+        _PhoneSetupStep.pay when payAnswered => _filled(
+          'setup-done',
+          t.setupOpenLedger,
+          _finish,
         ),
-        _PhoneSetupStep.pay when payAnswered => finish,
-        _PhoneSetupStep.money => finish,
         _ => null,
       };
       Widget chevron() =>
@@ -1023,18 +803,6 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
                         current: step == _PhoneSetupStep.pay,
                         onTap: some ? () => _go(_PhoneSetupStep.pay) : null,
                       ),
-                      // Named only while there's money to ask about.
-                      if (asksMoney) ...[
-                        chevron(),
-                        _stepName(
-                          'setup-step-money',
-                          t.setupStepMoney,
-                          current: step == _PhoneSetupStep.money,
-                          onTap: payAnswered
-                              ? () => _go(_PhoneSetupStep.money)
-                              : null,
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -1044,7 +812,6 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
                     children: switch (step) {
                       _PhoneSetupStep.accounts => _accountsBody(t),
                       _PhoneSetupStep.pay => _payBody(t),
-                      _PhoneSetupStep.money => _moneyBody(t),
                     },
                   ),
                 ),
@@ -1069,7 +836,6 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
   static _PhoneSetupStep? _before(_PhoneSetupStep step) => switch (step) {
     _PhoneSetupStep.accounts => null,
     _PhoneSetupStep.pay => _PhoneSetupStep.accounts,
-    _PhoneSetupStep.money => _PhoneSetupStep.pay,
   };
 }
 

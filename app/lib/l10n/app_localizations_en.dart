@@ -9071,38 +9071,14 @@ class WordsEn extends Words {
   }
 
   @override
-  String get setupStepMoney => 'Money you have';
+  String get walkStepEmergency => 'Emergency money';
 
   @override
-  String get setupMoneyHeading => 'The money in your accounts today';
+  String get walkEmergency => 'Is any of this money kept for emergencies?';
 
   @override
-  String get setupMoneyLine =>
-      'Your budget uses what’s in your accounts, and the income that comes in from today on.';
-
-  @override
-  String get setupFromAccounts => 'From your accounts';
-
-  @override
-  String get setupOwedNote =>
-      'What your credit cards and loans owe isn’t taken off here. Each one’s payment becomes a category on the Budget page.';
-
-  @override
-  String get setupEmergencyQ => 'Is any of this money kept for emergencies?';
-
-  @override
-  String setupEmergencyHint(String name) {
-    return 'It goes into your $name, so the budget won’t offer it for spending.';
-  }
-
-  @override
-  String setupEmergencyMore(String amount) {
-    return 'That’s more than your budget will use, so it would start $amount short.';
-  }
-
-  @override
-  String setupFinishAssign(String amount, String name) {
-    return 'Assign $amount to $name and finish setup';
+  String walkEmergencyWhy(String name) {
+    return 'It goes in $name, so you don’t spend it by mistake.';
   }
 
   @override
@@ -9260,11 +9236,6 @@ class WordsEn extends Words {
   @override
   String get setupSaveInHint =>
       'Your Safety net is kept in it, and your budget counts in it first.';
-
-  @override
-  String setupMoneyHeadingOn(String date) {
-    return 'The money in your accounts on $date';
-  }
 
   @override
   String setupHadFollows(String start, String from, String end) {

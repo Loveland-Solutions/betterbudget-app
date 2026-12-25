@@ -8765,39 +8765,15 @@ class WordsMn extends Words {
   }
 
   @override
-  String get setupStepMoney => 'Мөнгө';
+  String get walkStepEmergency => 'Гэнэтийн зардлын мөнгө';
 
   @override
-  String get setupMoneyHeading => 'Өнөөдөр дансанд тань байгаа мөнгө';
-
-  @override
-  String get setupMoneyLine =>
-      'Таны төсөв дансанд тань байгаа мөнгө болон өнөөдрөөс хойш орж ирэх орлогыг ашиглана.';
-
-  @override
-  String get setupFromAccounts => 'Таны данснаас';
-
-  @override
-  String get setupOwedNote =>
-      'Зээлийн карт, зээлийн өр энд хасагдахгүй. Тус бүрийн төлбөр Төсөв хуудсанд ангилал болно.';
-
-  @override
-  String get setupEmergencyQ =>
+  String get walkEmergency =>
       'Энэ мөнгөний аль нэг хэсгийг гэнэтийн зардалд зориулж хадгалдаг уу?';
 
   @override
-  String setupEmergencyHint(String name) {
-    return 'Энэ нь таны «$name»-д орох тул төсөв үүнийг зарцуулахаар санал болгохгүй.';
-  }
-
-  @override
-  String setupEmergencyMore(String amount) {
-    return 'Энэ нь таны төсвийн ашиглах мөнгөнөөс их тул төсөв $amount дутуу эхэлнэ.';
-  }
-
-  @override
-  String setupFinishAssign(String amount, String name) {
-    return '$name-д $amount хуваарилаад тохиргоог дуусгах';
+  String walkEmergencyWhy(String name) {
+    return 'Энэ нь «$name» ангилалд орох тул та санамсаргүй зарцуулахгүй.';
   }
 
   @override
@@ -8954,11 +8930,6 @@ class WordsMn extends Words {
   @override
   String get setupSaveInHint =>
       'Таны Аюулгүйн сан энэ валютаар хадгалагдах бөгөөд төсөв эхлээд үүгээр тоолно.';
-
-  @override
-  String setupMoneyHeadingOn(String date) {
-    return '$date-ны өдөр таны дансанд байсан мөнгө';
-  }
 
   @override
   String setupHadFollows(String start, String from, String end) {

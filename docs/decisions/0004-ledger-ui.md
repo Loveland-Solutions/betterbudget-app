@@ -10791,6 +10791,33 @@ How it works (`BudgetKeys.hadAll`, `hadOf`, `hadInAccounts`):
   have ₮800,000 left to assign, not ₮500,000." No Undo, for the app did it. After a
   restore it is done with the restore and nothing is said.
 
-**Not picked by the owner, and to be confirmed:** the words of that second popup, the
-phone's sum line "Accounts you added", setup's line "Your budget uses what’s in your
-accounts, and the income that comes in from today on.", and the silence after a restore.
+The owner said "it looks good. build it." (2026-12-26) to the drawing below, asked
+together with the words of that second popup, the phone's sum line "Accounts you added",
+and the silence after a restore.
+
+### The emergency money is Budget's first step
+
+With All, Some and None gone, setup's Money you have only asked what is kept for
+emergencies: "Let's not ask this question here. This is what the budget screen is for.
+Does the committee disagree? This feels out of place here." The committee agreed. The
+owner picked **First step on Budget** over leaving it out of the first steps:
+
+- **Setup is Accounts, then Income**, whose button is Finish setup. Money you have is
+  gone, on both platforms (this replaces it in "The first-time walkthrough", "Setup on
+  the phone" and the section on #616 to #618).
+- **Budget's band starts with Emergency money**: "Is any of this money kept for
+  emergencies?", "It goes in Safety net, so you don’t spend it by mistake.", an amount,
+  Not now, and **Assign ₮2,000,000 to Safety net**, which is there once an amount is. The
+  money and the step are one undo.
+- **Which currency do you save in?** (#616), the overdrawn line (#617) and "Rows you add
+  … change it" (#618) are on Accounts, under the totals. The currency on show there is
+  the one used, picked or not.
+- **More than is left to assign** is said in the rows' own words ("Only ₮3,600,000 is
+  left to assign") and let go ahead. (The words were reused, not asked.)
+- Asked only when setup ended with money in the budget's currency, in the first budget,
+  and until the Safety net has some. A budget whose setup asked it isn't asked again
+  (`WalkKeys.asksEmergency`); one left part way on Money you have opens on Income, and
+  the amount typed there is in the step's field.
+- **The Safety net is made when setup ends**, amount or not. A phone with no computer
+  only got one when an amount was typed; one set up before gets it when it opens
+  (`ensureSafetyNet`).

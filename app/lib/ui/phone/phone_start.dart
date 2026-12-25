@@ -299,7 +299,10 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
         try {
           // The next paydays and bills, as a computer schedules at launch
           // (#624): no computer does it for this ledger.
-          await source.keepScheduled(widget.now());
+          await source.keepScheduled(
+            widget.now(),
+            safetyNetName: mounted ? context.t.planFundCategoryName : null,
+          );
           own = await source.asItStands(widget.now());
         } catch (e) {
           debugPrint('Opening the ledger on the phone failed: $e');

@@ -1,15 +1,15 @@
 // Finishing first-time setup (ADR 0004, "The first-time walkthrough", #475):
 // what the budget uses of the money already in the accounts, the day the
-// budget began, the Safety net's money, and that setup is done, in one write
-// and one undo. The computer's setup and the phone's (#534) both call it.
+// budget began, the Safety net, and that setup is done, in one write and one
+// undo. The computer's setup and the phone's (#534) both call it.
 import 'package:drift/drift.dart' show Variable;
 
 import '../domain/budget.dart' show Budget, BudgetKeys, hadOf;
-import '../domain/budget_amounts.dart' show BudgetBegan, beganBy, budgetRows;
+import '../domain/budget_amounts.dart' show BudgetBegan, beganBy;
 import '../domain/ledger.dart';
 import '../domain/money.dart' show Currency;
 import '../domain/pay.dart' show budgetPeriod;
-import '../domain/readiness.dart' show mainCurrency;
+import '../domain/readiness.dart' show ReadyKeys, isSafetyNet;
 import '../domain/setup.dart' show SetupKeys, WalkKeys, inSetup, setupHeld;
 import 'database.dart' show AppDatabase, OwnChanges;
 
@@ -24,17 +24,16 @@ typedef SetupDone = ({
 /// it in some category, then they should move it to savings"), below zero
 /// when they're overdrawn (#617), and follows them from setup's balances'
 /// day as rows are added before the budget began (#618) or come out of the
-/// opening balances (#881). [emergency], in [saveIn] (the currency picked
-/// on Money you have, #616; else the one most accounts are in), is assigned
-/// to the Safety net, made as [safetyNetName] when there is none; [saveIn]
-/// picked becomes the budget's own currency. The Safety net, once made, is
-/// kept on undo: there is only ever one. Throws what the ledger refuses;
-/// nothing of the finish is then written. [budget] is the budget being set
-/// up (null: the first; #675): its accounts, under its own keys.
+/// opening balances (#881). The first budget gets its Safety net, called
+/// [safetyNetName], in [saveIn] (the currency picked on Accounts, #616; else
+/// the budget's own), and Budget's first step asks what to put in it.
+/// [saveIn] picked becomes the budget's own currency. The Safety net, once
+/// made, is kept on undo: there is only ever one. Throws what the ledger
+/// refuses; nothing of the finish is then written. [budget] is the budget
+/// being set up (null: the first; #675): its accounts, under its own keys.
 Future<SetupDone> finishSetup(
   AppDatabase db, {
   int? budget,
-  required int emergency,
   required DateTime today,
   required String safetyNetName,
   Currency? saveIn,
@@ -43,26 +42,28 @@ Future<SetupDone> finishSetup(
   var data = (await db.loadLedger()).viewOfBudget(budget);
   final asOf = data.prefs[SetupKeys.date] ?? dateKey(today);
   final period = budgetPeriod(today, data.periodSchedule);
-  final start = period.start, end = period.end;
-  final main = saveIn ?? mainCurrency(data);
+  final start = period.start;
   final held = setupHeld(data).keys.toList();
   // The currency picked is the budget's own, fixed here as the first
   // amount would fix it.
   final fixCurrency =
       saveIn != null && data.prefs[BudgetKeys.currency] != saveIn.code;
-  final using = {...held, if (emergency > 0) main};
+  // Asked on Budget while there's money it could be about; the Safety net,
+  // and Savings, are the first budget's only.
+  final asksEmergency =
+      budget == null &&
+      (setupHeld(data)[saveIn ?? Budget.currencyOf(data)] ?? 0) > 0;
   final keys = [
     SetupKeys.done,
     WalkKeys.started,
+    WalkKeys.asksEmergency,
     BudgetKeys.keptStart,
     BudgetKeys.hadAll,
     if (fixCurrency) BudgetKeys.currency,
     for (final c in held) ...[BudgetKeys.hadBefore(c), BudgetKeys.hadFrom(c)],
   ];
   final old = {for (final k in keys) own(k): data.prefs[k]};
-  var began = beganBy(data, start, using);
-  int? net;
-  var before = const <BudgetAmount>[];
+  var began = beganBy(data, start, held);
 
   Future<void> writeBegan(List<BudgetBegan> began, {bool back = false}) async {
     for (final b in began) {
@@ -89,37 +90,27 @@ Future<SetupDone> finishSetup(
     // period late).
     await db.setPreference(own(BudgetKeys.keptStart), '1');
     await db.setPreference(own(BudgetKeys.hadAll), '1');
-    if (net case final id?) {
-      final fresh = (await db.loadLedger()).viewOfBudget(budget);
-      final c = fresh.accounts[id]!;
-      final rows = budgetRows(
-        fresh,
-        Budget.of(fresh, start: start, end: end, today: today),
-        c,
-        period,
-        emergency,
-        today: today,
-      );
-      before = await db.setBudgetAmount(id, start, end, emergency, rows: rows);
-    }
     // The Budget page walks a ledger set up from now on through its first
     // steps (#475); one set up before is never walked.
     await db.setPreference(own(WalkKeys.started), dateKey(today));
+    if (asksEmergency) {
+      await db.setPreference(own(WalkKeys.asksEmergency), '1');
+    }
     await db.setPreference(own(SetupKeys.done), '1');
   });
 
-  // Built in, as Income is; made here rather than after setup, since its
-  // money is assigned now.
   try {
     // Written first, so the day the budget began is worked out in its
     // own currency; taken back with the rest if the finish fails.
     if (fixCurrency) {
       await db.setPreference(own(BudgetKeys.currency), saveIn.code);
       data = (await db.loadLedger()).viewOfBudget(budget);
-      began = beganBy(data, start, using);
+      began = beganBy(data, start, held);
     }
-    if (emergency > 0) {
-      net = await db.safetyNetCategory(name: safetyNetName, currency: main);
+    // Built in, as Income is: there from the first look at Budget, on a
+    // phone with no computer too.
+    if (budget == null) {
+      await ensureSafetyNet(db, data, safetyNetName, currency: saveIn);
     }
     await write();
   } catch (_) {
@@ -133,15 +124,38 @@ Future<SetupDone> finishSetup(
   }
   return (
     undo: () async {
-      if (net case final id?) {
-        await db.restoreBudgetAmounts(id, start, end, before);
-      }
       await writeBegan(began, back: true);
       for (final e in old.entries) {
         await db.setPreference(e.key, e.value);
       }
     },
     redo: write,
+  );
+}
+
+/// Makes the Safety net, called [name], where [data] (the whole ledger, or
+/// the first budget's) has none: it is built in (ADR 0004 "Four Savings
+/// steps"). A category the person made for it under an older version, or one
+/// already called that, becomes it. In [currency], else the budget's own: the
+/// one setup was told is saved in (#616), or the one most accounts are in.
+Future<void> ensureSafetyNet(
+  AppDatabase db,
+  LedgerData data,
+  String name, {
+  Currency? currency,
+}) async {
+  if (data.accounts.values.any(isSafetyNet)) return;
+  bool own(AccountInfo? a) =>
+      a != null && a.type == AccountType.expense && !a.deleted;
+  final made =
+      data.accounts[int.tryParse(data.prefs[ReadyKeys.fundCategories] ?? '')];
+  final named = data.accounts.values
+      .where((a) => own(a) && sameName(a.name, name))
+      .firstOrNull;
+  await db.safetyNetCategory(
+    name: name,
+    currency: currency ?? Budget.currencyOf(data.viewOfBudget(null)),
+    adopt: own(made) ? made!.id : named?.id,
   );
 }
 

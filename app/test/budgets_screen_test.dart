@@ -290,12 +290,11 @@ void main() {
     await addInSetup(tester, 'setup-add-bank', 'Business checking', '500,000');
     await press(tester, 'setup-continue');
     await press(tester, 'pay-none');
-    await press(tester, 'setup-continue');
-    // Money you have: no choice of how much, and no question about emergencies, which
-    // are Savings', the household's.
-    expect(find.byKey(const ValueKey('setup-money-accounts')), findsOneWidget);
-    expect(find.byKey(const ValueKey('setup-emergency')), findsNothing);
     await press(tester, 'setup-done');
+    // No question about emergencies on its Budget page: those are Savings',
+    // the household's.
+    expect(find.byKey(const ValueKey('walk-band')), findsOneWidget);
+    expect(find.byKey(const ValueKey('walk-emergency')), findsNothing);
 
     var data = await stored(tester, db);
     String? own(String key) => data.prefs['budgets.$business.$key'];

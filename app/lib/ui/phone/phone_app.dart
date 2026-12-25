@@ -117,11 +117,10 @@ import '../../domain/setup.dart'
     show
         SetupKeys,
         Walk,
+        WalkKeys,
         WalkStep,
         inSetup,
-        setupAsksMoney,
         setupDate,
-        setupEmergency,
         setupCurrencies,
         setupHeld,
         setupSaveIn,

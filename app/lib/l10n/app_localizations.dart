@@ -3994,7 +3994,7 @@ abstract class Words {
   /// **'{amount} is still in it.'**
   String setupStillIn(String amount);
 
-  /// Setup, Money you have, in place of All / Some / None when a currency's bank and cash accounts are below zero (#617). {amount} reads ₮400,000.
+  /// Setup, Accounts, under the totals when a currency's bank and cash accounts are below zero (#617). {amount} reads ₮400,000.
   ///
   /// In en, this message translates to:
   /// **'Your accounts are {amount} overdrawn, so your budget starts {amount} short.'**
@@ -12186,59 +12186,23 @@ abstract class Words {
   /// **'{count, plural, =1{Filed 1 row} other{Filed {count} rows}}'**
   String phonePayeesFiled(int count);
 
-  /// Setup step name across the top: what the accounts hold today.
+  /// Budget's first steps after setup, the first step's name in the row across the top.
   ///
   /// In en, this message translates to:
-  /// **'Money you have'**
-  String get setupStepMoney;
+  /// **'Emergency money'**
+  String get walkStepEmergency;
 
-  /// Heading of setup's Money you have step.
-  ///
-  /// In en, this message translates to:
-  /// **'The money in your accounts today'**
-  String get setupMoneyHeading;
-
-  /// Line under the Money you have heading. The owner's word is 'uses', not 'counts'.
-  ///
-  /// In en, this message translates to:
-  /// **'Your budget uses what’s in your accounts, and the income that comes in from today on.'**
-  String get setupMoneyLine;
-
-  /// Small heading over the list of accounts and what each holds.
-  ///
-  /// In en, this message translates to:
-  /// **'From your accounts'**
-  String get setupFromAccounts;
-
-  /// Under the accounts list when a credit card or loan owes money.
-  ///
-  /// In en, this message translates to:
-  /// **'What your credit cards and loans owe isn’t taken off here. Each one’s payment becomes a category on the Budget page.'**
-  String get setupOwedNote;
-
-  /// Question on Money you have, with an amount field.
+  /// Budget's first step after setup, with an amount field. 'This money' is what is left to assign, right above it.
   ///
   /// In en, this message translates to:
   /// **'Is any of this money kept for emergencies?'**
-  String get setupEmergencyQ;
+  String get walkEmergency;
 
-  /// Beside the emergency amount. name is the Safety net category's name.
+  /// Under walkEmergency. name is the Safety net category's name.
   ///
   /// In en, this message translates to:
-  /// **'It goes into your {name}, so the budget won’t offer it for spending.'**
-  String setupEmergencyHint(String name);
-
-  /// Warning when the emergency amount is more than the budget uses. amount is the shortfall.
-  ///
-  /// In en, this message translates to:
-  /// **'That’s more than your budget will use, so it would start {amount} short.'**
-  String setupEmergencyMore(String amount);
-
-  /// Setup's last button when money goes into the Safety net. name is that category's name.
-  ///
-  /// In en, this message translates to:
-  /// **'Assign {amount} to {name} and finish setup'**
-  String setupFinishAssign(String amount, String name);
+  /// **'It goes in {name}, so you don’t spend it by mistake.'**
+  String walkEmergencyWhy(String name);
 
   /// The walkthrough band's step names, across its top: bills paid on a set date.
   ///
@@ -12462,25 +12426,19 @@ abstract class Words {
   /// **'No regular income: the app won’t ask for it. Tap Income on Budget to change this.'**
   String get phoneNoRegularPayToast;
 
-  /// Setup, Money you have, while the accounts hold more than one currency (#616): the question over a choice per currency.
+  /// Setup, Accounts, while they hold more than one currency (#616): the question over a choice per currency.
   ///
   /// In en, this message translates to:
   /// **'Which currency do you save in?'**
   String get setupSaveInQ;
 
-  /// Setup, Money you have: under Which currency do you save in?
+  /// Setup, Accounts: under Which currency do you save in?
   ///
   /// In en, this message translates to:
   /// **'Your Safety net is kept in it, and your budget counts in it first.'**
   String get setupSaveInHint;
 
-  /// Setup, Money you have: heading while Balances as of isn't today. {date} reads 10.07.
-  ///
-  /// In en, this message translates to:
-  /// **'The money in your accounts on {date}'**
-  String setupMoneyHeadingOn(String date);
-
-  /// Setup, Money you have, under the accounts while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).
+  /// Setup, Accounts, under the totals while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).
   ///
   /// In en, this message translates to:
   /// **'Your budget uses what was in your accounts on {start}. Rows you add from {from} to {end} change it.'**

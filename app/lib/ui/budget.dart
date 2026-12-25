@@ -57,6 +57,7 @@ class _BudgetPage extends StatefulWidget {
     required this.keep,
     required this.onTakeBack,
     required this.onAddPaying,
+    required this.onEmergency,
     required this.onWalkPass,
   });
 
@@ -67,6 +68,11 @@ class _BudgetPage extends StatefulWidget {
   /// The walkthrough's That's all or Not now: the setting it writes, and
   /// what undo calls it.
   final void Function(String key, String label) onWalkPass;
+
+  /// The first step's money for emergencies: how much more goes in the
+  /// Safety net.
+  final Future<void> Function(Walk walk, BudgetSpan period, int amount)
+  onEmergency;
 
   /// "Fix over-allocation", after its window: how much goes back from
   /// each category in the period.
@@ -1534,6 +1540,10 @@ class _BudgetPageState extends State<_BudgetPage> {
           asks = true;
           ask = _WalkBand(
             walk: w,
+            onEmergency: (v) {
+              widget.onEmergency(w, period, v);
+              widget.onKeysBack();
+            },
             onAddBill: () => _newCategory(type: CategoryType.bill),
             onAddDay: () => _newCategory(type: CategoryType.dayToDay),
             onAddDebtBill: (a) =>

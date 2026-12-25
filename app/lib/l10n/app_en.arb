@@ -13341,24 +13341,12 @@
       }
     }
   },
-  "setupStepMoney": "Money you have",
-  "@setupStepMoney": {"description": "Setup step name across the top: what the accounts hold today."},
-  "setupMoneyHeading": "The money in your accounts today",
-  "@setupMoneyHeading": {"description": "Heading of setup's Money you have step."},
-  "setupMoneyLine": "Your budget uses what’s in your accounts, and the income that comes in from today on.",
-  "@setupMoneyLine": {"description": "Line under the Money you have heading. The owner's word is 'uses', not 'counts'."},
-  "setupFromAccounts": "From your accounts",
-  "@setupFromAccounts": {"description": "Small heading over the list of accounts and what each holds."},
-  "setupOwedNote": "What your credit cards and loans owe isn’t taken off here. Each one’s payment becomes a category on the Budget page.",
-  "@setupOwedNote": {"description": "Under the accounts list when a credit card or loan owes money."},
-  "setupEmergencyQ": "Is any of this money kept for emergencies?",
-  "@setupEmergencyQ": {"description": "Question on Money you have, with an amount field."},
-  "setupEmergencyHint": "It goes into your {name}, so the budget won’t offer it for spending.",
-  "@setupEmergencyHint": {"description": "Beside the emergency amount. name is the Safety net category's name.", "placeholders": {"name": {"type": "String"}}},
-  "setupEmergencyMore": "That’s more than your budget will use, so it would start {amount} short.",
-  "@setupEmergencyMore": {"description": "Warning when the emergency amount is more than the budget uses. amount is the shortfall.", "placeholders": {"amount": {"type": "String"}}},
-  "setupFinishAssign": "Assign {amount} to {name} and finish setup",
-  "@setupFinishAssign": {"description": "Setup's last button when money goes into the Safety net. name is that category's name.", "placeholders": {"amount": {"type": "String"}, "name": {"type": "String"}}},
+  "walkStepEmergency": "Emergency money",
+  "@walkStepEmergency": {"description": "Budget's first steps after setup, the first step's name in the row across the top."},
+  "walkEmergency": "Is any of this money kept for emergencies?",
+  "@walkEmergency": {"description": "Budget's first step after setup, with an amount field. 'This money' is what is left to assign, right above it."},
+  "walkEmergencyWhy": "It goes in {name}, so you don’t spend it by mistake.",
+  "@walkEmergencyWhy": {"description": "Under walkEmergency. name is the Safety net category's name.", "placeholders": {"name": {"type": "String"}}},
   "walkStepBills": "Recurring payments",
   "@walkStepBills": {"description": "The walkthrough band's step names, across its top: bills paid on a set date."},
   "walkStepDebts": "Credit cards and loans",
@@ -13461,33 +13449,24 @@
   },
   "setupSaveInQ": "Which currency do you save in?",
   "@setupSaveInQ": {
-    "description": "Setup, Money you have, while the accounts hold more than one currency (#616): the question over a choice per currency."
+    "description": "Setup, Accounts, while they hold more than one currency (#616): the question over a choice per currency."
   },
   "setupSaveInHint": "Your Safety net is kept in it, and your budget counts in it first.",
   "@setupSaveInHint": {
-    "description": "Setup, Money you have: under Which currency do you save in?"
+    "description": "Setup, Accounts: under Which currency do you save in?"
   },
   "setupOverdrawn": "Your accounts are {amount} overdrawn, so your budget starts {amount} short.",
   "@setupOverdrawn": {
-    "description": "Setup, Money you have, in place of All / Some / None when a currency's bank and cash accounts are below zero (#617). {amount} reads ₮400,000.",
+    "description": "Setup, Accounts, under the totals when a currency's bank and cash accounts are below zero (#617). {amount} reads ₮400,000.",
     "placeholders": {
       "amount": {
         "type": "String"
       }
     }
   },
-  "setupMoneyHeadingOn": "The money in your accounts on {date}",
-  "@setupMoneyHeadingOn": {
-    "description": "Setup, Money you have: heading while Balances as of isn't today. {date} reads 10.07.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "setupHadFollows": "Your budget uses what was in your accounts on {start}. Rows you add from {from} to {end} change it.",
   "@setupHadFollows": {
-    "description": "Setup, Money you have, under the accounts while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).",
+    "description": "Setup, Accounts, under the totals while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).",
     "placeholders": {
       "start": {
         "type": "String"
