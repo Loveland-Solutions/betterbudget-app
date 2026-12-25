@@ -2280,8 +2280,14 @@ it should." An account page ran out of room at the old 1200-wide minimum
   and shrunk to fit (`FitWindow`). Nothing is cut off or striped.
 - **The register's Category, Amount and Balance columns are narrower** (190,
   156, 156; were 220, 170, 170), so the payee has the room.
-- **The sidebar's sections scroll** when the accounts outgrow the window;
-  Settings and Net worth stay at the bottom.
+- **The sidebar's accounts scroll by themselves** when they outgrow the
+  window (0.201.0; before, all the sections scrolled together, and Forecast's
+  "Runs out 11.05" could be out of sight under a long list of accounts).
+  Budget, Forecast, Savings, Payees and Reports stay in sight under them,
+  Settings and Net worth at the bottom. A thin bar beside the accounts shows
+  that there are more. Claude's call, not yet seen by the owner. What it
+  costs: in a small window fewer accounts show at once, and Add account can
+  be a scroll away.
 - Rejected: laying each page out again for narrow windows (the phone apps
   are their own design, ADR 0005).
 
@@ -10424,6 +10430,66 @@ the money to come ("B is confusing"); C, a short sum; D, You have now and Coming
 boxes; E, only the money now, with Coming beside it. Gone with them: the sum's lines, the
 Spent sentence and card (2026-11-26, the Total row says it), and the Savings step's band
 (2026-11-17), with the button on it that offered a debt's extra payment.
+
+## Projected Balance: bars beside the balances (owner, 2026-12-25, #405)
+
+"This forecast thing can betray us. I don't think a line graph is a proper way to show it"
+(2026-12-25). A page of its own with bars had been built the day before ("I like the bar
+graphs. It takes the confusion out of the grocery and gas money, yeah?"); before it
+shipped the owner asked whether the Ledger's own room could do it. Of the committee's
+five ideas the owner and Jen picked bars on the Ledger, and then: "I don't think we really
+need a separate page for forecast anymore. I think that top part does it just fine." It
+answers part of #830: what is planned can no longer look like money to spare. The computer
+only; the phone keeps its line, so the two can differ.
+
+- **The balances take a third of the card, the bars the rest** (the owner's numbers), in
+  smaller type. Reconcile and "Last reconciled on" moved to the end of the account's title.
+- **"Projected Balance*"** at the top, "*Based on budgeted spending" a little smaller under
+  the bars, with "Runs out on 09.03" at the left: all the owner's words and places.
+- **How far ahead is a dropdown**: 1, 3 or 6 months ahead, 1 year ahead, Custom date… (the
+  owner's list). It opens on three months. One choice for every account.
+- **Up to three months, a bar is what is left the day before money comes in.** Every date
+  money is expected in starts a new one, so within a bar the balance only falls and no dip
+  hides behind a later one. Where nothing comes in for longer than a month, bars end with
+  the month. **Past three months, a bar is a month at its lowest point**, never its end.
+  The last bar is whole, so what falls just past the day picked is in it.
+- **It errs low, never high** (the owner's rule: "the absolute worst thing a budget can do
+  is to make them think they have more money than they do"):
+  - everything planned for the stretch is out, whatever day it is spent on; a category takes
+    its plan or what was assigned, whichever is more; one with no Paid from counts too;
+  - money put aside for later is out from the first bar, and each payday to come puts aside
+    what the plan asks (never more than comes in), or a year's bars would climb by all the
+    household means to save. It comes back only when its own category is paid, on the day the
+    bank pays ("From money put aside: Car repairs"), so nothing is taken twice. Never more
+    than the account holds;
+  - what a card owes is out today, and what goes on it on its day, less what a scheduled
+    payment covers, on that payment's date. Any payment, however small, used to hide all of
+    the card's spending;
+  - late pay, and money due to be moved in by today, are in no bar until they are here.
+- **A click on a bar shows its sum** in place of the transactions: what there was, each
+  thing in and out, what is left. The same bar again, Back to transactions or Esc brings
+  the list back with its filter, search and place. A row half typed is saved or discarded
+  first. What the sum can't count (late pay, a bill only that day's pay can cover) is said
+  under it, and Warn under (#407) is at its top.
+- Exactly ₮0 left with money still put aside isn't running out: a household that gives every
+  tugrik a job would be warned each month. Below ₮0 it is.
+- "Runs out on" looks a year ahead, in every view, and is a click to the sum of those days;
+  under the account in the sidebar it opens the account with it. On the other pages, where
+  the accounts are folded away, it is beside Ledger.
+- Blue is expected, coral short, gold under the amount to be warned under. Nothing is green:
+  none of it is here yet. Where amounts don't fit, the first short bar, the lowest and the
+  thinnest are said, and the mouse on any other says its own.
+
+It replaces, for a bank account: the forecast in the Ledger's header (rule 2), today's
+money in gray and the gold dot (#803), the zoom (#805), the range buttons and the worst
+case's switches (#760), which the bars ignore. A card's forecast, what will be owed, and a
+wallet's stay beside their balances as they were (settled for now; the owner hasn't said
+whether they use the card's).
+
+Rejected: a page of its own; the balances' sum carried on to payday; the list of
+transactions carried on into the days to come; three piles (paid by today's money, waiting
+for pay, not covered); the pay as a box filled by what it must cover; a range of "5
+paydays"; the ranges as a row of buttons; a list of what comes and goes, and a calendar.
 
 ## Budget rows: how much is left (owner, 2026-12-25, #856)
 

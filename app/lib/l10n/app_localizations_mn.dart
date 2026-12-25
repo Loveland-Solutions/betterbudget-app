@@ -1212,11 +1212,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String planShortAheadTip(String date) {
-    return '$date хүртэл харах';
-  }
-
-  @override
   String get planSpanNextPay => 'Дараагийн цалин';
 
   @override
@@ -1306,11 +1301,6 @@ class WordsMn extends Words {
   @override
   String forecastWarnUnderCleared(String account) {
     return '$account: анхааруулгыг унтраалаа';
-  }
-
-  @override
-  String forecastUnderAhead(String end, String amount, String date) {
-    return '$end өдрөөс хойш: $date өдөр $amount-аас доош орно';
   }
 
   @override
@@ -9822,16 +9812,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String planRunsOutIfAllNow(String date, String amount) {
-    return 'Өнөөдөр бүгдийг нь зарцуулбал мөнгө дуусах өдөр: $date · $amount дутна';
-  }
-
-  @override
-  String planRunsOutZeroIfAllNow(String date) {
-    return 'Өнөөдөр бүгдийг нь зарцуулбал мөнгө дуусах өдөр: $date';
-  }
-
-  @override
   String get planBandName => 'Зарцуулах';
 
   @override
@@ -9853,11 +9833,6 @@ class WordsMn extends Words {
 
   @override
   String get planRunsOutTodayIfSpent => 'Одоо зарцуулбал мөнгө өнөөдөр дуусна';
-
-  @override
-  String planRunsOutTodayIfAllNow(String amount) {
-    return 'Өнөөдөр бүгдийг нь зарцуулбал мөнгө өнөөдөр дуусна · $amount дутна';
-  }
 
   @override
   String planWorstShortFunds(String amount, String date) {
@@ -10176,6 +10151,51 @@ class WordsMn extends Words {
   }
 
   @override
+  String forecastRunsOutTag(String date) {
+    return 'Дуусах: $date';
+  }
+
+  @override
+  String get barsToday => 'Өнөөдрийн үлдэгдэл';
+
+  @override
+  String barsLeftOn(String date) {
+    return '$date: үлдэх мөнгө';
+  }
+
+  @override
+  String barsSpending(String names) {
+    return 'Зарцуулалт: $names';
+  }
+
+  @override
+  String barsLate(String name, String amount, String date) {
+    return '$name, $amount, хүлээгдэж байсан огноо: $date. Орсныг нь баталгаажуулах хүртэл тооцохгүй.';
+  }
+
+  @override
+  String get barsAddPay => 'Тогтмол орлогоо нэмэх';
+
+  @override
+  String get barsWarnHow =>
+      'Энэ дүнгээс бага үлдэх багана шар өнгөтэй болж, зүүн самбар тэр өдрийг хэлнэ.';
+
+  @override
+  String barsWallet(String name) {
+    return 'Бэлэн мөнгө: $name';
+  }
+
+  @override
+  String barsCard(String name) {
+    return 'Картаар зарцуулах: $name';
+  }
+
+  @override
+  String barsNeedsPay(String name, String date) {
+    return '$name ($date): тэр өдрийн орлого орсны дараа л төлөх боломжтой.';
+  }
+
+  @override
   String budgetLeftBefore(String date) {
     return '$date-наас өмнө зарцуулах үлдэгдэл';
   }
@@ -10230,5 +10250,55 @@ class WordsMn extends Words {
   @override
   String phoneGoalBy(String date) {
     return '$date гэхэд';
+  }
+
+  @override
+  String get barsTitle => 'Төсөөлсөн үлдэгдэл*';
+
+  @override
+  String get barsNote => '*Төсөвт тусгасан зарцуулалтаар тооцсон';
+
+  @override
+  String barsAheadMonths(int count) {
+    return 'Ирэх $count сар';
+  }
+
+  @override
+  String get barsAheadYear => 'Ирэх 1 жил';
+
+  @override
+  String get barsAheadCustom => 'Өөр өдөр…';
+
+  @override
+  String barsAheadUntil(String date) {
+    return '$date хүртэл';
+  }
+
+  @override
+  String barsLeftOnAmount(String date, String amount) {
+    return '$date: үлдэх мөнгө $amount';
+  }
+
+  @override
+  String barsLowestIn(String month, String amount) {
+    return '$month: хамгийн бага үлдэгдэл $amount';
+  }
+
+  @override
+  String get barsBack => 'Гүйлгээ рүү буцах';
+
+  @override
+  String barsOwed(String name) {
+    return '$name: төлөөгүй өр';
+  }
+
+  @override
+  String barsPutAside(String names) {
+    return 'Дараа хэрэглэхээр хойш тавьсан: $names';
+  }
+
+  @override
+  String barsFromPutAside(String names) {
+    return 'Хойш тавьсан мөнгөнөөс: $names';
   }
 }

@@ -262,9 +262,18 @@ void main() {
         await escape();
         page = "a category's Edit";
         final groceries = find.textContaining('Groceries');
+        // In the middle, clear of the headings that stay at the top.
+        await Scrollable.ensureVisible(
+          tester.element(groceries.first),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
         await tester.tap(groceries.first);
         await tester.pump(kDoubleTapMinTime);
-        await tap(groceries);
+        // Not `tap`: its scroll puts the row back under those headings.
+        await tester.tap(groceries.first);
+        await tester.pumpAndSettle();
+        cut.addAll(_cutText(tester).map((w) => '$w, on $page'));
         await escape();
 
         page = 'Savings';

@@ -1827,15 +1827,6 @@
       }
     }
   },
-  "planShortAheadTip": "Look as far as {date}",
-  "@planShortAheadTip": {
-    "description": "Account header, forecast panel: tooltip on the coral line above the Forecast title; clicking it widens the forecast's span to include that day",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "planSpanNextPay": "Next paycheck",
   "@planSpanNextPay": {
     "description": "Forecast, how-far-ahead buttons: run to the next payday, its pay drawn arriving. Beside 'Two paychecks'; the chart's end date says the date."
@@ -1927,8 +1918,6 @@
   "@forecastWarnUnderSet": {"description": "Toast once an amount to be warned under is saved (#407).", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}}},
   "forecastWarnUnderCleared": "Warning turned off for {account}",
   "@forecastWarnUnderCleared": {"description": "Toast once the amount to be warned under is taken away (#407).", "placeholders": {"account": {"type": "String"}}},
-  "forecastUnderAhead": "After {end}: under {amount} on {date}",
-  "@forecastUnderAhead": {"description": "Forecast, amber line above the Forecast title when the balance goes under the amount the person set later than the span on screen reaches (#407; {end} is the span's last day, {amount} the amount set, {date} the first day under it). A click looks that far.", "placeholders": {"end": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}},
   "forecastUnderOn": "Under {amount} on {date}",
   "@forecastUnderOn": {"description": "Sidebar, amber line under an account's balance (#407): the first day within 60 days its balance goes under the amount the person set for it.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
   "forecastUnderOnTip": "On {date} the balance is {balance} under the {amount} you set.",
@@ -14511,10 +14500,6 @@
   "@planNamesMore": {"description": "A list of category names cut short: the first three, then how many more. Used inside planWorstAtOnceMonth, planWorstAtOncePay and planWorstFundsSay.", "placeholders": {"names": {"type": "String"}, "count": {"type": "int"}}},
   "planWorstShort": "Short {amount} on {date} if you spend it all today.",
   "@planWorstShort": {"description": "Forecast, in coral above the card's title, only when the worst-case switches are what make the balance go to zero or below (without them it holds up) (#760). A real shortfall says planShortAhead instead.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
-  "planRunsOutIfAllNow": "Runs out on {date} · {amount} short, if you spend it all today",
-  "@planRunsOutIfAllNow": {"description": "Sidebar, tooltip on Runs out under an account, when only the forecast's worst-case switches make it run out (#760). Otherwise planRunsOutBy.", "placeholders": {"date": {"type": "String"}, "amount": {"type": "String"}}},
-  "planRunsOutZeroIfAllNow": "Runs out on {date}, if you spend it all today",
-  "@planRunsOutZeroIfAllNow": {"description": "As planRunsOutIfAllNow when the balance lands exactly on zero that day.", "placeholders": {"date": {"type": "String"}}},
   "planBandName": "Spending",
   "@planBandName": {"description": "Forecast chart: the name written inside the shaded band where it is widest, the same name as the “Spending” chip in the key (#760: a first-time reader could not tell what the band was)."},
   "planForecastWhatBandAtOnce": "The shaded band is the budget’s money that is spent each month, all of what’s left going out at once.",
@@ -14527,8 +14512,6 @@
   "@planRunsOutIfSpent": {"description": "Sidebar and the phone's Accounts, under an account, when only the forecast's worst-case switches make it run out (#760): the line itself says so, so a switch left on can't pass for a real warning.", "placeholders": {"date": {"type": "String"}}},
   "planRunsOutTodayIfSpent": "Runs out today if spent now",
   "@planRunsOutTodayIfSpent": {"description": "As planRunsOutIfSpent when that day is today."},
-  "planRunsOutTodayIfAllNow": "Runs out today · {amount} short, if you spend it all today",
-  "@planRunsOutTodayIfAllNow": {"description": "Sidebar tooltip, as planRunsOutIfAllNow when that day is today.", "placeholders": {"amount": {"type": "String"}}},
   "planWorstShortFunds": "Short {amount} on {date} if the money put aside is spent today.",
   "@planWorstShortFunds": {"description": "As planWorstShort when only the second switch (the money put aside) is on.", "placeholders": {"amount": {"type": "String"}, "date": {"type": "String"}}},
   "planNamesAnd": "{names} and {last}",
@@ -14777,6 +14760,26 @@
   "@planGoalPaidFromHintOwed": {"description": "As planGoalPaidFromHint, when Paid from is a credit card or loan: its forecast is what is owed, which goes up. {account} is like Golomt Visa.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}, "name": {"type": "String"}}},
   "planGoalPaidFromHintOwedNoName": "{account}’s forecast adds {amount} to what is owed on {date}, less each purchase you enter in this category.",
   "@planGoalPaidFromHintOwedNoName": {"description": "As planGoalPaidFromHintOwed, before the category has a name.", "placeholders": {"account": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}},
+  "forecastRunsOutTag": "Runs out {date}",
+  "@forecastRunsOutTag": {"description": "Sidebar, beside Ledger while its accounts are folded away, when a bank account runs out. Short: it shares the line. {date} is like 11.10.", "placeholders": {"date": {"type": "String"}}},
+  "barsToday": "Working Balance today",
+  "@barsToday": {"description": "The sum of a Projected Balance bar, the first line of the sum under the bars, for the bar that starts today.", "placeholders": {}},
+  "barsLeftOn": "Left on {date}",
+  "@barsLeftOn": {"description": "The sum of a Projected Balance bar, the first and last line of a bar's sum. {date} is like 10.31.", "placeholders": {"date": {"type": "String"}}},
+  "barsSpending": "Spending: {names}",
+  "@barsSpending": {"description": "The sum of a Projected Balance bar, a line of a bar's sum: what is planned for the categories money is spent from as needed. {names} is a list like Groceries, Transport.", "placeholders": {"names": {"type": "String"}}},
+  "barsLate": "{name}, {amount}, was due on {date}. It isn’t counted until you confirm that it arrived.",
+  "@barsLate": {"description": "The sum of a Projected Balance bar, under it: pay that is late, so in no bar. A click opens the row.", "placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}, "date": {"type": "String"}}},
+  "barsAddPay": "Add your regular income",
+  "@barsAddPay": {"description": "Ledger, a link under the Projected Balance bars, until the ledger has regular income.", "placeholders": {}},
+  "barsWarnHow": "A bar below this amount turns amber, and the sidebar names the day.",
+  "@barsWarnHow": {"description": "In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, whose forecast is a line, has forecastWarnUnderHow.", "placeholders": {}},
+  "barsWallet": "Cash for {name}",
+  "@barsWallet": {"description": "The sum of a Projected Balance bar, a line of a bar's sum: what the bank has to give a cash wallet for what is planned from it. {name} is like Cash wallet.", "placeholders": {"name": {"type": "String"}}},
+  "barsCard": "Spending on {name}",
+  "@barsCard": {"description": "The sum of a Projected Balance bar, a line of a bar's sum: what is planned to go on a credit card. {name} is like Golomt Visa.", "placeholders": {"name": {"type": "String"}}},
+  "barsNeedsPay": "{name} on {date} can only be paid after that day’s income arrives.",
+  "@barsNeedsPay": {"description": "The sum of a Projected Balance bar, under it: a bill due on a payday that what was left the day before can't pay. A click opens the row.", "placeholders": {"name": {"type": "String"}, "date": {"type": "String"}}},
   "budgetLeftBefore": "Left to spend before {date}",
   "@budgetLeftBefore": {
     "description": "Budget, over the As needed amounts (#856): {date} is the next payday or the first of the next month, like 10.01.",
@@ -14882,5 +14885,29 @@
         "type": "String"
       }
     }
-  }
+  },
+  "barsTitle": "Projected Balance*",
+  "@barsTitle": {"description": "Ledger, over the bars beside a bank account's balances (the owner's words, 2026-12-25). The star goes with barsNote's."},
+  "barsNote": "*Based on budgeted spending",
+  "@barsNote": {"description": "Ledger, small, under the bars: what barsTitle's star says (the owner's words, 2026-12-25)."},
+  "barsAheadMonths": "{count, plural, =1{1 month ahead} other{{count} months ahead}}",
+  "@barsAheadMonths": {"description": "Ledger, how far ahead the bars look, in a dropdown.", "placeholders": {"count": {"type": "int"}}},
+  "barsAheadYear": "1 year ahead",
+  "@barsAheadYear": {"description": "As barsAheadMonths, for twelve months.", "placeholders": {}},
+  "barsAheadCustom": "Custom date…",
+  "@barsAheadCustom": {"description": "The dropdown's last line: it opens a calendar.", "placeholders": {}},
+  "barsAheadUntil": "Until {date}",
+  "@barsAheadUntil": {"description": "The dropdown, with a day picked. {date} is like 2027.10.15.", "placeholders": {"date": {"type": "String"}}},
+  "barsLeftOnAmount": "Left on {date}: {amount}",
+  "@barsLeftOnAmount": {"description": "Resting the mouse on a bar that ends the day before a payday. {date} is like 01.09.", "placeholders": {"date": {"type": "String"}, "amount": {"type": "String"}}},
+  "barsLowestIn": "Lowest in {month}: {amount}",
+  "@barsLowestIn": {"description": "Resting the mouse on a month's bar. {month} is like June.", "placeholders": {"month": {"type": "String"}, "amount": {"type": "String"}}},
+  "barsBack": "Back to transactions",
+  "@barsBack": {"description": "The button over a bar's sum, which is in place of the transactions.", "placeholders": {}},
+  "barsOwed": "Owed on {name}",
+  "@barsOwed": {"description": "A line of a bar's sum: what a credit card owes today that no scheduled payment covers.", "placeholders": {"name": {"type": "String"}}},
+  "barsPutAside": "Put aside for later: {names}",
+  "@barsPutAside": {"description": "A line of a bar's sum, taken away: the money saved up in {names}, like Car repairs, Safety net.", "placeholders": {"names": {"type": "String"}}},
+  "barsFromPutAside": "From money put aside: {names}",
+  "@barsFromPutAside": {"description": "A line of a bar's sum, added: money put aside earlier that pays for one of the bills above it.", "placeholders": {"names": {"type": "String"}}}
 }

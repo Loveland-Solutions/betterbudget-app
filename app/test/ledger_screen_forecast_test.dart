@@ -2,7 +2,6 @@ import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
-import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/ui/appearance.dart';
 import 'package:betterbudget/ui/balance_header.dart' show ForecastPanel;
@@ -54,59 +53,19 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
+    expect(find.text('Runs out on 10.15'), findsNWidgets(2));
+    await openBar(tester);
     expect(
-      find.text('Runs out 10.15 unless ₮2,500,000 due today comes'),
+      find.descendant(
+        of: find.byKey(const ValueKey('forecast-late')),
+        matching: find.textContaining('₮2,500,000'),
+      ),
       findsOneWidget,
     );
-    expect(find.text('+₮2,500,000 in, due today'), findsOneWidget);
     await tidy(tester, db);
   });
 
-  testWidgets('warn under an amount: the line turns amber (#407)', (
-    tester,
-  ) async {
-    final db = await pumpLedger(tester);
-    expect(find.text('Warn under…'), findsOneWidget);
-    await tapAndWait(tester, find.text('Warn under…'));
-    expect(
-      find.text('Warn me before TDB Checking goes under:'),
-      findsOneWidget,
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('forecast-warn-under-field')),
-      '2000000',
-    );
-    await tester.runAsync(() async {
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await settle(tester);
-    expect(
-      find.text('Warning set: TDB Checking under ₮2,000,000'),
-      findsOneWidget,
-    );
-    expect(find.text('Warn under ₮2,000,000'), findsOneWidget);
-    // The sidebar says the day, in amber, under the balance.
-    expect(find.textContaining('Under ₮2,000,000 on '), findsOneWidget);
-    await expectLater(
-      find.byType(ForecastPanel),
-      matchesGoldenFile('goldens/forecast_warn_under.png'),
-    );
-    // Undo takes it away again.
-    await tapAndWait(tester, find.text('Undo'));
-    expect(find.text('Warn under…'), findsOneWidget);
-    expect(find.textContaining('Under ₮2,000,000 on '), findsNothing);
-    await redo(tester);
-    expect(find.text('Warn under ₮2,000,000'), findsOneWidget);
-    // Turn off the warning, from the same box.
-    await tapAndWait(tester, find.text('Warn under ₮2,000,000'));
-    await tapAndWait(tester, find.text('Turn off the warning'));
-    expect(find.text('Warn under…'), findsOneWidget);
-    expect(find.text('Warning turned off for TDB Checking'), findsOneWidget);
-    await tidy(tester, db);
-  });
-
-  testWidgets('money put aside for later is said under the chart (#417)', (
+  testWidgets('money put aside for later is a line of the sum (#417)', (
     tester,
   ) async {
     final db = await pumpLedger(tester);
@@ -141,19 +100,15 @@ void main() {
         paidFrom: checking.id,
       );
     });
+    await openBar(tester);
     await hold(100000000);
     await settle(tester);
     expect(
-      find.text(
-        '₮1,000,000 of the money in this forecast is put aside for later: '
-        'Car repairs.',
-      ),
+      find.text('Put aside for later: Car repairs', findRichText: true),
       findsOneWidget,
     );
-    await expectLater(
-      find.byType(ForecastPanel),
-      matchesGoldenFile('goldens/forecast_put_aside.png'),
-    );
+    expect(find.text('−₮1,000,000'), findsOneWidget);
+    expect(said, findsNothing);
     // More than the account has is said as that.
     await hold(900000000);
     await settle(tester);
@@ -187,31 +142,25 @@ void main() {
           paidFrom: checking.id,
         ),
       );
-      await db.setPreference('forecast.customEnd', '2026-09-24T00:00:00.000');
-      await db.setPreference('forecast.span', 'custom');
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await settle(tester);
-    // The key names what the goals take, apart from the rows waiting.
-    expect(find.text('Savings goals −₮2,000,000'), findsOneWidget);
-    await expectLater(
-      find.byType(ForecastPanel),
-      matchesGoldenFile('goldens/forecast_savings_goal.png'),
-    );
+    await openBar(tester);
     // No payment is scheduled for it.
     final data = (await tester.runAsync(() async {
       await db.ensurePlanBills(DateTime(2026, 9, 16));
       return db.loadLedger();
     }))!;
     expect(data.txns.where((x) => x.planCategoryId == goal), isEmpty);
-    // The list of what's coming says what it is, and a click opens nothing.
-    await tapAndWait(tester, find.byKey(const ValueKey('forecast-bills')));
-    final line = find.textContaining('savings goal, to spend from 09.18');
+    // The sum says what it is, and a click opens nothing.
+    final line = find.descendant(
+      of: find.byKey(const ValueKey('forecast-sum')),
+      matching: find.textContaining('Tsagaan Sar', findRichText: true),
+    );
     expect(line, findsOneWidget);
+    expect(find.text('−₮2,000,000'), findsOneWidget);
     await tapAndWait(tester, line);
     expect(line, findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await settle(tester);
     await tidy(tester, db);
   });
 
@@ -227,6 +176,7 @@ void main() {
     EditableText.debugDeterministicCursor = true;
     addTearDown(() => EditableText.debugDeterministicCursor = false);
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     await openEntry(tester);
     await tester.enterText(
       find.widgetWithText(TextField, 'New transaction — payee'),
@@ -277,10 +227,8 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await settle(tester);
-    // No headline: the chart says it, going coral under ₮0 with the dip's
-    // own figure (ADR 0004, "The forecast's chart does the talking"). The
-    // sidebar carries the words, for an account you aren't on: a line
-    // under the account's balance (owner, 2026-11-14, #461).
+    // Said under the bars, and in the sidebar for an account you aren't
+    // on: a line under the account's balance (owner, 2026-11-14, #461).
     final short = find.byWidgetPredicate(
       (w) =>
           w.key is ValueKey<String> &&
@@ -288,11 +236,11 @@ void main() {
     );
     expect(short, findsOneWidget);
     expect(tester.widget<Text>(short).data, 'Runs out on 09.30');
-    expect(find.textContaining('Runs out on'), findsOneWidget);
-    // Its tooltip names the first dip, what it would take to stay above
-    // zero that day; the headline keeps the lowest point.
+    expect(find.textContaining('Runs out on'), findsNWidgets(2));
+    // Its tooltip says how short by the next payday, as the bar
+    // does: ₮357,750 that day, and the kindergarten's ₮350,000 on 10.01.
     expect(
-      find.byTooltip('Runs out on 09.30 · ₮357,750 short'),
+      find.byTooltip('Runs out on 09.30 · ₮707,750 short'),
       findsOneWidget,
     );
     // The entry row stays open with a blinking cursor; hold it steady so the
@@ -341,72 +289,8 @@ void main() {
     expect(short, findsOneWidget);
     // Not "Runs out on 09.16", today's own date.
     expect(tester.widget<Text>(short).data, 'Runs out today');
-    expect(find.byTooltip('Runs out today · ₮817,550 short'), findsOneWidget);
-    await tidy(tester, db);
-  });
-
-  testWidgets('trouble past the view is said above the forecast', (
-    tester,
-  ) async {
-    final db = await pumpLedger(tester);
-    // Pay on the 10th into TDB Checking (it takes over the demo's salary
-    // typed for 10.10), so the account is looked at a year of paychecks
-    // ahead; and a bill on 11.20, past the pay period the forecast shows
-    // (to the 11.10 paycheck), bigger than what's there by then.
-    await tester.runAsync(() async {
-      final ledger = await db.loadLedger();
-      final checking = ledger.openAccounts
-          .firstWhere((a) => a.name == 'TDB Checking')
-          .id;
-      await db.savePaySchedule(
-        accountId: checking,
-        amount: 250000000,
-        rule: PayRule.monthly,
-        day1: 10,
-        today: DateTime(2026, 9, 16),
-      );
-      await db.postSimple(
-        accountId: checking,
-        date: DateTime(2026, 11, 20),
-        today: DateTime(2026, 9, 16),
-        payee: 'МУИС',
-        counterAccountId: ledger.categories
-            .firstWhere((c) => c.name == 'Tuition')
-            .id,
-        amount: -800000000,
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await settle(tester);
-    // The headline is calm; the line above the title isn't. It names the
-    // first dip: what it would take to stay above zero that day. The
-    // sidebar says nothing yet: it looks 60 days ahead, and 11.20 is 65
-    // days off (owner, 2026-11-14, #461).
-    expect(find.text('Two paychecks'), findsOneWidget);
-    expect(
-      find.text('After 11.10: runs out on 11.20 · ₮1,607,750 short'),
-      findsOneWidget,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w.key is ValueKey<String> &&
-            (w.key as ValueKey<String>).value.startsWith('runs-out-'),
-      ),
-      findsNothing,
-    );
-    // A click looks that far: 90 days reaches 11.20, 60 don't. The
-    // December paycheck is expected, not a row.
-    await tapAndWait(
-      tester,
-      find.byKey(const ValueKey('forecast-short-ahead')),
-    );
-    // The 90 days button is the one filled now, and the shortfall is the
-    // chart's to say: the line goes coral under ₮0 and the dip carries the
-    // figure, so no sentence repeats it.
-    expect(find.text('90 days'), findsOneWidget);
-    expect(find.textContaining('Runs out'), findsNothing);
-    expect(find.byKey(const ValueKey('forecast-short-ahead')), findsNothing);
+    // With the bills due before the next pay on top.
+    expect(find.byTooltip('Runs out today · ₮3,607,750 short'), findsOneWidget);
     await tidy(tester, db);
   });
 
@@ -414,6 +298,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     // Every length is on the card, in one click, with the one you're on
     // filled: no menu to open first, and no sentence naming the end date,
     // which the chart already carries (ADR 0004, 2026-11-08).
@@ -448,6 +333,7 @@ void main() {
 
   testWidgets('Custom… picks the day the forecast runs to', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     // The row ends with Custom…, after the lengths (#397). It says a word,
     // not a date, until a day is picked.
     expect(find.text('Custom…'), findsOneWidget);
@@ -533,6 +419,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     // Today is 09.16, the demo's salary is scheduled 10.10. Picking 10.10 is
     // picking the day something has to be paid, so the salary due that day
     // isn't counted as arrived (owner, 2026-11-09, #410) — the balance the
@@ -577,6 +464,7 @@ void main() {
 
   testWidgets('a day that has gone by falls back to 30 days', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     // A day picked last autumn, opened again in the spring: the forecast
     // can't draw backwards, so it falls back the way a pay period with no
     // payday ahead does — and says so by filling 30 days.
@@ -601,6 +489,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     // Picked through the calendar this is a year of clicks, so it's set
     // the way the app stores it. Today is 09.16.2026.
     await tester.runAsync(() async {
@@ -629,6 +518,7 @@ void main() {
 
   testWidgets('the ⓘ says what the forecast is', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     // The one place on the card where language lives.
     await tapAndWait(tester, find.byKey(const ValueKey('forecast-what')));
     // Each sentence is its own message; they sit in one paragraph.
@@ -659,6 +549,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final chart = find.byKey(const ValueKey('forecast-events'));
     final zoomOut = find.byKey(const ValueKey('forecast-zoom-out'));
     final days = find.byKey(const ValueKey('forecast-zoomed-days'));
@@ -727,6 +618,7 @@ void main() {
 
   testWidgets('a click on a bill that wobbles still opens it', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final rent = find.byKey(const ValueKey('forecast-event-2026.09.20'));
     // A trackpad's press drifts a few points: still a click, not a zoom.
     final g = await tester.startGesture(
@@ -756,6 +648,8 @@ void main() {
       tester,
     ) async {
       final db = await pumpLedger(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('add-account')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('add-account')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -819,6 +713,8 @@ void main() {
 
     testWidgets('empty starts at ₮0 with the entry row open', (tester) async {
       final db = await pumpLedger(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('add-account')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('add-account')));
       await tester.pumpAndSettle();
       await tapAndWait(

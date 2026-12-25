@@ -139,6 +139,8 @@ void main() {
   ) async {
     final db = await pumpLedger(tester);
     expect(find.text('₮640,200.00 owed'), findsOneWidget); // sidebar
+    await tester.ensureVisible(find.text('Golomt Visa'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Golomt Visa'));
     await tester.pumpAndSettle();
     expect(find.text('Owed'), findsWidgets); // total line and Balance column

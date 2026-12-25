@@ -726,18 +726,25 @@ class _AccountTitleState extends State<_AccountTitle> {
             ),
           )
         else
-          Tooltip(
-            message: context.t.setupClickToRename,
-            waitDuration: const Duration(milliseconds: 600),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.text,
-              child: GestureDetector(
-                key: const ValueKey('account-name'),
-                onTap: _startRename,
-                child: Padding(
-                  // Lines up with the field's text when it opens.
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(a.name, style: style),
+          Flexible(
+            child: Tooltip(
+              message: context.t.setupClickToRename,
+              waitDuration: const Duration(milliseconds: 600),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.text,
+                child: GestureDetector(
+                  key: const ValueKey('account-name'),
+                  onTap: _startRename,
+                  child: Padding(
+                    // Lines up with the field's text when it opens.
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      a.name,
+                      style: style,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
               ),
             ),

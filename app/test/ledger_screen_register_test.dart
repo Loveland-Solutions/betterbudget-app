@@ -15,13 +15,11 @@ import 'ledger_harness.dart';
 void main() {
   setUpLedgerTests();
 
-  testWidgets('ledger renders balances, forecast and register', (tester) async {
+  testWidgets('ledger renders balances and register', (tester) async {
     final db = await pumpLedger(tester);
     expect(find.text('TDB Checking'), findsWidgets);
-    // No headline sentence: the chart carries the figures, and the line
-    // under it is the key to its rail.
-    expect(find.text('Money out −₮2,790,200'), findsOneWidget);
-    expect(find.textContaining('Lowest'), findsNothing);
+    // The forecast is on its own page (#405).
+    expect(find.byKey(const ValueKey('forecast-events')), findsNothing);
     // Header sum: cleared + uncleared = working; reconciled shows only when.
     expect(find.text('−'), findsOneWidget); // the sum's sign, by itself
     expect(find.text('₮116,400.00'), findsOneWidget);
@@ -96,10 +94,45 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('in the smallest window every page is in sight under the '
+      'accounts, which scroll by themselves', (tester) async {
+    final db = await pumpLedger(tester, size: const Size(1360, 760));
+    for (final page in ['budget', 'savings', 'payees', 'spending']) {
+      expect(
+        find.byKey(ValueKey('section-$page')).hitTestable(),
+        findsOneWidget,
+      );
+    }
+    final before = tester.getTopLeft(
+      find.byKey(const ValueKey('section-savings')),
+    );
+    // The last account is a scroll away, and the pages stay put.
+    expect(find.text('Golomt Visa').hitTestable(), findsNothing);
+    await tester.drag(
+      find.byKey(const ValueKey('sidebar-accounts')),
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Golomt Visa').hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('section-savings'))),
+      before,
+    );
+    // On another page the accounts fold up and leave no gap.
+    await tester.tap(find.byKey(const ValueKey('section-savings')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('section-savings'))).dy,
+      lessThan(before.dy),
+    );
+    await tidy(tester, db);
+  });
+
   testWidgets('the ledger section spills open and closes quicker', (
     tester,
   ) async {
-    final db = await pumpLedger(tester);
+    // Tall enough for every account, so the pages move with them.
+    final db = await pumpLedger(tester, size: const Size(1440, 1100));
     double savingsTop() => tester.getTopLeft(find.text('Savings')).dy;
     final open = savingsTop();
 
@@ -388,23 +421,28 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    // A card is reconciled and has its forecast beside it.
+    await tester.ensureVisible(find.text('Golomt Visa').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Golomt Visa').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reconcile')));
     await tester.pumpAndSettle();
-    final rent = find.byKey(const ValueKey('forecast-event-2026.09.20'));
+    final payment = find.byKey(const ValueKey('forecast-event-2026.09.25'));
     final card = find.byKey(const ValueKey('forecast-bill-card'));
     // The chart still reads: the bill still shows under the pointer.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(rent));
+    await mouse.moveTo(tester.getCenter(payment));
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: card, matching: find.text('Zaisan Residence')),
+      find.descendant(of: card, matching: find.text('Card payment')),
       findsOneWidget,
     );
     // A click there goes nowhere, and nothing is reported: the register
     // hides scheduled rows while reconciling, so there was nothing to
     // offer in the first place (#395).
-    await tester.tapAt(tester.getCenter(rent));
+    await tester.tapAt(tester.getCenter(payment));
     await tester.pumpAndSettle();
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
@@ -414,16 +452,17 @@ void main() {
     // The bill list still unfolds, and its lines lead nowhere either.
     await tester.tap(find.byKey(const ValueKey('forecast-bills')));
     await tester.pumpAndSettle();
-    expect(find.text('Balance after'), findsOneWidget);
+    expect(find.text('Owed after'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('forecast-bill-line')).first);
     await tester.pumpAndSettle();
     expect(find.text('Edit'), findsNothing);
-    expect(find.text('Balance after'), findsOneWidget);
+    expect(find.text('Owed after'), findsOneWidget);
     await tidy(tester, db);
   });
 
   testWidgets('the forecast chart snaps to the nearest event', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final card = find.byKey(const ValueKey('forecast-bill-card'));
     final rent = tester
         .getCenter(find.byKey(const ValueKey('forecast-event-2026.09.20')))
@@ -473,6 +512,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final card = find.byKey(const ValueKey('forecast-bill-card'));
     // Tab onto it lands on the first event, so the keyboard alone shows
     // where focus is (#394).
@@ -515,6 +555,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     expect(find.byKey(const ValueKey('forecast-bills')), findsOneWidget);
     // Opened from the keyboard, Esc comes back to the line, not to the
     // register (#394).
@@ -537,6 +578,7 @@ void main() {
 
   testWidgets('forecast events show their bill and open it', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final dot = find.byKey(const ValueKey('forecast-event-2026.09.20'));
     expect(find.text('Balance after'), findsNothing);
 
@@ -567,6 +609,7 @@ void main() {
 
   testWidgets('the bill count lists every bill before payday', (tester) async {
     final db = await pumpLedger(tester);
+    await asWallet(tester, db);
     final link = find.byKey(const ValueKey('forecast-bills'));
     expect(find.text('Money out −₮2,790,200'), findsOneWidget);
     await tester.tap(link);
@@ -690,7 +733,8 @@ void main() {
     final db = await pumpLedger(tester);
     double size(String key) =>
         tester.widget<Text>(find.byKey(ValueKey(key))).style!.fontSize!;
-    expect(size('sum-account'), 26);
+    final full = size('sum-account');
+    expect(full, greaterThan(16));
     await openEntry(tester);
     await tester.enterText(
       find.widgetWithText(TextField, 'New transaction — payee'),
@@ -709,15 +753,16 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
-    // Nothing overflows (that alone fails a test), and all three are one size.
-    expect(size('sum-account'), lessThan(26));
+    // Nothing overflows (that alone fails a test), the two parts are one
+    // size, and the answer a little larger.
+    expect(size('sum-account'), lessThan(full));
     expect(size('sum-uncleared'), size('sum-account'));
     final total =
         tester.widget<Text>(find.byKey(const ValueKey('sum-total'))).textSpan!
             as TextSpan;
     expect(
       (total.children!.first as TextSpan).style!.fontSize,
-      size('sum-account'),
+      closeTo(size('sum-account') * 7 / 6, 0.01),
     );
     expect(
       tester.getRect(find.byKey(const ValueKey('sum-total'))).right,
@@ -729,12 +774,10 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('the balance sum lines up, digit under digit', (tester) async {
+  testWidgets('the balance sum lines up at its end', (tester) async {
     final db = await pumpLedger(tester);
     Rect at(String key) => tester.getRect(find.byKey(ValueKey(key)));
-    // Two amounts of the same length start and end at the same place, the
-    // bold total included.
-    expect(at('sum-total').left, closeTo(at('sum-account').left, 1.01));
+    // Every amount ends at the same place.
     expect(at('sum-total').right, closeTo(at('sum-account').right, 0.01));
     expect(at('sum-uncleared').right, closeTo(at('sum-account').right, 0.01));
     expect(at('sum-line').right, closeTo(at('sum-account').right, 0.01));

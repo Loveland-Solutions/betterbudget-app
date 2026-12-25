@@ -23,8 +23,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
-    await tester.tap(find.text('Savings'));
-    await tester.pumpAndSettle();
+    await openSection(tester, 'savings');
     expect(find.text('Build a safety net'), findsOneWidget);
     expect(find.text('Eliminate debt'), findsOneWidget);
     expect(find.text('Build three to six months of savings'), findsOneWidget);
@@ -138,8 +137,7 @@ void main() {
       final visa = (await tester.runAsync(db.loadLedger))!.accounts.values
           .firstWhere((a) => a.name == 'Golomt Visa');
       final key = ReadyKeys.rate(visa.id);
-      await tester.tap(find.text('Savings'));
-      await tester.pumpAndSettle();
+      await openSection(tester, 'savings');
       final rate = find.byKey(ValueKey('debt-${visa.id}-rate'));
       final field = find.byKey(ValueKey('debt-${visa.id}-rate-field'));
       expect(
@@ -208,6 +206,8 @@ void main() {
 
       // On Add account, only for a card or loan.
       await tester.tap(find.text('Ledger'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('add-account')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('add-account')));
       await tester.pumpAndSettle();
@@ -318,7 +318,7 @@ void main() {
       await db.setPreference(ReadyKeys.rate(loan), '0.1 month');
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
-    await tester.tap(find.text('Savings'));
+    await openSection(tester, 'savings');
     await settle(tester);
     double top(int id) =>
         tester.getTopLeft(find.byKey(ValueKey('debt-line-$id'))).dy;
@@ -368,7 +368,7 @@ void main() {
       );
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
-    await tester.tap(find.text('Savings'));
+    await openSection(tester, 'savings');
     await settle(tester);
     double shown(int id) => tester
         .widget<Opacity>(
@@ -441,7 +441,7 @@ void main() {
       await db.setPreference(ReadyKeys.pay(loan), '25000000');
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
-    await tester.tap(find.text('Savings'));
+    await openSection(tester, 'savings');
     await settle(tester);
     Future<Map<String, String>> prefs() async =>
         (await tester.runAsync(db.loadLedger))!.prefs;
@@ -545,7 +545,7 @@ void main() {
           .firstWhere((a) => a.name == 'Golomt Visa')
           .id;
     });
-    await tester.tap(find.text('Savings'));
+    await openSection(tester, 'savings');
     await settle(tester);
     Future<Map<String, String>> prefs() async =>
         (await tester.runAsync(db.loadLedger))!.prefs;
@@ -588,8 +588,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Savings'));
-    await tester.pumpAndSettle();
+    await openSection(tester, 'savings');
     expect(tester.widget<TextField>(monthField).controller!.text, '1,500,000');
     await tester.tap(find.byKey(const ValueKey('month-save')));
     await settle(tester);
@@ -644,7 +643,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
-    await tester.tap(find.text('Savings'));
+    await openSection(tester, 'savings');
     await settle(tester);
     Future<LedgerData> load() async => (await tester.runAsync(db.loadLedger))!;
     final panel = find.byKey(const ValueKey('goal-panel'));
@@ -770,7 +769,7 @@ void main() {
     expect(data.prefs[ReadyKeys.goal(wedding.id)], isNull);
 
     // A name another category has opens that one's Edit on Budget.
-    await tester.tap(find.text('Savings'));
+    await openSection(tester, 'savings');
     await settle(tester);
     await tester.scrollUntilVisible(
       add,
@@ -832,8 +831,7 @@ void main() {
       );
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
-    await tester.tap(find.text('Savings'));
-    await tester.pumpAndSettle();
+    await openSection(tester, 'savings');
     expect(
       find.text('A month of expenses: ₮2,400,000, from your budget'),
       findsOneWidget,
@@ -897,8 +895,7 @@ void main() {
     Future<String?> leftOut() async =>
         (await tester.runAsync(db.loadLedger))!.prefs[ReadyKeys.leftOut(gid)];
     expect(await leftOut(), 'yes');
-    await tester.tap(find.text('Savings'));
-    await tester.pumpAndSettle();
+    await openSection(tester, 'savings');
     expect(
       find.text('A month of expenses: ₮2,400,000, from your budget'),
       findsNothing,

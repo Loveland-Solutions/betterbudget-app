@@ -1,0 +1,950 @@
+import 'package:betterbudget/domain/budget.dart' show BudgetKeys;
+import 'package:betterbudget/domain/forecast.dart' show ForecastWorst;
+import 'package:betterbudget/domain/forecast_bars.dart';
+import 'package:betterbudget/domain/ledger.dart';
+import 'package:betterbudget/domain/money.dart';
+import 'package:betterbudget/domain/pay.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The Projected Balance bars (#405, #830): what is left just before each
+/// date money comes in, with everything planned until then taken out.
+/// Amounts are in minor units, so whole tugrik end in two zeros.
+void main() {
+  final today = DateTime(2026, 9, 22);
+  const checking = 1, savings = 2, card = 3, wallet = 4;
+  const salary = 20, food = 10, rent = 11, opening = 30;
+  var nextId = 100;
+
+  AccountInfo acct(int id, String name, AccountType t, {String? group}) =>
+      AccountInfo(
+        id: id,
+        name: name,
+        type: t,
+        currency: Currency.mnt,
+        group: group,
+      );
+
+  TxnData move(
+    DateTime date,
+    int from,
+    int to,
+    int amount, {
+    bool scheduled = false,
+    int? plan,
+    int? pay,
+  }) => TxnData(
+    id: nextId++,
+    date: date,
+    scheduled: scheduled,
+    planCategoryId: plan,
+    payScheduleId: pay,
+    entries: [
+      for (final (id, v) in [(from, -amount), (to, amount)])
+        EntryData(
+          id: nextId++,
+          accountId: id,
+          amount: v,
+          currency: Currency.mnt,
+        ),
+    ],
+  );
+
+  PaySchedule pay(int id, int day, int amount) => PaySchedule(
+    id: id,
+    categoryId: salary,
+    accountId: checking,
+    amount: amount,
+    rule: PayRule.monthly,
+    day1: day,
+    weekend: PayWeekend.keep,
+  );
+
+  LedgerData ledger({
+    int has = 100000000,
+    List<TxnData> rows = const [],
+    List<PaySchedule> pays = const [],
+    int groceries = 0,
+    Map<String, String> prefs = const {},
+    int? foodFrom = checking,
+    int assigned = 0,
+    List<CategoryPlan> plans = const [],
+  }) => LedgerData(
+    prefs: prefs,
+    plans: [
+      if (groceries > 0)
+        CategoryPlan(
+          categoryId: food,
+          kind: PlanKind.each,
+          amount: groceries,
+          start: DateTime(2026, 9),
+          spentEach: true,
+          paidFrom: foodFrom,
+        ),
+      ...plans,
+    ],
+    paySchedules: pays,
+    paidFrom: {food: ?foodFrom},
+    accounts: [
+      acct(checking, 'Checking', AccountType.asset),
+      acct(savings, 'Savings', AccountType.asset),
+      acct(card, 'Card', AccountType.liability, group: LedgerGroups.credit),
+      acct(wallet, 'Wallet', AccountType.asset, group: LedgerGroups.cash),
+      acct(salary, 'Salary', AccountType.income),
+      acct(food, 'Groceries', AccountType.expense),
+      acct(rent, 'Rent', AccountType.expense),
+      acct(opening, 'Opening balances', AccountType.equity),
+    ],
+    txns: [move(DateTime(2026, 7, 1), opening, checking, has), ...rows],
+    budgetAmounts: [
+      if (assigned > 0)
+        BudgetAmount(
+          categoryId: food,
+          date: DateTime(2026, 9),
+          amount: assigned,
+        ),
+    ],
+  );
+
+  ForecastBars bars(LedgerData d, {int account = checking}) =>
+      forecastBars(d, d.accounts[account]!, today: today);
+
+  /// Every bar's sum adds up to its height, each starts where the last one
+  /// ended, and no money comes in after its first day.
+  void adds(ForecastBars b) {
+    var from = b.working;
+    DateTime? last;
+    for (final x in b.stretches) {
+      expect(x.opening, from);
+      expect(x.opening + x.lines.fold(0, (a, l) => a + l.amount), x.left);
+      expect(
+        x.lines
+            .where((l) => l.kind == BarLineKind.row && l.amount > 0)
+            .map((l) => l.date),
+        everyElement(x.from),
+      );
+      if (last != null) {
+        expect(x.from, DateTime(last.year, last.month, last.day + 1));
+      }
+      from = x.left;
+      last = x.to;
+    }
+  }
+
+  test(
+    'two incomes on different dates: a dip between them has its own bar',
+    () {
+      final b = bars(
+        ledger(
+          has: 50000000,
+          pays: [pay(1, 1, 200000000), pay(2, 15, 100000000)],
+          rows: [
+            move(
+              DateTime(2026, 10, 1),
+              salary,
+              checking,
+              200000000,
+              scheduled: true,
+              pay: 1,
+            ),
+            move(
+              DateTime(2026, 10, 15),
+              salary,
+              checking,
+              100000000,
+              scheduled: true,
+              pay: 2,
+            ),
+            move(
+              DateTime(2026, 10, 12),
+              checking,
+              rent,
+              260000000,
+              scheduled: true,
+            ),
+          ],
+        ),
+      );
+      adds(b);
+      expect(b.stretches.map((x) => (x.to, x.left)).take(3), [
+        (DateTime(2026, 9, 30), 50000000),
+        (DateTime(2026, 10, 14), -10000000),
+        (DateTime(2026, 10, 31), 90000000),
+      ]);
+      expect(b.runsOut, (date: DateTime(2026, 10, 12), low: -10000000));
+    },
+  );
+
+  test('a monthly amount is shared between the month\'s paydays by days, '
+      'taken out at the start of each', () {
+    final b = bars(
+      ledger(
+        groceries: 31000000,
+        pays: [pay(1, 1, 50000000), pay(2, 16, 50000000)],
+        rows: [
+          move(
+            DateTime(2026, 10, 1),
+            salary,
+            checking,
+            50000000,
+            scheduled: true,
+            pay: 1,
+          ),
+          move(
+            DateTime(2026, 10, 16),
+            salary,
+            checking,
+            50000000,
+            scheduled: true,
+            pay: 2,
+          ),
+        ],
+      ),
+    );
+    adds(b);
+    final spent = [
+      for (final x in b.stretches.take(3))
+        x.lines.where((l) => l.row == null).single.amount,
+    ];
+    // Nothing of September's is spent: all of it counts by the 30th, not
+    // the nine days' share of it.
+    expect(spent, [-31000000, -15000000, -16000000]);
+    expect(
+      b.stretches[1].lines.where((l) => l.row == null).single.date,
+      DateTime(2026, 10),
+    );
+    expect(b.stretches[1].lines.last.of, [food]);
+  });
+
+  test('the old switch for spending it all at once changes nothing', () {
+    LedgerData d(Map<String, String> prefs) => ledger(
+      groceries: 31000000,
+      pays: [pay(1, 16, 50000000)],
+      prefs: prefs,
+      rows: [
+        move(
+          DateTime(2026, 10, 16),
+          salary,
+          checking,
+          50000000,
+          scheduled: true,
+          pay: 1,
+        ),
+      ],
+    );
+    expect(
+      bars(d({ForecastWorst.atOnceKey: 'yes'})).stretches.map((x) => x.left),
+      bars(d(const {})).stretches.map((x) => x.left),
+    );
+  });
+
+  test('late pay is in no bar; a late bill is due today', () {
+    final b = bars(
+      ledger(
+        has: 10000000,
+        pays: [pay(1, 20, 200000000)],
+        rows: [
+          move(
+            DateTime(2026, 9, 20),
+            salary,
+            checking,
+            200000000,
+            scheduled: true,
+            pay: 1,
+          ),
+          move(
+            DateTime(2026, 9, 18),
+            checking,
+            rent,
+            30000000,
+            scheduled: true,
+          ),
+        ],
+      ),
+    );
+    adds(b);
+    expect(b.late.single.amount, 200000000);
+    expect(b.stretches.first.left, -20000000);
+    expect(b.stretches.first.shortOn, today);
+    expect(b.stretches.first.to, DateTime(2026, 10, 19));
+  });
+
+  test('a bill due on a payday counts after the pay', () {
+    final b = bars(
+      ledger(
+        has: 10000000,
+        pays: [pay(1, 1, 200000000)],
+        rows: [
+          move(
+            DateTime(2026, 10, 1),
+            salary,
+            checking,
+            200000000,
+            scheduled: true,
+            pay: 1,
+          ),
+          move(
+            DateTime(2026, 10, 1),
+            checking,
+            rent,
+            150000000,
+            scheduled: true,
+          ),
+        ],
+      ),
+    );
+    adds(b);
+    expect(b.stretches[0].left, 10000000);
+    expect(b.stretches[1].left, 60000000);
+    expect(b.stretches[1].lines.map((l) => l.amount), [200000000, -150000000]);
+  });
+
+  test('money moved in starts a bar too, and the title says so', () {
+    final b = bars(
+      ledger(
+        rows: [
+          move(
+            DateTime(2026, 10, 5),
+            savings,
+            checking,
+            5000000,
+            scheduled: true,
+          ),
+        ],
+      ),
+    );
+    adds(b);
+    expect(b.stretches.first.to, DateTime(2026, 10, 4));
+    // After it nothing is expected: a bar a month.
+    expect(b.stretches[1].to, DateTime(2026, 10, 31));
+    expect(b.stretches[2].to, DateTime(2026, 11, 30));
+  });
+
+  test('nothing coming in: a bar a month', () {
+    final b = bars(ledger());
+    adds(b);
+    expect(b.stretches.first.to, DateTime(2026, 9, 30));
+    expect(b.stretches[1].to, DateTime(2026, 10, 31));
+    expect(b.view(const BarsAhead.months(1)), hasLength(2));
+  });
+
+  test('reaching exactly nothing is running out; below zero already is '
+      'said by the balance', () {
+    final out = move(
+      DateTime(2026, 9, 25),
+      checking,
+      rent,
+      100000000,
+      scheduled: true,
+    );
+    expect(bars(ledger(rows: [out])).runsOut, (
+      date: DateTime(2026, 9, 25),
+      low: 0,
+    ));
+    final under = bars(ledger(has: -500000));
+    expect(under.stretches.first.shortOn, today);
+    expect(under.runsOut, isNull);
+  });
+
+  test('a shortfall months away is said in every view', () {
+    final b = bars(
+      ledger(
+        rows: [
+          move(
+            DateTime(2027, 4, 20),
+            checking,
+            rent,
+            200000000,
+            scheduled: true,
+          ),
+        ],
+      ),
+    );
+    expect(b.runsOut, (date: DateTime(2027, 4, 20), low: -100000000));
+    expect(b.view(BarsAhead.usual).every((x) => x.shortOn == null), isTrue);
+    expect(b.goesUnder(5000000)!.date, DateTime(2027, 4, 20));
+  });
+
+  test('under the amount the person set: the day it gets there', () {
+    final b = bars(
+      ledger(
+        rows: [
+          move(
+            DateTime(2026, 9, 25),
+            checking,
+            rent,
+            60000000,
+            scheduled: true,
+          ),
+        ],
+      ),
+    );
+    expect(b.goesUnder(50000000), (date: DateTime(2026, 9, 25), low: 40000000));
+    expect(b.goesUnder(30000000), isNull);
+    expect(b.goesUnder(0), isNull);
+  });
+
+  LedgerData weekly(int weeks) => ledger(
+    pays: [
+      PaySchedule(
+        id: 1,
+        categoryId: salary,
+        accountId: checking,
+        amount: 10000000,
+        rule: PayRule.everyWeeks,
+        weeks: weeks,
+        anchor: DateTime(2026, 9, 25),
+        weekend: PayWeekend.keep,
+      ),
+    ],
+    rows: [
+      move(
+        DateTime(2026, 9, 25),
+        salary,
+        checking,
+        10000000,
+        scheduled: true,
+        pay: 1,
+      ),
+    ],
+  );
+
+  test('a bar for each payday through the day picked, the last one whole', () {
+    final b = bars(weekly(2));
+    adds(b);
+    expect(b.view(const BarsAhead.months(1)).map((x) => x.to), [
+      DateTime(2026, 9, 24),
+      DateTime(2026, 10, 8),
+      DateTime(2026, 10, 22),
+    ]);
+    expect(b.view(BarsAhead.usual), hasLength(8));
+    expect(
+      b.view(BarsAhead.until(DateTime(2026, 10, 1))).last.to,
+      DateTime(2026, 10, 8),
+    );
+    // Past three months, a bar for each month at its lowest point: the day
+    // before a payday, not the month's end.
+    final months = b.view(const BarsAhead.months(6));
+    expect(months.map((x) => x.month!.month), [9, 10, 11, 12, 1, 2, 3]);
+    expect(months.first.to, DateTime(2026, 9, 24));
+    expect(months[1].to, DateTime(2026, 10, 8));
+    // Fourteen weekly bars still read, and no more.
+    expect(bars(weekly(1)).view(BarsAhead.usual), hasLength(14));
+  });
+
+  test('a month\'s bar adds up like any other', () {
+    final b = bars(weekly(1));
+    var from = b.working;
+    for (final x in b.view(const BarsAhead.months(12))) {
+      expect(x.opening, from);
+      expect(x.opening + x.lines.fold(0, (a, l) => a + l.amount), x.left);
+      from = x.left;
+    }
+  });
+
+  test('the choice as it is stored; a day gone by is three months', () {
+    for (final a in [
+      const BarsAhead.months(12),
+      BarsAhead.until(DateTime(2027, 10, 15)),
+    ]) {
+      final back = BarsAhead.parse(a.stored, today);
+      expect((back.months, back.until), (a.months, a.until));
+    }
+    for (final bad in [null, '2', 'x', '2026-09-01']) {
+      expect(BarsAhead.parse(bad, today).months, 3);
+    }
+  });
+
+  /// A bill every month on the 28th, its next one scheduled in [from].
+  (CategoryPlan, TxnData) bill(int from, int amount) => (
+    CategoryPlan(
+      categoryId: rent,
+      kind: PlanKind.byDate,
+      amount: amount,
+      start: DateTime(2026, 9),
+      due: DateTime(2026, 9, 28),
+      everyMonths: 1,
+      paidFrom: from,
+    ),
+    move(
+      DateTime(2026, 9, 28),
+      from,
+      rent,
+      amount,
+      scheduled: true,
+      plan: rent,
+    ),
+  );
+
+  for (final (name, from) in [('card', card), ('wallet', wallet)]) {
+    test('a bill paid from the $name comes out of the bank every month, with '
+        'nothing else paid from it', () {
+      final (plan, row) = bill(from, 60000000);
+      final b = bars(ledger(plans: [plan], rows: [row]));
+      adds(b);
+      expect(b.stretches.take(2).map((x) => x.left), [40000000, -20000000]);
+      expect(b.stretches.first.lines.single.of, [from]);
+      expect(b.runsOut, (date: DateTime(2026, 10, 28), low: -20000000));
+    });
+  }
+
+  test('groceries paid from the card or the wallet: the same bars as from '
+      'the bank', () {
+    final fromBank = bars(ledger(groceries: 31000000));
+    for (final from in [card, wallet]) {
+      final b = bars(ledger(groceries: 31000000, foodFrom: from));
+      adds(b);
+      expect(
+        b.stretches.map((x) => x.left),
+        fromBank.stretches.map((x) => x.left),
+      );
+    }
+    // And with no Paid from at all.
+    final none = bars(ledger(groceries: 31000000, foodFrom: null));
+    expect(
+      none.stretches.map((x) => x.left),
+      fromBank.stretches.map((x) => x.left),
+    );
+  });
+
+  test('this month takes the plan or what was assigned, whichever is more, '
+      'less what is spent', () {
+    int left({int plan = 50000000, int assigned = 0, int spent = 0}) => bars(
+      ledger(
+        groceries: plan,
+        assigned: assigned,
+        rows: [
+          if (spent > 0) move(DateTime(2026, 9, 10), checking, food, spent),
+        ],
+      ),
+    ).stretches.first.left;
+    expect(left(), 50000000);
+    // A little assigned doesn't make the forecast rosier.
+    expect(left(assigned: 10000000), 50000000);
+    expect(left(assigned: 80000000), 20000000);
+    // The money spent is out of the bank already.
+    expect(left(assigned: 80000000, spent: 30000000), 20000000);
+  });
+
+  test('money held before its plan begins is spent this month', () {
+    final b = bars(
+      ledger(
+        assigned: 30000000,
+        plans: [
+          CategoryPlan(
+            categoryId: food,
+            kind: PlanKind.each,
+            amount: 50000000,
+            start: DateTime(2026, 10),
+            spentEach: true,
+            paidFrom: checking,
+          ),
+        ],
+      ),
+    );
+    adds(b);
+    expect(b.stretches.first.left, 70000000);
+    // From October on, its plan.
+    expect(b.stretches[1].left, 20000000);
+  });
+
+  test('money assigned to a category with no plan is spent this month', () {
+    final b = bars(ledger(assigned: 50000000));
+    adds(b);
+    expect(b.stretches.take(2).map((x) => x.left), [50000000, 50000000]);
+  });
+
+  test('money due to be moved in by today is not here until it is', () {
+    final b = bars(
+      ledger(
+        has: 10000000,
+        rows: [
+          move(
+            DateTime(2026, 9, 10),
+            savings,
+            checking,
+            50000000,
+            scheduled: true,
+          ),
+          move(
+            DateTime(2026, 9, 25),
+            checking,
+            rent,
+            30000000,
+            scheduled: true,
+          ),
+        ],
+      ),
+    );
+    adds(b);
+    expect(b.late.single.amount, 50000000);
+    expect(b.stretches.first.left, -20000000);
+  });
+
+  test('a small income months away makes no false alarm: a bar a month until '
+      'then', () {
+    final b = bars(
+      ledger(
+        has: 45000000,
+        groceries: 10000000,
+        rows: [
+          move(
+            DateTime(2027, 2, 20),
+            salary,
+            checking,
+            5000000,
+            scheduled: true,
+          ),
+        ],
+      ),
+    );
+    adds(b);
+    expect(b.stretches.first.to, DateTime(2026, 9, 30));
+    expect(b.stretches.first.left, 35000000);
+    // Day by day: ₮50,000 is left for January, half of what it needs.
+    expect(b.runsOut!.date.month, 1);
+  });
+
+  test('a bill on payday that only the pay can cover is named', () {
+    LedgerData d(int has) => ledger(
+      has: has,
+      pays: [pay(1, 1, 200000000)],
+      rows: [
+        move(
+          DateTime(2026, 10, 1),
+          salary,
+          checking,
+          200000000,
+          scheduled: true,
+          pay: 1,
+        ),
+        move(DateTime(2026, 10, 1), checking, rent, 150000000, scheduled: true),
+      ],
+    );
+    expect(bars(d(10000000)).needsPay!.date, DateTime(2026, 10, 1));
+    expect(bars(d(160000000)).needsPay, isNull);
+  });
+
+  /// The amount of the [kind] line in the first bar; 0 with none.
+  int line(ForecastBars b, BarLineKind kind) => b.stretches.first.lines
+      .where((l) => l.kind == kind)
+      .fold(0, (a, l) => a + l.amount);
+
+  test('what a card owes is taken out, less what is scheduled to pay it', () {
+    final owes = move(DateTime(2026, 9, 1), card, food, 64000000);
+    TxnData pays(int amount) =>
+        move(DateTime(2026, 9, 28), checking, card, amount, scheduled: true);
+    (int, int) of(List<TxnData> rows) {
+      final b = bars(ledger(rows: rows));
+      adds(b);
+      return (line(b, BarLineKind.owed), b.stretches.first.left);
+    }
+
+    expect(of([]), (0, 100000000));
+    expect(of([owes]), (-64000000, 36000000));
+    // However it is paid, the bank is out what was owed.
+    expect(of([owes, pays(64000000)]), (0, 36000000));
+    expect(of([owes, pays(4000000)]), (-60000000, 36000000));
+    // Only the account that pays the card.
+    final other = bars(ledger(rows: [owes]), account: savings);
+    expect(other.stretches.first.lines, isEmpty);
+  });
+
+  test('a small payment to a card doesn\'t hide what goes on it', () {
+    final pays = move(
+      DateTime(2026, 9, 28),
+      checking,
+      card,
+      1000000,
+      scheduled: true,
+    );
+    int left(List<TxnData> rows) =>
+        bars(ledger(groceries: 31000000, foodFrom: card, rows: rows))
+            .stretches[1]
+            .left;
+    // Two months of groceries, paid by the card, however it is paid.
+    expect(left([]), 38000000);
+    // The payment is September's groceries, not more on top of them.
+    expect(left([pays]), 38000000);
+    // A payment later than the spending covers it, on its own date.
+    final whole = move(
+      DateTime(2026, 10, 31),
+      checking,
+      card,
+      62000000,
+      scheduled: true,
+    );
+    final b = bars(ledger(groceries: 31000000, foodFrom: card, rows: [whole]));
+    expect(b.stretches.first.left, 100000000);
+    // And the last day's, charged after it.
+    expect(b.stretches[1].left, 37000000);
+  });
+
+  group('money put aside for later', () {
+    const repairs = 11;
+    LedgerData d({int has = 100000000, List<TxnData> rows = const []}) =>
+        LedgerData(
+          plans: [
+            CategoryPlan(
+              categoryId: repairs,
+              kind: PlanKind.each,
+              amount: 40000000,
+              start: DateTime(2026, 9),
+              spentEach: false,
+            ),
+          ],
+          paidFrom: {repairs: checking},
+          accounts: [
+            acct(checking, 'Checking', AccountType.asset),
+            acct(repairs, 'Car repairs', AccountType.expense),
+            acct(opening, 'Opening balances', AccountType.equity),
+          ],
+          txns: [move(DateTime(2026, 7), opening, checking, has), ...rows],
+          budgetAmounts: [
+            BudgetAmount(
+              categoryId: repairs,
+              date: DateTime(2026, 9),
+              amount: 40000000,
+            ),
+          ],
+        );
+
+    test('is out of every bar, and out of the first one\'s sum', () {
+      final b = bars(d());
+      adds(b);
+      expect(b.stretches.map((x) => x.left).toSet(), {60000000});
+      final l = b.stretches.first.lines.single;
+      expect((l.kind, l.amount), (BarLineKind.putAside, -40000000));
+      expect(l.of, [repairs]);
+    });
+
+    test('pays for its own bill: nothing more comes off', () {
+      final bill = move(
+        DateTime(2026, 10, 5),
+        checking,
+        repairs,
+        50000000,
+        scheduled: true,
+      );
+      final b = bars(d(rows: [bill]));
+      adds(b);
+      expect(b.stretches.take(2).map((x) => x.left), [60000000, 50000000]);
+      expect(b.stretches[1].lines.map((l) => (l.kind, l.amount)), [
+        (BarLineKind.row, -50000000),
+        (BarLineKind.fromPutAside, 40000000),
+      ]);
+    });
+
+    test('is never more than the account has', () {
+      final b = bars(d(has: 30000000));
+      adds(b);
+      expect(b.stretches.first.left, 0);
+      // Nothing goes out, so it doesn't run out.
+      expect(b.runsOut, isNull);
+    });
+  });
+
+  group('what the plan puts aside later (code review, #405)', () {
+    const fund = 12, loanOf = 13;
+    CategoryPlan saves(int amount, {int? upTo}) => CategoryPlan(
+      categoryId: fund,
+      kind: PlanKind.each,
+      amount: amount,
+      start: DateTime(2026, 9),
+      spentEach: false,
+      upTo: upTo,
+    );
+    LedgerData d({
+      int has = 100000000,
+      int? from = checking,
+      int inFund = 40000000,
+      int inLoan = 0,
+      List<CategoryPlan>? plans,
+      List<TxnData> rows = const [],
+      List<PaySchedule> pays = const [],
+    }) => LedgerData(
+      prefs: {
+        BudgetKeys.fund(fund): 'yes',
+        '${BudgetKeys.loanPrefix}$card': '$loanOf',
+        BudgetKeys.fund(loanOf): 'yes',
+      },
+      plans: plans ?? const [],
+      paySchedules: pays,
+      paidFrom: {fund: ?from, loanOf: checking},
+      accounts: [
+        acct(checking, 'Checking', AccountType.asset),
+        acct(card, 'Card', AccountType.liability, group: LedgerGroups.credit),
+        acct(salary, 'Salary', AccountType.income),
+        acct(rent, 'Rent', AccountType.expense),
+        acct(fund, 'Car', AccountType.expense),
+        acct(loanOf, 'Card payment', AccountType.expense),
+        acct(opening, 'Opening balances', AccountType.equity),
+      ],
+      txns: [move(DateTime(2026, 7), opening, checking, has), ...rows],
+      budgetAmounts: [
+        for (final (id, v) in [(fund, inFund), (loanOf, inLoan)])
+          if (v > 0)
+            BudgetAmount(categoryId: id, date: DateTime(2026, 9), amount: v),
+      ],
+    );
+    TxnData paid(DateTime on, {int amount = 200000000}) =>
+        move(on, salary, checking, amount, scheduled: true, pay: 1);
+    final monthly = [pay(1, 15, 200000000)];
+
+    test('each payday puts aside what the plan asks', () {
+      final b = bars(
+        d(
+          plans: [saves(40000000)],
+          pays: monthly,
+          rows: [paid(DateTime(2026, 10, 15))],
+        ),
+      );
+      adds(b);
+      expect(b.stretches.take(4).map((x) => x.left), [
+        60000000,
+        220000000,
+        380000000,
+        540000000,
+      ]);
+    });
+
+    test('up to the most it holds', () {
+      final b = bars(
+        d(
+          plans: [saves(40000000, upTo: 60000000)],
+          pays: monthly,
+          rows: [paid(DateTime(2026, 10, 15))],
+        ),
+      );
+      adds(b);
+      expect(b.stretches.take(3).map((x) => x.left), [
+        60000000,
+        240000000,
+        440000000,
+      ]);
+    });
+
+    test('a yearly bill is saved for before it is due, and paid from that', () {
+      final b = bars(
+        d(
+          inFund: 0,
+          plans: [
+            CategoryPlan(
+              categoryId: fund,
+              kind: PlanKind.byDate,
+              amount: 60000000,
+              start: DateTime(2026, 9),
+              due: DateTime(2026, 12, 20),
+              everyMonths: 12,
+            ),
+          ],
+          pays: monthly,
+          rows: [
+            paid(DateTime(2026, 10, 15)),
+            move(
+              DateTime(2026, 12, 20),
+              checking,
+              fund,
+              60000000,
+              scheduled: true,
+              plan: fund,
+            ),
+          ],
+        ),
+      );
+      adds(b);
+      // Before it is due, less than the account has; once it is paid, the
+      // whole of it is out once.
+      expect(b.stretches[1].left, lessThan(300000000));
+      expect(b.stretches[2].left, lessThan(500000000));
+      expect(b.stretches[3].left, 700000000 - 60000000);
+    });
+
+    test('another bill doesn\'t free it; the card\'s payment does', () {
+      final b = bars(
+        d(
+          from: card,
+          pays: monthly,
+          rows: [
+            paid(DateTime(2026, 10, 15)),
+            move(DateTime(2026, 10, 5), card, fund, 40000000, scheduled: true),
+            move(
+              DateTime(2026, 10, 10),
+              checking,
+              rent,
+              30000000,
+              scheduled: true,
+            ),
+            move(
+              DateTime(2026, 10, 25),
+              checking,
+              card,
+              40000000,
+              scheduled: true,
+            ),
+          ],
+        ),
+      );
+      adds(b);
+      expect(b.stretches.first.left, 30000000);
+      expect(b.stretches[1].left, 230000000);
+      for (final l in b.stretches.expand((x) => x.lines)) {
+        expect(l.kind == BarLineKind.row || l.of.isNotEmpty, isTrue);
+      }
+    });
+
+    test('with no Paid from it is out all the same', () {
+      expect(bars(d(from: null)).stretches.first.left, 60000000);
+    });
+
+    test('a card\'s payment is taken out once', () {
+      final owes = move(DateTime(2026, 9, 1), card, rent, 20000000);
+      LedgerData with_(List<TxnData> rows) =>
+          d(has: 35000000, inFund: 0, inLoan: 20000000, rows: [owes, ...rows]);
+      final open = bars(with_([]));
+      adds(open);
+      expect(open.stretches.first.left, 15000000);
+      expect(open.runsOut, isNull);
+      final due = bars(
+        with_([
+          move(
+            DateTime(2026, 9, 28),
+            checking,
+            card,
+            20000000,
+            scheduled: true,
+            plan: loanOf,
+          ),
+        ]),
+      );
+      adds(due);
+      expect(due.stretches.first.left, 15000000);
+      expect(due.runsOut, isNull);
+    });
+
+    test('every tugrik given a job isn\'t running out', () {
+      final b = bars(
+        d(
+          has: 60000000,
+          rows: [
+            move(
+              DateTime(2026, 9, 25),
+              checking,
+              rent,
+              20000000,
+              scheduled: true,
+            ),
+          ],
+        ),
+      );
+      adds(b);
+      expect(b.stretches.first.left, 0);
+      expect(b.runsOut, isNull);
+    });
+  });
+
+  test('a card and a wallet have no bars', () {
+    final d = ledger();
+    expect(hasForecastBars(d.accounts[card]!), isFalse);
+    expect(hasForecastBars(d.accounts[checking]!), isTrue);
+  });
+}

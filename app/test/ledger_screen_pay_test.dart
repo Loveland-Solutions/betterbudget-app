@@ -153,6 +153,7 @@ void main() {
     testWidgets('what the budget plans to spend is a band on the chart '
         'and its own part of the key line', (tester) async {
       final db = await pumpLedger(tester);
+      await asWallet(tester, db);
       await tester.runAsync(() async {
         final data = await db.loadLedger();
         final checking = data.balanceSheetAccounts
@@ -207,6 +208,7 @@ void main() {
     testWidgets('the Spending chip opens the worst case: what is left '
         'goes out at once (#760)', (tester) async {
       final db = await pumpLedger(tester);
+      await asWallet(tester, db);
       await tester.runAsync(() async {
         final data = await db.loadLedger();
         final checking = data.balanceSheetAccounts
@@ -274,10 +276,10 @@ void main() {
       await tidy(tester, db);
     });
 
-    testWidgets('the Funds box: a shortfall only it makes says so on the '
-        'card and in the sidebar; the keyboard ticks; the band lists what it '
-        'holds (#760)', (tester) async {
+    testWidgets('the Funds box: the keyboard ticks, and the band lists what '
+        'it holds (#760)', (tester) async {
       final db = await pumpLedger(tester);
+      await asWallet(tester, db);
       await tester.runAsync(() async {
         final data = await db.loadLedger();
         final checking = data.balanceSheetAccounts
@@ -298,7 +300,7 @@ void main() {
           currency: Currency.mnt,
           paidFrom: checking,
         );
-        // Car repairs holds more than the account: spent today, it runs out.
+        // Car repairs holds more than the account.
         final car = await db.createCategory('Car repairs');
         await db.setCategoryPlan(
           car,
@@ -323,7 +325,6 @@ void main() {
         );
       });
       await settle(tester);
-      expect(find.textContaining('if spent now'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('forecast-worst-chip')));
       await tester.pumpAndSettle();
       expect(
@@ -346,16 +347,6 @@ void main() {
       expect(data.prefs['forecast.funds'], 'yes');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      // Only the switch makes it short: the card and the sidebar say so.
-      expect(
-        find.byKey(const ValueKey('forecast-worst-short')),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('if the money put aside is spent today'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('if spent now'), findsOneWidget);
       expect(find.textContaining('Money put aside −'), findsOneWidget);
       // Pointing at the band lists what it holds.
       final chart = find.byKey(const ValueKey('forecast-events'));
@@ -422,6 +413,9 @@ void main() {
         );
       });
       await settle(tester);
+      // Its accounts scroll, and the last ones can start out of sight.
+      await tester.ensureVisible(find.text('Golomt Visa').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Golomt Visa').first); // the sidebar
       await settle(tester);
       // A card's own line is a sentence, not the key to a rail, so the
@@ -436,6 +430,7 @@ void main() {
 
     testWidgets('with bills, the chart names its amounts', (tester) async {
       final db = await pumpLedger(tester);
+      await asWallet(tester, db);
       await tester.runAsync(() async {
         final data = await db.loadLedger();
         final checking = data.balanceSheetAccounts

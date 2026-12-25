@@ -35,6 +35,7 @@ import '../domain/account_move.dart';
 import '../domain/budget_amounts.dart';
 import '../domain/combine.dart' show Ask, AskKind, AskSide, Pick;
 import '../domain/forecast.dart';
+import '../domain/forecast_bars.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import '../domain/pay.dart';
@@ -83,6 +84,7 @@ import 'copy_details.dart';
 import 'data_words.dart';
 import 'forecast_words.dart';
 import 'plan_form.dart';
+import 'projected_balance.dart';
 import 'theme.dart';
 
 part 'accounts.dart';
@@ -190,6 +192,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     with TickerProviderStateMixin {
   late final Stream<LedgerData> _ledger;
   var _section = AppSection.ledger;
+
+  /// The Projected Balance bar whose sum is in place of the transactions
+  /// (#405), by its account and its days; null while the list shows.
+  ({int account, DateTime from, DateTime to})? _bar;
 
   /// The Budget page, for a key that reaches the screen while it has a
   /// category open in Edit.
@@ -2285,6 +2291,11 @@ class _LedgerScreenState extends State<LedgerScreen>
         _cancelEdit();
         return KeyEventResult.handled;
       }
+      // And a bar's sum: the transactions come back.
+      if (!_typing && _bar != null && !_all && !_newAccount) {
+        _closeBar();
+        return KeyEventResult.handled;
+      }
       if (!_typing && _shown.contains(_selected)) {
         _clearSelection();
         return KeyEventResult.handled;
@@ -2303,6 +2314,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (_section != AppSection.ledger ||
         // Setup is over the register: its rows are out of sight.
         (_data != null && inSetup(_data!)) ||
+        // And so are they under a bar's sum.
+        (_bar != null && !_all) ||
         _typing ||
         keys.isMetaPressed ||
         keys.isControlPressed ||
@@ -2409,6 +2422,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     _search.clear();
     setState(() {
+      _bar = null;
       _filter = RegisterFilter.scheduled;
       _selected = r.txnId;
     });
@@ -2455,6 +2469,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     setState(() {
       _section = AppSection.ledger;
+      _bar = null;
       _adding = true;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _entry.focus());
@@ -2489,15 +2504,11 @@ class _LedgerScreenState extends State<LedgerScreen>
     LedgerData data,
     AccountInfo account, {
     ForecastSpan? span,
-    bool? atOnce,
-    bool? funds,
   }) => forecastOf(
     data,
     account,
     today: today,
     span: span,
-    atOnce: atOnce,
-    funds: funds,
     spending: (until) => (_spending[data] ??= {}).putIfAbsent((
       account.id,
       until,
@@ -2643,22 +2654,6 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
   }
 
-  /// Whether the worst-case switches alone make [a] run out by [span]'s end
-  /// (#760): with them off it holds up. Then a shortfall is said as theirs.
-  bool _onlyIfAllNow(LedgerData data, AccountInfo a, ForecastSpan? span) {
-    if (!ForecastWorst.atOnce(data) && !ForecastWorst.funds(data)) {
-      return false;
-    }
-    final plain = _forecastFor(
-      data,
-      a,
-      span: span,
-      atOnce: false,
-      funds: false,
-    );
-    return !plain.isShort;
-  }
-
   /// A day was picked in Custom…'s calendar: the day is kept and the span
   /// goes with it, so the forecast redraws to that day. A view, like the
   /// lengths: no undo step, no toast.
@@ -2675,43 +2670,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     _keysBack();
   }
 
-  /// The day an account's balance first goes to zero or below, and the
-  /// balance that day, or null when it doesn't (or is below zero already,
-  /// which its balance says). An account pay goes into is looked at a
-  /// year of paychecks ahead, whatever span is on screen (the owner's
-  /// "paychecks tracked for that account"); any other account only as far
-  /// as its forecast shows, since nothing feeds it there but transfers
-  /// (budget review, 2026-10-05).
-  ({DateTime date, int low})? _shortAhead(LedgerData data, AccountInfo a) {
-    if (a.isOwed) return null;
-    final paidInto = data.paySchedules.any((p) => p.accountId == a.id);
-    final f = paidInto
-        ? _forecastFor(data, a, span: ForecastSpan.year)
-        : _forecastFor(data, a);
-    if (!f.isShort || f.shortNow) return null;
-    return (date: f.firstShort!, low: f.firstShortBalance);
-  }
-
-  /// As [_shortAhead], for the sidebar: the first day within
-  /// [forecastWarnSpan] (owner, 2026-11-14: "my MNT is forecast to dip
-  /// below zero within 60 days") that an account's balance goes to zero or
-  /// below, every account looked at the same distance ahead; `shortSoon`,
-  /// which the phone's Accounts page calls too.
-  ({DateTime date, int low, bool ifAllNow})? _shortSoon(
-    LedgerData data,
-    AccountInfo a,
-  ) => shortSoon(
-    data,
-    a,
-    today: today,
-    spending: (until) => (_spending[data] ??= {}).putIfAbsent((
-      a.id,
-      until,
-      dateOnly(today),
-    ), () => forecastSpending(data, a, today: today, until: until)),
-  );
-
-  /// Accounts whose balance goes to zero or below within 60 days: the
+  /// Accounts whose balance goes to zero or below within a year: the
   /// sidebar says so under the account's balance, in words, from anywhere
   /// in the app (owner's request, 2026-10-05; a dot with its words in a
   /// tooltip until 2026-11-14, when the owner asked for it again and
@@ -2720,7 +2679,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// balance in coral there instead.
   Map<int, ({String line, String more, bool amber})> _runsOut(LedgerData data) {
     // Worked out once per ledger snapshot (and language), not on every
-    // hover or keystroke: it's a year's projection per account.
+    // hover or keystroke: it's months of projection per account.
     final t = context.t;
     if (identical(_runsOutFor, data) && _runsOutWords == t) {
       return _runsOutCache;
@@ -2728,120 +2687,129 @@ class _LedgerScreenState extends State<LedgerScreen>
     _runsOutFor = data;
     _runsOutWords = t;
     return _runsOutCache = {
-      for (final a in data.openAccounts)
-        if (_shortSoon(data, a) case final s?)
-          // Only the worst-case switches make it run out (#760): the line
-          // itself says so, so a switch left on can't pass for a real
-          // warning, and a real one is said plainly.
-          a.id: s.ifAllNow
-              ? (
-                  amber: false,
-                  line: s.date == today
-                      ? t.planRunsOutTodayIfSpent
-                      : t.planRunsOutIfSpent(sayDate(t, s.date)),
-                  more: s.low == 0
-                      ? (s.date == today
-                            ? t.planRunsOutTodayIfSpent
-                            : t.planRunsOutZeroIfAllNow(sayDate(t, s.date)))
-                      : s.date == today
-                      ? t.planRunsOutTodayIfAllNow(
-                          roundedIn(context, s.low.abs()),
-                        )
-                      : t.planRunsOutIfAllNow(
-                          sayDate(t, s.date),
-                          roundedIn(context, s.low.abs()),
-                        ),
-                )
-              // With late bills counted as due today, the day can be today:
-              // "Runs out today", not today's date.
-              : s.date == today
-              ? (
-                  amber: false,
-                  line: t.planRunsOutToday,
-                  more: s.low == 0
-                      ? t.planRunsOutToday
-                      : t.planRunsOutTodayBy(roundedIn(context, s.low.abs())),
-                )
-              : (
-                  amber: false,
-                  line: t.planRunsOutZero(sayDate(t, s.date)),
-                  more: s.low == 0
-                      ? t.planRunsOutZero(sayDate(t, s.date))
-                      : t.planRunsOutBy(
-                          sayDate(t, s.date),
-                          roundedIn(context, s.low.abs()),
-                        ),
-                )
-        // Under the amount the person set, and not running out (#407):
-        // amber, the day it gets there.
-        else if (_underSoon(data, a) case final u?)
-          a.id: (
-            amber: true,
-            // In the account's own currency, not the page's.
-            line: u.date == dateOnly(today)
-                ? t.forecastUnderToday(
-                    formatRounded(
-                      ForecastFloor.of(data, a),
-                      currency: a.currency,
+      for (final a in _forecastAccounts(data))
+        if (forecastBars(data, a, today: today) case final bars)
+          if (bars.runsOut case final s?)
+            // With late bills counted as due today, the day can be today:
+            // "Runs out today", not today's date.
+            a.id: (
+              amber: false,
+              line: runsOutSays(t, s.date, dateOnly(today)),
+              more: s.date == dateOnly(today)
+                  ? s.low == 0
+                        ? t.planRunsOutToday
+                        : t.planRunsOutTodayBy(_short(a, s.low))
+                  : s.low == 0
+                  ? t.planRunsOutZero(sayDate(t, s.date))
+                  : t.planRunsOutBy(sayDate(t, s.date), _short(a, s.low)),
+            )
+          // Under the amount the person set, and not running out (#407):
+          // amber, the day it gets there.
+          else if (bars.goesUnder(ForecastFloor.of(data, a)) case final u?)
+            a.id: (
+              amber: true,
+              line: u.date == dateOnly(today)
+                  ? t.forecastUnderToday(_short(a, ForecastFloor.of(data, a)))
+                  : t.forecastUnderOn(
+                      _short(a, ForecastFloor.of(data, a)),
+                      sayDate(t, u.date),
                     ),
-                  )
-                : t.forecastUnderOn(
-                    formatRounded(
-                      ForecastFloor.of(data, a),
-                      currency: a.currency,
-                    ),
-                    sayDate(t, u.date),
-                  ),
-            more: t.forecastUnderOnTip(
-              sayDate(t, u.date),
-              formatRounded(
-                ForecastFloor.of(data, a) - u.low,
-                currency: a.currency,
+              more: t.forecastUnderOnTip(
+                sayDate(t, u.date),
+                _short(a, ForecastFloor.of(data, a) - u.low),
+                _short(a, ForecastFloor.of(data, a)),
               ),
-              formatRounded(ForecastFloor.of(data, a), currency: a.currency),
             ),
-          ),
     };
   }
 
-  /// As [_shortSoon], for the amount the person asked to be warned under
-  /// (#407): `underSoon`, which the phone's Accounts page calls too.
-  ({DateTime date, int low})? _underSoon(LedgerData data, AccountInfo a) =>
-      underSoon(
-        data,
-        a,
-        today: today,
-        spending: (until) => (_spending[data] ??= {}).putIfAbsent((
-          a.id,
-          until,
-          dateOnly(today),
-        ), () => forecastSpending(data, a, today: today, until: until)),
-      );
+  /// In the account's own currency, not the page's.
+  static String _short(AccountInfo a, int amount) =>
+      formatRounded(amount.abs(), currency: a.currency);
 
-  /// As [_shortAhead], for the amount the person set (#407): the first day
-  /// the balance goes under it, looked at as far as [_shortAhead] looks.
-  ({DateTime date, int low})? _underAhead(LedgerData data, AccountInfo a) {
-    final floor = ForecastFloor.of(data, a);
-    if (floor == 0) return null;
-    final paidInto = data.paySchedules.any((p) => p.accountId == a.id);
-    final f = paidInto
-        ? _forecastFor(data, a, span: ForecastSpan.year)
-        : _forecastFor(data, a);
-    if (f.shortNow || f.startBalance < floor) return null;
-    final u = f.firstUnder(floor);
-    return u == null ? null : (date: u.date, low: u.balance);
+  /// The accounts with Projected Balance bars: banks. A card's forecast,
+  /// what will be owed, and a wallet's are in their own headers.
+  static List<AccountInfo> _forecastAccounts(LedgerData data) => [
+    for (final a in data.openAccounts)
+      if (hasForecastBars(a)) a,
+  ];
+
+  /// The bank account that runs out first, and the day.
+  ({int id, DateTime date})? _firstOut(LedgerData data) {
+    ({int id, DateTime date})? first;
+    for (final a in _forecastAccounts(data)) {
+      final s = forecastBars(data, a, today: today).runsOut;
+      if (s != null && (first == null || s.date.isBefore(first.date))) {
+        first = (id: a.id, date: s.date);
+      }
+    }
+    return first;
   }
 
-  /// The shortest length that reaches [date], for a click on a warning
-  /// about a day past the view: never a payday or the day the person picked.
-  void _lookTo(DateTime date) => _setSpan(
-    ForecastSpan.values
-        .where((s) => s.endFrom(today) != null && s != ForecastSpan.custom)
-        .firstWhere(
-          (s) => !s.endFrom(today)!.isBefore(date),
-          orElse: () => ForecastSpan.year,
-        ),
-  );
+  BarsAhead _ahead(LedgerData data) =>
+      BarsAhead.parse(data.prefs[BarsAhead.prefKey], dateOnly(today));
+
+  /// How far the bars look: a view, one for every account, so no undo step
+  /// and no toast.
+  Future<void> _setAhead(BarsAhead ahead) async {
+    setState(() => _bar = null);
+    try {
+      await db.setPreference(BarsAhead.prefKey, ahead.stored);
+    } catch (e) {
+      if (mounted) _showFailure(context.t.ledgerCouldntSave, error: e);
+    }
+    _keysBack();
+  }
+
+  /// A bar's sum in place of the transactions; the bar whose sum is shown
+  /// already brings them back. The list keeps its filter, search and place
+  /// meanwhile, but not a row half typed: that is saved or discarded first.
+  void _showBar(AccountInfo account, ForecastBar bar) {
+    final b = (account: account.id, from: bar.from, to: bar.to);
+    if (_bar == b) return _closeBar();
+    if (!_mayLeave()) return;
+    setState(() {
+      _adding = false;
+      _selected = null;
+      _bar = b;
+    });
+    _registerFocus.requestFocus();
+  }
+
+  /// ⌘F: the search is over the transactions, so a bar's sum makes way.
+  void _find() {
+    if (_bar == null) {
+      _searchFocus.requestFocus();
+      return;
+    }
+    // The search is back on screen after the next frame.
+    setState(() => _bar = null);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _searchFocus.requestFocus(),
+    );
+  }
+
+  void _closeBar() {
+    setState(() => _bar = null);
+    _registerFocus.requestFocus();
+  }
+
+  /// "Runs out on 09.03" under an account in the sidebar: the account, with
+  /// the sum of the days it runs out in.
+  void _openRunsOut(LedgerData data, int accountId) {
+    final account = data.accounts[accountId];
+    if (account == null) return;
+    _openAccount(accountId);
+    if (_accountId != accountId || _all) return;
+    _endReconcile();
+    final bars = forecastBars(data, account, today: today);
+    final floor = ForecastFloor.of(data, account);
+    final day = bars.runsOut?.date ?? bars.goesUnder(floor)?.date;
+    final bar = bars.stretches.where((b) => day != null && b.has(day));
+    if (bar.isEmpty) return;
+    _bar = null;
+    _showBar(account, bar.first);
+  }
 
   /// The amount [a]'s forecast warns under, typed in the box under "Warn
   /// under" (#407); 0 takes it away. A setting the person changed: a toast,
@@ -3538,6 +3506,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     });
     setState(() {
       _reconcile = session;
+      _bar = null;
       _selected = null;
       _adding = false;
     });
@@ -4898,6 +4867,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       _all = false;
       _accountId = id;
       _selected = null;
+      _bar = null;
     });
   }
 
@@ -8672,10 +8642,8 @@ class _LedgerScreenState extends State<LedgerScreen>
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _newEntry,
         const SingleActivator(LogicalKeyboardKey.keyN, control: true):
             _newEntry,
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
-            _searchFocus.requestFocus,
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            _searchFocus.requestFocus,
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _find,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
       },
       child: Focus(
         focusNode: _registerFocus,
@@ -8762,11 +8730,21 @@ class _LedgerScreenState extends State<LedgerScreen>
                         onNewBudget: _newBudget,
                         onDeleteBudget: _deleteBudget,
                         section: _section,
+                        firstOut: switch (setup ? null : _firstOut(data)) {
+                          final s? when s.date == dateOnly(today) =>
+                            context.t.planRunsOutToday,
+                          final s? => context.t.forecastRunsOutTag(
+                            sayDate(context.t, s.date),
+                          ),
+                          null => null,
+                        },
+                        onForecast: (id) => _openRunsOut(data, id),
                         onSection: (sec) {
                           if (!_mayLeave()) return;
                           setState(() {
                             if (sec != _section) _endReconcile();
                             _section = sec;
+                            _bar = null;
                             _selected = null;
                           });
                         },
@@ -9130,13 +9108,16 @@ class _LedgerScreenState extends State<LedgerScreen>
     );
   }
 
+  /// Bills of [account] a row already in may have paid: still counted, on
+  /// its forecast, until the person says.
+  List<RegisterRow> _maybePaid(LedgerData data, AccountInfo account) => [
+    for (final p in _payments(data).values)
+      if (p.bill.accountId == account.id) p.bill,
+  ]..sort((a, b) => a.date.compareTo(b.date));
+
   Widget _body(LedgerData data, AccountInfo account) {
     final summary = data.summaryFor(account.id);
-    // Bills here a row already in may have paid: still counted.
-    final maybePaid = [
-      for (final p in _payments(data).values)
-        if (p.bill.accountId == account.id) p.bill,
-    ]..sort((a, b) => a.date.compareTo(b.date));
+    final maybePaid = _maybePaid(data, account);
     final register = data.registerFor(account.id);
     // Nothing in it yet: ask what's in it first.
     final fresh =
@@ -9154,58 +9135,59 @@ class _LedgerScreenState extends State<LedgerScreen>
       _editing = null;
       _dropEditor(e);
     }
-    final forecast = _forecastFor(data, account);
+    // A bank account has the Projected Balance bars (#405); a card and a
+    // wallet the forecast.
+    final forecast = hasForecastBars(account)
+        ? null
+        : _forecastFor(data, account);
     // The pay-period choice is named by its date: the date that forecast
     // would run to, worked out when another span is on.
     final span = _span(data);
-    final byPay = span == ForecastSpan.payPeriod
+    final byPay = forecast == null || span == ForecastSpan.payPeriod
         ? forecast
         : _forecastFor(data, account, span: ForecastSpan.payPeriod);
-    final payPeriodEnd = byPay.payday != null ? byPay.end : null;
-    // Trouble past this view: said above the forecast, and a click picks
-    // the shortest span that shows it. Within the view, the headline
-    // already says it.
-    final ahead = _shortAhead(data, account);
-    var beyond = ahead != null && ahead.date.isAfter(forecast.end)
-        ? ahead
-        : null;
-    // A shortfall only the worst-case switches make (#760) is said as
-    // theirs, in place of the plain one: in this view, else past it.
-    ({DateTime date, int low})? worstShort;
-    if (!account.isOwed) {
-      final plain = ForecastWorst.atOnce(data) || ForecastWorst.funds(data)
-          ? _forecastFor(data, account, atOnce: false, funds: false)
-          : null;
-      // Theirs when the switches alone make it, or make it come sooner
-      // than the shortfall that comes anyway (code review, #760).
-      if (plain != null &&
-          forecast.isShort &&
-          !forecast.shortNow &&
-          (!plain.isShort ||
-              forecast.firstShort!.isBefore(plain.firstShort!))) {
-        worstShort = (
-          date: forecast.firstShort!,
-          low: forecast.firstShortBalance,
-        );
-      } else if (beyond != null &&
-          _onlyIfAllNow(
+    final payPeriodEnd = byPay?.payday != null ? byPay!.end : null;
+    final ahead = _ahead(data);
+    final floor = ForecastFloor.of(data, account);
+    final bars = hasForecastBars(account)
+        ? forecastBars(
             data,
             account,
-            data.paySchedules.any((p) => p.accountId == account.id)
-                ? ForecastSpan.year
-                : null,
-          )) {
-        worstShort = beyond;
-        beyond = null;
-      }
-    }
-    final past = beyond;
-    // Under the amount the person set, past this view (#407).
-    final underPast = switch (_underAhead(data, account)) {
-      final u? when u.date.isAfter(forecast.end) => u,
-      _ => null,
-    };
+            today: today,
+            until: ahead.endFrom(dateOnly(today)),
+          )
+        : null;
+    // The bar by its days: a change to the ledger redraws its sum, and one
+    // that moves its days brings the transactions back.
+    final bar =
+        bars == null || _reconcile != null || _bar?.account != account.id
+        ? null
+        : [
+            ...bars.view(ahead),
+            ...bars.stretches,
+          ].where((b) => b.from == _bar!.from && b.to == _bar!.to).firstOrNull;
+    if (bar == null) _bar = null;
+    void onStatusTap(Cleared s) => setState(() {
+      final f = switch (s) {
+        Cleared.uncleared => RegisterFilter.uncleared,
+        Cleared.cleared => RegisterFilter.cleared,
+        Cleared.reconciled => RegisterFilter.reconciled,
+      };
+      // Its rows are what a click on it asks for, not a bar's sum.
+      _filter = _filter == f && bar == null ? RegisterFilter.all : f;
+      _bar = null;
+    });
+    // Asked until there's pay anywhere; once there is, an account it
+    // doesn't go into doesn't nag, and a click can't start a second Salary
+    // by mistake. "I don't have regular pay" said once stops the asking.
+    final onAddPay =
+        account.isOwed ||
+            data.paySchedules.isNotEmpty ||
+            data.prefs[noRegularPayKey] == '1'
+        ? null
+        : () => _openPaySetup(account: account);
     final activeStatus = switch (_filter) {
+      _ when bar != null => null,
       RegisterFilter.uncleared => Cleared.uncleared,
       RegisterFilter.cleared => Cleared.cleared,
       RegisterFilter.reconciled => Cleared.reconciled,
@@ -9219,17 +9201,34 @@ class _LedgerScreenState extends State<LedgerScreen>
         children: [
           Row(
             children: [
-              Transform.translate(
-                // The name's own padding (it renames in place) stays out of
-                // the left edge the rest of the page lines up on.
-                offset: const Offset(-8, 0),
-                child: _AccountTitle(
-                  account: account,
-                  onRename: (name) => _rename(account, name),
-                  actions: _actionsFor(data, account),
-                  renameRequest: _renameRequest,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Transform.translate(
+                    // The name's own padding (it renames in place) stays out
+                    // of the left edge the rest of the page lines up on.
+                    offset: const Offset(-8, 0),
+                    child: _AccountTitle(
+                      account: account,
+                      onRename: (name) => _rename(account, name),
+                      actions: _actionsFor(data, account),
+                      renameRequest: _renameRequest,
+                    ),
+                  ),
                 ),
               ),
+              if (bars != null && !fresh && _reconcile == null)
+                Transform.translate(
+                  // The button brings a gap at its right with it.
+                  offset: const Offset(8, 0),
+                  child: ReconcileBar(
+                    reconciledOn: summary.reconciledOn,
+                    hovered: _hoveredStatus,
+                    active: activeStatus,
+                    onStatusTap: onStatusTap,
+                    onReconcile: () => _startReconcile(data, account),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 14),
@@ -9258,6 +9257,7 @@ class _LedgerScreenState extends State<LedgerScreen>
               owed: account.isOwed,
               summary: summary,
               forecast: forecast,
+              floor: floor,
               // A category in use with a plan or an amount assigned; one
               // archived or deleted isn't the budget any more.
               maybePaid: maybePaid.length,
@@ -9280,7 +9280,7 @@ class _LedgerScreenState extends State<LedgerScreen>
               customEnd: _customEnd(data),
               onSpan: _setSpan,
               onCustomEnd: _setCustomEnd,
-              worstCase: _reconcile != null
+              worstCase: _reconcile != null || forecast == null
                   ? null
                   : WorstCase(
                       today: (_worstToday[data] ??= {}).putIfAbsent(
@@ -9289,7 +9289,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                       ),
                       fundsOn: ForecastWorst.funds(data),
                       onChange: _setWorst,
-                      short: worstShort,
                       band: (until) => forecastBand(
                         data,
                         account,
@@ -9312,21 +9311,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                 ),
                 null => null,
               },
-              shortAhead: past,
-              onShowShort: past == null ? null : () => _lookTo(past.date),
-              underAhead: underPast,
-              onShowUnder: underPast == null
-                  ? null
-                  : () => _lookTo(underPast.date),
-              warnUnder:
-                  _reconcile != null || !ForecastFloor.offeredFor(account)
-                  ? null
-                  : WarnUnder(
-                      amount: ForecastFloor.of(data, account),
-                      currency: account.currency,
-                      accountName: account.name,
-                      onChange: (v) => _setFloor(account, v),
-                    ),
               hoveredStatus: _hoveredStatus,
               activeStatus: activeStatus,
               onOpenScheduled: _reconcile == null ? _openScheduled : null,
@@ -9336,16 +9320,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                   : () => _startReconcile(data, account),
               onCount: account.isCash ? () => _startCount(account) : null,
               lastCount: account.isCash ? _lastCount(data, account.id) : null,
-              // Asked until there's pay anywhere; once there is, an account
-              // it doesn't go into doesn't nag, and a click can't start a
-              // second Salary by mistake.
-              // "I don't have regular pay" said once stops the asking.
-              onAddPay:
-                  account.isOwed ||
-                      data.paySchedules.isNotEmpty ||
-                      data.prefs[noRegularPayKey] == '1'
-                  ? null
-                  : () => _openPaySetup(account: account),
+              onAddPay: onAddPay,
               reconcile: _count != null && _count!.accountId == account.id
                   ? CountPanel(
                       session: _count!,
@@ -9379,14 +9354,18 @@ class _LedgerScreenState extends State<LedgerScreen>
                       ),
                       onCancel: _endReconcile,
                     ),
-              onStatusTap: (s) => setState(() {
-                final f = switch (s) {
-                  Cleared.uncleared => RegisterFilter.uncleared,
-                  Cleared.cleared => RegisterFilter.cleared,
-                  Cleared.reconciled => RegisterFilter.reconciled,
-                };
-                _filter = _filter == f ? RegisterFilter.all : f;
-              }),
+              onStatusTap: onStatusTap,
+              projected: bars == null
+                  ? null
+                  : ProjectedBalance(
+                      bars: bars,
+                      ahead: ahead,
+                      floor: floor,
+                      open: bar,
+                      onAhead: _setAhead,
+                      onBar: (b) => _showBar(account, b),
+                      onAddPay: onAddPay,
+                    ),
             ),
             // Rows still to come in after a file that ended early (#700).
             if (data.statedApart(account.id) case final apart?) ...[
@@ -9400,129 +9379,164 @@ class _LedgerScreenState extends State<LedgerScreen>
             ],
             const SizedBox(height: 20),
             Expanded(
-              child: RegisterPanel(
-                owed: account.isOwed,
-                accountName: account.name,
-                cash: account.isCash,
-                cashIds: _cashIds(data),
-                posted: register.posted,
-                checked: _checkedHere,
-                checkAnchor: _checkAnchor,
-                everyPosted: () => data.registerAll().posted,
-                scheduled: register.scheduled,
-                reconcileThrough: _reconcile == null
-                    ? null
-                    : parseRowDate(_reconcile!.date.text, today) ?? today,
-                // A filter by cleared state chosen on a bank account
-                // means nothing on cash, which has no such tab.
-                filter:
-                    account.isCash &&
-                        const {
-                          RegisterFilter.uncleared,
-                          RegisterFilter.cleared,
-                          RegisterFilter.reconciled,
-                        }.contains(_filter)
-                    ? RegisterFilter.all
-                    : _filter,
-                uncategorizedId: _uncategorizedId(data),
-                looksPaid: billPayments(
-                  data,
-                  today,
-                  uncategorizedId: _uncategorizedId(data),
-                ),
-                accountNamed: (id) => data.accounts[id]?.name,
-                notItFor: (id) => billNotIt(data.prefs, id),
-                billsPaidBy: (r) => billTies(data.prefs, r),
-                uncategorizedFrom: _uncategorizedFrom(data, today),
-                uncategorizedTo: budgetPeriod(today, data.periodSchedule).end,
-                search: _search.text,
-                selected: _selected,
-                selectedKey: _selectedKey,
-                editing: _editing,
-                hoveredStatus: _hoveredStatus,
-                // Archived too, so an old row keeps its category when
-                // edited; menus and lists leave them out.
-                categories: data.knownCategories,
-                ledgerAccounts: data.accounts,
-                // Every budget's: paying yourself moves money from one
-                // budget's account into another's (#675).
-                transferTargets: data.openAccountsInEveryBudget
-                    .where((a) => a.id != account.id)
-                    .toList(),
-                currency: account.currency,
-                unclearedCheck: data.unclearedCheck,
-                pointed: _pointed,
-                pointedKey: _pointedKey,
-                lit: _lit,
-                litKey: _litKey,
-                litGlow: _litGlow,
-                litPlace: _litPlace,
-                listController: _registerScroll,
-                entryController: _entry,
-                today: today,
-                adding: _adding,
-                shown: _shown,
-                searchBox: _searchBox(),
-                addButton: _PrimaryButton(
-                  label: context.t.ledgerAdd,
-                  icon: Icons.add_rounded,
-                  key: const ValueKey('add-transaction'),
-                  onTap: _newEntry,
-                ),
-                // Beside Add, where a transaction comes in either way
-                // (owner, 2026-11-07). Cash has no bank file to import.
-                importButton: account.isCash
-                    ? null
-                    : _PrimaryButton(
-                        label: context.t.importButton,
-                        icon: Icons.file_download_rounded,
-                        key: const ValueKey('import'),
-                        tooltip: '',
-                        color: Mid.blue,
-                        ink: Mid.onAccent,
-                        onTap: () =>
-                            _startImport(data, account, summary.cleared),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (bar != null)
+                    BarSum(
+                      data: data,
+                      account: account,
+                      bars: bars!,
+                      bar: bar,
+                      floor: floor,
+                      onBack: _closeBar,
+                      onOpenRow: _openScheduled,
+                      onWarnUnder: (v) => _setFloor(account, v),
+                      maybePaid: maybePaid.length,
+                      onShowMaybePaid: maybePaid.isEmpty
+                          ? null
+                          : () => _openScheduled(maybePaid.first),
+                    ),
+                  // Kept under the sum, so its place in the list is where it
+                  // was when the sum goes.
+                  Offstage(
+                    offstage: bar != null,
+                    child: ExcludeFocus(
+                      excluding: bar != null,
+                      child: RegisterPanel(
+                        owed: account.isOwed,
+                        accountName: account.name,
+                        cash: account.isCash,
+                        cashIds: _cashIds(data),
+                        posted: register.posted,
+                        checked: _checkedHere,
+                        checkAnchor: _checkAnchor,
+                        everyPosted: () => data.registerAll().posted,
+                        scheduled: register.scheduled,
+                        reconcileThrough: _reconcile == null
+                            ? null
+                            : parseRowDate(_reconcile!.date.text, today) ??
+                                  today,
+                        // A filter by cleared state chosen on a bank account
+                        // means nothing on cash, which has no such tab.
+                        filter:
+                            account.isCash &&
+                                const {
+                                  RegisterFilter.uncleared,
+                                  RegisterFilter.cleared,
+                                  RegisterFilter.reconciled,
+                                }.contains(_filter)
+                            ? RegisterFilter.all
+                            : _filter,
+                        uncategorizedId: _uncategorizedId(data),
+                        looksPaid: billPayments(
+                          data,
+                          today,
+                          uncategorizedId: _uncategorizedId(data),
+                        ),
+                        accountNamed: (id) => data.accounts[id]?.name,
+                        notItFor: (id) => billNotIt(data.prefs, id),
+                        billsPaidBy: (r) => billTies(data.prefs, r),
+                        uncategorizedFrom: _uncategorizedFrom(data, today),
+                        uncategorizedTo: budgetPeriod(
+                          today,
+                          data.periodSchedule,
+                        ).end,
+                        search: _search.text,
+                        selected: _selected,
+                        selectedKey: _selectedKey,
+                        editing: _editing,
+                        hoveredStatus: _hoveredStatus,
+                        // Archived too, so an old row keeps its category when
+                        // edited; menus and lists leave them out.
+                        categories: data.knownCategories,
+                        ledgerAccounts: data.accounts,
+                        // Every budget's: paying yourself moves money from one
+                        // budget's account into another's (#675).
+                        transferTargets: data.openAccountsInEveryBudget
+                            .where((a) => a.id != account.id)
+                            .toList(),
+                        currency: account.currency,
+                        unclearedCheck: data.unclearedCheck,
+                        pointed: _pointed,
+                        pointedKey: _pointedKey,
+                        lit: _lit,
+                        litKey: _litKey,
+                        litGlow: _litGlow,
+                        litPlace: _litPlace,
+                        listController: _registerScroll,
+                        entryController: _entry,
+                        today: today,
+                        adding: _adding,
+                        shown: _shown,
+                        searchBox: _searchBox(),
+                        addButton: _PrimaryButton(
+                          label: context.t.ledgerAdd,
+                          icon: Icons.add_rounded,
+                          key: const ValueKey('add-transaction'),
+                          onTap: _newEntry,
+                        ),
+                        // Beside Add, where a transaction comes in either way
+                        // (owner, 2026-11-07). Cash has no bank file to import.
+                        importButton: account.isCash
+                            ? null
+                            : _PrimaryButton(
+                                label: context.t.importButton,
+                                icon: Icons.file_download_rounded,
+                                key: const ValueKey('import'),
+                                tooltip: '',
+                                color: Mid.blue,
+                                ink: Mid.onAccent,
+                                onTap: () => _startImport(
+                                  data,
+                                  account,
+                                  summary.cleared,
+                                ),
+                              ),
+                        onCloseEntry: _closeEntry,
+                        actions: RegisterActions(
+                          onFilter: (f) => setState(() {
+                            _filter = f;
+                            _checked.clear();
+                          }),
+                          onRowTap: _tapRow,
+                          onToggleCleared: _toggleCleared,
+                          onConfirm: _startConfirm,
+                          onBillPaid: _answerPaid,
+                          onNotIt: _notIt,
+                          onNotThisBill: _notThisBill,
+                          onNoBill: _noBill,
+                          onPoint: _pointTo,
+                          onShowRow: (r) => _showIn(r.accountId, r.txnId),
+                          onSetCategory: _setCategory,
+                          onSetCategoryRemembering: (r, c) =>
+                              _setCategory(r, c, remember: true),
+                          onSetPayRemembering: (r, id) =>
+                              _setPay(r, id, remember: true),
+                          onNewCategory: _newCategoryOnRow,
+                          onDelete: _delete,
+                          onClearSelection: _clearSelection,
+                          onEdit: (r) => _startEdit(r.txnId, EditField.payee),
+                          onEditWith: _editWith,
+                          onSpentAs: _spentAs,
+                          onCancelEdit: _cancelEdit,
+                          onUnreconcile: (_) => _unreconcile(account),
+                          onDeleteLocked: _deleteLocked,
+                          deletesLocked: (r) => _reconcilesTaken(r) != null,
+                          onMove: (r, to) => _move(r, account, to),
+                          onCheck: _check,
+                          onBulkCleared: _bulkCleared,
+                          onBulkCategory: _bulkCategory,
+                          onBulkMove: (rows, to, left) =>
+                              _bulkMove(data, rows, to, left),
+                          onBulkDelete: _bulkDelete,
+                          pays: _payChoices(data, into: account.id),
+                          onSetPay: _setPay,
+                        ),
                       ),
-                onCloseEntry: _closeEntry,
-                actions: RegisterActions(
-                  onFilter: (f) => setState(() {
-                    _filter = f;
-                    _checked.clear();
-                  }),
-                  onRowTap: _tapRow,
-                  onToggleCleared: _toggleCleared,
-                  onConfirm: _startConfirm,
-                  onBillPaid: _answerPaid,
-                  onNotIt: _notIt,
-                  onNotThisBill: _notThisBill,
-                  onNoBill: _noBill,
-                  onPoint: _pointTo,
-                  onShowRow: (r) => _showIn(r.accountId, r.txnId),
-                  onSetCategory: _setCategory,
-                  onSetCategoryRemembering: (r, c) =>
-                      _setCategory(r, c, remember: true),
-                  onSetPayRemembering: (r, id) =>
-                      _setPay(r, id, remember: true),
-                  onNewCategory: _newCategoryOnRow,
-                  onDelete: _delete,
-                  onClearSelection: _clearSelection,
-                  onEdit: (r) => _startEdit(r.txnId, EditField.payee),
-                  onEditWith: _editWith,
-                  onSpentAs: _spentAs,
-                  onCancelEdit: _cancelEdit,
-                  onUnreconcile: (_) => _unreconcile(account),
-                  onDeleteLocked: _deleteLocked,
-                  deletesLocked: (r) => _reconcilesTaken(r) != null,
-                  onMove: (r, to) => _move(r, account, to),
-                  onCheck: _check,
-                  onBulkCleared: _bulkCleared,
-                  onBulkCategory: _bulkCategory,
-                  onBulkMove: (rows, to, left) =>
-                      _bulkMove(data, rows, to, left),
-                  onBulkDelete: _bulkDelete,
-                  pays: _payChoices(data, into: account.id),
-                  onSetPay: _setPay,
-                ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -9578,6 +9592,8 @@ class _Sidebar extends StatelessWidget {
     required this.allActive,
     required this.onAll,
     required this.runsOut,
+    required this.firstOut,
+    required this.onForecast,
     required this.onReportProblem,
     required this.openBudget,
     required this.onOpenBudget,
@@ -9607,9 +9623,16 @@ class _Sidebar extends StatelessWidget {
   final bool allActive;
   final VoidCallback onAll;
 
-  /// Accounts whose forecast goes below zero within 60 days, each with
+  /// Accounts whose forecast goes below zero within a year, each with
   /// the warning's line and its tooltip.
   final Map<int, ({String line, String more, bool amber})> runsOut;
+
+  /// Beside Ledger while the accounts are folded away: the first day a
+  /// bank account runs out; null while none does.
+  final String? firstOut;
+
+  /// One account and what makes it run out, from its warning.
+  final ValueChanged<int> onForecast;
 
   /// For the right-click menu on each account.
   final _AccountActions Function(AccountInfo) actionsFor;
@@ -9667,6 +9690,8 @@ class _Sidebar extends StatelessWidget {
           expanded: section == sec,
           onTap: () => onSection(sec),
           count: sec == AppSection.ledger ? waiting : 0,
+          // Under the account itself while its section is open.
+          tag: sec == AppSection.ledger && section != sec ? firstOut : null,
           countTip: t.ledgerWaitingTip(waiting),
           onCount: onWaiting,
         );
@@ -9704,121 +9729,150 @@ class _Sidebar extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // The sections scroll when the accounts outgrow the
-                    // window; Settings and Net worth stay put below.
+                    // The accounts scroll by themselves when they outgrow
+                    // the window, so the pages under them are always in
+                    // sight (#405). Only where
+                    // that leaves the accounts next to nothing does the
+                    // whole list scroll.
                     Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Always, with New budget… in it (owner,
-                            // 2026-12-01: they looked for it here); in a
-                            // new budget's setup too, as the way back to
-                            // the others, but not in a new ledger's.
-                            if (data.budgets.length > 1 || !setup) ...[
-                              _BudgetSwitcher(
-                                budgets: data.budgets,
-                                open: openBudget,
-                                onOpen: onOpenBudget,
-                                onNew: onNewBudget,
-                                onDelete: onDeleteBudget,
+                      child: LayoutBuilder(
+                        builder: (context, box) => SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: max(
+                                box.maxHeight,
+                                MediaQuery.textScalerOf(context).scale(460),
                               ),
-                              const SizedBox(height: 14),
-                            ],
-                            if (!setup)
-                              header(
-                                AppSection.ledger,
-                                Icons.format_list_bulleted_rounded,
-                                t.ledgerSectionLedger,
-                              ),
-                            _Spill(
-                              open: setup || section == AppSection.ledger,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const SizedBox(height: 10),
-                                if (!setup)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: 26,
-                                      bottom: 12,
-                                    ),
-                                    child: _AllAccountsTile(
-                                      active: allActive,
-                                      onTap: onAll,
-                                    ),
+                                // Always, with New budget… in it (owner,
+                                // 2026-12-01: they looked for it here); in a
+                                // new budget's setup too, as the way back to
+                                // the others, but not in a new ledger's.
+                                if (data.budgets.length > 1 || !setup) ...[
+                                  _BudgetSwitcher(
+                                    budgets: data.budgets,
+                                    open: openBudget,
+                                    onOpen: onOpenBudget,
+                                    onNew: onNewBudget,
+                                    onDelete: onDeleteBudget,
                                   ),
-                                for (final g in groups.entries) ...[
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      38,
-                                      0,
-                                      12,
-                                      6,
-                                    ),
-                                    child: Text(
-                                      groupName(g.key),
-                                      style: onest(12, color: Mid.sideInk3),
-                                    ),
-                                  ),
-                                  for (final a in g.value)
-                                    Padding(
-                                      padding: const EdgeInsets.only(left: 26),
-                                      // In setup the list on the page is
-                                      // where an account is changed; here
-                                      // it only shows what's been added.
-                                      child: IgnorePointer(
-                                        ignoring: setup,
-                                        child: _AccountTile(
-                                          account: a,
-                                          runsOut: runsOut[a.id],
-                                          floor: ForecastFloor.of(data, a),
-                                          balance: data.balanceOf(a.id),
-                                          active: a.id == selected,
-                                          onTap: () => onSelect(a.id),
-                                          actions: actionsFor(a),
-                                        ),
-                                      ),
-                                    ),
                                   const SizedBox(height: 14),
                                 ],
                                 if (!setup)
-                                  _AddAccountTile(
-                                    active: addingAccount,
-                                    onTap: onAddAccount,
+                                  header(
+                                    AppSection.ledger,
+                                    Icons.format_list_bulleted_rounded,
+                                    t.ledgerSectionLedger,
                                   ),
-                                const SizedBox(height: 10),
+                                Flexible(
+                                  child: _AccountsScroll(
+                                    child: _Spill(
+                                      open:
+                                          setup || section == AppSection.ledger,
+                                      children: [
+                                        const SizedBox(height: 10),
+                                        if (!setup)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              left: 26,
+                                              bottom: 12,
+                                            ),
+                                            child: _AllAccountsTile(
+                                              active: allActive,
+                                              onTap: onAll,
+                                            ),
+                                          ),
+                                        for (final g in groups.entries) ...[
+                                          Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              38,
+                                              0,
+                                              12,
+                                              6,
+                                            ),
+                                            child: Text(
+                                              groupName(g.key),
+                                              style: onest(
+                                                12,
+                                                color: Mid.sideInk3,
+                                              ),
+                                            ),
+                                          ),
+                                          for (final a in g.value)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                left: 26,
+                                              ),
+                                              // In setup the list on the page is
+                                              // where an account is changed; here
+                                              // it only shows what's been added.
+                                              child: IgnorePointer(
+                                                ignoring: setup,
+                                                child: _AccountTile(
+                                                  account: a,
+                                                  runsOut: runsOut[a.id],
+                                                  onRunsOut: () =>
+                                                      onForecast(a.id),
+                                                  floor: ForecastFloor.of(
+                                                    data,
+                                                    a,
+                                                  ),
+                                                  balance: data.balanceOf(a.id),
+                                                  active: a.id == selected,
+                                                  onTap: () => onSelect(a.id),
+                                                  actions: actionsFor(a),
+                                                ),
+                                              ),
+                                            ),
+                                          const SizedBox(height: 14),
+                                        ],
+                                        if (!setup)
+                                          _AddAccountTile(
+                                            active: addingAccount,
+                                            onTap: onAddAccount,
+                                          ),
+                                        const SizedBox(height: 10),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (!setup) ...[
+                                  const SizedBox(height: 2),
+                                  header(
+                                    AppSection.budget,
+                                    Icons.pie_chart_outline_rounded,
+                                    t.ledgerSectionBudget,
+                                  ),
+                                  // Savings is the first budget's only
+                                  // (owner's pick, #675).
+                                  if (openBudget == null) ...[
+                                    const SizedBox(height: 2),
+                                    header(
+                                      AppSection.savings,
+                                      Icons.savings_outlined,
+                                      t.ledgerSectionSavings,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 2),
+                                  header(
+                                    AppSection.payees,
+                                    Icons.storefront_outlined,
+                                    t.ledgerSectionPayees,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  header(
+                                    AppSection.spending,
+                                    Icons.bar_chart_rounded,
+                                    t.ledgerSectionSpending,
+                                  ),
+                                ],
                               ],
                             ),
-                            if (!setup) ...[
-                              const SizedBox(height: 2),
-                              header(
-                                AppSection.budget,
-                                Icons.pie_chart_outline_rounded,
-                                t.ledgerSectionBudget,
-                              ),
-                              // Savings is the first budget's only
-                              // (owner's pick, #675).
-                              if (openBudget == null) ...[
-                                const SizedBox(height: 2),
-                                header(
-                                  AppSection.savings,
-                                  Icons.savings_outlined,
-                                  t.ledgerSectionSavings,
-                                ),
-                              ],
-                              const SizedBox(height: 2),
-                              header(
-                                AppSection.payees,
-                                Icons.storefront_outlined,
-                                t.ledgerSectionPayees,
-                              ),
-                              const SizedBox(height: 2),
-                              header(
-                                AppSection.spending,
-                                Icons.bar_chart_rounded,
-                                t.ledgerSectionSpending,
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -9953,6 +10007,44 @@ class _Sidebar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The sidebar's accounts, scrolled between Ledger and the pages under it.
+/// While some are out of sight a bar at the edge says so without a scroll:
+/// one of them may be the one that runs out.
+class _AccountsScroll extends StatefulWidget {
+  const _AccountsScroll({required this.child});
+  final Widget child;
+
+  @override
+  State<_AccountsScroll> createState() => _AccountsScrollState();
+}
+
+class _AccountsScrollState extends State<_AccountsScroll> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RawScrollbar(
+    controller: _scroll,
+    thumbVisibility: true,
+    thickness: 3,
+    radius: const Radius.circular(2),
+    thumbColor: Mid.sideInk3.withValues(alpha: 0.6),
+    child: ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        key: const ValueKey('sidebar-accounts'),
+        controller: _scroll,
+        child: widget.child,
+      ),
+    ),
+  );
 }
 
 /// Send feedback…, the last line under Net worth: opens lls.mn's contact
@@ -11244,7 +11336,11 @@ class _SectionHeader extends StatefulWidget {
     required this.count,
     required this.countTip,
     required this.onCount,
+    this.tag,
   });
+
+  /// A warning at the row's end, in words; null with none.
+  final String? tag;
   final IconData icon;
   final String label;
   final bool expanded;
@@ -11285,8 +11381,29 @@ class _SectionHeaderState extends State<_SectionHeader> {
                 color: on ? Mid.sideInk : Mid.sideInk2,
               ),
             ),
+            if (widget.tag case final tag?) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Shrink(
+                    Text(
+                      tag,
+                      key: const ValueKey('section-tag'),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: onest(12.5, color: Mid.sideCoral, tabular: true),
+                    ),
+                    end: true,
+                  ),
+                ),
+              ),
+            ],
             if (widget.count > 0) ...[
-              const Spacer(),
+              if (widget.tag == null)
+                const Spacer()
+              else
+                const SizedBox(width: 8),
               Tooltip(
                 message: widget.countTip,
                 waitDuration: const Duration(milliseconds: 400),
@@ -11416,6 +11533,7 @@ class _AccountTile extends StatefulWidget {
     required this.onTap,
     required this.actions,
     this.runsOut,
+    this.onRunsOut,
     this.floor = 0,
   });
   final AccountInfo account;
@@ -11427,9 +11545,12 @@ class _AccountTile extends StatefulWidget {
   final VoidCallback onTap;
   final _AccountActions actions;
 
-  /// Its forecast goes below zero within 60 days: what the line under its
+  /// Its forecast goes below zero within a year: what the line under its
   /// balance says, and that line's tooltip.
   final ({String line, String more, bool amber})? runsOut;
+
+  /// A click on that warning: the forecast it comes from.
+  final VoidCallback? onRunsOut;
 
   @override
   State<_AccountTile> createState() => _AccountTileState();
@@ -11513,16 +11634,23 @@ class _AccountTileState extends State<_AccountTile> {
               Tooltip(
                 message: why.more,
                 waitDuration: const Duration(milliseconds: 400),
-                child: Text(
-                  why.line,
-                  key: ValueKey('runs-out-${widget.account.id}'),
-                  // An amount and a date: a second line rather than cut.
-                  maxLines: why.amber ? 2 : 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: onest(
-                    12.5,
-                    color: why.amber ? Mid.sun : Mid.sideCoral,
-                    tabular: true,
+                child: Hoverable(
+                  onTap: widget.onRunsOut,
+                  builder: (over) => Text(
+                    why.line,
+                    key: ValueKey('runs-out-${widget.account.id}'),
+                    // An amount and a date: a second line rather than cut.
+                    maxLines: why.amber ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        onest(
+                          12.5,
+                          color: why.amber ? Mid.sun : Mid.sideCoral,
+                          tabular: true,
+                        ).copyWith(
+                          decoration: over ? TextDecoration.underline : null,
+                          decorationColor: why.amber ? Mid.sun : Mid.sideCoral,
+                        ),
                   ),
                 ),
               ),
