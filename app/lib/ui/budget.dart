@@ -611,9 +611,10 @@ class _BudgetPageState extends State<_BudgetPage> {
     // amount still works.
     final finished = period.end.isBefore(dateOnly(widget.today));
     // More given out or spent than there is: what the rows say is Left
-    // isn't all there, so none of it is green (owner, 2026-12-24: "the
-    // absolute worst" a budget can do is make them think they have more
-    // money than they do).
+    // isn't all there (owner, 2026-12-24: "the absolute worst" a budget can
+    // do is make them think they have more money than they do). The top says
+    // so in red; what's Available and its bar keep their colors (owner,
+    // 2026-12-25).
     final shortIn = {
       for (final p in budget.pools)
         if (p.notAssigned < 0) p.currency,
@@ -3327,7 +3328,7 @@ class _CategoryRowState extends State<_CategoryRow> {
       final color = overspent
           ? Mid.coral
           : bar != null
-          ? leftColor(bar.tone, over: widget.short)
+          ? leftColor(bar.tone)
           : aside == null && line.left < 0
           ? Mid.ink
           : (aside?.amount ?? line.left) == 0 && !gold
@@ -3519,7 +3520,6 @@ class _CategoryRowState extends State<_CategoryRow> {
                                     key: ValueKey('bar-${c.id}'),
                                     tone: bar.tone,
                                     share: bar.share,
-                                    over: widget.short,
                                   ),
                           ),
                         ),

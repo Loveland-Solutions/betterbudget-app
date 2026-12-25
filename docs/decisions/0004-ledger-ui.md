@@ -10593,7 +10593,10 @@ is:
 
 - Whole tugriks, money that's there rounded down and money gone or asked for up. Other
   currencies keep their cents.
-- Nothing is green while the budget is over-allocated: a whole bar is gray then.
+- Amounts assigned, set aside and saved aren't green while the budget is over-allocated.
+  An As needed row's bar and what's Available were gray then too, a choice never shown to
+  the owner, who took it back (2026-12-25): "Make it green. The red overallocated at the
+  top works fine."
 - An As needed category with some of its part in is in plain ink and asks nothing more
   (2026-12-14's rule).
 - The bar's full length is what the category had: what came from before and what was

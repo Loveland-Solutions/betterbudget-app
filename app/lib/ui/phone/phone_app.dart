@@ -3233,7 +3233,6 @@ class _CategoryRow extends StatelessWidget {
                             key: ValueKey('bar-${category.id}'),
                             tone: bar.tone,
                             share: bar.share,
-                            over: short,
                           ),
                         ),
                       if (onBudget) ..._says(context),
@@ -3360,7 +3359,7 @@ extension on _CategoryRow {
     final color = overspent
         ? Mid.coral
         : bar != null
-        ? leftColor(bar.tone, over: short)
+        ? leftColor(bar.tone)
         : amount < 0
         ? Mid.ink
         : gold
