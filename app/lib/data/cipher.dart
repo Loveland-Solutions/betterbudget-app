@@ -10,7 +10,7 @@ import 'recovery_key.dart';
 /// A SQLite error with its statement and arguments left out: those can
 /// carry the key (`PRAGMA key`, `ATTACH … KEY ?`), and errors get logged.
 class CipherException implements Exception {
-  CipherException(this.message, {this.uncheckedCopyOf});
+  CipherException(this.message, {this.uncheckedCopyOf, this.code});
 
   /// Technical, in English: shown only after a plain-language lead-in.
   final String message;
@@ -18,6 +18,16 @@ class CipherException implements Exception {
   /// Set when the encrypted copy of this file (its name) failed the check
   /// after converting, so the UI can say so in the user's language.
   final String? uncheckedCopyOf;
+
+  /// SQLite's own (extended) result code, when it was SQLite that failed.
+  final int? code;
+
+  /// The file itself is at fault, not the moment: cut short, not a database,
+  /// or under another key. The same bytes fail the same way again.
+  bool get notADatabase => switch (code) {
+    final code? => const {11, 26}.contains(code & 0xff),
+    null => false,
+  };
   @override
   String toString() => message;
 }
@@ -28,7 +38,10 @@ T withoutKeyInErrors<T>(T Function() body) {
   try {
     return body();
   } on SqliteException catch (e) {
-    throw CipherException('SQLite error ${e.extendedResultCode}: ${e.message}');
+    throw CipherException(
+      'SQLite error ${e.extendedResultCode}: ${e.message}',
+      code: e.extendedResultCode,
+    );
   }
 }
 

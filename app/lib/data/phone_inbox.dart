@@ -18,6 +18,7 @@ import '../domain/money.dart';
 import '../domain/pay.dart';
 import '../domain/phone.dart';
 import 'encryption.dart';
+import 'folder_io.dart';
 
 /// Not a ledger, so not the ledger's extension.
 const phoneInboxExtension = 'betterbudget-phone';
@@ -417,26 +418,32 @@ CategoryPlan? planFromJson(String text) {
 
 /// Every phone's file in [folder] that [key] opens, read from a copy in
 /// [scratch] so nothing is opened inside the folder a sync app is watching.
-/// One that can't be read (still arriving) is left for the next look.
+/// One that can't be read (still arriving) is left for the next look. [seen]
+/// keeps what was read from one look to the next, so a file is copied again
+/// only once it has changed.
 Future<List<PhoneInbox>> readPhoneInboxes(
   Directory folder,
   Uint8List? key, {
   required Directory scratch,
+  FolderFiles<PhoneInbox>? seen,
 }) async {
+  seen ??= FolderFiles<PhoneInbox>();
   final found = <PhoneInbox>[];
   if (!folder.existsSync()) return found;
   await for (final f in folder.list()) {
     final name = f.uri.pathSegments.last;
     if (f is! File || !isPhoneInboxName(name)) continue;
-    final copy = File('${scratch.path}/$name');
     try {
-      await scratch.create(recursive: true);
-      await f.copy(copy.path);
-      found.add(readPhoneInbox(copy, key));
+      final inbox = await seen.read(
+        const DirectoryFolderIo(),
+        folder.path,
+        name,
+        scratch: scratch,
+        decode: (copy) => readPhoneInbox(copy, key),
+      );
+      if (inbox != null) found.add(inbox);
     } catch (e) {
       debugPrint('A phone’s file couldn’t be read: $e');
-    } finally {
-      if (copy.existsSync()) copy.deleteSync();
     }
   }
   return found;

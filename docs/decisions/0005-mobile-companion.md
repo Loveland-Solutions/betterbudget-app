@@ -604,7 +604,8 @@ knows, the last sequence number it has applied.
   convergence check.
 - *The cycle* (same triggers as today's look: launch, before a write, on
   foreground, every 15 s, at quit; one at a time): copy out each other
-  computer's file whose size or time moved (torn copy: "arriving", retry); take
+  computer's file whose bytes changed (not by its size or time: a phone's folder may
+  give no time, #864) (torn copy: "arriving", retry); take
   its changes past my vector in order; if its header says it depends on changes I
   lack from a third computer, hold the whole file until they arrive (causal
   order: a change never names a row that hasn't come); apply the batch in one

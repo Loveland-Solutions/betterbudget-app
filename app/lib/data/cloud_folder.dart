@@ -411,6 +411,9 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   int? get seenOfMine => _seenOfMine;
   int? _seenOfMine;
 
+  /// The other computers' change files as last read.
+  final _changeFiles = FolderFiles<ChangeFileRead>();
+
   /// What this computer's own change file last carried: its last change and
   /// its vector, so the file is written again only when either moved.
   int _publishedSeq = -1;
@@ -843,6 +846,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         butComputer: me,
         afterSeq: state.applied,
         ledger: state.ledger,
+        seen: _changeFiles,
       );
       for (final f in files) {
         if (f.changes.isEmpty) continue;
@@ -1361,6 +1365,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       afterSeq: state.applied,
       unreadable: unreadable,
       ledger: ledger,
+      seen: _changeFiles,
     );
     // How far of this computer's own changes every other computer of this
     // ledger (seen lately) has applied, for a phone to say what the others
