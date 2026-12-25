@@ -6875,7 +6875,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
             Text(
               a.owes
                   ? (balance < 0
-                        ? t.phoneInCredit(amount)
+                        ? t.ledgerBankOwesYou(amount)
                         : t.phoneOwed(amount))
                   : formatMoney(balance, currency: a.currency),
               maxLines: 1,

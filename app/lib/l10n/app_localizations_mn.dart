@@ -958,6 +958,11 @@ class WordsMn extends Words {
   String get ledgerRestore => 'Сэргээх';
 
   @override
+  String ledgerBankOwesYou(String amount) {
+    return 'Банк танд $amount өртэй';
+  }
+
+  @override
   String ledgerOwed(String amount) {
     return '$amount өр';
   }
@@ -1122,6 +1127,9 @@ class WordsMn extends Words {
 
   @override
   String get planOwed => 'Өр';
+
+  @override
+  String get planBankOwesYou => 'Банк танд өртэй';
 
   @override
   String get planNeverReconciled => 'Тулгаж байгаагүй';
@@ -5934,11 +5942,6 @@ class WordsMn extends Words {
   @override
   String phoneTransferTitle(String from, String to) {
     return '$from → $to';
-  }
-
-  @override
-  String phoneInCredit(String amount) {
-    return '$amount илүү төлсөн';
   }
 
   @override

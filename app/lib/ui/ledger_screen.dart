@@ -11241,7 +11241,9 @@ class _RestoreDialogState extends State<_RestoreDialog> {
 /// A balance as the sidebar shows it: a card as what's owed, positive, as
 /// the bank does.
 String _balanceText(Words t, AccountInfo a, int balance) => a.isOwed
-    ? t.ledgerOwed(formatMoney(-balance, currency: a.currency))
+    ? balance > 0
+          ? t.ledgerBankOwesYou(formatMoney(balance, currency: a.currency))
+          : t.ledgerOwed(formatMoney(-balance, currency: a.currency))
     : formatMoney(balance, currency: a.currency);
 
 /// Asks before everything is erased for a clean start, naming what goes:

@@ -789,7 +789,7 @@ What's known so far:
     does ("2 overdue" read as two others). **What's said of a scheduled row goes
     under its name** (#556, 2026-11-23; the owner: "I can't read the text on this
     entry, and hovering over it or clicking it doesn't tell me what it says"), as
-    a posted row's memo does: "due 7 days ago · not in Working yet · 1 more
+    a posted row's memo does: "due 7 days ago · not in your balance yet · 1 more
     overdue", the account in All, or "next of 4 scheduled", on a line of its own
     that wraps rather than being cut. **Confirm names a row already in**
     (since 2026-10-21 the bill's row says it without Confirm: see "A bill paid
@@ -10194,6 +10194,27 @@ list was empty. Pointing at it lights both. Its tab was **Cleared** and is **In 
 Balance**. That tab, and **Reconciled** from "Last reconciled on", are on a line of their
 own under the buttons: beside the other tabs, the longer name drew all of them too small
 to read.
+
+**The words around it (owner, 2026-12-25 and 26, #837).** The first two and the lock were
+picked from the page drawn before and after ("this looks good"); the rest were built
+without asking, then listed for the owner and approved ("approved. build it."). Ask first.
+
+- **A late scheduled row says "not in your balance yet"**, not "not in Working yet": the
+  header's word is now Working Balance, and a card's page has none. It is true of every
+  balance on the page. Rejected: "not in Working Balance yet".
+- **A card or loan paid past what was owed says "Bank owes you ₮50,000"** in the sum and
+  the sidebar, not "Owed −₮50,000". The phone says the same on the account's page and in
+  its Accounts list, which said "in credit". Rejected: "Overpaid", since a refund can
+  leave the bank owing with nothing overpaid; "Owed to you", which would also fit a
+  lender that isn't a bank (cards and loans are one type).
+- **No minus stands above "Bank owes you"** once the account balance itself is past what
+  was owed: the lines are then the bank's debt to you. While the payment that overpays is
+  uncleared, they stay ₮640,200 − ₮690,200.
+- **"Never reconciled" has no lock and isn't clickable**: nothing is locked and there are
+  no rows to list.
+- **A click on a row's mark lets go of the highlight** that pointing at it lit; it used to
+  stay after the mouse had gone.
+- Reconcile's note says "Working Balance will be ₮390,000."
 
 ## Only budget what you have, and keep what's to come apart (owner, 2026-12-22, #830)
 

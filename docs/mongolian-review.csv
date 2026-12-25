@@ -241,6 +241,8 @@ ledgerDbNeverReconciled,Toast when a change is refused (rare; usually a row chan
 planNotClearedYet,"Account header, balance sum: note beside the pending line; count = pending transactions",{count} not cleared yet,{count} хүлээгдэж буй,,draft changed
 planWorking,"Account header, balance sum: name of the total (cleared + pending), the big number",Working,Үлдэгдэл,,
 planOwed,"Account header, balance sum: name of the total on a credit card or loan",Owed,Өр,,
+planBankOwesYou,"Account header, balance sum: name of the total, in place of planOwed, on a credit card or loan paid more than was owed. The amount after it has no minus.",Bank owes you,Банк танд өртэй,,
+ledgerBankOwesYou,"Sidebar, under a credit card or loan paid more than was owed, in place of ledgerOwed.",Bank owes you {amount},Банк танд {amount} өртэй,,
 planNeverReconciled,"Account header, balance sum: the account was never reconciled",Never reconciled,Тулгаж байгаагүй,,
 planLastReconciled,"Account header, balance sum: when the account was last reconciled; date like 09.16 / 9-р сарын 16",Last reconciled on {date},Сүүлд тулгасан: {date},,
 planReconcile,"Account header, balance sum: button that starts reconciling",Reconcile,Тулгах,,
@@ -806,8 +808,8 @@ startStaleNote,"Register row, small note on a pending row the bank still hasn't 
 startNotOnStatement,"Register row, small note on a row still not cleared though the account was reconciled to a bank statement dated on or after it: the bank's statement didn't have it, so it may never have happened. date is a day like 09.10. Lowercase in English.",not on the {date} statement,{date}-ны хуулганд байхгүй,,new
 startDueYesterday,"Register row and bill list, small note on a scheduled bill or income one day past its date. Lowercase in English.",due yesterday,өчигдөр хугацаа нь болсон,,
 startDueDaysAgo,"Register row and bill list, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago'.",due {days} days ago,хугацаа нь {days} хоногийн өмнө болсон,,
-rowsDueYesterdayNotInWorking,"Register row, small note on a scheduled bill or income one day past its date: Working leaves scheduled rows out until they are confirmed. Lowercase in English.",due yesterday · not in Working yet,өчигдөр хугацаа нь болсон · үлдэгдэлд хараахан ороогүй,,new
-rowsDueDaysAgoNotInWorking,"Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in Working yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.",due {days} days ago · not in Working yet,хугацаа нь {days} хоногийн өмнө болсон · үлдэгдэлд хараахан ороогүй,,new
+rowsDueYesterdayNotInWorking,"Register row, small note on a scheduled bill or income one day past its date: the balances leave scheduled rows out until they are confirmed. Lowercase in English.",due yesterday · not in your balance yet,өчигдөр хугацаа нь болсон · үлдэгдэлд хараахан ороогүй,,new
+rowsDueDaysAgoNotInWorking,"Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in your balance yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.",due {days} days ago · not in your balance yet,хугацаа нь {days} хоногийн өмнө болсон · үлдэгдэлд хараахан ороогүй,,new
 startDayOn,"A day of the month something happens on, inside the pay phrases below: English '25th'. Mongolian puts the dative ending on the number ('25-нд', '2-т'); isTwo is 'yes' when the number ends in 2 (хоёр → хоёрт).",{ordinal},"{isTwo, select, yes{{day}-т} other{{day}-нд}}",,
 startPayMonthly,"How often pay comes, e.g. 'monthly on the 25th'. day comes from startDayOn. Lowercase in English: it's used inside lines.",monthly on the {day},сар бүрийн {day},,
 startPayTwiceMonthly,"Pay twice a month, e.g. 'on the 10th and 25th'. first and second come from startDayOn; firstDay is the bare number of the first day.",on the {first} and {second},"сар бүрийн {firstDay}, {second}",,
@@ -1342,7 +1344,6 @@ phoneSavedTransfer,"Phone toast after a transfer is saved, e.g. 'Saved · TDB Ch
 phoneTransferNow,"Phone toast, second line after a transfer: what the account the money went to holds now, e.g. 'Cash wallet · ₮186,500.00 now'.",{account} · {amount} now,{account} · одоо {amount},,new
 phoneTransferOwedNow,"As phoneTransferNow, when the money went to a credit card or loan: what is still owed on it.",{account} · {amount} owed now,{account} · одоо {amount} өртэй,,new
 phoneTransferTitle,"Phone, waiting list: the name of a transfer, the two accounts, e.g. 'TDB Checking → Cash wallet'.",{from} → {to},{from} → {to},,new
-phoneInCredit,"Phone app, Accounts list: a card or loan that has been paid more than was owed.",{amount} in credit,{amount} илүү төлсөн,,new
 phoneBills,"Phone app, the first screen: heading over the categories whose money is waiting for a bill (rent, with “Due 10.20” under its name), listed after the categories with money to spend.",Bills,Төлбөрүүд,,new
 phoneNewCategory,"Phone app: the row that makes a new category, in the category list with nothing typed and at the end of the Budget screen’s list. Same words as the computer’s entry row.",+ New category,+ Шинэ ангилал,,new
 phoneNewCategoryTitle,Phone app: heading of the box that asks for a new category’s name.,New category,Шинэ ангилал,,new

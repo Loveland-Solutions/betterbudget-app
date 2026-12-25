@@ -1367,6 +1367,12 @@ abstract class Words {
   /// **'Restore'**
   String get ledgerRestore;
 
+  /// Sidebar, and the phone's Accounts list: under a credit card or loan paid more than was owed, in place of ledgerOwed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank owes you {amount}'**
+  String ledgerBankOwesYou(String amount);
+
   /// A card or loan’s balance in the sidebar and Erase-everything dialog.
   ///
   /// In en, this message translates to:
@@ -1612,6 +1618,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Owed'**
   String get planOwed;
+
+  /// Account header, balance sum, and the phone's account page: name of the total, in place of planOwed, on a credit card or loan paid more than was owed. The amount after it has no minus.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank owes you'**
+  String get planBankOwesYou;
 
   /// Account header, balance sum: the account was never reconciled
   ///
@@ -5060,16 +5072,16 @@ abstract class Words {
   /// **'due {days} days ago'**
   String startDueDaysAgo(int days);
 
-  /// Register row, small note on a scheduled bill or income one day past its date: Working leaves scheduled rows out until they are confirmed. Lowercase in English.
+  /// Register row, small note on a scheduled bill or income one day past its date: the balances leave scheduled rows out until they are confirmed. Lowercase in English.
   ///
   /// In en, this message translates to:
-  /// **'due yesterday · not in Working yet'**
+  /// **'due yesterday · not in your balance yet'**
   String get rowsDueYesterdayNotInWorking;
 
-  /// Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in Working yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.
+  /// Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in your balance yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.
   ///
   /// In en, this message translates to:
-  /// **'due {days} days ago · not in Working yet'**
+  /// **'due {days} days ago · not in your balance yet'**
   String rowsDueDaysAgoNotInWorking(int days);
 
   /// A day of the month something happens on, inside the pay phrases below: English '25th'. Mongolian puts the dative ending on the number ('25-нд', '2-т'); isTwo is 'yes' when the number ends in 2 (хоёр → хоёрт).
@@ -8654,12 +8666,6 @@ abstract class Words {
   /// **'{from} → {to}'**
   String phoneTransferTitle(String from, String to);
 
-  /// Phone app, Accounts list: a card or loan that has been paid more than was owed.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} in credit'**
-  String phoneInCredit(String amount);
-
   /// Phone app, the first screen: heading over the categories whose money is waiting for a bill (rent, with “Due 10.20” under its name), listed after the categories with money to spend.
   ///
   /// In en, this message translates to:
@@ -12064,7 +12070,7 @@ abstract class Words {
   /// Under reconcileStayUncleared: the account's Working balance once the adjustment is in.
   ///
   /// In en, this message translates to:
-  /// **'Working will be {amount}.'**
+  /// **'Working Balance will be {amount}.'**
   String reconcileWorkingWillBe(String amount);
 
   /// Under reconcileStayUncleared, on a card or loan: what is owed once the adjustment is in.

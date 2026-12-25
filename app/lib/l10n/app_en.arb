@@ -1381,6 +1381,15 @@
   "@ledgerRestore": {
     "description": "Restore dialog, main button."
   },
+  "ledgerBankOwesYou": "Bank owes you {amount}",
+  "@ledgerBankOwesYou": {
+    "description": "Sidebar, and the phone's Accounts list: under a credit card or loan paid more than was owed, in place of ledgerOwed.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "ledgerOwed": "{amount} owed",
   "@ledgerOwed": {
     "description": "A card or loan’s balance in the sidebar and Erase-everything dialog.",
@@ -1585,6 +1594,10 @@
   "planOwed": "Owed",
   "@planOwed": {
     "description": "Account header, balance sum: name of the total on a credit card or loan"
+  },
+  "planBankOwesYou": "Bank owes you",
+  "@planBankOwesYou": {
+    "description": "Account header, balance sum, and the phone's account page: name of the total, in place of planOwed, on a credit card or loan paid more than was owed. The amount after it has no minus."
   },
   "planNeverReconciled": "Never reconciled",
   "@planNeverReconciled": {
@@ -5239,13 +5252,13 @@
       }
     }
   },
-  "rowsDueYesterdayNotInWorking": "due yesterday · not in Working yet",
+  "rowsDueYesterdayNotInWorking": "due yesterday · not in your balance yet",
   "@rowsDueYesterdayNotInWorking": {
-    "description": "Register row, small note on a scheduled bill or income one day past its date: Working leaves scheduled rows out until they are confirmed. Lowercase in English."
+    "description": "Register row, small note on a scheduled bill or income one day past its date: the balances leave scheduled rows out until they are confirmed. Lowercase in English."
   },
-  "rowsDueDaysAgoNotInWorking": "due {days} days ago · not in Working yet",
+  "rowsDueDaysAgoNotInWorking": "due {days} days ago · not in your balance yet",
   "@rowsDueDaysAgoNotInWorking": {
-    "description": "Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in Working yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.",
+    "description": "Register row, small note on a scheduled bill or income past its date, e.g. 'due 7 days ago · not in your balance yet': Working leaves scheduled rows out until they are confirmed. The forecast's bill list says only startDueDaysAgo, since the forecast counts it as today.",
     "placeholders": {
       "days": {
         "type": "int"
@@ -8822,15 +8835,6 @@
         "type": "String"
       },
       "to": {
-        "type": "String"
-      }
-    }
-  },
-  "phoneInCredit": "{amount} in credit",
-  "@phoneInCredit": {
-    "description": "Phone app, Accounts list: a card or loan that has been paid more than was owed.",
-    "placeholders": {
-      "amount": {
         "type": "String"
       }
     }
@@ -13139,7 +13143,7 @@
       }
     }
   },
-  "reconcileWorkingWillBe": "Working will be {amount}.",
+  "reconcileWorkingWillBe": "Working Balance will be {amount}.",
   "@reconcileWorkingWillBe": {
     "description": "Under reconcileStayUncleared: the account's Working balance once the adjustment is in.",
     "placeholders": {
