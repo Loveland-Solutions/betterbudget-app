@@ -800,6 +800,7 @@ void main() {
       BudgetKeys.keptStart,
       BudgetKeys.hadBefore(c),
       BudgetKeys.hadFrom(c),
+      BudgetKeys.hadOf(c),
       SetupKeys.date,
       SetupKeys.done,
       SetupKeys.step,
@@ -819,6 +820,7 @@ void main() {
     for (final key in [
       SetupKeys.backupOffer,
       BudgetKeys.splitOnce,
+      BudgetKeys.hadOnce,
       '${BudgetKeys.loanPrefix}7',
       '${BudgetKeys.fromPrefix}7',
       BudgetKeys.fund(7),

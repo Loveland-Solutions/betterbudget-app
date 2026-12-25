@@ -853,6 +853,10 @@ abstract class PhoneLedgerSource {
   /// popup has none (undo is for what the person here did).
   List<PhoneNews> takeNews() => const [];
 
+  /// The figures of Had before the budget the app put right since the last
+  /// call (#881), said once.
+  List<HadCorrected> takeCorrected() => const [];
+
   /// What the last look found changed on this phone and on another computer
   /// both, and waits to be asked about (#526 piece 4, part 3): nothing comes
   /// in until it is answered.
@@ -923,6 +927,7 @@ class PhoneSync implements PhoneLedgerSource {
   AppDatabase? _db;
   CloudFolder? _cloud;
   final _news = <PhoneNews>[];
+  final _corrected = <HadCorrected>[];
   PhoneAsking? _asking;
 
   @override
@@ -932,6 +937,13 @@ class PhoneSync implements PhoneLedgerSource {
   List<PhoneNews> takeNews() {
     final out = [..._news];
     _news.clear();
+    return out;
+  }
+
+  @override
+  List<HadCorrected> takeCorrected() {
+    final out = [..._corrected];
+    _corrected.clear();
     return out;
   }
 
@@ -1047,6 +1059,7 @@ class PhoneSync implements PhoneLedgerSource {
     try {
       await db.ensurePaydays(now);
       await db.ensurePlanBills(now);
+      _corrected.addAll(await correctHadBefore(db));
     } catch (e) {
       debugPrint('Scheduling paydays and bills on the phone failed: $e');
     }
@@ -1304,6 +1317,7 @@ class PhoneSync implements PhoneLedgerSource {
     try {
       await db.ensurePaydays(now);
       await db.ensurePlanBills(now);
+      await correctHadBefore(db);
     } catch (e) {
       debugPrint('Scheduling after a restore on the phone failed: $e');
     }

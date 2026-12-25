@@ -4768,6 +4768,11 @@ class WordsMn extends Words {
       'Төсөв анх мөнгө хуваарилсан өдрөөс хойш орж ирсэн орлого болон тэр өдөр танд байсан, энд бичсэн мөнгийг ашиглана.';
 
   @override
+  String settingsHadBeforeCorrected(String now, String was) {
+    return 'Төсөвт зарим мөнгийг хоёр удаа тооцсон байсан. Төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш.';
+  }
+
+  @override
   String settingsHadBeforeSet(String amount) {
     return 'Төсөв эхлэхэд байсан мөнгө: $amount';
   }

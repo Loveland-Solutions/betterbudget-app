@@ -8282,7 +8282,8 @@ money on both platforms.
   nothing, red the person can do nothing about, and by paycheck several such periods.
 - **From the code review** (decided along the lines above): All of it follows the
   accounts only while the balances are from before the budget's first day, the case the
-  "Rows you add … change it" line names; balances from inside the first period are kept
+  "Rows you add … change it" line names; (replaced by #881, "Had before the budget
+  counts once" at the end) balances from inside the first period are kept
   as an amount, as before, since a row typed later counts in the period itself and
   following it too counted it twice. An overdrawn start is its own box in the sum on both
   platforms, coral, "− Overdrawn when the budget began", and when it leaves the result
@@ -10670,3 +10671,29 @@ someone think they have more than they do.
   the one before a raise, near the next payday too. A bonus typed since was typed knowing
   the pay was there, and a new name for the pay mustn't take it.
 - Nothing already in a ledger changes until a pay is saved.
+
+## Had before the budget counts once (2026-12-25, #881)
+
+Setup on 11.03 with ₮800,000 in the bank kept Had before the budget at ₮800,000. The
+bank's file for 11.01 to 11.03 (₮500,000 in, ₮100,000 out) moved the opening balance
+back to ₮400,000, and Left to assign read ₮1,200,000: the same money as Had before and
+as Income. Decided along the owner's rule of 2026-12-24, that the worst a budget can do
+is make people think they have more money than they do:
+
+- **All of it always follows the accounts.** It is what the bank and cash accounts held
+  the day before the budget began, and the opening balances dated from then to setup's
+  day. No other row from the first day on is in it, for those count in the period. So a
+  row that comes out of an opening balance (an import, or Take it out of the opening
+  balance) leaves Had before as it enters Income, undo and redo included.
+- **Some of it keeps out what the person kept out.** Of ₮800,000, using ₮500,000 keeps
+  ₮300,000 out; the figure is what the accounts held as above, less that, and never
+  starts the budget overdrawn when the accounts weren't. This is for balances from
+  inside the first period; from before it, the amount stays as typed (#618).
+- **A figure typed in Settings is that figure**, whatever is imported later: it says what
+  there was when the budget began.
+- **A new budget given its first money by another budget on its first day** counts that
+  money once, as what came in that day (#693).
+- **Ledgers already counting twice are put right once**, at the first launch: only where
+  the figure is still setup's own, never one typed since. A popup says "Some money was
+  counted twice in your budget. Had before the budget is now ₮400,000, not ₮800,000."
+  with no Undo, for the app did it; Settings takes any other figure.

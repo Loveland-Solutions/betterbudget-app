@@ -6952,6 +6952,12 @@ abstract class Words {
   /// **'The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.'**
   String get settingsHadBeforeHintOff;
 
+  /// Popup once, at the first launch that corrects Had before the budget (#881): money that was in the opening balance at setup and came in again as rows of a bank file. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The name is settingsHadBefore's.
+  ///
+  /// In en, this message translates to:
+  /// **'Some money was counted twice in your budget. Had before the budget is now {now}, not {was}.'**
+  String settingsHadBeforeCorrected(String now, String was);
+
   /// Toast after the amount had before the budget is typed in Settings. {amount} with its currency, like ₮2,000,000.
   ///
   /// In en, this message translates to:

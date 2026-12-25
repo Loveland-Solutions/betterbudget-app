@@ -496,6 +496,7 @@ class _SettingsPageState extends State<_SettingsPage> {
       PhoneSetPrefs({
         BudgetKeys.hadBefore(c): v?.toString(),
         BudgetKeys.hadFrom(c): null,
+        BudgetKeys.hadOf(c): null,
       }),
       quiet: closing,
     );

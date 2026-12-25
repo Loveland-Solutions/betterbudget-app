@@ -300,7 +300,9 @@ void main() {
     var data = await stored(tester, db);
     String? own(String key) => data.prefs['budgets.$business.$key'];
     expect(own(SetupKeys.done), '1');
-    expect(own(BudgetKeys.hadBefore(Currency.mnt)), '50000000');
+    // All of it follows its accounts (#881).
+    expect(own(BudgetKeys.hadBefore(Currency.mnt)), isNull);
+    expect(own(BudgetKeys.hadFrom(Currency.mnt)), isNotNull);
     expect(own(BudgetKeys.began), isNotNull);
     expect(own(noRegularPayKey), '1');
     // Nothing of the household's moved.

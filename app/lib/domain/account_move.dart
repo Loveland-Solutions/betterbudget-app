@@ -5,7 +5,7 @@
 // began, the Income and the money moved between the two that changes sides,
 // and which of the budget it leaves' categories were paid from it.
 
-import 'budget.dart' show BudgetKeys, isUncategorized;
+import 'budget.dart' show BudgetKeys, HadPart, hadInAccounts, isUncategorized;
 import 'ledger.dart';
 import 'money.dart';
 
@@ -292,37 +292,47 @@ AccountMovePlan accountMovePlan(LedgerData data, int accountId, int? to) {
 }
 
 /// What [account] held when budget [budget] began, as Had before the
-/// budget counts it (`hadBeforeOf`): a bank or cash account only, on the
-/// later of setup's balances' day and the day before the budget began
-/// when it follows the accounts, else the day before. Null when it held
+/// budget counts it (`hadBeforeOf`): a bank or cash account only. When the
+/// figure follows the accounts, what it goes up or down by; else what the
+/// account held the day before, beside the amount typed. Null when it held
 /// nothing then, or the budget has no such figure.
 HadBeforeMove? _hadBefore(LedgerData data, AccountInfo account, int? budget) {
   if (account.type != AccountType.asset) return null;
-  final prefs = data.viewOfBudget(budget).prefs;
+  final view = data.viewOfBudget(budget);
+  final prefs = view.prefs;
   final c = account.currency;
-  final began = DateTime.tryParse(prefs[BudgetKeys.began] ?? '');
-  final eve = began == null
-      ? null
-      : DateTime(began.year, began.month, began.day - 1);
-  final from = prefs[BudgetKeys.hadFrom(c)];
+  final began = DateTime.tryParse(
+    prefs[BudgetKeys.beganIn(c)] ?? prefs[BudgetKeys.began] ?? '',
+  );
   final typed = int.tryParse(prefs[BudgetKeys.hadBefore(c)] ?? '');
-  DateTime? day;
-  if (from != null) {
-    final asOf = parseDateKey(from);
-    day = eve != null && eve.isAfter(asOf) ? eve : asOf;
-  } else if (typed != null) {
-    day = eve;
+  int held(DateTime asOf) =>
+      hadInAccounts(data, {account.id}, asOf: asOf, began: began);
+  if (prefs[BudgetKeys.hadFrom(c)] case final String from) {
+    final h = held(parseDateKey(from));
+    return h == 0 ? null : (budget: budget, held: h, typed: null);
   }
-  if (day == null) return null;
-  var held = 0;
-  for (final t in data.txns) {
-    if (t.scheduled || dateOnly(t.date).isAfter(day)) continue;
-    for (final e in t.entries) {
-      if (e.accountId == account.id) held += e.amount;
-    }
+  if (HadPart.of(prefs[BudgetKeys.hadOf(c)], typed) case final part?) {
+    // Some of it: the figure moves by what's left once what was kept out
+    // of it still is.
+    final all = hadInAccounts(
+      view,
+      {
+        for (final a in view.accounts.values)
+          if (!a.deleted && a.type == AccountType.asset && a.currency == c)
+            a.id,
+      },
+      asOf: part.asOf,
+      began: began,
+    );
+    final h = held(part.asOf);
+    final moved = budget == account.budgetId
+        ? part.partOf(all) - part.partOf(all - h)
+        : part.partOf(all + h) - part.partOf(all);
+    return moved == 0 ? null : (budget: budget, held: moved, typed: null);
   }
-  if (held == 0) return null;
-  return (budget: budget, held: held, typed: from != null ? null : typed);
+  if (typed == null || began == null) return null;
+  final h = held(DateTime(began.year, began.month, began.day - 1));
+  return h == 0 ? null : (budget: budget, held: h, typed: typed);
 }
 
 /// What Move to budget…'s window hands back: the budget, the recurring

@@ -2,6 +2,7 @@ import 'package:betterbudget/domain/budget.dart' show BudgetKeys;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
+import 'package:betterbudget/domain/setup.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/gestures.dart';
@@ -1119,6 +1120,68 @@ void main() {
       // Only once.
       await launch();
       expect(backups.kept, 1);
+      await tidy(tester, db);
+    });
+
+    testWidgets('once, at the first launch with #881, Had before the budget '
+        'that counted money twice is put right, and said', (tester) async {
+      final db = await pumpLedger(tester);
+      await tester.runAsync(() async {
+        // As a build before finished setup on Sep 15 with ₮800,000 in the
+        // bank, then took ₮500,000 of September's pay out of the balance.
+        final bank = await db.createAccount(
+          name: 'Khan',
+          type: AccountType.asset,
+          currency: Currency.usd,
+        );
+        await db.postOpeningBalance(
+          accountId: bank,
+          date: DateTime(2026, 9, 15),
+          balance: 80000,
+        );
+        await db.setPreference(SetupKeys.date, '2026-09-15');
+        await db.setPreference(SetupKeys.done, '1');
+        await db.setPreference(BudgetKeys.beganIn(Currency.usd), '2026-09-01');
+        await db.setPreference(BudgetKeys.hadBefore(Currency.usd), '80000');
+        final row = await db.postSimple(
+          accountId: bank,
+          date: DateTime(2026, 9, 10),
+          today: DateTime(2026, 9, 16),
+          payee: 'Pay',
+          counterAccountId: await db.incomeCategory(),
+          amount: 50000,
+        );
+        await db.takeOutOfOpening(
+          accountId: bank,
+          date: DateTime(2026, 9, 10),
+          amount: 50000,
+          rowId: row,
+        );
+        await db.setPreference(BudgetKeys.hadOnce, null);
+      });
+      Future<void> launch() => tester.runAsync(() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appTheme(),
+            home: LedgerScreen(
+              demo: true,
+              db: db,
+              clock: () => DateTime(2026, 9, 16, 10),
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        await tester.pump();
+      });
+      await launch();
+      await tester.pump();
+      expect(find.textContaining('counted twice'), findsOneWidget);
+      final data = (await tester.runAsync(db.loadLedger))!;
+      expect(hadBeforeOf(data, Currency.usd, DateTime(2026, 9)), 30000);
+      await launch();
+      await tester.pump();
+      expect(find.textContaining('counted twice'), findsNothing);
       await tidy(tester, db);
     });
 

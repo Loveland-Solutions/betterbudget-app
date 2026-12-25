@@ -23,6 +23,7 @@ import '../../data/phone_ledger.dart';
 import '../../data/phone_sync.dart';
 import '../../data/problem_log.dart';
 import '../../domain/phone.dart';
+import '../../data/setup_finish.dart' show HadCorrected;
 import '../data_words.dart';
 import '../language.dart';
 import '../recovery_key_screen.dart' show RecoveryKeyDisplay, copyRecoveryKey;
@@ -558,6 +559,8 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
     }
     final news = _source?.takeNews() ?? const <PhoneNews>[];
     if (news.isNotEmpty) _store?.news.value = news;
+    final corrected = _source?.takeCorrected() ?? const <HadCorrected>[];
+    if (corrected.isNotEmpty) _store?.corrected.value = corrected;
     _store?.asking.value = _source?.asking;
     _keep();
     setState(() => _step = _Step.ready);

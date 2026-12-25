@@ -4942,6 +4942,11 @@ class WordsEn extends Words {
       'The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.';
 
   @override
+  String settingsHadBeforeCorrected(String now, String was) {
+    return 'Some money was counted twice in your budget. Had before the budget is now $now, not $was.';
+  }
+
+  @override
   String settingsHadBeforeSet(String amount) {
     return 'Had before the budget: $amount';
   }

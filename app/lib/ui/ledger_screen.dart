@@ -557,6 +557,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     } catch (e) {
       debugPrint('Scheduling after the folder’s ledger failed: $e');
     }
+    await _correctHadBefore(say: false);
     // Earlier actions point at rows the folder's ledger replaced.
     _history.clear();
     _redo.clear();
@@ -1064,7 +1065,8 @@ class _LedgerScreenState extends State<LedgerScreen>
               .then((_) => db.ensurePaydays(today))
               .then((_) => db.ensurePlanBills(today))
               // Never in the way of opening: what fails is left as it was.
-              .then((_) => _splitOldMonths().catchError((Object _) {})),
+              .then((_) => _splitOldMonths().catchError((Object _) {}))
+              .then((_) => _correctHadBefore()),
         ).asyncExpand((_) => db.watchLedger()).map((data) {
           _ensureSafetyNet(data);
           _keepReached(data);
@@ -6659,6 +6661,25 @@ class _LedgerScreenState extends State<LedgerScreen>
     });
   }
 
+  /// Had before the budget where an earlier version counted money twice in
+  /// it (#881): put right once per ledger, and said. Not undoable: the app
+  /// did it, not the person (owner-corrections); Settings still takes any
+  /// figure typed. A ledger put in this one's place is looked at too, with
+  /// nothing said ([say]): that popup is about the ledger that came in.
+  Future<void> _correctHadBefore({bool say = true}) async {
+    final List<HadCorrected> corrected;
+    try {
+      corrected = await correctHadBefore(db);
+    } catch (e) {
+      debugPrint('Correcting Had before the budget failed: $e');
+      return;
+    }
+    if (corrected.isEmpty || !say) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showToast(hadCorrectedLabel(context.t, corrected));
+    });
+  }
+
   Future<void> _writeBegan(List<BudgetBegan> began, {bool back = false}) async {
     for (final b in began) {
       await db.setPreference(b.key, back ? b.was : b.now);
@@ -8470,6 +8491,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       } catch (e) {
         debugPrint('Scheduling paydays after restore failed: $e');
       }
+      await _correctHadBefore(say: false);
     }
 
     late RestoreRecord done;
@@ -8946,6 +8968,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                       {
                                         BudgetKeys.hadBefore(c): v?.toString(),
                                         BudgetKeys.hadFrom(c): null,
+                                        BudgetKeys.hadOf(c): null,
                                       },
                                       v == null
                                           ? context.t.settingsHadBeforeCleared

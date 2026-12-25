@@ -5,6 +5,7 @@ import '../data/backup.dart';
 import '../data/database.dart';
 import '../data/encryption.dart';
 import '../data/keys.dart';
+import '../data/setup_finish.dart' show HadCorrected;
 import '../domain/account_move.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
@@ -19,6 +20,16 @@ String keyProblem(Words t, KeyProblem p) => switch (p.kind) {
   KeyProblemKind.length => t.startKeyLength(p.typed, p.total),
   KeyProblemKind.checksum => t.startKeyChecksum,
 };
+
+/// What the app put right in Had before the budget (#881): a sentence for
+/// each currency.
+String hadCorrectedLabel(Words t, List<HadCorrected> corrected) => [
+  for (final h in corrected)
+    t.settingsHadBeforeCorrected(
+      formatShort(h.now, currency: h.currency),
+      formatShort(h.was, currency: h.currency),
+    ),
+].join(' ');
 
 /// Why a file can't be restored.
 String restoreProblem(Words t, RestoreProblem p) => switch (p) {

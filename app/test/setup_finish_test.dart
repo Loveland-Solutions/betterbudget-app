@@ -108,10 +108,10 @@ void main() {
       follows: {Currency.mnt},
     );
     var data = await db.loadLedger();
-    // Kept as an amount: rows from the budget's first day on count in the
-    // period itself (code review: following them too counted them twice).
-    expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], isNull);
-    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], '80000000');
+    // Follows the accounts, their opening balances only: rows from the
+    // budget's first day on count in the period itself (#881).
+    expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], '2026-11-03');
+    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
     final khan = data.accounts.values.singleWhere(
       (a) => a.name == 'Khan Checking',
     );

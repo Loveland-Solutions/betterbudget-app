@@ -59,6 +59,17 @@ abstract final class BudgetKeys {
   /// place.
   static String hadFrom(Currency c) => 'budget.hadFrom.${c.code}';
 
+  /// Set by setup's Some of it when its balances are from inside the
+  /// budget's first period (#881): what [hadBefore]'s amount was part of
+  /// ([HadPart]), so rows that come out of the opening balances afterwards
+  /// come out of it too, and count once.
+  static String hadOf(Currency c) => 'budget.hadOf.${c.code}';
+
+  /// Set once Had before the budget was put right where an earlier version
+  /// kept it as an amount that rows out of the opening balance count in
+  /// again (#881).
+  static const hadOnce = 'budget.hadOnce';
+
   /// 'yes': a category picked as a Fund with no amount set (#429). With no
   /// plan to say its money is built up, this keeps it on the Fund card;
   /// it changes no figure.
@@ -3110,35 +3121,98 @@ bool _fromItsPayer(TxnData x, PaySchedule p) {
       payeeWords(x.memo ?? '').contains(payer);
 }
 
+/// The part of the accounts' money setup was told to use (#881): of
+/// [held], what they held on [asOf], [used], the amount kept under
+/// [BudgetKeys.hadBefore].
+class HadPart {
+  const HadPart({required this.asOf, required this.held, required this.used});
+
+  final DateTime asOf;
+  final int held;
+  final int used;
+
+  /// As kept under [BudgetKeys.hadOf].
+  String get value => '${dateKey(asOf)}|$held|$used';
+
+  /// [kept], read back; null when there's none, it can't be read, or the
+  /// amount kept beside it ([typed]) is another, typed since.
+  static HadPart? of(String? kept, int? typed) {
+    final parts = kept?.split('|');
+    if (parts == null || parts.length != 3 || typed == null) return null;
+    final asOf = DateTime.tryParse(parts[0]);
+    final held = int.tryParse(parts[1]), used = int.tryParse(parts[2]);
+    if (asOf == null || held == null || used != typed) return null;
+    return HadPart(asOf: dateOnly(asOf), held: held, used: typed);
+  }
+
+  /// What the budget had, when the accounts held [had] as it began: that,
+  /// less what the person kept out of it. Keeping some out never makes the
+  /// budget start overdrawn when the accounts didn't.
+  int partOf(int had) => max(had - (held - used), min(had, 0));
+}
+
+/// What [accounts] held when a budget began ([began]), from balances as of
+/// [asOf]: every row through the day before it began and, when the balances
+/// are from a later day, the opening balances up to that day too. Other
+/// rows from the first day on count in the periods themselves, so they are
+/// never in it: money that comes out of an opening balance as a row of its
+/// own counts once (#881).
+int hadInAccounts(
+  LedgerData data,
+  Set<int> accounts, {
+  required DateTime asOf,
+  required DateTime? began,
+}) {
+  final eve = began == null
+      ? asOf
+      : DateTime(began.year, began.month, began.day - 1);
+  var sum = 0;
+  for (final t in data.txns) {
+    if (t.scheduled) continue;
+    final day = dateOnly(t.date);
+    if (day.isAfter(eve) && (day.isAfter(asOf) || !_isOpening(data, t))) {
+      continue;
+    }
+    for (final e in t.entries) {
+      if (accounts.contains(e.accountId)) sum += e.amount;
+    }
+  }
+  return sum;
+}
+
+bool _isOpening(LedgerData data, TxnData t) => t.entries.any((e) {
+  final a = data.accounts[e.accountId];
+  return a != null &&
+      a.type == AccountType.equity &&
+      a.name == openingBalancesAccountName;
+});
+
 /// What the household had in [c] when the budget began ([began]), counted
-/// as income that day (#461). Setup's All of it (#618) follows the
-/// accounts: what the bank and cash accounts in [c] held at the end of the
-/// later of setup's balances' day and the day before the budget began, so a
-/// row typed later between those days changes it, as it changed the bank's
-/// balance. Otherwise the amount kept, as typed in setup or Settings; null
-/// for none.
+/// as income that day (#461). Setup's All of it (#618) follows the bank and
+/// cash accounts in [c] ([hadInAccounts]), so a row typed later from before
+/// the budget began changes it, as it changed the bank's balance. Setup's
+/// Some of it, from inside the first period, is that less what was kept out
+/// ([HadPart]). Otherwise the amount kept, as typed in setup or Settings;
+/// null for none.
 int? hadBeforeOf(LedgerData whole, Currency c, DateTime? began) {
   final data = whole.budgetView();
-  if (data.prefs[BudgetKeys.hadFrom(c)] case final String from) {
-    final asOf = parseDateKey(from);
-    final eve = began == null
-        ? asOf
-        : DateTime(began.year, began.month, began.day - 1);
-    final day = eve.isAfter(asOf) ? eve : asOf;
-    final held = {
+  int held(DateTime asOf) => hadInAccounts(
+    data,
+    {
       for (final a in data.accounts.values)
         if (!a.deleted && a.type == AccountType.asset && a.currency == c) a.id,
-    };
-    var sum = 0;
-    for (final t in data.txns) {
-      if (t.scheduled || dateOnly(t.date).isAfter(day)) continue;
-      for (final e in t.entries) {
-        if (held.contains(e.accountId)) sum += e.amount;
-      }
-    }
-    return sum;
+    },
+    asOf: asOf,
+    began: began,
+  );
+  if (data.prefs[BudgetKeys.hadFrom(c)] case final String from) {
+    return held(parseDateKey(from));
   }
-  return int.tryParse(data.prefs[BudgetKeys.hadBefore(c)] ?? '');
+  final typed = int.tryParse(data.prefs[BudgetKeys.hadBefore(c)] ?? '');
+  if (HadPart.of(data.prefs[BudgetKeys.hadOf(c)], typed) case final part?) {
+    return part.partOf(held(part.asOf));
+  }
+  return typed;
 }
 
 /// How often a recurring payment comes, for the groups under Recurring
