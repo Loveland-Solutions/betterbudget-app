@@ -28,10 +28,50 @@ import 'phone_harness.dart';
 void main() {
   setUpPhoneTests();
 
+  testWidgets('a card paid past what was owed says the bank owes you, in the '
+      'list and on its page (#837)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int card;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      card = await db.addAccount(name: 'Overpaid', type: AccountType.liability);
+      final checking = (await db.loadLedger()).balanceSheetAccounts.first.id;
+      await db.postTransaction(
+        date: phoneNow,
+        lines: [
+          (accountId: checking, amount: -5000000, cleared: Cleared.uncleared),
+          (accountId: card, amount: 5000000, cleared: Cleared.uncleared),
+        ],
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    await toBudget(tester);
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(ValueKey('open-account-$card')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bank owes you ₮50,000.00'), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('open-account-$card')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bank owes you'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('account-working'))).data,
+      '₮50,000.00',
+    );
+  });
+
   testWidgets(
     'Accounts shows Net worth and which account runs out; a tap opens '
-    'the Ledger on it with its header, whose Forecast opens and keeps the '
-    'range chosen (#529)',
+    'the Ledger on it with its header, which says so too (#529)',
     (tester) async {
       late AppDatabase db;
       late LedgerData data;
@@ -75,58 +115,102 @@ void main() {
       expect(find.byKey(const ValueKey('account-cleared')), findsOneWidget);
       expect(find.text('Never reconciled'), findsOneWidget);
       expect(find.textContaining('10.17'), findsWidgets);
-      // Its Forecast opens, with the computer's ranges.
-      expect(find.byKey(const ValueKey('forecast-chart')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('account-forecast-toggle')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('forecast-chart')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('forecast-span-days90')),
-        findsOneWidget,
-      );
-      // Nothing in the account today: no key for the chart's colors (#811).
-      expect(find.byKey(const ValueKey('forecast-parts')), findsNothing);
       await expectLater(
         find.byType(PhoneApp),
         matchesGoldenFile('goldens/phone_account.png'),
       );
-      // A sideways drag across the chart looks closer at those days
-      // (#807); Zoom out, between the dates under it, goes back.
-      final chart = find.byKey(const ValueKey('forecast-chart-drag'));
-      final zoomOut = find.byKey(const ValueKey('forecast-zoom-out'));
-      final box = tester.getRect(chart);
-      Future<void> drag() async {
-        await tester.dragFrom(
-          box.centerLeft + Offset(box.width * 0.1, 0),
-          Offset(box.width * 0.5, 0),
-        );
-        await tester.pumpAndSettle();
-      }
-
-      expect(zoomOut, findsNothing);
-      await drag();
-      expect(zoomOut, findsOneWidget);
-      await expectLater(
-        find.byType(PhoneApp),
-        matchesGoldenFile('goldens/phone_forecast_zoomed.png'),
-      );
-      await tester.tap(zoomOut);
-      await tester.pumpAndSettle();
-      expect(zoomOut, findsNothing);
-      // Another range drops the zoom.
-      await drag();
-      expect(zoomOut, findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('forecast-span-days90')));
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
-      await tester.pumpAndSettle();
-      expect(data.prefs['forecast.span'], 'days90');
-      expect(zoomOut, findsNothing);
     },
     tags: 'picture',
   );
+
+  /// A wallet with ₮1,000,000 in it, ₮500,000 to come and ₮1,200,000 to
+  /// pay after it: a wallet keeps the forecast's line (a bank account has
+  /// Projected Balance, `phone_projected_balance_test.dart`).
+  Future<int> wallet(AppDatabase db) async {
+    final id = await db.createAccount(
+      name: 'Pocket',
+      type: AccountType.asset,
+      currency: Currency.mnt,
+      cash: true,
+    );
+    final gifts = await db.createCategory('Presents');
+    for (final (date, amount, scheduled) in [
+      (DateTime(2026, 10, 1), 100000000, false),
+      (DateTime(2026, 10, 20), 50000000, true),
+      (DateTime(2026, 11, 3), -120000000, true),
+    ]) {
+      await db.postTransaction(
+        date: date,
+        scheduled: scheduled,
+        lines: [
+          (accountId: id, amount: amount, cleared: Cleared.uncleared),
+          (accountId: gifts, amount: -amount, cleared: Cleared.uncleared),
+        ],
+      );
+    }
+    return id;
+  }
+
+  testWidgets('a wallet\'s Forecast opens its line, and keeps the range '
+      'chosen', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int pocket;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      pocket = await wallet(db);
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    store.registerRequest.value = pocket;
+    await tester.pumpAndSettle();
+    expect(find.text('Projected Balance*'), findsNothing);
+    expect(find.byKey(const ValueKey('forecast-chart')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('account-forecast-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('forecast-chart')), findsOneWidget);
+    // A sideways drag across the chart looks closer at those days
+    // (#807); Zoom out, between the dates under it, goes back.
+    final chart = find.byKey(const ValueKey('forecast-chart-drag'));
+    final zoomOut = find.byKey(const ValueKey('forecast-zoom-out'));
+    final box = tester.getRect(chart);
+    Future<void> drag() async {
+      await tester.dragFrom(
+        box.centerLeft + Offset(box.width * 0.1, 0),
+        Offset(box.width * 0.5, 0),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    expect(zoomOut, findsNothing);
+    await drag();
+    expect(zoomOut, findsOneWidget);
+    await expectLater(
+      find.byType(PhoneApp),
+      matchesGoldenFile('goldens/phone_forecast_zoomed.png'),
+    );
+    await tester.tap(zoomOut);
+    await tester.pumpAndSettle();
+    expect(zoomOut, findsNothing);
+    // Another range drops the zoom.
+    await drag();
+    expect(zoomOut, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('forecast-span-days90')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(data.prefs['forecast.span'], 'days90');
+    expect(zoomOut, findsNothing);
+  }, tags: 'picture');
 
   testWidgets('the forecast\'s chart is gray for the money the account has '
       'today and blue for what comes in after, with a gold dot on the day '
@@ -135,29 +219,15 @@ void main() {
   ) async {
     late AppDatabase db;
     late LedgerData data;
+    late int pocket;
     await tester.runAsync(() async {
       db = AppDatabase(NativeDatabase.memory());
       await seedDemoIfEmpty(db, phoneNow);
-      data = await db.loadLedger();
-      final tuition = await db.createCategory('School');
-      // After payday, a bill that takes the last of today's money while
-      // the pay keeps the account above ₮0.
-      await db.postTransaction(
-        date: DateTime(2026, 11, 3),
-        scheduled: true,
-        lines: [
-          (
-            accountId: data.balanceSheetAccounts.first.id,
-            amount: -200000000,
-            cleared: Cleared.uncleared,
-          ),
-          (accountId: tuition, amount: 200000000, cleared: Cleared.uncleared),
-        ],
-      );
+      pocket = await wallet(db);
       data = await db.loadLedger();
     });
     addTearDown(() => tester.runAsync(db.close));
-    final checking = data.balanceSheetAccounts.first;
+    final checking = data.accounts[pocket]!;
     final f = forecastOf(
       data,
       checking,
@@ -199,62 +269,6 @@ void main() {
     );
   }, tags: 'picture');
 
-  testWidgets('Warn under… on the phone sets the amount, the line turns '
-      'amber and Accounts says the day (#407)', (tester) async {
-    late AppDatabase db;
-    late LedgerData data;
-    await tester.runAsync(() async {
-      db = AppDatabase(NativeDatabase.memory());
-      await seedDemoIfEmpty(db, phoneNow);
-      data = await db.loadLedger();
-    });
-    addTearDown(() => tester.runAsync(db.close));
-    final checking = data.balanceSheetAccounts.first;
-    final store = await pumpPhone(
-      tester,
-      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
-    );
-    final source = ActingSource(db, () => phoneNow, (d) => data = d);
-    store.actRowIn = (act) => source.act(act);
-    await toBudget(tester);
-    await tester.tap(find.text('Accounts'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('open-account-${checking.id}')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('account-forecast-toggle')));
-    await tester.pumpAndSettle();
-    await scrollTo(tester, const ValueKey('forecast-warn-under'));
-    expect(find.text('Warn under…'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('forecast-warn-under')));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Warn me before ${checking.name} goes under:'),
-      findsOneWidget,
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('forecast-warn-under-field')),
-      '3000000',
-    );
-    await tester.tap(find.byKey(const ValueKey('forecast-warn-under-save')));
-    await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pumpAndSettle();
-    expect(data.prefs['forecast.floor.${checking.id}'], '300000000');
-    expect(
-      find.text('Warning set: ${checking.name} under ₮3,000,000'),
-      findsOneWidget,
-    );
-    expect(find.text('Warn under ₮3,000,000'), findsOneWidget);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
-    await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(PhoneApp),
-      matchesGoldenFile('goldens/phone_warn_under.png'),
-    );
-  }, tags: 'picture');
-
   testWidgets('the Forecast\'s day-to-day line opens the worst case, the '
       'computer\'s two boxes on a sheet (#760)', (tester) async {
     late AppDatabase db;
@@ -264,9 +278,7 @@ void main() {
       db = AppDatabase(NativeDatabase.memory());
       await seedDemoIfEmpty(db, phoneNow);
       data = await db.loadLedger();
-      checking = data.balanceSheetAccounts
-          .firstWhere((a) => a.name == 'TDB Checking')
-          .id;
+      checking = await wallet(db);
       final food = data.categories.firstWhere((c) => c.name == 'Groceries');
       await db.setCategoryPlan(
         food.id,
@@ -330,9 +342,7 @@ void main() {
       db = AppDatabase(NativeDatabase.memory());
       await seedDemoIfEmpty(db, phoneNow);
       data = await db.loadLedger();
-      checking = data.balanceSheetAccounts
-          .firstWhere((a) => a.name == 'TDB Checking')
-          .id;
+      checking = await wallet(db);
       final food = data.categories.firstWhere((c) => c.name == 'Groceries');
       await db.setCategoryPlan(
         food.id,

@@ -10,6 +10,10 @@
 //   sql "<SELECT …>"      any read of the ledger, as JSON rows
 //   send <request.json>   the changes in that file, to the open app; waits
 //                         for its answer and prints it
+//   history <folder>      what the change files in the shared folder hold, by
+//                         device, and what keeps the largest one's old changes
+//                         from being cleared (#865): counts, sizes and days,
+//                         never a row's contents
 //
 // Options:
 //   --key-file <path>     a file holding the recovery key; without it, the
@@ -46,9 +50,13 @@ Future<void> main(List<String> args) async {
   }
   if (words.isEmpty) {
     _fail(
-      'Say what to do: categories, accounts, sql "<SELECT …>", or send '
-      '<request.json>.',
+      'Say what to do: categories, accounts, sql "<SELECT …>", send '
+      '<request.json>, or history <shared folder>.',
     );
+  }
+  if (words case ['history', final shared]) {
+    _history(Directory(shared), _dataKey(options['key-file']));
+    return;
   }
   final folder = Directory(options['folder'] ?? _macAppFolder());
   if (!File('${folder.path}/Ledger.betterbudget').existsSync()) {
@@ -199,6 +207,72 @@ Future<int> _send(
     }
     await Future<void>.delayed(const Duration(milliseconds: 300));
   }
+}
+
+/// Reads every change file in [shared] from a copy, and prints who wrote each,
+/// how far it has read the others, and what the largest holds. Nothing in
+/// [shared] is written, and no row's contents are read out.
+void _history(Directory shared, Uint8List key) {
+  if (!shared.existsSync()) _fail('No folder ${shared.path}.');
+  final files = [
+    for (final f in shared.listSync().whereType<File>())
+      if (f.path.endsWith('.betterbudget-changes')) f,
+  ]..sort((a, b) => b.lengthSync().compareTo(a.lengthSync()));
+  if (files.isEmpty) _fail('No change files in ${shared.path}.');
+  final scratch = Directory.systemTemp.createTempSync('betterbudget-read-');
+  final devices = <Map<String, Object?>>[];
+  final kept = <Map<String, Object?>>[];
+  try {
+    Process.runSync('chmod', ['700', scratch.path]);
+    for (final f in files) {
+      final about = <String, Object?>{
+        'file': f.uri.pathSegments.last,
+        'bytes': f.lengthSync(),
+        'modified': f.lastModifiedSync().toIso8601String(),
+      };
+      devices.add(about);
+      final copy = f.copySync('${scratch.path}/changes');
+      final db = sqlite3.open(copy.path);
+      try {
+        applyCipherKey(db, key);
+        withoutKeyInErrors(() {
+          db.execute('PRAGMA query_only = 1');
+          final c = db.select('SELECT * FROM computer').single;
+          for (final k in const [
+            'id',
+            'name',
+            'ledger',
+            'schema',
+            'applied',
+            'first_seq',
+            'last_seq',
+            'written_at',
+            'knows_cuts',
+          ]) {
+            about[k] = c.containsKey(k) ? c[k] : null;
+          }
+          if (kept.isNotEmpty) return;
+          about['holds what follows'] = true;
+          kept.addAll([
+            for (final r in db.select('''
+SELECT date(at_ms / 1000, 'unixepoch') AS day, tbl, op, COUNT(*) AS changes,
+       SUM(LENGTH(COALESCE(before, '')) + LENGTH(COALESCE(after, ''))) AS bytes,
+       MIN(seq) AS first, MAX(seq) AS last
+FROM changes GROUP BY day, tbl, op ORDER BY day, bytes DESC'''))
+              Map.of(r),
+          ]);
+        });
+      } on CipherException catch (e) {
+        about['unreadable'] = '$e';
+      } finally {
+        db.close();
+        copy.deleteSync();
+      }
+    }
+  } finally {
+    scratch.deleteSync(recursive: true);
+  }
+  _print({'devices': devices, 'kept': kept});
 }
 
 void _print(Object? json) =>

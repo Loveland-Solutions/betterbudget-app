@@ -1365,7 +1365,7 @@
   },
   "ledgerBankOwesYou": "Bank owes you {amount}",
   "@ledgerBankOwesYou": {
-    "description": "Sidebar, under a credit card or loan paid more than was owed, in place of ledgerOwed.",
+    "description": "Sidebar, and the phone's Accounts list: under a credit card or loan paid more than was owed, in place of ledgerOwed.",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -1579,7 +1579,7 @@
   },
   "planBankOwesYou": "Bank owes you",
   "@planBankOwesYou": {
-    "description": "Account header, balance sum: name of the total, in place of planOwed, on a credit card or loan paid more than was owed. The amount after it has no minus."
+    "description": "Account header, balance sum, and the phone's account page: name of the total, in place of planOwed, on a credit card or loan paid more than was owed. The amount after it has no minus."
   },
   "planNeverReconciled": "Never reconciled",
   "@planNeverReconciled": {
@@ -1924,7 +1924,7 @@
   "@forecastWarnUnderNone": {"description": "Forecast, the button at the right end of the chips' row while no amount is set (#407). Clicking it opens a box to type an amount the account is not to go under."},
   "forecastWarnUnderAsk": "Warn me before {account} goes under:",
   "@forecastWarnUnderAsk": {"description": "Forecast, the box Warn under… opens (#407): its first line, over the amount field. {account} is the account's name.", "placeholders": {"account": {"type": "String"}}},
-  "forecastWarnUnderHow": "Below this amount the forecast's line turns amber, and the sidebar names the day.",
+  "forecastWarnUnderHow": "A bar below this amount turns amber, and Accounts names the day.",
   "@forecastWarnUnderHow": {"description": "Forecast, the box Warn under… opens (#407): the line under the question, saying what the amount does."},
   "forecastWarnUnderWrong": "Type an amount, such as 500,000.",
   "@forecastWarnUnderWrong": {"description": "Forecast, the box Warn under… opens (#407): under the field when what was typed isn't an amount."},
@@ -8780,15 +8780,6 @@
       }
     }
   },
-  "phoneInCredit": "{amount} in credit",
-  "@phoneInCredit": {
-    "description": "Phone app, Accounts list: a card or loan that has been paid more than was owed.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "phoneBills": "Recurring payments",
   "@phoneBills": {
     "description": "Phone app, the first screen: heading over the categories whose money is waiting for a bill (rent, with “Due 10.20” under its name), listed after the categories with money to spend."
@@ -14781,7 +14772,7 @@
   "barsAddPay": "Add your regular income",
   "@barsAddPay": {"description": "Ledger, a link under the Projected Balance bars, until the ledger has regular income.", "placeholders": {}},
   "barsWarnHow": "A bar below this amount turns amber, and the sidebar names the day.",
-  "@barsWarnHow": {"description": "In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, whose forecast is a line, has forecastWarnUnderHow.", "placeholders": {}},
+  "@barsWarnHow": {"description": "In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, which has no sidebar, has forecastWarnUnderHow.", "placeholders": {}},
   "barsWallet": "Cash for {name}",
   "@barsWallet": {"description": "The sum of a Projected Balance bar, a line of a bar's sum: what the bank has to give a cash wallet for what is planned from it. {name} is like Cash wallet.", "placeholders": {"name": {"type": "String"}}},
   "barsCard": "Spending on {name}",
@@ -14942,9 +14933,9 @@
   "@barsTitle": {"description": "Ledger, over the bars beside a bank account's balances (the owner's words, 2026-12-25). The star goes with barsNote's."},
   "barsNote": "*Based on budgeted spending",
   "@barsNote": {"description": "Ledger, small, under the bars: what barsTitle's star says (the owner's words, 2026-12-25)."},
-  "barsAheadMonths": "{count, plural, =1{1 month ahead} other{{count} months ahead}}",
+  "barsAheadMonths": "{count, plural, =1{1 month} other{{count} months}}",
   "@barsAheadMonths": {"description": "Ledger, how far ahead the bars look, in a dropdown.", "placeholders": {"count": {"type": "int"}}},
-  "barsAheadYear": "1 year ahead",
+  "barsAheadYear": "1 year",
   "@barsAheadYear": {"description": "As barsAheadMonths, for twelve months.", "placeholders": {}},
   "barsAheadCustom": "Custom date…",
   "@barsAheadCustom": {"description": "The dropdown's last line: it opens a calendar.", "placeholders": {}},

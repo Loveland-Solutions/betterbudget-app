@@ -1351,7 +1351,7 @@ class WordsEn extends Words {
 
   @override
   String get forecastWarnUnderHow =>
-      'Below this amount the forecast\'s line turns amber, and the sidebar names the day.';
+      'A bar below this amount turns amber, and Accounts names the day.';
 
   @override
   String get forecastWarnUnderWrong => 'Type an amount, such as 500,000.';
@@ -6111,11 +6111,6 @@ class WordsEn extends Words {
   }
 
   @override
-  String phoneInCredit(String amount) {
-    return '$amount in credit';
-  }
-
-  @override
   String get phoneBills => 'Recurring payments';
 
   @override
@@ -10736,14 +10731,14 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count months ahead',
-      one: '1 month ahead',
+      other: '$count months',
+      one: '1 month',
     );
     return '$_temp0';
   }
 
   @override
-  String get barsAheadYear => '1 year ahead';
+  String get barsAheadYear => '1 year';
 
   @override
   String get barsAheadCustom => 'Custom date…';

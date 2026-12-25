@@ -2003,6 +2003,22 @@ class AppDatabase extends _$AppDatabase {
     return true;
   });
 
+  /// Where to cut this computer's log so that no more than [keep] bytes of
+  /// changes are left, or null while it holds no more than [cap] (#865).
+  Future<int?> cutToFit({required int cap, required int keep}) async {
+    const size =
+        'LENGTH(CAST(pk AS BLOB)) + '
+        "LENGTH(CAST(COALESCE(before, '') AS BLOB)) + "
+        "LENGTH(CAST(COALESCE(after, '') AS BLOB))";
+    final row = await customSelect(
+      'SELECT MAX(left) AS total, MAX(CASE WHEN left > ? THEN seq END) AS cut '
+      'FROM (SELECT seq, SUM($size) OVER (ORDER BY seq DESC) AS left '
+      'FROM $changeLogTable)',
+      variables: [Variable.withInt(keep)],
+    ).getSingle();
+    return (row.read<int?>('total') ?? 0) <= cap ? null : row.read<int?>('cut');
+  }
+
   /// v13 (rule 30): every income category becomes the one Income. Their
   /// rows and pay schedules move to it; the names go.
   Future<void> _oneIncome() async {
@@ -2605,9 +2621,8 @@ class AppDatabase extends _$AppDatabase {
             (await sealState()).digest != onlyIfDigest) {
           throw ChangedSinceException();
         }
-        final had = SyncComputers.parse(
-          (await _syncPrefs())[SyncKeys.computers],
-        );
+        final before = await _syncPrefs();
+        final had = SyncComputers.parse(before[SyncKeys.computers]);
         if (!fromFolder && !whole && await _sameLedgerAsSrc()) {
           final from = await lastChangeSeq() + 1;
           await _putInAsChanges(parentsFirst);
@@ -2652,6 +2667,19 @@ class AppDatabase extends _$AppDatabase {
         await customStatement('DELETE FROM main.preferences WHERE key = ?', [
           SyncKeys.told,
         ]);
+        // What this device shows of a page is its own, not the one's whose
+        // ledger came in (#873).
+        for (final key in SyncKeys.shown) {
+          await customStatement('DELETE FROM main.preferences WHERE key = ?', [
+            key,
+          ]);
+          if (before[key] case final mine?) {
+            await customStatement(
+              'INSERT INTO main.preferences (key, value) VALUES (?, ?)',
+              [key, mine],
+            );
+          }
+        }
         // The folder's ledger holds the others' changes it says it has:
         // written down, so what this computer changes from here is known
         // to have seen them (step 4).

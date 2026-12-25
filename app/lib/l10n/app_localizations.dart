@@ -1355,7 +1355,7 @@ abstract class Words {
   /// **'Restore'**
   String get ledgerRestore;
 
-  /// Sidebar, under a credit card or loan paid more than was owed, in place of ledgerOwed.
+  /// Sidebar, and the phone's Accounts list: under a credit card or loan paid more than was owed, in place of ledgerOwed.
   ///
   /// In en, this message translates to:
   /// **'Bank owes you {amount}'**
@@ -1607,7 +1607,7 @@ abstract class Words {
   /// **'Owed'**
   String get planOwed;
 
-  /// Account header, balance sum: name of the total, in place of planOwed, on a credit card or loan paid more than was owed. The amount after it has no minus.
+  /// Account header, balance sum, and the phone's account page: name of the total, in place of planOwed, on a credit card or loan paid more than was owed. The amount after it has no minus.
   ///
   /// In en, this message translates to:
   /// **'Bank owes you'**
@@ -1904,7 +1904,7 @@ abstract class Words {
   /// Forecast, the box Warn under… opens (#407): the line under the question, saying what the amount does.
   ///
   /// In en, this message translates to:
-  /// **'Below this amount the forecast\'s line turns amber, and the sidebar names the day.'**
+  /// **'A bar below this amount turns amber, and Accounts names the day.'**
   String get forecastWarnUnderHow;
 
   /// Forecast, the box Warn under… opens (#407): under the field when what was typed isn't an amount.
@@ -8660,12 +8660,6 @@ abstract class Words {
   /// **'{from} → {to}'**
   String phoneTransferTitle(String from, String to);
 
-  /// Phone app, Accounts list: a card or loan that has been paid more than was owed.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} in credit'**
-  String phoneInCredit(String amount);
-
   /// Phone app, the first screen: heading over the categories whose money is waiting for a bill (rent, with “Due 10.20” under its name), listed after the categories with money to spend.
   ///
   /// In en, this message translates to:
@@ -13933,7 +13927,7 @@ abstract class Words {
   /// **'Add your regular income'**
   String get barsAddPay;
 
-  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, whose forecast is a line, has forecastWarnUnderHow.
+  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, which has no sidebar, has forecastWarnUnderHow.
   ///
   /// In en, this message translates to:
   /// **'A bar below this amount turns amber, and the sidebar names the day.'**
@@ -14086,13 +14080,13 @@ abstract class Words {
   /// Ledger, how far ahead the bars look, in a dropdown.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 month ahead} other{{count} months ahead}}'**
+  /// **'{count, plural, =1{1 month} other{{count} months}}'**
   String barsAheadMonths(int count);
 
   /// As barsAheadMonths, for twelve months.
   ///
   /// In en, this message translates to:
-  /// **'1 year ahead'**
+  /// **'1 year'**
   String get barsAheadYear;
 
   /// The dropdown's last line: it opens a calendar.

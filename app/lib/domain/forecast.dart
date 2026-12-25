@@ -2262,33 +2262,3 @@ Forecast forecastOf(
     ifAllNow: ForecastWorst.atOnce(data) || ForecastWorst.funds(data),
   );
 }
-
-/// The first day within [forecastWarnSpan] an account's balance goes under
-/// the amount the person set for it ([ForecastFloor], #407), and the
-/// balance that day; null with none set, for an account already under it
-/// (its balance says so, in amber), or one already below zero.
-({DateTime date, int low})? underSoon(
-  LedgerData data,
-  AccountInfo account, {
-  required DateTime today,
-  List<({DateTime date, int amount})>? Function(DateTime? until)? spending,
-}) {
-  final floor = ForecastFloor.of(data, account);
-  if (floor == 0) return null;
-  // As the budget is followed, not as the worst-case switches spend it
-  // (#760): a dip only they make isn't said as one that is coming.
-  final worst = ForecastWorst.atOnce(data) || ForecastWorst.funds(data);
-  final f = forecastOf(
-    data,
-    account,
-    today: today,
-    span: forecastWarnSpan,
-    spending: worst ? null : spending,
-    atOnce: worst ? false : null,
-    funds: worst ? false : null,
-  );
-  if (f.shortNow || f.startBalance < floor) return null;
-  final u = f.firstUnder(floor);
-  if (u == null) return null;
-  return (date: u.date, low: u.balance);
-}

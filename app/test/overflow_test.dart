@@ -582,6 +582,8 @@ void main() {
         final data = (await tester.runAsync(() async {
           await seedDemoIfEmpty(db, today);
           await _fillIn(db, today);
+          // A line for each month of a year.
+          await db.setPreference('forecast.ahead', '12');
           await _stretch(db, mongolian: mongolian);
           final data = await db.loadLedger();
           await db.close();
@@ -624,7 +626,16 @@ void main() {
         await tap(find.byKey(const ValueKey('reconcile-adjust-ask-cancel')));
         await tap(find.byKey(const ValueKey('reconcile-cancel')));
         page = 'an account\'s header';
-        await tap(find.byKey(const ValueKey('account-forecast-toggle')));
+        await tap(find.byKey(const ValueKey('projected-bar-0')));
+        await tap(find.byKey(const ValueKey('projected-bar-0')));
+        await tap(find.byKey(const ValueKey('projected-toggle')));
+        await tap(find.byKey(const ValueKey('projected-toggle')));
+        // The snack bar that this stand-in store kept nothing goes.
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+        await tap(find.byKey(const ValueKey('projected-ahead')));
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
         await tester.drag(find.byType(Scrollable).last, const Offset(0, -600));
         await tester.pumpAndSettle();
         look();

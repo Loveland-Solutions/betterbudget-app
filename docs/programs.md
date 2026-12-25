@@ -19,6 +19,7 @@ dart run tool/betterbudget.dart categories --key-file <file>
 dart run tool/betterbudget.dart accounts   --key-file <file>
 dart run tool/betterbudget.dart sql "SELECT …" --key-file <file>
 dart run tool/betterbudget.dart send request.json --key-file <file>
+dart run tool/betterbudget.dart history <shared folder> --key-file <file>
 ```
 
 - `--key-file` is a file holding the ledger's recovery key. Without it, the tool asks for
@@ -36,6 +37,10 @@ dart run tool/betterbudget.dart send request.json --key-file <file>
 - `send` puts a request into the Programs folder, waits up to `--wait` seconds (30)
   for the app's answer, and prints it. It exits 0 when the changes went in, 1 when they
   didn't, and 2 when there was no answer. With no answer, the request is taken back.
+- `history` says why a computer's change file has grown (#865): for each device's file in
+  the shared folder, its size, when it was written and how far it has read the others,
+  and for the largest, how many changes it holds by day and table. It prints counts and
+  sizes, and no row's contents, and writes nothing in the folder.
 
 ## How a request reaches the app
 

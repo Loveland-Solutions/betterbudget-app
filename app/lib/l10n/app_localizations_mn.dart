@@ -1310,7 +1310,7 @@ class WordsMn extends Words {
 
   @override
   String get forecastWarnUnderHow =>
-      'Энэ дүнгээс доош хэсэгт таамгийн шугам шар өнгөтэй болж, зүүн самбар тэр өдрийг хэлнэ.';
+      'Энэ дүнгээс бага үлдэх багана шар өнгөтэй болж, Данс хуудас тэр өдрийг хэлнэ.';
 
   @override
   String get forecastWarnUnderWrong => 'Дүн бичнэ үү, жишээ нь 500,000.';
@@ -5931,11 +5931,6 @@ class WordsMn extends Words {
   }
 
   @override
-  String phoneInCredit(String amount) {
-    return '$amount илүү төлсөн';
-  }
-
-  @override
   String get phoneBills => 'Тогтмол төлбөрүүд';
 
   @override
@@ -10306,11 +10301,11 @@ class WordsMn extends Words {
 
   @override
   String barsAheadMonths(int count) {
-    return 'Ирэх $count сар';
+    return '$count сар';
   }
 
   @override
-  String get barsAheadYear => 'Ирэх 1 жил';
+  String get barsAheadYear => '1 жил';
 
   @override
   String get barsAheadCustom => 'Өөр өдөр…';
