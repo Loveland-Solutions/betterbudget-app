@@ -3687,7 +3687,7 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // What it brought in, so From + Assigned − Spent = Left (#672):
+          // What it brought in, so From + Assigned − Spent = Available (#672):
           // coral while it is still short, as on the computer.
           if (c.fromBeforeMinor != 0) ...[
             figure(
@@ -3739,7 +3739,7 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
           const SizedBox(height: 6),
           figure('spent', t.planSpent, widget.spent),
           const SizedBox(height: 6),
-          figure('left', t.planLeft, widget.left),
+          figure('left', t.budgetAvailable, widget.left),
           // What the gold says, and the button that does it (#856).
           if (_inLedger && c.tone == RowTone.short && rest > 0)
             Padding(

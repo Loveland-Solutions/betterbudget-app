@@ -2086,10 +2086,14 @@ void main() {
         saidOnPoint('₮651 of overspending from before 09.01 is taken off'),
         findsNothing,
       );
+      expect(find.byKey(ValueKey('started-$groceries')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('period-next')));
       await settle(tester);
       expect(tester.takeException(), isNull);
       expect(find.textContaining('From September'), findsNothing);
+      // It began overspent: said after its name.
+      expect(find.textContaining('started '), findsWidgets);
+      expect(amountOf(tester, 'started-$groceries'), contains('651'));
       expect(
         saidOnPoint('₮651 of overspending from before 10.01 is taken off'),
         findsWidgets,

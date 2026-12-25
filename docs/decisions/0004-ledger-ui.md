@@ -10556,8 +10556,8 @@ bar, and it came back with one plain meaning, on As needed only (below).
   #774. "Late", "Skipped", "paid 12.05" and "not paid yet" stay: no amount says them.
 - **Each section names its amount**: **Available** ("Left to spend before 10.01" at first;
   the owner, 2026-12-25: "let's change 'Left to spend...' to 'Available'", and "Assigned
-  this pay period" to **Assigned**, which a month's page says too; a period that is over
-  says Left), **Set aside so far** for Recurring payments, **Saved so far** for Savings
+  this pay period" to **Assigned** too; a month's page and a
+  period that is over say the same, and so does the phone's opened row), **Set aside so far** for Recurring payments, **Saved so far** for Savings
   goals and the Safety net. On the phone the title is at the right of the section's name,
   and the page is titled Budget.
 - **Assigned says what this period was to assign**: "₮100,000 of ₮217,700" (the owner: "I
@@ -10578,6 +10578,11 @@ bar, and it came back with one plain meaning, on As needed only (below).
 - **What came from the period before has no column** ("I don't think this column is
   necessary", undoing 2026-11-26's): it's said when Left is pointed at, "Includes ₮300,000
   from before 09.16", and in the phone's opened row.
+- **A category that began the period overspent says so** in small gray words by its name,
+  "started -₮50,000", on the computer. The owner, of a row with nothing left
+  though more was assigned than spent: "This is confusing to me… Is this because it's not
+  showing what it was at the beginning of the month?" (2026-12-25). Picked over a Started
+  with column on every row, and over leaving it to the hover. Money carried in isn't said.
 - **The phone's sum is one line**, Left to assign or Over-allocated, that opens to the rest.
 
 Claude's calls, along the owner's rule that a budget never says there is more than there

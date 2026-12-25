@@ -4116,9 +4116,6 @@ class WordsMn extends Words {
   String get planSpent => 'Зарцуулсан';
 
   @override
-  String get planLeft => 'Үлдсэн';
-
-  @override
   String get planPayPeriod => 'Орлогын үе';
 
   @override
@@ -10291,6 +10288,11 @@ class WordsMn extends Words {
   @override
   String budgetCarriedShort(String amount, String date) {
     return '$date-наас өмнө хэтрүүлсэн $amount хасагдсан';
+  }
+
+  @override
+  String budgetStarted(String amount) {
+    return 'эхэнд $amount';
   }
 
   @override

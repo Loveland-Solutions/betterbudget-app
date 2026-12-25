@@ -6151,10 +6151,6 @@
   "@planSpent": {
     "description": "Budget page: column title over what each spending category spent this period"
   },
-  "planLeft": "Left",
-  "@planLeft": {
-    "description": "Budget page: column title over what each spending category holds now, what carried over included"
-  },
   "planPayPeriod": "Pay period",
   "@planPayPeriod": {
     "description": "Budget page: the period title when budgeting by pay period and it isn't the current one"
@@ -14925,6 +14921,15 @@
         "type": "String"
       },
       "date": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetStarted": "started {amount}",
+  "@budgetStarted": {
+    "description": "Budget, in small words by a category's name, only when it began the period overspent (#885): {amount} has a minus, like -₮50,000.",
+    "placeholders": {
+      "amount": {
         "type": "String"
       }
     }

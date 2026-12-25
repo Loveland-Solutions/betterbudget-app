@@ -507,7 +507,6 @@ class _BudgetPageState extends State<_BudgetPage> {
     String leftHead(CategoryType? type) => switch (type) {
       CategoryType.bill => t.budgetSetAsideSoFar,
       CategoryType.goal || null => t.budgetSavedSoFar,
-      _ when period.end.isBefore(dateOnly(widget.today)) => t.planLeft,
       _ => t.budgetAvailable,
     };
 
@@ -3290,6 +3289,19 @@ class _CategoryRowState extends State<_CategoryRow> {
           tip: planText,
           onTap: null,
           rank: state == t.planBillLate ? 1 : 3,
+        ),
+      // It began the period overspent, so Assigned less Spent isn't what is
+      // Available (owner, 2026-12-25). Money it began with isn't said here.
+      if (line != null && line.fromBefore < 0)
+        (
+          key: ValueKey('started-${c.id}'),
+          text: t.budgetStarted(
+            formatGlance(line.fromBefore, currency: widget.currency),
+          ),
+          style: onest(12, color: Mid.ink2, tabular: true),
+          tip: widget.carried,
+          onTap: null,
+          rank: 2,
         ),
     ];
     final spokenFor = widget.bill || widget.saved;

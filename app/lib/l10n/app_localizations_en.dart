@@ -4286,9 +4286,6 @@ class WordsEn extends Words {
   String get planSpent => 'Spent';
 
   @override
-  String get planLeft => 'Left';
-
-  @override
   String get planPayPeriod => 'Pay period';
 
   @override
@@ -10718,6 +10715,11 @@ class WordsEn extends Words {
   @override
   String budgetCarriedShort(String amount, String date) {
     return '$amount of overspending from before $date is taken off';
+  }
+
+  @override
+  String budgetStarted(String amount) {
+    return 'started $amount';
   }
 
   @override

@@ -5860,12 +5860,6 @@ abstract class Words {
   /// **'Spent'**
   String get planSpent;
 
-  /// Budget page: column title over what each spending category holds now, what carried over included
-  ///
-  /// In en, this message translates to:
-  /// **'Left'**
-  String get planLeft;
-
   /// Budget page: the period title when budgeting by pay period and it isn't the current one
   ///
   /// In en, this message translates to:
@@ -14064,6 +14058,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} of overspending from before {date} is taken off'**
   String budgetCarriedShort(String amount, String date);
+
+  /// Budget, in small words by a category's name, only when it began the period overspent (#885): {amount} has a minus, like -₮50,000.
+  ///
+  /// In en, this message translates to:
+  /// **'started {amount}'**
+  String budgetStarted(String amount);
 
   /// Phone Budget, under a category's name (#856): assigned this period, of what its plan asks.
   ///
