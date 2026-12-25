@@ -574,6 +574,9 @@ void main() {
     expect(store.made, hasLength(1));
     expect(find.text('New category'), findsOneWidget);
 
+    // Back up to the cards, which the longer page has scrolled away.
+    await tester.drag(find.byType(ListView).last, const Offset(0, 1500));
+    await tester.pumpAndSettle();
     await pickType(tester, CategoryType.dayToDay);
     await tester.enterText(find.byKey(const ValueKey('plan-amount')), '50000');
     await tester.tap(find.byKey(const ValueKey('new-category-add')));
@@ -746,6 +749,9 @@ void main() {
       findsOneWidget,
     );
     expect(store.made, isEmpty);
+    // Its name is at the top, which the longer page has scrolled away.
+    await tester.drag(find.byType(ListView).last, const Offset(0, 1500));
+    await tester.pumpAndSettle();
     expect(find.text('Coffee'), findsWidgets);
     store.keepIn = null;
     await tester.tap(find.text('Add'));
