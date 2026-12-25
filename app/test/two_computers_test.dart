@@ -51,7 +51,12 @@ class _Computer {
   final String name;
   final AppDatabase db;
   late final backups = Backups(db);
-  late final cloud = CloudFolder(backups, access: _Access(name, id: id));
+  late final cloud = CloudFolder(
+    backups,
+    access: _Access(name, id: id),
+    // Off in the app for now, on here for its tests.
+    cutsBySize: true,
+  );
 
   Future<int> account(String name) async => (await db.loadLedger())
       .accounts
@@ -1516,6 +1521,28 @@ void main() {
       );
     });
 
+    test('off, as the app has it for now, a large log is left whole and no '
+        'copy is made', () async {
+      await agree();
+      final cloud = CloudFolder(mac.backups, access: _Access(mac.name));
+      addTearDown(cloud.dispose);
+      await cloud.load(tuesday);
+      await fill(mac, 'a');
+      await cloud.check(tuesday, fresh: true);
+      final all = await logBytes(mac);
+      expect(all, greaterThan(logCap));
+      for (final d in [1, 2, 9, 10, 11, 12]) {
+        await cloud.check(tuesday.add(Duration(days: d)), fresh: true);
+      }
+      expect(await logBytes(mac), all);
+      expect(
+        Directory('${mac.dir.path}/Backups')
+            .listSync()
+            .where((f) => f.path.contains(Backups.historyPrefix)),
+        isEmpty,
+      );
+    });
+
     test('a change the folder’s ledger lacks is never cut, whatever the '
         'log’s size', () async {
       await agree();
@@ -1570,7 +1597,11 @@ void main() {
       await mac.cloud.check(tuesday, fresh: true);
       await mac.cloud.check(tuesday, fresh: true);
       for (final t in [tuesday.add(const Duration(days: 1)), idle]) {
-        final again = CloudFolder(mac.backups, access: _Access(mac.name));
+        final again = CloudFolder(
+          mac.backups,
+          access: _Access(mac.name),
+          cutsBySize: true,
+        );
         addTearDown(again.dispose);
         await again.load(t);
       }
