@@ -2621,9 +2621,8 @@ class AppDatabase extends _$AppDatabase {
             (await sealState()).digest != onlyIfDigest) {
           throw ChangedSinceException();
         }
-        final had = SyncComputers.parse(
-          (await _syncPrefs())[SyncKeys.computers],
-        );
+        final before = await _syncPrefs();
+        final had = SyncComputers.parse(before[SyncKeys.computers]);
         if (!fromFolder && !whole && await _sameLedgerAsSrc()) {
           final from = await lastChangeSeq() + 1;
           await _putInAsChanges(parentsFirst);
@@ -2668,6 +2667,19 @@ class AppDatabase extends _$AppDatabase {
         await customStatement('DELETE FROM main.preferences WHERE key = ?', [
           SyncKeys.told,
         ]);
+        // What this device shows of a page is its own, not the one's whose
+        // ledger came in (#873).
+        for (final key in SyncKeys.shown) {
+          await customStatement('DELETE FROM main.preferences WHERE key = ?', [
+            key,
+          ]);
+          if (before[key] case final mine?) {
+            await customStatement(
+              'INSERT INTO main.preferences (key, value) VALUES (?, ?)',
+              [key, mine],
+            );
+          }
+        }
         // The folder's ledger holds the others' changes it says it has:
         // written down, so what this computer changes from here is known
         // to have seen them (step 4).
