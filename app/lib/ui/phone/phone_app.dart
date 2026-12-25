@@ -68,6 +68,7 @@ import '../../data/phone_sync.dart'
         PhoneNews,
         PhoneNoBill,
         PhoneNoPay,
+        PhoneExpectedPaycheck,
         PhoneNotIt,
         PhoneNotTheBill,
         PhoneReconcile,
@@ -99,6 +100,7 @@ import '../../domain/budget.dart';
 import '../../domain/forecast.dart';
 import '../../domain/forecast_bars.dart';
 import '../../domain/goals.dart';
+import '../../domain/income_ask.dart';
 import '../../domain/ledger.dart';
 import '../../domain/money.dart';
 import '../../domain/pay.dart';
@@ -111,7 +113,6 @@ import '../../domain/readiness.dart';
 import '../../domain/row_ready.dart'
     show asideOf, leftBarOf, LeftTone, restOf, RowTone;
 import '../../domain/spending.dart';
-import '../../domain/typed_pay.dart';
 import '../../domain/setup.dart'
     show
         SetupKeys,
@@ -137,6 +138,7 @@ import '../restore_words.dart';
 import '../data_words.dart';
 import '../forecast_words.dart';
 import '../import_words.dart';
+import '../income_ask_line.dart';
 import '../brand.dart';
 import '../budget_figures.dart';
 import '../budget_sum_words.dart';
@@ -4029,7 +4031,43 @@ class _EntryState extends State<_EntryScreen> {
     () => _draft.typed = pressAmountKey(_draft.typed, key, _currency),
   );
 
-  Future<void> _save() async {
+  /// The paychecks the entry could be, asked in place of Save ("Is this
+  /// your expected paycheck, or extra money?"): money in under Income, into
+  /// an account a regular income goes into.
+  List<IncomeChoice> get _asks {
+    final data = _store.snapshot.data;
+    final account = int.tryParse(_account?.id ?? '');
+    if (data == null ||
+        account == null ||
+        _draft.isSplit ||
+        !_draft.moneyIn ||
+        !(_category?.isIncome ?? false)) {
+      return const [];
+    }
+    final today = _day(widget.now());
+    final amount = typedAmountMinor(_draft.typed, _currency);
+    return incomeChoices(
+      data,
+      accountId: account,
+      date: _draft.date ?? today,
+      today: today,
+      amount: amount == 0 ? null : amount,
+      from: phonePayOf(_draft.categoryId ?? ''),
+      but: phoneRowOf(_draft.editing ?? ''),
+      taken: {
+        for (final e in _othersWaiting)
+          if ((phonePayOf(e.categoryId), e.payday) case (
+            final pay?,
+            final day?,
+          ))
+            (pay, day),
+      },
+    );
+  }
+
+  /// Income that could be a paycheck is saved by an answer: [expected], or
+  /// [extra].
+  Future<void> _save({IncomeChoice? expected, bool extra = false}) async {
     final t = context.t;
     final category = _category;
     final account = _account;
@@ -4060,9 +4098,16 @@ class _EntryState extends State<_EntryScreen> {
     final date = _draft.date;
     final moneyIn = _draft.moneyIn && to == null;
     final signed = moneyIn ? amount : -amount;
+    final from = category!.id;
     final entry = PhoneEntry(
       id: _saveId,
-      categoryId: category!.id,
+      categoryId: expected != null
+          ? phonePayId(expected.pay.id)
+          : extra
+          ? phoneIncomeId
+          : from,
+      payday: expected?.payday,
+      extra: extra ? incomeSource(phonePayOf(from)) : null,
       accountId: account!.id,
       payee: to == null ? payee! : '',
       amountMinor: signed,
@@ -4105,6 +4150,11 @@ class _EntryState extends State<_EntryScreen> {
         _saved = t.phoneSaved(payee!, _signed(signed, category.currency));
         // Income holds no budget: there is nothing left in it to say.
         _savedLines = [
+          if (expected != null)
+            (
+              text: t.incomeIsPaycheck(sayDate(t, expected.payday)),
+              over: false,
+            ),
           if (!category.isIncome)
             (
               text: category.madeHere
@@ -4456,11 +4506,17 @@ class _EntryState extends State<_EntryScreen> {
         ..memo = e.memo
         // A pay stopped on the computer since: Income, as the waiting
         // list says and the computer would take it.
-        ..categoryId =
+        // Extra money says who it is from, as it was typed.
+        ..categoryId = switch (int.tryParse(e.extra ?? '')) {
+          final pay? when _categoryOf(phonePayId(pay)) != null => phonePayId(
+            pay,
+          ),
+          _ =>
             phonePayOf(e.categoryId) != null &&
-                _categoryOf(e.categoryId) == null
-            ? phoneIncomeId
-            : e.categoryId
+                    _categoryOf(e.categoryId) == null
+                ? phoneIncomeId
+                : e.categoryId,
+        }
         ..accountId = e.accountId
         ..date = _sameDay(e.date, today) ? null : e.date
         ..lines = [
@@ -5068,19 +5124,28 @@ class _EntryState extends State<_EntryScreen> {
                                 style: onest(15, color: Mid.gold),
                               ),
                             ),
-                          FilledButton(
-                            onPressed: _save,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                              backgroundColor: Mid.fill,
-                              foregroundColor: Mid.onFill,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                          if (_asks case final asks when asks.isNotEmpty)
+                            _IncomeAnswers(
+                              choices: asks,
+                              named: (p) =>
+                                  payTitle(t, _store.snapshot.data!, p),
+                              onExpected: (c) => _save(expected: c),
+                              onExtra: () => _save(extra: true),
+                            )
+                          else
+                            FilledButton(
+                              onPressed: _save,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52),
+                                backgroundColor: Mid.fill,
+                                foregroundColor: Mid.onFill,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                textStyle: onest(17, weight: 600),
                               ),
-                              textStyle: onest(17, weight: 600),
+                              child: Text(t.rowsSave),
                             ),
-                            child: Text(t.rowsSave),
-                          ),
                           // Offered only while there is something waiting.
                           if (!_store.nothingOnTheWay)
                             TextButton(
@@ -5470,6 +5535,78 @@ class _CategoryMenuState extends State<_CategoryMenu> {
         context,
         () => controller.isOpen ? controller.close() : controller.open(),
       ),
+    );
+  }
+}
+
+/// "Is this your expected paycheck, or extra money?" and its buttons, where
+/// Save is (owner, 2026-12-26); and under a row still to be asked about.
+class _IncomeAnswers extends StatelessWidget {
+  const _IncomeAnswers({
+    required this.choices,
+    required this.named,
+    required this.onExpected,
+    required this.onExtra,
+  });
+  final List<IncomeChoice> choices;
+  final String Function(PaySchedule pay) named;
+  final void Function(IncomeChoice choice) onExpected;
+  final VoidCallback onExtra;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Narrow enough to break at the comma, not before the last word.
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 264),
+            child: Text(
+              t.incomeAsk,
+              key: const ValueKey('income-ask'),
+              textAlign: TextAlign.center,
+              style: onest(16, weight: 600, color: Mid.ink),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final c in choices) ...[
+          FilledButton(
+            key: ValueKey('income-expected-${c.pay.id}'),
+            onPressed: () => onExpected(c),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              backgroundColor: Mid.fill,
+              foregroundColor: Mid.onFill,
+              shape: shape,
+              textStyle: onest(16, weight: 600),
+            ),
+            child: Text(
+              expectedPaycheck(t, choices, c, named),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        OutlinedButton(
+          key: const ValueKey('income-extra'),
+          onPressed: onExtra,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            foregroundColor: Mid.ink,
+            side: BorderSide(color: Mid.fill),
+            shape: shape,
+            textStyle: onest(16, weight: 600),
+          ),
+          child: Text(t.incomeExtra),
+        ),
+      ],
     );
   }
 }
@@ -7103,7 +7240,8 @@ class _WaitingScreen extends StatelessWidget {
             final filed = e.isSplit
                 ? t.startSplitCategories(e.lines.length)
                 : e.categoryId == phoneIncomeId
-                ? t.ledgerIncome
+                ? names[phonePayId(int.tryParse(e.extra ?? '') ?? 0)]?.name ??
+                      t.ledgerIncome
                 // A pay stopped on the computer meanwhile: it comes in
                 // as Income.
                 : category == null && phonePayOf(e.categoryId) != null

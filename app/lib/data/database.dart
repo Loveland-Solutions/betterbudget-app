@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../domain/budget.dart'
     show Budget, BudgetKeys, CategoryType, uncategorizedNames;
 import '../domain/combine.dart';
+import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import '../domain/pay.dart';
@@ -18,7 +19,6 @@ import '../domain/readiness.dart' show ReadyKeys;
 import 'phone_inbox.dart' show planToJson;
 import '../domain/setup.dart' show SetupKeys;
 import '../domain/sync.dart';
-import '../domain/typed_pay.dart' show typedForPayday;
 import '../import/mapping.dart';
 import 'encryption.dart';
 import 'ledger_file.dart';
@@ -588,7 +588,6 @@ class PayChange {
     required this.after,
     required this.created,
     required this.removed,
-    required this.replaced,
     required this.periodBefore,
   });
   final PayScheduleRow? before;
@@ -597,9 +596,6 @@ class PayChange {
   /// Paydays it scheduled, and ones of its own it took away.
   final List<int> created;
   final List<int> removed;
-
-  /// Income the user had scheduled by hand, which the schedule took over.
-  final List<int> replaced;
   final List<int> periodBefore;
 }
 
@@ -616,11 +612,17 @@ class PayTaken {
     required this.categoryBefore,
     required this.removed,
     required this.created,
-    this.replaced = const [],
+    this.saidBefore = const {},
+    this.saidAfter = const {},
   });
   final int transactionId;
   final int accountId;
   final int scheduleId;
+
+  /// What the person's answer about the row was, and is (`income_ask.dart`),
+  /// by setting; null for none.
+  final Map<String, String?> saidBefore;
+  final Map<String, String?> saidAfter;
 
   /// The pay the row was tied to before, if any.
   final int? payBefore;
@@ -633,9 +635,6 @@ class PayTaken {
   /// scheduled after it.
   final List<int> removed;
   final List<int> created;
-
-  /// The row typed by hand for the same payday, deleted (#877).
-  final List<int> replaced;
 }
 
 /// The payments that are to pay again because the rows that made them were
@@ -7407,6 +7406,7 @@ class AppDatabase extends _$AppDatabase {
   }) async {
     final categoryId = await incomeCategory();
     final from = payee?.trim() ?? '';
+    // Extra money, a bonus, isn't what a paycheck comes to: left out.
     Future<List<int>> read(bool linked) async {
       final rows = await customSelect(
         'SELECT mine.amount_minor AS amount FROM transactions t '
@@ -7414,6 +7414,8 @@ class AppDatabase extends _$AppDatabase {
         'JOIN entries cat ON cat.transaction_id = t.id AND cat.account_id = ?2 '
         '${linked ? '' : 'JOIN payees py ON py.id = t.payee_id AND py.name = ?3 '}'
         'WHERE t.deleted_at IS NULL AND t.scheduled = 0 AND mine.amount_minor > 0 '
+        'AND NOT EXISTS (SELECT 1 FROM preferences x '
+        "WHERE x.key = '$incomeExtraPrefix' || t.id) "
         '${linked ? 'AND t.pay_schedule_id = ?3 ' : ''}'
         'ORDER BY t.date DESC, t.id DESC LIMIT 6',
         variables: [
@@ -7421,7 +7423,7 @@ class AppDatabase extends _$AppDatabase {
           Variable.withInt(categoryId),
           linked ? Variable.withInt(scheduleId!) : Variable.withString(from),
         ],
-        readsFrom: {transactions, entries, payees},
+        readsFrom: {transactions, entries, payees, preferences},
       ).get();
       return [for (final r in rows) r.read<int>('amount')];
     }
@@ -7435,8 +7437,8 @@ class AppDatabase extends _$AppDatabase {
 
   /// Adds or changes a pay schedule. With [definesPeriod] the Budget page
   /// is viewed by it and no other. Paydays it had scheduled from today on are replaced
-  /// by ones from the new plan, and so is the same pay the user had
-  /// scheduled by hand in that account ([_payByHand]).
+  /// by ones from the new plan. Income typed ahead stays as typed: whether
+  /// it's the paycheck or extra money is asked on its row (`income_ask.dart`).
   Future<PayChange> savePaySchedule({
     int? id,
     required int accountId,
@@ -7528,23 +7530,6 @@ class AppDatabase extends _$AppDatabase {
     if (definesPeriod) await _onlyPeriod(sid);
     final removed = await _removeComing(sid, today);
     final created = await ensurePaydays(today, only: sid);
-    final replaced = <int>[];
-    if (created.isNotEmpty) {
-      final first = await (select(
-        transactions,
-      )..where((t) => t.id.equals(created.first))).getSingle();
-      final saved = await (select(
-        paySchedules,
-      )..where((p) => p.id.equals(sid))).getSingle();
-      replaced.addAll(
-        await _payByHand(
-          _schedule(saved),
-          first: parseDateKey(first.date),
-          was: before == null ? null : _schedule(before),
-        ),
-      );
-      await softDeleteMany(replaced);
-    }
     return PayChange(
       before: before,
       after: await (select(
@@ -7552,98 +7537,9 @@ class AppDatabase extends _$AppDatabase {
       )..where((p) => p.id.equals(sid))).getSingle(),
       created: created,
       removed: removed,
-      replaced: replaced,
       periodBefore: periodBefore,
     );
   });
-
-  /// The rows scheduled by hand that are [pay] itself, so that it isn't
-  /// expected twice: income into its account, from its payer (any amount),
-  /// or of its amount where either names no payer. Other income (an
-  /// allowance) stays.
-  ///
-  /// Within a week of [first], the first payday, every such row is. After
-  /// that (#854), one row for each payday it is within a week of, so a bonus
-  /// typed beside the pay stays: its payer's before one that names nobody,
-  /// then the nearest to that payday's amount, then to its day.
-  ///
-  /// A pay that was there already ([was], before this change) takes only
-  /// rows of its amount, the new one or the old: a bonus from the same payer
-  /// was typed knowing the pay was there, and changing the pay's name
-  /// mustn't take it.
-  Future<List<int>> _payByHand(
-    PaySchedule pay, {
-    required DateTime first,
-    PaySchedule? was,
-  }) async {
-    final amounts = {
-      for (final p in [pay, ?was]) ...[p.amount, p.amount2 ?? p.amount],
-    };
-    final payers = {?pay.payee, ?was?.payee};
-    final rows = await customSelect(
-      'SELECT t.id AS id, t.date AS date, py.name AS payer, '
-      'SUM(mine.amount_minor) AS amount '
-      'FROM transactions t '
-      'JOIN entries mine ON mine.transaction_id = t.id AND mine.account_id = ?1 '
-      'LEFT JOIN payees py ON py.id = t.payee_id '
-      'WHERE t.deleted_at IS NULL AND t.scheduled = 1 '
-      'AND t.pay_schedule_id IS NULL AND mine.amount_minor > 0 '
-      'AND EXISTS (SELECT 1 FROM entries cat '
-      'WHERE cat.transaction_id = t.id AND cat.account_id = ?2) '
-      'AND t.date >= ?3 '
-      'GROUP BY t.id ORDER BY t.date, t.id',
-      variables: [
-        Variable.withInt(pay.accountId),
-        Variable.withInt(pay.categoryId),
-        Variable.withString(
-          dateKey(DateTime(first.year, first.month, first.day - 7)),
-        ),
-      ],
-      readsFrom: {transactions, entries, payees},
-    ).get();
-    final found = <int>[];
-    final later = <DateTime, ({int id, List<int> rank})>{};
-    for (final r in rows) {
-      final id = r.read<int>('id');
-      final date = parseDateKey(r.read<String>('date'));
-      final amount = r.read<int>('amount');
-      final payer = r.read<String?>('payer');
-      final sameAmount = amounts.contains(amount);
-      final fromPayer = payers.contains(payer);
-      if (!fromPayer && !(sameAmount && (payer == null || pay.payee == null))) {
-        continue;
-      }
-      if (was != null && !sameAmount) continue;
-      if (daysBefore(date, first).abs() <= 7) {
-        found.add(id);
-        continue;
-      }
-      final payday = pay.plannedFor(date);
-      final days = daysBefore(date, payday).abs();
-      if (days > 7) continue;
-      final due = pay.amountOn(payday);
-      final rank = [
-        fromPayer ? 0 : 1,
-        // The least a varying pay is likely to be: less isn't the pay.
-        pay.varies && amount < due ? 1 : 0,
-        (amount - due).abs(),
-        days,
-      ];
-      final best = later[payday];
-      if (best == null || _before(rank, best.rank)) {
-        later[payday] = (id: id, rank: rank);
-      }
-    }
-    return [...found, for (final r in later.values) r.id];
-  }
-
-  /// Whether [a] sorts before [b], first number first.
-  static bool _before(List<int> a, List<int> b) {
-    for (final (i, n) in a.indexed) {
-      if (n != b[i]) return n < b[i];
-    }
-    return false;
-  }
 
   /// Stops a pay schedule: paydays it scheduled from today on go; ones
   /// already past stay to be confirmed.
@@ -7667,7 +7563,6 @@ class AppDatabase extends _$AppDatabase {
           )..where((p) => p.id.equals(id))).getSingle(),
           created: const [],
           removed: removed,
-          replaced: const [],
           periodBefore: periodBefore,
         );
       });
@@ -7678,7 +7573,6 @@ class AppDatabase extends _$AppDatabase {
     final sid = c.after.id;
     await _dropPaydays(c.created);
     await _bringBackPaydays(c.removed, sid);
-    await restoreMany(c.replaced);
     final before = c.before;
     if (before == null) {
       await (update(paySchedules)..where((p) => p.id.equals(sid))).write(
@@ -7700,7 +7594,6 @@ class AppDatabase extends _$AppDatabase {
     if (c.after.definesPeriod) await _onlyPeriod(sid);
     await _dropPaydays(c.removed);
     await _bringBackPaydays(c.created, sid);
-    await softDeleteMany(c.replaced);
   });
 
   /// The Budget page is viewed by [id]'s pay periods, or by month with
@@ -7810,9 +7703,6 @@ class AppDatabase extends _$AppDatabase {
   /// tab counts it as received; the payday it stands for, if that was still
   /// waiting, goes, so the forecast doesn't expect it a second time; and
   /// the next payday is scheduled.
-  ///
-  /// [payday]: the one it is known to be for (typed ahead for it, #867),
-  /// whatever day it came; else the nearest to its date.
   Future<PayTaken> takeAsPay({
     required int transactionId,
     required int accountId,
@@ -7822,6 +7712,12 @@ class AppDatabase extends _$AppDatabase {
   }) => transaction(() async {
     final p = await _livePaySchedule(scheduleId);
     if (p == null) throw StateError('pay gone');
+    final saidAfter = {
+      incomePaydayKey(transactionId): payday == null ? null : dateKey(payday),
+      incomeExtraKey(transactionId): null,
+      incomeAskKey(transactionId): null,
+    };
+    final saidBefore = await sayPreferences(saidAfter);
     final before = await setCategoryMany(
       transactionIds: [transactionId],
       accountId: accountId,
@@ -7843,14 +7739,12 @@ class AppDatabase extends _$AppDatabase {
       categoryBefore: before,
       removed: taken.removed,
       created: taken.created,
-      replaced: taken.replaced,
+      saidBefore: saidBefore,
+      saidAfter: saidAfter,
     );
   });
 
-  Future<
-    ({int? payBefore, List<int> removed, List<int> created, List<int> replaced})
-  >
-  _takePayday(
+  Future<({int? payBefore, List<int> removed, List<int> created})> _takePayday(
     int transactionId,
     int accountId,
     PaySchedule p,
@@ -7867,65 +7761,33 @@ class AppDatabase extends _$AppDatabase {
                   e.accountId.equals(accountId),
             ))
             .getSingleOrNull();
-    // The payday this paycheck is: early or late, the nearest planned one.
-    final planned =
-        payday ?? p.plannedFor(parseDateKey(txn.date), paid: mine?.amountMinor);
-    // Before the row is the pay's, or the payday would read as paid. With
-    // [payday] known, the row is the typed one itself.
-    final replaced = payday == null
-        ? await _typedFor(p, planned, today, but: transactionId)
-        : const <int>[];
     await (update(transactions)..where((t) => t.id.equals(transactionId)))
         .write(TransactionsCompanion(payScheduleId: Value(p.id)));
-    final removed =
-        await (selectOnly(transactions)
-              ..addColumns([transactions.id])
-              ..where(
-                transactions.payScheduleId.equals(p.id) &
-                    transactions.scheduled.equals(true) &
-                    transactions.deletedAt.isNull() &
-                    transactions.date.equals(dateKey(planned)),
-              ))
-            .map((r) => r.read(transactions.id)!)
+    // The payday this paycheck is: the one it was said to be, else, early or
+    // late, the nearest planned one.
+    final planned =
+        payday ?? p.plannedFor(parseDateKey(txn.date), paid: mine?.amountMinor);
+    final said = await _saidPaydays();
+    final waiting =
+        await (select(transactions)..where(
+              (x) =>
+                  x.payScheduleId.equals(p.id) &
+                  x.scheduled.equals(true) &
+                  x.deletedAt.isNull() &
+                  x.id.equals(transactionId).not(),
+            ))
             .get();
+    final removed = [
+      for (final x in waiting)
+        if (switch (said[x.id]) {
+          final day? => p.plannedFor(day) == planned,
+          null => x.date == dateKey(planned),
+        })
+          x.id,
+    ];
     await _dropPaydays(removed);
-    final gone = await softDeleteMany(replaced);
-    final created = await ensurePaydays(today, only: p.id, came: payday);
-    return (
-      payBefore: txn.payScheduleId,
-      removed: removed,
-      created: created,
-      replaced: gone,
-    );
-  }
-
-  /// The row typed by hand counted as [payday] of [p], other than [but]
-  /// (#877). The ledger is read only where something is typed ahead: an
-  /// import asks once for each paycheck.
-  Future<List<int>> _typedFor(
-    PaySchedule p,
-    DateTime payday,
-    DateTime today, {
-    required int but,
-  }) async {
-    final any = await customSelect(
-      'SELECT 1 FROM transactions t '
-      'JOIN entries e ON e.transaction_id = t.id AND e.account_id = ?1 '
-      'WHERE t.deleted_at IS NULL AND t.scheduled = 1 '
-      'AND t.pay_schedule_id IS NULL AND e.amount_minor > 0 '
-      'AND t.id != ?2 LIMIT 1',
-      variables: [Variable.withInt(p.accountId), Variable.withInt(but)],
-      readsFrom: {transactions, entries},
-    ).get();
-    if (any.isEmpty) return const [];
-    final typed = typedForPayday(
-      await loadLedger(),
-      p.accountId,
-      payId: p.id,
-      payday: payday,
-      today: today,
-    );
-    return [if (typed != null && typed.txnId != but) typed.txnId];
+    final created = await ensurePaydays(today, only: p.id);
+    return (payBefore: txn.payScheduleId, removed: removed, created: created);
   }
 
   Future<void> undoTakeAsPay(PayTaken r) => transaction(() async {
@@ -7967,8 +7829,8 @@ class AppDatabase extends _$AppDatabase {
     final p = await _livePaySchedule(scheduleId);
     final ahead =
         p != null &&
-        !p
-            .plannedFor(parseDateKey(txn.date), paid: mine?.amountMinor)
+        !((await _saidPaydays())[transactionId] ??
+                p.plannedFor(parseDateKey(txn.date), paid: mine?.amountMinor))
             .isBefore(dateOnly(today));
     final removed = ahead
         ? await _removeComing(scheduleId, today)
@@ -7999,18 +7861,18 @@ class AppDatabase extends _$AppDatabase {
   });
 
   Future<void> _untakePayday(PayTaken r) async {
+    await _setPreferences(r.saidBefore);
     await _dropPaydays(r.created);
     await _bringBackPaydays(r.removed, r.scheduleId);
-    await restoreMany(r.replaced);
     await (update(transactions)..where((t) => t.id.equals(r.transactionId)))
         .write(TransactionsCompanion(payScheduleId: Value(r.payBefore)));
   }
 
   Future<void> _retakePayday(PayTaken r) async {
+    await _setPreferences(r.saidAfter);
     await (update(transactions)..where((t) => t.id.equals(r.transactionId)))
         .write(TransactionsCompanion(payScheduleId: Value(r.scheduleId)));
     await _dropPaydays(r.removed);
-    await softDeleteMany(r.replaced);
     await _bringBackPaydays(r.created, r.scheduleId);
   }
 
@@ -8028,7 +7890,33 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// Takes away the schedule's unconfirmed paydays dated [today] or later.
+  /// Sets [after]'s settings, null taking one away, and says what they were:
+  /// what the person answered about income on a row, and its undo.
+  Future<Map<String, String?>> sayPreferences(Map<String, String?> after) =>
+      transaction(() async {
+        final before = {for (final k in after.keys) k: await preference(k)};
+        await _setPreferences(after);
+        return before;
+      });
+
+  /// The payday each paycheck typed by hand is ([incomePaydayKey]).
+  Future<Map<int, DateTime>> _saidPaydays() async => {
+    for (final p in await (select(
+      preferences,
+    )..where((p) => p.key.like('$incomePaydayPrefix%'))).get())
+      ?int.tryParse(p.key.substring(incomePaydayPrefix.length)): parseDateKey(
+        p.value,
+      ),
+  };
+
+  Future<void> _setPreferences(Map<String, String?> values) async {
+    for (final MapEntry(:key, :value) in values.entries) {
+      await setPreference(key, value);
+    }
+  }
+
+  /// Takes away the schedule's unconfirmed paydays dated [today] or later,
+  /// but none the person typed.
   Future<List<int>> _removeComing(int id, DateTime today) async {
     final ids =
         await (selectOnly(transactions)
@@ -8043,6 +7931,8 @@ class AppDatabase extends _$AppDatabase {
               ))
             .map((r) => r.read(transactions.id)!)
             .get();
+    final said = await _saidPaydays();
+    ids.removeWhere(said.containsKey);
     await _dropPaydays(ids);
     return ids;
   }
@@ -8051,103 +7941,123 @@ class AppDatabase extends _$AppDatabase {
   /// waiting from [today] on gets the payday after its latest planned one:
   /// confirmed (early or late, it counts as the payday it was for), still
   /// overdue, or deleted by the user (skipped: it doesn't come back). With
-  /// nothing at all, from today. Returns what it scheduled, for undo.
-  /// [came]: a payday of [only]'s known to have come, on whatever day.
-  Future<List<int>> ensurePaydays(
-    DateTime today, {
-    int? only,
-    DateTime? came,
-  }) => transaction(() async {
-    final created = <int>[];
-    final t = dateOnly(today);
-    final todayKey = dateKey(t);
-    final rows =
-        await (select(paySchedules)..where(
-              (p) =>
-                  p.deletedAt.isNull() &
-                  (only == null ? const Constant(true) : p.id.equals(only)),
-            ))
-            .get();
-    for (final p in rows) {
-      final category = await (select(
-        accounts,
-      )..where((a) => a.id.equals(p.categoryId))).getSingle();
-      final account = await (select(
-        accounts,
-      )..where((a) => a.id.equals(p.accountId))).getSingle();
-      // Nothing lands in an account or category that's gone or put away.
-      if (category.deletedAt != null ||
-          account.deletedAt != null ||
-          category.archivedAt != null ||
-          account.archivedAt != null) {
-        continue;
-      }
-      final linked = await (select(
-        transactions,
-      )..where((x) => x.payScheduleId.equals(p.id))).get();
-      if (linked.any(
-        (x) =>
-            x.deletedAt == null &&
-            x.scheduled &&
-            x.date.compareTo(todayKey) >= 0,
-      )) {
-        continue;
-      }
-      final schedule = _schedule(p);
-      // What came, for split pay: an advance confirmed late is the advance.
-      Future<int?> paid(TransactionRow x) async => !schedule.split
-          ? null
-          : (await (select(entries)..where(
-                      (e) =>
-                          e.transactionId.equals(x.id) &
-                          e.accountId.equals(p.accountId),
-                    ))
-                    .getSingleOrNull())
-                ?.amountMinor;
-      final planned = [
-        for (final x in linked)
-          x.scheduled
-              ? parseDateKey(x.date)
-              : schedule.plannedFor(parseDateKey(x.date), paid: await paid(x)),
-      ];
-      final latest = planned.fold<DateTime?>(
-        came,
-        (m, d) => m == null || d.isAfter(m) ? d : m,
-      );
-      final yesterday = DateTime(t.year, t.month, t.day - 1);
-      final from = latest == null || latest.isBefore(yesterday)
-          ? yesterday
-          : latest;
-      final date = schedule.nextAfter(from);
-      // A pay that has ended has no payday left to schedule.
-      if (date == payNever) continue;
-      final amount = schedule.amountOn(date);
-      created.add(
-        await postTransaction(
-          date: date,
-          payee: p.payee,
-          scheduled: true,
-          payScheduleId: p.id,
-          // The same payday on every computer that schedules it.
-          shared: SharedKey('payday', '${p.id}|${dateKey(date)}'),
-          how: MadeHow.scheduled,
-          lines: [
-            (
-              accountId: p.accountId,
-              amount: amount,
-              cleared: Cleared.uncleared,
+  /// nothing at all, from today. A payday whose paycheck the person typed
+  /// ahead is waiting already. Returns what it scheduled, for undo.
+  Future<List<int>> ensurePaydays(DateTime today, {int? only}) =>
+      transaction(() async {
+        final created = <int>[];
+        final t = dateOnly(today);
+        final todayKey = dateKey(t);
+        final said = await _saidPaydays();
+        final rows =
+            await (select(paySchedules)..where(
+                  (p) =>
+                      p.deletedAt.isNull() &
+                      (only == null ? const Constant(true) : p.id.equals(only)),
+                ))
+                .get();
+        for (final p in rows) {
+          final category = await (select(
+            accounts,
+          )..where((a) => a.id.equals(p.categoryId))).getSingle();
+          final account = await (select(
+            accounts,
+          )..where((a) => a.id.equals(p.accountId))).getSingle();
+          // Nothing lands in an account or category that's gone or put away.
+          if (category.deletedAt != null ||
+              account.deletedAt != null ||
+              category.archivedAt != null ||
+              account.archivedAt != null) {
+            continue;
+          }
+          final linked = await (select(
+            transactions,
+          )..where((x) => x.payScheduleId.equals(p.id))).get();
+          if (linked.any(
+            (x) =>
+                x.deletedAt == null &&
+                x.scheduled &&
+                !said.containsKey(x.id) &&
+                x.date.compareTo(todayKey) >= 0,
+          )) {
+            continue;
+          }
+          final schedule = _schedule(p);
+          // What came, for split pay: an advance confirmed late is the advance.
+          Future<int?> paid(TransactionRow x) async => !schedule.split
+              ? null
+              : (await (select(entries)..where(
+                          (e) =>
+                              e.transactionId.equals(x.id) &
+                              e.accountId.equals(p.accountId),
+                        ))
+                        .getSingleOrNull())
+                    ?.amountMinor;
+          // Typed ahead, for any payday: the ones before it still come.
+          final typed = {
+            for (final x in linked)
+              if (x.scheduled && said[x.id] != null)
+                schedule.plannedFor(said[x.id]!): x,
+          };
+          final planned = [
+            for (final x in linked)
+              if (!x.scheduled && said[x.id] != null)
+                schedule.plannedFor(said[x.id]!)
+              else if (!typed.containsValue(x))
+                x.scheduled
+                    ? parseDateKey(x.date)
+                    : schedule.plannedFor(
+                        parseDateKey(x.date),
+                        paid: await paid(x),
+                      ),
+          ];
+          final latest = planned.fold<DateTime?>(
+            null,
+            (m, d) => m == null || d.isAfter(m) ? d : m,
+          );
+          final yesterday = DateTime(t.year, t.month, t.day - 1);
+          final from = latest == null || latest.isBefore(yesterday)
+              ? yesterday
+              : latest;
+          var date = schedule.nextAfter(from);
+          var waits = false;
+          while (typed.containsKey(date)) {
+            final x = typed[date]!;
+            if (x.deletedAt == null && x.date.compareTo(todayKey) >= 0) {
+              waits = true;
+              break;
+            }
+            date = schedule.nextAfter(date);
+          }
+          // A pay that has ended has no payday left to schedule.
+          if (waits || date == payNever) continue;
+          final amount = schedule.amountOn(date);
+          created.add(
+            await postTransaction(
+              date: date,
+              payee: p.payee,
+              scheduled: true,
+              payScheduleId: p.id,
+              // The same payday on every computer that schedules it.
+              shared: SharedKey('payday', '${p.id}|${dateKey(date)}'),
+              how: MadeHow.scheduled,
+              lines: [
+                (
+                  accountId: p.accountId,
+                  amount: amount,
+                  cleared: Cleared.uncleared,
+                ),
+                (
+                  accountId: p.categoryId,
+                  amount: -amount,
+                  cleared: Cleared.uncleared,
+                ),
+              ],
             ),
-            (
-              accountId: p.categoryId,
-              amount: -amount,
-              cleared: Cleared.uncleared,
-            ),
-          ],
-        ),
-      );
-    }
-    return created;
-  });
+          );
+        }
+        return created;
+      });
 
   // ---------- categories ----------
 
@@ -9366,7 +9276,18 @@ class AppDatabase extends _$AppDatabase {
         }
         if (asPay) {
           // In the payday's place, as a pay picked from a row's dropdown.
-          final took = await _takePayday(added.last, account, pay, today);
+          final after = {
+            if (e.payday case final day?)
+              incomePaydayKey(added.last): dateKey(day),
+          };
+          final before = await sayPreferences(after);
+          final took = await _takePayday(
+            added.last,
+            account,
+            pay,
+            today,
+            payday: e.payday,
+          );
           paychecks.add(
             PayTaken(
               transactionId: added.last,
@@ -9377,9 +9298,24 @@ class AppDatabase extends _$AppDatabase {
               categoryBefore: const {},
               removed: took.removed,
               created: took.created,
-              replaced: took.replaced,
+              saidBefore: before,
+              saidAfter: after,
             ),
           );
+        } else if (toIncome) {
+          // Extra money, with where it came from; or not asked on the phone
+          // (one from before it asked), so asked on its row here.
+          final paid =
+              await (select(paySchedules)..where(
+                    (p) => p.accountId.equals(account) & p.deletedAt.isNull(),
+                  ))
+                  .get();
+          await _setPreferences({
+            if (e.extra case final from?)
+              incomeExtraKey(added.last): from
+            else if (paid.isNotEmpty)
+              incomeAskKey(added.last): incomeNoPay,
+          });
         }
         entries.add(e.id);
       }
@@ -11036,7 +10972,6 @@ class AppDatabase extends _$AppDatabase {
                   categoryBefore: const {},
                   removed: taken.removed,
                   created: taken.created,
-                  replaced: taken.replaced,
                 ),
               );
             }

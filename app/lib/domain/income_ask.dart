@@ -1,0 +1,191 @@
+import 'ledger.dart';
+import 'pay.dart';
+
+// "Is this your expected paycheck, or extra money?" (owner, 2026-12-26:
+// "This should take the guess work out of it. If they enter anything under
+// income for a given source, they should be asked if it's extra money or the
+// expected paycheck"). Two facts about a row of income, kept apart: where it
+// came from, and whether it is the paycheck expected on a payday. The
+// paycheck is the row's pay ([RegisterRow.payScheduleId]); the rest is said
+// by a setting on the row, by its id.
+
+/// A paycheck typed by hand: the payday it is, whatever day it is dated.
+/// The app's own scheduled payday has none, and is on its day.
+const incomePaydayPrefix = 'income.payday.';
+String incomePaydayKey(int txnId) => '$incomePaydayPrefix$txnId';
+
+/// Extra money: the id of the pay it came from ("a bonus from Altan Gadas,
+/// but not a scheduled paycheck"), or [incomeNoPay].
+const incomeExtraPrefix = 'income.extra.';
+String incomeExtraKey(int txnId) => '$incomeExtraPrefix$txnId';
+
+/// A row already in that was marked as income and is still to be asked
+/// about, with where it came from as [incomeExtraKey] has it.
+const incomeAskPrefix = 'income.ask.';
+String incomeAskKey(int txnId) => '$incomeAskPrefix$txnId';
+
+/// Income from none of the pays set up: a gift.
+const incomeNoPay = '0';
+
+/// The setting's word for a pay, or for none.
+String incomeSource(int? payId) => payId == null ? incomeNoPay : '$payId';
+
+/// The payday [txnId] was said to be the paycheck of, or null.
+DateTime? saidPayday(Map<String, String> prefs, int txnId) =>
+    switch (prefs[incomePaydayKey(txnId)]) {
+      final key? => parseDateKey(key),
+      null => null,
+    };
+
+/// The payday [row], a paycheck of [pay], is: the one it was said to be,
+/// else the nearest to its date. Said before the pay's days were changed, it
+/// is the nearest of the new ones.
+DateTime paydayOf(LedgerData data, PaySchedule pay, RegisterRow row) =>
+    switch (saidPayday(data.prefs, row.txnId)) {
+      final said? => pay.plannedFor(said),
+      null => pay.plannedFor(row.date, paid: row.amount),
+    };
+
+/// The pay [row]'s money came from: its paycheck, extra money from it, or
+/// still to be asked which.
+int? incomeFrom(LedgerData data, RegisterRow row) =>
+    row.payScheduleId ??
+    (row.isIncome
+        ? data
+              .payScheduleById(
+                int.tryParse(
+                  data.prefs[incomeExtraKey(row.txnId)] ??
+                      data.prefs[incomeAskKey(row.txnId)] ??
+                      '',
+                ),
+              )
+              ?.id
+        : null);
+
+/// A paycheck the question offers: which pay's, on which payday.
+typedef IncomeChoice = ({PaySchedule pay, DateTime payday});
+
+/// The paychecks income of [amount] on [date] into [accountId] could be:
+/// for each pay that goes into it (only [from], when the person said which),
+/// the payday nearest to the date, or the one after it when that one's pay
+/// has come. Empty when nothing is expected there, so nothing is asked.
+///
+/// [but]: the row itself, when it is in the ledger already. [taken]:
+/// paydays, by pay, answered for on this phone and not in the ledger yet.
+List<IncomeChoice> incomeChoices(
+  LedgerData data, {
+  required int accountId,
+  required DateTime date,
+  required DateTime today,
+  int? amount,
+  int? from,
+  int? but,
+  Set<(int, DateTime)> taken = const {},
+}) {
+  final pays = [
+    for (final p in data.paySchedules)
+      if (p.accountId == accountId && (from == null || p.id == from)) p,
+  ];
+  if (pays.isEmpty) return const [];
+  final register = data.registerFor(accountId);
+  final ahead = dateOnly(date).isAfter(dateOnly(today));
+  return [
+    for (final p in pays)
+      if (() {
+            final came = {
+              for (final (id, day) in taken)
+                if (id == p.id) day,
+              for (final r in register.posted)
+                if (r.payScheduleId == p.id && r.txnId != but)
+                  paydayOf(data, p, r),
+              // One typed ahead holds its payday against another typed
+              // ahead; money that is in is that same paycheck, arrived.
+              if (ahead)
+                for (final r in register.scheduled)
+                  if (r.payScheduleId == p.id && r.txnId != but)
+                    if (saidPayday(data.prefs, r.txnId) case final said?)
+                      p.plannedFor(said),
+            };
+            final near = p.plannedFor(date, paid: amount);
+            if (!came.contains(near)) return near;
+            final next = p.nextAfter(near);
+            return next == payNever || came.contains(next) ? null : next;
+          }()
+          case final payday?)
+        (pay: p, payday: payday),
+  ];
+}
+
+/// What to ask about [row], or empty when there is nothing to: income typed
+/// ahead that nobody has said is the paycheck or extra, or income marked on
+/// a row already in ([incomeAskKey]).
+List<IncomeChoice> incomeAsked(
+  LedgerData data,
+  RegisterRow row, {
+  required DateTime today,
+}) {
+  final ask = data.prefs[incomeAskKey(row.txnId)];
+  if (row.payScheduleId != null ||
+      row.planCategoryId != null ||
+      row.projected ||
+      !row.isIncome ||
+      !(row.scheduled || ask != null) ||
+      data.prefs.containsKey(incomeExtraKey(row.txnId))) {
+    return const [];
+  }
+  return incomeChoices(
+    data,
+    accountId: row.accountId,
+    date: row.date,
+    today: today,
+    amount: row.amount,
+    from: data.payScheduleById(int.tryParse(ask ?? ''))?.id,
+    but: row.txnId,
+  );
+}
+
+/// [rows] scheduled in an account, without income still to be asked about:
+/// it may be the paycheck already expected, and counting both would show
+/// more money than there is.
+List<RegisterRow> withoutAsked(
+  LedgerData data,
+  List<RegisterRow> rows, {
+  required DateTime today,
+}) => data.paySchedules.isEmpty
+    ? rows
+    : [
+        for (final r in rows)
+          if (incomeAsked(data, r, today: today).isEmpty) r,
+      ];
+
+/// [rows] without the paydays whose pay may be in already: money in the
+/// account that is still to be asked about. Of two it could be, the larger.
+/// The paydays after them are worked out from [rows] first.
+List<RegisterRow> withoutMaybeIn(
+  LedgerData data,
+  int accountId,
+  List<RegisterRow> rows, {
+  required DateTime today,
+}) {
+  if (data.paySchedules.isEmpty ||
+      !data.prefs.keys.any((k) => k.startsWith(incomeAskPrefix))) {
+    return rows;
+  }
+  final maybe = <(int, DateTime)>{};
+  for (final r in data.registerFor(accountId).posted) {
+    final asked = incomeAsked(data, r, today: today);
+    if (asked.isEmpty) continue;
+    final most = asked.reduce(
+      (a, b) => b.pay.amountOn(b.payday) > a.pay.amountOn(a.payday) ? b : a,
+    );
+    maybe.add((most.pay.id, most.payday));
+  }
+  return [
+    for (final r in rows)
+      if (data.payScheduleById(r.payScheduleId) case final p?
+          when r.amount > 0 && maybe.contains((p.id, paydayOf(data, p, r))))
+        ...const <RegisterRow>[]
+      else
+        r,
+  ];
+}

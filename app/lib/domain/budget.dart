@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'income_ask.dart';
 import 'ledger.dart';
 import 'money.dart';
 import 'pay.dart';
@@ -3081,6 +3082,8 @@ Map<int, int> _payTied(
       for (final p in data.paySchedules)
         if (x.entries.any((e) => e.accountId == p.categoryId)) p,
     ];
+    // Extra money, a bonus: it came, and the pay is still due.
+    if (data.prefs.containsKey(incomeExtraKey(x.id))) continue;
     if (mine.isEmpty) continue;
     for (final e in x.entries) {
       if (e.amount <= 0 || moneyAt[e.accountId] == null) continue;

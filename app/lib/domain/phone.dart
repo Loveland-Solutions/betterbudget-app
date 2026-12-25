@@ -7,6 +7,7 @@ import 'budget.dart';
 import 'budget_amounts.dart'
     show AssignRoom, OnceAssigned, RoomIs, assignRoomOf, onceAssigned;
 import 'forecast.dart' show goalStillExpected;
+import 'income_ask.dart';
 import 'ledger.dart';
 import 'money.dart';
 import 'pay.dart';
@@ -545,7 +546,18 @@ class PhoneEntry {
     this.lines = const [],
     this.remember = false,
     this.memo,
+    this.payday,
+    this.extra,
   });
+
+  /// "Expected paycheck": the payday this is the pay of; [categoryId] says
+  /// whose ([phonePayId]).
+  final DateTime? payday;
+
+  /// "Extra money": what it came from, as [incomeSource] has it.
+  /// [categoryId] is then [phoneIncomeId], so a computer from before the
+  /// question takes it in as Income and still expects the paycheck.
+  final String? extra;
 
   /// What she wrote under Memo (#386): the row's memo once taken in. Null
   /// when nothing was.
@@ -577,6 +589,8 @@ class PhoneEntry {
     lines: lines,
     remember: remember,
     memo: memo,
+    payday: payday,
+    extra: extra,
   );
 
   /// The same entry with a category made on the phone named by the
@@ -591,6 +605,8 @@ class PhoneEntry {
     madeAt: madeAt,
     remember: remember,
     memo: memo,
+    payday: payday,
+    extra: extra,
     lines: [
       for (final l in lines)
         (
@@ -1481,7 +1497,10 @@ List<PhoneEntry> ownEntriesOf(LedgerData data, Set<int> ids, String device) {
             ? phoneSplitId
             : to != null
             ? '${to.accountId}'
+            : data.payScheduleById(t.payScheduleId) != null
+            ? phonePayId(t.payScheduleId!)
             : category(others.single),
+        extra: data.prefs[incomeExtraKey(t.id)],
         accountId: '${account.accountId}',
         payee: to != null ? '' : t.payee ?? '',
         amountMinor: account.amount,

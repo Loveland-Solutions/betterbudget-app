@@ -1303,14 +1303,6 @@
   "planIncomeUncategorized": "Өөр {amount} орж ирсэн ч Ангилаагүй хэвээр байна: энд тооцохын тулд Орлого-д ангилна уу.",
   "planIncomeLine": "Орлого: {amounts}",
   "rowsNewCategoryRefundNote": "Орсон мөнгө {category} ангилалд буцаалт болж тооцогдоно. Орлого бол Орлого-г сонгоно.",
-  "ledgerPayReplaced": "{count, plural, =1{гараар товлосон орлогыг орлууллаа} other{гараар товлосон {count} орлогыг орлууллаа}}",
-  "ledgerPayCountedOnce": "{date} өдрийн орлого тул нэг удаа тооцлоо",
-  "ledgerPayAlreadyExpected": "{date} өдөр {amount} орохоор аль хэдийн тооцсон",
-  "ledgerPayItsExtra": "Энэ нэмэлт орлого",
-  "ledgerPayItsTheSame": "Энэ яг тэр орлого",
-  "ledgerPayCountedAs": "{date} өдрийн орлого тул нэг удаа тооцлоо",
-  "ledgerPayInAlready": "{date} өдрийн орлого аль хэдийн орсон тул энэ нь түүн дээр нэмэгдлээ",
-  "ledgerPayCountedBesides": "{date} өдрийн орлогоос тусад нь тооцлоо",
   "setupYourAccounts": "Таны дансууд",
   "setupAddTracked": "Хөтлөхийг хүсэж байгаа дансуудаа нэмээрэй.",
   "setupNeverConnects": "BetterBudget таны банктай хэзээ ч холбогдохгүй. Банкны апп дээр харагдаж байгаа дүнг та өөрөө оруулна.",
@@ -2309,5 +2301,10 @@
   "barsBack": "Гүйлгээ рүү буцах",
   "barsOwed": "{name}: төлөөгүй өр",
   "barsPutAside": "Дараа хэрэглэхээр хойш тавьсан: {names}",
-  "barsFromPutAside": "Хойш тавьсан мөнгөнөөс: {names}"
+  "barsFromPutAside": "Хойш тавьсан мөнгөнөөс: {names}",
+  "incomeAsk": "Энэ хүлээж байсан цалин уу, эсвэл нэмэлт мөнгө үү?",
+  "incomeExtra": "Нэмэлт мөнгө",
+  "incomeExpected": "Хүлээж байсан цалин, {date}",
+  "incomeExpectedFrom": "Хүлээж байсан цалин ({name}), {date}",
+  "incomeIsPaycheck": "Энэ таны цалин, {date}"
 }

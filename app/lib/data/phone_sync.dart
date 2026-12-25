@@ -29,6 +29,7 @@ import '../domain/budget.dart'
 import '../domain/budget_amounts.dart';
 import '../domain/combine.dart' show Ask, Pick;
 import '../domain/forecast.dart' show ForecastSpan;
+import '../domain/income_ask.dart';
 import '../domain/ledger.dart'
     show
         AccountRole,
@@ -68,13 +69,11 @@ import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
 import '../domain/setup.dart' show SetupKeys;
 import '../domain/sync.dart'
     show PersonAct, SyncKeys, actOp, appliedMarkerOp, sharedRowId;
-import '../domain/typed_pay.dart';
 import 'account_edit.dart';
 import 'backup.dart';
 import 'cloud_folder.dart';
 import 'database.dart'
     show
-        PayTaken,
         AppDatabase,
         BillsOwed,
         CategoryMoney,
@@ -200,6 +199,16 @@ class PhoneMoveRow extends PhoneRowAct {
   final int txn;
   final int from;
   final int to;
+}
+
+/// "Expected paycheck, 09.25" (`income_ask.dart`): the row is [pay]'s
+/// paycheck of [payday], and takes that payday's place.
+class PhoneExpectedPaycheck extends PhoneRowAct {
+  const PhoneExpectedPaycheck(this.txn, this.account, this.pay, this.payday);
+  final int txn;
+  final int account;
+  final int pay;
+  final DateTime payday;
 }
 
 /// No bill this time (#527): a category's scheduled bill, due [date], is
@@ -334,13 +343,11 @@ typedef PhonePayDraft = ({
 });
 
 /// A regular income saved on the Income page (#528), new when [id] is null,
-/// written as the computer's `_applyPay` writes it. [replaced] is filled in
-/// by the ledger: how many rows of the person's own it took over.
+/// written as the computer's `_applyPay` writes it.
 class PhoneSavePay extends PhoneRowAct {
   PhoneSavePay(this.id, this.draft);
   final int? id;
   final PhonePayDraft draft;
-  int replaced = 0;
 }
 
 /// A regular income stopped (#528). The categories budgeted by its pay
@@ -1602,6 +1609,7 @@ class PhoneSync implements PhoneLedgerSource {
       today: now,
     );
     final remembered = await _remember(db, edit);
+    if (edit.counter != null) await _askIncome(db, edit, now);
     final after = await db.snapshot(edit.txn);
     return (
       snapshot: await asItStands(now),
@@ -1610,6 +1618,43 @@ class PhoneSync implements PhoneLedgerSource {
       remembered: remembered,
       owed: owed,
     );
+  }
+
+  /// A row now under Income, by its edit or as it came: whether it's the
+  /// expected paycheck is asked on it, unless it was answered. Left as it
+  /// is by Undo, which takes the row out of Income or back to Scheduled,
+  /// where it is asked about anyway.
+  Future<void> _askIncome(
+    AppDatabase db,
+    PhoneRowEdit edit,
+    DateTime now,
+  ) async {
+    final data = await db.loadLedger();
+    final row = data
+        .registerFor(edit.account)
+        .posted
+        .where((r) => r.txnId == edit.txn)
+        .firstOrNull;
+    if (row == null || !row.isIncome || row.payScheduleId != null) return;
+    if (edit.counter == null &&
+        data.prefs.containsKey(incomeExtraKey(row.txnId))) {
+      return;
+    }
+    if (incomeChoices(
+      data,
+      accountId: edit.account,
+      date: row.date,
+      today: dateOnly(now),
+      amount: row.amount,
+      but: row.txnId,
+    ).isEmpty) {
+      return;
+    }
+    await db.sayPreferences({
+      incomeExtraKey(row.txnId): null,
+      incomeAskKey(row.txnId):
+          data.prefs[incomeAskKey(row.txnId)] ?? incomeNoPay,
+    });
   }
 
   /// The box under the row: the category the row is in is remembered for
@@ -1629,20 +1674,6 @@ class PhoneSync implements PhoneLedgerSource {
   Future<PhoneActed> confirmRow(PhoneRowConfirm confirm, DateTime now) async {
     final db = await _ledger();
     final edit = confirm.edit;
-    // Pay typed ahead has come: whose paycheck it is (#867).
-    final was = await db.loadLedger();
-    final row = was
-        .registerFor(edit.account)
-        .scheduled
-        .where((r) => r.txnId == edit.txn)
-        .firstOrNull;
-    final arriving =
-        row == null || (edit.counter != null && edit.counter != row.categoryId)
-        ? null
-        : payArriving(was, row, today: now);
-    // A payday the app scheduled, and the row typed by hand for it (#877).
-    final beside = row == null ? null : typedBeside(was, row, today: now);
-    var typedGone = const <int>[];
     final before = await db.snapshot(edit.txn);
     final owedId = await db.editTransaction(
       transactionId: edit.txn,
@@ -1657,32 +1688,18 @@ class PhoneSync implements PhoneLedgerSource {
       keepOwed: confirm.keepOwed,
     );
     final remembered = await _remember(db, edit);
+    // Come before it was answered for: still asked.
+    if (confirm.paySchedule == null && confirm.planCategory == null) {
+      await _askIncome(db, edit, now);
+    }
     final after = await db.snapshot(edit.txn);
     // Only its own: confirming a bill never touches pay.
     var next = const <int>[];
     var nextBills = const <int>[];
     final schedule = confirm.paySchedule;
     final planned = confirm.planCategory;
-    PayTaken? paycheck;
-    if (arriving != null) {
-      try {
-        paycheck = await db.takeAsPay(
-          transactionId: edit.txn,
-          accountId: edit.account,
-          scheduleId: arriving.pay,
-          payday: arriving.payday,
-          today: now,
-        );
-      } catch (e) {
-        debugPrint('Taking it as the paycheck failed: $e');
-      }
-    }
-    final came = paycheck;
     if (schedule != null) {
       try {
-        if (beside != null) {
-          typedGone = await db.softDeleteMany([beside.txnId]);
-        }
         next = await db.ensurePaydays(now, only: schedule);
       } catch (e) {
         debugPrint('Scheduling the next payday failed: $e');
@@ -1701,10 +1718,8 @@ class PhoneSync implements PhoneLedgerSource {
         await db.transaction(() async {
           // The rule first: it may name a category the row's undo takes.
           if (remembered != null) await db.forgetRemembered(remembered);
-          if (came != null) await db.undoTakeAsPay(came);
           await db.dropPaydays(next);
           await db.dropPlanBills(nextBills);
-          await db.restoreMany(typedGone);
           await db.restoreSnapshot(before);
           if (owedId != null) await db.softDeleteMany([owedId]);
         });
@@ -1714,8 +1729,6 @@ class PhoneSync implements PhoneLedgerSource {
         await db.transaction(() async {
           await db.restoreSnapshot(after);
           if (owedId != null) await db.restoreMany([owedId]);
-          if (came != null) await db.redoTakeAsPay(came);
-          await db.softDeleteMany(typedGone);
           if (schedule != null) await db.bringBackPaydays(next, schedule);
           if (planned != null) await db.bringBackPlanBills(nextBills, planned);
           if (remembered != null) await db.redoRemembered(remembered);
@@ -1785,6 +1798,30 @@ class PhoneSync implements PhoneLedgerSource {
           },
           redo: () async {
             await db.redoMove(done);
+            return again();
+          },
+        );
+      case PhoneExpectedPaycheck(
+        :final txn,
+        :final account,
+        :final pay,
+        :final payday,
+      ):
+        final taken = await db.takeAsPay(
+          transactionId: txn,
+          accountId: account,
+          scheduleId: pay,
+          today: now,
+          payday: payday,
+        );
+        return (
+          snapshot: await again(),
+          undo: () async {
+            await db.undoTakeAsPay(taken);
+            return again();
+          },
+          redo: () async {
+            await db.redoTakeAsPay(taken);
             return again();
           },
         );
@@ -2398,7 +2435,6 @@ Future<PhoneActed> actOnPay(
         // longer holds. Undone together.
         if (wasNone != null) await db.setPreference(noPay, null);
       });
-      act.replaced = change.replaced.length;
       return (
         snapshot: await again(),
         undo: () async {

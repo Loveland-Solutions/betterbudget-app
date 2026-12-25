@@ -7994,54 +7994,6 @@ abstract class Words {
   /// **'Money in counts as a refund to {category}. If it’s income, pick Income.'**
   String rowsNewCategoryRefundNote(String category);
 
-  /// Toast after a pay schedule is saved, joined after "Pay saved · next payday …": the user's own scheduled rows for the same pay were taken over.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{replaced the income you scheduled by hand} other{replaced {count} incomes you scheduled by hand}}'**
-  String ledgerPayReplaced(int count);
-
-  /// Part of a toast, after " · ": income typed for a later day is the pay the app already expects on date, so it isn't counted twice.
-  ///
-  /// In en, this message translates to:
-  /// **'counted once, as your {date} income'**
-  String ledgerPayCountedOnce(String date);
-
-  /// Part of a toast, after " · ": income typed for a later day may be the pay the app already expects; amount and date are that pay's. The button ledgerPayItsTheSame follows.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} is already expected {date}'**
-  String ledgerPayAlreadyExpected(String amount, String date);
-
-  /// Button on the toast with ledgerPayCountedOnce: the money typed is besides the pay, so count both.
-  ///
-  /// In en, this message translates to:
-  /// **'It’s extra'**
-  String get ledgerPayItsExtra;
-
-  /// Button on the toast with ledgerPayAlreadyExpected: count the two once.
-  ///
-  /// In en, this message translates to:
-  /// **'It’s the same income'**
-  String get ledgerPayItsTheSame;
-
-  /// Toast after ledgerPayItsTheSame.
-  ///
-  /// In en, this message translates to:
-  /// **'Counted once, as your {date} income'**
-  String ledgerPayCountedAs(String date);
-
-  /// Part of a toast, after " · ": the scheduled income just confirmed was typed for a payday whose income had already come, so the money is now in the ledger twice unless it is Undone. date is that payday.
-  ///
-  /// In en, this message translates to:
-  /// **'your {date} income was in already, so this is on top of it'**
-  String ledgerPayInAlready(String date);
-
-  /// Toast after ledgerPayItsExtra.
-  ///
-  /// In en, this message translates to:
-  /// **'Counted on top of your {date} income'**
-  String ledgerPayCountedBesides(String date);
-
   /// Setup, first screen: the page heading.
   ///
   /// In en, this message translates to:
@@ -14160,6 +14112,36 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'From money put aside: {names}'**
   String barsFromPutAside(String names);
+
+  /// Asked when income is typed, or a row is marked as income, in an account that regular income goes into. Answered by the buttons beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this your expected paycheck, or extra money?'**
+  String get incomeAsk;
+
+  /// Button: this income isn't the scheduled paycheck (a bonus, a gift); the paycheck is still expected.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra money'**
+  String get incomeExtra;
+
+  /// Button: this income is the paycheck expected on that payday.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected paycheck, {date}'**
+  String incomeExpected(String date);
+
+  /// The same button when two regular incomes go into the account: name is the income's.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected paycheck from {name}, {date}'**
+  String incomeExpectedFrom(String name, String date);
+
+  /// Popup with Undo, after the Expected paycheck button.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your {date} paycheck'**
+  String incomeIsPaycheck(String date);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

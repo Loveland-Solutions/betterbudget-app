@@ -274,6 +274,19 @@ class _RegisterState extends State<_RegisterScreen>
   bool _waiting(RegisterRow r) =>
       _uncategorizedId != null && r.categoryId == _uncategorizedId;
 
+  /// "Income · Altan Gadas" when income is from a regular income that has a
+  /// name, its paycheck or not (owner, 2026-12-26).
+  String _categoryWords(Words t, RegisterRow r) {
+    final pay = r.isIncome ? incomeFrom(_data, r) : null;
+    final said = _payChoices(
+      t,
+      widget.store.snapshot,
+    ).where((c) => pay != null && c.id == phonePayId(pay)).firstOrNull?.name;
+    return said == null || said == t.rowsIncomePaycheck
+        ? rowCategory(t, r)
+        : said;
+  }
+
   bool _matches(Words t, RegisterRow r, String typed) {
     final want = typed.trim().toLowerCase();
     if (want.isEmpty) return true;
@@ -281,7 +294,7 @@ class _RegisterState extends State<_RegisterScreen>
     return [
       rowPayee(t, r),
       r.memo,
-      rowCategory(t, r),
+      _categoryWords(t, r),
       amount,
     ].any((s) => s.toLowerCase().contains(want));
   }
@@ -1007,7 +1020,7 @@ class _RegisterState extends State<_RegisterScreen>
     final account = widget.store.snapshot.accounts
         .where((a) => a.id == '${r.accountId}')
         .firstOrNull;
-    final category = rowCategory(t, r);
+    final category = _categoryWords(t, r);
     final line2 = all && account != null
         ? '$category · ${account.name}'
         : category;
@@ -1189,6 +1202,7 @@ class _RegisterState extends State<_RegisterScreen>
             ),
           // A bill isn't asked about in the middle of a reconcile.
           if (!reconciling) ..._paidLines(t, r),
+          if (!reconciling && !open) ..._incomeAsk(t, r),
         ],
       ),
     );
@@ -1206,6 +1220,42 @@ class _RegisterState extends State<_RegisterScreen>
     return open && _revealed == key
         ? KeyedSubtree(key: _revealKey, child: shown)
         : shown;
+  }
+
+  /// "Is this your expected paycheck, or extra money?" under income typed
+  /// ahead, or marked on a row already in.
+  List<Widget> _incomeAsk(Words t, RegisterRow r) {
+    final asks = incomeAsked(_data, r, today: dateOnly(widget.now()));
+    if (asks.isEmpty) return const [];
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+        child: _IncomeAnswers(
+          choices: asks,
+          named: (p) => payTitle(t, _data, p),
+          onExpected: (c) => unawaited(
+            _act(
+              r,
+              PhoneExpectedPaycheck(r.txnId, r.accountId, c.pay.id, c.payday),
+              t.incomeIsPaycheck(sayDate(t, c.payday)),
+              said: (_) => t.ledgerCouldntSave,
+            ),
+          ),
+          onExtra: () => unawaited(
+            _act(
+              r,
+              PhoneSetPrefs({
+                incomeExtraKey(r.txnId):
+                    _data.prefs[incomeAskKey(r.txnId)] ?? incomeNoPay,
+                incomeAskKey(r.txnId): null,
+              }),
+              t.incomeExtra,
+              said: (_) => t.ledgerCouldntSave,
+            ),
+          ),
+        ),
+      ),
+    ];
   }
 
   /// Under a scheduled bill a row already in may have paid, or under that
@@ -1498,11 +1548,6 @@ class _RegisterState extends State<_RegisterScreen>
   ) async {
     final t = context.t;
     final store = widget.store;
-    // What it does to income typed by hand (#877), from the ledger as it is.
-    final data = store.snapshot.data;
-    final day = dateOnly(widget.now());
-    final beside = data == null ? null : typedBeside(data, r, today: day);
-    final already = data == null ? null : payInAlready(data, r, today: day);
     final PhoneActed done;
     try {
       done = await store.confirmRow((
@@ -1543,8 +1588,6 @@ class _RegisterState extends State<_RegisterScreen>
                   ),
                   sayDate(t, r.date),
                 ),
-              if (beside != null) t.ledgerPayReplaced(1),
-              if (already != null) t.ledgerPayInAlready(sayDate(t, already)),
             ].join(' · '),
             style: onest(15, color: Mid.ink),
           ),

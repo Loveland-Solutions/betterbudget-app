@@ -1,5 +1,7 @@
+import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
+import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/ui/amount_input.dart';
 import 'package:betterbudget/ui/entry_row.dart' show startsFirst;
 import 'package:betterbudget/ui/ledger_screen.dart';
@@ -1634,5 +1636,166 @@ void main() {
       findsOneWidget,
     );
     await tidy(tester, db);
+  });
+
+  group('expected paycheck, or extra money? (owner, 2026-12-26)', () {
+    Finder field(String hint) => find.widgetWithText(TextField, hint);
+    late AppDatabase db;
+    late int checking, pay;
+
+    /// The demo ledger with one regular income, and none typed ahead.
+    Future<void> open(WidgetTester tester, {bool two = false}) async {
+      db = await pumpLedger(tester);
+      await tester.runAsync(() async {
+        final data = await db.loadLedger();
+        checking = data.balanceSheetAccounts.first.id;
+        await db.softDeleteMany([
+          for (final r in data.registerFor(checking).scheduled) r.txnId,
+        ]);
+        Future<int> regular(String name, int amount) async =>
+            (await db.savePaySchedule(
+              accountId: checking,
+              amount: amount,
+              rule: PayRule.monthly,
+              day1: 25,
+              payee: name,
+              today: DateTime(2026, 9, 16),
+            )).after.id;
+        pay = await regular('Altan Gadas', 200000000);
+        if (two) await regular('Nomin', 90000000);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> type(
+      WidgetTester tester, {
+      String date = '2026.09.24',
+      String amount = '+2000000',
+      String category = 'Income · Altan Gadas',
+    }) async {
+      await openEntry(tester);
+      await tester.enterText(field('2026.09.16').first, date);
+      await tester.enterText(field('New transaction — payee'), 'Altan Gadas');
+      await tester.enterText(field('Category'), category);
+      await tester.enterText(field('₮0.00'), amount);
+      await tester.pumpAndSettle();
+    }
+
+    Future<List<(DateTime, int, int?)>> scheduled(WidgetTester tester) async =>
+        [
+          for (final r in (await tester.runAsync(
+            db.loadLedger,
+          ))!.registerFor(checking).scheduled)
+            (r.date, r.amount, r.payScheduleId),
+        ];
+
+    testWidgets('the buttons take the place of Add; the paycheck takes its '
+        'payday’s place, once; ⌘Z', (tester) async {
+      await open(tester);
+      await type(tester);
+      await expectLater(
+        find.byType(LedgerScreen),
+        matchesGoldenFile('goldens/income_ask.png'),
+      );
+      expect(
+        find.text('Is this your expected paycheck, or extra money?'),
+        findsOneWidget,
+      );
+      expect(find.text('Add'), findsNothing);
+      expect(find.text('Cancel'), findsOneWidget);
+      // Spending isn't asked about.
+      await tester.enterText(field('Category'), 'Groceries');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('income-ask')), findsNothing);
+      expect(find.text('Add'), findsOneWidget);
+      await tester.enterText(field('Category'), 'Income · Altan Gadas');
+      await tester.pumpAndSettle();
+
+      await tapAndWrite(tester, find.text('Expected paycheck, 09.25'));
+      expect(find.text('This is your 09.25 paycheck'), findsOneWidget);
+      expect(await scheduled(tester), [
+        (DateTime(2026, 9, 24), 200000000, pay),
+      ]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await scheduled(tester), [
+        (DateTime(2026, 9, 25), 200000000, pay),
+      ]);
+      await tidy(tester, db);
+    }, tags: 'picture');
+
+    testWidgets('extra money: both stay, and it still says who it is from', (
+      tester,
+    ) async {
+      await open(tester);
+      await type(tester, amount: '+500000');
+      await tapAndWrite(tester, find.text('Extra money'));
+      expect(await scheduled(tester), [
+        (DateTime(2026, 9, 24), 50000000, null),
+        (DateTime(2026, 9, 25), 200000000, pay),
+      ]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scheduled').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Income · Altan Gadas'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('income-ask')), findsNothing);
+      await tidy(tester, db);
+    });
+
+    testWidgets('two incomes: a button for each, and only its own when '
+        'Category names one', (tester) async {
+      await open(tester, two: true);
+      await type(tester, category: 'Income');
+      expect(
+        find.text('Expected paycheck from Altan Gadas, 09.25'),
+        findsOneWidget,
+      );
+      expect(find.text('Expected paycheck from Nomin, 09.25'), findsOneWidget);
+      await tester.enterText(field('Category'), 'Income · Nomin');
+      await tester.pumpAndSettle();
+      expect(find.text('Expected paycheck, 09.25'), findsOneWidget);
+      await tidy(tester, db);
+    });
+
+    testWidgets('a missing amount is said, not saved', (tester) async {
+      await open(tester);
+      await type(tester, amount: '');
+      await tapAndWrite(tester, find.text('Extra money'));
+      expect(await scheduled(tester), hasLength(1));
+      expect(find.byKey(const ValueKey('income-ask')), findsOneWidget);
+      await tidy(tester, db);
+    });
+
+    testWidgets('typed before it was asked: asked on its row in Scheduled, '
+        'and still after it is confirmed', (tester) async {
+      await open(tester);
+      await tester.runAsync(() async {
+        await db.postSimple(
+          accountId: checking,
+          date: DateTime(2026, 9, 24),
+          today: DateTime(2026, 9, 16),
+          payee: 'Typed before',
+          counterAccountId: await db.incomeCategory(),
+          amount: 200000000,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('income-ask')), findsOneWidget);
+      await tester.tap(find.text('Confirm').first);
+      await tester.pumpAndSettle();
+      await tapAndWrite(tester, find.text('Confirm').last);
+      expect(find.byKey(const ValueKey('income-ask')), findsOneWidget);
+      await tapAndWrite(tester, find.text('Expected paycheck, 09.25'));
+      expect(find.byKey(const ValueKey('income-ask')), findsNothing);
+      expect(await scheduled(tester), [
+        (DateTime(2026, 10, 23), 200000000, pay),
+      ]);
+      await tidy(tester, db);
+    });
   });
 }

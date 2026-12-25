@@ -1,10 +1,9 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/pay.dart';
-import 'package:betterbudget/domain/typed_pay.dart';
 import 'package:betterbudget/import/mapping.dart' show ImportRow, importKeys;
 import 'package:betterbudget/ui/ledger_screen.dart';
-import 'package:betterbudget/ui/register.dart' show CategoryChip, RegisterPanel;
+import 'package:betterbudget/ui/register.dart' show CategoryChip;
 import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -933,7 +932,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Remember this for next time'), findsOneWidget);
-      // The row says whose paycheck it is, and the payday it was is gone.
+      // The row says whose money it is, and asks whether it's the paycheck.
+      expect(find.text('Income · Loveland Solutions'), findsOneWidget);
+      await tapAndWrite(tester, find.text('Expected paycheck, 09.25'));
+      expect(find.text('This is your 09.25 paycheck'), findsOneWidget);
+      expect(find.byKey(const ValueKey('income-ask')), findsNothing);
       expect(find.text('Income · Loveland Solutions'), findsOneWidget);
       final after = (await tester.runAsync(() => db.loadLedger()))!;
       expect(
@@ -963,6 +966,11 @@ void main() {
             .map((r) => r.date),
         [DateTime(2026, 9, 25)],
       );
+      expect(find.byKey(const ValueKey('income-ask')), findsOneWidget);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('income-ask')), findsNothing);
+      expect(find.text('Income · Loveland Solutions'), findsNothing);
 
       // Money out: the spending categories come first, Income last of
       // them (then the accounts, as in the editor's list, #654), and no
@@ -1251,10 +1259,12 @@ void main() {
         find.widgetWithText(TextField, 'Category'),
         'Income · Loveland Solutions',
       );
-      await tester.runAsync(() async {
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
+      // Enter goes to the answer: nothing is saved until one is chosen.
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+      expect(find.text('Add'), findsNothing);
+      expect(await coming(), [DateTime(2026, 9, 25)]);
+      await tapAndWrite(tester, find.text('Expected paycheck, 09.25'));
       await settle(tester);
       final data = (await tester.runAsync(() => db.loadLedger()))!;
       final row = data
@@ -1277,188 +1287,6 @@ void main() {
       await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
       await settle(tester);
       expect(await coming(), [DateTime(2026, 10, 23)]);
-      await tidy(tester, db);
-    });
-
-    testWidgets('pay typed ahead of its payday is said to be counted once, '
-        'or asked about; confirmed, it is the paycheck; ⌘Z (#867)', (
-      tester,
-    ) async {
-      final db = await pumpLedger(tester);
-      late int checking, pay;
-      await tester.runAsync(() async {
-        checking = (await db.loadLedger()).balanceSheetAccounts.first.id;
-        pay = (await db.savePaySchedule(
-          accountId: checking,
-          amount: 210000000,
-          rule: PayRule.monthly,
-          day1: 25,
-          name: 'Loveland Solutions',
-          today: DateTime(2026, 9, 16),
-        )).after.id;
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await tester.pumpAndSettle();
-      Future<LedgerData> data() async =>
-          (await tester.runAsync(() => db.loadLedger()))!;
-      Future<RegisterRow> row(String payee) async {
-        final all = (await data()).registerFor(checking);
-        return [
-          ...all.posted,
-          ...all.scheduled,
-        ].firstWhere((r) => r.payee == payee);
-      }
-
-      Future<String?> said(String payee) async =>
-          (await data()).prefs[payForKey((await row(payee)).txnId)];
-
-      Future<void> add(String payee, String amount, String category) async {
-        await openEntry(tester);
-        await tester.enterText(
-          find.byWidgetPredicate(
-            (w) => w is TextField && w.focusNode?.debugLabel == 'entry-date',
-          ),
-          '2026.09.24',
-        );
-        await tester.enterText(
-          find.widgetWithText(TextField, 'New transaction — payee'),
-          payee,
-        );
-        await tester.enterText(find.widgetWithText(TextField, '₮0.00'), amount);
-        await tester.tap(find.widgetWithText(TextField, 'Category'));
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.widgetWithText(TextField, 'Category'),
-          category,
-        );
-        await tester.runAsync(() async {
-          await tester.testTextInput.receiveAction(TextInputAction.done);
-          await Future<void>.delayed(const Duration(milliseconds: 300));
-        });
-        await settle(tester);
-      }
-
-      // The same amount: counted once, and they can say it's extra.
-      await add('Same', '+2100000', 'Income');
-      expect(
-        find.textContaining('counted once, as your 09.25 income'),
-        findsOneWidget,
-      );
-      await tapAndWait(tester, find.text('It’s extra'));
-      expect(find.text('Counted on top of your 09.25 income'), findsOneWidget);
-      expect(await said('Same'), payIsExtra);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-
-      // About its amount, from a name the pay doesn't have: asked.
-      await add('Near', '+2050000', 'Income');
-      expect(
-        find.textContaining('₮2,100,000 is already expected 09.25'),
-        findsOneWidget,
-      );
-      await tapAndWait(tester, find.text('It’s the same income'));
-      expect(find.text('Counted once, as your 09.25 income'), findsOneWidget);
-      expect(await said('Near'), '$pay');
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Unitel'));
-      await tester.pumpAndSettle();
-      await chord(tester, LogicalKeyboardKey.keyZ);
-      await settle(tester);
-      expect(await said('Near'), isNull);
-
-      // Picked by its name: nothing to ask.
-      final near = (await row('Near')).txnId;
-      await tester.runAsync(() => db.softDeleteMany([near]));
-      await settle(tester);
-      await add('Picked', '+2000000', 'Income · Loveland Solutions');
-      expect(
-        find.textContaining('counted once, as your 09.25 income'),
-        findsOneWidget,
-      );
-      expect(find.text('It’s extra'), findsNothing);
-      expect(await said('Picked'), '$pay');
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-
-      // Plain Income takes the pick back, and ⌘Z puts it again.
-      final picked = (await data())
-          .registerFor(checking)
-          .scheduled
-          .firstWhere((r) => r.payee == 'Picked');
-      final panel = tester.widget<RegisterPanel>(find.byType(RegisterPanel));
-      expect(panel.actions.payOf!(picked), pay);
-      final plain = (await data()).accounts[picked.categoryId]!;
-      await tester.runAsync(() async {
-        panel.actions.onSetCategory(picked, plain);
-        await Future<void>.delayed(const Duration(milliseconds: 400));
-      });
-      await settle(tester);
-      expect(await said('Picked'), isNull);
-      await chord(tester, LogicalKeyboardKey.keyZ);
-      await settle(tester);
-      expect(await said('Picked'), '$pay');
-
-      // It comes: the paycheck, and its payday isn't waiting beside it.
-      final others = [
-        for (final r in (await data()).registerFor(checking).scheduled)
-          if (r.payee != 'Picked' && r.payScheduleId == null) r.txnId,
-      ];
-      await tester.runAsync(() => db.softDeleteMany(others));
-      await settle(tester);
-      Future<List<(DateTime, int?)>> coming() async => [
-        for (final r in (await data()).registerFor(checking).scheduled)
-          (r.date, r.payScheduleId),
-      ];
-      final before = [
-        (DateTime(2026, 9, 24), null),
-        (DateTime(2026, 9, 25), pay),
-      ];
-      expect(await coming(), before);
-      await tester.tap(find.text('Confirm').first);
-      await tester.pumpAndSettle();
-      await tapAndWrite(tester, find.text('Confirm').last);
-      await settle(tester);
-      expect((await row('Picked')).payScheduleId, pay);
-      expect((await row('Picked')).scheduled, isFalse);
-      expect(await coming(), [(DateTime(2026, 10, 23), pay)]);
-      await chord(tester, LogicalKeyboardKey.keyZ);
-      await settle(tester);
-      expect(await coming(), before);
-      await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
-      await settle(tester);
-      expect((await row('Picked')).payScheduleId, pay);
-      expect(await coming(), [(DateTime(2026, 10, 23), pay)]);
-
-      // The app's own payday confirmed instead: the typed row goes with it,
-      // or confirming that too would add the income twice (#877).
-      await chord(tester, LogicalKeyboardKey.keyZ);
-      await settle(tester);
-      expect(await coming(), before);
-      await tester.tap(find.text('Scheduled').first);
-      await tester.pumpAndSettle();
-      // The app's own, a day after the typed one: above it or below.
-      final buttons = find.text('Confirm');
-      expect(buttons, findsNWidgets(2));
-      final typedY = tester.getCenter(find.text('Picked')).dy;
-      final own = [0, 1].firstWhere(
-        (i) => (tester.getCenter(buttons.at(i)).dy - typedY).abs() > 20,
-      );
-      await tester.tap(buttons.at(own));
-      await tester.pumpAndSettle();
-      await tapAndWrite(tester, own == 0 ? buttons.first : buttons.last);
-      await settle(tester);
-      expect(
-        find.textContaining('replaced the income you scheduled by hand'),
-        findsOneWidget,
-      );
-      expect(await coming(), [(DateTime(2026, 10, 23), pay)]);
-      await chord(tester, LogicalKeyboardKey.keyZ);
-      await settle(tester);
-      expect(await coming(), before);
-      await chord(tester, LogicalKeyboardKey.keyZ, shift: true);
-      await settle(tester);
-      expect(await coming(), [(DateTime(2026, 10, 23), pay)]);
       await tidy(tester, db);
     });
 

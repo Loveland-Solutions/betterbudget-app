@@ -93,6 +93,13 @@ void writePhoneInbox(File file, Uint8List? key, PhoneInbox inbox) {
         'made_at TEXT NOT NULL, category_id TEXT, '
         'held_minor INTEGER NOT NULL)',
       );
+      // What was answered about income: the paycheck of a payday, or extra
+      // money and where it's from (0.208.0). A computer from before takes
+      // the first as the pay's paycheck and the second as Income.
+      db.execute(
+        'CREATE TABLE entry_income (entry_id TEXT PRIMARY KEY, '
+        'payday TEXT, extra TEXT)',
+      );
       db.execute('BEGIN');
       db.execute('INSERT INTO phone VALUES (?)', [inbox.device]);
       for (final c in inbox.counts) {
@@ -144,6 +151,13 @@ void writePhoneInbox(File file, Uint8List? key, PhoneInbox inbox) {
         if (e.memo case final memo?) {
           db.execute('INSERT INTO entry_memos VALUES (?, ?)', [e.id, memo]);
         }
+        if (e.payday != null || e.extra != null) {
+          db.execute('INSERT INTO entry_income VALUES (?, ?, ?)', [
+            e.id,
+            e.payday == null ? null : dateKey(e.payday!),
+            e.extra,
+          ]);
+        }
         for (final l in e.lines) {
           db.execute('INSERT INTO entry_lines VALUES (?, ?, ?)', [
             e.id,
@@ -187,6 +201,8 @@ String phoneInboxSaying(PhoneInbox inbox) => jsonEncode([
       for (final l in e.lines) [l.categoryId, l.amountMinor],
       // Only when there is one: an entry from before says the same.
       if (e.memo case final memo?) ['memo', memo],
+      if (e.payday case final day?) ['payday', dateKey(day)],
+      if (e.extra case final from?) ['extra', from],
     ],
   for (final c in inbox.counts)
     [
@@ -222,6 +238,17 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
         if (has('entry_memos'))
           for (final r in db.select('SELECT * FROM entry_memos'))
             r['entry_id'] as String: r['memo'] as String,
+      };
+      final income = <String, ({DateTime? payday, String? extra})>{
+        if (has('entry_income'))
+          for (final r in db.select('SELECT * FROM entry_income'))
+            r['entry_id'] as String: (
+              payday: switch (r['payday'] as String?) {
+                final day? => parseDateKey(day),
+                null => null,
+              },
+              extra: r['extra'] as String?,
+            ),
       };
       final plans = <String, CategoryPlan>{};
       if (has('category_plans')) {
@@ -296,6 +323,8 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
               madeAt: DateTime.parse(r['made_at'] as String),
               lines: lines[r['id']] ?? const [],
               memo: memos[r['id']],
+              payday: income[r['id']]?.payday,
+              extra: income[r['id']]?.extra,
             ),
         ],
         counts: [
