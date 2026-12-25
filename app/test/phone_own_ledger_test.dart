@@ -67,7 +67,10 @@ void main() {
     expect(state.lastSeq, 0);
     // Only the ledger is left in its folder: no scratch copy.
     expect(
-      mine.dir.listSync().map((e) => e.path.split('/').last).toSet(),
+      mine.dir
+          .listSync()
+          .map((e) => e.path.split(RegExp(r'[/\\]')).last)
+          .toSet(),
       everyElement(startsWith(ledgerFileName)),
     );
   });
@@ -125,7 +128,7 @@ void main() {
       expect(keyOpens(mine.file, key), isTrue);
       // Only the ledger in its folder: nothing half-made.
       expect(
-        mine.dir.listSync().map((e) => e.path.split('/').last),
+        mine.dir.listSync().map((e) => e.path.split(RegExp(r'[/\\]')).last),
         everyElement(startsWith(ledgerFileName)),
       );
       expect(

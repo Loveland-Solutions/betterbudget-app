@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:betterbudget/data/database.dart';
-import 'package:betterbudget/data/system_region.dart' show appleLocale;
+import 'package:betterbudget/data/system_region.dart'
+    show appleLocale, windowsLocale;
 import 'package:betterbudget/domain/date_style.dart';
 import 'package:betterbudget/ui/date_format.dart';
 import 'package:betterbudget/ui/entry_row.dart'
@@ -122,6 +123,16 @@ void main() {
       expect(regionOf(said!), regionOf('${set.stdout}'.trim()));
     }
   }, skip: !Platform.isMacOS);
+
+  test('Windows says its Regional format', () {
+    // Windows' own tool reads the same setting Language & region writes.
+    final set = Process.runSync('powershell', [
+      '-NoProfile',
+      '-Command',
+      '(Get-Culture).Name',
+    ]);
+    expect(windowsLocale(), '${set.stdout}'.trim());
+  }, skip: !Platform.isWindows);
 
   test('what a style writes, it reads back, every day of a leap year', () {
     for (final s in DateStyle.values) {

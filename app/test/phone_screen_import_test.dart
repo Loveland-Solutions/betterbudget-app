@@ -641,7 +641,7 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('bb-locked');
       addTearDown(() => dir.deleteSync(recursive: true));
       dialogs.openPath = (File(
-        '${dir.path}/locked.xlsx',
+        '${dir.path}${Platform.pathSeparator}locked.xlsx',
       )..writeAsBytesSync(lockedXlsx())).path;
       store.registerRequest.value = bank;
       await tester.pumpAndSettle();

@@ -4,6 +4,7 @@
 
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
+import 'package:betterbudget/data/phone_inbox.dart' show PhoneNotKeptException;
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/combine.dart'
@@ -454,6 +455,121 @@ void main() {
     expect(store.waiting.single.amountMinor, -800000);
     expect(find.text('−₮9,500'), findsOneWidget);
   });
+
+  testWidgets('correcting a reconciled entry says why it stays, with what was '
+      'typed still there (#298)', (tester) async {
+    final store = await pumpPhone(tester);
+    await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
+    final first = store.waiting.single;
+    final row = first.withId('${phoneRowPrefix}7');
+    store
+      ..takeLocked = ((t) async => t.transactionIds.single == 7)
+      ..undoTake = ((_) async => fail('it is locked'))
+      ..snapshot = PhoneSnapshot(
+        madeAt: store.snapshot.madeAt,
+        accounts: store.snapshot.accounts,
+        categories: store.snapshot.categories,
+        taken: {
+          store.device: PhoneTaken(entries: {first.id}),
+        },
+        mine: [row],
+      );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('waiting-link')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('waiting-${row.id}')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(const ValueKey('pad-<')));
+    }
+    await typeOnPad(tester, '9000');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Reconciled · the date and amount match a bank statement'),
+      findsOneWidget,
+    );
+    expect(find.text('−₮9,000'), findsOneWidget);
+    expect(store.waiting, isEmpty);
+    expect(store.snapshot.mine.single.amountMinor, -800000);
+  });
+
+  testWidgets('with the phone’s storage full a deletion says it didn’t happen, '
+      'and the entry stays (#298)', (tester) async {
+    final store = await pumpPhone(tester);
+    await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
+    fillStorage(store);
+    await tester.tap(find.byKey(const ValueKey('waiting-link')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This wasn’t deleted because the phone’s storage is full. Keep the '
+        'app open, free up some space, then try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(store.waiting, hasLength(1));
+  });
+
+  test(
+    'a fix the phone has no room for leaves the entry it was for in the '
+    'ledger, and one the ledger won’t let go of isn’t kept twice (#298)',
+    () async {
+      PhoneEntry entry(String id, int minor) => PhoneEntry(
+        id: id,
+        categoryId: 'food',
+        accountId: 'tdb',
+        payee: 'UB Cab',
+        amountMinor: minor,
+        date: DateTime(2026, 10, 7),
+        madeAt: phoneNow,
+      );
+      final snapshot = previewSnapshot(phoneNow);
+      final store = PhoneStore(snapshot);
+      final undone = <PhoneTake>[];
+      var refuses = false;
+      store.undoTake = (t) async {
+        if (refuses) throw StateError('no');
+        undone.add(t);
+        return snapshot;
+      };
+      fillStorage(store);
+      await expectLater(
+        store.swap('${phoneRowPrefix}7', entry('new', -950000)),
+        throwsA(
+          isA<PhoneNotKeptException>().having(
+            (e) => e.storageFull,
+            'full',
+            true,
+          ),
+        ),
+      );
+      // The old row was never touched.
+      expect(undone, isEmpty);
+      expect(store.waiting, isEmpty);
+
+      var kept = <String>[];
+      store.keepIn = (inbox) => kept = [for (final e in inbox.entries) e.id];
+      refuses = true;
+      expect(
+        await store.swap('${phoneRowPrefix}7', entry('new', -950000)),
+        isFalse,
+      );
+      expect(kept, isEmpty);
+      expect(store.waiting, isEmpty);
+
+      refuses = false;
+      expect(
+        await store.swap('${phoneRowPrefix}7', entry('new', -950000)),
+        isTrue,
+      );
+      expect(undone.single.transactionIds, [7]);
+      expect(kept, ['new']);
+      expect(store.waiting.single.id, 'new');
+    },
+  );
 
   testWidgets('a waiting split opens with its lines, a return among them', (
     tester,

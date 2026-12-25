@@ -1,6 +1,7 @@
 // The phone screens (ADR 0005; ADR 0004 "Phone screens"): Ledger, where a
 // transaction is typed and its category picked or made, and Budget, what is
 // left in each category. Drawn on a 390 × 844 phone.
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' show Random;
 
@@ -27,6 +28,17 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import 'drawings/recorder.dart';
 import 'phone_harness.dart';
+
+/// A cloud folder with no signal: a write is never answered.
+class _SilentFolder extends FakeFolder {
+  bool silent = false;
+
+  @override
+  Future<void> write(String folder, String name, Uint8List bytes) {
+    silent = true;
+    return Completer<void>().future;
+  }
+}
 
 void main() {
   setUpPhoneTests();
@@ -999,8 +1011,8 @@ void main() {
       expect(sent().plan!.amount, 5000000);
     });
 
-    testWidgets('entries the phone can’t save go in the record once, '
-        'not at every try', (tester) async {
+    testWidgets('an entry the phone can’t save stays on the screen, which '
+        'says so, and goes in the record once (#298)', (tester) async {
       final keys = FakeKeys()..kept = deriveDataKey(RecoveryKey.generate());
       final folder = FakeFolder()..picked = 'drive:BetterBudget';
       final dir = phoneDir();
@@ -1017,12 +1029,58 @@ void main() {
         problems: problems,
       );
       // A folder where the phone's file goes: saving it fails.
-      Directory('${dir.path}/waiting/waiting.$phoneInboxExtension')
-          .createSync(recursive: true);
+      final inTheWay = Directory(
+        '${dir.path}/waiting/waiting.$phoneInboxExtension',
+      )..createSync(recursive: true);
       await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
-      await spendEntry(tester, 'Transport', '5000', 'ub', pick: 'UB Cab');
+      const says =
+          'This transaction wasn’t saved because the phone couldn’t store '
+          'it. Tap Save again.';
+      expect(find.text(says), findsOneWidget);
+      expect(find.textContaining('Saved'), findsNothing);
+      // Nothing waits: it would be gone once the app closed.
+      expect(find.byKey(const ValueKey('waiting-link')), findsNothing);
+      expect(find.text('−₮8,000'), findsOneWidget);
+      expect(find.text('UB Cab'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text(says), findsOneWidget);
       expect(folder.written, isEmpty);
-      expect(problems.recent.single.message, startsWith('Couldn’t save'));
+      expect(problems.recent.single.message, says);
+      // Half a file isn't left behind to take up room.
+      expect(File('${inTheWay.path}.tmp').existsSync(), isFalse);
+
+      // Once there is room, the same Save puts it in, once.
+      inTheWay.deleteSync();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text(says), findsNothing);
+      expect(find.text('Saved · UB Cab −₮8,000.00'), findsOneWidget);
+      expect(find.text('1 entry isn’t on your computer yet'), findsOneWidget);
+      expect(
+        PhoneOutbox(
+          Directory('${dir.path}/waiting'),
+          keys.kept!,
+        ).load().entries.single.amountMinor,
+        -800000,
+      );
+    });
+
+    testWidgets('a folder that never answers doesn’t hold up a change to what '
+        'the phone has (#298)', (tester) async {
+      final folder = _SilentFolder()..picked = 'drive:BetterBudget';
+      await start(
+        tester,
+        keys: FakeKeys()..kept = deriveDataKey(RecoveryKey.generate()),
+        folder: folder,
+      );
+      await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
+      expect(folder.silent, isTrue);
+      final store = tester.widget<PhoneHome>(find.byType(PhoneHome)).store;
+      var settled = false;
+      unawaited(store.settle!().then((_) => settled = true));
+      await tester.pump();
+      expect(settled, isTrue);
     });
 
     testWidgets('the folder is looked at every half minute while the app is '
