@@ -95,7 +95,7 @@ import '../../import/mapping.dart';
 import '../../import/sheet.dart';
 import '../../data/problem_log.dart';
 import '../../data/report_problem.dart';
-import '../../domain/budget_amounts.dart' show billSwitches;
+import '../../domain/budget_amounts.dart' show RoomIs, billSwitches;
 import '../../domain/account_move.dart';
 import '../../domain/budget.dart';
 import '../../domain/forecast.dart';
@@ -685,6 +685,7 @@ class PhoneStore extends ChangeNotifier {
     CategoryType? type,
     bool outOfMonth = false,
     int? paysLoan,
+    Importance importance = Importance.mustHave,
   }) {
     final already = categoryNamed(categories, name);
     if (already != null) return already;
@@ -700,6 +701,7 @@ class PhoneStore extends ChangeNotifier {
       type: type,
       outOfMonth: outOfMonth,
       paysLoan: paysLoan,
+      importance: importance,
       // A bill's date shows here as the computer's bills do.
       due: plan?.kind == PlanKind.byDate ? plan?.due : null,
     );
@@ -722,6 +724,7 @@ class PhoneStore extends ChangeNotifier {
     CategoryPlan? plan,
     String? paidFromId,
     CategoryType? type,
+    Importance importance = Importance.mustHave,
   }) {
     final at = _made.indexWhere((c) => c.id == id);
     if (at < 0) return false;
@@ -735,6 +738,7 @@ class PhoneStore extends ChangeNotifier {
       plan: plan,
       paidFromId: paidFromId,
       type: type,
+      importance: importance,
       due: plan?.kind == PlanKind.byDate ? plan?.due : null,
       // What it was made for stays: a card it pays, a goal left out.
       paysLoan: was.paysLoan,
@@ -2325,6 +2329,15 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                                       ),
                                     ),
                               left: leftNow(category, store.waiting),
+                              free:
+                                  snapshot.sums
+                                      .map((s) => s.pool)
+                                      .where(
+                                        (p) => p.currency == category.currency,
+                                      )
+                                      .firstOrNull
+                                      ?.notAssigned ??
+                                  0,
                               spent: spentNow(category, store.waiting),
                               onAdd: () => widget.onCategory(category),
                               onMove: () => _openMove(
@@ -3683,6 +3696,7 @@ class _OpenBudgetRow extends StatefulWidget {
     required this.category,
     required this.fromHead,
     required this.left,
+    required this.free,
     required this.spent,
     required this.onAdd,
     required this.onAssign,
@@ -3695,6 +3709,9 @@ class _OpenBudgetRow extends StatefulWidget {
   /// Assigned for what it brought in, shown when that isn't nothing.
   final String fromHead;
   final int left;
+
+  /// What the sum at the top says is left to assign in its currency.
+  final int free;
   final int spent;
   final VoidCallback onAdd;
 
@@ -3809,11 +3826,21 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
                 : 0,
           );
     // No more than there is to assign (#858).
-    final give = min(rest, c.room.most);
+    final room = roomNow(c, left: widget.left, free: widget.free);
+    final give = min(rest, room.most);
+    final overspent = c.overAt(widget.left)
+        ? -widget.left - (c.goalAfter?.over ?? 0)
+        : 0;
+    final covers =
+        _inLedger &&
+        planned != null &&
+        c.tone == RowTone.short &&
+        room.of == RoomIs.covers &&
+        give > 0;
     final limit = assignLimitSays(
       t,
       rest: rest,
-      room: c.room,
+      room: room,
       currency: c.currency,
     );
     return Padding(
@@ -3875,8 +3902,52 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
           figure('spent', t.planSpent, widget.spent),
           const SizedBox(height: 6),
           figure('left', t.budgetAvailable, widget.left),
+          // Overspent with nothing left to assign: the button that covers
+          // it, and what it does (owner, 2026-12-26, #871).
+          if (covers) ...[
+            const SizedBox(height: 14),
+            FilledButton(
+              key: ValueKey('open-planned-${c.id}'),
+              onPressed: () => _assign(c.assignedMinor + give),
+              style: FilledButton.styleFrom(
+                backgroundColor: Mid.blue,
+                foregroundColor: Mid.onAccent,
+                minimumSize: const Size.fromHeight(44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                textStyle: onest(16, weight: 600),
+              ),
+              child: Text(
+                t.budgetAssignButton(
+                  formatGlance(
+                    give,
+                    up: give >= overspent,
+                    currency: c.currency,
+                  ),
+                ),
+              ),
+            ),
+            if (coverSays(
+                  t,
+                  give: give,
+                  overspent: overspent,
+                  left: widget.free,
+                  currency: c.currency,
+                )
+                case final says?)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  says,
+                  key: ValueKey('open-cover-says-${c.id}'),
+                  textAlign: TextAlign.center,
+                  style: onest(13, height: 1.4, color: Mid.ink2),
+                ),
+              ),
+          ],
           // What the gold says, and the button that does it (#856).
-          if (_inLedger && c.tone == RowTone.short && rest > 0)
+          if (_inLedger && c.tone == RowTone.short && rest > 0 && !covers)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(
@@ -3899,7 +3970,7 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
           const SizedBox(height: 8),
           Wrap(
             children: [
-              if (_inLedger && planned != null && give > 0)
+              if (_inLedger && planned != null && give > 0 && !covers)
                 TextButton(
                   key: ValueKey('open-planned-${c.id}'),
                   onPressed: () => _assign(c.assignedMinor + give),

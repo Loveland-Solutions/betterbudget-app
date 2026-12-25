@@ -5,7 +5,8 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/phone_sync.dart';
-import 'package:betterbudget/domain/budget.dart' show BudgetKeys, CategoryType;
+import 'package:betterbudget/domain/budget.dart'
+    show BudgetKeys, CategoryType, Importance;
 import 'package:betterbudget/domain/budget_amounts.dart';
 import 'package:betterbudget/domain/ledger.dart'
     show
@@ -706,6 +707,82 @@ void main() {
     expect(assigned(), 12345600);
   });
 
+  testWidgets('an overspent row with nothing left to assign has the button '
+      'that covers it (#871)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int id;
+    final oct = DateTime(2026, 10), octEnd = DateTime(2026, 10, 31);
+    PhoneSnapshot now() => snapshotOf(data, today: phoneNow, madeAt: phoneNow);
+    int left() => now().sums.first.pool.notAssigned;
+    PhoneCategory category() =>
+        now().categories.firstWhere((c) => c.id == '$id');
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      await db.setPreference(BudgetKeys.began, '2026-10-01');
+      data = await db.loadLedger();
+      int named(String name) =>
+          data.accounts.values.firstWhere((a) => a.name == name).id;
+      id = named('Phone & internet');
+      // ₮50,000 a month, ₮30,000 of it spent and nothing assigned.
+      await db.setCategoryPlan(
+        id,
+        CategoryPlan(
+          categoryId: id,
+          kind: PlanKind.each,
+          amount: 5000000,
+          start: oct,
+        ),
+      );
+      for (final c in now().categories) {
+        if (c.id == '$id' || c.leftMinor >= 0) continue;
+        await db.setBudgetAmount(
+          int.parse(c.id),
+          oct,
+          octEnd,
+          c.assignedMinor - c.leftMinor,
+        );
+      }
+      data = await db.loadLedger();
+      // Clothing takes all there is.
+      await db.setBudgetAmount(named('Clothing'), oct, octEnd, left());
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    expect(left(), 0);
+    expect(category().leftMinor, -3000000);
+    final store = await pumpPhone(tester, snapshot: now());
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    await toBudget(tester);
+    final row = find.text('Phone & internet');
+    await tester.scrollUntilVisible(
+      row,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await Scrollable.ensureVisible(tester.element(row), alignment: 0.2);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('to be on track'), findsNothing);
+    expect(find.byKey(ValueKey('open-assign-limit-$id')), findsNothing);
+    expect(
+      find.text('Covers what was overspent. ₮0 is still left to assign.'),
+      findsOneWidget,
+    );
+    expect(find.text('Assign ₮30,000'), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('open-planned-$id')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect(category().leftMinor, 0);
+    expect(left(), 0);
+  });
+
   testWidgets('Assign in an opened row stops at what is left to assign, and '
       'says so (#858)', (tester) async {
     late AppDatabase db;
@@ -1113,6 +1190,75 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle();
     expect(nameOf(), 'Groceries');
+  });
+
+  testWidgets('How important is it? on the phone: Must have to begin with, '
+      'and Edit saves what is picked (#901)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int groceries;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      groceries = data.accounts.values
+          .firstWhere((a) => a.isCategory && a.name == 'Groceries')
+          .id;
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    PhoneRowAct? sent;
+    store.actRowIn = (act) {
+      sent = act;
+      return source.act(act);
+    };
+    const means = 'When money is short, take from this one first.';
+    await toBudget(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('budget-new-category')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('budget-new-category')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('new-category-name')),
+      'Coffee',
+    );
+    await scrollTo(tester, const ValueKey('plan-importance-canWait'));
+    expect(find.text('How important is it?'), findsOneWidget);
+    expect(find.text(means), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('plan-importance-canWait')));
+    await tester.pumpAndSettle();
+    expect(find.text(means), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('new-category-cancel')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Groceries'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-edit-$groceries')));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, const ValueKey('plan-importance-important'));
+    await tester.tap(find.byKey(const ValueKey('plan-importance-important')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('new-category-add')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect((sent! as PhoneEditCategory).importance, Importance.important);
   });
 
   testWidgets('the Undo bar after an Edit clears by itself, with no swipe', (

@@ -1,4 +1,5 @@
-import 'package:betterbudget/domain/budget.dart' show BudgetKeys;
+import 'package:betterbudget/domain/budget.dart'
+    show BudgetKeys, Importance, importanceOf;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
@@ -103,6 +104,80 @@ void main() {
   });
 
   group('categories', () {
+    testWidgets('How important is it? starts on Must have, and New category '
+        'and Edit save it, with Undo (#901)', (tester) async {
+      final db = await pumpLedger(tester);
+      Future<Importance?> now() async {
+        final data = (await tester.runAsync(db.loadLedger))!;
+        final c = data.categories.where((c) => c.name == 'Coffee').firstOrNull;
+        return c == null ? null : importanceOf(data, c.id);
+      }
+
+      Future<void> tap(String key) async {
+        await shown(tester, find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(key)));
+        await settle(tester);
+      }
+
+      const means = 'When money is short, take from this one first.';
+      final tdb = (await tester.runAsync(db.loadLedger))!.balanceSheetAccounts
+          .firstWhere((a) => a.name == 'TDB Checking')
+          .id;
+      await openBudget(tester);
+      await tap('add-category');
+      await tester.enterText(find.byKey(const ValueKey('edit-name')), 'Coffee');
+      await tester.pumpAndSettle();
+      expect(find.text('How important is it?'), findsOneWidget);
+      expect(find.text(means), findsNothing);
+      await tap('plan-importance-canWait');
+      expect(find.text(means), findsOneWidget);
+      await tap('money-accounts');
+      await tap('money-account-$tdb');
+      await tap('new-category-add');
+      expect(await now(), Importance.canWait);
+
+      await reveal(tester, find.text('Coffee'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Coffee'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      // Edit opens on what it is.
+      await shown(tester, find.byKey(const ValueKey('edit-save')));
+      await tester.pumpAndSettle();
+      expect(find.text(means), findsOneWidget);
+      await tap('plan-importance-important');
+      await tap('edit-save');
+      expect(await now(), Importance.important);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await now(), Importance.canWait);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await now(), isNull);
+
+      // An archived one comes back as the window shows it, not as it was.
+      late int gifts;
+      await tester.runAsync(() async {
+        gifts = (await db.loadLedger()).categories
+            .firstWhere((c) => c.name == 'Gifts')
+            .id;
+        await db.setPreference(BudgetKeys.importance(gifts), 'canWait');
+        await db.setArchived(gifts, true);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle(tester);
+      await tap('add-category');
+      await tester.enterText(find.byKey(const ValueKey('edit-name')), 'Gifts');
+      await tester.pumpAndSettle();
+      await tap('new-category-add');
+      final data = (await tester.runAsync(db.loadLedger))!;
+      expect(data.accounts[gifts]!.archived, isFalse);
+      expect(importanceOf(data, gifts), Importance.mustHave);
+      await tidy(tester, db);
+    });
+
     testWidgets('the Budget screen lists categories with how they are used', (
       tester,
     ) async {

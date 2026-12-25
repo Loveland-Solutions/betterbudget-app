@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-25** · version 0.207.4 · schema v29 · 1923 tests pass
+**Last updated: 2026-12-26** · version 0.208.1 · schema v29 · 1931 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -17,6 +17,8 @@ not for reading unless the owner asks.
 With its storage full, a phone says over Save that the transaction, count or category wasn't saved, and what was typed stays to try again (#298, 0.207.3, 2026-12-25; ADR 0004, "A phone with full storage says the entry wasn't saved"). Next: the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
 Clearing the sync history by size (#865) is off for now (0.207.2, the owner's pick, 2026-12-25): two devices that each pick the other's version of the same purchase swap without noticing, and the rule that settles it reads that history. Next: that fix, asked before it merges, then the clearing back on (`CloudFolder.cutsBySize`, ADR 0005).
+
+Each category says how important it is: Must have, Important or Can wait (#901, 0.208.0, the owner's pick, 2026-12-26). Every one is a Must have until it's changed. Fix over-allocation opens filled in from what can wait first, and Fill categories gives to the most important first (ADR 0004, "How important is it?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
 A gold Budget row's Assign button stops at what's left to assign (#858, 0.205.0, the owner's pick, 2026-12-25), on the computer and the phone: it gives what there is and says "Only ₮54,909 is left to assign", or that nothing is; typing more still works, and Tab reaches the button. Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
@@ -43,7 +45,7 @@ A savings goal is in the forecast as an amount expected on its Ready by date (#4
 
 Two Payees leftovers (0.192.1, #135, #284): a payee's card says **Show the N in another category** under its count when some of its rows are filed elsewhere, which opens All accounts on just those rows with a chip (and Esc) to clear, the card waiting on the Payees page; Tab stops on it. A typed row's category fill, on the computer and the phone, reads the memo for a spelling looked for as "contains", as the Payees page says. Next: the owner uses it; the phone has it with the next Play build.
 
-The amount to be warned under (#407) was removed on the computer and the phone (0.207.4, the owner, 2026-12-26; ADR 0004, "Warn under is removed"). An amount set before stays in the ledger, unread. Pay that is late and not confirmed is now said in every bar's sum, not only the first's, on the computer and the phone (ADR 0004, "Late pay is said in every bar").
+The amount to be warned under (#407) was removed on the computer and the phone (0.208.1, the owner, 2026-12-26; ADR 0004, "Warn under is removed"). An amount set before stays in the ledger, unread. Pay that is late and not confirmed is now said in every bar's sum, not only the first's, on the computer and the phone (ADR 0004, "Late pay is said in every bar").
 
 The forecast shows the money you have today apart from the money that comes in after it (#803, 0.191.0, the owner's pick of sketch C, 2026-12-19): under the Ledger's line, gray is what's left of today's balance and blue what comes in after today; a gold dot marks the row that spends the last of today's money, "Today's money spent 01.15", and pointing at a day says how much of each is left. Money out on a day with money in comes from that day's money in first; none on a card, and no dot over a shortfall or on a cash wallet (ADR 0004, "The money you have now, and what comes in after it"). The phone's forecast has the same gray, blue and gold dot, with a key under the chart naming each (#811, 0.194.0, the owner's answer of 2026-12-19); money moved in from their own savings stays blue (#810). Next: the owner and their wife use it, the phone with the next Play build; the leftovers are #812.
 

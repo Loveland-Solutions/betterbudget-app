@@ -5127,6 +5127,21 @@ class WordsMn extends Words {
   String get planRollover => 'Үлдсэн мөнгө шилжих үү?';
 
   @override
+  String get planImportanceQ => 'Хэр чухал вэ?';
+
+  @override
+  String get planMustHave => 'Заавал хэрэгтэй';
+
+  @override
+  String get planImportant => 'Чухал';
+
+  @override
+  String get planCanWait => 'Хүлээж болно';
+
+  @override
+  String get planCanWaitMeans => 'Мөнгө хүрэлцэхгүй бол эхлээд үүнээс авна.';
+
+  @override
   String get planRolloverTip =>
       'Зарцуулаагүй мөнгө ангилалдаа үлдэх эсэх. Жишээ нь, сар дуусахад Хүнс ангилалд ₮20,000 үлджээ. Тийм: ₮20,000 Хүнс ангилалд үлдэнэ. Үгүй: ₮20,000 хуваарилаагүй мөнгө рүү буцна.';
 
@@ -10239,9 +10254,12 @@ class WordsMn extends Words {
   }
 
   @override
-  String budgetAssignCovers(String amount) {
-    return 'Үүнээс $amount нь хэтэрсэн зардлыг нөхнө. Өөр хуваарилах мөнгө үлдээгүй';
+  String budgetCoverSays(String zero) {
+    return 'Хэтэрсэн зардлыг нөхнө. Хуваарилах үлдэгдэл $zero хэвээр.';
   }
+
+  @override
+  String get budgetCoverSaysOver => 'Хэтэрсэн зардлыг нөхнө.';
 
   @override
   String budgetAssignAfterSpent(String amount) {
