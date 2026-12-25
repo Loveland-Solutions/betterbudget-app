@@ -5,7 +5,6 @@
 
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
-import 'package:betterbudget/domain/forecast.dart' show ForecastFloor;
 import 'package:betterbudget/domain/forecast_bars.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
@@ -286,29 +285,15 @@ void main() {
     await tester.pumpAndSettle();
   }, tags: 'picture');
 
-  testWidgets('Warn under is in a bar\'s sum, and the day is said (#407)', (
-    tester,
-  ) async {
-    // It also runs out, months later: the nearer day is said first.
+  testWidgets('Accounts says the day it runs out, as Ledger does; there is no '
+      'Warn under (#874)', (tester) async {
     final it = await open(tester, tuition: DateTime(2027, 5, 3));
-    expect(key('projected-under'), findsNothing);
-    await tap(tester, 'projected-bar-0');
-    await tap(tester, 'forecast-warn-under');
-    await tester.enterText(key('forecast-warn-under-field'), '16000000');
-    await tester.tap(key('forecast-warn-under-save'));
-    await settle(tester);
-    expect(it.data().prefs[ForecastFloor.keyOf(it.bank)], '1600000000');
-    expect(find.text('Warn under ₮16,000,000'), findsOneWidget);
-    final under = said(tester, 'projected-under');
     expect(said(tester, 'projected-says'), 'Runs out on 05.03');
-    expect(under, startsWith('Under ₮16,000,000 on '));
-    // Accounts says the same, once the snack bar is gone.
-    await tester.pump(const Duration(seconds: 10));
-    await tester.pumpAndSettle();
+    await tap(tester, 'projected-bar-0');
+    expect(find.textContaining('Warn under'), findsNothing);
     await toBudget(tester);
     await tester.tap(find.text('Accounts'));
     await tester.pumpAndSettle();
-    expect(said(tester, 'runs-under-${it.bank}'), under);
     expect(said(tester, 'runs-out-${it.bank}'), 'Runs out on 05.03');
   });
 

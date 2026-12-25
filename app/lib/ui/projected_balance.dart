@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../domain/forecast.dart';
 import '../domain/forecast_bars.dart';
 import '../domain/ledger.dart';
-import 'balance_header.dart' show WarnUnder, WarnUnderChip;
 import 'data_words.dart';
 import 'entry_row.dart' show Calendar;
 import 'forecast_words.dart';
@@ -25,7 +24,6 @@ class ProjectedBalance extends StatelessWidget {
     super.key,
     required this.bars,
     required this.ahead,
-    required this.floor,
     required this.open,
     required this.onAhead,
     required this.onBar,
@@ -34,9 +32,6 @@ class ProjectedBalance extends StatelessWidget {
 
   final ForecastBars bars;
   final BarsAhead ahead;
-
-  /// The amount to be warned under (#407); 0 for none.
-  final int floor;
 
   /// The bar whose sum is shown.
   final ForecastBar? open;
@@ -50,13 +45,9 @@ class ProjectedBalance extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final today = bars.today;
-    final warns = barsWarn(t, bars, floor, (v) => roundedIn(context, v));
+    final warns = barsWarn(t, bars);
     final (String, Color, VoidCallback)? says = warns != null
-        ? (
-            warns.says,
-            warns.short ? Mid.coral : Mid.gold,
-            () => onBar(warns.bar),
-          )
+        ? (warns.says, Mid.coral, () => onBar(warns.bar))
         : onAddPay != null
         ? (t.barsAddPay, Mid.blue, onAddPay!)
         : null;
@@ -82,7 +73,6 @@ class ProjectedBalance extends StatelessWidget {
           child: _Chart(
             bars: bars.view(ahead),
             today: today,
-            floor: floor,
             open: open,
             onBar: onBar,
           ),
@@ -333,13 +323,11 @@ class _Chart extends StatelessWidget {
   const _Chart({
     required this.bars,
     required this.today,
-    required this.floor,
     required this.open,
     required this.onBar,
   });
   final List<ForecastBar> bars;
   final DateTime today;
-  final int floor;
   final ForecastBar? open;
   final ValueChanged<ForecastBar> onBar;
 
@@ -441,11 +429,7 @@ class _Chart extends StatelessWidget {
 
       Widget column(int i) {
         final b = bars[i];
-        final color = b.left <= 0
-            ? Mid.coral
-            : b.left < floor
-            ? Mid.gold
-            : Mid.blue;
+        final color = b.left <= 0 ? Mid.coral : Mid.blue;
         final chosen = open != null && open!.from == b.from && open!.to == b.to;
         final r = rect(i);
         return Positioned(
@@ -559,10 +543,8 @@ class BarSum extends StatelessWidget {
     required this.account,
     required this.bars,
     required this.bar,
-    required this.floor,
     required this.onBack,
     required this.onOpenRow,
-    required this.onWarnUnder,
     required this.maybePaid,
     required this.onShowMaybePaid,
   });
@@ -571,12 +553,10 @@ class BarSum extends StatelessWidget {
   final AccountInfo account;
   final ForecastBars bars;
   final ForecastBar bar;
-  final int floor;
   final VoidCallback onBack;
 
   /// Shows a line's scheduled row in the list.
   final ValueChanged<RegisterRow> onOpenRow;
-  final ValueChanged<int> onWarnUnder;
 
   /// Bills counted here that a row already in may have paid.
   final int maybePaid;
@@ -682,14 +662,6 @@ class BarSum extends StatelessWidget {
                   child: Text(
                     '${shortDate(bar.from)}–${shortDate(bar.to)}',
                     style: onest(15, weight: 600, tabular: true),
-                  ),
-                ),
-                WarnUnderChip(
-                  warn: WarnUnder(
-                    amount: floor,
-                    currency: account.currency,
-                    accountName: account.name,
-                    onChange: onWarnUnder,
                   ),
                 ),
               ],
