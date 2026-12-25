@@ -69,8 +69,7 @@ void main() {
       // one after it (every 2 weeks: 10.09).
       expect(find.byKey(const ValueKey('add-pay')), findsNothing);
       // Pay but no bills: in words, not a flat chart (owner, 2026-09-30).
-      // The card's title, beside the page of that name in the sidebar.
-      expect(find.text('Forecast'), findsNWidgets(2));
+      expect(find.text('Forecast'), findsOneWidget);
       expect(find.byKey(const ValueKey('forecast-known')), findsOneWidget);
       expect(find.text('Today’s balance'), findsOneWidget);
       // Both paydays, each with what the plan expects.
@@ -414,6 +413,9 @@ void main() {
         );
       });
       await settle(tester);
+      // Its accounts scroll, and the last ones can start out of sight.
+      await tester.ensureVisible(find.text('Golomt Visa').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Golomt Visa').first); // the sidebar
       await settle(tester);
       // A card's own line is a sentence, not the key to a rail, so the

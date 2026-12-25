@@ -2778,7 +2778,12 @@ class _LedgerScreenState extends State<LedgerScreen>
 
   /// ⌘F: the search is over the transactions, so a bar's sum makes way.
   void _find() {
-    if (_bar != null) setState(() => _bar = null);
+    if (_bar == null) {
+      _searchFocus.requestFocus();
+      return;
+    }
+    // The search is back on screen after the next frame.
+    setState(() => _bar = null);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _searchFocus.requestFocus(),
     );
