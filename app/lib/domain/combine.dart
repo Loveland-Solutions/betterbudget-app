@@ -37,6 +37,7 @@ import 'phone.dart'
         phoneTakenKey,
         showSourceKey;
 import 'sync.dart' show MadeHow, SyncKeys, isSharedRowId;
+import 'typed_pay.dart' show payForPrefix;
 
 typedef Row = Map<String, Object?>;
 
@@ -406,7 +407,9 @@ bool _valueIsId(String key) =>
     key == 'ready.fundCategories' ||
     key.startsWith('budget.loan.') ||
     // The category a transfer between budgets is spent under (#675).
-    key.startsWith('transfer.spentAs.');
+    key.startsWith('transfer.spentAs.') ||
+    // The pay an income row typed ahead is (#867).
+    key.startsWith(payForPrefix);
 
 /// A bill's setting that names a category, after [from] has become [to].
 /// A skipped bill (#357) holds the category in its value, and one for a

@@ -5683,6 +5683,32 @@ class WordsEn extends Words {
   }
 
   @override
+  String ledgerPayCountedOnce(String date) {
+    return 'counted once, as your $date pay';
+  }
+
+  @override
+  String ledgerPayAlreadyExpected(String amount, String date) {
+    return '$amount is already expected $date';
+  }
+
+  @override
+  String get ledgerPayItsExtra => 'It’s extra';
+
+  @override
+  String get ledgerPayItsTheSame => 'It’s the same pay';
+
+  @override
+  String ledgerPayCountedAs(String date) {
+    return 'Counted once, as your $date pay';
+  }
+
+  @override
+  String ledgerPayCountedBesides(String date) {
+    return 'Counted besides your $date pay';
+  }
+
+  @override
   String get setupYourAccounts => 'Your accounts';
 
   @override

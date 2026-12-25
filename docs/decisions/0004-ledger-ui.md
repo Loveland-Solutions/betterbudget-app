@@ -2608,7 +2608,8 @@ offer to remember that for the future."):
     list follows the same order: with `+` typed before the amount (money in) the pays
     and Income lead; otherwise the spending categories do. A payee's remembered
     category never fills in a pay by itself. A row dated ahead is only scheduled, and
-    stays plain income until it comes. Not while editing a row: there the dropdown on
+    is the paycheck once it is confirmed; its payday is counted once until then (#867,
+    "Pay typed after its regular income"). Not while editing a row: there the dropdown on
     the row does it.
 - **Loose ends:** the offer isn't made from a row's Edit, only from the dropdown.
   The list of rules, and the way to drop one, is the Payees section (below, "Payees:
@@ -10630,3 +10631,26 @@ someone think they have more than they do.
   the one before a raise, near the next payday too. A bonus typed since was typed knowing
   the pay was there, and a new name for the pay mustn't take it.
 - Nothing already in a ledger changes until a pay is saved.
+
+## Pay typed after its regular income (2026-12-25, #867)
+
+The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500,000 typed for
+10.10 was expected beside the payday on 10.09, even with that pay picked as its category.
+
+- **The typed row is that payday's pay, and is counted once**, on the day typed. It is when
+  the pay was picked for it, or when it is within a week of the payday, of its amount, and
+  either names no payer or names the pay's. A pay that varies is known by its payer, from
+  its least up, and counted at the smaller amount. One row for each payday, so a bonus
+  beside it is still money on top.
+- **It is worked out from the rows each time, never written.** Both rows stay in Scheduled;
+  delete the typed one or move it a month and the payday is expected as before. Doubles
+  already in a ledger stop counting twice with no change to the file. Rejected: tying the
+  typed row to the pay as the scheduled payday, since deleting it would then read as a
+  payday skipped, and the paydays between today and it would have to be filled in.
+- **The popup says it, with a button for the other answer**: "counted once, as your 10.09
+  pay" with **It's extra**; and near the pay but not of its amount (the same payer, or no
+  payer and within a tenth), "₮2,480,000 is already expected 10.09" with **It's the same
+  pay**. Until they say so, one like that is counted. The answer is a setting on the row
+  (`income.payFor.<row>`), and picking the pay in Category is the same answer.
+- **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
+  was typed for stops waiting beside it. One Undo for both.
