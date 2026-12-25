@@ -4942,8 +4942,23 @@ class WordsEn extends Words {
       'The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.';
 
   @override
-  String settingsHadBeforeCorrected(String now, String was) {
-    return 'Some money was counted twice in your budget. Had before the budget is now $now, not $was.';
+  String settingsHadBeforeLower(String now, String was) {
+    return 'Had before the budget is now $now, not $was. The rest came in after your budget began, so it counts as income instead.';
+  }
+
+  @override
+  String settingsHadBeforeHigher(String now, String was) {
+    return 'Had before the budget is now $now, not $was. Money you spent after your budget began was taken off it too.';
+  }
+
+  @override
+  String settingsHadBeforeLowerIn(String budget, String now, String was) {
+    return 'Had before the budget is now $now in $budget, not $was. The rest came in after that budget began, so it counts as income instead.';
+  }
+
+  @override
+  String settingsHadBeforeHigherIn(String budget, String now, String was) {
+    return 'Had before the budget is now $now in $budget, not $was. Money you spent after that budget began was taken off it too.';
   }
 
   @override

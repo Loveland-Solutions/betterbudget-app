@@ -6952,11 +6952,29 @@ abstract class Words {
   /// **'The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.'**
   String get settingsHadBeforeHintOff;
 
-  /// Popup once, at the first launch that corrects Had before the budget (#881): money that was in the opening balance at setup and came in again as rows of a bank file. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The name is settingsHadBefore's.
+  /// Popup once, at the first launch that corrects Had before the budget (#881): money in the opening balance at setup came in again as rows. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The figure went down.
   ///
   /// In en, this message translates to:
-  /// **'Some money was counted twice in your budget. Had before the budget is now {now}, not {was}.'**
-  String settingsHadBeforeCorrected(String now, String was);
+  /// **'Had before the budget is now {now}, not {was}. The rest came in after your budget began, so it counts as income instead.'**
+  String settingsHadBeforeLower(String now, String was);
+
+  /// Popup once, at the first launch that corrects Had before the budget (#881): money in the opening balance at setup came in again as rows. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The figure went up: spending was counted twice.
+  ///
+  /// In en, this message translates to:
+  /// **'Had before the budget is now {now}, not {was}. Money you spent after your budget began was taken off it too.'**
+  String settingsHadBeforeHigher(String now, String was);
+
+  /// Popup once, at the first launch that corrects Had before the budget (#881): money in the opening balance at setup came in again as rows. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The ledger has several budgets; {budget} is this one's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Had before the budget is now {now} in {budget}, not {was}. The rest came in after that budget began, so it counts as income instead.'**
+  String settingsHadBeforeLowerIn(String budget, String now, String was);
+
+  /// Popup once, at the first launch that corrects Had before the budget (#881): money in the opening balance at setup came in again as rows. {now} and {was} with their currency, like ₮400,000 and ₮800,000. The figure went up; {budget} is the budget's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Had before the budget is now {now} in {budget}, not {was}. Money you spent after that budget began was taken off it too.'**
+  String settingsHadBeforeHigherIn(String budget, String now, String was);
 
   /// Toast after the amount had before the budget is typed in Settings. {amount} with its currency, like ₮2,000,000.
   ///

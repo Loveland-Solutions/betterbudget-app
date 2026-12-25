@@ -265,7 +265,7 @@ void main() {
       await import();
       expect((await pool()).notAssigned, 120000000);
       expect(await correctHadBefore(db), [
-        (currency: c, was: 80000000, now: 40000000),
+        (currency: c, was: 80000000, now: 40000000, budget: null),
       ]);
       expect((await pool()).notAssigned, 80000000);
       expect(await correctHadBefore(db), isEmpty);
@@ -320,11 +320,201 @@ void main() {
       expect((await pool()).notAssigned, 80000000);
     });
 
+    test('with an account that started before setup\'s day', () async {
+      final tdb = await db.createAccount(name: 'TDB', type: AccountType.asset);
+      await db.postOpeningBalance(
+        accountId: tdb,
+        date: DateTime(2026, 10, 20),
+        balance: 10000000,
+      );
+      await opening();
+      await finishedBefore(90000000);
+      await import();
+      await typed(-1000000, 3, food);
+      await correctHadBefore(db);
+      expect((await pool()).notAssigned, 89000000);
+    });
+
+    test('using some of the money of an account that started before '
+        'setup\'s day', () async {
+      await db.postOpeningBalance(
+        accountId: bank,
+        date: DateTime(2026, 10, 20),
+        balance: 40000000,
+      );
+      await typed(50000000, 1, income);
+      await typed(-10000000, 2, food);
+      await finishedBefore(50000000, choice: '50000000');
+      expect((await pool()).notAssigned, 90000000);
+      await correctHadBefore(db);
+      expect((await pool()).notAssigned, 50000000);
+    });
+
+    test('a second budget set up by an older app after the first was put '
+        'right', () async {
+      await opening();
+      await finish();
+      final business = await db.createBudget('Business');
+      final till = await db.createAccount(
+        name: 'Till',
+        type: AccountType.asset,
+        budget: business,
+      );
+      await db.postOpeningBalance(
+        accountId: till,
+        date: today,
+        balance: 80000000,
+      );
+      for (final MapEntry(:key, :value) in {
+        SetupKeys.date: dateKey(today),
+        SetupKeys.done: '1',
+        BudgetKeys.currency: c.code,
+        BudgetKeys.began: dateKey(began),
+        BudgetKeys.hadBefore(c): '80000000',
+      }.entries) {
+        await db.setPreference(BudgetListKeys.own(key, business), value);
+      }
+      final row = await db.postSimple(
+        accountId: till,
+        date: DateTime(2026, 11, 2),
+        today: today,
+        payee: 'Sale',
+        counterAccountId: income,
+        amount: 50000000,
+      );
+      await db.takeOutOfOpening(
+        accountId: till,
+        date: DateTime(2026, 11, 2),
+        amount: 50000000,
+        rowId: row,
+      );
+      final done = await correctHadBefore(db);
+      expect(done.single.budget?.id, business);
+      expect(done.single.now, 30000000);
+      expect((await pool(budget: business)).notAssigned, 80000000);
+    });
+
+    test('restored over a typed figure: undoing the restore brings the '
+        'typed figure back', () async {
+      await opening();
+      await finishedBefore(80000000);
+      await import();
+      await correctHadBefore(db);
+      await db.setPreference(BudgetKeys.hadFrom(c), null);
+      await db.setPreference(BudgetKeys.hadBefore(c), '30000000');
+      // The restore, as the ledger's own changes.
+      final from = await db.lastChangeSeq();
+      await db.setPreference(BudgetKeys.hadBefore(c), '80000000');
+      await db.setPreference(BudgetKeys.hadOnce, null);
+      final changes = await correctRestored(db, await db.changesSince(from));
+      expect((await pool()).hadBefore, 40000000);
+      final undone = await db.revertChanges(changes!);
+      expect((await pool()).hadBefore, 30000000);
+      await db.revertChanges(undone);
+      expect((await pool()).hadBefore, 40000000);
+    });
+
     test('still in setup: looked at again once it\'s through', () async {
       await opening();
       expect(await correctHadBefore(db), isEmpty);
       expect(await db.preference(BudgetKeys.hadOnce), isNull);
     });
+  });
+
+  test('the same amount typed in Settings after setup stays at the next '
+      'launch', () async {
+    await opening();
+    await finish();
+    await import();
+    await db.setPreference(BudgetKeys.hadFrom(c), null);
+    await db.setPreference(BudgetKeys.hadBefore(c), '80000000');
+    expect(await correctHadBefore(db), isEmpty);
+    expect((await pool()).hadBefore, 80000000);
+  });
+
+  group('money moved between accounts, out of one opening balance only', () {
+    Future<int> move(int to, int amount) async {
+      final row = await db.postTransaction(
+        date: DateTime(2026, 11, 2),
+        lines: [
+          (accountId: bank, amount: -amount, cleared: Cleared.cleared),
+          (accountId: to, amount: amount, cleared: Cleared.cleared),
+        ],
+      );
+      await takeOut(row, -amount, 2);
+      return row;
+    }
+
+    test('cash from the bank isn\'t counted twice', () async {
+      await opening();
+      final cash = await db.createAccount(
+        name: 'Cash',
+        type: AccountType.asset,
+        cash: true,
+      );
+      await db.postOpeningBalance(
+        accountId: cash,
+        date: today,
+        balance: 20000000,
+      );
+      await finish();
+      final row = await move(cash, 10000000);
+      expect((await pool()).notAssigned, 100000000);
+      // Out of both: the same.
+      await db.takeOutOfOpening(
+        accountId: cash,
+        date: DateTime(2026, 11, 2),
+        amount: 10000000,
+        rowId: row,
+      );
+      expect((await pool()).notAssigned, 100000000);
+    });
+
+    test('a card paid never leaves more than the bank holds', () async {
+      await opening();
+      final card = await db.createAccount(
+        name: 'Visa',
+        type: AccountType.liability,
+      );
+      await db.postOpeningBalance(
+        accountId: card,
+        date: today,
+        balance: -30000000,
+      );
+      await finish();
+      final row = await move(card, 50000000);
+      expect((await pool()).notAssigned, lessThanOrEqualTo(80000000));
+      await db.takeOutOfOpening(
+        accountId: card,
+        date: DateTime(2026, 11, 2),
+        amount: 50000000,
+        rowId: row,
+      );
+      expect((await pool()).notAssigned, 80000000);
+    });
+  });
+
+  test('a file that ends before setup\'s day counts what it brought once '
+      '(#700)', () async {
+    await opening();
+    await finish();
+    final rows = [
+      ImportRow(
+        sourceRow: 1,
+        date: DateTime(2026, 11, 1),
+        amount: 50000000,
+        payee: 'Pay',
+      ),
+    ];
+    final plan = await db.planImport(bank, rows, importKeys(bank, rows));
+    await db.applyImport(
+      accountId: bank,
+      plan: plan.rows,
+      uncategorizedNames: ['Not categorized'],
+      moveOpening: (date: DateTime(2026, 10, 31), amount: 10000000),
+      keepStated: true,
+    );
+    expect((await pool()).hadBefore, 10000000);
   });
 
   test('a figure typed over some of it is that figure', () async {

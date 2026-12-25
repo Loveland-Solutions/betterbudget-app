@@ -197,6 +197,7 @@ abstract final class BudgetListKeys {
       key.startsWith('budget.hadBefore.') ||
       key.startsWith('budget.hadFrom.') ||
       key.startsWith('budget.hadOf.') ||
+      key == 'budget.hadOnce' ||
       (key.startsWith('setup.') && key != 'setup.backupOffer') ||
       key.startsWith('walk.') ||
       key == 'pay.none';

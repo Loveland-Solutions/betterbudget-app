@@ -10720,7 +10720,16 @@ is make people think they have more money than they do:
   there was when the budget began.
 - **A new budget given its first money by another budget on its first day** counts that
   money once, as what came in that day (#693).
-- **Ledgers already counting twice are put right once**, at the first launch: only where
-  the figure is still setup's own, never one typed since. A popup says "Some money was
-  counted twice in your budget. Had before the budget is now ₮400,000, not ₮800,000."
-  with no Undo, for the app did it; Settings takes any other figure.
+- **Money moved between two accounts, out of only one's opening balance, isn't counted
+  twice.** Cash taken from the bank on 11.02, before the cash was counted on 11.03, stays
+  in Cash's own balance until it's taken out of that too; the budget leaves it out until
+  then. A card paid the same way never leaves more to assign than the bank holds.
+- **Ledgers already counting twice are put right once for each budget**, at the first
+  launch: only where the figure is still setup's own. A popup says "Had before the budget
+  is now ₮400,000, not ₮800,000. The rest came in after your budget began, so it counts as
+  income instead." (its own sentence where spending was counted twice, and the budget's
+  name where there are several), with no Undo, for the app did it; Settings takes any
+  other figure. A restored ledger is put right with the restore, whose Undo takes both
+  back. Can't be told apart: in a ledger from an older version, the very amount setup
+  chose typed again in Settings. A computer still on an older version shows the figure
+  counted twice until it's updated.

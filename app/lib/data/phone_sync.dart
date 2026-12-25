@@ -1319,13 +1319,17 @@ class PhoneSync implements PhoneLedgerSource {
     try {
       await db.ensurePaydays(now);
       await db.ensurePlanBills(now);
-      await correctHadBefore(db);
     } catch (e) {
       debugPrint('Scheduling after a restore on the phone failed: $e');
     }
     // As the computer's: written as changes, its undo takes back those
     // rows; a whole replace takes the saved file back.
     var changes = done.changes;
+    try {
+      changes = await correctRestored(db, changes);
+    } catch (e) {
+      debugPrint('Correcting Had before the budget failed: $e');
+    }
     Future<void> flip(File whole) async {
       final ran = changes;
       if (ran != null) {

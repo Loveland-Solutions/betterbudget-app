@@ -642,6 +642,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     } catch (e) {
       debugPrint('Scheduling after the folder’s changes failed: $e');
     }
+    await _correctHadBefore(say: false);
     if (!done.quiet) {
       // Earlier actions may point at rows the other computer changed.
       _history.clear();
@@ -6809,7 +6810,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   }
 
   /// Had before the budget where an earlier version counted money twice in
-  /// it (#881): put right once per ledger, and said. Not undoable: the app
+  /// it (#881): put right once per budget, and said. Not undoable: the app
   /// did it, not the person (owner-corrections); Settings still takes any
   /// figure typed. A ledger put in this one's place is looked at too, with
   /// nothing said ([say]): that popup is about the ledger that came in.
@@ -8638,7 +8639,6 @@ class _LedgerScreenState extends State<LedgerScreen>
       } catch (e) {
         debugPrint('Scheduling paydays after restore failed: $e');
       }
-      await _correctHadBefore(say: false);
     }
 
     late RestoreRecord done;
@@ -8666,6 +8666,12 @@ class _LedgerScreenState extends State<LedgerScreen>
     // back those rows only, so what another computer changed since stays
     // (ADR 0005, step 5), and its redo takes back the undo's.
     var changes = done.changes;
+    try {
+      changes = await correctRestored(db, changes);
+    } catch (e) {
+      debugPrint('Correcting Had before the budget failed: $e');
+    }
+    if (!mounted) return false;
     _did(
       label,
       // Off the folder first: what was here before is this computer's own,
@@ -8709,6 +8715,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         );
         done = await _whileRestoring(() => bringFromFolder(again));
         await schedule();
+        await _correctHadBefore(say: false);
       },
       message: to != null && !kept
           ? t.ledgerRestoredNotOnFolder(_folderName(to))

@@ -65,9 +65,9 @@ abstract final class BudgetKeys {
   /// come out of it too, and count once.
   static String hadOf(Currency c) => 'budget.hadOf.${c.code}';
 
-  /// Set once Had before the budget was put right where an earlier version
-  /// kept it as an amount that rows out of the opening balance count in
-  /// again (#881).
+  /// Set once this budget's Had before was looked at for an amount an
+  /// earlier version kept, which rows out of the opening balance count in
+  /// again (#881), and by a setup finished since, which keeps none.
   static const hadOnce = 'budget.hadOnce';
 
   /// 'yes': a category picked as a Fund with no amount set (#429). With no
@@ -3157,6 +3157,11 @@ class HadPart {
 /// rows from the first day on count in the periods themselves, so they are
 /// never in it: money that comes out of an opening balance as a row of its
 /// own counts once (#881).
+///
+/// Money moved between two accounts that comes out of only one's opening
+/// balance is still inside the other's (cash taken from the bank before the
+/// cash was counted): until it's out of both, what the other account shows
+/// has it twice, and it is left out here so the budget doesn't.
 int hadInAccounts(
   LedgerData data,
   Set<int> accounts, {
@@ -3175,6 +3180,48 @@ int hadInAccounts(
     }
     for (final e in t.entries) {
       if (accounts.contains(e.accountId)) sum += e.amount;
+    }
+  }
+  // Rows taken out of each account's opening balance, and the day it was
+  // true for, from the settings kept with it.
+  final openings = <int, ({DateTime day, Map<int, int> taken})>{};
+  for (final t in data.txns) {
+    if (t.scheduled || !_isOpening(data, t)) continue;
+    for (final e in t.entries) {
+      if (!(data.accounts[e.accountId]?.isBalanceSheet ?? false)) continue;
+      openings[e.accountId] ??= (
+        day: openingAsOf(
+          data.prefs[openingAsOfKey(e.accountId)],
+          t.id,
+          dateOnly(t.date),
+        ),
+        taken: openingTaken(data.prefs[openingTakenKey(e.accountId)], t.id),
+      );
+    }
+  }
+  if (!openings.values.any((o) => o.taken.isNotEmpty)) return sum;
+  for (final t in data.txns) {
+    if (t.scheduled || t.entries.length < 2) continue;
+    final day = dateOnly(t.date);
+    if (!day.isAfter(eve) || day.isAfter(asOf)) continue;
+    final out = [
+      for (final e in t.entries)
+        if (openings[e.accountId]?.taken.containsKey(t.id) ?? false) e,
+    ];
+    if (out.isEmpty) continue;
+    for (final e in t.entries) {
+      final o = openings[e.accountId];
+      if (o == null || o.taken.containsKey(t.id) || day.isAfter(o.day)) {
+        continue;
+      }
+      if (accounts.contains(e.accountId)) {
+        sum -= e.amount;
+      } else if (data.accounts[e.accountId]!.isOwed && e.amount > 0) {
+        // A card or loan paid: what it owed was already less by it.
+        for (final x in out) {
+          if (accounts.contains(x.accountId) && x.amount < 0) sum += x.amount;
+        }
+      }
     }
   }
   return sum;

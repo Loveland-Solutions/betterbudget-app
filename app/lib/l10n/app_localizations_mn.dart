@@ -4768,8 +4768,23 @@ class WordsMn extends Words {
       'Төсөв анх мөнгө хуваарилсан өдрөөс хойш орж ирсэн орлого болон тэр өдөр танд байсан, энд бичсэн мөнгийг ашиглана.';
 
   @override
-  String settingsHadBeforeCorrected(String now, String was) {
-    return 'Төсөвт зарим мөнгийг хоёр удаа тооцсон байсан. Төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш.';
+  String settingsHadBeforeLower(String now, String was) {
+    return 'Төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш. Үлдсэн нь төсөв эхэлснээс хойш орж ирсэн тул орлогод тооцно.';
+  }
+
+  @override
+  String settingsHadBeforeHigher(String now, String was) {
+    return 'Төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш. Төсөв эхэлснээс хойш зарцуулсан мөнгийг үүнээс бас хассан байсан.';
+  }
+
+  @override
+  String settingsHadBeforeLowerIn(String budget, String now, String was) {
+    return '$budget: төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш. Үлдсэн нь тэр төсөв эхэлснээс хойш орж ирсэн тул орлогод тооцно.';
+  }
+
+  @override
+  String settingsHadBeforeHigherIn(String budget, String now, String was) {
+    return '$budget: төсөв эхлэхэд байсан мөнгө одоо $now болсон, $was биш. Тэр төсөв эхэлснээс хойш зарцуулсан мөнгийг үүнээс бас хассан байсан.';
   }
 
   @override

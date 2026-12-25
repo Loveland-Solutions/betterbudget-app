@@ -25,10 +25,21 @@ String keyProblem(Words t, KeyProblem p) => switch (p.kind) {
 /// each currency.
 String hadCorrectedLabel(Words t, List<HadCorrected> corrected) => [
   for (final h in corrected)
-    t.settingsHadBeforeCorrected(
-      formatShort(h.now, currency: h.currency),
-      formatShort(h.was, currency: h.currency),
-    ),
+    if ((
+          formatShort(h.now, currency: h.currency),
+          formatShort(h.was, currency: h.currency),
+        )
+        case (final now, final was))
+      switch (h.budget) {
+        null when h.now < h.was => t.settingsHadBeforeLower(now, was),
+        null => t.settingsHadBeforeHigher(now, was),
+        final b when h.now < h.was => t.settingsHadBeforeLowerIn(
+          budgetNameOf(t, b),
+          now,
+          was,
+        ),
+        final b => t.settingsHadBeforeHigherIn(budgetNameOf(t, b), now, was),
+      },
 ].join(' ');
 
 /// Why a file can't be restored.

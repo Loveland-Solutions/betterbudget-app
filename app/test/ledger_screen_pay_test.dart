@@ -1176,12 +1176,12 @@ void main() {
       });
       await launch();
       await tester.pump();
-      expect(find.textContaining('counted twice'), findsOneWidget);
+      expect(find.textContaining('counts as income instead'), findsOneWidget);
       final data = (await tester.runAsync(db.loadLedger))!;
       expect(hadBeforeOf(data, Currency.usd, DateTime(2026, 9)), 30000);
       await launch();
       await tester.pump();
-      expect(find.textContaining('counted twice'), findsNothing);
+      expect(find.textContaining('counts as income instead'), findsNothing);
       await tidy(tester, db);
     });
 
