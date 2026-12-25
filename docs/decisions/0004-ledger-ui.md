@@ -2608,7 +2608,8 @@ offer to remember that for the future."):
     list follows the same order: with `+` typed before the amount (money in) the pays
     and Income lead; otherwise the spending categories do. A payee's remembered
     category never fills in a pay by itself. A row dated ahead is only scheduled, and
-    stays plain income until it comes. Not while editing a row: there the dropdown on
+    is the paycheck once it is confirmed; its payday is counted once until then (#867,
+    "Pay typed after its regular income"). Not while editing a row: there the dropdown on
     the row does it.
 - **Loose ends:** the offer isn't made from a row's Edit, only from the dropdown.
   The list of rules, and the way to drop one, is the Payees section (below, "Payees:
@@ -10441,13 +10442,13 @@ shipped the owner asked whether the Ledger's own room could do it. Of the commit
 five ideas the owner and Jen picked bars on the Ledger, and then: "I don't think we really
 need a separate page for forecast anymore. I think that top part does it just fine." It
 answers part of #830: what is planned can no longer look like money to spare. The computer
-only; the phone keeps its line, so the two can differ.
+first; the phone's is below.
 
 - **The balances take a third of the card, the bars the rest** (the owner's numbers), in
   smaller type. Reconcile and "Last reconciled on" moved to the end of the account's title.
 - **"Projected Balance*"** at the top, "*Based on budgeted spending" a little smaller under
   the bars, with "Runs out on 09.03" at the left: all the owner's words and places.
-- **How far ahead is a dropdown**: 1, 3 or 6 months ahead, 1 year ahead, Custom date… (the
+- **How far ahead is a dropdown**: 1, 3 or 6 months, 1 year, Custom date… (the
   owner's list). It opens on three months. One choice for every account.
 - **Up to three months, a bar is what is left the day before money comes in.** Every date
   money is expected in starts a new one, so within a bar the balance only falls and no dip
@@ -10491,6 +10492,46 @@ Rejected: a page of its own; the balances' sum carried on to payday; the list of
 transactions carried on into the days to come; three piles (paid by today's money, waiting
 for pay, not covered); the pay as a box filled by what it must cover; a range of "5
 paydays"; the ranges as a row of buttons; a list of what comes and goes, and a calendar.
+
+## Projected Balance on the phone (owner, 2026-12-25, #873)
+
+The phone kept the line when the computer got its bars, so the two could disagree. Three
+sketches at phone size: **A** the computer's standing bars, where only half the amounts fit;
+**B** a line for each payday, its bar lying down with the whole amount beside it; **C** one
+line, "Runs out on 09.03", that opens. The owner took B and C together: "They should be able
+to collapse the forecast if they want to. Real estate matters on the phone." Then: "they
+should also be able to collapse the top section with the balance, etc."
+
+- **The same figures as the computer's**, from the same code (`forecastBars`), with its
+  title, small print, warnings and dropdown. How far ahead is one choice for every account
+  and for the computer too, as the old range was.
+- **A bar is a line**: the day before the payday (or the month) at the left, the bar, the
+  amount at the right. A shortfall's bar runs left from the ₮0 line, in coral.
+- **A tap on a line opens its sum under it**, where the computer puts it in place of the
+  transactions; one is open at a time. A dated thing in it opens its scheduled row. Warn
+  under… is at the sum's end. A tap on "Runs out on" opens the sum of those days, under the
+  warning when they are past the last line drawn.
+- **Two parts collapse, each by itself**: a tap on the balance puts away Cleared, Uncleared,
+  Last reconciled, Import transactions… and Reconcile (Count the cash on a wallet); a tap on
+  Projected Balance puts away the bars. The balance and the warning stay in sight. Both start
+  open, and each phone keeps its own (`sync.balanceShut`, `sync.projectedShut`), for every
+  account.
+- **After seeing it built** (owner, 2026-12-25): the collapse chevron "should line up with the
+  chevron in the section above", so it is at the right edge, not beside the title, and the
+  dropdown is beside the title. The dropdown lost its "ahead" ("We can all assume a forecast
+  will show the future"): 1 month, 3 months, 6 months, 1 year, on the computer too, where the
+  words are the same ones.
+- Accounts says "Runs out on" for a bank account as the bars do, a year ahead; it looked
+  sixty days ahead along the old line.
+- **The nearer of the two warnings isn't lost** (review): when the day under the Warn under
+  amount comes before the day it runs out, the phone says both, the nearer first, on Ledger
+  and on Accounts. The computer still says only "Runs out on".
+- A whole ledger taken in from the folder leaves what this device has collapsed as it was
+  (`SyncKeys.shown`).
+
+A bank account on the phone no longer has the line, its ranges, the zoom (#807), today's
+money in gray (#811) or the worst case's boxes (#760). A card's and a wallet's keep them, as
+on the computer.
 
 ## Budget rows: how much is left (owner, 2026-12-25, #856)
 
@@ -10630,3 +10671,29 @@ someone think they have more than they do.
   the one before a raise, near the next payday too. A bonus typed since was typed knowing
   the pay was there, and a new name for the pay mustn't take it.
 - Nothing already in a ledger changes until a pay is saved.
+
+## Pay typed after its regular income (2026-12-25, #867)
+
+The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500,000 typed for
+10.10 was expected beside the payday on 10.09, even with that pay picked as its category.
+
+- **The typed row is that payday's pay, and is counted once**, on the day typed, at the
+  smaller of the two amounts. Without being told, that takes a date within a week of the
+  payday, an amount within a tenth of it, and the pay's payer or no payer (its very amount,
+  where the pay names nobody). A pay that varies is known by its payer, from its least up.
+  One row for each payday, so a bonus beside it is still money on top.
+- **Picked as the pay in Category, it is the nearest payday still to come**, however far,
+  at the amount typed. Plain Income picked after that takes the answer back.
+- **It is worked out from the rows each time, never written.** Both rows stay in Scheduled;
+  delete the typed one or move it a month and the payday is expected as before. Doubles
+  already in a ledger stop counting twice with no change to the file. Rejected: tying the
+  typed row to the pay as the scheduled payday, since deleting it would then read as a
+  payday skipped, and the paydays between today and it would have to be filled in.
+- **The popup says it, with a button for the other answer**: "counted once, as your 10.09
+  income" with **It's extra**. Where only the person knows (the payer at another amount,
+  which may be a bonus, or the same amount from another name, "Salary" or the company
+  spelled another way), "₮2,500,000 is already expected 10.09" with **It's the same
+  income**; until they say so, both are counted. The answer is a setting on the row
+  (`income.payFor.<row>`). It says income, not pay: not all income is a salary.
+- **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
+  was typed for stops waiting beside it. One Undo for both.

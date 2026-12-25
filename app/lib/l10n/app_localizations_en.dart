@@ -1343,7 +1343,7 @@ class WordsEn extends Words {
 
   @override
   String get forecastWarnUnderHow =>
-      'Below this amount the forecast\'s line turns amber, and the sidebar names the day.';
+      'A bar below this amount turns amber, and Accounts names the day.';
 
   @override
   String get forecastWarnUnderWrong => 'Type an amount, such as 500,000.';
@@ -5680,6 +5680,32 @@ class WordsEn extends Words {
       one: 'replaced the income you scheduled by hand',
     );
     return '$_temp0';
+  }
+
+  @override
+  String ledgerPayCountedOnce(String date) {
+    return 'counted once, as your $date income';
+  }
+
+  @override
+  String ledgerPayAlreadyExpected(String amount, String date) {
+    return '$amount is already expected $date';
+  }
+
+  @override
+  String get ledgerPayItsExtra => 'It’s extra';
+
+  @override
+  String get ledgerPayItsTheSame => 'It’s the same income';
+
+  @override
+  String ledgerPayCountedAs(String date) {
+    return 'Counted once, as your $date income';
+  }
+
+  @override
+  String ledgerPayCountedBesides(String date) {
+    return 'Counted on top of your $date income';
   }
 
   @override
@@ -10728,14 +10754,14 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count months ahead',
-      one: '1 month ahead',
+      other: '$count months',
+      one: '1 month',
     );
     return '$_temp0';
   }
 
   @override
-  String get barsAheadYear => '1 year ahead';
+  String get barsAheadYear => '1 year';
 
   @override
   String get barsAheadCustom => 'Custom date…';

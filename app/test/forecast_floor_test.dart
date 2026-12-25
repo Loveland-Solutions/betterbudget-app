@@ -15,7 +15,6 @@ void main() {
     var data = await db.loadLedger();
     final checking = data.balanceSheetAccounts.first;
     expect(ForecastFloor.of(data, checking), 0);
-    expect(underSoon(data, checking, today: today), isNull);
     // ₮4,182,450 today; ₮1,800,000 of rent on 09.20 leaves ₮2,382,450,
     // and the card's ₮640,200 on 09.25 takes it under ₮2,000,000.
     await db.setPreference(ForecastFloor.keyOf(checking.id), '200000000');
@@ -23,10 +22,6 @@ void main() {
     final f = forecastOf(data, checking, today: today);
     expect(f.floor, 200000000);
     expect(f.firstUnder(f.floor)?.date, DateTime(2026, 9, 25));
-    expect(
-      underSoon(data, checking, today: today)?.date,
-      DateTime(2026, 9, 25),
-    );
     // Already under it: the balance says so, not a date.
     await db.setPreference(ForecastFloor.keyOf(checking.id), '500000000');
     data = await db.loadLedger();
@@ -34,7 +29,6 @@ void main() {
       forecastOf(data, checking, today: today).firstUnder(500000000)?.date,
       today,
     );
-    expect(underSoon(data, checking, today: today), isNull);
   });
 
   test('a card and a wallet have none', () async {

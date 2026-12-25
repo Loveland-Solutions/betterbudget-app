@@ -68,11 +68,13 @@ import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
 import '../domain/setup.dart' show SetupKeys;
 import '../domain/sync.dart'
     show PersonAct, SyncKeys, actOp, appliedMarkerOp, sharedRowId;
+import '../domain/typed_pay.dart' show payArriving;
 import 'account_edit.dart';
 import 'backup.dart';
 import 'cloud_folder.dart';
 import 'database.dart'
     show
+        PayTaken,
         AppDatabase,
         BillsOwed,
         CategoryMoney,
@@ -1627,6 +1629,17 @@ class PhoneSync implements PhoneLedgerSource {
   Future<PhoneActed> confirmRow(PhoneRowConfirm confirm, DateTime now) async {
     final db = await _ledger();
     final edit = confirm.edit;
+    // Pay typed ahead has come: whose paycheck it is (#867).
+    final was = await db.loadLedger();
+    final row = was
+        .registerFor(edit.account)
+        .scheduled
+        .where((r) => r.txnId == edit.txn)
+        .firstOrNull;
+    final arriving =
+        row == null || (edit.counter != null && edit.counter != row.categoryId)
+        ? null
+        : payArriving(was, row, today: now);
     final before = await db.snapshot(edit.txn);
     final owedId = await db.editTransaction(
       transactionId: edit.txn,
@@ -1647,6 +1660,21 @@ class PhoneSync implements PhoneLedgerSource {
     var nextBills = const <int>[];
     final schedule = confirm.paySchedule;
     final planned = confirm.planCategory;
+    PayTaken? paycheck;
+    if (arriving != null) {
+      try {
+        paycheck = await db.takeAsPay(
+          transactionId: edit.txn,
+          accountId: edit.account,
+          scheduleId: arriving.pay,
+          payday: arriving.payday,
+          today: now,
+        );
+      } catch (e) {
+        debugPrint('Taking it as the paycheck failed: $e');
+      }
+    }
+    final came = paycheck;
     if (schedule != null) {
       try {
         next = await db.ensurePaydays(now, only: schedule);
@@ -1667,6 +1695,7 @@ class PhoneSync implements PhoneLedgerSource {
         await db.transaction(() async {
           // The rule first: it may name a category the row's undo takes.
           if (remembered != null) await db.forgetRemembered(remembered);
+          if (came != null) await db.undoTakeAsPay(came);
           await db.dropPaydays(next);
           await db.dropPlanBills(nextBills);
           await db.restoreSnapshot(before);
@@ -1678,6 +1707,7 @@ class PhoneSync implements PhoneLedgerSource {
         await db.transaction(() async {
           await db.restoreSnapshot(after);
           if (owedId != null) await db.restoreMany([owedId]);
+          if (came != null) await db.redoTakeAsPay(came);
           if (schedule != null) await db.bringBackPaydays(next, schedule);
           if (planned != null) await db.bringBackPlanBills(nextBills, planned);
           if (remembered != null) await db.redoRemembered(remembered);
