@@ -2173,17 +2173,21 @@ class _PostedRow extends StatelessWidget {
                           ? null
                           : MouseRegion(
                               onEnter: (_) => hoveredStatus.value = r.cleared,
-                              onExit: (_) {
-                                if (hoveredStatus.value == r.cleared) {
-                                  hoveredStatus.value = null;
-                                }
-                              },
+                              // Whatever is lit: a click has changed this
+                              // row's status since the mouse came in.
+                              onExit: (_) => hoveredStatus.value = null,
                               child: Tooltip(
                                 message: statusTip,
                                 child: Hoverable(
                                   onTap: r.cleared == Cleared.reconciled
                                       ? null
-                                      : onToggleCleared,
+                                      : () {
+                                          // The status pointed at is no
+                                          // longer this row's, and the row
+                                          // may leave the list with no exit.
+                                          hoveredStatus.value = null;
+                                          onToggleCleared();
+                                        },
                                   builder: (h) => Container(
                                     height: 28,
                                     decoration: BoxDecoration(

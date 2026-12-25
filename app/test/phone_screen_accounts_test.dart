@@ -674,7 +674,7 @@ void main() {
         findsOneWidget,
       );
       await drawing(tester, 'phone_reconcile_adjust_ask');
-      expect(find.text('Working will be ₮67,000.'), findsOneWidget);
+      expect(find.text('Working Balance will be ₮67,000.'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('reconcile-adjust-ask-cancel')),
       );

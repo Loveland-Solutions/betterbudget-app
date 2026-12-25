@@ -943,6 +943,11 @@ class WordsEn extends Words {
   String get ledgerRestore => 'Restore';
 
   @override
+  String ledgerBankOwesYou(String amount) {
+    return 'Bank owes you $amount';
+  }
+
+  @override
   String ledgerOwed(String amount) {
     return '$amount owed';
   }
@@ -1109,6 +1114,9 @@ class WordsEn extends Words {
 
   @override
   String get planOwed => 'Owed';
+
+  @override
+  String get planBankOwesYou => 'Bank owes you';
 
   @override
   String get planNeverReconciled => 'Never reconciled';
@@ -3638,11 +3646,11 @@ class WordsEn extends Words {
 
   @override
   String get rowsDueYesterdayNotInWorking =>
-      'due yesterday · not in Working yet';
+      'due yesterday · not in your balance yet';
 
   @override
   String rowsDueDaysAgoNotInWorking(int days) {
-    return 'due $days days ago · not in Working yet';
+    return 'due $days days ago · not in your balance yet';
   }
 
   @override
@@ -8926,7 +8934,7 @@ class WordsEn extends Words {
 
   @override
   String reconcileWorkingWillBe(String amount) {
-    return 'Working will be $amount.';
+    return 'Working Balance will be $amount.';
   }
 
   @override

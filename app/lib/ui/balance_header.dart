@@ -279,15 +279,11 @@ class ReconcileBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          child: _StatusLine(
-            status: Cleared.reconciled,
-            // When matters here, not how much: no amount.
-            label: reconciledOn == null
-                ? t.planNeverReconciled
-                : t.planLastReconciled(sayDate(t, reconciledOn!)),
+          child: _ReconciledLine(
+            on: reconciledOn,
             hovered: hovered,
-            active: active == Cleared.reconciled,
-            onTap: () => onStatusTap(Cleared.reconciled),
+            active: active,
+            onTap: onStatusTap,
           ),
         ),
         const SizedBox(width: 6),
@@ -297,6 +293,52 @@ class ReconcileBar extends StatelessWidget {
           onTap: onReconcile,
         ),
       ],
+    );
+  }
+}
+
+/// "Last reconciled on 12.10", which lists the reconciled rows when clicked,
+/// or "Never reconciled": no lock and nothing to click, as nothing is locked.
+class _ReconciledLine extends StatelessWidget {
+  const _ReconciledLine({
+    required this.on,
+    required this.hovered,
+    required this.active,
+    required this.onTap,
+  });
+
+  final DateTime? on;
+  final ValueNotifier<Cleared?> hovered;
+  final Cleared? active;
+  final ValueChanged<Cleared> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final date = on;
+    if (date == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: _Line.inset,
+          vertical: 5,
+        ),
+        child: Shrink(
+          Text(
+            t.planNeverReconciled,
+            maxLines: 1,
+            softWrap: false,
+            style: onest(13, color: Mid.ink2),
+          ),
+        ),
+      );
+    }
+    return _StatusLine(
+      status: Cleared.reconciled,
+      // When matters here, not how much: no amount.
+      label: t.planLastReconciled(sayDate(t, date)),
+      hovered: hovered,
+      active: active == Cleared.reconciled,
+      onTap: () => onTap(Cleared.reconciled),
     );
   }
 }
@@ -342,15 +384,11 @@ class _Balances extends StatelessWidget {
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: _StatusLine(
-              status: Cleared.reconciled,
-              // When matters here, not how much: no amount.
-              label: s.reconciledOn == null
-                  ? t.planNeverReconciled
-                  : t.planLastReconciled(sayDate(t, s.reconciledOn!)),
+            child: _ReconciledLine(
+              on: s.reconciledOn,
               hovered: hovered,
-              active: active == Cleared.reconciled,
-              onTap: () => onTap(Cleared.reconciled),
+              active: active,
+              onTap: onTap,
             ),
           ),
         ),
@@ -818,14 +856,19 @@ class _SumTotal extends StatelessWidget {
         ),
         Expanded(
           child: Text(
-            owed ? context.t.planOwed : context.t.planWorkingBalance,
+            !owed
+                ? context.t.planWorkingBalance
+                : amount < 0
+                ? context.t.planBankOwesYou
+                : context.t.planOwed,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: onest(look.totalLabel, weight: 600),
           ),
         ),
         Text.rich(
-          look.bold(look.say(context, amount), _color),
+          // "Bank owes you" says which way, so its amount has no minus.
+          look.bold(look.say(context, owed ? amount.abs() : amount), _color),
           key: const ValueKey('sum-total'),
           maxLines: 1,
           softWrap: false,
