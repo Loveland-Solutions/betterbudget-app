@@ -8,7 +8,7 @@ import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/domain/setup.dart' show WalkKeys, WalkStep;
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -365,6 +365,91 @@ void main() {
     await edit.redo();
     expect((await into())[first], {pays});
     expect((await into())[confirmed], {pays});
+  });
+
+  test('a waiting payment the person split stays as they made it, and is not '
+      'scheduled twice; of two cards on one category, untying one gives the '
+      'payment to the other, and Undo gives it back (#904)', () async {
+    final bank = await db.createAccount(name: 'Bank', type: AccountType.asset);
+    final cards = [
+      for (final n in ['Golomt card', 'Khan card'])
+        await db.createAccount(name: n, type: AccountType.liability),
+    ]..sort();
+    final [card, other] = cards;
+    final pays = await db.createCategory('Card payment');
+    final fees = await db.createCategory('Bank fees');
+    final interest = await db.createCategory('Interest');
+    await db.changeCategoryPlan(
+      pays,
+      CategoryPlan(
+        categoryId: pays,
+        kind: PlanKind.byDate,
+        amount: 30000000,
+        start: DateTime(2026, 10),
+        due: DateTime(2026, 10, 25),
+        everyMonths: 1,
+        paidFrom: bank,
+      ),
+      today,
+    );
+    Future<List<Set<int>>> into() async => [
+      for (final t in (await db.loadLedger()).txns)
+        {
+          for (final e in t.entries)
+            if (e.amount > 0) e.accountId,
+        },
+    ];
+    Future<void> tie(int c, int? to) async {
+      final name = (await db.loadLedger()).accounts[c]!.name;
+      await editAccount(db, c, (name: name, owed: true, rate: null, loan: to));
+    }
+
+    await tie(card, pays);
+    await tie(other, pays);
+    expect(await into(), [
+      {card},
+    ]);
+    final untie = await editAccount(db, card, (
+      name: (await db.loadLedger()).accounts[card]!.name,
+      owed: true,
+      rate: null,
+      loan: null,
+    ));
+    expect(await into(), [
+      {other},
+    ]);
+    await untie.undo();
+    expect(await into(), [
+      {card},
+    ]);
+    await tie(card, null);
+    await tie(other, null);
+    expect(await into(), [
+      {pays},
+    ]);
+
+    // Split in three, then tied by a version before this.
+    final id = (await db.loadLedger()).txns.single.id;
+    await (db.update(db.entries)
+          ..where((e) => e.transactionId.equals(id) & e.accountId.equals(pays)))
+        .write(const EntriesCompanion(amountMinor: Value(28000000)));
+    for (final c in [fees, interest]) {
+      await db
+          .into(db.entries)
+          .insert(
+            EntriesCompanion.insert(
+              transactionId: id,
+              accountId: c,
+              amountMinor: 1000000,
+              cleared: Cleared.uncleared,
+            ),
+          );
+    }
+    await db.setPreference('${BudgetKeys.loanPrefix}$card', '$pays');
+    expect(await db.ensurePlanBills(today), isEmpty);
+    expect(await into(), [
+      {pays, fees, interest},
+    ]);
   });
 
   test('a card gone before the take ties nothing', () async {

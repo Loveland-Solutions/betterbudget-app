@@ -312,18 +312,29 @@ class MonthOfSpending {
     return sum;
   }
 
-  /// What [plan]'s bills due in [day]'s calendar month come to; one bill
-  /// when none is, as what is put by for it this month is never more.
+  /// What [plan]'s bills come to in a month: [day]'s calendar month, or the
+  /// month from its first bill when that is later, so a weekly bill made on
+  /// the 26th counts as many as a month has. At least one bill, as what is
+  /// put by for a yearly one is never more. One that comes once a month is
+  /// one, though a weekend can bring two into a calendar month.
   static int _billsOfMonth(LedgerData data, CategoryPlan plan, DateTime day) {
+    final monthly =
+        plan.everyMonths != null &&
+        plan.everyDays == null &&
+        plan.payScheduleId == null &&
+        (plan.monthDays?.length ?? 1) < 2 &&
+        (plan.onDates?.isEmpty ?? true);
+    if (monthly || !plan.repeats) return plan.amount;
     final pay = data.payScheduleById(plan.payScheduleId);
-    final first = DateTime(day.year, day.month);
-    final next = DateTime(day.year, day.month + 1);
+    final month = DateTime(day.year, day.month);
+    final made = Budget.dueAfter(plan, 0, pay: pay);
+    final from = made.isAfter(month) ? made : month;
+    final to = DateTime(from.year, from.month + 1, from.day);
     var due = 0;
     for (var n = 0; n < 5200; n++) {
       final d = Budget.dueAfter(plan, n, pay: pay);
-      if (!d.isBefore(next) || Budget.over(plan, d, pay: pay)) break;
-      if (!d.isBefore(first)) due++;
-      if (!plan.repeats) break;
+      if (!d.isBefore(to) || Budget.over(plan, d, pay: pay)) break;
+      if (!d.isBefore(from)) due++;
     }
     return plan.amount * max(1, due);
   }

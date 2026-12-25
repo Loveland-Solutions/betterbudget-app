@@ -6618,16 +6618,7 @@ class AppDatabase extends _$AppDatabase {
   /// The live card or loan in [currency] whose payments come out of
   /// [categoryId] (Savings, "Payments come out of"), if any.
   Future<int?> _loanPaidThrough(int categoryId, String currency) async {
-    final links =
-        await (select(preferences)..where(
-              (p) =>
-                  p.key.like('${BudgetKeys.loanPrefix}%') &
-                  p.value.equals('$categoryId'),
-            ))
-            .get();
-    for (final l in links) {
-      final id = int.tryParse(l.key.substring(BudgetKeys.loanPrefix.length));
-      if (id == null) continue;
+    for (final id in await _loansTiedTo(categoryId)) {
       final loan = await (select(
         accounts,
       )..where((a) => a.id.equals(id))).getSingleOrNull();
@@ -6642,11 +6633,28 @@ class AppDatabase extends _$AppDatabase {
     return null;
   }
 
+  /// The accounts whose payments come out of [categoryId], always in the
+  /// same order, so every device picks the same one of two.
+  Future<List<int>> _loansTiedTo(int categoryId) async {
+    final links =
+        await (select(preferences)..where(
+              (p) =>
+                  p.key.like('${BudgetKeys.loanPrefix}%') &
+                  p.value.equals('$categoryId'),
+            ))
+            .get();
+    return [
+      for (final l in links)
+        ?int.tryParse(l.key.substring(BudgetKeys.loanPrefix.length)),
+    ]..sort();
+  }
+
   /// Says which category [loanId]'s payments come out of ([categoryId], null
   /// for none), and points the payments already waiting where that makes
   /// them go: a new one's into the card or loan, so confirming it pays the
   /// debt, and the ones of the category it was before back into that
-  /// category (#904). Written with what was there before, it undoes itself.
+  /// category, or the other debt it still pays (#904). Written with what was
+  /// there before, it undoes itself.
   Future<void> setLoanCategory(int loanId, String? categoryId) =>
       transaction(() async {
         final key = '${BudgetKeys.loanPrefix}$loanId';
@@ -6654,22 +6662,29 @@ class AppDatabase extends _$AppDatabase {
         await setPreference(key, categoryId);
         final now = int.tryParse(categoryId ?? '');
         if (before == now) return;
-        if (before != null) await _repointWaiting(before, loanId, before);
-        if (now == null) return;
         final loan = await (select(
           accounts,
         )..where((a) => a.id.equals(loanId))).getSingleOrNull();
-        if (loan == null ||
-            await _loanPaidThrough(now, loan.currency) != loanId) {
-          return;
+        if (loan == null) return;
+        for (final category in {?before, ?now}) {
+          await _repointWaiting(
+            category,
+            also: loanId,
+            to: await _loanPaidThrough(category, loan.currency) ?? category,
+          );
         }
-        await _repointWaiting(now, now, loanId);
       });
 
-  /// The payments of [categoryId]'s plan still waiting for Confirm: their
-  /// line on account or category [from] goes to [to]. One paid from [to]
-  /// itself, or in another currency, stays.
-  Future<void> _repointWaiting(int categoryId, int from, int to) async {
+  /// The payments of [categoryId]'s plan still waiting for Confirm go to
+  /// [to], the card or loan it pays or the category itself: their line on
+  /// the category, on a debt tied to it, or on [also], one tied to it until
+  /// now. One the person split, or in another currency, stays as they made
+  /// it.
+  Future<void> _repointWaiting(
+    int categoryId, {
+    required int to,
+    int? also,
+  }) async {
     final waiting =
         await (select(transactions)..where(
               (t) =>
@@ -6678,17 +6693,24 @@ class AppDatabase extends _$AppDatabase {
                   t.deletedAt.isNull(),
             ))
             .get();
+    if (waiting.isEmpty) return;
     final target = await (select(
       accounts,
     )..where((a) => a.id.equals(to))).getSingleOrNull();
     if (target == null) return;
+    final from = {categoryId, ?also, ...await _loansTiedTo(categoryId)};
     for (final t in waiting) {
       final lines = await (select(
         entries,
       )..where((e) => e.transactionId.equals(t.id))).get();
-      if (lines.any((e) => e.accountId == to)) continue;
+      if (lines.length != 2 || lines.any((e) => e.accountId == to)) continue;
       final line = lines
-          .where((e) => e.accountId == from && e.currency == target.currency)
+          .where(
+            (e) =>
+                from.contains(e.accountId) &&
+                e.amountMinor > 0 &&
+                e.currency == target.currency,
+          )
           .firstOrNull;
       if (line == null) continue;
       await (update(entries)..where((e) => e.id.equals(line.id))).write(
@@ -6761,7 +6783,7 @@ class AppDatabase extends _$AppDatabase {
       // tied to it goes there too (#904, the owner’s pick,
       // 2026-12-26); a confirmed one stays as it is.
       if (loan != null) {
-        await _repointWaiting(plan.categoryId, plan.categoryId, loan);
+        await _repointWaiting(plan.categoryId, to: loan);
       }
       Future<void> schedule(DateTime date) async => created.add(
         await postTransaction(

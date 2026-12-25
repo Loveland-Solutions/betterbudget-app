@@ -10807,10 +10807,13 @@ to fix first: "Fix them, and payments already waiting".
   points its waiting payments at the debt, and changing or clearing "Payments come out
   of" points them back, as part of the same Undo.
 - **Payments already waiting are corrected** the next time the ledger opens, with nothing
-  said and no Undo, as the person didn't do it. One already confirmed stays as it is.
+  said and no Undo, as the person didn't do it. One already confirmed stays as it is, and
+  so does one the person split. A waiting payment filed back under the category by hand
+  goes to the debt again: while the card is tied, its payments go there.
   Rejected: fixing only payments made from now on.
 - **A month of expenses never counts two months of one bill (#906).** With two rent days
   before the next pay, Budget asks this month for both, and Savings counted both. Savings
-  counts the bills due in the calendar month, or one when none is.
+  counts a bill that comes monthly once, and a weekly or twice-a-month one as many times
+  as a month has.
 - **Undo on another page is that page's (#907).** With the empty next row left open on
   Ledger, ⌘Z in a field elsewhere deleted the last transaction.
