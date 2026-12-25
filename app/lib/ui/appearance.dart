@@ -179,7 +179,8 @@ class _AppearanceScopeState extends State<AppearanceScope>
     (context as Element).visitChildren(rebuild);
   }
 
-  /// The macOS title bar sits above Flutter; it takes the page's ground.
+  /// The Mac's and Windows' title bar sits above Flutter; it takes the page's
+  /// ground.
   Future<void> _tellWindow() async {
     try {
       await _window.invokeMethod('setLook', {

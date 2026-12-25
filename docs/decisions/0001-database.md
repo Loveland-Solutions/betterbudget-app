@@ -233,10 +233,20 @@ restores, and the result is encrypted.
   not valid. Installing `AppleWWDRCAG3.cer` from apple.com/certificateauthority fixed
   it. The first development provisioning profile needed one `xcodebuild …
   -allowProvisioningUpdates` run. `flutter build macos` works after that.
-- **Not yet verified:** Windows, Linux and Android. There's no Windows or Linux machine
-  here, no Android SDK on this Mac, and no `linux/` runner in the app yet. The same
-  prebuilt libraries exist for all three. Verify each when its build is first made, or
-  in CI (a GitHub Actions matrix build) once CI exists.
+- **Verified on Windows** (2026-12-25, #757): the release build, installed as the Store's
+  package on GitHub's Windows Server 2022. A new ledger, its `-wal` and its daily copy in
+  `LocalState` aren't plain SQLite, and the recovery key is in no file there. The data key
+  is in `flutter_secure_storage.dat` beside the ledger, not in Credential Manager, sealed
+  by Windows (DPAPI) to the person's account: another account on the same computer was
+  refused. Closed and opened again, the app opened the ledger by itself; with that file
+  taken away it asked for the recovery key.
+- **Verified on Android's emulator** (2026-12-25, #113): the release build on Android 10
+  and 15. The ledger, its `-wal` and its daily copy aren't plain SQLite, the recovery key
+  is in no file of the app's, and the kept data key is encrypted. Stopped and opened
+  again, both opened the ledger by themselves; Android 10 did after a restart too (Android
+  15's emulator hung on its own after its restart). An emulator has no secure chip, so a
+  real phone's is not covered.
+- **Not yet verified:** Linux; there is no `linux/` runner in the app yet.
 
 ## Where the ledger lives on Windows (owner, 2026-10-23, #246)
 
@@ -267,8 +277,8 @@ the Trash, so both still leave their folder behind.
 
 ## Open items
 
-- **Verify the cipher library on Windows, Linux and Android** (see the test build
-  results above). macOS and iOS are verified.
+- **Verify the cipher library on Linux** (see the test build results above). The others
+  are verified.
 - **Attachment storage** (receipt photos as BLOB vs. on disk) is a separate decision.
   It affects whether the single-file backup story holds.
 - **Double-entry vs. transaction + splits** is a separate decision. It does not change

@@ -1206,7 +1206,7 @@ computer"). No schema change; the change file's form is the same.
   does. The first time, the ledger is kept whole with its log
   (`before-history-cut-….betterbudget` in Backups, never cleared away). The folder's ledger
   shrinks at its next write, not at once.
-- **That cut, off for now (0.207.1; the owner's pick, 2026-12-25).** Two devices that
+- **That cut, off for now (0.207.2; the owner's pick, 2026-12-25).** Two devices that
   answered the same question differently at about the same time, each picking the other's
   version, swap and don't notice. It is older than the cut (made-up runs do it as often
   on 0.177.0), but the rule that settles crossed answers reads them in this log, so the

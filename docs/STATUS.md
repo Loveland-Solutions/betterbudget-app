@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-25** · version 0.207.1 · schema v29 · 1911 tests pass
+**Last updated: 2026-12-25** · version 0.207.2 · schema v29 · 1911 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -14,11 +14,13 @@ not for reading unless the owner asks.
 
 **The owner redraws every screen (#831).** The owner, 2026-12-22: "I need to rework every single screen", and "I want every screen meticulously and accurately recreated by you in FigCraft. Then, I will modify it, and we'll put the changes back in." Each session: draw that session's screens from the app as it is now (the demo ledger, never real data), the owner changes them in FigCraft, read back what changed, build it, show it in the app. #831 has the list of screens and the order of the sessions. Session 0 is done (2026-12-22): every screen is drawn, 13 files in the owner's `~/Documents/BetterBudget screens`, with the files as built in "As built, do not edit" inside it. Session 1, the Kit and sidebar, waits on the owner's changes to `01 Kit and sidebar.figcraft`; when they say it's done, run `changes.py` on it and build what changed ([how](../app/tool/figcraft/README.md)). Files 01 to 09 were drawn again the same day with a Mac's spacing (record the computer's screens with `FIGCRAFT_AS=mac`). The Kit holds both Category lists, the entry row's and the one a click on a row's category opens: they do one job and look different, so the owner may draw one for both. The phone's "Setup: Income" (31b) has no drawing yet; add it before session 13. Don't propose layouts of our own for a screen the owner is redrawing.
 
-Clearing the sync history by size (#865) is off for now (0.207.1, the owner's pick, 2026-12-25): two devices that each pick the other's version of the same purchase swap without noticing, and the rule that settles it reads that history. Next: that fix, asked before it merges, then the clearing back on (`CloudFolder.cutsBySize`, ADR 0005).
+Clearing the sync history by size (#865) is off for now (0.207.2, the owner's pick, 2026-12-25): two devices that each pick the other's version of the same purchase swap without noticing, and the rule that settles it reads that history. Next: that fix, asked before it merges, then the clearing back on (`CloudFolder.cutsBySize`, ADR 0005).
 
 A gold Budget row's Assign button stops at what's left to assign (#858, 0.205.0, the owner's pick, 2026-12-25), on the computer and the phone: it gives what there is and says "Only ₮54,909 is left to assign", or that nothing is; typing more still works, and Tab reaches the button. Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
 Dates follow the region the computer or phone is set to (#107, 0.204.0, 2026-12-25): 12/25/2026 in the United States, 25/12/2026 where the day comes first, 2026.12.25 in Mongolia and where it isn't known; **Date format** in Settings picks another. Typed dates are read in the same order, and nothing stored changed (ADR 0004, "Dates the region's way"). Next: the owner and Jen use it; the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
+
+The Windows app is level with the Mac's (#880, 0.207.1, the owner, 2026-12-25: "make sure that all the changes we're making on the [Mac] are also made on windows"): its window opens at 1440 × 900 and stops at 1360 × 760, its title bar follows Appearance, and a restore no longer leaves an extra copy of the ledger in Backups. Every pull request now runs the tests and builds the app on Windows too. It reaches people with the next Microsoft Store release.
 
 The Ledger header's balances are a sum on paper (#835, 0.196.0, the owner's pick, 2026-12-22, computer only): Account Balance, + or − Uncleared Transactions, a line, and Working Balance in blue, digits aligned, on a pane at the card's left with Last reconciled on and Reconcile under it (ADR 0004, "The header's balances are a sum on paper"). A click on Account Balance lists the cleared and the reconciled rows, under a tab named **In Account Balance** on its own line (#836, 0.197.0). The leftovers are #837; the Mongolian words wait for Tanan (#90).
 
@@ -241,7 +243,7 @@ session loses the statement balance.
   restart the Mac.
 - **Checks on GitHub:** `.github/workflows/check.yml` runs analyze and test on each pull
   request touching `app/`, the tests that compare pictures on one Mac and
-  the rest on Linux, not required for merging (MAP.md "Checks on
+  the rest on Linux and on Windows, not required for merging (MAP.md "Checks on
   GitHub").
 - **The logo** and the Savings pictures are made by `assets/logo/prepared/prepare.py` from
   the owner's five vectors in `assets/logo/Images/`; the rest of that folder is on the

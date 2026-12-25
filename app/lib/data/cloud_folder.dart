@@ -322,7 +322,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// `writeWhole`.
   final bool writesLedger;
 
-  /// Whether a log over [logCap] is cut (#865). Off since 0.207.1, the
+  /// Whether a log over [logCap] is cut (#865). Off since 0.207.2, the
   /// owner's pick: two devices that answered the same question differently
   /// could each keep the other's version, and the rule that settles it reads
   /// the answers in this log. To be turned on again once that is fixed; the
