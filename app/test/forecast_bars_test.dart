@@ -1198,6 +1198,13 @@ void main() {
         expect(owed(bars(d(rows: [owes(50000000)]))), -50000000);
       });
 
+      test('one payment made says nothing; one in each of two months does', () {
+        TxnData paid(int month) =>
+            move(DateTime(2026, month, 5), checking, loan, 10000000);
+        expect(owed(bars(d(rows: [owes(90000000), paid(9)]))), -80000000);
+        expect(owed(bars(d(rows: [owes(90000000), paid(8), paid(9)]))), 0);
+      });
+
       test('one payment scheduled by itself doesn\'t make a card a loan', () {
         final once = move(
           DateTime(2026, 9, 28),

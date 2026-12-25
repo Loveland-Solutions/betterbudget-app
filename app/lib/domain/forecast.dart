@@ -1386,9 +1386,10 @@ bool _boughtOn(LedgerData data, AccountInfo debt) {
   );
 }
 
-/// Whether a payment on [debt] is known: planned, typed on its line on
-/// Savings, scheduled to repeat, or made before. One scheduled by itself says
-/// nothing of how the rest is paid.
+/// Whether payments on [debt] are known: planned, typed on its line on
+/// Savings, scheduled to repeat, or made in two months. One made or scheduled
+/// by itself says nothing of how the rest is paid: it can be a card's, whose
+/// purchases weren't entered.
 bool _repaid(LedgerData data, AccountInfo debt) {
   final typed = int.tryParse(data.prefs[ReadyKeys.pay(debt.id)] ?? '') ?? 0;
   if (typed > 0) return true;
@@ -1397,16 +1398,24 @@ bool _repaid(LedgerData data, AccountInfo debt) {
   if (own != null && !category!.archived && data.plans[own] != null) {
     return true;
   }
-  return data.txns.any((t) {
-    if (t.scheduled && t.planCategoryId == null) return false;
-    if (!t.scheduled && t.entries.any((e) => e.accountId == own)) return true;
-    return t.entries.any((e) => e.accountId == debt.id && e.amount > 0) &&
+  final months = <DateTime>{};
+  for (final t in data.txns) {
+    if (t.scheduled && t.planCategoryId == null) continue;
+    final into =
+        t.entries.any((e) => e.accountId == debt.id && e.amount > 0) &&
         t.entries.any(
           (e) =>
               e.amount < 0 &&
               (data.accounts[e.accountId]?.isBalanceSheet ?? false),
         );
-  });
+    if (into && t.scheduled) return true;
+    if (into ||
+        !t.scheduled &&
+            t.entries.any((e) => e.accountId == own && e.amount > 0)) {
+      months.add(DateTime(t.date.year, t.date.month));
+    }
+  }
+  return months.length > 1;
 }
 
 /// The payments scheduled into [card], a card or loan, with the later copies

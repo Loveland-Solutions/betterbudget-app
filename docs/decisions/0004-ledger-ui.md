@@ -10531,7 +10531,8 @@ first; the phone's is below.
 - **A card or a loan** (#905, 2026-12-26, the owner's yes to fixing it before the release):
   both are added as "Credit card or loan", and the bars took a whole car loan out today. A
   debt nothing was bought on, with a payment that is planned, repeats, is typed on Savings or
-  was made before, is a loan: only its payments come out. Any other is a card, and all it
+  was made in two months, is a loan: only its payments come out. (One payment made can be a
+  card's, whose purchases weren't entered.) Any other is a card, and all it
   owes that no payment covers is out today; so is a debt with neither, which can't be told
   apart. Its kind on Savings, where the person said, comes first. Rejected: a question when
   the account is added, since how it is used answers it.
