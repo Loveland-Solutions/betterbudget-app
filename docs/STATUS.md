@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-26** · version 0.208.3 · schema v29 · 1942 tests pass
+**Last updated: 2026-12-26** · version 0.209.1 · schema v29 · 1942 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -14,11 +14,13 @@ not for reading unless the owner asks.
 
 **The owner redraws every screen (#831).** The owner, 2026-12-22: "I need to rework every single screen", and "I want every screen meticulously and accurately recreated by you in FigCraft. Then, I will modify it, and we'll put the changes back in." Each session: draw that session's screens from the app as it is now (the demo ledger, never real data), the owner changes them in FigCraft, read back what changed, build it, show it in the app. #831 has the list of screens and the order of the sessions. Session 0 is done (2026-12-22): every screen is drawn, 13 files in the owner's `~/Documents/BetterBudget screens`, with the files as built in "As built, do not edit" inside it. Session 1, the Kit and sidebar, waits on the owner's changes to `01 Kit and sidebar.figcraft`; when they say it's done, run `changes.py` on it and build what changed ([how](../app/tool/figcraft/README.md)). Files 01 to 09 were drawn again the same day with a Mac's spacing (record the computer's screens with `FIGCRAFT_AS=mac`). The Kit holds both Category lists, the entry row's and the one a click on a row's category opens: they do one job and look different, so the owner may draw one for both. The phone's "Setup: Income" (31b) has no drawing yet; add it before session 13. Don't propose layouts of our own for a screen the owner is redrawing.
 
+Income typed by hand is asked about (#877, 0.209.0, the owner's pick, 2026-12-26): "Is this your expected paycheck, or extra money?", with **Extra money** and **Expected paycheck, 09.25** in place of Add, or of Save on the phone. The paycheck takes its payday's place and is counted once; extra money is counted on top and still says who it's from. A row marked as Income is asked about too, and income typed ahead earlier once, on its row (ADR 0004, "Expected paycheck, or extra money?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
+
 With its storage full, a phone says over Save that the transaction, count or category wasn't saved, and what was typed stays to try again (#298, 0.207.3, 2026-12-25; ADR 0004, "A phone with full storage says the entry wasn't saved"). Next: the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
 Clearing the sync history by size (#865) is off for now (0.207.2, the owner's pick, 2026-12-25): two devices that each pick the other's version of the same purchase swap without noticing, and the rule that settles it reads that history. Next: that fix, asked before it merges, then the clearing back on (`CloudFolder.cutsBySize`, ADR 0005).
 
-The first payment added for a card or loan pays it down, ones already waiting are corrected when the ledger opens, Savings no longer counts rent twice in a month of expenses, and undo while typing on another page leaves the last transaction alone (#904, #906, #907, 0.208.3, the owner's pick, 2026-12-26; ADR 0004, "What people using the app found, before the release"). They came from agents using the whole app (#896). Next: a second round with this week's changes in it, then a last one on the store build.
+The first payment added for a card or loan pays it down, ones already waiting are corrected when the ledger opens, Savings no longer counts rent twice in a month of expenses, and undo while typing on another page leaves the last transaction alone (#904, #906, #907, 0.209.1, the owner's pick, 2026-12-26; ADR 0004, "What people using the app found, before the release"). They came from agents using the whole app (#896). Next: a second round with this week's changes in it, then a last one on the store build.
 
 Each category says how important it is: Must have, Important or Can wait (#901, 0.208.0, the owner's pick, 2026-12-26). Every one is a Must have until it's changed. Fix over-allocation opens filled in from what can wait first, and Fill categories gives to the most important first (ADR 0004, "How important is it?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
