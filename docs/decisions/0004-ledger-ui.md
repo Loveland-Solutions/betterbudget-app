@@ -10475,7 +10475,7 @@ is:
 
 - Whole tugriks, money that's there rounded down and money gone or asked for up. Other
   currencies keep their cents.
-- Nothing is green while the budget is over-allocated.
+- Nothing is green while the budget is over-allocated: a whole bar is gray then.
 - An As needed category with some of its part in is in plain ink and asks nothing more
   (2026-12-14's rule).
 - The bar's full length is what the category had: what came from before and what was
