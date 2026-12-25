@@ -21,9 +21,11 @@ import '../domain/budget.dart'
         Budget,
         BudgetKeys,
         CategoryType,
+        Importance,
         billFoundByAmount,
         billPayments,
         billTiesRow,
+        importanceOf,
         isUncategorized,
         uncategorizedNames;
 import '../domain/budget_amounts.dart';
@@ -280,9 +282,13 @@ class PhoneEditCategory extends PhoneRowAct {
     this.back = const [],
     this.group,
     this.note,
+    this.importance,
   });
   final int category;
   final String name;
+
+  /// How important it is (#901); null when that wasn't changed.
+  final Importance? importance;
 
   /// Its group heading on Budget and its note (#100); empty is none.
   final String? group;
@@ -810,6 +816,10 @@ abstract class PhoneLedgerSource {
   /// made. Returns the ledger as it stands after.
   Future<PhoneSnapshot> undoTake(PhoneTake take, DateTime now) =>
       throw UnsupportedError('This source keeps no ledger to take back from');
+
+  /// Whether a row [take] brought in is reconciled, so it can't be taken
+  /// back: it matches a bank statement.
+  Future<bool> takeLocked(PhoneTake take) async => false;
 
   /// Edits a row of the phone's own ledger, as a change the computers see
   /// (#527). Throws what the ledger refuses (a reconciled row's amount).
@@ -1573,6 +1583,10 @@ class PhoneSync implements PhoneLedgerSource {
   }
 
   @override
+  Future<bool> takeLocked(PhoneTake take) async =>
+      (await _ledger()).anyReconciled(take.transactionIds);
+
+  @override
   Future<PhoneSnapshot> undoTake(PhoneTake take, DateTime now) async {
     if (_closed) throw StateError('The phone’s ledger was closed');
     _db ??= await _own.open(device);
@@ -1939,6 +1953,7 @@ class PhoneSync implements PhoneLedgerSource {
         :final back,
         :final group,
         :final note,
+        :final importance,
       ):
         final data = await db.loadLedger();
         final c = data.accounts[category];
@@ -1972,6 +1987,10 @@ class PhoneSync implements PhoneLedgerSource {
         final fund =
             (type == CategoryType.fund && newPlan == null) !=
             (fundWas == 'yes');
+        final importanceKey = BudgetKeys.importance(category);
+        final importanceWas = data.prefs[importanceKey];
+        final ranked =
+            importance != null && importance != importanceOf(data, category);
         late CategoryMoney moneyBefore;
         PlanChange? planChange;
         // The payment a goal's switch took away or scheduled, for undo.
@@ -2079,6 +2098,7 @@ class PhoneSync implements PhoneLedgerSource {
               type == CategoryType.fund && newPlan == null ? 'yes' : null,
             );
           }
+          if (ranked) await db.setPreference(importanceKey, importance.stored);
           if (details) {
             await db.setCategoryDetails(category, group: group, note: note);
           }
@@ -2099,6 +2119,7 @@ class PhoneSync implements PhoneLedgerSource {
                   note: c.note,
                 );
               }
+              if (ranked) await db.setPreference(importanceKey, importanceWas);
               if (fund) await db.setPreference(fundKey, fundWas);
               if (goal) {
                 await db.setPreference(goalKey, goalWas);

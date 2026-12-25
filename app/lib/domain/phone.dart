@@ -2,6 +2,7 @@
 // the entries made on phones that the Mac hasn't taken in yet. Pure Dart; the
 // files these travel in aren't decided here.
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'budget.dart';
 import 'budget_amounts.dart'
@@ -87,6 +88,7 @@ class PhoneCategory {
     this.payInto,
     this.type,
     this.outOfMonth = false,
+    this.importance = Importance.mustHave,
     this.paysLoan,
     this.coverMinor = 0,
     this.coverMonth,
@@ -236,6 +238,11 @@ class PhoneCategory {
   /// leaves it. Only while it waits to be taken in, which is at once; not
   /// kept in the phone's file.
   final bool outOfMonth;
+
+  /// Made here: how important its New category page says it is (#901).
+  /// Only while it waits to be taken in, as [outOfMonth]; not kept in the
+  /// phone's file.
+  final Importance importance;
 
   /// Made by the walkthrough's Add the bill that pays a credit card or
   /// loan (#475): that account's id, whose payments come out of this one
@@ -545,7 +552,13 @@ class PhoneEntry {
     this.lines = const [],
     this.remember = false,
     this.memo,
+    this.replaces,
   });
+
+  /// The entry this one corrects, by its row in the phone's ledger
+  /// ([phoneRowOf]) or its own id: taking this one in takes that one out in
+  /// the same step, so an app closed in between can't leave both (#298).
+  final String? replaces;
 
   /// What she wrote under Memo (#386): the row's memo once taken in. Null
   /// when nothing was.
@@ -565,7 +578,22 @@ class PhoneEntry {
   Iterable<String> get categoryIds =>
       isSplit ? lines.map((l) => l.categoryId) : [categoryId];
 
-  /// The same entry under another id.
+  /// The same entry, in the place of [old].
+  PhoneEntry inPlaceOf(String? old) => PhoneEntry(
+    id: id,
+    categoryId: categoryId,
+    accountId: accountId,
+    payee: payee,
+    amountMinor: amountMinor,
+    date: date,
+    madeAt: madeAt,
+    lines: lines,
+    remember: remember,
+    memo: memo,
+    replaces: old,
+  );
+
+  /// The same entry under another id: a new one, in no other's place.
   PhoneEntry withId(String id) => PhoneEntry(
     id: id,
     categoryId: categoryId,
@@ -591,6 +619,7 @@ class PhoneEntry {
     madeAt: madeAt,
     remember: remember,
     memo: memo,
+    replaces: replaces,
     lines: [
       for (final l in lines)
         (
@@ -833,6 +862,21 @@ int leftNow(PhoneCategory category, Iterable<PhoneEntry> waiting) {
     }
   }
   return left;
+}
+
+/// The [PhoneCategory.room] of [category] once the entries still waiting
+/// make its Left [left] (#871), with [free] left to assign in its currency:
+/// overspending past what is left will have come off it too, so covering
+/// that takes nothing more.
+AssignRoom roomNow(
+  PhoneCategory category, {
+  required int left,
+  required int free,
+}) {
+  final room = category.room;
+  final more = max<int>(-left, 0) - max<int>(-category.leftMinor, 0);
+  final past = more - max<int>(free, 0);
+  return past <= 0 ? room : (most: room.most + past, of: RoomIs.covers);
 }
 
 /// The [categories] that fit what has been [typed] in the category list: all

@@ -181,7 +181,7 @@ Map<int, int> assignPlannedWithin(
   List<int> categories, {
   required DateTime today,
 }) {
-  final (data: _, budget: b, :begins) = onceAssigned(
+  final (data: once, budget: b, :begins) = onceAssigned(
     data,
     budget,
     period,
@@ -190,7 +190,35 @@ Map<int, int> assignPlannedWithin(
   );
   final pool = b.pools.where((p) => p.currency == currency).firstOrNull;
   if (pool == null || (begins && pool.notAssigned < 0)) return const {};
-  return assignWithin(b, categories, pool.notAssigned);
+  // A later period's money may cover an overspent category already, and
+  // then covering it here takes from what is left (#871). Tried one after
+  // another, each with the ones before it in: together they can use up what
+  // each alone would leave.
+  final covers = <int, int>{};
+  final tried = <BudgetAmount>[];
+  var left = pool.notAssigned;
+  for (final id in categories) {
+    final line = b.lines[id];
+    if (line == null || line.left >= 0 || line.toAssign <= 0) continue;
+    if (!once.budgetAmounts.any(
+      (x) => x.categoryId == id && dateOnly(x.date).isAfter(period.end),
+    )) {
+      continue;
+    }
+    BudgetAmount put(int amount) =>
+        BudgetAmount(categoryId: id, date: period.start, amount: amount);
+    final all = min<int>(-line.left, line.toAssign);
+    final then = Budget.of(
+      once.withAmounts([...tried, put(all)]),
+      start: period.start,
+      end: period.end,
+      today: today,
+    ).pools.firstWhere((p) => p.currency == currency).notAssigned;
+    final free = max<int>(all - (left - then), 0);
+    covers[id] = free;
+    if (free > 0) tried.add(put(free));
+  }
+  return assignWithin(b, categories, pool.notAssigned, covers: covers);
 }
 
 /// [budget] as it will be once an amount in [currency] is assigned in

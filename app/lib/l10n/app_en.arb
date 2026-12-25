@@ -1199,6 +1199,24 @@
   "@phoneProblemFolderLost": {
     "description": "Kept in the phone's Recent problems when the folder chosen earlier couldn't be asked for, and the phone asked for the folder again."
   },
+  "phoneNotKeptFull": "{what, select, count{This count wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} category{This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} undo{The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.} removal{This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.} other{This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.}}",
+  "@phoneNotKeptFull": {
+    "description": "Phone app, over the Save button (or in a snack bar), and kept in Recent problems: the phone has no storage left, so what was just typed wasn't saved. It is still on the screen. what: count (cash counted), category (a new or changed category, whose button is Add or Save), undo (Undo couldn't take the entry or count back out), removal (Delete on the list of what waits), transaction.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneNotKept": "{what, select, count{This count wasn’t saved because the phone couldn’t store it. Try again.} category{This category wasn’t saved because the phone couldn’t store it. Try again.} undo{The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.} removal{This wasn’t deleted because the phone couldn’t store the change. Try again.} other{This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.}}",
+  "@phoneNotKept": {
+    "description": "As phoneNotKeptFull, when the phone couldn't save for a reason other than full storage.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "phoneProblemNotKept": "Couldn’t save this phone’s entries on the phone. While the app is open, it tries again every half minute.",
   "@phoneProblemNotKept": {
     "description": "Kept in the phone's Recent problems when saving its waiting entries on the phone itself failed."
@@ -6151,10 +6169,6 @@
   "@planSpent": {
     "description": "Budget page: column title over what each spending category spent this period"
   },
-  "planLeft": "Left",
-  "@planLeft": {
-    "description": "Budget page: column title over what each spending category holds now, what carried over included"
-  },
   "planPayPeriod": "Pay period",
   "@planPayPeriod": {
     "description": "Budget page: the period title when budgeting by pay period and it isn't the current one"
@@ -7766,6 +7780,26 @@
   "planRollover": "Rollover?",
   "@planRollover": {
     "description": "New category window and a category's Edit, As needed: Yes or No, whether what a month leaves unspent stays in the category"
+  },
+  "planImportanceQ": "How important is it?",
+  "@planImportanceQ": {
+    "description": "New category and a category's Edit: how important the category is, answered Must have, Important or Can wait"
+  },
+  "planMustHave": "Must have",
+  "@planMustHave": {
+    "description": "How important is it?: the most important level, and every category's until it's changed. Also its heading in Fix over-allocation"
+  },
+  "planImportant": "Important",
+  "@planImportant": {
+    "description": "How important is it?: the middle level. Also its heading in Fix over-allocation"
+  },
+  "planCanWait": "Can wait",
+  "@planCanWait": {
+    "description": "How important is it?: the least important level. Also its heading in Fix over-allocation"
+  },
+  "planCanWaitMeans": "When money is short, take from this one first.",
+  "@planCanWaitMeans": {
+    "description": "Beside How important is it?, while Can wait is picked"
   },
   "planRolloverTip": "Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.",
   "@planRolloverTip": {
@@ -14822,14 +14856,9 @@
   "@barsCard": {"description": "The sum of a Projected Balance bar, a line of a bar's sum: what is planned to go on a credit card. {name} is like Golomt Visa.", "placeholders": {"name": {"type": "String"}}},
   "barsNeedsPay": "{name} on {date} can only be paid after that day’s income arrives.",
   "@barsNeedsPay": {"description": "The sum of a Projected Balance bar, under it: a bill due on a payday that what was left the day before can't pay. A click opens the row.", "placeholders": {"name": {"type": "String"}, "date": {"type": "String"}}},
-  "budgetLeftBefore": "Left to spend before {date}",
-  "@budgetLeftBefore": {
-    "description": "Budget, over the As needed amounts (#856): {date} is the next payday or the first of the next month, like 10.01.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
+  "budgetAvailable": "Available",
+  "@budgetAvailable": {
+    "description": "Budget, over the As needed amounts (#856): what each category still has to spend. Not a bank's available balance."
   },
   "budgetSetAsideSoFar": "Set aside so far",
   "@budgetSetAsideSoFar": {
@@ -14838,14 +14867,6 @@
   "budgetSavedSoFar": "Saved so far",
   "@budgetSavedSoFar": {
     "description": "Budget, over the Savings goals and Safety net amounts (#856)."
-  },
-  "budgetAssignedPay": "Assigned this pay period",
-  "@budgetAssignedPay": {
-    "description": "Budget, a column's title, in today's pay period (#856)."
-  },
-  "budgetAssignedMonth": "Assigned this month",
-  "@budgetAssignedMonth": {
-    "description": "Budget, a column's title, in today's month (#856)."
   },
   "budgetOverspentBy": "{amount} overspent",
   "@budgetOverspentBy": {
@@ -14896,14 +14917,18 @@
       }
     }
   },
-  "budgetAssignCovers": "{amount} of it covers what was overspent. Nothing more is left to assign",
-  "@budgetAssignCovers": {
-    "description": "Budget, gold, in place of budgetAssignOnly on an overspent category when nothing is left to assign: that money already came off, so the button gives just it (#858).",
+  "budgetCoverSays": "Covers what was overspent. {zero} is still left to assign.",
+  "@budgetCoverSays": {
+    "description": "Budget, under the Assign button of an overspent category when nothing is left to assign: that money already came off, so nothing more does. {zero} is ₮0 (#871).",
     "placeholders": {
-      "amount": {
+      "zero": {
         "type": "String"
       }
     }
+  },
+  "budgetCoverSaysOver": "Covers what was overspent.",
+  "@budgetCoverSaysOver": {
+    "description": "As budgetCoverSays, when what is left to assign is not ₮0: over-allocated, or on the phone, spending not in the ledger yet (#871)."
   },
   "budgetAssignAfterSpent": "Only {amount} is left to assign after what was already spent",
   "@budgetAssignAfterSpent": {
@@ -14938,6 +14963,15 @@
         "type": "String"
       },
       "date": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetStarted": "started {amount}",
+  "@budgetStarted": {
+    "description": "Budget, in small words by a category's name, only when it began the period overspent (#885): {amount} has a minus, like -₮50,000.",
+    "placeholders": {
+      "amount": {
         "type": "String"
       }
     }

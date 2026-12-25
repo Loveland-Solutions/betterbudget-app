@@ -268,7 +268,11 @@ void main() {
         ],
         budgetAmounts: [
           // The budget began in September, or spending wouldn't count.
-          BudgetAmount(categoryId: food, date: DateTime(2026, 9), amount: 100),
+          BudgetAmount(
+            categoryId: food,
+            date: DateTime(2026, 9),
+            amount: 100 + rolled,
+          ),
           if (assigned > 0)
             BudgetAmount(
               categoryId: food,

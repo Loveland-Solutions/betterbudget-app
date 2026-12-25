@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/budget_amounts.dart';
@@ -5,6 +7,7 @@ import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/phone.dart';
+import 'package:betterbudget/domain/row_ready.dart' show askedOf;
 import 'package:betterbudget/ui/language.dart';
 import 'package:betterbudget/ui/plan_form.dart' show planNote;
 import 'package:drift/native.dart';
@@ -223,6 +226,31 @@ void main() {
     expect(b.cameIn[salary], {Currency.mnt: 420000000});
     expect(b.notAssigned, 420000000);
     expect(b.pools.first.income, 420000000);
+  });
+
+  test('assigned more than was spent, and still nothing left: the period '
+      'before was overspent', () {
+    final o = of(
+      ledger(
+        rows: [
+          move(DateTime(2026, 9, 20), checking, food, 5000000),
+          move(DateTime(2026, 10, 5), checking, food, 2000000),
+        ],
+        amounts: [
+          put(dining, DateTime(2026, 9, 1), 100000),
+          put(food, DateTime(2026, 10, 1), 7000000),
+        ],
+      ),
+      oct,
+    );
+    final line = o.lines[food]!;
+    expect(line.fromBefore, -5000000);
+    expect(line.assigned, 7000000);
+    expect(line.spent, 2000000);
+    expect(line.left, 0);
+    expect(line.fromBefore + line.assigned - line.spent, line.left);
+    // No plan, so the row says no "of".
+    expect(askedOf(o, food), isNull);
   });
 
   test('overspending carries as minus into the next period', () {
@@ -1019,6 +1047,97 @@ void main() {
     // With nothing left, only overspending can be covered.
     expect(assignWithin(b, [dining, food], 0), {food: 400});
     expect(assignWithin(b, [dining], -100), isEmpty);
+  });
+
+  test('what’s planned never over-allocates, whatever a later month already '
+      'gave the overspent categories (#871)', () {
+    CategoryPlan each(int id, int amount) => CategoryPlan(
+      categoryId: id,
+      kind: PlanKind.each,
+      amount: amount,
+      start: oct.start,
+    );
+    final month = budgetPeriod(oct.start, null);
+    // Food spent ₮300 and Dining ₮200 with nothing assigned.
+    LedgerData made({required int income, int food11 = 0, int dining11 = 0}) =>
+        ledger(
+          prefs: {BudgetKeys.began: '2026-10-01'},
+          plans: [each(food, 60000), each(dining, 50000), each(xmas, 40000)],
+          amounts: [
+            if (food11 != 0) put(food, DateTime(2026, 11), food11),
+            if (dining11 != 0) put(dining, DateTime(2026, 11), dining11),
+          ],
+          rows: [
+            move(DateTime(2026, 10, 2), salary, checking, income),
+            move(DateTime(2026, 10, 3), checking, food, 30000),
+            move(DateTime(2026, 10, 4), checking, dining, 20000),
+          ],
+        );
+    Map<int, int> fill(LedgerData d) => assignPlannedWithin(
+      d,
+      of(d, oct),
+      month,
+      Currency.mnt,
+      [food, dining, xmas],
+      today: oct.start,
+    );
+    // ₮500 came and is spent. With nothing in November, covering is free.
+    expect(fill(made(income: 50000)), {food: 30000, dining: 20000});
+    // November already gives Food its ₮300: only Dining's is free here.
+    expect(fill(made(income: 50000, food11: 30000)), {dining: 20000});
+
+    for (final income in [40000, 50000, 65000, 100000, 200000]) {
+      for (final food11 in [0, 10000, 30000, 50000]) {
+        for (final dining11 in [0, 15000, 40000]) {
+          final d = made(income: income, food11: food11, dining11: dining11);
+          final was = of(d, oct).notAssigned;
+          final given = fill(d);
+          final then = of(
+            d.withAmounts([
+              for (final e in given.entries) put(e.key, oct.start, e.value),
+            ]),
+            oct,
+          ).notAssigned;
+          final why = '$income, $food11, $dining11: $given';
+          final floor = was < 0 ? was : 0;
+          expect(then, greaterThanOrEqualTo(floor), reason: why);
+          // It stops only for want of money, or with every plan filled.
+          final full = given.values.fold(0, (a, v) => a + v) == 150000;
+          if (!full) expect(then, floor, reason: why);
+        }
+      }
+    }
+  });
+
+  test('on the phone, a purchase still waiting past what is left can have its '
+      'own overspending covered (#871)', () {
+    PhoneCategory bill(int left, AssignRoom room) => PhoneCategory(
+      id: '1',
+      name: 'Phone & internet',
+      leftMinor: left,
+      room: room,
+    );
+    // ₮50,000 in and nothing left to assign; ₮80,000 waits.
+    final none = bill(5000000, (most: 0, of: RoomIs.left));
+    expect(roomNow(none, left: -3000000, free: 0), (
+      most: 3000000,
+      of: RoomIs.covers,
+    ));
+    // Nothing waiting, or what waits still fits in it: as the ledger says.
+    expect(roomNow(none, left: 5000000, free: 0), none.room);
+    expect(roomNow(none, left: 1000000, free: 0), none.room);
+    // ₮20,000 left takes the first of it; the other ₮10,000 is past it.
+    final some = bill(5000000, (most: 2000000, of: RoomIs.left));
+    expect(roomNow(some, left: -3000000, free: 2000000), (
+      most: 3000000,
+      of: RoomIs.covers,
+    ));
+    // Overspent before: only what waits is new.
+    final over = bill(-1000000, (most: 1000000, of: RoomIs.covers));
+    expect(roomNow(over, left: -4000000, free: -500000), (
+      most: 4000000,
+      of: RoomIs.covers,
+    ));
   });
 
   test('a row’s Assign gives no more than there is, and what covers its own '
@@ -1999,9 +2118,12 @@ void main() {
         today: today,
       ).lines[coffee]!;
       // Loose enough for a busy machine: GitHub's took 289 and 311 ms where
-      // a Mac takes well under 100 (#505). A walk that redoes every week
+      // a Mac takes well under 100 (#505), and its Windows 2578. A walk that redoes every week
       // for each week is many times past this.
-      expect(watch.elapsedMilliseconds, lessThan(1500));
+      expect(
+        watch.elapsedMilliseconds,
+        lessThan(Platform.isWindows ? 8000 : 1500),
+      );
       // Twenty years of weeks, about ₮5,000 each.
       expect(l.plan!.each, inInclusiveRange(490000, 500000));
     });
@@ -4704,5 +4826,28 @@ void main() {
         const ShortBy(assigned: 50000, spent: 100000),
       );
     });
+  });
+
+  test('How important a category is: Must have until it is changed, and Fill '
+      'categories and Fix over-allocation go by it (#901)', () {
+    AccountInfo cat(int id, String name) =>
+        AccountInfo(id: id, name: name, type: AccountType.expense);
+    final xs = [cat(1, 'Dining out'), cat(2, 'Groceries'), cat(3, 'Transport')];
+    LedgerData ledger(Map<String, String> prefs) =>
+        LedgerData(accounts: xs, txns: const [], prefs: prefs);
+    List<String> order(LedgerData d) => [
+      for (final x in byImportance(d, xs)) x.name,
+    ];
+    final fresh = ledger(const {});
+    expect(importanceOf(fresh, 1), Importance.mustHave);
+    expect(order(fresh), ['Dining out', 'Groceries', 'Transport']);
+    final said = ledger({
+      BudgetKeys.importance(1): 'canWait',
+      BudgetKeys.importance(3): 'important',
+    });
+    expect(order(said), ['Groceries', 'Transport', 'Dining out']);
+    // One this version doesn't know is the default, never an error.
+    expect(Importance.read('later'), Importance.mustHave);
+    expect(Importance.mustHave.stored, isNull);
   });
 }

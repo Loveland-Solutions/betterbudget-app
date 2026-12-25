@@ -21,6 +21,22 @@ Color toneColor(RowTone tone, {required bool over, Color? plain}) =>
       _ => plain ?? Mid.ink2,
     };
 
+/// Under the Assign button of an overspent row with nothing left to assign
+/// (owner, 2026-12-26, #871): what [give] does there, with [left] to
+/// assign. Null when it covers only some of what was [overspent], since a
+/// later month's money already covers the rest.
+String? coverSays(
+  Words t, {
+  required int give,
+  required int overspent,
+  required int left,
+  required Currency currency,
+}) => give < overspent
+    ? null
+    : left == 0
+    ? t.budgetCoverSays(formatGlance(0, currency: currency))
+    : t.budgetCoverSaysOver;
+
 /// Under "Assign an additional ₮117,700 to be on track", when there isn't
 /// that much to assign: how much there is, or that there's none (#858).
 /// Null when [rest] fits in [room].
@@ -40,7 +56,8 @@ String? assignLimitSays(
   return switch (room.of) {
     RoomIs.left => t.budgetAssignOnly(amount),
     RoomIs.leftAndCovers => t.budgetAssignUpTo(amount),
-    RoomIs.covers => t.budgetAssignCovers(amount),
+    // Said under the button instead, by [coverSays].
+    RoomIs.covers => null,
     RoomIs.afterSpent => t.budgetAssignAfterSpent(amount),
   };
 }
@@ -84,10 +101,11 @@ String leftWords(
     ? t.budgetOverspentBy(formatGlance(-left, up: true, currency: currency))
     : formatGlance(left, currency: currency);
 
-/// The color of what's left to spend and of its bar. While the budget is
-/// over-allocated ([over]) a whole amount isn't green, as [toneColor].
-Color leftColor(LeftTone tone, {required bool over}) => switch (tone) {
-  LeftTone.all => over ? Mid.ink2 : Mid.green,
+/// The color of what's left to spend and of its bar. A whole amount is green
+/// while the budget is over-allocated too: the top says that, in red (owner,
+/// 2026-12-25).
+Color leftColor(LeftTone tone) => switch (tone) {
+  LeftTone.all => Mid.green,
   LeftTone.some => Mid.gold,
   LeftTone.none => Mid.coral,
   LeftTone.ahead => Mid.ink,
@@ -98,23 +116,15 @@ Color leftColor(LeftTone tone, {required bool over}) => switch (tone) {
 /// left it is empty, outlined in coral. The amount beside it says the same,
 /// so a screen reader skips it.
 class LeftBar extends StatelessWidget {
-  const LeftBar({
-    super.key,
-    required this.tone,
-    required this.share,
-    required this.over,
-  });
+  const LeftBar({super.key, required this.tone, required this.share});
   final LeftTone tone;
   final double share;
-
-  /// The budget is over-allocated in this currency.
-  final bool over;
 
   static const double height = 8;
 
   @override
   Widget build(BuildContext context) {
-    final color = leftColor(tone, over: over);
+    final color = leftColor(tone);
     final round = BorderRadius.circular(height / 2);
     final empty = tone == LeftTone.none;
     return ExcludeSemantics(

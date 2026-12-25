@@ -1163,6 +1163,18 @@ abstract class Words {
   /// **'Couldn’t find the folder chosen before'**
   String get phoneProblemFolderLost;
 
+  /// Phone app, over the Save button (or in a snack bar), and kept in Recent problems: the phone has no storage left, so what was just typed wasn't saved. It is still on the screen. what: count (cash counted), category (a new or changed category, whose button is Add or Save), undo (Undo couldn't take the entry or count back out), removal (Delete on the list of what waits), transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, count{This count wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} category{This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.} undo{The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.} removal{This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.} other{This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.}}'**
+  String phoneNotKeptFull(String what);
+
+  /// As phoneNotKeptFull, when the phone couldn't save for a reason other than full storage.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, count{This count wasn’t saved because the phone couldn’t store it. Try again.} category{This category wasn’t saved because the phone couldn’t store it. Try again.} undo{The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.} removal{This wasn’t deleted because the phone couldn’t store the change. Try again.} other{This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.}}'**
+  String phoneNotKept(String what);
+
   /// Kept in the phone's Recent problems when saving its waiting entries on the phone itself failed.
   ///
   /// In en, this message translates to:
@@ -5860,12 +5872,6 @@ abstract class Words {
   /// **'Spent'**
   String get planSpent;
 
-  /// Budget page: column title over what each spending category holds now, what carried over included
-  ///
-  /// In en, this message translates to:
-  /// **'Left'**
-  String get planLeft;
-
   /// Budget page: the period title when budgeting by pay period and it isn't the current one
   ///
   /// In en, this message translates to:
@@ -7490,6 +7496,36 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Rollover?'**
   String get planRollover;
+
+  /// New category and a category's Edit: how important the category is, answered Must have, Important or Can wait
+  ///
+  /// In en, this message translates to:
+  /// **'How important is it?'**
+  String get planImportanceQ;
+
+  /// How important is it?: the most important level, and every category's until it's changed. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Must have'**
+  String get planMustHave;
+
+  /// How important is it?: the middle level. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Important'**
+  String get planImportant;
+
+  /// How important is it?: the least important level. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Can wait'**
+  String get planCanWait;
+
+  /// Beside How important is it?, while Can wait is picked
+  ///
+  /// In en, this message translates to:
+  /// **'When money is short, take from this one first.'**
+  String get planCanWaitMeans;
 
   /// Tooltip on Rollover?, explaining what it is
   ///
@@ -13981,11 +14017,11 @@ abstract class Words {
   /// **'{name} on {date} can only be paid after that day’s income arrives.'**
   String barsNeedsPay(String name, String date);
 
-  /// Budget, over the As needed amounts (#856): {date} is the next payday or the first of the next month, like 10.01.
+  /// Budget, over the As needed amounts (#856): what each category still has to spend. Not a bank's available balance.
   ///
   /// In en, this message translates to:
-  /// **'Left to spend before {date}'**
-  String budgetLeftBefore(String date);
+  /// **'Available'**
+  String get budgetAvailable;
 
   /// Budget, over the Recurring payments amounts (#856): each row says how much of its payment is there.
   ///
@@ -13998,18 +14034,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Saved so far'**
   String get budgetSavedSoFar;
-
-  /// Budget, a column's title, in today's pay period (#856).
-  ///
-  /// In en, this message translates to:
-  /// **'Assigned this pay period'**
-  String get budgetAssignedPay;
-
-  /// Budget, a column's title, in today's month (#856).
-  ///
-  /// In en, this message translates to:
-  /// **'Assigned this month'**
-  String get budgetAssignedMonth;
 
   /// Budget, in place of what's left in a category that spent more than it had (#856).
   ///
@@ -14047,11 +14071,17 @@ abstract class Words {
   /// **'You can assign {amount} of it without over-allocating'**
   String budgetAssignUpTo(String amount);
 
-  /// Budget, gold, in place of budgetAssignOnly on an overspent category when nothing is left to assign: that money already came off, so the button gives just it (#858).
+  /// Budget, under the Assign button of an overspent category when nothing is left to assign: that money already came off, so nothing more does. {zero} is ₮0 (#871).
   ///
   /// In en, this message translates to:
-  /// **'{amount} of it covers what was overspent. Nothing more is left to assign'**
-  String budgetAssignCovers(String amount);
+  /// **'Covers what was overspent. {zero} is still left to assign.'**
+  String budgetCoverSays(String zero);
+
+  /// As budgetCoverSays, when what is left to assign is not ₮0: over-allocated, or on the phone, spending not in the ledger yet (#871).
+  ///
+  /// In en, this message translates to:
+  /// **'Covers what was overspent.'**
+  String get budgetCoverSaysOver;
 
   /// Budget, gold, in place of budgetAssignOnly before anything was ever assigned: the page's Left to assign doesn't count what was spent yet, and will once something is assigned (#858).
   ///
@@ -14076,6 +14106,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} of overspending from before {date} is taken off'**
   String budgetCarriedShort(String amount, String date);
+
+  /// Budget, in small words by a category's name, only when it began the period overspent (#885): {amount} has a minus, like -₮50,000.
+  ///
+  /// In en, this message translates to:
+  /// **'started {amount}'**
+  String budgetStarted(String amount);
 
   /// Phone Budget, under a category's name (#856): assigned this period, of what its plan asks.
   ///

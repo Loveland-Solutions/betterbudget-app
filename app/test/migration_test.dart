@@ -257,7 +257,9 @@ void main() {
         txns + 1,
       );
       expect(
-        dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+        dir.listSync().whereType<File>().map(
+          (f) => f.path.split(RegExp(r'[/\\]')).last,
+        ),
         contains(startsWith('betterbudget.before-v29-from-v22-')),
       );
     },
@@ -334,7 +336,9 @@ void main() {
     );
     expect((await db.loadLedger()).plans[groceries.id]!.spentEach, isTrue);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v24-')),
     );
   });
@@ -401,7 +405,9 @@ void main() {
     // Every pay, field by field.
     expect(await pays(db), before);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v25-')),
     );
     // None of them has a repeat of its own.
@@ -472,7 +478,9 @@ void main() {
     await expectAllColumns(db);
     expect(await stored(db), before);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v28-')),
     );
     final data = await db.loadLedger();
@@ -516,7 +524,9 @@ void main() {
     await expectAllColumns(db);
     expect(await stored(db), before);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v27-')),
     );
     final data = await db.loadLedger();
@@ -583,7 +593,9 @@ void main() {
       // Every payee, column by column, as the older build left it.
       expect(await stored(db), before);
       expect(
-        dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+        dir.listSync().whereType<File>().map(
+          (f) => f.path.split(RegExp(r'[/\\]')).last,
+        ),
         contains(startsWith('betterbudget.before-v29-from-v26-')),
       );
       // Each reads as its one spelling, looked for as before, and no name:
@@ -696,7 +708,9 @@ void main() {
     expect(ledger.plans[category.id]!.sameRepeat(twice), isTrue);
     expect(ledger.plans[category.id]!.monthDays, [1, 15]);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v23-')),
     );
   });
@@ -757,7 +771,9 @@ void main() {
     expect(ledger.accounts[groceries.id]!.budgetGroup, 'Food');
     expect(ledger.accounts[groceries.id]!.note, 'Market');
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v21-')),
     );
   });
@@ -796,7 +812,9 @@ void main() {
     await db.setPreference('a.setting', 'x');
     expect(await db.lastChangeSeq(), 1);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v19-')),
     );
     await db.close();
@@ -874,7 +892,9 @@ void main() {
       isNotNull,
     );
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v18-')),
     );
   });
@@ -912,7 +932,9 @@ void main() {
       everyElement(LedgerGroups.credit),
     );
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v17-')),
     );
   });
@@ -976,7 +998,9 @@ void main() {
       expect(after.periodSchedule!.id, pay.after.id);
       expect(after.paySchedules.single.name, isNull);
       expect(
-        dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+        dir.listSync().whereType<File>().map(
+          (f) => f.path.split(RegExp(r'[/\\]')).last,
+        ),
         contains(startsWith('betterbudget.before-v29-from-v16-')),
       );
     },
@@ -1036,7 +1060,9 @@ void main() {
     expect(plan.endDate, DateTime(2027, 3, 1));
     expect(plan.nth, isNull);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v15-')),
     );
   });
@@ -1069,7 +1095,9 @@ void main() {
     expect(pay.amount, 100000000);
     expect(pay.split, isFalse);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v6-')),
     );
   });
@@ -1126,7 +1154,9 @@ void main() {
         isNotEmpty,
       );
       expect(
-        dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+        dir.listSync().whereType<File>().map(
+          (f) => f.path.split(RegExp(r'[/\\]')).last,
+        ),
         contains(startsWith('betterbudget.before-v29-from-v11-')),
       );
     });
@@ -1210,7 +1240,9 @@ void main() {
       expect(data.paySchedules.single.categoryId, income.id);
       expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
       expect(
-        dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+        dir.listSync().whereType<File>().map(
+          (f) => f.path.split(RegExp(r'[/\\]')).last,
+        ),
         contains(startsWith('betterbudget.before-v29-from-v12-')),
       );
     },
@@ -1265,7 +1297,9 @@ void main() {
     );
     expect(plans[ids[3]]!.due, DateTime(2027, 1, 15));
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v13-')),
     );
   });
@@ -1306,7 +1340,9 @@ void main() {
     await db.setCategoryPlan(food.id, plan);
     expect((await db.loadLedger()).plans[food.id], plan);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v10-')),
     );
   });
@@ -1342,7 +1378,9 @@ void main() {
       data = await db.loadLedger();
       expect(data.budgetAmounts.single.amount, 90000000);
       expect(
-        dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+        dir.listSync().whereType<File>().map(
+          (f) => f.path.split(RegExp(r'[/\\]')).last,
+        ),
         contains(startsWith('betterbudget.before-v29-from-v9-')),
       );
     },
@@ -1380,7 +1418,9 @@ void main() {
     final pays = (await db.loadLedger()).paySchedules;
     expect(pays.map((p) => p.weekend), [PayWeekend.after, PayWeekend.before]);
     expect(
-      dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+      dir.listSync().whereType<File>().map(
+        (f) => f.path.split(RegExp(r'[/\\]')).last,
+      ),
       contains(startsWith('betterbudget.before-v29-from-v8-')),
     );
   });
@@ -1490,7 +1530,9 @@ void main() {
       expect(data.prefs, isEmpty);
       expect(data.txns.length, before.txns.length);
       expect(
-        dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
+        dir.listSync().whereType<File>().map(
+          (f) => f.path.split(RegExp(r'[/\\]')).last,
+        ),
         contains(startsWith('betterbudget.before-v29-from-v5-')),
       );
       await db.setPreference('ready.health', 'yes');

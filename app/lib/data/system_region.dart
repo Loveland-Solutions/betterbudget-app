@@ -17,7 +17,7 @@ String? systemRegion() {
   String? locale;
   try {
     if (Platform.isMacOS || Platform.isIOS) locale = appleLocale();
-    if (Platform.isWindows) locale = _windowsLocale();
+    if (Platform.isWindows) locale = windowsLocale();
   } on ArgumentError {
     // The system has no such call: the language's country, below.
   }
@@ -64,7 +64,7 @@ String? appleLocale() {
 }
 
 /// `mn-MN`: Windows' Regional format, not its display language.
-String? _windowsLocale() {
+String? windowsLocale() {
   final getName = DynamicLibrary.open('kernel32.dll')
       .lookupFunction<
         Int32 Function(Pointer<Utf16>, Int32),
