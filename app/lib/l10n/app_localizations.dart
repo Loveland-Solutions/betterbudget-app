@@ -7545,6 +7545,36 @@ abstract class Words {
   /// **'Rollover?'**
   String get planRollover;
 
+  /// New category and a category's Edit: how important the category is, answered Must have, Important or Can wait
+  ///
+  /// In en, this message translates to:
+  /// **'How important is it?'**
+  String get planImportanceQ;
+
+  /// How important is it?: the most important level, and every category's until it's changed. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Must have'**
+  String get planMustHave;
+
+  /// How important is it?: the middle level. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Important'**
+  String get planImportant;
+
+  /// How important is it?: the least important level. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Can wait'**
+  String get planCanWait;
+
+  /// Beside How important is it?, while Can wait is picked
+  ///
+  /// In en, this message translates to:
+  /// **'When money is short, take from this one first.'**
+  String get planCanWaitMeans;
+
   /// Tooltip on Rollover?, explaining what it is
   ///
   /// In en, this message translates to:
@@ -13987,11 +14017,17 @@ abstract class Words {
   /// **'You can assign {amount} of it without over-allocating'**
   String budgetAssignUpTo(String amount);
 
-  /// Budget, gold, in place of budgetAssignOnly on an overspent category when nothing is left to assign: that money already came off, so the button gives just it (#858).
+  /// Budget, under the Assign button of an overspent category when nothing is left to assign: that money already came off, so nothing more does. {zero} is ₮0 (#871).
   ///
   /// In en, this message translates to:
-  /// **'{amount} of it covers what was overspent. Nothing more is left to assign'**
-  String budgetAssignCovers(String amount);
+  /// **'Covers what was overspent. {zero} is still left to assign.'**
+  String budgetCoverSays(String zero);
+
+  /// As budgetCoverSays, when what is left to assign is not ₮0: over-allocated, or on the phone, spending not in the ledger yet (#871).
+  ///
+  /// In en, this message translates to:
+  /// **'Covers what was overspent.'**
+  String get budgetCoverSaysOver;
 
   /// Budget, gold, in place of budgetAssignOnly before anything was ever assigned: the page's Left to assign doesn't count what was spent yet, and will once something is assigned (#858).
   ///

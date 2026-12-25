@@ -1026,3 +1026,11 @@ PlanNote planNote(
     amount: money(p.plan.amount),
   );
 }
+
+/// An answer to How important is it? (#901), and its heading in Fix
+/// over-allocation.
+String importanceLabel(Words t, Importance x) => switch (x) {
+  Importance.mustHave => t.planMustHave,
+  Importance.important => t.planImportant,
+  Importance.canWait => t.planCanWait,
+};

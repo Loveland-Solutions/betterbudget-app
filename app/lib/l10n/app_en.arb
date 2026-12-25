@@ -7923,6 +7923,26 @@
   "@planRollover": {
     "description": "New category window and a category's Edit, As needed: Yes or No, whether what a month leaves unspent stays in the category"
   },
+  "planImportanceQ": "How important is it?",
+  "@planImportanceQ": {
+    "description": "New category and a category's Edit: how important the category is, answered Must have, Important or Can wait"
+  },
+  "planMustHave": "Must have",
+  "@planMustHave": {
+    "description": "How important is it?: the most important level, and every category's until it's changed. Also its heading in Fix over-allocation"
+  },
+  "planImportant": "Important",
+  "@planImportant": {
+    "description": "How important is it?: the middle level. Also its heading in Fix over-allocation"
+  },
+  "planCanWait": "Can wait",
+  "@planCanWait": {
+    "description": "How important is it?: the least important level. Also its heading in Fix over-allocation"
+  },
+  "planCanWaitMeans": "When money is short, take from this one first.",
+  "@planCanWaitMeans": {
+    "description": "Beside How important is it?, while Can wait is picked"
+  },
   "planRolloverTip": "Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.",
   "@planRolloverTip": {
     "description": "Tooltip on Rollover?, explaining what it is"
@@ -14966,14 +14986,18 @@
       }
     }
   },
-  "budgetAssignCovers": "{amount} of it covers what was overspent. Nothing more is left to assign",
-  "@budgetAssignCovers": {
-    "description": "Budget, gold, in place of budgetAssignOnly on an overspent category when nothing is left to assign: that money already came off, so the button gives just it (#858).",
+  "budgetCoverSays": "Covers what was overspent. {zero} is still left to assign.",
+  "@budgetCoverSays": {
+    "description": "Budget, under the Assign button of an overspent category when nothing is left to assign: that money already came off, so nothing more does. {zero} is ₮0 (#871).",
     "placeholders": {
-      "amount": {
+      "zero": {
         "type": "String"
       }
     }
+  },
+  "budgetCoverSaysOver": "Covers what was overspent.",
+  "@budgetCoverSaysOver": {
+    "description": "As budgetCoverSays, when what is left to assign is not ₮0: over-allocated, or on the phone, spending not in the ledger yet (#871)."
   },
   "budgetAssignAfterSpent": "Only {amount} is left to assign after what was already spent",
   "@budgetAssignAfterSpent": {
