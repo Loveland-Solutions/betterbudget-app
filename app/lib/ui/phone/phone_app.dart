@@ -3681,6 +3681,14 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
                 ? -widget.left - (c.goalAfter?.over ?? 0)
                 : 0,
           );
+    // No more than there is to assign (#858).
+    final give = min(rest, c.room.most);
+    final limit = assignLimitSays(
+      t,
+      rest: rest,
+      room: c.room,
+      currency: c.currency,
+    );
     return Padding(
       key: ValueKey('open-row-${c.id}'),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -3752,17 +3760,30 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
                 style: onest(15, weight: 600, height: 1.4),
               ),
             ),
+          if (_inLedger && rest > 0 && limit != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                limit,
+                key: ValueKey('open-assign-limit-${c.id}'),
+                style: onest(15, weight: 600, height: 1.4, color: Mid.gold),
+              ),
+            ),
           const SizedBox(height: 8),
           Wrap(
             children: [
-              if (_inLedger && planned != null)
+              if (_inLedger && planned != null && give > 0)
                 TextButton(
                   key: ValueKey('open-planned-${c.id}'),
-                  onPressed: () => _assign(c.assignedMinor + rest),
+                  onPressed: () => _assign(c.assignedMinor + give),
                   style: style(),
                   child: Text(
                     t.budgetAssignButton(
-                      formatGlance(rest, up: true, currency: c.currency),
+                      formatGlance(
+                        give,
+                        up: give == rest,
+                        currency: c.currency,
+                      ),
                     ),
                   ),
                 ),

@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'ledger.dart';
 import 'money.dart';
 import 'pay.dart';
@@ -179,24 +181,71 @@ Map<int, int> assignPlannedWithin(
   List<int> categories, {
   required DateTime today,
 }) {
-  final begins = beganBy(data, period.start, [currency]).isNotEmpty;
-  final b = !begins
-      ? budget
-      : Budget.of(
-          data.withPrefs({
-            currency == Budget.currencyOf(data)
-                ? BudgetKeys.began
-                : BudgetKeys.beganIn(currency): dateKey(
-              period.start,
-            ),
-          }),
-          start: period.start,
-          end: period.end,
-          today: today,
-        );
+  final (budget: b, :begins) = onceAssigned(
+    data,
+    budget,
+    period,
+    currency,
+    today: today,
+  );
   final pool = b.pools.where((p) => p.currency == currency).firstOrNull;
   if (pool == null || (begins && pool.notAssigned < 0)) return const {};
   return assignWithin(b, categories, pool.notAssigned);
+}
+
+/// [budget] as it will be once an amount in [currency] is assigned in
+/// [period]: the first one ever [begins] the budget, and from then on what
+/// was already spent counts.
+({Budget budget, bool begins}) onceAssigned(
+  LedgerData data,
+  Budget budget,
+  BudgetSpan period,
+  Currency currency, {
+  required DateTime today,
+}) {
+  if (beganBy(data, period.start, [currency]).isEmpty) {
+    return (budget: budget, begins: false);
+  }
+  return (
+    budget: Budget.of(
+      data.withPrefs({
+        currency == Budget.currencyOf(data)
+            ? BudgetKeys.began
+            : BudgetKeys.beganIn(currency): dateKey(
+          period.start,
+        ),
+      }),
+      start: period.start,
+      end: period.end,
+      today: today,
+    ),
+    begins: true,
+  );
+}
+
+/// The most a row's Assign button gives a category (#858): [most], what is
+/// left to assign and what covers the category's own overspending, which
+/// already came off it. [onlyLeft] when [most] is just what the page says
+/// is left to assign, so the two figures are the same one.
+typedef AssignRoom = ({int most, bool onlyLeft});
+
+/// The [AssignRoom] of the category [id], from [once] ([onceAssigned]).
+/// Less than one tugrik is nothing, as the page shows it.
+AssignRoom assignRoomOf(({Budget budget, bool begins}) once, int id) {
+  final (:budget, :begins) = once;
+  final line = budget.lines[id];
+  final pool = line == null
+      ? null
+      : budget.pools.where((p) => p.currency == line.currency).firstOrNull;
+  if (pool == null || (begins && pool.notAssigned < 0)) {
+    return (most: 0, onlyLeft: true);
+  }
+  final covers = max<int>(-line!.left, 0);
+  final most = covers + max<int>(pool.notAssigned, 0);
+  return (
+    most: line.currency == Currency.mnt && most < 100 ? 0 : most,
+    onlyLeft: covers == 0 && !begins,
+  );
 }
 
 /// What a write into the period starting [start] does to the day the

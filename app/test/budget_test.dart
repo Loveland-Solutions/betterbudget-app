@@ -1,5 +1,6 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/budget.dart';
+import 'package:betterbudget/domain/budget_amounts.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
@@ -1018,6 +1019,52 @@ void main() {
     // With nothing left, only overspending can be covered.
     expect(assignWithin(b, [dining, food], 0), {food: 400});
     expect(assignWithin(b, [dining], -100), isEmpty);
+  });
+
+  test('a row’s Assign gives no more than there is, and what covers its own '
+      'overspending on top (#858)', () {
+    AssignRoom room(int id, {required int income, int? given}) {
+      final d = ledger(
+        prefs: {if (given != null) BudgetKeys.began: '2026-10-01'},
+        amounts: [if (given != null) put(food, oct.start, given)],
+        rows: [
+          move(DateTime(2026, 10, 2), salary, checking, income),
+          move(DateTime(2026, 10, 3), checking, food, 40000),
+        ],
+      );
+      final b = of(d, oct);
+      return assignRoomOf(
+        onceAssigned(
+          d,
+          b,
+          budgetPeriod(oct.start, null),
+          Currency.mnt,
+          today: oct.start,
+        ),
+        id,
+      );
+    }
+
+    // ₮1,000 came, Food was given ₮100 and spent ₮400: ₮600 is left.
+    expect(room(dining, income: 100000, given: 10000), (
+      most: 60000,
+      onlyLeft: true,
+    ));
+    // Food's own ₮300 already came off what is left.
+    expect(room(food, income: 100000, given: 10000), (
+      most: 90000,
+      onlyLeft: false,
+    ));
+    // Nothing left, over-allocated, or less than one tugrik: nothing.
+    expect(room(dining, income: 40000, given: 10000).most, 0);
+    expect(room(dining, income: 20000, given: 10000).most, 0);
+    expect(room(dining, income: 40050, given: 10000).most, 0);
+    // Over-allocated, a category can still have its overspending covered.
+    expect(room(food, income: 20000, given: 10000).most, 30000);
+    // The first amount ever begins the budget, and then October's ₮400
+    // counts as spent: ₮600 is there, not the ₮1,000 before it.
+    expect(room(dining, income: 100000), (most: 60000, onlyLeft: false));
+    expect(room(dining, income: 20000).most, 0);
   });
 
   test('money out in a currency its category isn\'t in still went out', () {

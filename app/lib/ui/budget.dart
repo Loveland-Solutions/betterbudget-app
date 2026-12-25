@@ -628,6 +628,16 @@ class _BudgetPageState extends State<_BudgetPage> {
     // The first steps after setup (#475): in the Savings band's spot, in
     // the period today is in, until they're done.
     final walk = isCurrent ? walkOf(data, budget, widget.today) : null;
+    // What the budget is once a row's Assign is clicked, by currency.
+    final once = <Currency, ({Budget budget, bool begins})>{};
+    AssignRoom roomOf(AccountInfo c) => assignRoomOf(
+      once.putIfAbsent(
+        c.currency,
+        () =>
+            onceAssigned(data, budget, period, c.currency, today: widget.today),
+      ),
+      c.id,
+    );
     Widget row(AccountInfo c, {required bool striped}) {
       final line = budget.lines[c.id];
       final planLine = line?.plan;
@@ -856,6 +866,7 @@ class _BudgetPageState extends State<_BudgetPage> {
                     : 0,
               )
             : 0,
+        room: tone == shared.RowTone.short ? roomOf(c) : null,
         // A payment keeps its whole amount beside what's set aside: it has
         // to be paid in full. A goal says only what is saved (owner,
         // 2026-12-25: "You're showing the entire goal here. I'm not sure
@@ -3104,6 +3115,7 @@ class _CategoryRow extends StatefulWidget {
     this.tone = shared.RowTone.plain,
     this.asked,
     this.shortBy = 0,
+    this.room,
     this.aside,
     this.carried,
     this.ahead,
@@ -3126,6 +3138,9 @@ class _CategoryRow extends StatefulWidget {
   final shared.RowTone tone;
   final int? asked;
   final int shortBy;
+
+  /// The most its Assign button gives, while it's gold (#858).
+  final AssignRoom? room;
 
   /// What is set aside for a payment, of its [whole], or saved for a goal,
   /// whose whole isn't said here. Null on a row not saving for one now
@@ -3510,6 +3525,7 @@ class _CategoryRowState extends State<_CategoryRow> {
                                 ? Mid.ink3
                                 : toneColor(widget.tone, over: widget.short),
                             shortBy: widget.shortBy,
+                            room: widget.room,
                             fix: fix,
                             currency: widget.currency,
                             editing: widget.editing,
@@ -5042,6 +5058,7 @@ class _DeleteCategoryDialogState extends State<_DeleteCategoryDialog> {
 /// A category's Put in: the amount, and a field in its place while typing.
 /// Enter or leaving the field saves, Tab saves and goes to the next
 /// category, Esc cancels. Sums work, as in the entry row (`300000+50000`).
+/// On a gold row, nothing typed yet, Tab goes to the Assign button first.
 class _AssignField extends StatefulWidget {
   const _AssignField({
     super.key,
@@ -5053,6 +5070,7 @@ class _AssignField extends StatefulWidget {
     required this.color,
     this.asked,
     this.shortBy = 0,
+    this.room,
     this.fix,
     this.planText,
   });
@@ -5069,6 +5087,10 @@ class _AssignField extends StatefulWidget {
   /// assigns the rest.
   final int shortBy;
   final String? fix;
+
+  /// The most the button gives, so that it never over-allocates; null, all
+  /// of [shortBy] (#858).
+  final AssignRoom? room;
 
   final Currency currency;
   final bool editing;
@@ -5087,6 +5109,9 @@ class _AssignField extends StatefulWidget {
 class _AssignFieldState extends State<_AssignField> {
   TextEditingController? _text;
   final _focus = FocusNode(debugLabel: 'put-in');
+
+  /// The button under the field. Tab goes to it, and on to the next row.
+  final _button = FocusNode(debugLabel: 'assign-rest');
   var _under = OverlayPortalController();
   final _link = LayerLink();
 
@@ -5104,9 +5129,8 @@ class _AssignFieldState extends State<_AssignField> {
   @override
   void initState() {
     super.initState();
-    _focus.addListener(() {
-      if (!_focus.hasFocus && _text != null && !_done) _finish(next: 0);
-    });
+    _focus.addListener(_left);
+    _button.addListener(_left);
     if (widget.editing) _open();
   }
 
@@ -5135,9 +5159,23 @@ class _AssignFieldState extends State<_AssignField> {
   void dispose() {
     _text?.dispose();
     _focus.dispose();
+    _button.dispose();
     _cell.dispose();
     super.dispose();
   }
+
+  /// Focus left both the field and its button: what's typed is kept.
+  void _left() {
+    if (_focus.hasFocus || _button.hasFocus) return;
+    if (_text != null && !_done) _finish(next: 0);
+  }
+
+  /// What the button gives: the rest of what the plan asks, as far as
+  /// there is money for it (#858).
+  int get _give => min(widget.shortBy, widget.room?.most ?? widget.shortBy);
+
+  /// The button is there to go to.
+  bool get _offers => widget.fix != null && _give > 0 && _under.isShowing;
 
   void _open() {
     final a = widget.amount;
@@ -5167,12 +5205,12 @@ class _AssignFieldState extends State<_AssignField> {
   }
 
   /// What the sentence and its button need under the field.
-  static const _underRoom = 120.0;
+  static const _underRoom = 150.0;
 
-  /// The rest of what the plan asks, on top of what is assigned now.
+  /// [_give], on top of what is assigned now.
   void _assignRest() {
     _done = true;
-    widget.onDone(widget.amount + widget.shortBy, next: 0);
+    widget.onDone(widget.amount + _give, next: 0);
     _focusCell();
   }
 
@@ -5180,6 +5218,15 @@ class _AssignFieldState extends State<_AssignField> {
   /// button that does it. A click here isn't a click away from the field.
   Widget _rest(BuildContext context) {
     final t = context.t;
+    final limit = switch (widget.room) {
+      final room? => assignLimitSays(
+        t,
+        rest: widget.shortBy,
+        room: room,
+        currency: widget.currency,
+      ),
+      null => null,
+    };
     return CompositedTransformFollower(
       link: _link,
       showWhenUnlinked: false,
@@ -5209,35 +5256,74 @@ class _AssignFieldState extends State<_AssignField> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(widget.fix!, style: onest(13, weight: 600, height: 1.4)),
-                const SizedBox(height: 10),
-                Hoverable(
-                  key: const ValueKey('assign-rest'),
-                  focusable: false,
-                  onTap: _assignRest,
-                  builder: (hover) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: hover
-                          ? Color.lerp(Mid.blue, Mid.ink, 0.15)
-                          : Mid.blue,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                Text(
+                  widget.fix!,
+                  textAlign: TextAlign.right,
+                  style: onest(13, weight: 600, height: 1.4),
+                ),
+                if (limit != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      t.budgetAssignButton(
-                        formatGlance(
-                          widget.shortBy,
-                          up: true,
-                          currency: widget.currency,
-                        ),
+                      limit,
+                      key: const ValueKey('assign-limit'),
+                      textAlign: TextAlign.right,
+                      style: onest(
+                        13,
+                        weight: 600,
+                        height: 1.4,
+                        color: Mid.gold,
                       ),
-                      style: onest(13.5, weight: 600, color: Mid.onAccent),
                     ),
                   ),
-                ),
+                if (_give > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.escape):
+                            _cancel,
+                        const SingleActivator(LogicalKeyboardKey.tab): () =>
+                            _finish(next: 1),
+                        const SingleActivator(
+                          LogicalKeyboardKey.tab,
+                          shift: true,
+                        ): _focus.requestFocus,
+                      },
+                      child: Hoverable(
+                        key: const ValueKey('assign-rest'),
+                        focusNode: _button,
+                        onTap: _assignRest,
+                        builder: (hover) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: hover
+                                ? Color.lerp(Mid.blue, Mid.ink, 0.15)
+                                : Mid.blue,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            t.budgetAssignButton(
+                              formatGlance(
+                                _give,
+                                // All of what's asked, or what there is.
+                                up: _give == widget.shortBy,
+                                currency: widget.currency,
+                              ),
+                            ),
+                            style: onest(
+                              13.5,
+                              weight: 600,
+                              color: Mid.onAccent,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -5295,8 +5381,9 @@ class _AssignFieldState extends State<_AssignField> {
             child: CallbackShortcuts(
               bindings: {
                 const SingleActivator(LogicalKeyboardKey.escape): _cancel,
+                // To the button under the field first, while it's there.
                 const SingleActivator(LogicalKeyboardKey.tab): () =>
-                    _finish(next: 1),
+                    _offers ? _button.requestFocus() : _finish(next: 1),
                 const SingleActivator(
                   LogicalKeyboardKey.tab,
                   shift: true,

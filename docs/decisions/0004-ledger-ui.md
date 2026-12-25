@@ -10548,6 +10548,15 @@ is:
   assigned. A category with nothing in it and no plan has no bar. Spent ahead of a paycheck
   but covered by its month (#468), the bar is empty and not red. Recurring payments,
   Savings goals and Saved have none: they fill up, and aren't spent down.
+- **The Assign button stops at what's left to assign** (#858; the owner's pick, 2026-12-25).
+  A row asking ₮117,700 with ₮54,909 left says "Only ₮54,909 is left to assign" in gold
+  under its sentence, and the button is **Assign ₮54,909**; with none left, "Nothing is left
+  to assign" and no button. The phone's opened row does the same. Typing a bigger amount
+  still works. Rejected: a button that assigns it all and says "Over-allocates by ₮62,791"
+  inside. Claude's calls: on an overspent row the button also gives what covers the
+  overspending, which already came off what's left, and says "You can assign ₮90,000 of it
+  without over-allocating"; Tab from the field goes to the button, then to the next row,
+  and Shift+Tab goes back.
 - What's set aside or saved is never more than the category holds, so a goal partly bought
   says what's left of it. A payment money was spent out of isn't green though its part went
   in; the last payment, not made yet and all there, is.

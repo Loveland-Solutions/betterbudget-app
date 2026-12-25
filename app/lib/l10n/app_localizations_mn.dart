@@ -10239,6 +10239,19 @@ class WordsMn extends Words {
   }
 
   @override
+  String budgetAssignOnly(String amount) {
+    return 'Хуваарилах мөнгө ердөө $amount үлдсэн';
+  }
+
+  @override
+  String get budgetAssignNone => 'Хуваарилах мөнгө үлдээгүй';
+
+  @override
+  String budgetAssignUpTo(String amount) {
+    return 'Хэт хуваарилахгүйгээр үүнээс $amount хуваарилж болно';
+  }
+
+  @override
   String budgetCarriedIn(String amount, String date) {
     return '$date-наас өмнөх $amount үүнд орсон';
   }

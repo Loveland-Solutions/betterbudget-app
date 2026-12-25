@@ -10666,6 +10666,19 @@ class WordsEn extends Words {
   }
 
   @override
+  String budgetAssignOnly(String amount) {
+    return 'Only $amount is left to assign';
+  }
+
+  @override
+  String get budgetAssignNone => 'Nothing is left to assign';
+
+  @override
+  String budgetAssignUpTo(String amount) {
+    return 'You can assign $amount of it without over-allocating';
+  }
+
+  @override
   String budgetCarriedIn(String amount, String date) {
     return 'Includes $amount from before $date';
   }

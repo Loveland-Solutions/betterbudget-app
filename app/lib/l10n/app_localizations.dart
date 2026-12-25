@@ -13993,6 +13993,24 @@ abstract class Words {
   /// **'Assign {amount}'**
   String budgetAssignButton(String amount);
 
+  /// Budget, gold, under budgetAssignMore, when less is left to assign than it asks: the button under it assigns just this much (#858).
+  ///
+  /// In en, this message translates to:
+  /// **'Only {amount} is left to assign'**
+  String budgetAssignOnly(String amount);
+
+  /// Budget, gold, under budgetAssignMore, when there is no money left to assign, so no button (#858).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is left to assign'**
+  String get budgetAssignNone;
+
+  /// Budget, gold, in place of budgetAssignOnly on an overspent category: the amount also covers what was overspent, which already came off what's left to assign, so it is more than the page says is left (#858).
+  ///
+  /// In en, this message translates to:
+  /// **'You can assign {amount} of it without over-allocating'**
+  String budgetAssignUpTo(String amount);
+
   /// Budget, tooltip on what's left: what the category held when the period began on {date} (#856).
   ///
   /// In en, this message translates to:
