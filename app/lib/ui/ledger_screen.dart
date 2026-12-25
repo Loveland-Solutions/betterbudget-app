@@ -3350,7 +3350,8 @@ class _LedgerScreenState extends State<LedgerScreen>
           paycheck = await db.takeAsPay(
             transactionId: row.txnId,
             accountId: row.accountId,
-            scheduleId: arriving,
+            scheduleId: arriving.pay,
+            payday: arriving.payday,
             today: today,
           );
         } catch (e) {
@@ -5733,6 +5734,15 @@ class _LedgerScreenState extends State<LedgerScreen>
     final which = _rowLine(t, r);
     final waiting = remember ? _alwaysWaiting(r, c) : null;
     final pay = r.scheduled ? null : r.payScheduleId;
+    // A pay picked for a row typed ahead (#867) goes with any other pick,
+    // plain Income too.
+    final picked = _data == null ? null : payPicked(_data!, r)?.id;
+    Future<void> pick(int? id) async {
+      if (picked != null) {
+        await db.setPreference(payForKey(r.txnId), id?.toString());
+      }
+    }
+
     final Map<int, int> previous;
     final BillsOwed owed;
     PayLeft? left;
@@ -5746,6 +5756,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             accountId: r.accountId,
             categoryId: c.id,
           );
+          await pick(null);
           if (pay != null) {
             left = await db.leavePay(
               transactionId: r.txnId,
@@ -5770,6 +5781,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         (await db.restoreCategories(previous, r.accountId)).length ==
             previous.length,
       );
+      await pick(picked);
       if (gone != null) await db.undoLeavePay(gone);
     });
     Future<void> redo() => db.transaction(() async {
@@ -5781,10 +5793,11 @@ class _LedgerScreenState extends State<LedgerScreen>
             )).length ==
             previous.length,
       );
+      await pick(null);
       if (gone != null) await db.redoLeavePay(gone);
       await owed.redo();
     });
-    final changed = previous.isNotEmpty || gone != null;
+    final changed = previous.isNotEmpty || gone != null || picked != null;
     final also = billsOwedWords(t, _data, owed);
     if (waiting != null) {
       // Ticked, and something to remember: the row (if it changed) and

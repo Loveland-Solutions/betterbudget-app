@@ -10637,20 +10637,23 @@ someone think they have more than they do.
 The other order of #854: with ₮2,500,000 on the 10th and 25th set up, ₮2,500,000 typed for
 10.10 was expected beside the payday on 10.09, even with that pay picked as its category.
 
-- **The typed row is that payday's pay, and is counted once**, on the day typed. It is when
-  the pay was picked for it, or when it is within a week of the payday, of its amount, and
-  either names no payer or names the pay's. A pay that varies is known by its payer, from
-  its least up, and counted at the smaller amount. One row for each payday, so a bonus
-  beside it is still money on top.
+- **The typed row is that payday's pay, and is counted once**, on the day typed, at the
+  smaller of the two amounts. Without being told, that takes a date within a week of the
+  payday, an amount within a tenth of it, and the pay's payer or no payer (its very amount,
+  where the pay names nobody). A pay that varies is known by its payer, from its least up.
+  One row for each payday, so a bonus beside it is still money on top.
+- **Picked as the pay in Category, it is the nearest payday still to come**, however far,
+  at the amount typed. Plain Income picked after that takes the answer back.
 - **It is worked out from the rows each time, never written.** Both rows stay in Scheduled;
   delete the typed one or move it a month and the payday is expected as before. Doubles
   already in a ledger stop counting twice with no change to the file. Rejected: tying the
   typed row to the pay as the scheduled payday, since deleting it would then read as a
   payday skipped, and the paydays between today and it would have to be filled in.
 - **The popup says it, with a button for the other answer**: "counted once, as your 10.09
-  pay" with **It's extra**; and near the pay but not of its amount (the same payer, or no
-  payer and within a tenth), "₮2,480,000 is already expected 10.09" with **It's the same
-  pay**. Until they say so, one like that is counted. The answer is a setting on the row
-  (`income.payFor.<row>`), and picking the pay in Category is the same answer.
+  income" with **It's extra**. Where only the person knows (the payer at another amount,
+  which may be a bonus, or the same amount from another name, "Salary" or the company
+  spelled another way), "₮2,500,000 is already expected 10.09" with **It's the same
+  income**; until they say so, both are counted. The answer is a setting on the row
+  (`income.payFor.<row>`). It says income, not pay: not all income is a salary.
 - **Confirmed, the row is the paycheck**, on the computer and the phone, and the payday it
   was typed for stops waiting beside it. One Undo for both.

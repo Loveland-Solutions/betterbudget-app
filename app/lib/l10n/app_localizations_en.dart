@@ -5684,7 +5684,7 @@ class WordsEn extends Words {
 
   @override
   String ledgerPayCountedOnce(String date) {
-    return 'counted once, as your $date pay';
+    return 'counted once, as your $date income';
   }
 
   @override
@@ -5696,16 +5696,16 @@ class WordsEn extends Words {
   String get ledgerPayItsExtra => 'It’s extra';
 
   @override
-  String get ledgerPayItsTheSame => 'It’s the same pay';
+  String get ledgerPayItsTheSame => 'It’s the same income';
 
   @override
   String ledgerPayCountedAs(String date) {
-    return 'Counted once, as your $date pay';
+    return 'Counted once, as your $date income';
   }
 
   @override
   String ledgerPayCountedBesides(String date) {
-    return 'Counted besides your $date pay';
+    return 'Counted on top of your $date income';
   }
 
   @override

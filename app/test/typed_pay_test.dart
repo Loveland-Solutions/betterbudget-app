@@ -15,14 +15,21 @@ void main() {
   final today = DateTime(2026, 9, 16);
   const payer = 'Altan Gadas LLC';
 
-  Future<int> save({bool varies = false, int amount = 250000000, int? id}) => db
+  Future<int> save({
+    bool varies = false,
+    int amount = 250000000,
+    PayRule rule = PayRule.twiceMonthly,
+    int? id,
+  }) => db
       .savePaySchedule(
         id: id,
         accountId: bank,
         payee: payer,
         amount: amount,
         varies: varies,
-        rule: PayRule.twiceMonthly,
+        rule: rule,
+        weeks: 1,
+        anchor: DateTime(2026, 9, 18),
         day1: 25,
         day2: 10,
         today: today,
@@ -37,6 +44,60 @@ void main() {
   });
   tearDown(() => db.close());
 
+  /// Pay that came on [date], today, as the paycheck.
+  Future<void> came(DateTime date, int amount) async {
+    final id = await db.postSimple(
+      accountId: bank,
+      date: date,
+      today: date,
+      payee: payer,
+      counterAccountId: income,
+      amount: amount,
+    );
+    await db.takeAsPay(
+      transactionId: id,
+      accountId: bank,
+      scheduleId: pay,
+      today: date,
+    );
+  }
+
+  Future<List<DateTime>> waiting() async => [
+    for (final r in (await db.loadLedger()).registerFor(bank).scheduled)
+      if (r.payScheduleId == pay) r.date,
+  ];
+
+  /// The row [txn] confirmed on [on], as Confirm does; the paydays waiting.
+  Future<List<DateTime>> confirm(int txn, DateTime on) async {
+    final data = await db.loadLedger();
+    final row = data
+        .registerFor(bank)
+        .scheduled
+        .firstWhere((r) => r.txnId == txn);
+    final to = payArriving(data, row, today: on)!;
+    await db.editTransaction(
+      transactionId: txn,
+      accountId: bank,
+      date: on,
+      today: on,
+      confirm: true,
+    );
+    final before = await waiting();
+    final taken = await db.takeAsPay(
+      transactionId: txn,
+      accountId: bank,
+      scheduleId: to.pay,
+      payday: to.payday,
+      today: on,
+    );
+    final after = await waiting();
+    await db.undoTakeAsPay(taken);
+    expect(await waiting(), before);
+    await db.redoTakeAsPay(taken);
+    expect(await waiting(), after);
+    return after;
+  }
+
   Future<int> typed(DateTime date, int amount, {String payee = payer}) =>
       db.postSimple(
         accountId: bank,
@@ -48,13 +109,13 @@ void main() {
       );
 
   /// The money in the forecast expects through 10.31.
-  Future<List<(DateTime, int)>> expected({DateTime? on}) async {
+  Future<List<(DateTime, int)>> expected({DateTime? on, DateTime? to}) async {
     final data = await db.loadLedger();
     final f = forecastOf(
       data,
       data.accounts[bank]!,
       today: on ?? today,
-      to: DateTime(2026, 10, 31),
+      to: to ?? DateTime(2026, 10, 31),
     );
     return [
       for (final s in f.steps)
@@ -118,20 +179,65 @@ void main() {
     expect(await expected(), hasLength(6));
   });
 
-  test('the pay picked counts once at the amount typed; not picked, one near '
-      'it is asked about and counted', () async {
+  test('about its amount it is once, at the smaller; far from it, or its '
+      'amount from another name, it is asked about and counted', () async {
+    Future<TypedPay> said(int id) async =>
+        typedPays(await db.loadLedger(), bank, today: today)[id]!;
     final id = await typed(DateTime(2026, 10, 9), 240000000);
-    expect(await expected(), hasLength(4));
-    var said = typedPays(await db.loadLedger(), bank, today: today)[id]!;
-    expect((said.same, said.payday), (false, DateTime(2026, 10, 9)));
+    expect(await expected(), [sep25, (oct9.$1, 240000000), oct23]);
+    expect((await said(id)).same, isTrue);
+    await db.softDeleteMany([id]);
+    for (final (amount, payee) in [(150000000, payer), (250000000, 'Цалин')]) {
+      final id = await typed(oct9.$1, amount, payee: payee);
+      expect(await expected(), hasLength(4));
+      expect((await said(id)).same, isFalse);
+      expect((await said(id)).payday, oct9.$1);
+      await db.setPreference(payForKey(id), '$pay');
+      expect(await expected(), [sep25, (oct9.$1, amount), oct23]);
+      await db.softDeleteMany([id]);
+    }
+    // Capitals and spaces don't make another name.
+    await typed(oct9.$1, 250000000, payee: 'ALTAN GADAS llc ');
+    expect(await expected(), hasLength(3));
+  });
+
+  test('picked, it is the nearest payday still to come, however far, and '
+      'though the forecast stops before that payday', () async {
+    await save(id: pay, rule: PayRule.monthly);
+    final far = (DateTime(2026, 10, 12), 250000000);
+    final id = await typed(far.$1, far.$2);
+    expect(await expected(), [sep25, far, oct23]);
     await db.setPreference(payForKey(id), '$pay');
+    expect(await expected(), [sep25, far]);
+    expect(await expected(to: DateTime(2026, 10, 15)), [sep25, far]);
+    await db.softDeleteMany([id]);
+    // Just after a payday that came: the next one, paid early.
+    await came(sep25.$1, 250000000);
+    final early = (DateTime(2026, 10, 1), 250000000);
+    final soon = await typed(early.$1, early.$2);
+    await db.setPreference(payForKey(soon), '$pay');
+    expect(await expected(on: sep25.$1), [early]);
+    expect(await confirm(soon, early.$1), [DateTime(2026, 11, 25)]);
+  });
+
+  test('split pay typed late is the part it is the amount of', () async {
+    await db.savePaySchedule(
+      id: pay,
+      accountId: bank,
+      payee: payer,
+      amount: 150000000,
+      amount2: 100000000,
+      rule: PayRule.twiceMonthly,
+      day1: 25,
+      day2: 10,
+      today: today,
+    );
+    await typed(DateTime(2026, 10, 16), 150000000);
     expect(await expected(), [
-      sep25,
-      (DateTime(2026, 10, 9), 240000000),
-      oct23,
+      (sep25.$1, 150000000),
+      (oct9.$1, 100000000),
+      (DateTime(2026, 10, 16), 150000000),
     ]);
-    said = typedPays(await db.loadLedger(), bank, today: today)[id]!;
-    expect((said.same, said.picked), (true, true));
   });
 
   test(
@@ -176,22 +282,27 @@ void main() {
     expect(await expected(on: late), [oct9, oct23]);
   });
 
-  test('confirmed, whose paycheck it is, on time, late or picked', () async {
-    final id = await typed(DateTime(2026, 9, 24), 250000000);
-    final far = await typed(DateTime(2026, 10, 1), 90000000);
-    Future<int?> whose(int txn, DateTime on) async {
-      final data = await db.loadLedger();
-      final row = data
-          .registerFor(bank)
-          .scheduled
-          .firstWhere((r) => r.txnId == txn);
-      return payArriving(data, row, today: on);
-    }
+  test('confirmed late or early, it takes the payday it was typed for, and '
+      'the next is still expected once', () async {
+    await save(id: pay, rule: PayRule.everyWeeks, amount: 50000000);
+    final first = await typed(DateTime(2026, 9, 18), 50000000);
+    // Tuesday is nearer the 25th than the 18th.
+    final tuesday = DateTime(2026, 9, 22);
+    await db.ensurePaydays(tuesday);
+    expect(await waiting(), [DateTime(2026, 9, 18), DateTime(2026, 9, 25)]);
+    expect(await confirm(first, tuesday), [DateTime(2026, 9, 25)]);
+    // Monday is nearer the 18th, which has come.
+    final monday = DateTime(2026, 9, 21);
+    final next = await typed(DateTime(2026, 9, 25), 50000000);
+    expect(await confirm(next, monday), [DateTime(2026, 10, 2)]);
+  });
 
-    expect(await whose(id, DateTime(2026, 9, 24)), pay);
-    expect(await whose(id, DateTime(2026, 9, 30)), pay);
-    expect(await whose(far, today), isNull);
-    await db.setPreference(payForKey(far), '$pay');
-    expect(await whose(far, today), pay);
+  test('a bonus typed beside pay that varies is still counted once the pay '
+      'has come', () async {
+    await save(id: pay, varies: true, amount: 200000000);
+    await came(sep25.$1, 230000000);
+    final bonus = (DateTime(2026, 9, 30), 300000000);
+    await typed(bonus.$1, bonus.$2);
+    expect(await expected(on: sep25.$1), contains(bonus));
   });
 }

@@ -4,7 +4,7 @@ import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/typed_pay.dart';
 import 'package:betterbudget/import/mapping.dart' show ImportRow, importKeys;
 import 'package:betterbudget/ui/ledger_screen.dart';
-import 'package:betterbudget/ui/register.dart' show CategoryChip;
+import 'package:betterbudget/ui/register.dart' show CategoryChip, RegisterPanel;
 import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1341,23 +1341,23 @@ void main() {
       // The same amount: counted once, and they can say it's extra.
       await add('Same', '+2100000', 'Income');
       expect(
-        find.textContaining('counted once, as your 09.25 pay'),
+        find.textContaining('counted once, as your 09.25 income'),
         findsOneWidget,
       );
       await tapAndWait(tester, find.text('It’s extra'));
-      expect(find.text('Counted besides your 09.25 pay'), findsOneWidget);
+      expect(find.text('Counted on top of your 09.25 income'), findsOneWidget);
       expect(await said('Same'), payIsExtra);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      // Near it: asked.
+      // About its amount, from a name the pay doesn't have: asked.
       await add('Near', '+2050000', 'Income');
       expect(
         find.textContaining('₮2,100,000 is already expected 09.25'),
         findsOneWidget,
       );
-      await tapAndWait(tester, find.text('It’s the same pay'));
-      expect(find.text('Counted once, as your 09.25 pay'), findsOneWidget);
+      await tapAndWait(tester, find.text('It’s the same income'));
+      expect(find.text('Counted once, as your 09.25 income'), findsOneWidget);
       expect(await said('Near'), '$pay');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -1373,13 +1373,31 @@ void main() {
       await settle(tester);
       await add('Picked', '+2000000', 'Income · Loveland Solutions');
       expect(
-        find.textContaining('counted once, as your 09.25 pay'),
+        find.textContaining('counted once, as your 09.25 income'),
         findsOneWidget,
       );
       expect(find.text('It’s extra'), findsNothing);
       expect(await said('Picked'), '$pay');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
+
+      // Plain Income takes the pick back, and ⌘Z puts it again.
+      final picked = (await data())
+          .registerFor(checking)
+          .scheduled
+          .firstWhere((r) => r.payee == 'Picked');
+      final panel = tester.widget<RegisterPanel>(find.byType(RegisterPanel));
+      expect(panel.actions.payOf!(picked), pay);
+      final plain = (await data()).accounts[picked.categoryId]!;
+      await tester.runAsync(() async {
+        panel.actions.onSetCategory(picked, plain);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await settle(tester);
+      expect(await said('Picked'), isNull);
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await said('Picked'), '$pay');
 
       // It comes: the paycheck, and its payday isn't waiting beside it.
       final others = [

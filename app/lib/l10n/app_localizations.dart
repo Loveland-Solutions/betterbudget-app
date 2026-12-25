@@ -8009,7 +8009,7 @@ abstract class Words {
   /// Part of a toast, after " · ": income typed for a later day is the pay the app already expects on date, so it isn't counted twice.
   ///
   /// In en, this message translates to:
-  /// **'counted once, as your {date} pay'**
+  /// **'counted once, as your {date} income'**
   String ledgerPayCountedOnce(String date);
 
   /// Part of a toast, after " · ": income typed for a later day may be the pay the app already expects; amount and date are that pay's. The button ledgerPayItsTheSame follows.
@@ -8027,19 +8027,19 @@ abstract class Words {
   /// Button on the toast with ledgerPayAlreadyExpected: count the two once.
   ///
   /// In en, this message translates to:
-  /// **'It’s the same pay'**
+  /// **'It’s the same income'**
   String get ledgerPayItsTheSame;
 
   /// Toast after ledgerPayItsTheSame.
   ///
   /// In en, this message translates to:
-  /// **'Counted once, as your {date} pay'**
+  /// **'Counted once, as your {date} income'**
   String ledgerPayCountedAs(String date);
 
   /// Toast after ledgerPayItsExtra.
   ///
   /// In en, this message translates to:
-  /// **'Counted besides your {date} pay'**
+  /// **'Counted on top of your {date} income'**
   String ledgerPayCountedBesides(String date);
 
   /// Setup, first screen: the page heading.

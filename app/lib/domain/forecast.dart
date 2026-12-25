@@ -1019,7 +1019,7 @@ List<({DateTime date, int amount})> projectFunding(
             ...once.dated(
               projectScheduled(
                 expected,
-                until: end,
+                until: once.reach(end),
                 payById: data.payScheduleById,
                 planOf: (id) =>
                     data.accounts[id]?.deleted ?? false ? null : data.plans[id],
@@ -2191,7 +2191,7 @@ Forecast forecastOf(
         : once.dated(
             projectScheduled(
               scheduled,
-              until: until,
+              until: once.reach(until),
               payById: data.payScheduleById,
               // A category deleted has no more to come than what's scheduled.
               planOf: (id) =>

@@ -1666,7 +1666,8 @@ class PhoneSync implements PhoneLedgerSource {
         paycheck = await db.takeAsPay(
           transactionId: edit.txn,
           accountId: edit.account,
-          scheduleId: arriving,
+          scheduleId: arriving.pay,
+          payday: arriving.payday,
           today: now,
         );
       } catch (e) {

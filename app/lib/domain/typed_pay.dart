@@ -23,11 +23,12 @@ typedef TypedPay = ({
 /// Every income row typed ahead into [accountId] that is, or may be, the
 /// pay of a payday the app expects by itself, by the row's id (#867).
 ///
-/// A row is a payday's pay when it is dated within a week of it and the
-/// person said so, or it is of the payday's amount and either names no payer
-/// or names the pay's. A pay that varies is known by its payer alone, from
-/// its least up. Each payday has one such row, so a bonus beside it is
-/// still counted.
+/// A row the person said is the pay is that of the nearest payday still to
+/// come, however far. Any other is a payday's pay within a week of it, for
+/// about its amount (within a tenth), where it names the pay's payer or
+/// nobody, or for just its amount where the pay names nobody; a pay that
+/// varies is known by its payer, from its least up.
+/// Each payday has one such row, so a bonus beside it is still counted.
 ///
 /// Read from the rows each time and written nowhere, so a row edited,
 /// deleted or moved leaves its payday expected as before.
@@ -58,6 +59,7 @@ Map<int, TypedPay> typedPays(
   ];
   if (typed.isEmpty) return const {};
 
+  String said(String? name) => (name ?? '').trim().toLowerCase();
   final found = <({TypedPay typed, List<int> rank})>[];
   for (final p in pays) {
     DateTime plannedOf(RegisterRow r) => p.plannedFor(r.date, paid: r.amount);
@@ -73,38 +75,65 @@ Map<int, TypedPay> typedPays(
       for (final r in waiting)
         if (arriving || r.date.isAfter(start)) plannedOf(r),
     };
-    final last = waiting.map(plannedOf).reduce((a, b) => b.isAfter(a) ? b : a);
+    final scheduled = waiting.map(plannedOf).toSet();
+    final last = scheduled.reduce((a, b) => b.isAfter(a) ? b : a);
+    // Pay that came late can be nearer the next payday, which is still
+    // scheduled, so hasn't come.
     final came = {
       for (final r in register.posted)
         if (r.payScheduleId == p.id) plannedOf(r),
-    };
-    final payer = (p.payee ?? '').trim();
+    }.difference(scheduled);
+    int apart(RegisterRow r, DateTime d) => daysBefore(r.date, d).abs();
+    // The nearest payday still expected: scheduled, or after those.
+    DateTime? nearest(RegisterRow r) {
+      final days = {...ahead};
+      for (var d = p.nextAfter(last); d != payNever; d = p.nextAfter(d)) {
+        days.add(d);
+        if (!d.isBefore(r.date)) break;
+      }
+      return days.isEmpty
+          ? null
+          : days.reduce((a, b) => apart(r, b) < apart(r, a) ? b : a);
+    }
+
+    final payer = said(p.payee);
     for (final r in typed) {
-      final said = data.prefs[payForKey(r.txnId)];
-      if (said == payIsExtra) continue;
-      final picked = said == '${p.id}';
-      if (said != null &&
-          !picked &&
-          data.payScheduleById(int.tryParse(said)) != null) {
+      final told = data.prefs[payForKey(r.txnId)];
+      if (told == payIsExtra) continue;
+      final picked = told == '${p.id}';
+      // Said to be another pay's.
+      if (!picked && data.payScheduleById(int.tryParse(told ?? '')) != null) {
         continue;
       }
-      final payday = p.plannedFor(r.date);
-      final days = daysBefore(r.date, payday).abs();
-      if (days > 7) continue;
-      final come = came.contains(payday);
-      if (!come && !ahead.contains(payday) && !payday.isAfter(last)) continue;
-      final named = (r.txnPayee ?? '').trim();
+      final payday = picked ? nearest(r) : plannedOf(r);
+      if (payday == null) continue;
+      final days = apart(r, payday);
+      if (!picked && days > 7) continue;
+      final come = !picked && came.contains(payday);
+      if (!picked &&
+          !come &&
+          !ahead.contains(payday) &&
+          !payday.isAfter(last)) {
+        continue;
+      }
+      final named = said(r.txnPayee);
       final fromPayer = payer.isNotEmpty && named == payer;
-      final unnamed = payer.isEmpty || named.isEmpty;
       final due = p.amountOn(payday);
       final off = (r.amount - due).abs();
+      // In already: only the very same amount is that pay typed again.
+      final near = come ? off == 0 : off * 10 <= due;
       final same =
           picked ||
-          (off == 0 && (fromPayer || unnamed)) ||
-          (p.varies && fromPayer && r.amount >= due);
-      // Asked about: the same payer at another amount, or nobody named and
-      // the amount within a tenth.
-      if (!same && !fromPayer && !(unnamed && off * 10 <= due)) continue;
+          (off == 0 && payer.isEmpty) ||
+          (near && (fromPayer || named.isEmpty)) ||
+          (!come && p.varies && fromPayer && r.amount >= due);
+      // Asked about: the pay's payer at another amount (a bonus?), or its
+      // amount from a name the pay doesn't go by ("Salary", or the company
+      // spelled another way), or about it where the pay names nobody.
+      if (!same &&
+          (come || !(fromPayer || off == 0 || (near && payer.isEmpty)))) {
+        continue;
+      }
       found.add((
         typed: (
           row: r,
@@ -137,9 +166,14 @@ Map<int, TypedPay> typedPays(
   return out;
 }
 
-/// The pay that [row], typed ahead and now confirmed, is a paycheck of: the
-/// one picked for it, or the one whose payday it is. Null for other money.
-int? payArriving(LedgerData data, RegisterRow row, {required DateTime today}) {
+/// The pay that [row], typed ahead and now confirmed, is a paycheck of, and
+/// its payday: the one it was counted as. Null for other money, and for a
+/// payday whose pay is in already.
+({int pay, DateTime payday})? payArriving(
+  LedgerData data,
+  RegisterRow row, {
+  required DateTime today,
+}) {
   if (!row.scheduled || row.payScheduleId != null) return null;
   final typed = typedPays(
     data,
@@ -147,9 +181,9 @@ int? payArriving(LedgerData data, RegisterRow row, {required DateTime today}) {
     today: today,
     arriving: true,
   )[row.txnId];
-  if (typed != null && typed.same) return typed.pay.id;
-  final picked = payPicked(data, row);
-  return picked?.accountId == row.accountId ? picked?.id : null;
+  return typed == null || !typed.same || typed.come
+      ? null
+      : (pay: typed.pay.id, payday: typed.payday);
 }
 
 /// The pay picked in Category for [row], typed ahead: it is only scheduled,
@@ -181,6 +215,11 @@ class PayOnce {
   final PaySchedule? Function(int? id) _payById;
   final Map<int, TypedPay> _typed;
   final Map<(int, DateTime), TypedPay> _at = {};
+
+  /// How far to work paydays out for a forecast [until] a day: one after it
+  /// may come before it, as typed.
+  DateTime reach(DateTime until) =>
+      _at.keys.map((k) => k.$2).fold(until, (m, d) => d.isAfter(m) ? d : m);
 
   /// [rows] without the typed ones.
   List<RegisterRow> without(List<RegisterRow> rows) => _typed.isEmpty

@@ -8222,7 +8222,7 @@
       }
     }
   },
-  "ledgerPayCountedOnce": "counted once, as your {date} pay",
+  "ledgerPayCountedOnce": "counted once, as your {date} income",
   "@ledgerPayCountedOnce": {
     "description": "Part of a toast, after \" · \": income typed for a later day is the pay the app already expects on date, so it isn't counted twice.",
     "placeholders": {
@@ -8247,11 +8247,11 @@
   "@ledgerPayItsExtra": {
     "description": "Button on the toast with ledgerPayCountedOnce: the money typed is besides the pay, so count both."
   },
-  "ledgerPayItsTheSame": "It’s the same pay",
+  "ledgerPayItsTheSame": "It’s the same income",
   "@ledgerPayItsTheSame": {
     "description": "Button on the toast with ledgerPayAlreadyExpected: count the two once."
   },
-  "ledgerPayCountedAs": "Counted once, as your {date} pay",
+  "ledgerPayCountedAs": "Counted once, as your {date} income",
   "@ledgerPayCountedAs": {
     "description": "Toast after ledgerPayItsTheSame.",
     "placeholders": {
@@ -8260,7 +8260,7 @@
       }
     }
   },
-  "ledgerPayCountedBesides": "Counted besides your {date} pay",
+  "ledgerPayCountedBesides": "Counted on top of your {date} income",
   "@ledgerPayCountedBesides": {
     "description": "Toast after ledgerPayItsExtra.",
     "placeholders": {
