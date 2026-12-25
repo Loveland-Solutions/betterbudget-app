@@ -564,6 +564,7 @@ class PhoneStore extends ChangeNotifier {
     CategoryType? type,
     bool outOfMonth = false,
     int? paysLoan,
+    Importance importance = Importance.mustHave,
   }) {
     final already = categoryNamed(categories, name);
     if (already != null) return already;
@@ -579,6 +580,7 @@ class PhoneStore extends ChangeNotifier {
       type: type,
       outOfMonth: outOfMonth,
       paysLoan: paysLoan,
+      importance: importance,
       // A bill's date shows here as the computer's bills do.
       due: plan?.kind == PlanKind.byDate ? plan?.due : null,
     );
@@ -602,6 +604,7 @@ class PhoneStore extends ChangeNotifier {
     CategoryPlan? plan,
     String? paidFromId,
     CategoryType? type,
+    Importance importance = Importance.mustHave,
   }) {
     final at = _made.indexWhere((c) => c.id == id);
     if (at < 0) return false;
@@ -615,6 +618,7 @@ class PhoneStore extends ChangeNotifier {
       plan: plan,
       paidFromId: paidFromId,
       type: type,
+      importance: importance,
       due: plan?.kind == PlanKind.byDate ? plan?.due : null,
       // What it was made for stays: a card it pays, a goal left out.
       paysLoan: was.paysLoan,

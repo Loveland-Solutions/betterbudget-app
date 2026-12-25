@@ -1,11 +1,21 @@
 part of 'ledger_screen.dart';
 
+/// A category with money left: what Fix over-allocation can take from.
+typedef _TakeFrom = ({
+  AccountInfo category,
+  int left,
+  Importance importance,
+  DateTime? due,
+});
+
 /// "Fix over-allocation", the button beside Add category on the Budget page
 /// while it is short (owner, 2026-12-24): each category with money left,
 /// and how much of it goes back. Moving money from one category to another
 /// wouldn't make the budget less short, so this only takes. Clicking what a
 /// category has left fills in what is still needed from it. Taking past
-/// what's left is said, never stopped ("warn, don't block").
+/// what's left is said, never stopped ("warn, don't block"). It opens with
+/// the amounts filled in from what can wait, then from what's important,
+/// as far as they go; a Must have's is always left to the person (#901).
 class _TakeBackWindow extends StatefulWidget {
   const _TakeBackWindow({
     required this.short,
@@ -19,9 +29,10 @@ class _TakeBackWindow extends StatefulWidget {
   final int short;
   final Currency currency;
 
-  /// The categories with money left, in the page's order, payments not
-  /// made yet last; [due] is when one needs it.
-  final List<({AccountInfo category, int left, DateTime? due})> from;
+  /// The categories with money left: what can wait, then what's important,
+  /// then the musts, each in the page's order, payments not made yet last;
+  /// [due] is when one needs it.
+  final List<_TakeFrom> from;
 
   /// The period's last day: a payment due by then has its date in ink.
   final DateTime soon;
@@ -37,6 +48,14 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
   late final _typed = {
     for (final x in widget.from) x.category.id: TextEditingController(),
   };
+
+  @override
+  void initState() {
+    super.initState();
+    for (final x in widget.from) {
+      if (x.importance != Importance.mustHave) _put(x);
+    }
+  }
 
   @override
   void dispose() {
@@ -56,8 +75,7 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
 
   /// What taking it makes the budget less short by: money a category
   /// doesn't have was never there to give back.
-  int _givesBack(({AccountInfo category, int left, DateTime? due}) x) =>
-      min(_amountOf(x.category.id) ?? 0, x.left);
+  int _givesBack(_TakeFrom x) => min(_amountOf(x.category.id) ?? 0, x.left);
 
   int get _back => widget.from.fold(0, (s, x) => s + _givesBack(x));
   int get _total =>
@@ -65,14 +83,14 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
   bool get _ok =>
       _total > 0 && widget.from.every((x) => _amountOf(x.category.id) != null);
 
-  void _fill(({AccountInfo category, int left, DateTime? due}) x) {
+  void _fill(_TakeFrom x) => setState(() => _put(x));
+
+  void _put(_TakeFrom x) {
     final needed = widget.short - (_back - _givesBack(x));
     final take = needed <= 0 ? 0 : min(needed, x.left);
-    setState(
-      () => _typed[x.category.id]!.text = take == 0
-          ? ''
-          : typedAmount(take, widget.currency),
-    );
+    _typed[x.category.id]!.text = take == 0
+        ? ''
+        : typedAmount(take, widget.currency);
   }
 
   void _take() {
@@ -135,7 +153,34 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
                     child: SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [for (final x in widget.from) _row(t, x)],
+                        children: [
+                          for (final (i, x) in widget.from.indexed) ...[
+                            // Their headings, once any isn't a Must have.
+                            if (widget.from.first.importance !=
+                                    Importance.mustHave &&
+                                (i == 0 ||
+                                    widget.from[i - 1].importance !=
+                                        x.importance))
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  top: i == 0 ? 0 : 12,
+                                  bottom: 4,
+                                ),
+                                child: Text(
+                                  importanceLabel(t, x.importance),
+                                  key: ValueKey(
+                                    'take-back-level-${x.importance.name}',
+                                  ),
+                                  style: onest(
+                                    12.5,
+                                    weight: 600,
+                                    color: Mid.ink2,
+                                  ),
+                                ),
+                              ),
+                            _row(t, x),
+                          ],
+                        ],
                       ),
                     ),
                   ),
@@ -169,7 +214,7 @@ class _TakeBackWindowState extends State<_TakeBackWindow> {
     );
   }
 
-  Widget _row(Words t, ({AccountInfo category, int left, DateTime? due}) x) {
+  Widget _row(Words t, _TakeFrom x) {
     final c = x.category;
     final amount = _amountOf(c.id);
     final past = (amount ?? 0) - x.left;

@@ -15,6 +15,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'budget.dart' show BudgetKeys, Importance;
 import 'forecast.dart' show ForecastSpan, ForecastWorst;
 import 'readiness.dart' show ReadyKeys;
 import 'ledger.dart'
@@ -396,6 +397,7 @@ const _viewOnly = {
 /// Settings whose key ends in a row's id.
 const _keyedById = [
   'budget.from.',
+  BudgetKeys.importancePrefix,
   'budget.loan.',
   'import.mapping.',
   'import.rules.',
@@ -1892,6 +1894,18 @@ class _Combine {
         final mine = int.tryParse('${here['value']}') ?? 0;
         final theirs = int.tryParse('${there['value']}') ?? 0;
         if (theirs > mine) _update('preferences', there);
+        continue;
+      }
+      // Said differently on both: the more important one stands, on every
+      // computer alike. It moves no money, so nobody is asked (#901).
+      if (k.startsWith(BudgetKeys.importancePrefix)) {
+        final mine = Importance.read(here?['value'] as String?);
+        final theirs = Importance.read(there?['value'] as String?);
+        if (theirs.index < mine.index) {
+          there == null
+              ? _delete('preferences', here!)
+              : _update('preferences', there);
+        }
         continue;
       }
       _stop('the setting $k changed on both');

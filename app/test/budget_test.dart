@@ -4827,4 +4827,27 @@ void main() {
       );
     });
   });
+
+  test('How important a category is: Must have until it is changed, and Fill '
+      'categories and Fix over-allocation go by it (#901)', () {
+    AccountInfo cat(int id, String name) =>
+        AccountInfo(id: id, name: name, type: AccountType.expense);
+    final xs = [cat(1, 'Dining out'), cat(2, 'Groceries'), cat(3, 'Transport')];
+    LedgerData ledger(Map<String, String> prefs) =>
+        LedgerData(accounts: xs, txns: const [], prefs: prefs);
+    List<String> order(LedgerData d) => [
+      for (final x in byImportance(d, xs)) x.name,
+    ];
+    final fresh = ledger(const {});
+    expect(importanceOf(fresh, 1), Importance.mustHave);
+    expect(order(fresh), ['Dining out', 'Groceries', 'Transport']);
+    final said = ledger({
+      BudgetKeys.importance(1): 'canWait',
+      BudgetKeys.importance(3): 'important',
+    });
+    expect(order(said), ['Groceries', 'Transport', 'Dining out']);
+    // One this version doesn't know is the default, never an error.
+    expect(Importance.read('later'), Importance.mustHave);
+    expect(Importance.mustHave.stored, isNull);
+  });
 }

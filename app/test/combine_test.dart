@@ -1387,4 +1387,28 @@ void main() {
     theirs['goals'] = [];
     expect(run().conflict, contains('goals'));
   });
+
+  test('how important a category is, changed on both: the more important one '
+      'on both computers, and nobody is asked (#901)', () {
+    for (final (here, there, stands) in [
+      ('canWait', 'important', 'important'),
+      ('important', 'canWait', 'important'),
+    ]) {
+      mine['preferences']!.removeWhere(
+        (p) => p['key'] == 'budget.importance.3',
+      );
+      theirs['preferences']!.removeWhere(
+        (p) => p['key'] == 'budget.importance.3',
+      );
+      mine['preferences']!.add(pref('budget.importance.3', here));
+      theirs['preferences']!.add(pref('budget.importance.3', there));
+      expect(run().conflict, isNull);
+      expect(
+        combined()['preferences']!.singleWhere(
+          (p) => p['key'] == 'budget.importance.3',
+        )['value'],
+        stands,
+      );
+    }
+  });
 }

@@ -20,6 +20,8 @@ typedef _CategoryEdit = ({
   bool goal,
   // Picked as a Fund with no amount set ([BudgetKeys.fund], #429).
   bool fund,
+  // How important it is, for when money is short ([importanceOf], #901).
+  Importance importance,
   // Its group on the Budget page and its note (#100): null for none.
   String? group,
   String? note,
@@ -1393,8 +1395,8 @@ class _BudgetPageState extends State<_BudgetPage> {
         widget.today.isAfter(period.start) &&
         budget.unassignedSpent.count > 0;
 
-    // Assign what's planned, in the order the money should run out in: the
-    // payments by their date, then what's spent as needed, then goals, and
+    // Assign what's planned, in the order the money should run out in: what's
+    // most important first (#901), and among those alike the payments by their date, then what's spent as needed, then goals, and
     // the Safety net last.
     List<AccountInfo> fillOrder(Currency c) {
       final xs = spending.where((x) => x.currency == c).toList();
@@ -1408,12 +1410,15 @@ class _BudgetPageState extends State<_BudgetPage> {
               return compareNames(a.name, b.name);
             });
       final open = xs.where((x) => !saved.contains(x.id));
-      return {
-        ...billsByDue.where((x) => !saved.contains(x.id)),
-        ...open.where((x) => isAsNeeded(typeIn(x))),
-        ...open,
-        ...xs,
-      }.toList();
+      return byImportance(
+        data,
+        {
+          ...billsByDue.where((x) => !saved.contains(x.id)),
+          ...open.where((x) => isAsNeeded(typeIn(x))),
+          ...open,
+          ...xs,
+        }.toList(),
+      );
     }
 
     // Fill categories, beside Add category (owner, 2026-12-24): what's
@@ -1448,16 +1453,20 @@ class _BudgetPageState extends State<_BudgetPage> {
             (
               category: x,
               left: l.left,
+              importance: importanceOf(data, x.id),
               due: l.paidOn == null && isBill(x) ? l.plan?.due : null,
             ),
       ];
       if (found.isEmpty) return null;
-      // Payments not made yet come last, the soonest at the very end: that
-      // money is the least free to take.
+      // What can wait comes first and what's a must last (#901). Among
+      // those alike, payments not made yet come last, the soonest at the
+      // very end: that money is the least free to take.
       final from = [
-        ...found.where((x) => x.due == null),
-        ...found.where((x) => x.due != null).toList()
-          ..sort((a, b) => b.due!.compareTo(a.due!)),
+        for (final level in Importance.values.reversed) ...[
+          ...found.where((x) => x.importance == level && x.due == null),
+          ...found.where((x) => x.importance == level && x.due != null).toList()
+            ..sort((a, b) => b.due!.compareTo(a.due!)),
+        ],
       ];
       return _PrimaryButton(
         key: ValueKey('take-back$tag'),
@@ -6005,6 +6014,11 @@ class _CategoryEditorState extends State<_CategoryEditor> {
       _d.inMonth ??
       (widget.isNew || inMonthOfExpenses(widget.data, widget.category.id));
   set _inMonth(bool on) => _d.inMonth = on;
+  Importance get _importance =>
+      _d.importance ??
+      (widget.isNew
+          ? Importance.mustHave
+          : importanceOf(widget.data, widget.category.id));
   bool get _goal =>
       _d.goal ??
       (!widget.isNew &&
@@ -6435,6 +6449,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
       inMonth: _inMonth,
       goal: _isGoal,
       fund: _asksType && _type == CategoryType.fund && draft == null,
+      importance: _importance,
       group: _groupNow,
       note: _d.note.text.trim().isEmpty ? null : _d.note.text.trim(),
     );
@@ -7024,6 +7039,24 @@ class _CategoryEditorState extends State<_CategoryEditor> {
     ),
   );
 
+  /// How important it is (#901, the owner's pick, 2026-12-26): what
+  /// Fix over-allocation takes from first, and Fill categories fills last.
+  Widget _importanceRow(Words t) => _formRow(
+    t.planImportanceQ,
+    _Segmented(
+      items: [
+        for (final x in Importance.values)
+          (
+            'plan-importance-${x.name}',
+            importanceLabel(t, x),
+            _importance == x,
+            () => setState(() => _d.importance = x),
+          ),
+      ],
+    ),
+    aside: _importance == Importance.canWait ? t.planCanWaitMeans : null,
+  );
+
   Widget _inMonthRow(Words t) => _formRow(
     t.planInMonthQ,
     _Segmented(
@@ -7492,6 +7525,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
                               const SizedBox(height: 22),
                             ],
                             ..._planFields(t, line: line, draft: draft),
+                            _importanceRow(t),
                             // Kept for Edit: the window asks only what
                             // makes the category its type (#429).
                             if (_asksInMonth && !widget.isNew) _inMonthRow(t),
@@ -7796,6 +7830,9 @@ class _EditDraft {
 
   /// In a month of expenses, as answered; null until it is.
   bool? inMonth;
+
+  /// How important it is, as answered; null until it is (#901).
+  Importance? importance;
 
   /// Shown on Savings as a goal, as answered; null until it is.
   bool? goal;

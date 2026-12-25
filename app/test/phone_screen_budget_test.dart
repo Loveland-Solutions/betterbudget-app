@@ -5,7 +5,8 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/phone_sync.dart';
-import 'package:betterbudget/domain/budget.dart' show BudgetKeys, CategoryType;
+import 'package:betterbudget/domain/budget.dart'
+    show BudgetKeys, CategoryType, Importance;
 import 'package:betterbudget/domain/budget_amounts.dart';
 import 'package:betterbudget/domain/ledger.dart'
     show
@@ -1189,6 +1190,75 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle();
     expect(nameOf(), 'Groceries');
+  });
+
+  testWidgets('How important is it? on the phone: Must have to begin with, '
+      'and Edit saves what is picked (#901)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int groceries;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      data = await db.loadLedger();
+      groceries = data.accounts.values
+          .firstWhere((a) => a.isCategory && a.name == 'Groceries')
+          .id;
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    PhoneRowAct? sent;
+    store.actRowIn = (act) {
+      sent = act;
+      return source.act(act);
+    };
+    const means = 'When money is short, take from this one first.';
+    await toBudget(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('budget-new-category')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('budget-new-category')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('new-category-name')),
+      'Coffee',
+    );
+    await scrollTo(tester, const ValueKey('plan-importance-canWait'));
+    expect(find.text('How important is it?'), findsOneWidget);
+    expect(find.text(means), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('plan-importance-canWait')));
+    await tester.pumpAndSettle();
+    expect(find.text(means), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('new-category-cancel')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Groceries'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('open-edit-$groceries')));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, const ValueKey('plan-importance-important'));
+    await tester.tap(find.byKey(const ValueKey('plan-importance-important')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('new-category-add')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    expect((sent! as PhoneEditCategory).importance, Importance.important);
   });
 
   testWidgets('the Undo bar after an Edit clears by itself, with no swipe', (

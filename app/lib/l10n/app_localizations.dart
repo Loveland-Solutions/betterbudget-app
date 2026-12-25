@@ -7485,6 +7485,36 @@ abstract class Words {
   /// **'Rollover?'**
   String get planRollover;
 
+  /// New category and a category's Edit: how important the category is, answered Must have, Important or Can wait
+  ///
+  /// In en, this message translates to:
+  /// **'How important is it?'**
+  String get planImportanceQ;
+
+  /// How important is it?: the most important level, and every category's until it's changed. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Must have'**
+  String get planMustHave;
+
+  /// How important is it?: the middle level. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Important'**
+  String get planImportant;
+
+  /// How important is it?: the least important level. Also its heading in Fix over-allocation
+  ///
+  /// In en, this message translates to:
+  /// **'Can wait'**
+  String get planCanWait;
+
+  /// Beside How important is it?, while Can wait is picked
+  ///
+  /// In en, this message translates to:
+  /// **'When money is short, take from this one first.'**
+  String get planCanWaitMeans;
+
   /// Tooltip on Rollover?, explaining what it is
   ///
   /// In en, this message translates to:

@@ -2,7 +2,7 @@ import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/phone_sync.dart';
 import 'package:betterbudget/domain/budget.dart'
-    show Budget, BudgetKeys, CategoryType;
+    show Budget, BudgetKeys, CategoryType, Importance, importanceOf;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/domain/readiness.dart';
@@ -161,6 +161,7 @@ void main() {
           madeHere: true,
           type: CategoryType.goal,
           outOfMonth: outOfMonth,
+          importance: outOfMonth ? Importance.canWait : Importance.mustHave,
           plan: CategoryPlan(
             categoryId: 0,
             kind: PlanKind.byDate,
@@ -189,6 +190,9 @@ void main() {
       expect(data.prefs[ReadyKeys.goal(id('Car'))], 'yes');
       expect(inMonthOfExpenses(data, id('Wedding')), isFalse);
       expect(inMonthOfExpenses(data, id('Car')), isTrue);
+      // How important it was said to be comes in with it (#901).
+      expect(importanceOf(data, id('Wedding')), Importance.canWait);
+      expect(importanceOf(data, id('Car')), Importance.mustHave);
     });
   });
 

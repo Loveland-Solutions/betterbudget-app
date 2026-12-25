@@ -88,6 +88,7 @@ class PhoneCategory {
     this.payInto,
     this.type,
     this.outOfMonth = false,
+    this.importance = Importance.mustHave,
     this.paysLoan,
     this.coverMinor = 0,
     this.coverMonth,
@@ -237,6 +238,11 @@ class PhoneCategory {
   /// leaves it. Only while it waits to be taken in, which is at once; not
   /// kept in the phone's file.
   final bool outOfMonth;
+
+  /// Made here: how important its New category page says it is (#901).
+  /// Only while it waits to be taken in, as [outOfMonth]; not kept in the
+  /// phone's file.
+  final Importance importance;
 
   /// Made by the walkthrough's Add the bill that pays a credit card or
   /// loan (#475): that account's id, whose payments come out of this one

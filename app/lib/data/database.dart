@@ -5275,6 +5275,10 @@ class AppDatabase extends _$AppDatabase {
     if (await preference(BudgetKeys.fund(from.id)) case final fund?) {
       await setPreference(BudgetKeys.fund(to), fund);
     }
+    await setPreference(
+      BudgetKeys.importance(to),
+      await preference(BudgetKeys.importance(from.id)),
+    );
   }
 
   /// Puts back what [moveAccountToBudget] did, newest first: the first
@@ -9476,6 +9480,9 @@ class AppDatabase extends _$AppDatabase {
         paidFrom:
             _phonePaidFrom(c, accounts) ?? await _firstPaidFrom(c.currency),
       );
+    }
+    if (isNew) {
+      await setPreference(BudgetKeys.importance(id), c.importance.stored);
     }
     final p = c.plan;
     // What its type says that its plan can't (#429), for a category made

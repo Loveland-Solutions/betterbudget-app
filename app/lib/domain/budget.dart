@@ -64,6 +64,13 @@ abstract final class BudgetKeys {
   /// it changes no figure.
   static String fund(int categoryId) => 'budget.fund.$categoryId';
 
+  /// How important a category is to its owner (#901), then its id: an
+  /// [Importance]'s name. Unset is [Importance.mustHave] (owner,
+  /// 2026-12-26: "By default, they should all be 'Must have' unless the
+  /// user changes it"), so a ledger from before needs no upgrade.
+  static const importancePrefix = 'budget.importance.';
+  static String importance(int categoryId) => '$importancePrefix$categoryId';
+
   /// Prefix, then a spending category's id: `YYYY-MM-DD`, the day its
   /// spending counts from when that's later than [began]. Set when its
   /// currency is changed, to the start of that period: what was paid in
@@ -105,6 +112,32 @@ CategoryType typeOf(LedgerData data, int id) {
   }
   return p.spentEach ? CategoryType.dayToDay : CategoryType.fund;
 }
+
+/// How important a category is, most important first (#901, the owner's
+/// pick of three levels over one ranked list). When money is short,
+/// Fix over-allocation takes from the last of these first, and Fill
+/// categories gives to the first of them first.
+enum Importance {
+  mustHave,
+  important,
+  canWait;
+
+  /// What [BudgetKeys.importance] holds: nothing for the default.
+  String? get stored => this == mustHave ? null : name;
+
+  static Importance read(String? stored) =>
+      values.where((x) => x.name == stored).firstOrNull ?? mustHave;
+}
+
+Importance importanceOf(LedgerData data, int id) =>
+    Importance.read(data.prefs[BudgetKeys.importance(id)]);
+
+/// [xs] by how important each is, the most important first; those alike
+/// keep the order they came in.
+List<AccountInfo> byImportance(LedgerData data, List<AccountInfo> xs) => [
+  for (final level in Importance.values)
+    ...xs.where((x) => importanceOf(data, x.id) == level),
+];
 
 /// Whether category [id]'s money is built up for something later, and
 /// stays when a period ends: its Budget row says so, on the computer and

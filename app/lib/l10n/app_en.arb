@@ -7763,6 +7763,26 @@
   "@planRollover": {
     "description": "New category window and a category's Edit, As needed: Yes or No, whether what a month leaves unspent stays in the category"
   },
+  "planImportanceQ": "How important is it?",
+  "@planImportanceQ": {
+    "description": "New category and a category's Edit: how important the category is, answered Must have, Important or Can wait"
+  },
+  "planMustHave": "Must have",
+  "@planMustHave": {
+    "description": "How important is it?: the most important level, and every category's until it's changed. Also its heading in Fix over-allocation"
+  },
+  "planImportant": "Important",
+  "@planImportant": {
+    "description": "How important is it?: the middle level. Also its heading in Fix over-allocation"
+  },
+  "planCanWait": "Can wait",
+  "@planCanWait": {
+    "description": "How important is it?: the least important level. Also its heading in Fix over-allocation"
+  },
+  "planCanWaitMeans": "When money is short, take from this one first.",
+  "@planCanWaitMeans": {
+    "description": "Beside How important is it?, while Can wait is picked"
+  },
   "planRolloverTip": "Rollover keeps unspent money in the category. Say Groceries has ₮20,000 left when the month ends. Yes: Groceries keeps the ₮20,000. No: the ₮20,000 goes back to Left to assign.",
   "@planRolloverTip": {
     "description": "Tooltip on Rollover?, explaining what it is"
