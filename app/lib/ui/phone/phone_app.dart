@@ -6846,9 +6846,6 @@ class _AccountsScreenState extends State<_AccountsScreen> {
     if (identical(_runsFor, data)) return _runs;
     _runsFor = data;
     final today = widget.now();
-    _floors = {
-      for (final a in data.openAccounts) a.id: ForecastFloor.of(data, a),
-    };
     return _runs = {
       for (final a in data.openAccounts)
         if (!hasForecastBars(a))
@@ -6863,25 +6860,12 @@ class _AccountsScreenState extends State<_AccountsScreen> {
 
   /// What a bank account's Projected Balance warns about, as its Ledger
   /// says it; one already below zero shows its balance in coral.
-  List<({String says, bool short, ForecastBar bar})> _warns(
-    LedgerData? data,
-    PhoneAccount account,
-  ) {
+  String? _warns(LedgerData? data, PhoneAccount account) {
     final a = data?.accounts[int.tryParse(account.id)];
-    if (data == null || a == null || !hasForecastBars(a)) return const [];
+    if (data == null || a == null || !hasForecastBars(a)) return null;
     final bars = forecastBars(data, a, today: widget.now());
-    if (bars.working < 0) return const [];
-    return barsWarns(
-      context.t,
-      bars,
-      ForecastFloor.of(data, a),
-      (v) => formatRounded(v, currency: a.currency),
-    );
+    return bars.working < 0 ? null : barsWarn(context.t, bars)?.says;
   }
-
-  /// The amount each account is to be warned under (#407), worked out with
-  /// [_runsOut].
-  Map<int, int> _floors = const {};
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -7016,8 +7000,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
     BuildContext context,
     PhoneAccount a,
     ({DateTime date, int low, bool ifAllNow})? runsOut, {
-    List<({String says, bool short, ForecastBar bar})> warns = const [],
-    int floor = 0,
+    String? warns,
   }) {
     final t = context.t;
     // This phone's waiting entries are counted, as they are in what each
@@ -7051,12 +7034,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
                 17,
                 weight: 600,
                 tabular: true,
-                color: !a.owes && balance < 0
-                    ? Mid.coral
-                    // Under the amount set for it (#407).
-                    : !a.owes && floor > 0 && balance < floor
-                    ? Mid.gold
-                    : Mid.ink,
+                color: !a.owes && balance < 0 ? Mid.coral : Mid.ink,
               ),
             ),
           ),
@@ -7065,7 +7043,7 @@ class _AccountsScreenState extends State<_AccountsScreen> {
     );
     // One only the forecast's worst-case switches make says so (#760).
     final says = runsOut == null
-        ? null
+        ? warns
         : runsOut.date == dateOnly(widget.now())
         ? (runsOut.ifAllNow ? t.planRunsOutTodayIfSpent : t.planRunsOutToday)
         : runsOut.ifAllNow
@@ -7106,22 +7084,6 @@ class _AccountsScreenState extends State<_AccountsScreen> {
                           says,
                           key: ValueKey('runs-out-${a.id}'),
                           style: onest(13, color: Mid.coral),
-                        ),
-                      ),
-                    // What its Ledger says, under the amount set for it
-                    // (#407) in amber.
-                    for (final w in warns)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          w.says,
-                          key: ValueKey(
-                            '${w.short ? 'runs-out' : 'runs-under'}-${a.id}',
-                          ),
-                          style: onest(
-                            13,
-                            color: w.short ? Mid.coral : Mid.gold,
-                          ),
                         ),
                       ),
                   ],
@@ -7203,7 +7165,6 @@ class _AccountsScreenState extends State<_AccountsScreen> {
                 a,
                 runs[int.tryParse(a.id)],
                 warns: _warns(data, a),
-                floor: _floors[int.tryParse(a.id)] ?? 0,
               ),
               const SizedBox(height: 8),
             ],

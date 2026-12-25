@@ -1895,72 +1895,6 @@ abstract class Words {
   /// **'Zoom out'**
   String get forecastZoomOut;
 
-  /// Forecast, the button at the right end of the chips' row once an amount is set (#407): the amount the person asked to be warned under. Clicking it opens a box to change it.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn under {amount}'**
-  String forecastWarnUnder(String amount);
-
-  /// Forecast, the button at the right end of the chips' row while no amount is set (#407). Clicking it opens a box to type an amount the account is not to go under.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn under…'**
-  String get forecastWarnUnderNone;
-
-  /// Forecast, the box Warn under… opens (#407): its first line, over the amount field. {account} is the account's name.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn me before {account} goes under:'**
-  String forecastWarnUnderAsk(String account);
-
-  /// Forecast, the box Warn under… opens (#407): the line under the question, saying what the amount does.
-  ///
-  /// In en, this message translates to:
-  /// **'A bar below this amount turns amber, and Accounts names the day.'**
-  String get forecastWarnUnderHow;
-
-  /// Forecast, the box Warn under… opens (#407): under the field when what was typed isn't an amount.
-  ///
-  /// In en, this message translates to:
-  /// **'Type an amount, such as 500,000.'**
-  String get forecastWarnUnderWrong;
-
-  /// Forecast, the box Warn under… opens (#407): a button, shown only while an amount is set, that takes it away.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn off the warning'**
-  String get forecastWarnUnderOff;
-
-  /// Toast once an amount to be warned under is saved (#407).
-  ///
-  /// In en, this message translates to:
-  /// **'Warning set: {account} under {amount}'**
-  String forecastWarnUnderSet(String account, String amount);
-
-  /// Toast once the amount to be warned under is taken away (#407).
-  ///
-  /// In en, this message translates to:
-  /// **'Warning turned off for {account}'**
-  String forecastWarnUnderCleared(String account);
-
-  /// Sidebar, amber line under an account's balance (#407): the first day within 60 days its balance goes under the amount the person set for it.
-  ///
-  /// In en, this message translates to:
-  /// **'Under {amount} on {date}'**
-  String forecastUnderOn(String amount, String date);
-
-  /// Sidebar, tooltip on the amber line under an account (#407): {balance} is how far under the amount the balance goes that day.
-  ///
-  /// In en, this message translates to:
-  /// **'On {date} the balance is {balance} under the {amount} you set.'**
-  String forecastUnderOnTip(String date, String balance, String amount);
-
-  /// Sidebar, amber line under an account (#407) when the balance goes under the amount the person set today, from bills due today or late.
-  ///
-  /// In en, this message translates to:
-  /// **'Under {amount} today'**
-  String forecastUnderToday(String amount);
-
   /// Forecast, the line under the chart: what the bills before the end come to. Money moved to the person's own other account is NOT in this — that is planRailMoveOut. Money out keeps its minus, as everywhere else in the app.
   ///
   /// In en, this message translates to:
@@ -13956,12 +13890,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Add your regular income'**
   String get barsAddPay;
-
-  /// In the box under Warn under…, over a Projected Balance bar's sum: what the amount does. The phone, which has no sidebar, has forecastWarnUnderHow.
-  ///
-  /// In en, this message translates to:
-  /// **'A bar below this amount turns amber, and the sidebar names the day.'**
-  String get barsWarnHow;
 
   /// The sum of a Projected Balance bar, a line of a bar's sum: what the bank has to give a cash wallet for what is planned from it. {name} is like Cash wallet.
   ///
