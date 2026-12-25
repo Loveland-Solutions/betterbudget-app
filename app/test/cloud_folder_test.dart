@@ -325,7 +325,10 @@ void main() {
       cloud.ledgerChanged(() => today.add(const Duration(minutes: 1)));
       cloud.ledgerChanged(() => today.add(const Duration(minutes: 2)));
       cloud.ledgerChanged(() => later);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      // The copy is really written, which can take a busy computer a while.
+      for (var i = 0; i < 200 && cloud.value.copiedAt != later; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
       expect(cloud.value.copiedAt, later);
       cloud.dispose();
     });
