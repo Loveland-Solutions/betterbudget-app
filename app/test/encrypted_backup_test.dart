@@ -197,7 +197,7 @@ void main() {
     ]);
     final report = await backups.convertPlainBackups();
     expect(report.converted, 1);
-    expect(report.failed.map((f) => f.path), [bad.path]);
+    expect(report.failed.map((f) => f.uri), [bad.uri]);
     expect(keyOpens(good, key), isTrue);
   });
 

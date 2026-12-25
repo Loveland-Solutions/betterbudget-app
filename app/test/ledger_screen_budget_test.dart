@@ -2063,6 +2063,107 @@ void main() {
       await tidy(tester, db);
     }, tags: 'picture');
 
+    testWidgets('an overspent row with nothing left to assign offers to cover '
+        'it, move money in, or skip (#871)', (tester) async {
+      final db = await pumpLedger(tester, size: const Size(1200, 1150));
+      final data = (await tester.runAsync(db.loadLedger))!;
+      int idOf(String name) =>
+          data.categories.firstWhere((c) => c.name == name).id;
+      final phone = idOf('Phone & internet'), clothing = idOf('Clothing');
+      final sep = DateTime(2026, 9), sepEnd = DateTime(2026, 9, 30);
+      Future<Budget> budget() async => Budget.of(
+        (await tester.runAsync(db.loadLedger))!,
+        start: sep,
+        end: sepEnd,
+        today: DateTime(2026, 9, 30),
+      );
+      await tester.runAsync(() async {
+        await db.setPreference(BudgetKeys.began, '2026-09-01');
+        // ₮50,000 a month, ₮30,000 of it spent and nothing assigned.
+        await db.setCategoryPlan(
+          phone,
+          CategoryPlan(
+            categoryId: phone,
+            kind: PlanKind.each,
+            amount: 5000000,
+            start: sep,
+          ),
+        );
+      });
+      final before = await budget();
+      for (final c in data.categories) {
+        final line = before.lines[c.id];
+        if (c.id == phone || line == null || line.left >= 0) continue;
+        await tester.runAsync(
+          () =>
+              db.setBudgetAmount(c.id, sep, sepEnd, line.assigned - line.left),
+        );
+      }
+      // Clothing takes all there is.
+      final free = (await budget()).pools.first.notAssigned;
+      await tester.runAsync(
+        () => db.setBudgetAmount(clothing, sep, sepEnd, free),
+      );
+      expect((await budget()).pools.first.notAssigned, 0);
+      expect((await budget()).lines[phone]!.left, -3000000);
+      await settle(tester);
+      await openBudget(tester);
+      await shown(tester, find.byKey(ValueKey('category-row-$phone')));
+      final field = find.byKey(const ValueKey('assign-field'));
+      final move = find.byKey(const ValueKey('cover-move'));
+      Future<void> open() async {
+        await tester.tap(find.byKey(ValueKey('assigned-$phone')));
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      expect(find.text('Assign ₮30,000'), findsOneWidget);
+      expect(
+        find.text('Covers what was overspent. ₮0 is still left to assign.'),
+        findsOneWidget,
+      );
+      expect(find.text('Move money from another category…'), findsOneWidget);
+      expect(find.text('Leaves it ₮30,000 overspent.'), findsOneWidget);
+      expect(find.textContaining('to be on track'), findsNothing);
+      expect(find.byKey(const ValueKey('assign-limit')), findsNothing);
+
+      // Tab goes through all three, and Shift+Tab back.
+      for (final name in ['assign-rest', 'cover-move', 'cover-skip']) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(FocusManager.instance.primaryFocus?.debugLabel, name);
+      }
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'cover-move');
+
+      // Skip changes nothing.
+      await tester.tap(find.byKey(const ValueKey('cover-skip')));
+      await settle(tester);
+      expect(field, findsNothing);
+      expect((await budget()).lines[phone]!.left, -3000000);
+
+      // Move money opens the box, into this category.
+      await open();
+      await tester.tap(move);
+      await tester.pumpAndSettle();
+      expect(field, findsNothing);
+      expect(find.text('Into Phone & internet'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect((await budget()).lines[phone]!.left, -3000000);
+
+      // Assign covers it, and nothing comes off what is left.
+      await open();
+      await tapAndWrite(tester, find.byKey(const ValueKey('assign-rest')));
+      await settle(tester);
+      expect((await budget()).lines[phone]!.left, 0);
+      expect((await budget()).pools.first.notAssigned, 0);
+      await tidy(tester, db);
+    });
+
     testWidgets('what a row brought in from the month before is said when '
         'what’s left is pointed at, with no column (#856)', (tester) async {
       final db = await pumpLedger(tester, size: const Size(1440, 960));

@@ -14888,6 +14888,40 @@
       }
     }
   },
+  "budgetCoverSays": "Covers what was overspent. {zero} is still left to assign.",
+  "@budgetCoverSays": {
+    "description": "Budget, under the Assign button of an overspent category when nothing is left to assign: that money already came off, so nothing more does. {zero} is ₮0 (#871).",
+    "placeholders": {
+      "zero": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetCoverSaysOver": "Covers what was overspent.",
+  "@budgetCoverSaysOver": {
+    "description": "As budgetCoverSays, while the budget is over-allocated (#871)."
+  },
+  "budgetCoverMove": "Move money from another category…",
+  "@budgetCoverMove": {
+    "description": "Budget, a button on an overspent category when nothing is left to assign: opens Move money, into it (#871)."
+  },
+  "budgetCoverMoveSays": "You choose the category and the amount.",
+  "@budgetCoverMoveSays": {
+    "description": "Budget, under budgetCoverMove (#871)."
+  },
+  "budgetCoverSkip": "Skip",
+  "@budgetCoverSkip": {
+    "description": "Budget, a button on an overspent category when nothing is left to assign: closes the choices and changes nothing (#871)."
+  },
+  "budgetCoverSkipSays": "Leaves it {amount} overspent.",
+  "@budgetCoverSkipSays": {
+    "description": "Budget, under budgetCoverSkip (#871).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "budgetAssignAfterSpent": "Only {amount} is left to assign after what was already spent",
   "@budgetAssignAfterSpent": {
     "description": "Budget, gold, in place of budgetAssignOnly before anything was ever assigned: the page's Left to assign doesn't count what was spent yet, and will once something is assigned (#858).",
