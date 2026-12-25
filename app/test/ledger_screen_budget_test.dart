@@ -2069,6 +2069,9 @@ void main() {
       final groceries = data.categories
           .firstWhere((c) => c.name == 'Groceries')
           .id;
+      await tester.runAsync(
+        () => db.setPreference(BudgetKeys.began, '2026-09-01'),
+      );
       // September's Groceries spent ₮276,650.50 and is given ₮276,000:
       // October starts ₮650.50 short.
       await tester.runAsync(
@@ -2100,6 +2103,7 @@ void main() {
       // Assigned to since: Assigned less Spent isn't Available, so what it
       // began with is said after its name, and on no other row.
       await assignOnRow(tester, groceries, '1000');
+      expect(amountOf(tester, 'left-$groceries'), '₮349');
       expect(find.textContaining('started '), findsOneWidget);
       expect(amountOf(tester, 'started-$groceries'), contains('651'));
       await tidy(tester, db);
