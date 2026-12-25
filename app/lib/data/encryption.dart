@@ -134,7 +134,7 @@ Future<void> prepareLedgerFile(File file, Uint8List key) async {
   if (await isPlainSqliteFile(file)) await convertPlainFileInPlace(file, key);
 }
 
-String _name(File f) => f.path.split(Platform.pathSeparator).last;
+String _name(File f) => f.uri.pathSegments.last;
 
 /// What resolving the data key came back with.
 sealed class DataKeyResult {}

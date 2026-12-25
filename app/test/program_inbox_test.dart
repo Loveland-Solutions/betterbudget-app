@@ -54,8 +54,8 @@ void main() {
     writeProgramRequest(file, null, '{}');
     final taking = claimProgramRequest(file);
     expect(waitingProgramRequests(dir), isEmpty);
-    expect(leftoverProgramClaims(dir).map((f) => f.path), [taking.path]);
-    expect(programResultFor(taking).path, programResultFor(file).path);
+    expect(leftoverProgramClaims(dir).map((f) => f.uri), [taking.uri]);
+    expect(programResultFor(taking).uri, programResultFor(file).uri);
     // The program's take-back finds it gone.
     expect(
       () => file.renameSync('${dir.path}/x'),

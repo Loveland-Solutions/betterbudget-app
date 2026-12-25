@@ -306,7 +306,7 @@ void main() {
         ? copies
               .listSync()
               .whereType<File>()
-              .where((f) => f.path.contains('/betterbudget-'))
+              .where((f) => f.uri.pathSegments.last.startsWith('betterbudget-'))
               .toList()
         : const [];
 
@@ -427,13 +427,13 @@ void main() {
     expect(kept.where((c) => c.beforeRestore), isNotEmpty);
     expect(kept.where((c) => !c.beforeRestore), isNotEmpty);
     // Back up to…'s copy isn't named as the daily copy sweeps away.
-    expect(copy.path.split('/').last, startsWith('outgoing-'));
+    expect(copy.path.split(RegExp(r'[/\\]')).last, startsWith('outgoing-'));
     expect(copy.path, isNot(endsWith('.tmp')));
     // What was here was saved first, beside the ledger.
     expect(
       Directory('${root.path}/alone/own/Backups')
           .listSync()
-          .map((f) => f.path.split('/').last),
+          .map((f) => f.path.split(RegExp(r'[/\\]')).last),
       contains(startsWith('before-restore-')),
     );
 

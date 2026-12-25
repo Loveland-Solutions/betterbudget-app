@@ -59,7 +59,7 @@ be quietly undone.
   already means "what you click". Rejected: sun yellow (too close to gold, which means
   reconciled or scheduled) and green (it means money in). There is no red token now.
 - The sidebar has its own constants (`Mid.side*`, `Mid.sun`) because it is dark in
-  both modes; the wordmark uses them too. The macOS title bar follows the page color
+  both modes; the wordmark uses them too. The title bar follows the page color, on a Mac and on Windows 11 (Windows 10 has only a dark or a light one; #880)
   over a `betterbudget/window` channel.
 
 - Brand colors were measured from the pixels of `assets/logo/logo-english.png`: navy
@@ -2276,8 +2276,15 @@ it should." An account page ran out of room at the old 1200-wide minimum
 - **The window stops at 1360 × 760**, where the header's key sits whole
   beside the forecast and the payee column can be read. On a screen smaller
   than that the window gets what the screen has.
-- **Where a window can still be smaller** (such a screen, or Windows and
-  Linux until their windows stop too), the whole app is drawn at 1360 × 760
+- **Windows' window does the same** (0.207.1, #880): it opens at 1440 × 900 in the
+  middle of the screen and stops at 1360 × 760. Until then it opened at
+  1280 × 720, so the app was always drawn shrunk there. Built before the owner
+  was asked; approved by them 2026-12-25 ("Match the Mac this way on Windows":
+  "Yes, all of it"), with three things the Mac has no example of: Windows 10's
+  title bar is plain dark or light, switching Windows' own light or dark leaves
+  the title bar as the app's, and a window dragged to a screen with different
+  scaling and too little room is cut to fit it.
+- **Where a window can still be smaller** (such a screen, or Linux), the whole app is drawn at 1360 × 760
   and shrunk to fit (`FitWindow`). Nothing is cut off or striped.
 - **The register's Category, Amount and Balance columns are narrower** (190,
   156, 156; were 220, 170, 170), so the payee has the room.

@@ -233,9 +233,9 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
       expect(await unitel(), isFalse);
       expect(
-        Directory('${dir.path}/Backups')
-            .listSync()
-            .where((f) => f.path.split('/').last.startsWith('incoming-')),
+        Directory('${dir.path}/Backups').listSync().where(
+          (f) => f.path.split(RegExp(r'[/\\]')).last.startsWith('incoming-'),
+        ),
         isEmpty,
       );
 
@@ -382,7 +382,10 @@ void main() {
     expect(now.categories, hasLength(16)); // 14, Income and Safety net
     expect(
       Directory('${dir.path}/Backups').listSync().where(
-        (f) => f.path.split('/').last.startsWith('before-new-ledger-'),
+        (f) => f.path
+            .split(RegExp(r'[/\\]'))
+            .last
+            .startsWith('before-new-ledger-'),
       ),
       hasLength(1),
     );
