@@ -42,7 +42,7 @@ List<LoanPayment> _payments(
   DateTime start,
   DateTime until,
 ) {
-  if (!loan.isOwed || isCard(loan) || loan.archived || loan.deleted) {
+  if (!loan.isOwed || isCard(data, loan) || loan.archived || loan.deleted) {
     return const [];
   }
   var owed = -data.summaryFor(loan.id).working;

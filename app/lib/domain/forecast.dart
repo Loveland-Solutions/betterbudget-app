@@ -1229,7 +1229,7 @@ List<({DateTime date, int amount})> projectFunding(
       final charged = [
         for (final x in days)
           if (x.amount < 0) (date: x.date, amount: -x.amount),
-        if (isCard(a))
+        if (isCard(data, a))
           for (final r in bills)
             if (r.amount < 0 &&
                 (r.planCategoryId == null ||
@@ -1334,8 +1334,66 @@ int? payerOf(LedgerData data, AccountInfo account) {
   }();
 }
 
-/// A credit card, not a loan.
-bool isCard(AccountInfo a) => a.isOwed && a.group == LedgerGroups.credit;
+final _cardMemo = Expando<Map<int, bool>>();
+
+/// A credit card, whose whole balance falls due, not a loan, whose payments
+/// do (#905). Both are added as "Credit card or loan", and nothing stored
+/// says which, so it goes by how the debt is used: a loan is one that nothing
+/// was bought on, or is going to be, and that has a payment known ([_repaid]).
+/// With neither it is taken for a card, which errs low. What it is on
+/// Savings, where the person said, comes first.
+bool isCard(LedgerData data, AccountInfo a) {
+  if (!a.isOwed) return false;
+  return (_cardMemo[data] ??= {})[a.id] ??= switch (a.role) {
+    AccountRole.mortgage || AccountRole.studentLoan => false,
+    AccountRole.paidMonthly => true,
+    _ => _boughtOn(data, a) || !_repaid(data, a),
+  };
+}
+
+/// Whether anything was bought on [debt], or is planned to be. A row under
+/// the category its own payments come out of is no purchase.
+bool _boughtOn(LedgerData data, AccountInfo debt) {
+  for (final e in data.paidFrom.entries) {
+    if (e.value == debt.id && !(data.accounts[e.key]?.deleted ?? true)) {
+      return true;
+    }
+  }
+  final own = Budget.loanCategory(data, debt.id);
+  return data.txns.any(
+    (t) =>
+        t.entries.any((e) => e.accountId == debt.id && e.amount < 0) &&
+        t.entries.any(
+          (e) =>
+              e.amount > 0 &&
+              e.accountId != own &&
+              data.accounts[e.accountId]?.type == AccountType.expense,
+        ),
+  );
+}
+
+/// Whether a payment on [debt] is known: planned, typed on its line on
+/// Savings, scheduled to repeat, or made before. One scheduled by itself says
+/// nothing of how the rest is paid.
+bool _repaid(LedgerData data, AccountInfo debt) {
+  final typed = int.tryParse(data.prefs[ReadyKeys.pay(debt.id)] ?? '') ?? 0;
+  if (typed > 0) return true;
+  final category = data.accounts[Budget.loanCategory(data, debt.id)];
+  final own = category == null || category.deleted ? null : category.id;
+  if (own != null && !category!.archived && data.plans[own] != null) {
+    return true;
+  }
+  return data.txns.any((t) {
+    if (t.scheduled && t.planCategoryId == null) return false;
+    if (!t.scheduled && t.entries.any((e) => e.accountId == own)) return true;
+    return t.entries.any((e) => e.accountId == debt.id && e.amount > 0) &&
+        t.entries.any(
+          (e) =>
+              e.amount < 0 &&
+              (data.accounts[e.accountId]?.isBalanceSheet ?? false),
+        );
+  });
+}
 
 /// The payments scheduled into [card], a card or loan, with the later copies
 /// of its bill through [until]; one gone by counts as [start]'s.
@@ -1415,7 +1473,7 @@ List<({DateTime date, int amount})> paymentsInto(
         (date: x.date, amount: rest),
   ];
   return (
-    today: owed > 0 && isCard(card) ? cover(owed) : 0,
+    today: owed > 0 && isCard(data, card) ? cover(owed) : 0,
     charged: left.reversed.toList(),
   );
 }

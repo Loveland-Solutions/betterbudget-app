@@ -66,7 +66,7 @@ List<Aside> asidesOf(
   ) => [
     for (final x in spent)
       if (data.accounts[x.id] case final loan?
-          when loan.isOwed && !isCard(loan))
+          when loan.isOwed && !isCard(data, loan))
         if (Budget.loanCategory(data, x.id) case final id?)
           (date: x.date, category: id, amount: x.amount, via: bank),
   ];

@@ -10502,7 +10502,14 @@ first; the phone's is below.
     where its scheduled or last payment came from, else the account pay goes into.
   A loan's payment and money for a second bank are said "To Car loan", "To Savings", the
   words a scheduled transfer has. Each budget's accounts pay only for its own. Not known, so
-  not taken out: a loan never paid, typed or planned, and one in another currency.
+  not taken out: a loan in another currency.
+- **A card or a loan** (#905, 2026-12-26, the owner's yes to fixing it before the release):
+  both are added as "Credit card or loan", and the bars took a whole car loan out today. A
+  debt nothing was bought on, with a payment that is planned, repeats, is typed on Savings or
+  was made before, is a loan: only its payments come out. Any other is a card, and all it
+  owes that no payment covers is out today; so is a debt with neither, which can't be told
+  apart. Its kind on Savings, where the person said, comes first. Rejected: a question when
+  the account is added, since how it is used answers it.
 - **A click on a bar shows its sum** in place of the transactions: what there was, each
   thing in and out, what is left. The same bar again, Back to transactions or Esc brings
   the list back with its filter, search and place. A row half typed is saved or discarded

@@ -1086,7 +1086,13 @@ void main() {
         acct(checking, 'Checking', AccountType.asset),
         acct(savings, 'Savings', AccountType.asset),
         acct(card, 'Card', AccountType.liability, group: LedgerGroups.credit),
-        acct(loan, 'Car loan', AccountType.liability),
+        acct(
+          loan,
+          'Car loan',
+          AccountType.liability,
+          // Where the app puts every debt, a card or a loan.
+          group: LedgerGroups.credit,
+        ),
         acct(salary, 'Salary', AccountType.income),
         acct(food, 'Groceries', AccountType.expense),
         acct(rent, 'Rent', AccountType.expense),
@@ -1156,6 +1162,68 @@ void main() {
         );
         expect(lefts(bars(x), 1), [50000000]);
         expect(lefts(bars(x, account: savings), 1), [30000000]);
+      });
+    });
+
+    group('a debt added as "Credit card or loan" (#905)', () {
+      final plan = CategoryPlan(
+        categoryId: payment,
+        kind: PlanKind.byDate,
+        amount: 10000000,
+        start: DateTime(2026, 9),
+        due: DateTime(2026, 9, 25),
+        everyMonths: 1,
+      );
+      TxnData monthlyPayment() => move(
+        DateTime(2026, 9, 25),
+        checking,
+        loan,
+        10000000,
+        scheduled: true,
+        plan: payment,
+      );
+      int owed(ForecastBars b) => [
+        for (final l in b.stretches.first.lines)
+          if (l.kind == BarLineKind.owed) l.amount,
+      ].fold(0, (a, x) => a + x);
+
+      test('with a monthly payment scheduled: only its payments come out', () {
+        final b = bars(
+          d(plans: [plan], rows: [owes(1800000000), monthlyPayment()]),
+        );
+        expect(owed(b), 0);
+        expect(lefts(b), [90000000, 80000000, 70000000]);
+      });
+
+      test(
+        'once something is bought on it, all of it is due, as a card\'s',
+        () {
+          final b = bars(
+            d(
+              plans: [plan],
+              rows: [
+                owes(50000000),
+                move(DateTime(2026, 9, 2), loan, food, 5000000),
+              ],
+            ),
+          );
+          expect(owed(b), -55000000);
+        },
+      );
+
+      test('with no payment known, all of it, as before', () {
+        expect(owed(bars(d(rows: [owes(50000000)]))), -50000000);
+      });
+
+      test('one payment scheduled by itself doesn\'t make a card a loan', () {
+        final once = move(
+          DateTime(2026, 9, 28),
+          checking,
+          loan,
+          10000000,
+          scheduled: true,
+        );
+        expect(owed(bars(d(rows: [owes(50000000), once]))), -40000000);
       });
     });
 
