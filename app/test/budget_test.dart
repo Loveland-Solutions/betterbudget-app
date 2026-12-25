@@ -1999,9 +1999,9 @@ void main() {
         today: today,
       ).lines[coffee]!;
       // Loose enough for a busy machine: GitHub's took 289 and 311 ms where
-      // a Mac takes well under 100 (#505). A walk that redoes every week
+      // a Mac takes well under 100 (#505), and its Windows 2578. A walk that redoes every week
       // for each week is many times past this.
-      expect(watch.elapsedMilliseconds, lessThan(1500));
+      expect(watch.elapsedMilliseconds, lessThan(8000));
       // Twenty years of weeks, about ₮5,000 each.
       expect(l.plan!.each, inInclusiveRange(490000, 500000));
     });

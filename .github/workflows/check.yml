@@ -4,7 +4,9 @@
 # takes about a minute.
 #
 # Two halves at once (owner, 2026-12-25): the tests that compare a picture
-# (`tags: 'picture'`) on one Mac, and all the others on Linux. Until then the tests
+# (`tags: 'picture'`) on one Mac, and all the others on Linux. Those others run on
+# Windows too, and the Windows app is built (owner, 2026-12-25: every change made
+# on the Mac is to be on Windows as well; #880). Until then the tests
 # were dealt out to four Macs, and GitHub is often short of Macs: a part that
 # waited 15 minutes for one was cancelled and the whole check showed as failed
 # (#505; retry-check.yml reruns it). The repository is public, so neither costs
@@ -52,6 +54,45 @@ jobs:
         run: flutter test --exclude-tags picture
         env:
           PICTURES: none
+
+  # What only Windows shows: its paths, its open files, its region, and whether the
+  # app's window (windows/runner) still builds. The build is thrown away: the one
+  # for the Store is windows.yml's.
+  windows:
+    name: windows (${{ matrix.part }})
+    runs-on: windows-2022
+    timeout-minutes: 45
+    strategy:
+      # Every part runs to its end, so one failing doesn't hide another's.
+      fail-fast: false
+      matrix:
+        part: [tests 1, tests 2, build]
+    defaults:
+      run:
+        working-directory: app
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Flutter's setup unpacks the SDK with unzip, which the Windows runner
+      # doesn't carry (windows.yml).
+      - run: choco install unzip --no-progress -y
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.4
+
+      - run: flutter pub get
+
+      - if: matrix.part == 'tests 1'
+        run: flutter test --exclude-tags picture --total-shards 2 --shard-index 0
+
+      - if: matrix.part == 'tests 2'
+        run: flutter test --exclude-tags picture --total-shards 2 --shard-index 1
+
+      - if: matrix.part == 'build'
+        run: flutter build windows --release
 
   # On an arm64 Mac, as the goldens in app/test/goldens/ are drawn. GitHub's macOS
   # is older than the one they were drawn on and smooths the edges of letters

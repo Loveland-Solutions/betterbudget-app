@@ -171,7 +171,13 @@ void main() {
   });
   tearDown(() async {
     opened.clear();
-    await dir.delete(recursive: true);
+    try {
+      await dir.delete(recursive: true);
+    } on FileSystemException {
+      // Windows won't delete a file still open, and some tests leave their
+      // ledger so. Its temporary folder goes with GitHub's machine.
+      if (!Platform.isWindows) rethrow;
+    }
   });
 
   /// Unmounts the app, then closes what it opened, outside the fake clock
