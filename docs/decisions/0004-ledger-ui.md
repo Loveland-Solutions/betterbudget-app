@@ -10609,11 +10609,12 @@ someone think they have more than they do.
   the same amount where the pay or the row names no payer (before, a row with no payer
   stayed beside a pay that had one). The toast says how many, and one Undo brings them
   back with the pay.
-- **Past the first payday, one row for each payday**, the nearest to its amount, so a
-  bonus typed beside the pay stays. A bonus typed alone near a later payday, from the
+- **Past the first payday, one row for each payday**, so a bonus typed beside the pay
+  stays: the payer's own row first, then the nearest to the payday's amount (for a pay
+  that varies, not one below its least). A bonus typed alone near a later payday, from the
   same payer, does go, as it always did near the first: counting too little is the safer
   mistake, and the toast says it went.
-- **Changing a pay already there takes later rows only of the pay's own amount.** A bonus
-  typed since was typed knowing the pay was there, and a new name for the pay mustn't take
-  it.
+- **Changing a pay already there takes only rows of the pay's own amount**, the new one or
+  the one before a raise, near the next payday too. A bonus typed since was typed knowing
+  the pay was there, and a new name for the pay mustn't take it.
 - Nothing already in a ledger changes until a pay is saved.

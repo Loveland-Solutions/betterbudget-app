@@ -5714,6 +5714,82 @@ void main() {
         );
         expect(change.replaced, [same]);
       });
+
+      test('a raise takes the pay typed at the old amount, and a new name '
+          'leaves a bonus near the next payday', () async {
+        const payer = 'Altan Gadas LLC';
+        final first = await twice(payee: payer);
+        await byHand(DateTime(2026, 9, 24), 90000000, payee: payer);
+        final old = await byHand(
+          DateTime(2026, 10, 10),
+          250000000,
+          payee: payer,
+        );
+        final raise = await db.savePaySchedule(
+          id: first.after.id,
+          accountId: checking,
+          payee: payer,
+          name: 'Jenny',
+          amount: 280000000,
+          rule: PayRule.twiceMonthly,
+          day1: 25,
+          day2: 10,
+          today: today,
+        );
+        expect(raise.replaced, [old]);
+      });
+
+      test('of two near one payday, the payer’s own row goes, and for a pay '
+          'that varies the one that is not less than it', () async {
+        const payer = 'Altan Gadas LLC';
+        await byHand(DateTime(2026, 10, 7), 250000000);
+        final pay = await byHand(
+          DateTime(2026, 10, 9),
+          240000000,
+          payee: payer,
+        );
+        final change = await twice(payee: payer);
+        expect(change.replaced, [pay]);
+        await db.undoPayChange(change);
+        await byHand(DateTime(2026, 10, 9), 190000000, payee: payer);
+        final varies = await db.savePaySchedule(
+          accountId: checking,
+          payee: payer,
+          amount: 200000000,
+          varies: true,
+          rule: PayRule.twiceMonthly,
+          day1: 25,
+          day2: 10,
+          today: today,
+        );
+        expect(varies.replaced, [pay]);
+      });
+
+      test('an advance and the rest are each taken, and nothing after the '
+          'pay has ended', () async {
+        final rest = await byHand(DateTime(2026, 10, 25), 160000000);
+        final advance = await byHand(DateTime(2026, 11, 10), 50000000);
+        final split = await db.savePaySchedule(
+          accountId: checking,
+          amount: 160000000,
+          amount2: 50000000,
+          rule: PayRule.twiceMonthly,
+          day1: 25,
+          day2: 10,
+          today: today,
+        );
+        expect(split.replaced, unorderedEquals([rest, advance]));
+        await db.undoPayChange(split);
+        final ends = await db.savePaySchedule(
+          accountId: checking,
+          amount: 50000000,
+          rule: PayRule.custom,
+          anchor: DateTime(2026, 9, 25),
+          repeat: PayRepeat(everyMonths: 1, endDate: DateTime(2026, 10, 31)),
+          today: today,
+        );
+        expect(ends.replaced, isEmpty);
+      });
     });
 
     // Code review, #497: an exchange spent from the merged category is

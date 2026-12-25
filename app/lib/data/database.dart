@@ -7507,7 +7507,7 @@ class AppDatabase extends _$AppDatabase {
         await _payByHand(
           _schedule(saved),
           first: parseDateKey(first.date),
-          isNew: id == null,
+          was: before == null ? null : _schedule(before),
         ),
       );
       await softDeleteMany(replaced);
@@ -7530,18 +7530,26 @@ class AppDatabase extends _$AppDatabase {
   /// allowance) stays.
   ///
   /// Within a week of [first], the first payday, every such row is. After
-  /// that (#854), one row for each payday it is within a week of: the
-  /// nearest to that payday's amount, so a bonus typed beside the pay stays.
-  /// With a pay that was there already (not [isNew]) those later rows must be
-  /// of its amount too: a bonus from the same payer was typed knowing the pay
-  /// was there, and changing the pay's name mustn't take it.
+  /// that (#854), one row for each payday it is within a week of, so a bonus
+  /// typed beside the pay stays: its payer's before one that names nobody,
+  /// then the nearest to that payday's amount, then to its day.
+  ///
+  /// A pay that was there already ([was], before this change) takes only
+  /// rows of its amount, the new one or the old: a bonus from the same payer
+  /// was typed knowing the pay was there, and changing the pay's name
+  /// mustn't take it.
   Future<List<int>> _payByHand(
     PaySchedule pay, {
     required DateTime first,
-    required bool isNew,
+    PaySchedule? was,
   }) async {
+    final amounts = {
+      for (final p in [pay, ?was]) ...[p.amount, p.amount2 ?? p.amount],
+    };
+    final payers = {?pay.payee, ?was?.payee};
     final rows = await customSelect(
-      'SELECT t.id AS id, t.date AS date, SUM(mine.amount_minor) AS amount '
+      'SELECT t.id AS id, t.date AS date, py.name AS payer, '
+      'SUM(mine.amount_minor) AS amount '
       'FROM transactions t '
       'JOIN entries mine ON mine.transaction_id = t.id AND mine.account_id = ?1 '
       'LEFT JOIN payees py ON py.id = t.payee_id '
@@ -7550,8 +7558,6 @@ class AppDatabase extends _$AppDatabase {
       'AND EXISTS (SELECT 1 FROM entries cat '
       'WHERE cat.transaction_id = t.id AND cat.account_id = ?2) '
       'AND t.date >= ?3 '
-      'AND (py.name = ?4 OR ((?4 IS NULL OR py.name IS NULL) '
-      'AND mine.amount_minor IN (?5, ?6))) '
       'GROUP BY t.id ORDER BY t.date, t.id',
       variables: [
         Variable.withInt(pay.accountId),
@@ -7559,30 +7565,51 @@ class AppDatabase extends _$AppDatabase {
         Variable.withString(
           dateKey(DateTime(first.year, first.month, first.day - 7)),
         ),
-        Variable<String>(pay.payee),
-        Variable.withInt(pay.amount),
-        Variable.withInt(pay.amount2 ?? pay.amount),
       ],
       readsFrom: {transactions, entries, payees},
     ).get();
     final found = <int>[];
-    final later = <DateTime, ({int id, int off})>{};
+    final later = <DateTime, ({int id, List<int> rank})>{};
     for (final r in rows) {
       final id = r.read<int>('id');
       final date = parseDateKey(r.read<String>('date'));
       final amount = r.read<int>('amount');
+      final payer = r.read<String?>('payer');
+      final sameAmount = amounts.contains(amount);
+      final fromPayer = payers.contains(payer);
+      if (!fromPayer && !(sameAmount && (payer == null || pay.payee == null))) {
+        continue;
+      }
+      if (was != null && !sameAmount) continue;
       if (daysBefore(date, first).abs() <= 7) {
         found.add(id);
         continue;
       }
-      if (!isNew && amount != pay.amount && amount != pay.amount2) continue;
       final payday = pay.plannedFor(date);
-      if (daysBefore(date, payday).abs() > 7) continue;
-      final off = (amount - pay.amountOn(payday)).abs();
+      final days = daysBefore(date, payday).abs();
+      if (days > 7) continue;
+      final due = pay.amountOn(payday);
+      final rank = [
+        fromPayer ? 0 : 1,
+        // The least a varying pay is likely to be: less isn't the pay.
+        pay.varies && amount < due ? 1 : 0,
+        (amount - due).abs(),
+        days,
+      ];
       final best = later[payday];
-      if (best == null || off < best.off) later[payday] = (id: id, off: off);
+      if (best == null || _before(rank, best.rank)) {
+        later[payday] = (id: id, rank: rank);
+      }
     }
     return [...found, for (final r in later.values) r.id];
+  }
+
+  /// Whether [a] sorts before [b], first number first.
+  static bool _before(List<int> a, List<int> b) {
+    for (final (i, n) in a.indexed) {
+      if (n != b[i]) return n < b[i];
+    }
+    return false;
   }
 
   /// Stops a pay schedule: paydays it scheduled from today on go; ones
