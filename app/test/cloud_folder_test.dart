@@ -338,6 +338,8 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       expect(cloud.value.copiedAt, later);
+      // What the write still had to finish holds files Windows won't delete.
+      await cloud.check(later);
       cloud.dispose();
     });
 
