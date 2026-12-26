@@ -169,6 +169,43 @@ void main() {
     expect(find.text('₮135,500'), findsOneWidget);
   }, tags: 'picture');
 
+  testWidgets('the time stands beside the date, is saved with the entry, and '
+      'goes when another day is picked (#909)', (tester) async {
+    final store = await pumpPhone(tester);
+    final time = find.byKey(const ValueKey('time-row'));
+    Finder at(String s) => find.descendant(of: time, matching: find.text(s));
+    expect(at('14:05'), findsOneWidget);
+    await typeOnPad(tester, '5000');
+    await typePayee(tester, 'Nomin');
+    await pickCategory(tester, 'Groceries');
+    await pickPaidFrom(tester, 'TDB Checking');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.waiting.last.time, '14:05');
+
+    // Another day: none, until one is picked.
+    await tester.tap(find.byKey(const ValueKey('date-row')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5').last);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(at('14:05'), findsNothing);
+    await tester.tap(time);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(at('14:05'), findsOneWidget);
+    await typeOnPad(tester, '7000');
+    await typePayee(tester, 'Nomin');
+    await pickCategory(tester, 'Groceries');
+    await pickPaidFrom(tester, 'TDB Checking');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.waiting.last.time, '14:05');
+    expect(store.waiting.last.date.day, 5);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('one receipt split over categories: the split page, Save '
       'waits, one entry with its lines', (tester) async {
     final store = await pumpPhone(tester);

@@ -117,6 +117,11 @@ void _writeInbox(File arriving, Uint8List? key, PhoneInbox inbox) {
         'CREATE TABLE entry_income (entry_id TEXT PRIMARY KEY, '
         'payday TEXT, extra TEXT)',
       );
+      // The time of day (#909). A computer from before reads none.
+      db.execute(
+        'CREATE TABLE entry_times (entry_id TEXT PRIMARY KEY, '
+        'time TEXT NOT NULL)',
+      );
       db.execute('BEGIN');
       db.execute('INSERT INTO phone VALUES (?)', [inbox.device]);
       for (final c in inbox.counts) {
@@ -167,6 +172,9 @@ void _writeInbox(File arriving, Uint8List? key, PhoneInbox inbox) {
         ]);
         if (e.memo case final memo?) {
           db.execute('INSERT INTO entry_memos VALUES (?, ?)', [e.id, memo]);
+        }
+        if (e.time case final time?) {
+          db.execute('INSERT INTO entry_times VALUES (?, ?)', [e.id, time]);
         }
         if (e.payday != null || e.extra != null) {
           db.execute('INSERT INTO entry_income VALUES (?, ?, ?)', [
@@ -220,6 +228,7 @@ String phoneInboxSaying(PhoneInbox inbox) => jsonEncode([
       for (final l in e.lines) [l.categoryId, l.amountMinor],
       // Only when there is one: an entry from before says the same.
       if (e.memo case final memo?) ['memo', memo],
+      if (e.time case final time?) ['time', time],
       if (e.payday case final day?) ['payday', dateKey(day)],
       if (e.extra case final from?) ['extra', from],
       if (e.replaces case final old?) ['replaces', old],
@@ -258,6 +267,11 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
         if (has('entry_memos'))
           for (final r in db.select('SELECT * FROM entry_memos'))
             r['entry_id'] as String: r['memo'] as String,
+      };
+      final times = <String, String>{
+        if (has('entry_times'))
+          for (final r in db.select('SELECT * FROM entry_times'))
+            r['entry_id'] as String: r['time'] as String,
       };
       final income = <String, ({DateTime? payday, String? extra})>{
         if (has('entry_income'))
@@ -348,6 +362,7 @@ PhoneInbox readPhoneInbox(File file, Uint8List? key) {
               madeAt: DateTime.parse(r['made_at'] as String),
               lines: lines[r['id']] ?? const [],
               memo: memos[r['id']],
+              time: times[r['id']],
               payday: income[r['id']]?.payday,
               extra: income[r['id']]?.extra,
               replaces: replaces[r['id']],

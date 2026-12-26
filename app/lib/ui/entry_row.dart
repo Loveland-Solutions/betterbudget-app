@@ -29,6 +29,8 @@ class EntryDraft {
     required this.counter,
     required this.amount,
     this.memo,
+    this.time,
+    this.timeOffered = false,
     this.keepOwed = false,
     this.newCategory,
     this.account,
@@ -82,6 +84,13 @@ class EntryDraft {
   /// owed.
   final bool keepOwed;
   final DateTime date;
+
+  /// The time of day (#909), as it's stored; null when the field is empty.
+  final String? time;
+
+  /// [time] is the one a new row started with, left as it was: when it was
+  /// typed, perhaps not when it was bought.
+  final bool timeOffered;
   final String payee;
 
   /// Null for a split, and when the category can't be changed here.
@@ -132,6 +141,9 @@ class EntryRowController {
     int? payId,
   })?
   incomeChoices;
+
+  /// The clock: a new row dated today starts at the time now (#909).
+  DateTime Function() clock = DateTime.now;
 
   /// Set with it: what a pay is called on its button.
   String Function(PaySchedule pay) payNamed = (_) => '';
@@ -189,6 +201,8 @@ class EditInitial {
            ? r.payName ?? r.payee
            : (r.txnPayee ?? ''),
        memo = r.memo,
+       time = r.time,
+       timed = r.kind != RowKind.opening,
        category = switch (r.kind) {
          RowKind.transfer => '→ ${r.payee}',
          // Its lines are the split's parts, in the row.
@@ -213,6 +227,11 @@ class EditInitial {
   final DateTime date;
   final String payee;
   final String memo;
+  final String? time;
+
+  /// Whether it has a time to say: an opening balance is no purchase, and
+  /// when it was typed is kept by itself ([openingTypedKey]).
+  final bool timed;
   final String category;
 
   /// The row opened, for wording [category] when it's locked.
@@ -354,6 +373,14 @@ class _EntryRowState extends State<EntryRow> {
 
   late final _date = DateText(text: fullDate(_initial?.date ?? widget.today));
   late final _payee = TextEditingController(text: _initial?.payee ?? '');
+  late final _time = TextEditingController(
+    text:
+        _initial?.time ?? (_editing ? '' : timeKey(widget.controller.clock())),
+  );
+
+  /// What the row itself last put in the time field. While that's what it
+  /// says, it follows the date ([_followTime]).
+  late String _timeGiven;
   late final _memo = TextEditingController(text: _initial?.memo ?? '');
   late final _category = TextEditingController(
     // A transfer to one of two accounts with one name opens on its
@@ -383,6 +410,7 @@ class _EntryRowState extends State<EntryRow> {
   );
   late final List<TextEditingController> _all = [
     _date,
+    _time,
     _payee,
     _memo,
     _category,
@@ -399,6 +427,7 @@ class _EntryRowState extends State<EntryRow> {
       c is DateText ? c.plain : c.text;
 
   final _dateFocus = FocusNode(debugLabel: 'entry-date');
+  final _timeFocus = FocusNode(debugLabel: 'entry-time');
   final _memoFocus = FocusNode(debugLabel: 'entry-memo');
   final _categoryFocus = FocusNode(debugLabel: 'entry-category');
   final _accountFocus = FocusNode(debugLabel: 'entry-account');
@@ -460,6 +489,7 @@ class _EntryRowState extends State<EntryRow> {
   List<FocusNode> get _focuses => [
     _accountFocus,
     _dateFocus,
+    _timeFocus,
     _payeeFocus,
     _memoFocus,
     _categoryFocus,
@@ -679,6 +709,8 @@ class _EntryRowState extends State<EntryRow> {
       c.addListener(_edited);
     }
     _category.addListener(_rememberTyped);
+    _date.addListener(_followTime);
+    _timeGiven = _time.text;
     _splitStart; // the lines it opened with
     widget.controller.isDirty = () =>
         _all.any((c) => _textOf(c) != _start[c]) || _splitSig != _splitStart;
@@ -1095,8 +1127,30 @@ class _EntryRowState extends State<EntryRow> {
   bool _amountUnlocked = false;
   bool get _lockAmount => (_initial?.lockAmount ?? false) && !_amountUnlocked;
 
+  /// The time that goes with the date, until one is typed (owner,
+  /// 2026-12-26, the drawing they picked: "It starts at the time now, and is
+  /// empty for another day"). An edited row keeps its own on its own day.
+  void _followTime() {
+    if (_time.text != _timeGiven) return;
+    final day = parseRowDate(_date.text, widget.today);
+    if (day == null) return;
+    final time = switch (_initial) {
+      final i? => dateOnly(day) == dateOnly(i.date) ? i.time ?? '' : '',
+      null =>
+        dateOnly(day) == dateOnly(widget.today)
+            ? timeKey(widget.controller.clock())
+            : '',
+    };
+    if (time == _timeGiven) return;
+    _timeGiven = time;
+    _start[_time] = time;
+    _time.text = time;
+  }
+
   void _focusChanged() {
     final active = _accountMenuOpen || _focuses.any((f) => f.hasFocus);
+    // Opened again later: the time now, not when the page was opened.
+    if (active && !_active && !_editing) _followTime();
     if (active != _active) setState(() => _active = active);
     // Clicking away from a row with nothing typed or changed in it closes
     // the row (a new one or an Edit); otherwise it stays, so nothing is lost.
@@ -1146,6 +1200,8 @@ class _EntryRowState extends State<EntryRow> {
       _amount.clear();
       _otherAmount.clear();
       _memo.clear();
+      _time.text = _timeGiven;
+      _followTime();
       _remember = false;
       _dropLines(_split);
       _split = null;
@@ -1159,6 +1215,12 @@ class _EntryRowState extends State<EntryRow> {
     _problem(null);
     if (keepFocus) _payeeFocus.requestFocus();
   }
+
+  /// The memo and the time show: always in an edit, and while a new row is
+  /// in use.
+  bool get _secondLine => _editing || _active || _memo.text.isNotEmpty;
+
+  static const _exampleTime = '14:05';
 
   void _escape() {
     if (_editing) {
@@ -1917,6 +1979,8 @@ class _EntryRowState extends State<EntryRow> {
         t.setupDateShouldLook(fullDate(widget.today)),
         _dateFocus,
       );
+    } else if (_time.text.trim().isNotEmpty && parseTime(_time.text) == null) {
+      (error, fix) = (t.rowsErrorTime(_exampleTime), _timeFocus);
     } else if (_picking &&
         counter == null &&
         _category.text.trim().toLowerCase() ==
@@ -2036,6 +2100,8 @@ class _EntryRowState extends State<EntryRow> {
             ? null
             : (isInflow ? parsed.abs() : -parsed.abs()),
         memo: _memo.text,
+        time: parseTime(_time.text),
+        timeOffered: !_editing && _time.text == _timeGiven,
         keepOwed: _shortBy != null && _keepOwedFor(_shortBy!),
         newCategory: newCategory,
         payId: expected?.pay.id ?? _payPicked,
@@ -2306,24 +2372,47 @@ class _EntryRowState extends State<EntryRow> {
                       const SizedBox(width: Cols.gap),
                       SizedBox(
                         width: Cols.date,
-                        child: initial != null && initial.lockDate
-                            ? _locked(
-                                fullDate(initial.date),
-                                tip: reconciledTip,
-                              )
-                            : FocusTraversalOrder(
-                                order: const NumericFocusOrder(1),
-                                child: DateField(
-                                  controller: _date,
-                                  focusNode: _dateFocus,
-                                  today: widget.today,
-                                  wanted: _wants('date'),
-                                  onSubmitted: _submit,
-                                  onPicked: _payeeFocus.requestFocus,
-                                  // Confirming means it happened: no future days.
-                                  allowFuture: !(initial?.confirming ?? false),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            initial != null && initial.lockDate
+                                ? _locked(
+                                    fullDate(initial.date),
+                                    tip: reconciledTip,
+                                  )
+                                : FocusTraversalOrder(
+                                    order: const NumericFocusOrder(1),
+                                    child: DateField(
+                                      controller: _date,
+                                      focusNode: _dateFocus,
+                                      today: widget.today,
+                                      wanted: _wants('date'),
+                                      onSubmitted: _submit,
+                                      onPicked: _payeeFocus.requestFocus,
+                                      // Confirming means it happened: no future days.
+                                      allowFuture:
+                                          !(initial?.confirming ?? false),
+                                    ),
+                                  ),
+                            // With the memo line, under the date (#909). Tab comes
+                            // to it last: it's filled in already.
+                            if ((initial?.timed ?? true) && _secondLine) ...[
+                              const SizedBox(height: 6),
+                              FocusTraversalOrder(
+                                order: const NumericFocusOrder(5.5),
+                                child: _Field(
+                                  key: const ValueKey('entry-time'),
+                                  controller: _time,
+                                  focusNode: _timeFocus,
+                                  hint: t.rowsHintTime,
+                                  tabular: true,
+                                  small: true,
+                                  onSubmitted: (_) => _submit(),
                                 ),
                               ),
+                            ],
+                          ],
+                        ),
                       ),
                       const SizedBox(width: Cols.gap),
                       Expanded(
@@ -2357,9 +2446,7 @@ class _EntryRowState extends State<EntryRow> {
                               ),
                             ),
                             // Adding: the memo line shows while the row is in use.
-                            if (_editing ||
-                                _active ||
-                                _memo.text.isNotEmpty) ...[
+                            if (_secondLine) ...[
                               const SizedBox(height: 6),
                               FocusTraversalOrder(
                                 order: const NumericFocusOrder(2.5),

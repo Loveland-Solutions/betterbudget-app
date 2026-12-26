@@ -260,7 +260,7 @@ void main() {
         dir.listSync().whereType<File>().map(
           (f) => f.path.split(RegExp(r'[/\\]')).last,
         ),
-        contains(startsWith('betterbudget.before-v29-from-v22-')),
+        contains(startsWith('betterbudget.before-v30-from-v22-')),
       );
     },
   );
@@ -339,7 +339,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v24-')),
+      contains(startsWith('betterbudget.before-v30-from-v24-')),
     );
   });
 
@@ -408,7 +408,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v25-')),
+      contains(startsWith('betterbudget.before-v30-from-v25-')),
     );
     // None of them has a repeat of its own.
     for (final p in (await db.loadLedger()).paySchedules) {
@@ -443,6 +443,48 @@ void main() {
     expect(odd.nextAfter(DateTime(2027, 12, 3)), payNever);
   });
 
+  test('upgrades a v29 file: every row as it was and none given a time, '
+      'and every balance the same (#909)', () async {
+    final dir = await Directory.systemTemp.createTemp('bb-migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/betterbudget.sqlite');
+
+    var db = AppDatabase(NativeDatabase(file));
+    await seedDemoIfEmpty(db, today);
+    Future<List<Map<String, Object?>>> stored(AppDatabase d) async => [
+      for (final q in [
+        'SELECT id, date, payee_id, memo, scheduled, made_how, made_on, '
+            'bank_payee, counted_minor, created_at, updated_at, deleted_at '
+            'FROM transactions ORDER BY id',
+        'SELECT * FROM entries ORDER BY id',
+        'SELECT * FROM preferences ORDER BY 1',
+      ])
+        for (final r in await d.customSelect(q).get()) r.data,
+    ];
+    final before = await stored(db);
+    final was = await db.loadLedger();
+    final balances = was.balanceSheetAccounts
+        .map((a) => was.balanceOf(a.id))
+        .toList();
+    expect(before, isNotEmpty);
+
+    await dropAddedInV29(db);
+    await db.customStatement('PRAGMA user_version = 29');
+    await db.close();
+
+    db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    await expectAllColumns(db);
+    expect(await stored(db), before);
+    final data = await db.loadLedger();
+    expect(data.txns, isNotEmpty);
+    expect(data.txns.map((t) => t.time).toSet(), {null});
+    expect(
+      data.balanceSheetAccounts.map((a) => data.balanceOf(a.id)),
+      balances,
+    );
+  });
+
   test('upgrades a v28 file: every account and category in the first '
       'budget, with nothing rewritten, and no other budget (#675)', () async {
     final dir = await Directory.systemTemp.createTemp('bb-migration');
@@ -469,6 +511,7 @@ void main() {
         .toList();
     expect(before, isNotEmpty);
 
+    await dropAddedInV29(db);
     await dropAddedInV28(db);
     await db.customStatement('PRAGMA user_version = 28');
     await db.close();
@@ -481,7 +524,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v28-')),
+      contains(startsWith('betterbudget.before-v30-from-v28-')),
     );
     final data = await db.loadLedger();
     expect(data.budgets.map((b) => b.id), [null]);
@@ -527,7 +570,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v27-')),
+      contains(startsWith('betterbudget.before-v30-from-v27-')),
     );
     final data = await db.loadLedger();
     expect(data.txns.where((t) => t.counted != null), isEmpty);
@@ -596,7 +639,7 @@ void main() {
         dir.listSync().whereType<File>().map(
           (f) => f.path.split(RegExp(r'[/\\]')).last,
         ),
-        contains(startsWith('betterbudget.before-v29-from-v26-')),
+        contains(startsWith('betterbudget.before-v30-from-v26-')),
       );
       // Each reads as its one spelling, looked for as before, and no name:
       // nothing is filed or shown differently.
@@ -711,7 +754,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v23-')),
+      contains(startsWith('betterbudget.before-v30-from-v23-')),
     );
   });
 
@@ -774,7 +817,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v21-')),
+      contains(startsWith('betterbudget.before-v30-from-v21-')),
     );
   });
 
@@ -815,7 +858,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v19-')),
+      contains(startsWith('betterbudget.before-v30-from-v19-')),
     );
     await db.close();
 
@@ -895,7 +938,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v18-')),
+      contains(startsWith('betterbudget.before-v30-from-v18-')),
     );
   });
 
@@ -935,7 +978,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v17-')),
+      contains(startsWith('betterbudget.before-v30-from-v17-')),
     );
   });
 
@@ -1001,7 +1044,7 @@ void main() {
         dir.listSync().whereType<File>().map(
           (f) => f.path.split(RegExp(r'[/\\]')).last,
         ),
-        contains(startsWith('betterbudget.before-v29-from-v16-')),
+        contains(startsWith('betterbudget.before-v30-from-v16-')),
       );
     },
   );
@@ -1063,7 +1106,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v15-')),
+      contains(startsWith('betterbudget.before-v30-from-v15-')),
     );
   });
 
@@ -1098,7 +1141,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v6-')),
+      contains(startsWith('betterbudget.before-v30-from-v6-')),
     );
   });
 
@@ -1157,7 +1200,7 @@ void main() {
         dir.listSync().whereType<File>().map(
           (f) => f.path.split(RegExp(r'[/\\]')).last,
         ),
-        contains(startsWith('betterbudget.before-v29-from-v11-')),
+        contains(startsWith('betterbudget.before-v30-from-v11-')),
       );
     });
   }
@@ -1243,7 +1286,7 @@ void main() {
         dir.listSync().whereType<File>().map(
           (f) => f.path.split(RegExp(r'[/\\]')).last,
         ),
-        contains(startsWith('betterbudget.before-v29-from-v12-')),
+        contains(startsWith('betterbudget.before-v30-from-v12-')),
       );
     },
   );
@@ -1300,7 +1343,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v13-')),
+      contains(startsWith('betterbudget.before-v30-from-v13-')),
     );
   });
 
@@ -1343,7 +1386,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v10-')),
+      contains(startsWith('betterbudget.before-v30-from-v10-')),
     );
   });
 
@@ -1381,7 +1424,7 @@ void main() {
         dir.listSync().whereType<File>().map(
           (f) => f.path.split(RegExp(r'[/\\]')).last,
         ),
-        contains(startsWith('betterbudget.before-v29-from-v9-')),
+        contains(startsWith('betterbudget.before-v30-from-v9-')),
       );
     },
   );
@@ -1421,7 +1464,7 @@ void main() {
       dir.listSync().whereType<File>().map(
         (f) => f.path.split(RegExp(r'[/\\]')).last,
       ),
-      contains(startsWith('betterbudget.before-v29-from-v8-')),
+      contains(startsWith('betterbudget.before-v30-from-v8-')),
     );
   });
 
@@ -1533,7 +1576,7 @@ void main() {
         dir.listSync().whereType<File>().map(
           (f) => f.path.split(RegExp(r'[/\\]')).last,
         ),
-        contains(startsWith('betterbudget.before-v29-from-v5-')),
+        contains(startsWith('betterbudget.before-v30-from-v5-')),
       );
       await db.setPreference('ready.health', 'yes');
       expect((await db.loadLedger()).prefs, {'ready.health': 'yes'});
@@ -1732,6 +1775,15 @@ Future<void> dropAddedInV5(AppDatabase db) async {
   await db.customStatement('ALTER TABLE accounts DROP COLUMN payday');
   await db.customStatement('PRAGMA legacy_alter_table = OFF');
   await db.customStatement('PRAGMA foreign_keys = ON');
+}
+
+/// v30: a time on a transaction (#909).
+Future<void> dropAddedInV29(AppDatabase db) async {
+  // The triggers name the columns; the change log itself stays.
+  for (final name in await db.changeTriggersPresent()) {
+    await db.customStatement('DROP TRIGGER IF EXISTS temp."$name"');
+  }
+  await db.customStatement('ALTER TABLE transactions DROP COLUMN time');
 }
 
 /// v28: what a count of a cash account counted.

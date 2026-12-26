@@ -43,8 +43,9 @@ RowReady? readyOf(LedgerData data, Budget budget, int id) {
   final recurring = type == CategoryType.bill;
   // The payment before this one has no row yet and its money is still
   // here: the row stays on it until it's entered (owner, 2026-12-14). What
-  // the category holds is what's ready for it.
-  if (recurring && p.unpaidBefore != null && held > 0) {
+  // the category holds is what's ready for it. With nothing there it stays
+  // too while that payment is still to make (#922).
+  if (recurring && p.unpaidBefore != null && (held > 0 || p.owed > 0)) {
     return (ready: held, whole: whole, unpaid: p.unpaidBefore);
   }
   return (
