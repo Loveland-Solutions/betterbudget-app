@@ -499,7 +499,8 @@ List<LedgerRows> _sameColumns(List<LedgerRows> ledgers) {
 /// comes back in [Combined.asks]. With a [Pick] for each in [picks] it is
 /// settled as chosen; with none for some, nothing is brought in yet
 /// ([Combined.asking]). Anything else that can't stand is a conflict, and
-/// the person chooses a whole ledger.
+/// the person chooses a whole ledger. [askAbout]: things (by [Ask.id]) known
+/// to differ with nothing to say why, asked about from the start.
 Combined combine({
   required LedgerRows base,
   required LedgerRows mine,
@@ -510,6 +511,7 @@ Combined combine({
   bool logged = false,
   Map<String, int> mineAt = const {},
   Map<String, int> theirsAt = const {},
+  Set<String> askAbout = const {},
 }) {
   // A row from a computer before v21 has no `made_how` or `made_on`: it is
   // the same row with them empty.
@@ -518,7 +520,7 @@ Combined combine({
   // this computer's ledger holds the choice, and the other's version of it
   // mustn't come in again over it.
   final units = <String, _Unit>{
-    for (final id in picks.keys) id: _Unit.parse(id),
+    for (final id in {...askAbout, ...picks.keys}) id: _Unit.parse(id),
   };
   while (true) {
     try {

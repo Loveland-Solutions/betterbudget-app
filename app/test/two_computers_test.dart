@@ -2104,6 +2104,63 @@ void main() {
       });
     }
 
+    for (final pick in [Pick.mine, Pick.theirs]) {
+      test('a purchase the two already hold differently, with nothing left to '
+          'say so, is asked about (${pick.name}), and both end the same '
+          '(#865)', () async {
+        await mac.spend('Nomin', monday);
+        await agree();
+        final id = (await laptop.db.loadLedger()).txns
+            .firstWhere((t) => t.payee == 'Nomin')
+            .id;
+        // As two crossed answers once left them: no change says it.
+        final last = await laptop.db.lastChangeSeq();
+        await laptop.db.editTransaction(
+          transactionId: id,
+          accountId: await laptop.account('TDB Checking'),
+          date: monday,
+          today: tuesday,
+          payee: 'Nomin',
+          memo: 'other',
+        );
+        await laptop.db.customStatement(
+          'DELETE FROM changes WHERE seq > $last',
+        );
+        await mac.spend('E-Mart', tuesday);
+        for (final c in [mac, laptop]) {
+          await settle(c, tuesday);
+        }
+        expect(
+          await laptop.cloud.check(tuesday, fresh: true),
+          FolderStanding.rows,
+        );
+        expect(laptop.cloud.asks, hasLength(1));
+        expect(laptop.cloud.asks.single.mine.memo, 'other');
+        expect(laptop.cloud.asks.single.hasBase, isFalse);
+        await laptop.cloud.bringIn(
+          tuesday,
+          picks: {laptop.cloud.asks.single.id: pick},
+        );
+        for (var i = 0; i < 2; i++) {
+          for (final c in [laptop, mac]) {
+            await settle(c, tuesday);
+          }
+        }
+        for (final c in [mac, laptop]) {
+          expect(c.cloud.asks, isEmpty);
+          expect(c.cloud.value.standing, FolderStanding.ok);
+          final t = (await c.db.loadLedger()).txns.firstWhere(
+            (t) => t.id == id,
+          );
+          expect(t.memo, pick == Pick.mine ? 'other' : isNot('other'));
+        }
+        expect(
+          (await mac.db.sealState()).digest,
+          (await laptop.db.sealState()).digest,
+        );
+      });
+    }
+
     test('a computer back from away with changes of its own takes the '
         'folder’s ledger with them made on it, without waiting for another '
         'computer to come back (#451)', () async {

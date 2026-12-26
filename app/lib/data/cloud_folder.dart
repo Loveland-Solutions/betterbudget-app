@@ -1313,6 +1313,14 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       _picks[plan.theirs] = {...picks};
       final again = file != null
           ? await _planFor(file, plan.mine)
+          : plan.differs
+          ? await _differPlan(
+              seen.theirs,
+              await _computerId(),
+              await backups.db.syncState(),
+              plan.mine,
+              now,
+            )
           : await _catchUpPlan(
               seen.theirs,
               await _computerId(),
@@ -1836,6 +1844,16 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       (e) => e.value > (vector[e.key] ?? 0),
     );
     if (behind.isEmpty) {
+      final differs = await _differPlan(found, me, latest, mine.digest, now);
+      if (differs != null) {
+        _plan = differs;
+        return (
+          standing: differs.found.conflict != null
+              ? FolderStanding.apart
+              : FolderStanding.rows,
+          replaced: null,
+        );
+      }
       // Written afresh when the rows differ; a vector alone that moved on
       // isn't worth a whole upload (the change files carry it), nor is every
       // change: one that stands a day is new enough.
@@ -2339,6 +2357,137 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     return plan;
   }
 
+  /// What this ledger and the folder's hold differently, though this one has
+  /// taken in every change that one holds (#865): two answers or two edits
+  /// that once ended apart, with nothing left to bring them together. Every
+  /// device that didn't write the folder's ledger looks at each new one, so
+  /// no two end apart for good without someone being asked. A thing changed
+  /// since on either side is left to the change files, and looked at in the
+  /// next ledger. Null when nothing differs, or it can't be told.
+  Future<_Plan?> _differPlan(
+    FolderTheirs found,
+    String me,
+    SyncState state,
+    String mineDigest,
+    DateTime now,
+  ) async {
+    final theirs = found.look;
+    if (theirs.savedBy == null ||
+        theirs.savedBy == me ||
+        theirs.digest == mineDigest ||
+        theirs.schemaVersion > backups.db.schemaVersion ||
+        _foundSame == '${theirs.digest}|${encodeApplied(theirs.applied)}') {
+      return null;
+    }
+    final had = theirs.applied[me] ?? 0;
+    final at = _changed;
+    final db = backups.db;
+    final all = await db.changesSince(0);
+    if (all.isNotEmpty &&
+        (cutOfNote(all.first.op, all.first.before) ?? 0) > had) {
+      return null;
+    }
+    final lacked = await _lackedInFolder(me, state, theirs);
+    if (lacked == null) return null;
+    final since = {
+      for (final c in await db.changesSince(had))
+        if (ChangeRecord.fromRow(c) case final r
+            when !r.isApplied && !r.isMarker) ...[
+          unitOf(_fold(r)),
+        ],
+      for (final l in lacked) unitOf(l.change),
+    };
+    final rows = await db.allRows();
+    final LedgerRows there;
+    try {
+      there = await _rowsAsHere(found, now);
+    } on RestoreException {
+      return null;
+    }
+    if (at != _changed) return null;
+    final things = <String>{};
+    String? other;
+    final alike = {for (final e in rows.entries) e.key: [...e.value]};
+    final without = {for (final e in rows.entries) e.key: [...e.value]};
+    String thing(String table, Row row) => unitOf(
+      FoldChange(
+        tbl: table,
+        pk: {for (final k in combineKeys[table]!) k: row[k]},
+        op: 'update',
+        after: row,
+      ),
+    );
+    for (final table in combineKeys.keys) {
+      String key(Row r) => combineKeys[table]!.map((k) => r[k]).join('|');
+      final here = {for (final r in rows[table] ?? const <Row>[]) key(r): r};
+      final its = {for (final r in there[table] ?? const <Row>[]) key(r): r};
+      for (final k in {...here.keys, ...its.keys}) {
+        if (table == 'preferences' && k.startsWith(SyncKeys.prefix)) continue;
+        if (_sameHeld(here[k], its[k])) continue;
+        final about = {
+          for (final r in [here[k], its[k]])
+            if (r != null) thing(table, r),
+        };
+        if (about.any(since.contains)) continue;
+        if (table == 'transactions' ||
+            table == 'entries' ||
+            table == 'budget_amounts') {
+          things.addAll(about);
+        } else {
+          other = about.first;
+        }
+      }
+    }
+    if (things.isEmpty && other == null) {
+      _foundSame = '${theirs.digest}|${encodeApplied(theirs.applied)}';
+      return null;
+    }
+    debugPrint('DIFFERS ${things.length} ${other != null}: $things $other');
+    _Plan plan(Combined found) => _Plan(
+      mine: mineDigest,
+      theirs: theirs.digest,
+      found: found,
+      catchUp: const {},
+      differs: true,
+    );
+    if (other != null) {
+      return plan(Combined.conflict('the two hold another $other'));
+    }
+    // Everything else as it is here: only these are asked about.
+    for (final table in const ['transactions', 'entries', 'budget_amounts']) {
+      bool about(Row r) => things.contains(thing(table, r));
+      without[table]?.removeWhere(about);
+      alike[table] = [
+        ...?without[table],
+        for (final r in there[table] ?? const <Row>[])
+          if (about(r)) r,
+      ];
+    }
+    final combined = combine(
+      base: without,
+      mine: rows,
+      theirs: alike,
+      picks: _picks[theirs.digest] ?? const {},
+      askAbout: things,
+      logged: true,
+    );
+    return plan(combined);
+  }
+
+  /// The folder's ledger last found to hold what this one does.
+  String? _foundSame;
+
+  /// As the digest sees it.
+  static bool _sameHeld(Row? a, Row? b) {
+    Row? held(Row? r) => r == null
+        ? null
+        : {
+            for (final e in r.entries)
+              if (e.key != 'made_how' && e.key != 'made_on') e.key: e.value,
+          };
+    return sameRow(held(a), held(b));
+  }
+
   /// The folder's ledger, as written then, has stood unchanged for ten
   /// minutes of looks: one still coming down after a long time away has
   /// stopped changing by then, so one that lacks what this computer has
@@ -2548,12 +2697,17 @@ class _Plan {
     this.taken = const [],
     this.catchUp,
     this.folderBehind = false,
+    this.differs = false,
   });
   final String mine;
 
   /// A catch-up that can't be worked out because the folder's ledger lacks
   /// what this one has: one still coming down, or one put back older.
   final bool folderBehind;
+
+  /// What the two hold differently though neither has a change the other
+  /// lacks ([CloudFolder._differPlan]).
+  final bool differs;
 
   /// The folder's whole ledger taken with this computer's own changes made
   /// on it (the catch-up, step 5): what it holds of each other computer's,
