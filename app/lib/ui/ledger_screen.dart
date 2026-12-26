@@ -1542,7 +1542,6 @@ class _LedgerScreenState extends State<LedgerScreen>
       await db.transaction(() async {
         made = await _makeCategory(d);
         final here = d.account?.id ?? _accountId!;
-        final other = d.otherAmount;
         final amount = d.amount!;
         final split = await _splitParts(d);
         lineMade = split.made;
@@ -1556,18 +1555,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                 payee: d.payee,
                 splits: splits,
                 memo: (d.memo?.trim().isEmpty ?? true) ? null : d.memo!.trim(),
-              )
-            : other != null && d.counter != null
-            // Between currencies: both sides, from the side money leaves.
-            ? await db.postExchange(
-                fromAccountId: amount < 0 ? here : d.counter!.id,
-                toAccountId: amount < 0 ? d.counter!.id : here,
-                sent: amount < 0 ? amount.abs() : other,
-                received: amount < 0 ? other : amount.abs(),
-                date: d.date,
-                today: today,
-                payee: d.payee,
-                memo: d.memo,
               )
             : await db.postSimple(
                 accountId: here,
@@ -8733,6 +8720,12 @@ class _LedgerScreenState extends State<LedgerScreen>
       return false;
     }
     if (!mounted) return false;
+    var changes = done.changes;
+    try {
+      changes = await unlinkRestored(db, changes);
+    } catch (e) {
+      debugPrint('Splitting moves between currencies failed: $e');
+    }
     await schedule();
     if (!mounted) return false;
     final label = kept
@@ -8741,7 +8734,6 @@ class _LedgerScreenState extends State<LedgerScreen>
     // A restore of this ledger wrote its rows as changes: its undo takes
     // back those rows only, so what another computer changed since stays
     // (ADR 0005, step 5), and its redo takes back the undo's.
-    var changes = done.changes;
     try {
       changes = await correctRestored(db, changes, today);
     } catch (e) {
