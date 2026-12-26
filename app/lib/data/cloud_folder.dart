@@ -309,6 +309,18 @@ typedef CombinedIn = ({
 /// computer has written since, and nothing was put back over it.
 class FolderMovedOn implements Exception {}
 
+/// Whether [path] is in iCloud Drive, by where a Mac and Windows keep it.
+/// Android has no way to open it as a folder (#369).
+bool inICloud(String path) => path
+    .split(RegExp(r'[/\\]'))
+    .any(
+      (part) => const {
+        'Mobile Documents',
+        'iCloudDrive',
+        'iCloud Drive',
+      }.contains(part),
+    );
+
 class CloudFolder extends ValueNotifier<CloudFolderState> {
   CloudFolder(
     this.backups, {

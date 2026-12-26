@@ -1,5 +1,6 @@
 import '../domain/ledger.dart';
 import '../domain/money.dart';
+import 'forecast_words.dart' show namesSaid;
 import 'data_words.dart';
 import 'language.dart';
 
@@ -82,7 +83,10 @@ List<Say> deleteWarnings(AccountInfo a, int balance, AccountDeletePreview p) {
       kept.map((e) => t.setupKeptOn(e.value, e.key.name)).join(', '),
     ),
   };
-  return [rows, ?worth, ?keptLine, ?pendingLine];
+  final Say? used = p.usedBy.isEmpty
+      ? null
+      : (t) => t.setupDeleteUsedBy(namesSaid(t, p.usedBy));
+  return [rows, ?worth, ?used, ?keptLine, ?pendingLine];
 }
 
 /// What changing [a]'s type to a card or loan ([toOwed]) or back does, said

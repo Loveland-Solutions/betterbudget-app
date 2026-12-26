@@ -25,6 +25,7 @@ import 'ledger.dart'
         billPaidPrefix,
         billPartKey,
         billPrefsPrefix,
+        openingTypedPrefix,
         billSkippedPrefix,
         billSkippedValue,
         dateKey,
@@ -1820,6 +1821,10 @@ class _Combine {
           y is int) {
         // Agreed, whatever the time: the earlier, the same on both.
         out[c] = min(x, y);
+      } else if (c == 'time' && (x == null || y == null)) {
+        // One made by a build from before times (v30): it says nothing
+        // about when, the other does.
+        out[c] = x ?? y;
       } else if (_madeBy.contains(c)) {
         // Who made it (v21): each computer says itself. The smaller word
         // wins, a missing one yields, so both computers keep the same.
@@ -1951,6 +1956,17 @@ class _Combine {
         final value = ids.join(',');
         if (here['value'] != value) {
           _update('preferences', {'key': k, 'value': value});
+        }
+        continue;
+      }
+      if (k.startsWith(openingTypedPrefix) && !_same(here, was)) {
+        // One opening balance corrected on both: the later time, or none
+        // when either knows none, so no purchase is taken for a later one.
+        if (here == null) continue;
+        if (there == null) {
+          _delete('preferences', here);
+        } else if ('${there['value']}'.compareTo('${here['value']}') > 0) {
+          _update('preferences', there);
         }
         continue;
       }

@@ -40,6 +40,9 @@ typedef _ReconcileCheck = ({
   int cleared,
   int toLock,
 
+  /// What the rows through the date that aren't cleared come to.
+  int uncleared,
+
   /// One row that would explain the difference, if exactly one does.
   ReconcileHint? hint,
 });
@@ -214,6 +217,9 @@ class _ReconcileCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               switch (c.hint) {
+                null when c.uncleared != 0 => t.rowsHintUncleared(
+                  money(c.uncleared),
+                ),
                 null => t.rowsHintClearRows,
                 final h => switch (h.cause) {
                   ReconcileCause.notCleared => t.rowsHintNotCleared(

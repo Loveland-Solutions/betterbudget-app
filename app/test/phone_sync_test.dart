@@ -441,6 +441,33 @@ void main() {
     await Backups(alone.db!, dataKey: key).discard(candidate);
   });
 
+  test('a phone on its own saves a copy before an extra budget is moved, '
+      'and lists it with the others (#933)', () async {
+    final alone = PhoneSync(
+      dir: await Directory('${root.path}/alone').create(),
+      dataKey: key,
+      device: 'dddd',
+      io: const DirectoryFolderIo(),
+    )..onItsOwn = true;
+    addTearDown(alone.close);
+    await alone.startNew();
+    final business = await alone.db!.createBudget('Business');
+    await alone.db!.createAccount(
+      name: 'Business bank',
+      type: AccountType.asset,
+      budget: business,
+    );
+    await alone.asItStands(monday);
+    await alone.actOnRow(PhoneDeleteBudget(business, keep: true), monday);
+    expect((await alone.db!.loadLedger()).budgets, hasLength(1));
+    final copy = (await alone.keptCopies()).singleWhere(
+      (c) => c.path.contains(Backups.oneBudgetPrefix),
+    );
+    final backups = Backups(alone.db!, dataKey: key);
+    final candidate = await backups.inspect(copy.path, tuesday);
+    await backups.discard(candidate);
+  });
+
   test('a phone on its own schedules the next payday when it opens past '
       'one, as a computer does at launch (#624)', () async {
     final alone = PhoneSync(
@@ -1195,6 +1222,7 @@ void main() {
       date: row.date,
       payee: 'Nomin Super',
       memo: 'Weekly',
+      time: null,
       counter: null,
       amount: null,
       splits: null,
@@ -1246,6 +1274,7 @@ void main() {
       date: row().date,
       payee: 'Altan Gadas',
       memo: null,
+      time: null,
       counter: await phone.db!.incomeCategory(),
       amount: null,
       splits: null,
@@ -1915,6 +1944,7 @@ void main() {
         date: DateTime(2026, 10, 6),
         payee: null,
         memo: '',
+        time: null,
         counter: null,
         amount: -79000000,
         splits: null,
@@ -1963,6 +1993,7 @@ void main() {
           date: DateTime(2026, 10, 9),
           payee: null,
           memo: '',
+          time: null,
           counter: null,
           amount: null,
           splits: null,
@@ -2076,6 +2107,7 @@ void main() {
       date: p.row.date,
       payee: 'Landlord',
       memo: '',
+      time: null,
       counter: groceries,
       amount: null,
       splits: null,
@@ -2141,6 +2173,7 @@ void main() {
       date: row.date,
       payee: 'Nomin',
       memo: '',
+      time: null,
       counter: null,
       amount: null,
       splits: null,
@@ -2158,6 +2191,7 @@ void main() {
       date: row.date,
       payee: 'Nomin',
       memo: '',
+      time: null,
       counter: null,
       amount: null,
       splits: null,
@@ -2233,6 +2267,7 @@ void main() {
         date: tuesday,
         payee: 'Employer',
         memo: '',
+        time: null,
         counter: null,
         amount: 60000000,
         splits: null,

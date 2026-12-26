@@ -268,7 +268,6 @@ void main() {
     await tester.runAsync(() async {
       db = AppDatabase(NativeDatabase.memory());
       await seedDemoIfEmpty(db, phoneNow);
-      await db.createBudget('Side Work');
       data = await db.loadLedger();
       final old = data.categories.firstWhere((c) => c.name == 'Dining out');
       await db.setArchived(old.id, true);
@@ -321,7 +320,7 @@ void main() {
     Future<void> act(String what, String name) async {
       await tester.tap(find.byKey(const ValueKey('account-menu')));
       await tester.pumpAndSettle();
-      if (what == 'move') await drawing(tester, 'phone_account_menu');
+      if (what == 'archive') await drawing(tester, 'phone_account_menu');
       await tester.tap(find.byKey(ValueKey('account-act-$what')));
       await tester.pumpAndSettle();
       await drawing(tester, name);
@@ -329,7 +328,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await act('move', 'phone_account_move');
     await act('archive', 'phone_account_archive');
     await act('delete', 'phone_account_delete');
 

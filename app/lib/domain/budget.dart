@@ -284,6 +284,9 @@ class PlanLine {
     this.noBills = const [],
     this.dueHere = false,
     this.unpaidBefore,
+    this.owed = 0,
+    this.later = 0,
+    this.bills = const [],
     this.unpaidHere = const [],
     this.goalLeft = 0,
     this.goalLeftOf,
@@ -327,6 +330,19 @@ class PlanLine {
   /// stays on it until its row is in (owner, 2026-12-14, #764). Null once
   /// it's paid, when it was skipped, and before the plan's first bill.
   final DateTime? unpaidBefore;
+
+  /// What payments from an earlier period's part still lack here (#922): an
+  /// earlier period was to set it aside and didn't, and the payment is
+  /// still to make, or was made in this period. In [planned].
+  final int owed;
+
+  /// What of [planned] is for each payment, by its due date, where it is
+  /// for more than one.
+  final List<({DateTime date, int amount})> bills;
+
+  /// The part of [planned] that is for payments due after this period ends:
+  /// Fill categories gives it last (#929).
+  final int later;
 
   /// The bills due in this period with no payment entered (#924).
   final List<DateTime> unpaidHere;
@@ -689,24 +705,53 @@ class ShortBy {
 /// does take from [free] (#871): [covers] then says how much of a
 /// category's overspending is still free to cover, and the rest of it
 /// waits its turn with the rest of the plans.
+///
+/// Among categories of the same [importance], what this period needs comes
+/// before payments due after it ends ([PlanLine.later]): next month's rent
+/// doesn't take this month's food (owner, 2026-12-26, #929).
 Map<int, int> assignWithin(
   Budget budget,
   Iterable<int> ids,
   int free, {
   Map<int, int> covers = const {},
+  Importance Function(int id)? importance,
 }) {
   var left = max(free, 0);
-  final out = <int, int>{};
+  final given = <int, int>{};
+  // What each still wants, less its overspending: what's due after the
+  // period ends, and the rest.
+  final wants = <int, ({int now, int later})>{};
   for (final id in ids) {
     final line = budget.lines[id];
     if (line == null || line.toAssign <= 0) continue;
     final covered = covers[id] ?? min(max(-line.left, 0), line.toAssign);
-    final more = min(line.toAssign - covered, left);
-    if (covered + more <= 0) continue;
-    left -= more;
-    out[id] = line.assigned + covered + more;
+    given[id] = covered;
+    final rest = line.toAssign - covered;
+    final later = min(line.plan?.later ?? 0, rest);
+    wants[id] = (now: rest - later, later: later);
   }
-  return out;
+  void give(int id, int most) {
+    final more = min(most, left);
+    left -= more;
+    given[id] = given[id]! + more;
+  }
+
+  final groups = <Importance?, List<int>>{};
+  for (final id in wants.keys) {
+    (groups[importance?.call(id)] ??= []).add(id);
+  }
+  for (final group in groups.values) {
+    for (final id in group) {
+      give(id, wants[id]!.now);
+    }
+    for (final id in group) {
+      give(id, wants[id]!.later);
+    }
+  }
+  return {
+    for (final MapEntry(key: id, value: v) in given.entries)
+      if (v > 0) id: budget.lines[id]!.assigned + v,
+  };
 }
 
 /// Spent ahead (owner, 2026-11-16, #468: "Say it's ahead, not red"): by a
@@ -921,6 +966,24 @@ class Budget {
     for (final b in data.budgetAmounts) {
       final a = data.accounts[b.categoryId];
       if (a == null || a.deleted || a.currency != main) continue;
+      final d = dateOnly(b.date);
+      if (first == null || d.isBefore(first)) first = d;
+    }
+    return first;
+  }
+
+  /// The day the budget began in [c]: its own key, else the budget's, else
+  /// the first amount assigned in it; null before any.
+  static DateTime? firstDayOf(LedgerData whole, Currency c) {
+    final data = whole.budgetView();
+    if (c == currencyOf(data)) return beganOf(data);
+    final stored =
+        data.prefs[BudgetKeys.beganIn(c)] ?? data.prefs[BudgetKeys.began];
+    if (stored != null) return parseDateKey(stored);
+    DateTime? first;
+    for (final b in data.budgetAmounts) {
+      final a = data.accounts[b.categoryId];
+      if (a == null || a.deleted || a.currency != c) continue;
       final d = dateOnly(b.date);
       if (first == null || d.isBefore(first)) first = d;
     }
@@ -1192,13 +1255,33 @@ class Budget {
     // paid; the latest when there are two.
     // A goal is never "paid": it's spent in several purchases, and a bill
     // is paid once (owner, 2026-11-13, #429).
-    void notePaid(int category, DateTime d, DateTime? bill, {DateTime? of}) {
+    // By category, the day each of its bills was paid with money that
+    // counted there: a card's payment for what was counted when it was
+    // bought took nothing from it.
+    final paidDay = <int, Map<DateTime, DateTime>>{};
+    void notePaid(
+      int category,
+      DateTime d,
+      DateTime? bill, {
+      DateTime? of,
+      bool spent = true,
+    }) {
       if (bill == null) return;
       (paidEver[category] ??= {}).add(of ?? bill);
+      if (spent) (paidDay[category] ??= {})[of ?? bill] = d;
       if (!within(bill) || isGoal(data, category)) return;
       (billsPaid[category] ??= {}).add(of ?? bill);
       final was = paidOn[category];
       if (was == null || d.isAfter(was)) paidOn[category] = d;
+    }
+
+    // Payments still to make: a scheduled row waits for each (#922).
+    final billsWaiting = <int, Set<DateTime>>{};
+    for (final t in data.countedTxns) {
+      final id = t.planCategoryId;
+      if (!t.scheduled || id == null || isGoal(data, id)) continue;
+      final bill = billDateOf(t, id, dateOnly(t.date));
+      if (bill != null) (billsWaiting[id] ??= {}).add(bill);
     }
 
     // What Not assigned is counted from (owner, 2026-11-14, #461: "a
@@ -1365,7 +1448,7 @@ class Budget {
           // The loan's bill paid by it: counted on its own day, so said
           // on that day's period (code review).
           if (t.planCategoryId == c) {
-            notePaid(c, d, d, of: billDateOf(t, c, d));
+            notePaid(c, d, d, of: billDateOf(t, c, d), spent: amount > 0);
           }
         } else if (isLongLoan(a) &&
             loans[a.id] == null &&
@@ -1460,6 +1543,8 @@ class Budget {
               goal: isGoal(data, id),
               moved: parseGoalMoved(data.prefs[ReadyKeys.goalMoved(id)]),
               paid: billsPaid[id] ?? const {},
+              waiting: billsWaiting[id] ?? const {},
+              paidDay: paidDay[id] ?? const {},
               today: today,
               currency: currency,
             );
@@ -2142,6 +2227,8 @@ class Budget {
     String lateWay = 'all',
     Set<DateTime> paid = const {},
     Set<DateTime> paidEver = const {},
+    Set<DateTime> waiting = const {},
+    Map<DateTime, DateTime> paidDay = const {},
     DateTime? today,
     Currency currency = Currency.mnt,
     bool goal = false,
@@ -2500,6 +2587,40 @@ class Budget {
     final from = since < n0
         ? begins
         : nextBudgetPeriod(budgetPeriod(counted(dueOf(since)), by), by);
+    // Payments an earlier period was to set the money aside for, still to
+    // make now or made since this one's saving began: what they lack is
+    // this period's to find, or rent due in days is on no page (owner,
+    // 2026-12-26, #922). From the period the plan was made in, even where
+    // its parts start with the next.
+    final now = today == null ? null : dateOnly(today);
+    final here =
+        now != null && !now.isBefore(p.start) && !now.isAfter(dateOnly(p.end));
+    final last = dateOnly(p.end);
+    final earlier = !repeats || goal
+        ? const <DateTime>[]
+        : ([
+            for (final d in {
+              if (here) ...waiting,
+              for (final MapEntry(key: bill, value: on) in paidDay.entries)
+                if (!on.isBefore(from.start) && !on.isAfter(last)) bill,
+            })
+              if (!d.isBefore(firstDue) &&
+                  !counted(d).isBefore(firstStart) &&
+                  counted(d).isBefore(from.start) &&
+                  !skipped.contains(d))
+                d,
+          ]..sort());
+    // What it held then is theirs first, then what was assigned since; only
+    // the rest is toward the next one.
+    final int heldForEarlier = min(
+      bill * earlier.length,
+      atLeast0(heldBefore(from.start)),
+    );
+    final givenSince = assignedIn(from.start, p.start);
+    final towardEarlier =
+        heldForEarlier +
+        min<int>(bill * earlier.length - heldForEarlier, atLeast0(givenSince));
+    final owed = bill * earlier.length - towardEarlier;
     // What it held then, less a whole bill while the one before is still
     // to pay: that money is the earlier bill's (budget review, #357).
     int free(int held) =>
@@ -2508,7 +2629,8 @@ class Budget {
         : atLeast0(held - bill);
     var need = 0;
     if (kept < n0 && since == kept) {
-      need = firstNeed;
+      // What it held is the earlier payment's first.
+      need = firstNeed + heldForEarlier;
     } else if (kept < n - 1) {
       // Bills skipped since: what the category holds is all toward this
       // one. Left from a bill that didn't come counts for the next (owner,
@@ -2528,7 +2650,7 @@ class Budget {
     // missing. Counted by what was assigned, not what's left: spending
     // the money on the thing itself (a gift bought early) isn't falling
     // behind.
-    var before = assignedIn(from.start, p.start);
+    var before = givenSince - (towardEarlier - heldForEarlier);
     // What this period's own assigning added toward it: [assigned], less
     // what a repeating goal's move out took from the next one's (#425).
     var put = assigned;
@@ -2708,6 +2830,7 @@ class Budget {
     // More bills due before this period ends (a monthly bill just before
     // a payday that a weekend moved): each is wanted whole.
     var wanted = each;
+    final partHere = each;
     final billsHere = [due];
     if (repeats) {
       var more = 0;
@@ -2734,17 +2857,40 @@ class Budget {
       final usual = wanted - bill * moved;
       if (usual > each) each = usual;
     }
+    var short = towardEarlier;
+    final bills = [
+      if (owed > 0)
+        for (final d in earlier)
+          () {
+            final held = min(short, bill);
+            short -= held;
+            return (date: d, amount: bill - held);
+          }(),
+      for (final d in billsHere) (date: d, amount: d == due ? partHere : bill),
+    ];
+    if (owed > 0) {
+      billsHere.insertAll(0, earlier);
+      wanted += owed;
+    }
+    // For payments due only after this period ends.
+    final end = dateOnly(p.end);
+    var later = repeats && !counted(due).isAfter(p.end) && due.isAfter(end)
+        ? partHere
+        : 0;
+    for (final d in billsHere) {
+      if (d != due && d.isAfter(end)) later += bill;
+    }
     // Several bills here: the line names the first still to pay, the last
     // once all are.
     final unpaid = billsHere.where(
-      (d) => !paid.contains(d) && !paidAhead.contains(d),
+      (d) => !paidEver.contains(d) && !paidAhead.contains(d),
     );
     final several = billsHere.length > 1 && paid.any(billsHere.contains);
     return PlanLine(
       plan: plan,
       each: each,
       planned: wanted,
-      overdue: behind,
+      overdue: behind + owed,
       due: several ? unpaid.firstOrNull ?? billsHere.last : due,
       billsLeft: several && unpaid.isNotEmpty,
       // Once: it had all of it already, or this period's amount
@@ -2768,10 +2914,15 @@ class Budget {
           : null,
       noBills: noBills,
       dueHere: !counted(due).isAfter(p.end),
+      unpaidBefore:
+          earlier.where((d) => !paidEver.contains(d)).firstOrNull ??
+          (repeats && kept >= n0 && !paidEver.contains(dueOf(kept))
+              ? dueOf(kept)
+              : null),
+      owed: owed,
+      later: later,
+      bills: bills.length > 1 ? bills : const [],
       unpaidHere: counted(due).isAfter(p.end) ? const [] : unpaid.toList(),
-      unpaidBefore: repeats && kept >= n0 && !paidEver.contains(dueOf(kept))
-          ? dueOf(kept)
-          : null,
     );
   }
 }
@@ -3377,19 +3528,31 @@ Had hadInAccounts(
 /// Each account's opening balance: the day it is dated, the day it was true
 /// for, and the rows taken out of it, from the settings kept with it.
 typedef _Openings =
-    Map<int, ({DateTime dated, DateTime day, Map<int, int> taken})>;
+    Map<
+      int,
+      ({DateTime dated, DateTime day, String? typed, Map<int, int> taken})
+    >;
 
 _Openings _openings(LedgerData data) {
-  final openings =
-      <int, ({DateTime dated, DateTime day, Map<int, int> taken})>{};
+  final _Openings openings = {};
   for (final t in data.txnsWithPaidOffCards) {
     if (t.scheduled || !_isOpening(data, t)) continue;
     final day = dateOnly(t.date);
     for (final e in t.entries) {
       if (!(data.accounts[e.accountId]?.isBalanceSheet ?? false)) continue;
+      final asOf = openingAsOf(
+        data.prefs[openingAsOfKey(e.accountId)],
+        t.id,
+        day,
+      );
       openings[e.accountId] ??= (
         dated: day,
-        day: openingAsOf(data.prefs[openingAsOfKey(e.accountId)], t.id, day),
+        day: asOf,
+        typed: openingTypedAt(
+          data.prefs[openingTypedKey(e.accountId)],
+          t.id,
+          asOf,
+        ),
         taken: openingTaken(data.prefs[openingTakenKey(e.accountId)], t.id),
       );
     }
@@ -3403,7 +3566,7 @@ bool _stillInside(_Openings openings, TxnData t, EntryData e) {
   final o = openings[e.accountId];
   return o != null &&
       !o.taken.containsKey(t.id) &&
-      !dateOnly(t.date).isAfter(o.day) &&
+      openingHolds(o.day, o.typed, date: t.date, time: t.time) &&
       t.entries.any(
         (x) => openings[x.accountId]?.taken.containsKey(t.id) ?? false,
       );

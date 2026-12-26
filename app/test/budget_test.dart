@@ -7,7 +7,7 @@ import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/phone.dart';
-import 'package:betterbudget/domain/row_ready.dart' show askedOf;
+import 'package:betterbudget/domain/row_ready.dart' show askedOf, readyOf;
 import 'package:betterbudget/ui/language.dart';
 import 'package:betterbudget/ui/plan_form.dart' show planNote;
 import 'package:drift/native.dart';
@@ -2685,6 +2685,227 @@ void main() {
         nov,
       ).lines[housing]!;
       expect(paid.plan!.unpaidBefore, isNull);
+    });
+
+    group('rent due before payday that last month did not fund (#922)', () {
+      const pay = PaySchedule(
+        id: 1,
+        categoryId: salary,
+        accountId: checking,
+        amount: 100000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        weekend: PayWeekend.keep,
+      );
+      // Due 10.22 and 11.22, before the 25th: each is the month before's.
+      final rent = plan(
+        housing,
+        PlanKind.byDate,
+        50000000,
+        due: DateTime(2026, 9, 22),
+        every: 1,
+        start: DateTime(2026, 9, 1),
+      );
+      EnvelopeLine line({
+        List<BudgetAmount> amounts = const [],
+        List<TxnData> rows = const [],
+      }) => of(
+        ledger(plans: [rent], pay: const [pay], amounts: amounts, rows: rows),
+        oct,
+      ).lines[housing]!;
+      TxnData bill({bool scheduled = true}) => move(
+        DateTime(2026, 10, 22),
+        checking,
+        housing,
+        50000000,
+        scheduled: scheduled,
+        plan: housing,
+      );
+
+      test('it stays on the page until it is paid, and is asked for', () {
+        final l = line(rows: [bill()]);
+        expect(l.plan!.unpaidBefore, DateTime(2026, 10, 22));
+        // Its own ₮500,000, and November's.
+        expect((l.plan!.owed, l.plan!.planned), (50000000, 100000000));
+        expect(l.plan!.bills, [
+          (date: DateTime(2026, 10, 22), amount: 50000000),
+          (date: DateTime(2026, 11, 22), amount: 50000000),
+        ]);
+        final d = ledger(plans: [rent], pay: const [pay], rows: [bill()]);
+        expect(readyOf(d, of(d, oct), housing), (
+          ready: 0,
+          whole: 50000000,
+          unpaid: DateTime(2026, 10, 22),
+        ));
+      });
+
+      test('once it is paid, the next one is still asked for', () {
+        final l = line(
+          amounts: [put(housing, oct.start, 50000000)],
+          rows: [bill(scheduled: false)],
+        );
+        expect(l.left, 0);
+        expect(l.toAssign, 50000000);
+      });
+
+      test('money set aside for it before is not asked for again', () {
+        final whole = [put(housing, DateTime(2026, 9, 1), 50000000)];
+        expect(line(amounts: whole, rows: [bill()]).plan!.owed, 0);
+        final part = [put(housing, DateTime(2026, 9, 1), 20000000)];
+        expect(line(amounts: part, rows: [bill()]).plan!.owed, 30000000);
+      });
+
+      test('paid late, and the next paid too, neither is still to pay', () {
+        final next = move(
+          DateTime(2026, 10, 30),
+          checking,
+          housing,
+          50000000,
+          plan: housing,
+        );
+        final l = of(
+          ledger(
+            plans: [rent],
+            pay: const [pay],
+            rows: [bill(scheduled: false), next],
+            prefs: {billPaidKey(next.id): '999;;;2026-11-22'},
+          ),
+          oct,
+        ).lines[housing]!;
+        expect((l.plan!.owed, l.plan!.billsLeft), (50000000, false));
+        expect(l.plan!.due, DateTime(2026, 11, 22));
+        expect(l.plan!.unpaidHere, isEmpty);
+      });
+
+      test('with no payment waiting, nothing old is asked for', () {
+        expect(line().plan!.owed, 0);
+      });
+    });
+
+    group('a payment not every month, late and paid for later (#922)', () {
+      const pay = PaySchedule(
+        id: 1,
+        categoryId: salary,
+        accountId: checking,
+        amount: 100000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        weekend: PayWeekend.keep,
+      );
+      // Every 3 months: 10.22 was September's to set aside, 1.22 is
+      // December's.
+      final school = plan(
+        housing,
+        PlanKind.byDate,
+        60000000,
+        due: DateTime(2026, 7, 22),
+        every: 3,
+        start: DateTime(2026, 7, 1),
+      );
+      TxnData bill({required bool scheduled, DateTime? on}) => move(
+        on ?? DateTime(2026, 10, 22),
+        checking,
+        housing,
+        60000000,
+        scheduled: scheduled,
+        plan: housing,
+      );
+      LedgerData d(int october, {required bool paid}) => ledger(
+        plans: [school],
+        pay: const [pay],
+        amounts: [
+          // The budget began in July.
+          put(food, DateTime(2026, 7, 1), 100),
+          put(housing, oct.start, october),
+        ],
+        rows: [bill(scheduled: !paid)],
+      );
+      test('what October gave is the late one’s first', () {
+        final o = of(d(0, paid: true), oct).lines[housing]!.plan!;
+        expect((o.owed, o.planned), (60000000, 80000000));
+        // All of it assigned: November has the next one's part to find.
+        final n = of(d(80000000, paid: true), nov).lines[housing]!.plan!;
+        expect((n.owed, n.planned), (0, 20000000));
+        // Half of the late one: the rest is still to find.
+        final h = of(d(30000000, paid: true), nov).lines[housing]!.plan!;
+        expect((h.owed, h.planned), (30000000, 60000000));
+      });
+    });
+
+    test('a card’s late payment for what was counted when bought lacks '
+        'nothing (#922)', () {
+      const pay = PaySchedule(
+        id: 1,
+        categoryId: salary,
+        accountId: checking,
+        amount: 100000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        weekend: PayWeekend.keep,
+      );
+      final d = ledger(
+        plans: [
+          plan(
+            housing,
+            PlanKind.byDate,
+            30000000,
+            due: DateTime(2026, 9, 22),
+            every: 1,
+            start: DateTime(2026, 9, 1),
+          ),
+        ],
+        pay: const [pay],
+        amounts: [put(food, DateTime(2026, 9, 1), 100)],
+        prefs: {'${BudgetKeys.loanPrefix}$visa': '$housing'},
+        rows: [
+          // What it owed from before, paid in September.
+          move(DateTime(2026, 9, 5), checking, visa, 86000000),
+          move(DateTime(2026, 9, 6), visa, food, 90000000),
+          move(DateTime(2026, 10, 22), checking, visa, 30000000, plan: housing),
+        ],
+      );
+      final l = of(d, oct).lines[housing]!;
+      expect((l.spent, l.plan!.owed), (0, 0));
+    });
+
+    test('Fill categories gives what this month needs before next month’s '
+        'rent (#929)', () {
+      const pay = PaySchedule(
+        id: 1,
+        categoryId: salary,
+        accountId: checking,
+        amount: 100000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        weekend: PayWeekend.keep,
+      );
+      // October finds 10.05's and 11.05's.
+      final rent = plan(
+        housing,
+        PlanKind.byDate,
+        50000000,
+        due: DateTime(2026, 10, 5),
+        every: 1,
+      );
+      final groceries = plan(food, PlanKind.each, 30000000);
+      LedgerData d({Map<String, String> prefs = const {}}) =>
+          ledger(plans: [rent, groceries], pay: const [pay], prefs: prefs);
+      final b = of(d(), oct);
+      expect(b.lines[housing]!.plan!.planned, 100000000);
+      expect(b.lines[housing]!.plan!.later, 50000000);
+      Map<int, int> fill(int free, {Importance Function(int)? importance}) =>
+          assignWithin(b, [housing, food], free, importance: importance);
+      expect(fill(80000000), {housing: 50000000, food: 30000000});
+      expect(fill(90000000), {housing: 60000000, food: 30000000});
+      // What can wait still comes after all of what is a must.
+      expect(
+        fill(
+          80000000,
+          importance: (id) =>
+              id == food ? Importance.canWait : Importance.mustHave,
+        ),
+        {housing: 80000000},
+      );
     });
 
     test('Custom…: every 2 weeks on Mondays and Thursdays', () {

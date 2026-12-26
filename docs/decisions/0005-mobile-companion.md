@@ -1206,7 +1206,7 @@ computer"). No schema change; the change file's form is the same.
   does. The first time, the ledger is kept whole with its log
   (`before-history-cut-….betterbudget` in Backups, never cleared away). The folder's ledger
   shrinks at its next write, not at once.
-- **That cut is gone (0.215.0).** It was off from 0.207.2, since the rule that settles
+- **That cut is gone (0.218.0).** It was off from 0.207.2, since the rule that settles
   crossed answers reads them in this log. Sealed parts ("Writes the size of the change",
   step 4) keep every change until everyone has it, without writing it again.
 - **Answers that crossed, whatever each picked (#865, 0.210.2).** When each device picked
@@ -1709,7 +1709,7 @@ computer. `PhoneStart` now shows that ledger: the first launch takes the folder'
 as its own (`join`), every look after is the cycle, and the phone asks the folder for no
 whole ledger again. Three differences from a computer: (1) `CloudFolder(writesLedger:
 false)`: the phone leaves `Ledger.betterbudget`, which over mobile data is too much to
-send, to the computers (since 0.213.0 it writes one once nobody has for 8 days); (2) the copy kept to restore from before each
+send, to the computers (since 0.217.0 it writes one once nobody has for 8 days); (2) the copy kept to restore from before each
 bring-in is not kept, the folder holds the copies; (3) a row changed two ways, and two
 ledgers that can't be combined, are not asked about yet: the standing is held and the
 figures stay as they were until piece 4's asking window. A folder that never answers
