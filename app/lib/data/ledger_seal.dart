@@ -97,6 +97,33 @@ Future<List<String>> ledgerTables(
     r['name'] as String,
 ];
 
+/// Takes the change log out of [file], a copy of the ledger made for a shared
+/// folder, and the room it took. Its rows, and so its digest and seal, stay.
+/// The numbers of the log's changes go on from where they were.
+Future<void> dropChangeLog(File file, Uint8List? key) async {
+  final less = File('${file.path}.less.tmp');
+  if (less.existsSync()) await less.delete();
+  try {
+    final db = sqlite3.open(file.path);
+    try {
+      if (key != null) applyCipherKey(db, key);
+      withoutKeyInErrors(() {
+        // A copy nobody else has yet: cut short, it is made again. So nothing
+        // is written to be able to go back, and what's left is written once.
+        db.execute('PRAGMA journal_mode = OFF');
+        db.execute('DELETE FROM $changeLogTable');
+        db.execute('VACUUM INTO ?', [less.path]);
+      });
+    } finally {
+      db.close();
+    }
+    await file.delete();
+    await less.rename(file.path);
+  } finally {
+    if (less.existsSync()) await less.delete();
+  }
+}
+
 /// The rows of [file], a whole ledger that isn't the one the app works in,
 /// read without changing it. A null [key] reads it plain (tests).
 Future<LedgerRows> readLedgerRows(File file, Uint8List? key) async {

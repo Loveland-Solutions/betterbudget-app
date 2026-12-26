@@ -210,6 +210,7 @@ void main() {
     store.asking.value = (
       asks: asks,
       from: 'Tom’s Mac',
+      differ: false,
       apart: false,
       notOnComputer: 0,
       otherChanges: 0,
@@ -246,6 +247,7 @@ void main() {
     store.asking.value = (
       asks: asks,
       from: 'Tom’s Mac',
+      differ: false,
       apart: false,
       notOnComputer: 0,
       otherChanges: 0,
@@ -259,6 +261,26 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('phone-asking-line')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('ask-save')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ask-not-now')));
+    await tester.pumpAndSettle();
+    // Held differently with nobody having changed them on both (#865): on
+    // the line, and on the page.
+    store.asking.value = (
+      asks: asks,
+      from: 'Tom’s Mac',
+      differ: true,
+      apart: false,
+      notOnComputer: 0,
+      otherChanges: 0,
+      mineDigest: null,
+      digest: 'd2',
+    );
+    await tester.pumpAndSettle();
+    const differ = 'Your devices don’t match on 2 purchases';
+    expect(find.text(differ), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('phone-asking-line')));
+    await tester.pumpAndSettle();
+    expect(find.text(differ), findsOneWidget);
   }, tags: 'picture');
 
   testWidgets('a snack bar from the page underneath doesn’t lie over Save on '
@@ -310,6 +332,7 @@ void main() {
         ),
       ],
       from: 'Tom’s Mac',
+      differ: false,
       apart: false,
       notOnComputer: 0,
       otherChanges: 0,
@@ -341,6 +364,7 @@ void main() {
     store.asking.value = (
       asks: const <Ask>[],
       from: null,
+      differ: false,
       apart: true,
       notOnComputer: 3,
       otherChanges: 0,

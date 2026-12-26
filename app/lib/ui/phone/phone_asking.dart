@@ -8,7 +8,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/phone_sync.dart' show PhoneAsking;
-import '../../domain/combine.dart' show Ask, AskKind, AskSide, Pick;
+import '../../domain/combine.dart' show Ask, AskKind, AskSide, Pick, askedAbout;
 import '../../domain/money.dart';
 import '../language.dart';
 import '../theme.dart';
@@ -36,6 +36,11 @@ class PhoneAskingLine extends StatelessWidget {
           child: Text(
             asking.apart
                 ? t.phoneApartTitle
+                : asking.differ
+                ? t.ledgerDifferTitle(
+                    asking.asks.length,
+                    askedAbout(asking.asks),
+                  )
                 : t.phoneAskLine(asking.asks.length),
             style: onest(14, color: Mid.ink, height: 1.3),
           ),
@@ -121,7 +126,12 @@ class _AsksPageState extends State<_AsksPage> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 children: [
                   Text(
-                    t.phoneAskTitle(widget.asking.asks.length),
+                    widget.asking.differ
+                        ? t.ledgerDifferTitle(
+                            widget.asking.asks.length,
+                            askedAbout(widget.asking.asks),
+                          )
+                        : t.phoneAskTitle(widget.asking.asks.length),
                     style: onest(21, weight: 600, height: 1.25),
                   ),
                   const SizedBox(height: 6),

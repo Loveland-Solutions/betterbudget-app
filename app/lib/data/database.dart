@@ -2049,6 +2049,18 @@ class AppDatabase extends _$AppDatabase {
     'SELECT COALESCE(MIN(seq), 0) AS n FROM $changeLogTable',
   ).getSingle()).read<int>('n');
 
+  /// The last change dropped from the log ([compactChanges]); 0 when none
+  /// was. What came up to it is in the folder's ledger and nowhere else for
+  /// whoever hasn't read it.
+  Future<int> logCutAt() async {
+    final first = await customSelect(
+      'SELECT op, before FROM $changeLogTable ORDER BY seq LIMIT 1',
+    ).getSingleOrNull();
+    if (first == null) return 0;
+    return cutOfNote(first.read<String>('op'), first.read<String?>('before')) ??
+        0;
+  }
+
   /// Whether an erase, a restore, or the undo of one is in the log after
   /// [seq]: the whole ledger is another one since.
   Future<bool> actedSince(int seq) async => (await customSelect(

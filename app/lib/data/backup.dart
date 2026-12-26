@@ -7,7 +7,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../domain/ledger.dart' show LedgerData;
 import '../domain/since_backup.dart';
-import '../domain/sync.dart' show SyncKeys, actErase, actRestore;
+import '../domain/sync.dart' show SyncKeys, actErase, actRestore, parseSaved;
 import 'database.dart';
 import 'encryption.dart';
 import 'keys.dart';
@@ -542,7 +542,7 @@ class Backups {
         }
         return RestoreCandidate(
           file: file,
-          madeAt: _madeAt(File(path)),
+          madeAt: await _writtenAt(copy, path) ?? _madeAt(File(path)),
           transactions: ledger.txns.length,
           accounts: ledger.balanceSheetAccounts.length,
           sourceKeyBind: sourceKeyBind,
@@ -941,6 +941,17 @@ class Backups {
   Future<List<File>> fromFolder() => _files(
     RegExp('^$fromFolderPrefix\\d{8}-\\d{6}\\.(?:sqlite|betterbudget)\$'),
   );
+
+  /// When the ledger a shared folder holds was written, as the ledger itself
+  /// says: the file's own time is when it was last copied or downloaded, and
+  /// what was changed since it was written isn't in it (#865). Null for any
+  /// other file, and for one changed after it was sealed.
+  static Future<DateTime?> _writtenAt(AppDatabase copy, String path) async {
+    if (_basename(path) != ledgerFileName) return null;
+    final state = await copy.sealState();
+    if (state.seal != state.digest) return null;
+    return parseSaved(await copy.preference(SyncKeys.saved)).at;
+  }
 
   /// From the time in the file's name when it has one (every copy the app
   /// makes does), otherwise when the file was last changed.

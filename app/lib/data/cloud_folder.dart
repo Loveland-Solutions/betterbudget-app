@@ -322,7 +322,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     this.wait = const Duration(seconds: 5),
     this.writesLedger = true,
     this.cutsBySize = false,
-    this.ledgerEvery = Duration.zero,
+    this.ledgerEvery = const Duration(days: 1),
   }) : super(const CloudFolderState()) {
     // Any write to the ledger, the app's own scheduling included: what was
     // worked out about it no longer holds.
@@ -343,9 +343,10 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   final FolderIo io;
 
   /// Whether this member writes the folder's whole ledger (`Ledger.betterbudget`).
-  /// A phone doesn't (#526 piece 3): over mobile data a whole ledger is too
-  /// much to send, and the computers keep it. It still writes its change file
-  /// and takes in the others'. The one write a phone on its own makes when
+  /// A phone leaves it to the computers (#526 piece 3), to spare its mobile
+  /// data: it writes one only when nobody has for [phoneEvery], as in a
+  /// household of phones, whose lists would otherwise never end (#865; owner,
+  /// 2026-12-26), or for a day while two devices don't match. It still writes its change file and takes in the others'. The one write a phone on its own makes when
   /// it moves its ledger to a folder (#534 piece 4) is [keepIn]'s
   /// `writeWhole`.
   final bool writesLedger;
@@ -362,6 +363,10 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// the ledger is for a new device, one that was away, and cutting the log,
   /// and none of those needs the last hours in it.
   Duration ledgerEvery;
+
+  /// How long the folder's ledger must have stood before a phone writes it
+  /// ([writesLedger]): a computer in use writes it at least once in that time.
+  static const phoneEvery = inUse;
 
   /// How long after the last change the ledger is written: a run of edits
   /// makes one write, not one each.
@@ -454,6 +459,20 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   int? get seenOfMine => _seenOfMine;
   int? _seenOfMine;
 
+  /// The last of this computer's own changes the folder's ledger holds: what
+  /// comes after it goes when that ledger takes this one's place. It can be a
+  /// day behind what the others have applied (#865).
+  /// None of them, when the ledger there is another one: it can still say
+  /// how far it had come with the one it took the place of.
+  int get heldOfMine => _otherLedger ? 0 : theirs?.look.applied[_computer] ?? 0;
+  var _otherLedger = false;
+
+  /// Whether the change file of the computer that wrote the folder's ledger
+  /// hasn't come down yet, as of the last look: it is always written first,
+  /// and holds what that computer changed since (#865).
+  bool get writerAwaited => _writerAwaited;
+  var _writerAwaited = false;
+
   /// How far the folder's ledger alone can be trusted with this computer's
   /// changes (#865). Kept in `cloud-folder`.
   var _settled = const Settled();
@@ -511,6 +530,10 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// What is asked about a row changed two ways, while it is: none once
   /// the folder stands otherwise (answered here, or the other's answer
   /// came in).
+  ///
+  /// [asksDiffer]: about what the two hold differently though neither has a
+  /// change the other lacks, not about a thing changed on both.
+  bool get asksDiffer => asks.isNotEmpty && (_plan?.differs ?? false);
   List<Ask> get asks {
     final plan = _plan;
     if (plan == null ||
@@ -1026,6 +1049,9 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     final path = value.path!;
     _ledgerTries.clear();
     _changesTries.clear();
+    // What the choice replaces is the folder's ledger with everything the
+    // others changed since it was written, which can be a day's (#865).
+    final kept = await _keepWhatIsThere(path, now);
     // On change files, "keep this computer's" is a choice over everything
     // the others changed that isn't here: each of their rows is written
     // down as changed from their version to this computer's, so they take
@@ -1110,22 +1136,12 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       state = await db.syncState();
       await _publish(path, me, state, (await db.sealState()).shared, now);
     }
-    File? kept;
-    var over = const <String, int>{};
-    FolderStat? expected;
-    expected = await io.stat(path, fileName);
-    if (expected != null) {
-      final found = await _read(path);
-      kept = await backups.keepFromFolder(
-        found?.copy ?? await _copyOut(path),
-        now,
-      );
-      over = found?.look.computers.counters ?? over;
-    }
+    final expected = await io.stat(path, fileName);
     // A member that doesn't write the folder's ledger has no such choice.
     assert(writesLedger, 'keepMine writes the folder’s whole ledger');
     final there = await _read(path);
     final theirsDigest = there?.look.digest;
+    final over = there?.look.computers.counters ?? const <String, int>{};
     _askAbout = null;
     // Whole only on the older look: on change files the choice went out as
     // this computer's changes, and the others apply those.
@@ -1146,6 +1162,49 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       undoable: state.applied.isEmpty,
     );
   });
+
+  /// Keeps the folder's ledger in the app's backups, as it would read with
+  /// the changes in the others' files made on it: what [keepMine] is about to
+  /// replace. Null when there is none.
+  Future<File?> _keepWhatIsThere(String path, DateTime now) async {
+    if (await io.stat(path, fileName) == null) return null;
+    final found = await _read(path);
+    if (found == null || found.look.applied.isEmpty) {
+      return backups.keepFromFolder(found?.copy ?? await _copyOut(path), now);
+    }
+    final files = [
+      for (final f in await readChangeFiles(
+        io,
+        path,
+        backups.dataKey,
+        scratch: await _changesLook(),
+        butComputer: await _computerId(),
+        afterSeq: found.look.applied,
+        ledger: found.look.ledger,
+        seen: _changeFiles,
+      ))
+        if (f.header.ledger == found.look.ledger &&
+            f.header.schema <= backups.db.schemaVersion)
+          f,
+    ];
+    if (!files.any(
+      (f) => f.changes.any((c) => !c.isApplied && !c.isMarker && c.act == null),
+    )) {
+      return backups.keepFromFolder(found.copy, now);
+    }
+    final caughtUp = File('${(await _agreedFile()).path}-since.tmp');
+    try {
+      await found.copy.copy(caughtUp.path);
+      makeChangesOn(caughtUp, backups.dataKey, files);
+      return await backups.keepFromFolder(caughtUp, now);
+    } catch (e) {
+      // The ledger there is kept all the same.
+      debugPrint('The others’ changes couldn’t be put in the copy: $e');
+      return backups.keepFromFolder(found.copy, now);
+    } finally {
+      if (caughtUp.existsSync()) await caughtUp.delete();
+    }
+  }
 
   /// Takes [keepMine] back: the file it replaced is in the folder again,
   /// and the two are asked about again, whatever the counts say (this
@@ -1202,14 +1261,27 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         if (found == null) {
           // Unreadable. This computer's own write cut short is written
           // again; anything else is waited for.
-          if (!_writingMark && !replaceUnreadable) {
+          final mend =
+              !_writingMark &&
+              !replaceUnreadable &&
+              await _mayMend(path, stat, now);
+          if (!_writingMark && !replaceUnreadable && !mend) {
             return (standing: FolderStanding.arriving, replaced: null);
           }
-          final kept = replaceUnreadable
-              ? await backups.keepFromFolder(await _copyOut(path), now)
-              : null;
-          await _put(path, now, over: const {}, expected: stat, whole: true);
-          return (standing: FolderStanding.ok, replaced: kept);
+          final kept = _writingMark
+              ? null
+              : await backups.keepFromFolder(await _copyOut(path), now);
+          await _put(
+            path,
+            now,
+            over: const {},
+            expected: stat,
+            // On change files the others' changes since come in as ever.
+            whole:
+                !mend && (await backups.db.syncState()).applied.isEmpty ||
+                replaceUnreadable,
+          );
+          return (standing: FolderStanding.ok, replaced: mend ? null : kept);
         }
         // A whole file is there: no write of this computer's was cut short.
         if (_writingMark) {
@@ -1318,6 +1390,39 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         _seen = null;
       }
     }
+  }
+
+  /// Whether the folder's ledger, which can't be read, may be written afresh
+  /// by this member: another's write of it was cut short (an app closed on a
+  /// phone halfway) and that one hasn't come back to it. Only once it has
+  /// stood a day, and only when every change file there opens with this key
+  /// and is of this ledger (a ledger under another key would come with files
+  /// under it) and nothing this member hasn't read was cut from one.
+  Future<bool> _mayMend(String path, FolderStat stat, DateTime now) async {
+    final db = backups.db;
+    final state = await db.syncState();
+    if (!_stoodAt(stat.modified, now, _aDay)) return false;
+    if (state.applied.isEmpty) return false;
+    final unreadable = <String>[];
+    final files = await readChangeFiles(
+      io,
+      path,
+      backups.dataKey,
+      scratch: await _changesLook(),
+      butComputer: await _computerId(),
+      afterSeq: state.applied,
+      unreadable: unreadable,
+      ledger: state.ledger,
+      seen: _changeFiles,
+    );
+    return unreadable.isEmpty &&
+        files.isNotEmpty &&
+        files.every(
+          (f) =>
+              f.header.ledger == state.ledger &&
+              f.header.schema <= db.schemaVersion &&
+              f.header.firstSeq <= (state.applied[f.header.computer] ?? 0) + 1,
+        );
   }
 
   /// What the folder's ledger has that this computer's lacks, when the two
@@ -1454,6 +1559,11 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       now,
       act: act == null || act.undone ? null : act.act,
     );
+    // The window says the version not kept is in Backups: the other's too,
+    // which a phone keeps no copy of.
+    if (plan.differs && picks != null) {
+      await backups.keepFromFolder(seen.theirs.copy, now);
+    }
     try {
       if (plan.found.ops.isNotEmpty ||
           plan.found.resolutions.isNotEmpty ||
@@ -1572,12 +1682,12 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     // say differently are two ledgers, and nothing of either is folded into
     // the other (step 5 tells an erase apart and asks in its own words).
     var ledger = state.ledger;
+    _otherLedger =
+        ledger != null && theirs.ledger != null && theirs.ledger != ledger;
     if (ledger == null && theirs.ledger != null) {
       ledger = theirs.ledger;
       await db.setPreference(SyncKeys.ledger, ledger);
-    } else if (ledger != null &&
-        theirs.ledger != null &&
-        theirs.ledger != ledger) {
+    } else if (_otherLedger) {
       return (standing: FolderStanding.apart, replaced: null);
     }
     // Written whole there by the older look (a computer's first write after
@@ -1628,6 +1738,18 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       if (seenOfMine == null || had < seenOfMine) seenOfMine = had;
     }
     _seenOfMine = seenOfMine;
+    final writer = theirs.savedBy;
+    final wrote = theirs.applied[writer] ?? 0;
+    // Not for ever: the file may have been taken out of the folder. One in use
+    // has written the ledger again by then.
+    _writerAwaited =
+        now.difference(theirs.savedAt ?? found.modified) <= inUse &&
+        writer != null &&
+        writer != me &&
+        wrote > 0 &&
+        !files.any(
+          (f) => f.header.computer == writer && f.header.lastSeq >= wrote,
+        );
     var held = false;
     // The folder's ledger doesn't hold another's changes up to its cut: the
     // one kind of [held] the catch-up below can't go past.
@@ -1991,20 +2113,28 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       // Written afresh when it lacks something this one holds, but not for
       // every change (the change files carry each): one that stands a day is
       // new enough.
-      final old =
-          now.difference(theirs.savedAt ?? found.modified).abs() >= ledgerEvery;
+      final stood = now.difference(theirs.savedAt ?? found.modified).abs();
+      final old = stood >= ledgerEvery;
       // Not for a setting each keeps its own of, or two computers that hold
       // another would write over each other's at every look.
       final rowsDiffer =
           theirs.digest != mine.digest &&
           !(theirs.shared == mine.shared &&
               sameApplied(theirs.applied, vector));
+      // An older one came to lie over the one this log was cut by (two
+      // written at once, a version put back): what was cut is in no file
+      // there, and this member may be the only one who knows. Whoever would
+      // join now couldn't.
+      final cutBelow = (theirs.applied[me] ?? 0) < await db.logCutAt();
       // Not before the change file is out, which says so first.
-      if (writesLedger &&
+      // Two phones that don't match have no computer to write it, and it is
+      // what the question between them is read from.
+      if ((writesLedger || stood >= phoneEvery || apart && old || cutBelow) &&
           !_publishHeld &&
           (apart && !sameApplied(theirs.applied, vector) ||
               rowsDiffer &&
                   (old ||
+                      cutBelow ||
                       _ledgerNow ||
                       apart ||
                       // Whoever sets up from the folder now would start from
@@ -2801,10 +2931,13 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// minutes of looks: one still coming down after a long time away has
   /// stopped changing by then, so one that lacks what this computer has
   /// was put back older (#451).
-  bool _folderStood(FolderTheirs found, DateTime now, Duration wait) {
+  bool _folderStood(FolderTheirs found, DateTime now, Duration wait) =>
+      _stoodAt(found.modified, now, wait);
+
+  bool _stoodAt(DateTime modified, DateTime now, Duration wait) {
     final stood = _folderSince;
-    if (stood == null || stood.modified != found.modified) {
-      _folderSince = (modified: found.modified, since: now);
+    if (stood == null || stood.modified != modified) {
+      _folderSince = (modified: modified, since: now);
       return false;
     }
     return now.difference(stood.since).abs() >= wait;
@@ -2924,6 +3057,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     await dir.create(recursive: true);
     final computer = await _computerId();
     _name ??= await access.computerName();
+    final ours = (await db.syncState()).ledger;
     final token = whole ? '$computer|${fileStamp(now)}|${newLedgerId()}' : null;
     final made = File(
       '${dir.path}/for-folder-${fileStamp(now)}.$ledgerExtension.tmp',
@@ -2940,12 +3074,20 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           name: _name,
           at: now,
           over: over,
-          applied: theirs?.applied ?? const {},
+          // Another ledger's (this one is put in its place) say nothing of
+          // what this one holds.
+          applied: theirs == null || theirs.ledger != ours && ours != null
+              ? const {}
+              : theirs.applied,
           ledger: theirs?.ledger,
           wholeToken: token,
         );
         _mine = null;
         await db.copyTo(made.path);
+        // The log goes to the others in the change file, and nothing reads
+        // the one in here: a device that takes this ledger starts its own
+        // (#865).
+        await dropChangeLog(made, backups.dataKey);
         final look = await lookAtLedger(made, backups.dataKey);
         sealed = look.sealed;
         wrote = look.digest;

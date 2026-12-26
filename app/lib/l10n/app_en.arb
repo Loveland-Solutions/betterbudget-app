@@ -8624,6 +8624,18 @@
       }
     }
   },
+  "phoneCatchingUp": "Amounts are from {date} {time}. Newer changes are still coming.",
+  "@phoneCatchingUp": {
+    "description": "Phone app, at the top of a page in place of phoneFromMacToday: this phone was just set up from the folder's ledger, which can be a day old, and the changes made since are still coming. {date} reads 2026.10.06, {time} 21:40, when that ledger was written.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "phoneFromMacOn": "From your computer {date} {time}",
   "@phoneFromMacOn": {
     "description": "Phone app, under the heading: when the figures were last copied from the Mac, on an earlier day. {date} reads 2026.10.06, {time} 21:40.",
@@ -9599,6 +9611,15 @@
   "@ledgerRestoreMacAsks": {
     "description": "Under the ticked checkbox ledgerRestoreKeepOnFolder, on a Mac only. “Use This Folder” is the button ledgerUseThisFolder."
   },
+  "ledgerRestoreNotIncluded": "Changes made after {when} aren’t in this file and won’t be brought here.",
+  "@ledgerRestoreNotIncluded": {
+    "description": "Computer, on the card that asks before restoring the ledger file from a shared folder, while sharing it is not ticked. {when} is the date and time the file was written, once a day; what was changed since is in other files of the folder.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "ledgerBringLedgerTitle": "Bring this ledger here?",
   "@ledgerBringLedgerTitle": {
     "description": "Title of the restore dialog when the file picked is the ledger kept in a synced folder, not a backup."
@@ -10399,6 +10420,26 @@
   "ledgerBothDeleteAnyway": "Delete it anyway",
   "@ledgerBothDeleteAnyway": {
     "description": "Button on a transaction this computer deleted and the other changed, which stays in the ledger with the change: deletes it after all, on both computers."
+  },
+  "ledgerDifferTitle": "{what, select, transaction{{count, plural, =1{Your devices don’t match on 1 purchase} other{Your devices don’t match on {count} purchases}}} assigned{{count, plural, =1{Your devices don’t match on 1 assigned amount} other{Your devices don’t match on {count} assigned amounts}}} other{Your devices don’t match on {count} things}}",
+  "@ledgerDifferTitle": {
+    "description": "Title of the question ledgerRowsTitle, on a computer and a phone, when nobody changed these on both: the devices hold them differently. {what} is transaction, assigned, or both.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerDifferBody": "Choose which to keep. The other is saved in Backups.",
+  "@ledgerDifferBody": {
+    "description": "Under ledgerDifferTitle."
+  },
+  "phoneDiffers": "This phone and another device don’t match.",
+  "@phoneDiffers": {
+    "description": "Phone app, under the heading, while this phone and another device hold something differently and nobody has been asked which is right yet."
   },
   "ledgerRowsTitle": "{count, plural, =1{One thing was changed on both computers} other{{count} things were changed on both computers}}",
   "@ledgerRowsTitle": {
@@ -13045,9 +13086,9 @@
   "@phoneApartTitle": {
     "description": "Phone app, title of the question when the two ledgers can’t be combined."
   },
-  "phoneApartBody": "{count, plural, =0{The folder’s ledger can be kept. Nothing made on this phone is lost.} =1{The folder’s ledger can be kept. 1 entry made on this phone isn’t on a computer yet and would be lost.} other{The folder’s ledger can be kept. {count} entries made on this phone aren’t on a computer yet and would be lost.}}",
+  "phoneApartBody": "{count, plural, =0{The folder’s ledger can be kept. Nothing made on this phone is lost.} =1{The folder’s ledger can be kept. 1 entry made on this phone isn’t in it and would go from this phone.} other{The folder’s ledger can be kept. {count} entries made on this phone aren’t in it and would go from this phone.}}",
   "@phoneApartBody": {
-    "description": "Phone app, under phoneApartTitle. {count} is how many entries made on this phone no computer has taken in.",
+    "description": "Phone app, under phoneApartTitle. {count} is how many entries made on this phone the folder’s ledger lacks.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -13062,13 +13103,13 @@
   "@phoneProblemAnswer": {
     "description": "Kept in the phone's Recent problems when the answers to the question phoneAskTitle couldn't be made."
   },
-  "phoneApartBodyOther": "The folder’s ledger can be kept. Changes made on this phone that no computer has taken in yet, such as assigned amounts, would be lost.",
+  "phoneApartBodyOther": "The folder’s ledger can be kept. Changes made on this phone that aren’t in it, such as assigned amounts, would go from this phone.",
   "@phoneApartBodyOther": {
-    "description": "Phone app, under phoneApartTitle when only changes besides entries are unapplied."
+    "description": "Phone app, under phoneApartTitle when the folder’s ledger lacks only changes besides entries."
   },
-  "phoneApartBodyMore": "{count, plural, =1{The folder’s ledger can be kept. 1 entry and other changes made on this phone aren’t on a computer yet and would be lost.} other{The folder’s ledger can be kept. {count} entries and other changes made on this phone aren’t on a computer yet and would be lost.}}",
+  "phoneApartBodyMore": "{count, plural, =1{The folder’s ledger can be kept. 1 entry and other changes made on this phone aren’t in it and would go from this phone.} other{The folder’s ledger can be kept. {count} entries and other changes made on this phone aren’t in it and would go from this phone.}}",
   "@phoneApartBodyMore": {
-    "description": "Phone app, under phoneApartTitle when entries and other changes are unapplied.",
+    "description": "Phone app, under phoneApartTitle when the folder’s ledger lacks entries and other changes.",
     "placeholders": {
       "count": {
         "type": "int"

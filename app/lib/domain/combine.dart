@@ -187,6 +187,13 @@ class Ask {
   final String? currency;
 }
 
+/// What a question is about, for its title: purchases, assigned amounts, or
+/// some of each.
+String askedAbout(List<Ask> asks) {
+  final kinds = {for (final a in asks) a.kind};
+  return kinds.length > 1 ? 'both' : kinds.single.name;
+}
+
 /// What a transaction's rows (by table) say, as the person reads them,
 /// with names from [names].
 AskSide describeTransaction(Map<String, List<Row>> rows, LedgerRows names) {

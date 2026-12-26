@@ -12,6 +12,7 @@ import 'package:betterbudget/data/cloud_folder.dart';
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/ledger.dart' show AccountType;
 import 'package:betterbudget/data/demo_seed.dart';
+import 'package:betterbudget/data/ledger_seal.dart' show lookAtLedger;
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -1087,7 +1088,11 @@ void main() {
             .listSync()
             .whereType<File>()
             .singleWhere((f) => f.path.contains('from-folder-'));
-        expect(await kept.readAsBytes(), theirs);
+        final there = await File('${dir.path}/theirs').writeAsBytes(theirs);
+        expect(
+          (await lookAtLedger(kept, null)).digest,
+          (await lookAtLedger(there, null)).digest,
+        );
       });
 
       // On change files the choice went out to the other computer the
@@ -1474,6 +1479,15 @@ void main() {
       await comeBackToTheFront();
       await tester.runAsync(() async {
         await otherCloud.check(today, fresh: true);
+        // It leaves the folder's ledger to this one, as a phone does, so it
+        // is the one that asks.
+        otherCloud.dispose();
+        otherCloud = CloudFolder(
+          otherBackups,
+          access: _OtherAccess(),
+          writesLedger: false,
+        );
+        await otherCloud.load(today);
         final last = await db.lastChangeSeq();
         final data = await db.loadLedger();
         int account(String name) =>
@@ -1717,6 +1731,11 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('restore-not-included')),
+        findsOneWidget,
+      );
+      await drawing(tester, 'bring_ledger_not_shared');
       await press(find.byKey(const ValueKey('restore-confirm')));
       expect(dialogs.openedOn, isEmpty);
       expect(find.textContaining('Restored the copy from'), findsOneWidget);

@@ -906,8 +906,19 @@ String _signed(int minor, Currency currency) =>
 /// When the figures came from the computer. Gold once they aren't today's:
 /// older figures look the same as fresh ones otherwise.
 class _FromMac extends StatelessWidget {
-  const _FromMac({required this.made, required this.today});
+  const _FromMac({
+    required this.made,
+    required this.today,
+    this.catchingUp = false,
+    this.differs = false,
+  });
   final DateTime made;
+
+  /// The latest changes are still coming ([PhoneSnapshot.catchingUp]).
+  final bool catchingUp;
+
+  /// It and another device don't match ([PhoneSnapshot.differs]).
+  final bool differs;
   final DateTime today;
 
   /// Nothing has come in for more than a day (#765): the owner's phone took
@@ -923,6 +934,20 @@ class _FromMac extends StatelessWidget {
     if (behind(made, today)) {
       return Text(
         t.phoneBehindSince(shortDate(made)),
+        key: const ValueKey('from-mac'),
+        style: onest(14, weight: 600),
+      );
+    }
+    if (catchingUp) {
+      return Text(
+        t.phoneCatchingUp(fullDate(made), _clock(made)),
+        key: const ValueKey('from-mac'),
+        style: onest(14, weight: 600),
+      );
+    }
+    if (differs) {
+      return Text(
+        t.phoneDiffers,
         key: const ValueKey('from-mac'),
         style: onest(14, weight: 600),
       );
@@ -2311,7 +2336,12 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                       Text(t.planBudget, style: onest(20, weight: 600)),
                       if (!snapshot.onItsOwn) ...[
                         const SizedBox(height: 4),
-                        _FromMac(made: snapshot.madeAt, today: today),
+                        _FromMac(
+                          made: snapshot.madeAt,
+                          today: today,
+                          catchingUp: snapshot.catchingUp,
+                          differs: snapshot.differs,
+                        ),
                       ],
                     ],
                   ),
@@ -7379,7 +7409,12 @@ class _AccountsScreenState extends State<_AccountsScreen> {
           if (!snapshot.onItsOwn)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _FromMac(made: snapshot.madeAt, today: widget.now()),
+              child: _FromMac(
+                made: snapshot.madeAt,
+                today: widget.now(),
+                catchingUp: snapshot.catchingUp,
+                differs: snapshot.differs,
+              ),
             ),
           if (data != null && data.balanceSheetAccounts.isNotEmpty) ...[
             _netWorth(t, data, backups: store.backupActs != null),
