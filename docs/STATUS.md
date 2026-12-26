@@ -259,12 +259,18 @@ session loses the statement balance.
 - **Run:** `cd app && flutter run -d macos`, or build with `flutter build macos --debug`
   and open `app/build/macos/Build/Products/Debug/BetterBudget.app`.
 - **Rebuild and relaunch** (from `app/`): the owner runs a Release build signed by the
-  company team (44H5SLX8KR), so build that, then quit and open it: `flutter build macos
-  --release --config-only && xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner
-  -configuration Release -derivedDataPath build/macos-company -allowProvisioningUpdates
-  -destination 'platform=macOS,arch=arm64' build && pkill -f
-  "BetterBudget.app/Contents/MacOS"; open
-  build/macos-company/Build/Products/Release/BetterBudget.app`. The first step writes
+  company team (44H5SLX8KR), open from `build/macos-company`. Never build into that
+  folder: replacing the files of an open app can crash it (#863). Build into
+  `build/macos-next`: `flutter build macos --release --config-only && xcodebuild
+  -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release
+  -derivedDataPath build/macos-next -allowProvisioningUpdates
+  -destination 'platform=macOS,arch=arm64' build`. Only once that succeeds, quit the app
+  (`osascript -e 'quit app "BetterBudget"'`) and check that it has gone
+  (`pgrep -f "BetterBudget.app/Contents/MacOS"` prints nothing). Then put the new one in
+  the old one's place and open it: `P=Build/Products/Release; mkdir -p
+  build/macos-company/$P && rm -rf build/macos-company/$P/BetterBudget.app && ditto
+  build/macos-next/$P/BetterBudget.app build/macos-company/$P/BetterBudget.app && open
+  build/macos-company/$P/BetterBudget.app`. The first step writes
   pubspec's version where Xcode reads it (without it the app keeps the last version
   written); without `-destination`, xcodebuild lists the Macs and builds nothing.
 - **App data:** `~/Library/Containers/com.lovelandsolutions.betterbudget/Data/Library/Application Support/com.lovelandsolutions.betterbudget/Ledger.betterbudget`
