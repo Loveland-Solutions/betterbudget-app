@@ -2748,6 +2748,15 @@ class _SumLines extends StatelessWidget {
               hue: p.exchanged > 0 ? Mid.green : null,
               key: 'sum-exchanged',
             ),
+          // What reconcile adjustments did to the accounts (#902).
+          if (p.adjusted != 0)
+            line(
+              p.adjusted > 0 ? '+' : '−',
+              t.startBalanceAdjustments,
+              p.adjusted.abs(),
+              hue: p.adjusted > 0 ? Mid.green : null,
+              key: 'sum-adjusted',
+            ),
           if (sum.given != 0)
             line(
               '−',

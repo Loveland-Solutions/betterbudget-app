@@ -84,7 +84,9 @@ void main() {
       expect(one.balanceOf(a.id), was.balanceOf(a.id), reason: a.name);
     }
 
-    expect((await backups.beforeOneBudget()).map((f) => f.path), [copy.path]);
+    // By name: Windows writes the same path with either slash.
+    String name(File f) => f.path.split(RegExp(r'[/\\]')).last;
+    expect((await backups.beforeOneBudget()).map(name), [name(copy)]);
     final before = AppDatabase(NativeDatabase(copy));
     addTearDown(before.close);
     final kept = await before.loadLedger();

@@ -1380,6 +1380,91 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('a row changed to a transfer the other account\'s opening '
+      'balance counts is offered to come out of it (#890)', (tester) async {
+    final db = await pumpLedger(tester);
+    await tester.tap(find.text('Khan Savings').first);
+    await tester.pumpAndSettle();
+    await openEntry(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, '2026.09.16'),
+      '08.30',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'New transaction — payee'),
+      'ATM',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Category'),
+      'Household',
+    );
+    await tester.enterText(find.widgetWithText(TextField, '₮0.00'), '50000');
+    Future<void> save() async {
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    Future<int> cash() => tester
+        .runAsync(() async {
+          final data = await db.loadLedger();
+          final a = data.accounts.values.firstWhere(
+            (a) => a.name == 'Cash wallet',
+          );
+          return data.summaryFor(a.id).working;
+        })
+        .then((v) => v!);
+    await save();
+    await tester.pump(const Duration(seconds: 20));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    final before = await cash();
+    final atm = find.text('ATM', skipOffstage: false);
+    await reveal(tester, atm);
+    await tester.pumpAndSettle();
+    await tester.tap(atm);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Household'),
+      '→ Cash wallet',
+    );
+    await save();
+    expect(
+      find.textContaining(
+        'Changes saved · it’s dated on or before the opening balance of Cash '
+        'wallet (₮86,500 on 09.01), which already counts it',
+      ),
+      findsOneWidget,
+    );
+    expect(await cash(), before + 5000000);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Take it out of the opening balance'));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Opening balance now ₮36,500 on 08.29'), findsOneWidget);
+    expect(await cash(), before);
+    Future<void> undo() async {
+      await tester.runAsync(() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await undo();
+    expect(await cash(), before + 5000000);
+    await undo();
+    expect(await cash(), before);
+    await tidy(tester, db);
+  });
+
   testWidgets('Change the amount… opens on a reconciled split, whose lines '
       'must add up, and on a transfer reconciled on one side only', (
     tester,

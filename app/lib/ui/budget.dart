@@ -1526,6 +1526,7 @@ class _BudgetPageState extends State<_BudgetPage> {
               p.hadBefore != 0 ||
               p.added != 0 ||
               p.exchanged != 0 ||
+              p.adjusted != 0 ||
               p.assigned != 0 ||
               p.overspent != 0 ||
               p.loose != 0)
