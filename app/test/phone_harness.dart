@@ -22,6 +22,7 @@ import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/keys.dart';
 import 'package:betterbudget/data/ledger_file.dart';
 import 'package:betterbudget/data/phone_ledger.dart';
+import 'package:betterbudget/data/setup_finish.dart' show HadCorrected;
 import 'package:betterbudget/data/phone_sync.dart';
 import 'package:betterbudget/data/problem_log.dart';
 import 'package:betterbudget/domain/since_backup.dart';
@@ -632,7 +633,20 @@ class FakeSource implements PhoneLedgerSource {
   List<String?> get members => opened;
 
   @override
-  Future<void> keepScheduled(DateTime now) async {}
+  Future<void> keepScheduled(DateTime now, {String? safetyNetName}) async {}
+
+  @override
+  Future<void> keepRight(DateTime now, {String? safetyNetName}) async {}
+
+  /// What the app put right as the ledger opened (#881).
+  List<HadCorrected> corrected = [];
+
+  @override
+  List<HadCorrected> takeCorrected() {
+    final out = corrected;
+    corrected = [];
+    return out;
+  }
 
   @override
   Future<PhoneBackups?> backups(DateTime now) async => null;

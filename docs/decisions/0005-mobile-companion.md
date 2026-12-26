@@ -1213,7 +1213,7 @@ computer"). No schema change; the change file's form is the same.
   log is kept whole until that is fixed: `CloudFolder.cutsBySize` is false in the app and
   true in the cut's own tests. The 45-day cut above it is unchanged. The cost: a large log
   stays large, and is written twice at every save.
-- **Answers that crossed, whatever each picked (#865, 0.209.2).** When each device picked
+- **Answers that crossed, whatever each picked (#865, 0.210.2).** When each device picked
   the *other's* version, the two swapped and both said they were up to date: an answer
   was written down only as "the other's version → the chosen one", which says nothing
   changed when the other's is the one chosen. Now one that gives this device's version up

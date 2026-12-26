@@ -27,6 +27,7 @@ import 'package:betterbudget/ui/schemes.dart';
 import 'package:betterbudget/ui/theme.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'drawings/recorder.dart';
@@ -34,6 +35,51 @@ import 'phone_harness.dart';
 
 void main() {
   setUpPhoneTests();
+
+  testWidgets('the title is whole on a narrow phone, beside All accounts and '
+      'beside an account with its menu (#883)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int long;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      long = await db.addAccount(
+        name: 'Khan Bank everyday spending',
+        type: AccountType.asset,
+      );
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+      size: const Size(360, 720),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    void whole() => expect(
+      tester
+          .renderObject<RenderParagraph>(find.text('Ledger').first)
+          .didExceedMaxLines,
+      isFalse,
+    );
+    RenderParagraph picked(String name) => tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byKey(const ValueKey('register-account')),
+        matching: find.text(name),
+      ),
+    );
+    await tester.tap(find.text('Ledger').last);
+    await tester.pumpAndSettle();
+    whole();
+    expect(picked('All accounts').didExceedMaxLines, isFalse);
+    store.registerRequest.value = long;
+    await tester.pumpAndSettle();
+    whole();
+    expect(picked('Khan Bank everyday spending').didExceedMaxLines, isTrue);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('with two budgets the phone has the switcher above its tabs: '
       'Business opens on its own setup, and Household '

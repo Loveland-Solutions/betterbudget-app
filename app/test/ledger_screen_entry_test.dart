@@ -465,7 +465,7 @@ void main() {
     ) async {
       final db = await pumpLedger(tester);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Search payee, memo, amount'),
+        find.widgetWithText(TextField, 'Payee, memo, amount'),
         'Altan',
       );
       await tester.pumpAndSettle();
@@ -506,10 +506,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
     (tester) async {
       final db = await pumpLedger(tester);
-      final search = find.widgetWithText(
-        TextField,
-        'Search payee, memo, amount',
-      );
+      final search = find.widgetWithText(TextField, 'Payee, memo, amount');
       bool searching() => tester.widget<TextField>(search).focusNode!.hasFocus;
       await chord(tester, LogicalKeyboardKey.keyF, meta: true);
       await tester.pumpAndSettle();
@@ -1562,7 +1559,7 @@ void main() {
       findsOneWidget,
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'Search payee, memo, amount'),
+      find.widgetWithText(TextField, 'Payee, memo, amount'),
       'cloth',
     );
     await tester.pumpAndSettle();

@@ -4737,25 +4737,72 @@ class WordsMn extends Words {
   String get planSumExchanged => 'Валют сольсон';
 
   @override
-  String get settingsHadBefore => 'Төсөв эхлэхэд байсан мөнгө';
+  String get planSumAdded => 'Нэмсэн дансууд';
 
   @override
-  String settingsHadBeforeHintOn(String date) {
-    return 'Төсөв $date-с хойш орж ирсэн орлого болон тэр өдөр танд байсан, энд бичсэн мөнгийг ашиглана.';
+  String budgetUsesAll(String left, String was) {
+    return 'Таны төсөв одоо дансанд тань байгаа бүх мөнгийг ашиглана. Танд хуваарилаагүй $left байна, $was биш.';
   }
 
   @override
-  String get settingsHadBeforeHintOff =>
-      'Төсөв анх мөнгө хуваарилсан өдрөөс хойш орж ирсэн орлого болон тэр өдөр танд байсан, энд бичсэн мөнгийг ашиглана.';
-
-  @override
-  String settingsHadBeforeSet(String amount) {
-    return 'Төсөв эхлэхэд байсан мөнгө: $amount';
+  String budgetUsesAllOver(String over) {
+    return 'Таны төсөв одоо дансанд тань байгаа бүх мөнгийг ашиглана. Төсөв $over-өөр хэт хуваарилагдсан байна.';
   }
 
   @override
-  String get settingsHadBeforeCleared =>
-      'Төсөв эхлэхэд байсан мөнгийг ашиглахаа больсон';
+  String budgetUsesAllOf(String budget, String left, String was) {
+    return '$budget: төсөв одоо дансанд байгаа бүх мөнгийг ашиглана. Хуваарилаагүй $left байна, $was биш.';
+  }
+
+  @override
+  String budgetUsesAllOverOf(String budget, String over) {
+    return '$budget: төсөв одоо дансанд байгаа бүх мөнгийг ашиглана. Төсөв $over-өөр хэт хуваарилагдсан байна.';
+  }
+
+  @override
+  String budgetFixedIn(String twice, String left, String was) {
+    return 'BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа тооцсон байсан. Танд хуваарилаагүй $left байна, $was биш.';
+  }
+
+  @override
+  String budgetFixedInOver(String twice, String over) {
+    return 'BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа тооцсон байсан. Таны төсөв $over-өөр хэт хуваарилагдсан байна.';
+  }
+
+  @override
+  String budgetFixedOut(String twice, String left, String was) {
+    return 'BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа хассан байсан. Танд хуваарилаагүй $left байна, $was биш.';
+  }
+
+  @override
+  String budgetFixedOutOver(String twice, String over) {
+    return 'BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа хассан байсан. Таны төсөв $over-өөр хэт хуваарилагдсан байна.';
+  }
+
+  @override
+  String budgetFixedInOf(String budget, String twice, String left, String was) {
+    return '$budget: BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа тооцсон байсан. Танд хуваарилаагүй $left байна, $was биш.';
+  }
+
+  @override
+  String budgetFixedInOverOf(String budget, String twice, String over) {
+    return '$budget: BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа тооцсон байсан. Энэ төсөв $over-өөр хэт хуваарилагдсан байна.';
+  }
+
+  @override
+  String budgetFixedOutOf(
+    String budget,
+    String twice,
+    String left,
+    String was,
+  ) {
+    return '$budget: BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа хассан байсан. Танд хуваарилаагүй $left байна, $was биш.';
+  }
+
+  @override
+  String budgetFixedOutOverOf(String budget, String twice, String over) {
+    return '$budget: BetterBudget-ийн алдаанаас болж $twice-ийг хоёр удаа хассан байсан. Энэ төсөв $over-өөр хэт хуваарилагдсан байна.';
+  }
 
   @override
   String get planSumFromPay => 'Өмнөх орлогын үеийн үлдэгдэл';
@@ -8651,59 +8698,15 @@ class WordsMn extends Words {
   }
 
   @override
-  String get setupStepMoney => 'Мөнгө';
+  String get walkStepEmergency => 'Гэнэтийн зардлын мөнгө';
 
   @override
-  String get setupMoneyHeading => 'Өнөөдөр дансанд тань байгаа мөнгө';
-
-  @override
-  String get setupMoneyLine =>
-      'Таны төсөв өнөөдрөөс хойш орж ирэх орлогыг ашиглана. Одоо байгаа мөнгөө ч ашиглах бол энд нэмээрэй.';
-
-  @override
-  String setupHadAll(String amount) {
-    return 'Бүгдийг нь: $amount';
-  }
-
-  @override
-  String get setupHadPart => 'Зарим хэсгийг нь';
-
-  @override
-  String get setupHadNone => 'Огт ашиглахгүй';
-
-  @override
-  String setupHadUses(String amount) {
-    return 'Таны төсөв энэ $amount-г бас ашиглана. Дараа нь Тохиргооны «Төсөв эхлэхэд байсан мөнгө» хэсэгт өөрчилж болно.';
-  }
-
-  @override
-  String get setupHadNoneLine =>
-      'Таны төсөв зөвхөн өнөөдрөөс хойш орж ирэх орлогыг ашиглана.';
-
-  @override
-  String get setupFromAccounts => 'Таны данснаас';
-
-  @override
-  String get setupOwedNote =>
-      'Зээлийн карт, зээлийн өр энд хасагдахгүй. Тус бүрийн төлбөр Төсөв хуудсанд ангилал болно.';
-
-  @override
-  String get setupEmergencyQ =>
+  String get walkEmergency =>
       'Энэ мөнгөний аль нэг хэсгийг гэнэтийн зардалд зориулж хадгалдаг уу?';
 
   @override
-  String setupEmergencyHint(String name) {
-    return 'Энэ нь таны «$name»-д орох тул төсөв үүнийг зарцуулахаар санал болгохгүй.';
-  }
-
-  @override
-  String setupEmergencyMore(String amount) {
-    return 'Энэ нь таны төсвийн ашиглах мөнгөнөөс их тул төсөв $amount дутуу эхэлнэ.';
-  }
-
-  @override
-  String setupFinishAssign(String amount, String name) {
-    return '$name-д $amount хуваарилаад тохиргоог дуусгах';
+  String walkEmergencyWhy(String name) {
+    return 'Энэ нь «$name» ангилалд орох тул та санамсаргүй зарцуулахгүй.';
   }
 
   @override
@@ -8784,11 +8787,6 @@ class WordsMn extends Words {
       'Мөнгө орж ирэхэд доорх «Ангиллуудыг дүүргэх» нь ангилал бүрд мөнгийг нь өгнө.';
 
   @override
-  String setupHadMore(String amount) {
-    return 'Энэ нь өнөөдөр таны дансанд байгаагаас $amount-аар их тул төсөв байхгүй мөнгөөр эхэлнэ.';
-  }
-
-  @override
   String get phoneWalkAssign =>
       'Одоо ангилал бүрд мөнгийг нь өгөөрэй: нэгийг нь товшоод «Ангиллыг дүүргэх» нь төлөвлөсөн дүнг нь өгнө.';
 
@@ -8856,9 +8854,6 @@ class WordsMn extends Words {
   String get phoneOtherWays => 'Эхлэх өөр арга';
 
   @override
-  String get phoneSetupHadType => 'Төсөв үүнээс хэдийг ашиглахыг бичнэ үү.';
-
-  @override
   String get phoneNoRegularPayToast =>
       'Тогтмол орлогогүй: апп үүнийг асуухгүй. Өөрчлөхийн тулд Төсөв дээрх Орлого дээр дарна уу.';
 
@@ -8868,11 +8863,6 @@ class WordsMn extends Words {
   @override
   String get setupSaveInHint =>
       'Таны Аюулгүйн сан энэ валютаар хадгалагдах бөгөөд төсөв эхлээд үүгээр тоолно.';
-
-  @override
-  String setupMoneyHeadingOn(String date) {
-    return '$date-ны өдөр таны дансанд байсан мөнгө';
-  }
 
   @override
   String setupHadFollows(String start, String from, String end) {
@@ -9115,16 +9105,6 @@ class WordsMn extends Words {
   @override
   String phoneBackInAccounts(String name) {
     return '$name Данс руу буцаж орлоо';
-  }
-
-  @override
-  String settingsHadBeforeSetLeft(String amount, String left) {
-    return 'Төсөв эхлэхэд байсан мөнгө: $amount · Хуваарилаагүй мөнгө одоо $left';
-  }
-
-  @override
-  String settingsHadBeforeIn(String currency) {
-    return 'Төсөв эхлэхэд байсан мөнгө, $currency-р';
   }
 
   @override
@@ -9562,11 +9542,6 @@ class WordsMn extends Words {
   @override
   String accountMoveHadUp(String budget, String amount) {
     return '$budget-н «Төсөв эхлэхэд байсан мөнгө» $amount-аар нэмэгдэнэ: $budget эхлэхэд энэ дансанд тэр мөнгө байсан.';
-  }
-
-  @override
-  String accountMoveHadTyped(String budget, String had, String amount) {
-    return '$budget-н «Төсөв эхлэхэд байсан мөнгө» Тохиргоонд бичсэнээр $had хэвээр үлдэнэ, гэвч $budget эхлэхэд энэ дансанд $amount байсан. Хэрэв өөрчлөх бол Тохиргооны Төсөв хэсэгт өөрчилнө үү.';
   }
 
   @override
@@ -10270,7 +10245,8 @@ class WordsMn extends Words {
   String get barsTitle => 'Төсөөлсөн үлдэгдэл*';
 
   @override
-  String get barsNote => '*Төсөвт тусгасан зарцуулалтаар тооцсон';
+  String get barsNote =>
+      '*Төсвөөр тооцсон. «Хэрэгцээгээр зарцуулах» мөнгө бүгд зарцуулагдана.';
 
   @override
   String barsAheadMonths(int count) {

@@ -68,7 +68,7 @@ import '../domain/payee_rules.dart' show PayeeBefore, PayeeRuleInfo, Remembered;
 import '../domain/phone.dart';
 import '../domain/money.dart' show Currency;
 import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
-import '../domain/setup.dart' show SetupKeys;
+import '../domain/setup.dart' show SetupKeys, inSetup;
 import '../domain/sync.dart'
     show PersonAct, SyncKeys, actOp, appliedMarkerOp, sharedRowId;
 import 'account_edit.dart';
@@ -262,9 +262,12 @@ class PhoneNotTheBill extends PhoneRowAct {
 /// (#528): a typed amount, Assign what's planned (the plan's) or Clear
 /// (0), written the way the computer writes it.
 class PhoneAssign extends PhoneRowAct {
-  const PhoneAssign(this.category, this.amount);
+  const PhoneAssign(this.category, this.amount, {this.passes});
   final int category;
   final int amount;
+
+  /// The first step (`WalkKeys`) this answers, passed in the same change.
+  final String? passes;
 }
 
 /// Money moved between two categories' Assigned this period (#528); a
@@ -384,25 +387,13 @@ class PhoneBudgetBy extends PhoneRowAct {
   final int? schedule;
 }
 
-/// Setup ends with Money you have's answers (#475, #534): [had], what the
-/// budget uses of each currency's money in the accounts; [emergency], in
-/// the budget's own currency, assigned to the Safety net, made as
-/// [safetyNetName] when there is none. `finishSetup`, the computer's too.
+/// Setup ends (#475, #534), the budget using all of the money in the
+/// accounts, with a Safety net made as [safetyNetName] when there is none. `finishSetup`, the computer's too.
 class PhoneFinishSetup extends PhoneRowAct {
-  const PhoneFinishSetup({
-    required this.had,
-    required this.emergency,
-    required this.safetyNetName,
-    this.follows = const {},
-    this.saveIn,
-  });
-  final Map<Currency, int> had;
-  final int emergency;
+  const PhoneFinishSetup({required this.safetyNetName, this.saveIn});
   final String safetyNetName;
 
-  /// The currencies whose money follows the accounts (#618), and the one
-  /// picked to save in (#616): `finishSetup`'s.
-  final Set<Currency> follows;
+  /// The currency picked to save in (#616): `finishSetup`'s.
   final Currency? saveIn;
 }
 
@@ -740,7 +731,15 @@ abstract class PhoneLedgerSource {
   /// phone on its own has no computer to do it, so one left closed past a
   /// payday would have nothing waiting after it. Run when the ledger is
   /// opened or read again, at most once an hour. Never throws.
-  Future<void> keepScheduled(DateTime now) async {}
+  /// Then [keepRight].
+  Future<void> keepScheduled(DateTime now, {String? safetyNetName}) async {}
+
+  /// What a newer version does once to the ledger made on this phone, as a
+  /// computer does when it opens: a budget from before uses all the money in
+  /// its accounts (`correctHadBefore`), and one with no Safety net, which
+  /// phones set up before 0.210 may be without, gets it, called
+  /// [safetyNetName]. Never throws.
+  Future<void> keepRight(DateTime now, {String? safetyNetName}) async {}
 
   /// How the copies stand for the Backups page (#534 piece 3): the daily
   /// copy's, after making today's if it is due, and when Back up to… last
@@ -872,6 +871,10 @@ abstract class PhoneLedgerSource {
   /// popup has none (undo is for what the person here did).
   List<PhoneNews> takeNews() => const [];
 
+  /// The figures of Had before the budget the app put right since the last
+  /// call (#881), said once.
+  List<HadCorrected> takeCorrected() => const [];
+
   /// What the last look found changed on this phone and on another computer
   /// both, and waits to be asked about (#526 piece 4, part 3): nothing comes
   /// in until it is answered.
@@ -945,6 +948,7 @@ class PhoneSync implements PhoneLedgerSource {
   AppDatabase? _db;
   CloudFolder? _cloud;
   final _news = <PhoneNews>[];
+  final _corrected = <HadCorrected>[];
   PhoneAsking? _asking;
 
   @override
@@ -954,6 +958,13 @@ class PhoneSync implements PhoneLedgerSource {
   List<PhoneNews> takeNews() {
     final out = [..._news];
     _news.clear();
+    return out;
+  }
+
+  @override
+  List<HadCorrected> takeCorrected() {
+    final out = [..._corrected];
+    _corrected.clear();
     return out;
   }
 
@@ -1054,7 +1065,7 @@ class PhoneSync implements PhoneLedgerSource {
   AppDatabase? _scheduledIn;
 
   @override
-  Future<void> keepScheduled(DateTime now) async {
+  Future<void> keepScheduled(DateTime now, {String? safetyNetName}) async {
     final db = _db;
     if (_closed || db == null) return;
     final last = _scheduledAt;
@@ -1071,6 +1082,23 @@ class PhoneSync implements PhoneLedgerSource {
       await db.ensurePlanBills(now);
     } catch (e) {
       debugPrint('Scheduling paydays and bills on the phone failed: $e');
+    }
+    await keepRight(now, safetyNetName: safetyNetName);
+  }
+
+  @override
+  Future<void> keepRight(DateTime now, {String? safetyNetName}) async {
+    final db = _db;
+    if (_closed || db == null) return;
+    try {
+      _corrected.addAll(await correctHadBefore(db, now));
+      if (safetyNetName == null) return;
+      final data = await db.loadLedger();
+      if (!inSetup(data.viewOfBudget(null))) {
+        await ensureSafetyNet(db, data, safetyNetName);
+      }
+    } catch (e) {
+      debugPrint('Putting the budget right on the phone failed: $e');
     }
   }
 
@@ -1332,6 +1360,11 @@ class PhoneSync implements PhoneLedgerSource {
     // As the computer's: written as changes, its undo takes back those
     // rows; a whole replace takes the saved file back.
     var changes = done.changes;
+    try {
+      changes = await correctRestored(db, changes, now);
+    } catch (e) {
+      debugPrint('Correcting Had before the budget failed: $e');
+    }
     Future<void> flip(File whole) async {
       final ran = changes;
       if (ran != null) {
@@ -1904,7 +1937,7 @@ class PhoneSync implements PhoneLedgerSource {
         );
       case PhoneNotTheBill():
         return _notTheBill(db, act, now);
-      case PhoneAssign(:final category, :final amount):
+      case PhoneAssign(:final category, :final amount, :final passes):
         final data = await db.loadLedger();
         // The budget open on this phone (#675).
         data.viewing = (id: data.openHere);
@@ -1922,7 +1955,7 @@ class PhoneSync implements PhoneLedgerSource {
           amount,
           today: today,
         );
-        Future<List<BudgetAmount>> write() async {
+        Future<List<BudgetAmount>> write() => db.transaction(() async {
           final before = await db.setBudgetAmount(
             category,
             start,
@@ -1931,8 +1964,9 @@ class PhoneSync implements PhoneLedgerSource {
             rows: rows,
           );
           await _writeBegan(db, began);
+          if (passes != null) await db.setPreference(passes, 'yes');
           return before;
-        }
+        });
 
         var before = await write();
         return (
@@ -1940,6 +1974,7 @@ class PhoneSync implements PhoneLedgerSource {
           undo: () async {
             await db.restoreBudgetAmounts(category, start, end, before);
             await _writeBegan(db, began, back: true);
+            if (passes != null) await db.setPreference(passes, null);
             return again();
           },
           redo: () async {
@@ -2613,22 +2648,12 @@ Future<PhoneActed> actOnSetup(
           return again();
         },
       );
-    case PhoneFinishSetup(
-      :final had,
-      :final emergency,
-      :final safetyNetName,
-      :final follows,
-      :final saveIn,
-    ):
+    case PhoneFinishSetup(:final safetyNetName, :final saveIn):
       final done = await finishSetup(
         db,
-        had: had,
-        // The Safety net is the first budget's (Savings is its only).
-        emergency: budget == null ? emergency : 0,
         budget: budget,
         today: dateOnly(now),
         safetyNetName: safetyNetName,
-        follows: follows,
         saveIn: saveIn,
       );
       return (

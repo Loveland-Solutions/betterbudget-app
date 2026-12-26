@@ -468,7 +468,14 @@ void main() {
               ),
             ),
           );
-          await Future<void>.delayed(const Duration(milliseconds: 400));
+          // A slower machine takes longer to load the demo ledger, so wait
+          // until its pages show, as pumpLedger does.
+          final settings = find.byKey(const ValueKey('settings'));
+          for (var waited = 0; waited < 10000; waited += 100) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+            await tester.pump();
+            if (waited >= 300 && settings.evaluate().isNotEmpty) break;
+          }
         });
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('settings')));

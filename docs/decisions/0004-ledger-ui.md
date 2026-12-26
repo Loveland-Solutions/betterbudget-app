@@ -8086,7 +8086,8 @@ Spending tab). The owner picked **B** ("let's do B").
     here." **The word is uses** (owner, 2026-11-22, on "counts": "Counts towards
     what?"). Under the answers: "Your budget will use these ₮3,600,000 as well."
   - **All of it** (the cash and bank total of the Accounts step, picked to begin with: a
-    default, not a required choice), **Part of it** with an amount, **None of it**;
+    default, not a required choice), **Part of it** with an amount, **None of it**
+    (all three gone since 2026-12-26: setup always uses all of it, see the end);
     one per currency. Savings included (the budget expert's pick): the saved part is
     then given its job, so Savings step 1 shows real progress from the first day, and
     spending from a savings account later isn't Over budget.
@@ -8290,7 +8291,8 @@ money on both platforms.
   nothing, red the person can do nothing about, and by paycheck several such periods.
 - **From the code review** (decided along the lines above): All of it follows the
   accounts only while the balances are from before the budget's first day, the case the
-  "Rows you add … change it" line names; balances from inside the first period are kept
+  "Rows you add … change it" line names; (replaced by #881, "The budget uses all
+  the money in the accounts" at the end) balances from inside the first period are kept
   as an amount, as before, since a row typed later counts in the period itself and
   following it too counted it twice. An overdrawn start is its own box in the sum on both
   platforms, coral, "− Overdrawn when the budget began", and when it leaves the result
@@ -10479,6 +10481,8 @@ first; the phone's is below.
   smaller type. Reconcile and "Last reconciled on" moved to the end of the account's title.
 - **"Projected Balance*"** at the top, "*Based on budgeted spending" a little smaller under
   the bars, with "Runs out on 09.03" at the left: all the owner's words and places.
+  Then (2026-12-26, computer and phone): "*Based on budgeted spending. Assumes all “As needed”
+  money is spent.", since the bars take all of it out. Rejected: one sentence for both.
 - **How far ahead is a dropdown**: 1, 3 or 6 months, 1 year, Custom date… (the
   owner's list). It opens on three months. One choice for every account.
 - **Up to three months, a bar is what is left the day before money comes in.** Every date
@@ -10499,6 +10503,41 @@ first; the phone's is below.
     payment covers, on that payment's date. Any payment, however small, used to hide all of
     the card's spending;
   - late pay, and money due to be moved in by today, are in no bar until they are here.
+- **As needed categories at their worst** (owner, 2026-12-25: "Assume that they spend all
+  available money in grocery type budget categories. We want them to be prepared for teh worst
+  case scenario", and 2026-12-26: "you assume i spent all my grocery money"). Everything
+  Available in a category, rolled-over money included, is spent before any more money comes in,
+  and so is the rest of its plan once the period's pay is in. Paid twice a month, all of the
+  month is out before the second pay. "You only budget what you have" (the owner): the days of a
+  new month before its payday are lived on the money already there, so they take what is
+  Available, or those days' share of the plan where less than that is assigned. Rejected: the
+  whole month's plan on the 1st, money that hasn't come yet ("Runs out on 10.01" every month for
+  a household that breaks even).
+- **What the app isn't told is still taken out** (#860, 2026-12-25), on the computer and the
+  phone:
+  - a Safety net with no Paid from, where there are several bank accounts, is taken out of
+    the one with the most room for it before more money comes in, then the next, and the
+    bar's sum still asks for its Account paid from. Always taking it from the account pay
+    goes into would say "Runs out on" in Checking to everyone whose net is in Savings;
+  - a loan with no payment scheduled and no plan comes out each month until nothing is owed,
+    on the days it was last paid: as typed on its line on Savings, else as in the middle one
+    of the last three months, so one extra payment isn't expected again. What is assigned to
+    its category past that still counts as spent;
+  - what a second bank account can't pay itself comes out of the account pay goes into, the
+    day it is needed; so does what its categories are to put aside past what comes in there;
+  - a card or loan comes out of the account that pays it: its category's Paid from, else
+    where its scheduled or last payment came from, else the account pay goes into.
+  A loan's payment and money for a second bank are said "To Car loan", "To Savings", the
+  words a scheduled transfer has. Each budget's accounts pay only for its own. Not known, so
+  not taken out: a loan in another currency.
+- **A card or a loan** (#905, 2026-12-26, the owner's yes to fixing it before the release):
+  both are added as "Credit card or loan", and the bars took a whole car loan out today. A
+  debt nothing was bought on, with a payment that is planned, repeats, is typed on Savings or
+  was made in two months, is a loan: only its payments come out. (One payment made can be a
+  card's, whose purchases weren't entered.) Any other is a card, and all it
+  owes that no payment covers is out today; so is a debt with neither, which can't be told
+  apart. Its kind on Savings, where the person said, comes first. Rejected: a question when
+  the account is added, since how it is used answers it.
 - **A click on a bar shows its sum** in place of the transactions: what there was, each
   thing in and out, what is left. The same bar again, Back to transactions or Esc brings
   the list back with its filter, search and place. A row half typed is saved or discarded
@@ -10806,3 +10845,94 @@ missing. Shown both on the real page, the owner picked **in every bar** ("yep, g
 Make sure it's on windows also"). The words are as they were, a click on them still opens
 the row, and they go once it is confirmed. On the computer (Mac and Windows) and the phone.
 **Rejected:** only in the first bar, as it was.
+
+## Words cut off with room beside them (owner, 2026-12-26, #883)
+
+Built before the owner was asked, then listed and approved ("approved. build it.").
+
+- **The phone's Ledger title is whole** at 360 wide: the account's name takes what is left
+  beside it, and is the one cut when it is long. A blank gap had been taking half the room.
+- **The search box says "Payee, memo, amount"**, not "Search payee, memo, amo…": the
+  magnifying glass already says search, as the Mongolian hint does without the word. A
+  wider box would have made the tabs beside it smaller.
+- **"Add interest rate" fits** on Savings: its column is a little wider.
+
+## The budget uses all the money in the accounts (2026-12-25 and 26, #881)
+
+Setup on 11.03 with ₮800,000 in the bank kept Had before the budget at ₮800,000. The
+bank's file for 11.01 to 11.03 (₮500,000 in, ₮100,000 out) moved the opening balance
+back to ₮400,000, and Left to assign read ₮1,200,000: the same money as Had before and
+as Income. **The owner decided:**
+
+- **A budget already counting twice is corrected without asking.** They first picked a
+  message with a button, then, told it was the app's bug: "Oof, then don't ask. Just fix
+  it."
+- **What it says is Left to assign**, not Had before the budget: "A mistake in
+  BetterBudget counted ₮400,000 twice. You have ₮800,000 left to assign, not
+  ₮1,200,000."
+- **Setup always budgets all of the money.** All of it, Some of it and None of it (#475)
+  are gone from Money you have. On money that isn't theirs or is already promised: "Then
+  you would put that money in a category to keep it safe", and on budgeting only new
+  pay: "Every dollar has a job. If they don't want it in some category, then they should
+  move it to savings."
+- **Had before the budget is gone from Settings, and an account added after setup brings
+  its money into Left to assign** ("yes, do both"). A figure typed there left money out
+  with nothing saying so, or was counted again after an import; but it was also the only
+  way to budget the money in an account added later. This replaces keeping the amount
+  picked for Some of it on show, picked a day earlier.
+
+How it works (`BudgetKeys.hadAll`, `hadOf`, `hadInAccounts`):
+
+- What the budget had is what the bank and cash accounts held the day before it began,
+  and the opening balances dated from then to setup's day. No other row from the first
+  day on is in it, for those count in the period. So a row that comes out of an opening
+  balance (an import, or Take it out of the opening balance) leaves it as it enters
+  Income, undo and redo included.
+- An account added later counts on the day of its opening balance, below zero when it is
+  overdrawn; a credit card or loan doesn't.
+- A new budget given its first money by another budget on its first day counts that money
+  once, as what came in that day (#693).
+- Money moved between two accounts and taken out of only one's opening balance isn't
+  counted twice. A card or loan paid from it owed that much more before.
+- What was moved out of an account deleted since is still in the others, so it stays.
+- The budget begins when setup ends with nothing in the accounts too; one from before
+  that never began does so at the same first launch, or money that came later was left
+  out until something was assigned.
+- A ledger made on a phone and moved to a folder is put right by that phone, for there
+  may be no computer.
+- A budget from before is changed once, at the first launch, whatever it had: setup's
+  amount, a typed figure, or nothing. The popup says the mistake where the difference is
+  money counted twice, else "Your budget now uses all the money in your accounts. You
+  have ₮800,000 left to assign, not ₮500,000." No Undo, for the app did it. After a
+  restore it is done with the restore and nothing is said.
+
+The owner said "it looks good. build it." (2026-12-26) to the drawing below, asked
+together with the words of that second popup, the phone's sum line "Accounts you added",
+and the silence after a restore.
+
+### The emergency money is Budget's first step
+
+With All, Some and None gone, setup's Money you have only asked what is kept for
+emergencies: "Let's not ask this question here. This is what the budget screen is for.
+Does the committee disagree? This feels out of place here." The committee agreed. The
+owner picked **First step on Budget** over leaving it out of the first steps:
+
+- **Setup is Accounts, then Income**, whose button is Finish setup. Money you have is
+  gone, on both platforms (this replaces it in "The first-time walkthrough", "Setup on
+  the phone" and the section on #616 to #618).
+- **Budget's band starts with Emergency money**: "Is any of this money kept for
+  emergencies?", "It goes in Safety net, so you don’t spend it by mistake.", an amount,
+  Not now, and **Assign ₮2,000,000 to Safety net**, which is there once an amount is. The
+  money and the step are one undo.
+- **Which currency do you save in?** (#616), the overdrawn line (#617) and "Rows you add
+  … change it" (#618) are on Accounts, under the totals. The currency on show there is
+  the one used, picked or not.
+- **More than is left to assign** is said in the rows' own words ("Only ₮3,600,000 is
+  left to assign") and let go ahead. (The words were reused, not asked.)
+- Asked only when setup ended with money in the budget's currency, in the first budget,
+  and until the Safety net has some. A budget whose setup asked it isn't asked again
+  (`WalkKeys.asksEmergency`); one left part way on Money you have opens on Income, and
+  the amount typed there is in the step's field.
+- **The Safety net is made when setup ends**, amount or not. A phone with no computer
+  only got one when an amount was typed; one set up before gets it when it opens
+  (`ensureSafetyNet`).
