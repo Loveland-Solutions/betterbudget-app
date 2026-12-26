@@ -3528,19 +3528,31 @@ Had hadInAccounts(
 /// Each account's opening balance: the day it is dated, the day it was true
 /// for, and the rows taken out of it, from the settings kept with it.
 typedef _Openings =
-    Map<int, ({DateTime dated, DateTime day, Map<int, int> taken})>;
+    Map<
+      int,
+      ({DateTime dated, DateTime day, String? typed, Map<int, int> taken})
+    >;
 
 _Openings _openings(LedgerData data) {
-  final openings =
-      <int, ({DateTime dated, DateTime day, Map<int, int> taken})>{};
+  final _Openings openings = {};
   for (final t in data.txnsWithPaidOffCards) {
     if (t.scheduled || !_isOpening(data, t)) continue;
     final day = dateOnly(t.date);
     for (final e in t.entries) {
       if (!(data.accounts[e.accountId]?.isBalanceSheet ?? false)) continue;
+      final asOf = openingAsOf(
+        data.prefs[openingAsOfKey(e.accountId)],
+        t.id,
+        day,
+      );
       openings[e.accountId] ??= (
         dated: day,
-        day: openingAsOf(data.prefs[openingAsOfKey(e.accountId)], t.id, day),
+        day: asOf,
+        typed: openingTypedAt(
+          data.prefs[openingTypedKey(e.accountId)],
+          t.id,
+          asOf,
+        ),
         taken: openingTaken(data.prefs[openingTakenKey(e.accountId)], t.id),
       );
     }
@@ -3554,7 +3566,7 @@ bool _stillInside(_Openings openings, TxnData t, EntryData e) {
   final o = openings[e.accountId];
   return o != null &&
       !o.taken.containsKey(t.id) &&
-      !dateOnly(t.date).isAfter(o.day) &&
+      openingHolds(o.day, o.typed, date: t.date, time: t.time) &&
       t.entries.any(
         (x) => openings[x.accountId]?.taken.containsKey(t.id) ?? false,
       );

@@ -76,7 +76,7 @@ String? dateReadBothWays(Sheet sheet, ImportMapping mapping) {
 }
 
 /// New rows the opening balance already holds (dated on or before its
-/// day), and where it would move so today's balance stays: the day before
+/// day, and before it was typed where both times are known), and where it would move so today's balance stays: the day before
 /// them, less what they add. Null when there are none.
 ({List<ImportPlanRow> rows, DateTime date, int amount})? heldByOpening(
   ImportPlan? plan,
@@ -85,9 +85,7 @@ String? dateReadBothWays(Sheet sheet, ImportMapping mapping) {
   if (plan == null || opening == null) return null;
   final rows = [
     for (final p in plan.rows)
-      if (p.fate == ImportFate.add &&
-          !dateOnly(p.row.date).isAfter(opening.asOf))
-        p,
+      if (p.fate == ImportFate.add && opening.holds(p.row.date, p.row.time)) p,
   ];
   if (rows.isEmpty) return null;
   final first = rows

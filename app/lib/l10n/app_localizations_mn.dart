@@ -2621,6 +2621,14 @@ class WordsMn extends Words {
   String get rowsHintCategory => 'Ангилал';
 
   @override
+  String get rowsHintTime => 'Цаг';
+
+  @override
+  String rowsErrorTime(String example) {
+    return 'Цагийг $example хэлбэрээр бичнэ үү';
+  }
+
+  @override
   String get rowsHintDate => 'Огноо';
 
   @override
