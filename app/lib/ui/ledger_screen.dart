@@ -2460,7 +2460,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// the forecast's clicks are withheld rather than refused (#395).
   void _openScheduled(RegisterRow r) {
     // A savings goal's money in the forecast has no row (#418).
-    if (r.txnId == 0) return;
+    if (r.txnId <= 0) return;
     if (_editing != null) {
       if (_editing!.controller.isDirty()) {
         _showFailure(context.t.ledgerSaveOrDiscard);

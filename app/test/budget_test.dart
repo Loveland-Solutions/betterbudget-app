@@ -2755,6 +2755,28 @@ void main() {
         expect(line(amounts: part, rows: [bill()]).plan!.owed, 30000000);
       });
 
+      test('paid late, and the next paid too, neither is still to pay', () {
+        final next = move(
+          DateTime(2026, 10, 30),
+          checking,
+          housing,
+          50000000,
+          plan: housing,
+        );
+        final l = of(
+          ledger(
+            plans: [rent],
+            pay: const [pay],
+            rows: [bill(scheduled: false), next],
+            prefs: {billPaidKey(next.id): '999;;;2026-11-22'},
+          ),
+          oct,
+        ).lines[housing]!;
+        expect((l.plan!.owed, l.plan!.billsLeft), (50000000, false));
+        expect(l.plan!.due, DateTime(2026, 11, 22));
+        expect(l.plan!.unpaidHere, isEmpty);
+      });
+
       test('with no payment waiting, nothing old is asked for', () {
         expect(line().plan!.owed, 0);
       });

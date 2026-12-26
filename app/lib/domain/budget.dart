@@ -287,6 +287,7 @@ class PlanLine {
     this.owed = 0,
     this.later = 0,
     this.bills = const [],
+    this.unpaidHere = const [],
     this.goalLeft = 0,
     this.goalLeftOf,
     this.overrun = 0,
@@ -342,6 +343,9 @@ class PlanLine {
   /// The part of [planned] that is for payments due after this period ends:
   /// Fill categories gives it last (#929).
   final int later;
+
+  /// The bills due in this period with no payment entered (#924).
+  final List<DateTime> unpaidHere;
 
   final CategoryPlan plan;
 
@@ -2861,7 +2865,7 @@ class Budget {
     // Several bills here: the line names the first still to pay, the last
     // once all are.
     final unpaid = billsHere.where(
-      (d) => !paid.contains(d) && !paidAhead.contains(d),
+      (d) => !paidEver.contains(d) && !paidAhead.contains(d),
     );
     final several = billsHere.length > 1 && paid.any(billsHere.contains);
     return PlanLine(
@@ -2900,6 +2904,7 @@ class Budget {
       owed: owed,
       later: later,
       bills: bills.length > 1 ? bills : const [],
+      unpaidHere: counted(due).isAfter(p.end) ? const [] : unpaid.toList(),
     );
   }
 }
