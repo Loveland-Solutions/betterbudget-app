@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-26** · version 0.210.8 · schema v29 · 2040 tests pass
+**Last updated: 2026-12-26** · version 0.210.10 · schema v29 · 2040 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -14,7 +14,7 @@ not for reading unless the owner asks.
 
 **The owner redraws every screen (#831).** The owner, 2026-12-22: "I need to rework every single screen", and "I want every screen meticulously and accurately recreated by you in FigCraft. Then, I will modify it, and we'll put the changes back in." Each session: draw that session's screens from the app as it is now (the demo ledger, never real data), the owner changes them in FigCraft, read back what changed, build it, show it in the app. #831 has the list of screens and the order of the sessions. Session 0 is done (2026-12-22): every screen is drawn, 13 files in the owner's `~/Documents/BetterBudget screens`, with the files as built in "As built, do not edit" inside it. Session 1, the Kit and sidebar, waits on the owner's changes to `01 Kit and sidebar.figcraft`; when they say it's done, run `changes.py` on it and build what changed ([how](../app/tool/figcraft/README.md)). Files 01 to 09 were drawn again the same day with a Mac's spacing (record the computer's screens with `FIGCRAFT_AS=mac`). The Kit holds both Category lists, the entry row's and the one a click on a row's category opens: they do one job and look different, so the owner may draw one for both. The phone's "Setup: Income" (31b) has no drawing yet; add it before session 13. Don't propose layouts of our own for a screen the owner is redrawing.
 
-A payment stays on Budget until it's paid, and Fill categories gives this month's needs before next month's payments (#922, #929, 0.210.8, the owner's yes, 2026-12-26; ADR 0004, "The second round of people using the app"). The owner's other answers are being built in PRs of their own; the store release waits for the sync fix (#865).
+A payment stays on Budget until it's paid, and Fill categories gives this month's needs before next month's payments (#922, #929, 0.210.10, the owner's yes, 2026-12-26; ADR 0004, "The second round of people using the app"). The owner's other answers are being built in PRs of their own; the store release waits for the sync fix (#865).
 
 Income typed by hand is asked about (#877, 0.209.0, the owner's pick, 2026-12-26): "Is this your expected paycheck, or extra money?", with **Extra money** and **Expected paycheck, 09.25** in place of Add, or of Save on the phone. The paycheck takes its payday's place and is counted once; extra money is counted on top and still says who it's from. A row marked as Income is asked about too, and income typed ahead earlier once, on its row (ADR 0004, "Expected paycheck, or extra money?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
