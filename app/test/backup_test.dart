@@ -38,6 +38,65 @@ void main() {
     }
   }
 
+  // What an older version left (#933): a second budget, the one open, with
+  // settings of its own. The file's form is the same, so nothing upgrades it.
+  test('a ledger file with a second budget opens as it was; the copy made '
+      'before the answer has both, and moving it keeps every row', () async {
+    final path = '${dir.path}/betterbudget.sqlite';
+    final business = await db.createBudget('Business');
+    final bank = await db.createAccount(
+      name: 'Business bank',
+      type: AccountType.asset,
+      budget: business,
+    );
+    final fuel = await db.createCategory('Fuel', budget: business);
+    await db.postTransaction(
+      date: DateTime(2026, 9, 10),
+      payee: 'Petrovis',
+      lines: [
+        (accountId: bank, amount: -4000000, cleared: Cleared.cleared),
+        (accountId: fuel, amount: 4000000, cleared: Cleared.uncleared),
+      ],
+    );
+    await db.setPreference(SyncKeys.openBudget, '$business');
+    List<String> rows(LedgerData d) => [
+      for (final t in d.txns)
+        '${t.id} ${t.date} ${t.payee} '
+            '${[for (final e in t.entries) '${e.accountId}:${e.amount}:${e.cleared}']}',
+    ]..sort();
+    final was = await db.loadLedger();
+    await db.close();
+
+    db = AppDatabase(NativeDatabase(File(path)));
+    final opened = await db.loadLedger();
+    expect(opened.budgets.map((b) => b.id), [null, business]);
+    expect(opened.accounts[bank]!.budgetId, business);
+    expect(rows(opened), rows(was));
+
+    final backups = Backups(db);
+    final copy = await backups.keepBeforeOneBudget(today);
+    await db.deleteBudget(business, keep: true);
+    final one = await db.loadLedger();
+    expect(one.budgets, hasLength(1));
+    expect(rows(one), rows(was));
+    for (final a in was.accounts.values) {
+      expect(one.accounts[a.id]!.deleted, a.deleted, reason: a.name);
+      expect(one.balanceOf(a.id), was.balanceOf(a.id), reason: a.name);
+    }
+
+    expect((await backups.beforeOneBudget()).map((f) => f.path), [copy.path]);
+    final before = AppDatabase(NativeDatabase(copy));
+    addTearDown(before.close);
+    final kept = await before.loadLedger();
+    expect(kept.budgets, hasLength(2));
+    expect(rows(kept), rows(was));
+    // The daily clearing leaves it.
+    for (var i = 1; i <= 40; i++) {
+      await backups.runDaily(today.add(Duration(days: i)));
+    }
+    expect(copy.existsSync(), isTrue);
+  });
+
   test('the last copy elsewhere is remembered on this computer', () async {
     final backups = Backups(db);
     final record = File('${dir.path}/copied-elsewhere');

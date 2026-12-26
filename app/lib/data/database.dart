@@ -12,6 +12,7 @@ import '../domain/combine.dart';
 import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
+import '../domain/one_budget.dart';
 import '../domain/pay.dart';
 import '../domain/payee_rules.dart';
 import '../domain/phone.dart';
@@ -738,6 +739,13 @@ typedef DeletedBudget = ({
   List<DeletedCategory> categories,
   Map<String, String?> prefs,
   bool wasOpen,
+
+  /// Moving it in: the days its categories count from now, with what each
+  /// setting was; the amounts written (`noLongerSpent`); and its pay the
+  /// Budget page was viewed by.
+  Map<String, String?> from,
+  List<int> amounts,
+  List<int> periodPay,
 });
 
 /// What [AppDatabase.moveAccountToBudget] did, for an exact undo: each
@@ -4767,7 +4775,8 @@ class AppDatabase extends _$AppDatabase {
   });
 
   /// Deletes budget [id] (#675, piece 6). With [keep], its accounts and
-  /// categories, and so every row, move into the first budget. Without,
+  /// categories, and so every row, move into the first budget, each category
+  /// with what it had left ([countsFromOwnStart], [noLongerSpent]). Without,
   /// its accounts go as Delete on an account takes them (every row only
   /// theirs, a transfer with another budget keeping that side), and its
   /// categories go too; one that still has rows from another budget's
@@ -4783,8 +4792,30 @@ class AppDatabase extends _$AppDatabase {
         final moved = <int>[];
         final gone = <DeletedAccount>[];
         final goneCategories = <DeletedCategory>[];
-        if (keep) {
+        final from = <String, String?>{};
+        final amounts = <int>[];
+        var periodPay = <int>[];
+        final before = keep ? await loadLedger() : null;
+        if (before != null) {
           moved.addAll(own.map((a) => a.id));
+          for (final e in countsFromOwnStart(before, id).entries) {
+            final key = '${BudgetKeys.fromPrefix}${e.key}';
+            from[key] = await preference(key);
+            await setPreference(key, dateKey(e.value));
+          }
+          // The Budget page stays viewed as the first budget's was.
+          periodPay = [
+            for (final p
+                in await (select(paySchedules)..where(
+                      (p) =>
+                          p.definesPeriod.equals(true) &
+                          p.accountId.isIn(moved),
+                    ))
+                    .get())
+              p.id,
+          ];
+          await (update(paySchedules)..where((p) => p.id.isIn(periodPay)))
+              .write(const PaySchedulesCompanion(definesPeriod: Value(false)));
         } else {
           for (final a in own) {
             if (_reconcilable.contains(a.type)) {
@@ -4818,6 +4849,30 @@ class AppDatabase extends _$AppDatabase {
         await (update(budgets)..where((b) => b.id.equals(id))).write(
           BudgetsCompanion(deletedAt: Value(_now)),
         );
+        if (before != null) {
+          for (final a in noLongerSpent(
+            before,
+            await loadLedger(),
+            id,
+            today: DateTime.now(),
+          )) {
+            final row = await _freeId(
+              budgetAmounts,
+              // The same on every device, so two that both answer write one.
+              SharedKey('one-budget', '$id|${a.categoryId}|${dateKey(a.date)}'),
+            );
+            amounts.add(
+              await into(budgetAmounts).insert(
+                BudgetAmountsCompanion.insert(
+                  id: row,
+                  categoryId: a.categoryId,
+                  date: dateKey(a.date),
+                  amountMinor: a.amount,
+                ),
+              ),
+            );
+          }
+        }
         return (
           id: id,
           moved: moved,
@@ -4825,6 +4880,9 @@ class AppDatabase extends _$AppDatabase {
           categories: goneCategories,
           prefs: prefs,
           wasOpen: open == '$id',
+          from: from,
+          amounts: amounts,
+          periodPay: periodPay,
         );
       });
 
@@ -4845,9 +4903,20 @@ class AppDatabase extends _$AppDatabase {
     for (final a in d.accounts.reversed) {
       await undeleteAccount(a);
     }
+    await (delete(budgetAmounts)..where((b) => b.id.isIn(d.amounts))).go();
+    for (final e in d.from.entries) {
+      await setPreference(e.key, e.value);
+    }
+    await (update(paySchedules)..where((p) => p.id.isIn(d.periodPay))).write(
+      const PaySchedulesCompanion(definesPeriod: Value(true)),
+    );
     if (d.wasOpen) await setPreference(SyncKeys.openBudget, '${d.id}');
   });
 
+  /// What Move to budget… did up to 0.210: no page calls it since the app
+  /// has one budget (#933), but an older version still does, and the tests
+  /// of what comes in from one ([refileAcrossBudgets]) make its move with it.
+  ///
   /// Moves account [accountId] into budget [to] (null: the first) with its
   /// whole history (#685, the owner's pick of three, ADR 0004 "Move an
   /// account to another budget"). Each of its rows filed under a category
@@ -5153,6 +5222,36 @@ class AppDatabase extends _$AppDatabase {
     );
   });
 
+  /// Puts an account or category of a budget that is gone into the first
+  /// (#933): one added on a device that hadn't heard the budget was moved or
+  /// deleted. It would be on no page. Every device writes the very same.
+  Future<void> _adoptStrays() async {
+    if (!await hasStrays()) return;
+    final here = selectOnly(budgets)
+      ..addColumns([budgets.id])
+      ..where(budgets.deletedAt.isNull());
+    await (update(accounts)..where(
+          (a) =>
+              a.deletedAt.isNull() &
+              a.budgetId.isNotNull() &
+              a.budgetId.isNotInQuery(here),
+        ))
+        .write(const AccountsCompanion(budgetId: Value(null)));
+  }
+
+  /// [refileAcrossBudgets] when something is in a budget that is gone, as a
+  /// ledger opens.
+  Future<void> refileStrays() async {
+    if (await hasStrays()) await refileAcrossBudgets();
+  }
+
+  /// Whether an account or category is in a budget that is gone.
+  Future<bool> hasStrays() async => (await customSelect(
+    'SELECT 1 FROM accounts WHERE deleted_at IS NULL '
+    'AND budget_id IS NOT NULL AND budget_id NOT IN '
+    '(SELECT id FROM budgets WHERE deleted_at IS NULL) LIMIT 1',
+  ).get()).isNotEmpty;
+
   /// Files a row whose category is another budget's than its account's
   /// under its account's own budget (#719): a row typed on a phone or
   /// another computer before it heard the account was moved (Visa moved to
@@ -5169,6 +5268,7 @@ class AppDatabase extends _$AppDatabase {
   /// others take it; two that both do it write the very same thing.
   /// Returns how many lines were refiled.
   Future<int> refileAcrossBudgets() => transaction(() async {
+    await _adoptStrays();
     final all = {for (final a in await select(accounts).get()) a.id: a};
     final lines = await (select(entries).join([
       innerJoin(transactions, transactions.id.equalsExp(entries.transactionId)),

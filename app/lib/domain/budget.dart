@@ -897,6 +897,24 @@ class Budget {
     return first;
   }
 
+  /// The day the budget began in [c]: its own key, else the budget's, else
+  /// the first amount assigned in it; null before any.
+  static DateTime? firstDayOf(LedgerData whole, Currency c) {
+    final data = whole.budgetView();
+    if (c == currencyOf(data)) return beganOf(data);
+    final stored =
+        data.prefs[BudgetKeys.beganIn(c)] ?? data.prefs[BudgetKeys.began];
+    if (stored != null) return parseDateKey(stored);
+    DateTime? first;
+    for (final b in data.budgetAmounts) {
+      final a = data.accounts[b.categoryId];
+      if (a == null || a.deleted || a.currency != c) continue;
+      final d = dateOnly(b.date);
+      if (first == null || d.isBefore(first)) first = d;
+    }
+    return first;
+  }
+
   /// The spending category a long loan's payments come out of, if any.
   static int? loanCategory(LedgerData data, int loanId) =>
       int.tryParse(data.prefs['${BudgetKeys.loanPrefix}$loanId'] ?? '');

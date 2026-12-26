@@ -1094,6 +1094,110 @@ void main() {
       );
     });
 
+    /// A budget Business with an account, a category and a row, on both.
+    Future<({int budget, int bank, int fuel})> business() async {
+      final budget = await mac.db.createBudget('Business');
+      final bank = await mac.db.createAccount(
+        name: 'Business bank',
+        type: AccountType.asset,
+        budget: budget,
+      );
+      final fuel = await mac.db.createCategory('Fuel', budget: budget);
+      await mac.db.postSimple(
+        accountId: bank,
+        date: tuesday,
+        today: tuesday,
+        payee: 'Petrovis',
+        counterAccountId: fuel,
+        amount: -3000000,
+      );
+      await agree();
+      return (budget: budget, bank: bank, fuel: fuel);
+    }
+
+    Future<void> same() async {
+      expect(
+        (await mac.db.sealState()).digest,
+        (await laptop.db.sealState()).digest,
+      );
+      for (final c in [mac, laptop]) {
+        final data = await c.db.loadLedger();
+        expect(data.budgets, hasLength(1));
+        expect(
+          data.accounts.values.where((a) => !a.deleted && a.budgetId != null),
+          isEmpty,
+        );
+      }
+    }
+
+    test('a budget an older version makes comes across, to be asked about '
+        'here (#933)', () async {
+      await agree();
+      await laptop.db.createBudget('Rental flat');
+      await laptop.cloud.check(tuesday, fresh: true);
+      await bringIn(mac);
+      expect(
+        (await mac.db.loadLedger()).budgets.map((b) => b.name),
+        contains('Rental flat'),
+      );
+    });
+
+    test('an extra budget moved on one, while an older version on the other '
+        'adds an account, a category and a row to it: all of it is in the '
+        'one budget on both (#933)', () async {
+      final b = await business();
+      await mac.db.deleteBudget(b.budget, keep: true);
+      await mac.cloud.check(tuesday, fresh: true);
+      // The laptop hasn't heard.
+      final till = await laptop.db.createAccount(
+        name: 'Till',
+        type: AccountType.asset,
+        budget: b.budget,
+      );
+      final tools = await laptop.db.createCategory('Tools', budget: b.budget);
+      await laptop.db.postSimple(
+        accountId: till,
+        date: tuesday,
+        today: tuesday,
+        payee: 'Hardware shop',
+        counterAccountId: tools,
+        amount: -700000,
+      );
+      await bringIn(laptop);
+      await bringIn(mac);
+      await same();
+      for (final c in [mac, laptop]) {
+        expect(
+          (await bought(c, 'Hardware shop')).entries.map((e) => e.accountId),
+          unorderedEquals([till, tools]),
+        );
+      }
+    });
+
+    for (final other in [true, false]) {
+      test(
+        'an extra budget moved on one and ${other ? 'moved' : 'deleted'} '
+        'on the other at the same time: the two end the same (#933)',
+        () async {
+          final b = await business();
+          await mac.db.deleteBudget(b.budget, keep: true);
+          await laptop.db.deleteBudget(b.budget, keep: other);
+          await mac.cloud.check(tuesday, fresh: true);
+          // Answered the same, there may be nothing to bring in.
+          for (final c in [laptop, mac, laptop]) {
+            if (await c.cloud.check(tuesday, fresh: true) ==
+                FolderStanding.combine) {
+              await c.cloud.bringIn(tuesday);
+            }
+            await c.cloud.check(tuesday, fresh: true);
+          }
+          await same();
+          final data = await mac.db.loadLedger();
+          expect(data.accounts[b.bank]!.deleted, !other);
+        },
+      );
+    }
+
     test('a phone’s entries both took in are in once, and nobody is asked, '
         'nor told', () async {
       await agree();

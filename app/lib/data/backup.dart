@@ -823,6 +823,25 @@ class Backups {
     return file;
   }
 
+  static const oneBudgetPrefix = 'before-one-budget-';
+
+  /// Saves what's here as `before-one-budget-….betterbudget` before a budget
+  /// besides the first is moved into it or deleted (#933), for Restore from…
+  /// later. Never cleared away: it is asked once.
+  Future<File> keepBeforeOneBudget(DateTime now) async {
+    final dir = await folder();
+    if (dir == null) throw StateError('No database file to save');
+    await dir.create(recursive: true);
+    final file = _unused(dir, oneBudgetPrefix, now);
+    await db.copyTo(file.path);
+    return file;
+  }
+
+  /// Those copies, newest first.
+  Future<List<File>> beforeOneBudget() => _files(
+    RegExp('^$oneBudgetPrefix\\d{8}-\\d{6}\\.(?:sqlite|betterbudget)\$'),
+  );
+
   /// Saves what's here as `before-new-ledger-….betterbudget` before a new ledger
   /// replaces it, for undo and for Restore from… later.
   Future<File> saveBeforeNewLedger(DateTime now) async {

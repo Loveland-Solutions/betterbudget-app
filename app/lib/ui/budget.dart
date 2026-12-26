@@ -1648,19 +1648,7 @@ class _BudgetPageState extends State<_BudgetPage> {
             child: Row(
               children: [
                 Text(
-                  // Named while there is more than one budget (#692), in
-                  // the words of the sidebar's switcher and Settings' card.
-                  data.budgets.length < 2
-                      ? t.planBudget
-                      : t.settingsBudgetTitleNamed(
-                          budgetNameOf(
-                            t,
-                            data.budgets.firstWhere(
-                              (b) => b.id == data.viewing?.id,
-                              orElse: () => data.budgets.first,
-                            ),
-                          ),
-                        ),
+                  t.planBudget,
                   key: const ValueKey('budget-title'),
                   style: onest(22, weight: 600, letterSpacing: -0.3),
                 ),

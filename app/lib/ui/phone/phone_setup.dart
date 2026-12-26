@@ -630,10 +630,8 @@ class _PhoneSetupState extends State<_PhoneSetup> with _FormRows<_PhoneSetup> {
   }
 
   /// Which currency is saved in is asked while the bank and cash accounts
-  /// hold more than one (owner, 2026-11-23, #616), in the first budget,
-  /// whose Savings it is (#675).
-  bool get _asksSaveIn =>
-      _data.viewing?.id == null && setupCurrencies(_data).length > 1;
+  /// hold more than one (owner, 2026-11-23, #616).
+  bool get _asksSaveIn => setupCurrencies(_data).length > 1;
 
   /// Under the accounts: what an overdrawn start and balances from before
   /// the budget begins mean for it, then the currency saved in.

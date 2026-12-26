@@ -1,17 +1,13 @@
-// Several budgets on the computer's screen (#675, ADR 0004 "Several budgets
-// in one ledger"): Settings' Budgets card, the switcher at the top of the
-// sidebar once there are two, and an account made going into the budget
-// that's open. On the real screen, as the ledger tests pump it.
+// One budget on the computer's screen (#933, ADR 0004 "One budget"): each
+// budget besides the first is asked about when the app opens. And money
+// exchanged, spent from the category picked on its row (#497). On the real
+// screen, as the ledger tests pump it.
 
 import 'dart:io';
 
 import 'package:betterbudget/data/database.dart';
-import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
-import 'package:betterbudget/domain/pay.dart' show noRegularPayKey;
-import 'package:betterbudget/domain/setup.dart' show SetupKeys;
-import 'package:betterbudget/domain/sync.dart' show SyncKeys;
 import 'package:betterbudget/ui/fit_window.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/register.dart' show CategoryChip;
@@ -88,12 +84,17 @@ void main() {
     });
   }
 
-  /// Lets the database's writes land and the next snapshot draw.
+  /// Lets the database's writes land and the next snapshot draw. The first
+  /// frame is drawn in real time, so what it starts (the question about an
+  /// extra budget, and the write after it) isn't left waiting on the test's
+  /// own clock.
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 3; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await tester.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
       await tester.pumpAndSettle();
     }
   }
@@ -116,42 +117,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Back to the Ledger, where the sidebar lists the accounts (on any other
-  /// page they're folded away, so a check of them would pass for nothing).
-  Future<void> toLedger(WidgetTester tester) async {
-    await tester.tap(find.text('Ledger').first);
-    await tester.pumpAndSettle();
-  }
-
-  /// Settings' New budget…, a name typed, and Enter: the budget opens on
-  /// its own setup.
-  Future<void> makeBudget(WidgetTester tester, String name) async {
-    await openSettings(tester);
-    final button = find.byKey(const ValueKey('settings-budget-new'));
-    await tester.ensureVisible(button);
-    await tester.pumpAndSettle();
-    await tester.tap(button);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('new-budget-name')), name);
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await settle(tester);
-  }
-
-  /// One of setup's Add buttons, a name and an amount, and Add.
-  Future<void> addInSetup(
-    WidgetTester tester,
-    String button,
-    String name,
-    String amount,
-  ) async {
-    await tester.tap(find.byKey(ValueKey(button)));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('setup-name')), name);
-    await tester.enterText(find.byKey(const ValueKey('setup-amount')), amount);
-    await tester.tap(find.byKey(const ValueKey('setup-add')));
-    await settle(tester);
-  }
-
   /// A click whose write and the ledger's answer are both waited for.
   Future<void> press(WidgetTester tester, String key) async {
     await tester.runAsync(() async {
@@ -160,324 +125,6 @@ void main() {
     });
     await settle(tester);
   }
-
-  Future<void> pick(WidgetTester tester, String key) async {
-    await tester.tap(find.byKey(const ValueKey('budget-switcher')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey(key)).last);
-    await settle(tester);
-  }
-
-  String openName(WidgetTester tester) =>
-      tester.widget<Text>(find.byKey(const ValueKey('budget-open-name'))).data!;
-
-  testWidgets('with one budget the sidebar has the switcher too, New '
-      'budget… in it, and Settings lists it as Household, open', (
-    tester,
-  ) async {
-    final db = await pumpLedger(tester);
-    // Owner, 2026-12-01: New budget… was looked for here.
-    expect(find.byKey(const ValueKey('budget-switcher')), findsOneWidget);
-    expect(openName(tester), 'Household');
-    await tester.tap(find.byKey(const ValueKey('budget-switcher')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('budget-new')), findsOneWidget);
-    await drawing(tester, 'budget_switcher_open');
-    // Clicked, it opens the New budget window (it did nothing, owner
-    // 2026-12-01); Cancel closes it with no budget made.
-    await tester.tap(find.byKey(const ValueKey('budget-new')));
-    await tester.pumpAndSettle();
-    expect(find.text('New budget'), findsOneWidget);
-    await drawing(tester, 'budget_new_window');
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(find.text('New budget'), findsNothing);
-    expect(openName(tester), 'Household');
-    await openSettings(tester);
-    final card = find.byKey(const ValueKey('settings-budgets'));
-    expect(card, findsOneWidget);
-    expect(
-      find.descendant(of: card, matching: find.text('Household')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: card, matching: find.text('Open now')),
-      findsOneWidget,
-    );
-    await tidy(tester, db);
-  });
-
-  testWidgets('New budget… makes the budget and opens it on its own setup, '
-      'the switcher above it and none of the household\'s accounts; Undo '
-      'takes it back', (tester) async {
-    final db = await pumpLedger(tester);
-    expect(find.text('TDB Checking'), findsWidgets);
-
-    await makeBudget(tester, 'Business');
-    var data = await stored(tester, db);
-    final business = data.budgets.last;
-    expect(business.name, 'Business');
-    expect(data.prefs[SyncKeys.openBudget], '${business.id}');
-    // Its setup (piece 3), with the way back to the household above it.
-    expect(find.text('Your accounts'), findsOneWidget);
-    expect(find.byKey(const ValueKey('budget-switcher')), findsOneWidget);
-    expect(openName(tester), 'Business');
-    expect(find.text('TDB Checking'), findsNothing);
-    expect(find.text('Khan Savings'), findsNothing);
-    // Its setup's day is its own; the household's setup is untouched.
-    data = await stored(tester, db);
-    expect(data.prefs['budgets.${business.id}.setup.date'], '2026-09-16');
-    expect(data.prefs[SetupKeys.date], isNull);
-
-    await undo(tester);
-    data = await stored(tester, db);
-    expect(data.budgets, hasLength(1));
-    expect(data.prefs[SyncKeys.openBudget], isNull);
-    expect(openName(tester), 'Household');
-    await toLedger(tester);
-    expect(find.text('TDB Checking'), findsWidgets);
-    await tidy(tester, db);
-  });
-
-  testWidgets("an account added in a new budget's setup goes into it, and "
-      "the switcher goes back to the household's accounts", (tester) async {
-    final db = await pumpLedger(tester);
-    await makeBudget(tester, 'Business');
-    final business = (await stored(tester, db)).budgets.last.id;
-
-    await addInSetup(tester, 'setup-add-bank', 'Business checking', '500,000');
-    final data = await stored(tester, db);
-    final made = data.accounts.values.singleWhere(
-      (a) => a.name == 'Business checking',
-    );
-    expect(made.budgetId, business);
-    expect(data.balanceOf(made.id), 50000000);
-    expect(find.text('Business checking'), findsWidgets);
-
-    await pick(tester, 'budget-pick-first');
-    expect(openName(tester), 'Household');
-    await toLedger(tester);
-    expect(find.text('TDB Checking'), findsWidgets);
-    expect(find.text('Business checking'), findsNothing);
-    await tidy(tester, db);
-  });
-
-  testWidgets("a new budget's setup asks nothing of the Safety net, and "
-      'finishing it opens its own Budget page, with no Savings; the '
-      "household's Budget is as it was", (tester) async {
-    final db = await pumpLedger(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('section-budget')));
-    await tester.pumpAndSettle();
-    final today = DateTime(2026, 9, 16);
-    Budget september(LedgerData d) => Budget.of(
-      d,
-      start: DateTime(2026, 9),
-      end: DateTime(2026, 9, 30),
-      today: today,
-    );
-    final before = await stored(tester, db);
-    final household = before.prefs;
-    final homeBefore = september(before);
-    // With one budget the page's heading is just Budget (#692).
-    String heading() =>
-        tester.widget<Text>(find.byKey(const ValueKey('budget-title'))).data!;
-    expect(heading(), 'Budget');
-    await makeBudget(tester, 'Business');
-    final business = (await stored(tester, db)).budgets.last.id!;
-
-    await addInSetup(tester, 'setup-add-bank', 'Business checking', '500,000');
-    await press(tester, 'setup-continue');
-    await press(tester, 'pay-none');
-    await press(tester, 'setup-done');
-    // No question about emergencies on its Budget page: those are Savings',
-    // the household's.
-    expect(find.byKey(const ValueKey('walk-band')), findsOneWidget);
-    expect(find.byKey(const ValueKey('walk-emergency')), findsNothing);
-
-    var data = await stored(tester, db);
-    String? own(String key) => data.prefs['budgets.$business.$key'];
-    expect(own(SetupKeys.done), '1');
-    // All of it follows its accounts (#881).
-    expect(own(BudgetKeys.hadBefore(Currency.mnt)), isNull);
-    expect(own(BudgetKeys.hadFrom(Currency.mnt)), isNotNull);
-    expect(own(BudgetKeys.began), isNotNull);
-    expect(own(noRegularPayKey), '1');
-    // Nothing of the household's moved.
-    for (final key in [
-      BudgetKeys.began,
-      BudgetKeys.currency,
-      SetupKeys.done,
-      noRegularPayKey,
-      BudgetKeys.hadBefore(Currency.mnt),
-      BudgetKeys.hadFrom(Currency.mnt),
-    ]) {
-      expect(data.prefs[key], household[key], reason: key);
-    }
-    // No Safety net made in it.
-    expect(data.inBudget(business).where((a) => a.isCategory), isEmpty);
-
-    // Its Budget page counts only what it has: the 500,000 it had.
-    expect(find.byKey(const ValueKey('budget-switcher')), findsOneWidget);
-    expect(find.text('Savings'), findsNothing);
-    // With two, it names the one open (#692).
-    expect(heading(), 'Budget: Business');
-    final b = september(data..viewing = (id: business));
-    expect(b.notAssigned, 50000000);
-    expect(b.lines, isEmpty);
-
-    // The household's sum is what it was before there was a second budget.
-    await pick(tester, 'budget-pick-first');
-    expect(find.text('Savings'), findsWidgets);
-    expect(heading(), 'Budget: Household');
-    data = await stored(tester, db);
-    final home = september(data..viewing = (id: null));
-    expect(home.notAssigned, homeBefore.notAssigned);
-    expect(home.pools.first.income, homeBefore.pools.first.income);
-    expect(home.lines.keys.toSet(), homeBefore.lines.keys.toSet());
-    await tidy(tester, db);
-  });
-
-  testWidgets('the first budget is renamed in Settings, with undo', (
-    tester,
-  ) async {
-    final db = await pumpLedger(tester);
-    await openSettings(tester);
-    final field = find.descendant(
-      of: find.byKey(const ValueKey('budget-row-first')),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(field, 'Home');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await settle(tester);
-    expect((await stored(tester, db)).prefs[BudgetListKeys.firstName], 'Home');
-
-    await undo(tester);
-    expect((await stored(tester, db)).prefs[BudgetListKeys.firstName], isNull);
-    await tidy(tester, db);
-  });
-
-  testWidgets("Move to budget… is in an account's ⋯ once there are two "
-      'budgets, says what goes with it first, and moves its rows, with '
-      'undo', (tester) async {
-    final db = await pumpLedger(tester);
-    Future<void> openMenu() async {
-      await tester.tap(find.text('TDB Checking').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('account-menu')));
-      await tester.pumpAndSettle();
-    }
-
-    // With one budget there's nowhere to move it.
-    await openMenu();
-    expect(find.byKey(const ValueKey('menu-move-budget')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('account-menu')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('menu-edit')), findsNothing);
-
-    await makeBudget(tester, 'Business');
-    await pick(tester, 'budget-pick-first');
-    await toLedger(tester);
-    var data = await stored(tester, db);
-    final business = data.budgets.last.id!;
-    final checking = data.openAccounts
-        .firstWhere((a) => a.name == 'TDB Checking')
-        .id;
-    final rows = (await stored(tester, db)).txns
-        .where(
-          (t) => !t.scheduled && t.entries.any((e) => e.accountId == checking),
-        )
-        .length;
-    await openMenu();
-    await tester.tap(find.byKey(const ValueKey('menu-move-budget')));
-    await tester.pumpAndSettle();
-    expect(find.text('Move TDB Checking to Business?'), findsOneWidget);
-    await drawing(tester, 'account_move_budget');
-    expect(find.textContaining('Its $rows rows go with it'), findsOneWidget);
-    expect(find.textContaining('Business gets new categories'), findsOneWidget);
-    await press(tester, 'warning-confirm');
-
-    data = await stored(tester, db);
-    expect(data.accounts[checking]!.budgetId, business);
-    for (final t in data.txns) {
-      if (!t.entries.any((e) => e.accountId == checking)) continue;
-      for (final e in t.entries) {
-        final c = data.accounts[e.accountId]!;
-        if (c.type == AccountType.expense) expect(c.budgetId, business);
-      }
-    }
-    expect(find.text('TDB Checking moved to Business'), findsOneWidget);
-
-    await undo(tester);
-    data = await stored(tester, db);
-    expect(data.accounts[checking]!.budgetId, isNull);
-    await tidy(tester, db);
-  });
-
-  testWidgets("money moved from the business's account into the household's "
-      'is spent in the business under the category picked on its row, with '
-      "undo, and is Income on the household's row", (tester) async {
-    final db = await pumpLedger(tester);
-    late int business, work, pay;
-    await tester.runAsync(() async {
-      final data = await db.loadLedger();
-      final home = data.openAccounts.firstWhere(
-        (a) => a.name == 'TDB Checking',
-      );
-      business = await db.createBudget('Business');
-      work = await db.createAccount(
-        name: 'Business bank',
-        type: AccountType.asset,
-        budget: business,
-      );
-      pay = await db.createCategory("Owner's pay", budget: business);
-      await db.postTransaction(
-        date: DateTime(2026, 9, 15),
-        lines: [
-          (accountId: work, amount: -20000000, cleared: Cleared.uncleared),
-          (accountId: home.id, amount: 20000000, cleared: Cleared.uncleared),
-        ],
-      );
-    });
-    await settle(tester);
-    // The household's side: Income.
-    await tester.tap(find.text('TDB Checking').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Income'), findsWidgets);
-
-    await pick(tester, 'budget-pick-$business');
-    await tester.tap(find.text('Business bank').first);
-    await tester.pumpAndSettle();
-    // Money gone to another budget waits for a category too, and the count
-    // beside Ledger has it (#852).
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('waiting-count')),
-        matching: find.text('1'),
-      ),
-      findsOneWidget,
-    );
-    // The row's chip, not the tab of rows waiting, which it now counts.
-    expect(find.byKey(const ValueKey('tab-uncategorized')), findsWidgets);
-    await tester.tap(find.widgetWithText(CategoryChip, 'Not categorized'));
-    await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.text("Owner's pay").last);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await settle(tester);
-    final txn = (await stored(
-      tester,
-      db,
-    )).txns.singleWhere((t) => t.entries.any((e) => e.accountId == work));
-    expect((await stored(tester, db)).prefs[spentAsKey(txn.id)], '$pay');
-    expect(find.text("Owner's pay"), findsWidgets);
-
-    await undo(tester);
-    expect((await stored(tester, db)).prefs[spentAsKey(txn.id)], isNull);
-    await tidy(tester, db);
-  });
 
   testWidgets('money exchanged into dollars is spent from the category '
       'picked on its row, with undo, and Not from a category puts it back '
@@ -607,109 +254,125 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets("Delete… on a budget's row says what it holds and moves its "
-      'accounts into Household by default; Undo brings it back', (
-    tester,
-  ) async {
-    final db = await pumpLedger(tester);
-    late int business, work;
-    await tester.runAsync(() async {
-      business = await db.createBudget('Business');
-      work = await db.createAccount(
-        name: 'Business bank',
-        type: AccountType.asset,
-        budget: business,
-      );
-    });
-    await settle(tester);
-    await openSettings(tester);
-    final delete = find.descendant(
-      of: find.byKey(ValueKey('budget-row-$business')),
-      matching: find.byKey(const ValueKey('budget-delete')),
-    );
-    await tester.ensureVisible(delete);
-    await tester.pumpAndSettle();
-    // The first budget has none: Savings is its.
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('budget-row-first')),
-        matching: find.byKey(const ValueKey('budget-delete')),
-      ),
-      findsNothing,
-    );
-    await tester.tap(delete);
-    await tester.pumpAndSettle();
-    expect(find.text('Delete Business?'), findsOneWidget);
-    expect(find.textContaining('Business bank'), findsWidgets);
-    // Its Delete works only once the name is typed (#788).
-    await tester.tap(find.byKey(const ValueKey('budget-delete-go')));
-    await tester.pumpAndSettle();
-    expect(find.text('Delete Business?'), findsOneWidget);
-    await tester.enterText(
-      find.byKey(const ValueKey('budget-delete-name')),
-      'Busines',
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('budget-delete-go')));
-    await tester.pumpAndSettle();
-    expect(find.text('Delete Business?'), findsOneWidget);
-    await tester.enterText(
-      find.byKey(const ValueKey('budget-delete-name')),
-      'Business',
-    );
-    await tester.pumpAndSettle();
-    await press(tester, 'budget-delete-go');
-    var data = await stored(tester, db);
-    expect(data.budgets.length, 1);
-    expect(data.accounts[work]!.budgetId, isNull);
-    expect(data.accounts[work]!.deleted, isFalse);
+  Finder ask(String name) => find.text('Move $name into Household?');
 
-    await undo(tester);
-    data = await stored(tester, db);
-    expect(data.budgets.length, 2);
-    expect(data.accounts[work]!.budgetId, business);
+  /// A budget [name] with one account in it, as an older version makes it.
+  Future<(int, int)> extra(
+    WidgetTester tester,
+    AppDatabase db,
+    String name,
+  ) async => (await tester.runAsync(() async {
+    final id = await db.createBudget(name);
+    final bank = await db.createAccount(
+      name: '$name bank',
+      type: AccountType.asset,
+      budget: id,
+    );
+    await db.postOpeningBalance(
+      accountId: bank,
+      date: DateTime(2026, 9, 1),
+      balance: 50000000,
+    );
+    return (id, bank);
+  }))!;
+
+  testWidgets('one budget is asked nothing, and there is no budget box in '
+      'the sidebar nor a Budgets card in Settings (#933)', (tester) async {
+    final db = await pumpLedger(tester);
+    expect(find.byKey(const ValueKey('extra-budget-ask')), findsNothing);
+    expect(find.text('Household'), findsNothing);
+    await openSettings(tester);
+    expect(find.text('Budgets'), findsNothing);
     await tidy(tester, db);
   });
 
-  testWidgets("The budget menu's trash icon opens Delete for that budget; "
-      'typing its name and Enter deletes it (#788)', (tester) async {
+  testWidgets('an extra budget is asked about, Esc does not leave it, and '
+      'Move puts its account in the sidebar; Undo asks again (#933)', (
+    tester,
+  ) async {
     final db = await pumpLedger(tester);
-    late int business;
-    await tester.runAsync(() async {
-      business = await db.createBudget('Business');
-    });
+    final (business, bank) = await extra(tester, db, 'Business');
     await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('budget-switcher')));
+    expect(ask('Business'), findsOneWidget);
+    await drawing(tester, 'extra_budget');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    // Household holds Savings, so it has no trash icon.
-    expect(find.byKey(const ValueKey('budget-trash-null')), findsNothing);
+    expect(ask('Business'), findsOneWidget);
+
+    await press(tester, 'extra-budget-move');
+    expect(ask('Business'), findsNothing);
+    var data = await stored(tester, db);
+    expect(data.budgets, hasLength(1));
+    expect(data.accounts[bank]!.budgetId, isNull);
+    expect(data.accounts[bank]!.deleted, isFalse);
+    expect(data.balanceOf(bank), 50000000);
+    expect(find.text('Business moved into Household'), findsOneWidget);
+    expect(find.text('Business bank'), findsWidgets);
+
+    await undo(tester);
+    data = await stored(tester, db);
+    expect(data.accounts[bank]!.budgetId, business);
+    expect(ask('Business'), findsOneWidget);
+    await tidy(tester, db);
+  });
+
+  testWidgets('deleting it takes its name typed; Cancel and Esc go back to '
+      'the question (#933, #788)', (tester) async {
+    final db = await pumpLedger(tester);
+    final (_, bank) = await extra(tester, db, 'Business');
+    await settle(tester);
+    Future<void> toDelete() async {
+      await tester.tap(find.byKey(const ValueKey('extra-budget-delete')));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete Business?'), findsOneWidget);
+    }
+
+    await toDelete();
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('budget-pick-first')),
-        matching: find.byIcon(Icons.delete_outline_rounded),
-      ),
-      findsNothing,
-    );
-    await tester.tap(find.byKey(ValueKey('budget-trash-$business')));
-    await tester.pumpAndSettle();
-    expect(find.text('Delete Business?'), findsOneWidget);
-    await drawing(tester, 'budget_delete_window');
-    expect(
-      find.text('To confirm, type “Business” in the box below.'),
+      find.text('1 account, no categories and 1 transaction are deleted.'),
       findsOneWidget,
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('budget-delete-name')),
-      'Business',
-    );
+    await tester.tap(find.byKey(const ValueKey('extra-budget-cancel')));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
+    expect(ask('Business'), findsOneWidget);
+    await toDelete();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(ask('Business'), findsOneWidget);
+
+    await toDelete();
+    final name = find.byKey(const ValueKey('extra-budget-name'));
+    await tester.enterText(name, 'Busines');
+    await tester.pumpAndSettle();
+    await press(tester, 'extra-budget-delete-go');
+    expect((await stored(tester, db)).budgets, hasLength(2));
+    await tester.enterText(name, 'Business');
+    await tester.pumpAndSettle();
+    await drawing(tester, 'extra_budget_delete');
+    await press(tester, 'extra-budget-delete-go');
+    final data = await stored(tester, db);
+    expect(data.budgets, hasLength(1));
+    expect(data.accounts[bank]!.deleted, isTrue);
+    expect(find.text('Business deleted'), findsOneWidget);
+    await tidy(tester, db);
+  });
+
+  testWidgets('two extra budgets are asked about one after the other, and '
+      'one answered on another device closes by itself (#933)', (tester) async {
+    final db = await pumpLedger(tester);
+    final (business, _) = await extra(tester, db, 'Business');
+    await extra(tester, db, 'Rental flat');
     await settle(tester);
-    expect(find.text('Delete Business?'), findsNothing);
-    expect((await stored(tester, db)).budgets.length, 1);
+    expect(ask('Business'), findsOneWidget);
+    // As another device's answer comes in.
+    await tester.runAsync(() => db.deleteBudget(business, keep: true));
+    await settle(tester);
+    expect(ask('Business'), findsNothing);
+    expect(ask('Rental flat'), findsOneWidget);
+    await press(tester, 'extra-budget-move');
+    expect(find.byKey(const ValueKey('extra-budget-ask')), findsNothing);
+    expect((await stored(tester, db)).budgets, hasLength(1));
     await tidy(tester, db);
   });
 }
