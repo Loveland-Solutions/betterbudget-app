@@ -10211,7 +10211,8 @@ without asking, then listed for the owner and approved ("approved. build it."). 
   lender that isn't a bank (cards and loans are one type).
 - **No minus stands above "Bank owes you"** once the account balance itself is past what
   was owed: the lines are then the bank's debt to you. While the payment that overpays is
-  uncleared, they stay ₮640,200 − ₮690,200.
+  uncleared, they stay ₮640,200 − ₮690,200. Cleared and Uncleared on the phone's account
+  page follow the same rule (owner, 2026-12-26: "Yes, do it.").
 - **"Never reconciled" has no lock and isn't clickable**: nothing is locked and there are
   no rows to list.
 - **A click on a row's mark lets go of the highlight** that pointing at it lit; it used to

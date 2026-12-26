@@ -69,6 +69,71 @@ void main() {
     );
   });
 
+  testWidgets('a card cleared past what was owed has no minus on Cleared; '
+      'before it clears, the lines still add up', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int card;
+    late int payment;
+    Future<void> show() async {
+      await pumpPhone(
+        tester,
+        snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+      );
+      await toBudget(tester);
+      await tester.tap(find.text('Accounts'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(ValueKey('open-account-$card')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('open-account-$card')));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      card = await db.addAccount(name: 'Overpaid', type: AccountType.liability);
+      final checking = (await db.loadLedger()).balanceSheetAccounts.first.id;
+      Future<void> move(int amount, Cleared cleared) => db.postTransaction(
+        date: phoneNow,
+        lines: [
+          (accountId: checking, amount: -amount, cleared: Cleared.uncleared),
+          (accountId: card, amount: amount, cleared: cleared),
+        ],
+      );
+      // ₮10,000 owed, then ₮60,000 paid.
+      await move(-1000000, Cleared.cleared);
+      await move(6000000, Cleared.uncleared);
+      data = await db.loadLedger();
+      payment = data
+          .registerFor(card)
+          .posted
+          .firstWhere((r) => r.cleared == Cleared.uncleared)
+          .entryId;
+    });
+    addTearDown(() => tester.runAsync(db.close));
+
+    Finder says(String key, String amount) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.textContaining(amount),
+      matchRoot: true,
+    );
+    await show();
+    expect(find.text('Bank owes you'), findsOneWidget);
+    expect(says('account-cleared', '₮10,000'), findsOneWidget);
+    expect(says('account-uncleared', '−₮60,000'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await db.setClearedMany({payment: Cleared.cleared});
+      data = await db.loadLedger();
+    });
+    await tester.pumpWidget(const SizedBox());
+    await show();
+    expect(find.text('Bank owes you'), findsOneWidget);
+    expect(says('account-cleared', '₮50,000'), findsOneWidget);
+    expect(says('account-cleared', '−'), findsNothing);
+  });
+
   testWidgets(
     'Accounts shows Net worth and which account runs out; a tap opens '
     'the Ledger on it with its header, which says so too (#529)',
