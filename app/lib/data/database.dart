@@ -2003,6 +2003,14 @@ class AppDatabase extends _$AppDatabase {
     'SELECT COALESCE(MIN(seq), 0) AS n FROM $changeLogTable',
   ).getSingle()).read<int>('n');
 
+  /// Whether an erase, a restore, or the undo of one is in the log after
+  /// [seq]: the whole ledger is another one since.
+  Future<bool> actedSince(int seq) async => (await customSelect(
+    'SELECT EXISTS(SELECT 1 FROM $changeLogTable WHERE seq > ? '
+    "AND op IN ('$actOp', 'restore', 'erase')) AS n",
+    variables: [Variable.withInt(seq)],
+  ).getSingle()).read<bool>('n');
+
   /// Drops this computer's changes up to [cut] from its log, once every
   /// computer that reads them, and the folder's ledger, holds them (ADR
   /// 0005 step 5, compaction): the log, and so the change file, keeps only

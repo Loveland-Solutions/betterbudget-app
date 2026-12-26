@@ -1907,6 +1907,9 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           (rowsDiffer &&
                   (old ||
                       _ledgerNow ||
+                      // Whoever sets up from the folder now would start from
+                      // the ledger as it was before.
+                      await db.actedSince(theirs.applied[me] ?? 0) ||
                       theirs.schemaVersion < db.schemaVersion) ||
               readOn && old && ledgerEvery > Duration.zero)) {
         await _put(

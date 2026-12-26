@@ -2048,6 +2048,33 @@ void main() {
       );
     });
 
+    test('an erase, a restore and the undo of an erase write the folder’s '
+        'ledger at once (#865)', () async {
+      await dayOldLedger();
+      Future<void> isTheMacs() async => expect(
+        (await lookAtLedger(folderLedger(), null)).digest,
+        (await mac.db.sealState()).digest,
+      );
+      final before = await mac.backups.saveBeforeNewLedger(tuesday);
+      final erased = await mac.db.startNewLedger(tuesday, keepCategories: true);
+      await mac.cloud.check(tuesday, fresh: true);
+      await isTheMacs();
+      await mac.db.revertChanges(erased);
+      await mac.cloud.check(tuesday, fresh: true);
+      await isTheMacs();
+      // Not again for the next purchase.
+      final whole = await folderLedger().readAsBytes();
+      await mac.spend('Shangri-La', tuesday);
+      await mac.cloud.check(tuesday, fresh: true);
+      expect(await folderLedger().readAsBytes(), whole);
+      await mac.backups.restore(
+        await mac.backups.inspect(before.path, tuesday),
+        tuesday,
+      );
+      await mac.cloud.check(tuesday, fresh: true);
+      await isTheMacs();
+    });
+
     test('one set up from a day-old ledger before a list of changes has '
         'arrived catches up when it does (#865)', () async {
       await dayOldLedger();
