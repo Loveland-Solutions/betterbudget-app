@@ -10419,6 +10419,23 @@ class AppDatabase extends _$AppDatabase {
       }
     }
     final used = <int>{};
+    // Every bank row with a typed row of its amount on its own day takes it
+    // first, so an earlier row in the file can't take it from days away. The
+    // names aren't compared (owner, 2026-12-26, #927: "the name is often
+    // wrong. Day and amount is enough").
+    final sameDay = <int, QueryRow>{};
+    for (var i = 0; i < rows.length; i++) {
+      if (known.contains(keys[i]) || repeats.contains(i)) continue;
+      final day = dateKey(dateOnly(rows[i].date));
+      for (final t in typed) {
+        if (t.read<int>('amount') == rows[i].amount &&
+            t.read<String>('date') == day &&
+            used.add(t.read<int>('entry_id'))) {
+          sameDay[i] = t;
+          break;
+        }
+      }
+    }
     final plan = <ImportPlanRow>[];
     for (var i = 0; i < rows.length; i++) {
       final r = rows[i];
@@ -10438,9 +10455,9 @@ class AppDatabase extends _$AppDatabase {
         );
         continue;
       }
-      QueryRow? best;
+      var best = sameDay[i];
       var bestGap = 1 << 30;
-      for (final t in typed) {
+      for (final t in best == null ? typed : const <QueryRow>[]) {
         if (used.contains(t.read<int>('entry_id'))) continue;
         if (t.read<int>('amount') != r.amount) continue;
         // The bank posts on the day or a few days after; rarely before.
