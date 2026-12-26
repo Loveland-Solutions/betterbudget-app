@@ -1306,6 +1306,12 @@ class PhoneSync implements PhoneLedgerSource {
     final backups = _ownBackups;
     final db = _db!;
     final done = await backups.restore(candidate, now);
+    var changes = done.changes;
+    try {
+      changes = await unlinkRestored(db, changes);
+    } catch (e) {
+      debugPrint('Splitting moves between currencies failed: $e');
+    }
     // A restored file's pay schedules get their next paydays, and its plans
     // their next bills, as the computer's restore does.
     try {
@@ -1316,7 +1322,6 @@ class PhoneSync implements PhoneLedgerSource {
     }
     // As the computer's: written as changes, its undo takes back those
     // rows; a whole replace takes the saved file back.
-    var changes = done.changes;
     try {
       changes = await correctRestored(db, changes, now);
     } catch (e) {

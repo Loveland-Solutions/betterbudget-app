@@ -234,7 +234,11 @@ class _ProjectedBars extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     double wide(String text, TextStyle style) {
       final p = TextPainter(
-        text: TextSpan(text: text, style: style),
+        // With the page's letter spacing, as it is drawn.
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
         maxLines: 1,
@@ -244,10 +248,9 @@ class _ProjectedBars extends StatelessWidget {
       return w;
     }
 
-    final months = view.first.month != null;
-    String name(ForecastBar b) => months
-        ? t.monthShortNames.split('|')[b.month!.month - 1]
-        : shortDate(b.to);
+    final months = view.first.month != null ? barMonths(t, view) : null;
+    String name(ForecastBar b) =>
+        months?[view.indexOf(b)].short ?? shortDate(b.to);
     final nameStyle = onest(14, color: Mid.ink2, tabular: true);
     final amountStyle = onest(14.5, weight: 600, tabular: true);
     final lefts = [for (final b in view) b.left];
@@ -266,12 +269,15 @@ class _ProjectedBars extends StatelessWidget {
         double long(int v) =>
             top == low ? 0 : max(2.0, v.abs() * room / (top - low));
         final zero = top == low ? 0.0 : -low * room / (top - low);
-        final height = max(months ? 28.0 : 32.0, scaler.scale(14.5) * 1.3 + 4);
+        final height = max(
+          months != null ? 28.0 : 32.0,
+          scaler.scale(14.5) * 1.3 + 4,
+        );
         Widget line(ForecastBar b) => Semantics(
           button: true,
           expanded: _isOpen(b),
-          label: months
-              ? t.barsLowestIn(monthName(t, b.month!.month), _money(b.left))
+          label: months != null
+              ? t.barsLowestIn(months[view.indexOf(b)].long, _money(b.left))
               : t.barsLeftOnAmount(barDay(t, b.to, bars.today), _money(b.left)),
           excludeSemantics: true,
           onTap: () => onBar(b),
