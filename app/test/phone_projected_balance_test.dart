@@ -5,7 +5,6 @@
 
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
-import 'package:betterbudget/domain/forecast.dart' show ForecastFloor;
 import 'package:betterbudget/domain/forecast_bars.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
@@ -26,12 +25,14 @@ void main() {
 
   /// A household paid twice a month, with groceries, transport and rent,
   /// amounts as long as a real household's; the Ledger open on its bank
-  /// account, or its [savings]. [tuition] is a payment the account can't meet.
+  /// account, or its [savings]. [tuition] is a payment the account can't meet;
+  /// with [latePay] the paycheck of two days ago isn't confirmed.
   Future<({AppDatabase db, int bank, LedgerData Function() data})> open(
     WidgetTester tester, {
     DateTime? tuition,
     bool pay = true,
     bool savings = false,
+    bool latePay = false,
   }) async {
     late AppDatabase db;
     late LedgerData data;
@@ -60,9 +61,9 @@ void main() {
           amount: 640000000,
           payee: 'Altan Gadas LLC',
           rule: PayRule.twiceMonthly,
-          day1: 10,
+          day1: latePay ? 5 : 10,
           day2: 25,
-          today: phoneNow,
+          today: latePay ? DateTime(2026, 10) : phoneNow,
         );
       }
       for (final (name, amount) in [
@@ -286,29 +287,32 @@ void main() {
     await tester.pumpAndSettle();
   }, tags: 'picture');
 
-  testWidgets('Warn under is in a bar\'s sum, and the day is said (#407)', (
-    tester,
-  ) async {
-    // It also runs out, months later: the nearer day is said first.
+  testWidgets('late pay is said in every bar, which are all without it '
+      '(#874)', (tester) async {
+    await open(tester, latePay: true);
+    for (final i in [0, 1, 3]) {
+      await tap(tester, 'projected-bar-$i');
+      expect(
+        find.text(
+          'Altan Gadas LLC, ₮6,400,000, was due on 10.05. It isn’t counted '
+          'until you confirm that it arrived.',
+        ),
+        findsOneWidget,
+        reason: 'bar $i',
+      );
+      await tap(tester, 'projected-bar-$i');
+    }
+  });
+
+  testWidgets('Accounts says the day it runs out, as Ledger does; there is no '
+      'Warn under (#874)', (tester) async {
     final it = await open(tester, tuition: DateTime(2027, 5, 3));
-    expect(key('projected-under'), findsNothing);
-    await tap(tester, 'projected-bar-0');
-    await tap(tester, 'forecast-warn-under');
-    await tester.enterText(key('forecast-warn-under-field'), '16000000');
-    await tester.tap(key('forecast-warn-under-save'));
-    await settle(tester);
-    expect(it.data().prefs[ForecastFloor.keyOf(it.bank)], '1600000000');
-    expect(find.text('Warn under ₮16,000,000'), findsOneWidget);
-    final under = said(tester, 'projected-under');
     expect(said(tester, 'projected-says'), 'Runs out on 05.03');
-    expect(under, startsWith('Under ₮16,000,000 on '));
-    // Accounts says the same, once the snack bar is gone.
-    await tester.pump(const Duration(seconds: 10));
-    await tester.pumpAndSettle();
+    await tap(tester, 'projected-bar-0');
+    expect(find.textContaining('Warn under'), findsNothing);
     await toBudget(tester);
     await tester.tap(find.text('Accounts'));
     await tester.pumpAndSettle();
-    expect(said(tester, 'runs-under-${it.bank}'), under);
     expect(said(tester, 'runs-out-${it.bank}'), 'Runs out on 05.03');
   });
 

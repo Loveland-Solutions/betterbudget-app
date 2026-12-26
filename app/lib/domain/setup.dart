@@ -36,7 +36,7 @@ abstract final class SetupKeys {
   static const saveIn = 'setup.saveIn';
 
   /// What the person said they keep for emergencies, in the budget's own
-  /// currency's smallest units. Setup asked it until 0.208; Budget's first
+  /// currency's smallest units. Setup asked it until 0.210; Budget's first
   /// step does now ([WalkStep.emergency]) and starts with an amount a setup
   /// left part way had kept.
   static const emergency = 'setup.emergency';

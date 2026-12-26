@@ -156,19 +156,6 @@ class ForecastBars {
           null => null,
         };
 
-  /// As [runsOut], for the amount the person asked to be warned under
-  /// ([ForecastFloor], #407).
-  ({DateTime date, int low})? goesUnder(int floor) {
-    if (floor <= 0 || working < floor) return null;
-    for (final s in _days.steps) {
-      if (s.out && s.balance < floor) {
-        final b = stretches.firstWhere((b) => b.has(s.date));
-        return (date: s.date, low: b.left);
-      }
-    }
-    return null;
-  }
-
   /// The bars to draw for [ahead]: one before each payday up to three
   /// months, one for each month past that. The last one is whole, so what
   /// falls just past the day picked isn't left out of it.

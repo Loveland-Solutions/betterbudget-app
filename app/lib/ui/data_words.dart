@@ -199,9 +199,9 @@ String? unclearedNoteIn(
 };
 
 /// "due 7 days ago" on a scheduled row past its date; otherwise null. On
-/// the register's row, [working] adds "· not in Working yet": Working leaves
-/// it out until it's confirmed (the forecast counts it as today, so its
-/// list doesn't).
+/// the register's row, [working] adds "· not in your balance yet": the
+/// balances leave it out until it's confirmed (the forecast counts it as
+/// today, so its list doesn't).
 String? overdueNoteIn(
   Words t,
   RegisterRow r,
