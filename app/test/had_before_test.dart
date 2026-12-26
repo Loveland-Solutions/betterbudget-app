@@ -796,6 +796,34 @@ void main() {
       expect((await load()).balanceOf(visa), 0);
       expect((await pool()).notAssigned, 73000000);
     });
+
+    test('on a mortgage changes nothing, nor what paying it counts', () async {
+      await opening(100000000);
+      final loan = await db.createAccount(
+        name: 'Mortgage',
+        type: AccountType.liability,
+      );
+      await db.setAccountRole(loan, AccountRole.mortgage);
+      await db.postOpeningBalance(
+        accountId: loan,
+        date: today,
+        balance: -50000000,
+      );
+      final pays = await db.createCategory('Mortgage payment');
+      await db.setPreference('${BudgetKeys.loanPrefix}$loan', '$pays');
+      await finish();
+      await adjusted(loan, -40000000);
+      await adjusted(loan, -50000000);
+      expect((await pool()).notAssigned, 100000000);
+      await db.postTransaction(
+        date: DateTime(2026, 11, 8),
+        lines: [
+          (accountId: bank, amount: -50000000, cleared: Cleared.cleared),
+          (accountId: loan, amount: 50000000, cleared: Cleared.cleared),
+        ],
+      );
+      expect((await pool()).notAssigned, 50000000);
+    });
   });
 
   group('a deleted card that was paid off (#890)', () {

@@ -703,7 +703,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             t.ledgerCombinedOverLoose(a),
           // Both kinds of spending and nothing else: Over budget on the
           // page, so over here too (code review).
-          (ShortBy(carried: 0, assigned: 0), final a) =>
+          (ShortBy(carried: 0, assigned: 0, adjusted: 0), final a) =>
             t.ledgerCombinedOverSpent(a),
           (_, final a) => t.ledgerCombinedOverMixed(a),
         },

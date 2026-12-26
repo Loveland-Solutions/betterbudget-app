@@ -10995,3 +10995,5 @@ down:** a loan's money going straight into a category, so that stays as it was.
   the debt from before the budget first, which was never counted, then gives money back.
   A long loan's changes nothing.
 - One dated before the budget began was already in what the accounts held then.
+- A ledger with adjustments since its budget began reads a new Left to assign when this
+  version opens.

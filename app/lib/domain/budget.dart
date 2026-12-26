@@ -1067,7 +1067,9 @@ class Budget {
           final a = data.accounts[x.accountId];
           return x.amount < 0 && x.currency == c && a != null && counts(a, c);
         });
-        final adjusted = _isAdjustment(data, t);
+        // A long loan's changes nothing (#902).
+        final adjusted =
+            _isAdjustment(data, t) && !isLongLoan(data.accounts[loan]!);
         for (final x in t.entries) {
           if (x.accountId != loan || x.currency != c) continue;
           if (d.isBefore(starts) || opening) {
