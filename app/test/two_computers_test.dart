@@ -1788,6 +1788,71 @@ void main() {
       }
     });
 
+    test('changes in a part are moved out of the ledger’s own file, and its '
+        'copies are small; the log still has them all', () async {
+      await agree();
+      await fill(mac, 'a');
+      await fill(mac, 'b');
+      final all = await mac.db.changesSince(0);
+      for (final t in [tuesday, tuesday, tuesday.add(partLead)]) {
+        await mac.cloud.check(t, fresh: true);
+      }
+      await mac.cloud.check(tuesday.add(partLead), fresh: true);
+      expect(await mac.db.logSize(), lessThan(20000));
+      final now = await mac.db.changesSince(0);
+      expect(now.where((r) => all.contains(r)), all);
+      final copies = Directory('${mac.dir.path}/Backups');
+      // As it was, once, before the first move.
+      expect(
+        copies.listSync().where((f) => f.path.contains(Backups.historyPrefix)),
+        hasLength(1),
+      );
+      final copy = '${mac.dir.path}/copy.betterbudget';
+      await mac.db.copyTo(copy);
+      // The settings themselves are still 100 KB each.
+      expect(File(copy).lengthSync(), lessThan(2200000));
+      await settle(laptop, tuesday.add(partLead));
+      expect(
+        (await mac.db.sealState()).shared,
+        (await laptop.db.sealState()).shared,
+      );
+    });
+
+    test('older changes that can’t be read for one look: their part stays in '
+        'the folder', () async {
+      final later = await macSeals();
+      expect(await partsOf(mac), hasLength(1));
+      final older = Directory('${mac.dir.path}/Changes');
+      final file = older.listSync().whereType<File>().single;
+      final bytes = await file.readAsBytes();
+      await file.writeAsBytes(List.filled(9000, 7));
+      mac.db.history = null; // Opened again.
+      await mac.cloud.check(later, fresh: true);
+      await file.writeAsBytes(bytes);
+      await mac.cloud.check(later, fresh: true);
+      expect(await partsOf(mac), hasLength(1));
+      expect(older.listSync(), hasLength(1));
+      await laptop.spend('E-Mart', later);
+      await settle(laptop, later);
+      expect(await laptop.payees(), containsAll(['Nomin', 'E-Mart']));
+    });
+
+    test('sharing stopped, and started again in the same folder: the changes '
+        'made in between reach the other', () async {
+      final later = await macSeals();
+      await mac.cloud.stop();
+      await mac.spend('E-Mart', later);
+      final before = await mac.db.changesSince(0);
+      final again = CloudFolder(mac.backups, access: _Access(mac.name));
+      await again.load(later);
+      again.dispose();
+      expect(await mac.db.changesSince(0), before);
+      await mac.cloud.keepIn(drive.path, later);
+      await settle(mac, later);
+      await settle(laptop, later);
+      expect(await laptop.payees(), containsAll(['Nomin', 'E-Mart']));
+    });
+
     test('a part taken out of the folder: its changes are back in the change '
         'file within a day, and sealed again', () async {
       final later = await macSeals();

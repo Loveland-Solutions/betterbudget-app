@@ -2057,6 +2057,24 @@ else has them.
 - Not built: an erased app telling the others it is gone. Its small file costs nothing
   while they count it away.
 
+**Step 5.**
+
+- Once this device's changes are in a sealed part, they are moved out of the ledger's file
+  into one packed, encrypted file beside it (`Changes/<first>-<last>.betterbudget-changes`,
+  `own_history.dart`), written once and read back first. `changesSince`, `logCutAt`,
+  `firstChangeSeq` and `actedSince` read both, so nothing that reads the log knows.
+- In the ledger's file stays the note a cut leaves. So the schema is unchanged, and a
+  version before this, a restored backup, or a ledger whose files were lost reads a log cut
+  there. That is safe: only what the folder's ledger holds is moved.
+- The files go when their changes are cut for good (`compactChanges`), or when they go
+  past where the ledger's log starts: then they are another log's. One that only can't be
+  read is left, and tried again at the next look.
+- Before the first long log (over 1 MB) is moved on a computer, the ledger is kept as it was, once, in
+  Backups (`before-history-moved-…`, never cleared away). Then the file gives back the
+  room.
+- On a computer, a ledger that was never shared keeps no changes from one opening to the
+  next, with no copy kept of them: whoever joins starts from the whole of it, and undo ends with the session.
+
 **Rejected for step 4 (2026-12-26): dropping a change early.** The owner asked whether the
 history could die sooner. In the same runs, keeping a change until every device had read
 it ended the same 75 of 75 times; dropping it once the folder's ledger and the devices

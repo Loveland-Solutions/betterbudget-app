@@ -786,6 +786,29 @@ class Backups {
     return file.copy(_unused(dir, fromFolderPrefix, now).path);
   }
 
+  static const historyPrefix = 'before-history-moved-';
+
+  /// Keeps the ledger as it is, once, before a long log of changes is first
+  /// moved out of it (#865). Never cleared away.
+  Future<void> keepHistoryOnce(DateTime now) async {
+    final dir = await folder();
+    if (dir == null) return;
+    final kept = await _files(
+      RegExp('^$historyPrefix\\d{8}-\\d{6}\\.$extension\$'),
+    );
+    if (kept.isNotEmpty) return;
+    await dir.create(recursive: true);
+    final file = _unused(dir, historyPrefix, now);
+    // Whole or not at all: a copy cut short must not pass for the one kept.
+    final temp = File('${file.path}.tmp');
+    try {
+      await db.copyTo(temp.path);
+      await temp.rename(file.path);
+    } finally {
+      if (temp.existsSync()) await temp.delete();
+    }
+  }
+
   static const splitPrefix = 'before-paycheck-split-';
 
   /// Saves what's here as `before-paycheck-split-….betterbudget` before the
