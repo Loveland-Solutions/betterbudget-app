@@ -371,3 +371,13 @@ int _through(LedgerData data, Set<int> accounts, DateTime day) {
   }
   return sum;
 }
+
+/// Splits the moves between currencies still scheduled in a ledger just
+/// restored ([AppDatabase.unlinkScheduledExchanges]), with its own writes
+/// added to [changes] as [correctRestored] does, so the restore's undo
+/// takes them back too. Before anything else is scheduled.
+Future<OwnChanges?> unlinkRestored(AppDatabase db, OwnChanges? changes) async {
+  final from = await db.lastChangeSeq();
+  await db.unlinkScheduledExchanges();
+  return changes == null ? null : [...changes, ...await db.changesSince(from)];
+}
