@@ -11,6 +11,7 @@ import 'package:betterbudget/data/ledger_file.dart';
 import 'package:betterbudget/data/phone_inbox.dart';
 import 'package:betterbudget/data/problem_log.dart';
 import 'package:betterbudget/domain/budget.dart';
+import 'package:betterbudget/domain/readiness.dart' show isSafetyNet;
 import 'package:betterbudget/domain/setup.dart' show SetupKeys;
 import 'package:betterbudget/domain/ledger.dart' show dateKey, LedgerData;
 import 'package:betterbudget/domain/money.dart';
@@ -392,38 +393,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('setup-no-pay')));
       await settle();
       expect(find.byKey(const ValueKey('setup-no-pay-line')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('setup-continue')));
-      await tester.pumpAndSettle();
-      expect(find.text('The money in your accounts on 10.01'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('setup-had-part-MNT')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('setup-had-MNT')),
-        '1000000',
-      );
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('setup-emergency')),
-        '300000',
-      );
-      await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(PhoneApp),
-        matchesGoldenFile('goldens/phone_setup_money.png'),
-      );
-      // The button says where the money goes.
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('setup-done')),
-          matching: find.textContaining('Safety net'),
-        ),
-        findsOneWidget,
-      );
       await tester.tap(find.byKey(const ValueKey('setup-done')));
       await settle();
       expect(data.prefs[SetupKeys.done], '1');
-      expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], '100000000');
+      expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
+      expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], '2026-10-01');
       // Budget, where the first steps are.
       expect(find.text('Your accounts'), findsNothing);
       expect(find.byKey(const ValueKey('to-budget')), findsOneWidget);
@@ -432,7 +406,43 @@ void main() {
       await tester.tap(find.text('Undo'));
       await settle();
       expect(data.prefs[SetupKeys.done], isNull);
-      expect(find.text('The money in your accounts on 10.01'), findsOneWidget);
+      expect(find.text('Your regular income'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('setup-done')));
+      await settle();
+
+      // The first of them: the money kept for emergencies, put in the
+      // Safety net setup made.
+      int inNet() {
+        final net = data.accounts.values.singleWhere(isSafetyNet);
+        return data.budgetAmounts
+            .where((b) => b.categoryId == net.id)
+            .fold(0, (sum, b) => sum + b.amount);
+      }
+
+      expect(
+        find.text('Is any of this money kept for emergencies?'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('walk-emergency-assign')), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('walk-emergency')),
+        '300000',
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(PhoneApp),
+        matchesGoldenFile('goldens/phone_walk_emergency.png'),
+      );
+      await tester.tap(find.text('Assign ₮300,000 to Safety net'));
+      await settle();
+      expect(inNet(), 30000000);
+      expect(find.text('Assigned ₮300,000 to Safety net'), findsOneWidget);
+      expect(find.byKey(const ValueKey('walk-emergency')), findsNothing);
+      expect(find.byKey(const ValueKey('walk-add-bill')), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await settle();
+      expect(inNet(), 0);
+      expect(find.byKey(const ValueKey('walk-emergency')), findsOneWidget);
     }, tags: 'picture');
 
     group('a way that is left part way (from the review of #534)', () {

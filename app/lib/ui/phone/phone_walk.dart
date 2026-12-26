@@ -21,7 +21,23 @@ class _PhoneWalkBandState extends State<_PhoneWalkBand> {
   /// change: taps wait for the one in hand, as Savings' do.
   var _acting = false;
 
+  late final _emergency = TextEditingController(
+    text: switch (widget.walk) {
+      Walk(:final net?, :final kept) when kept > 0 =>
+        '${formatWhole(kept, net.currency)}'
+            '${net.currency.hasCents(kept) ? formatCents(kept, net.currency) : ''}',
+      _ => '',
+    },
+  );
+
+  @override
+  void dispose() {
+    _emergency.dispose();
+    super.dispose();
+  }
+
   static String _name(Words t, WalkStep s) => switch (s) {
+    WalkStep.emergency => t.walkStepEmergency,
     WalkStep.bills => t.walkStepBills,
     WalkStep.debts => t.walkStepDebts,
     WalkStep.dayToDay => t.planTypeDay,
@@ -29,14 +45,33 @@ class _PhoneWalkBandState extends State<_PhoneWalkBand> {
   };
 
   /// That's all or Not now: the person's own answer, said with Undo.
-  Future<void> _pass(String said) async {
+  Future<void> _pass(String said) =>
+      _act(PhoneSavingsAnswer({widget.walk.passKey: 'yes'}), said);
+
+  /// [amount] more in the Safety net, and the step answered, in one Undo.
+  Future<void> _assign(int? amount) async {
+    final net = widget.walk.net;
+    if (net == null || amount == null || amount <= 0) return;
+    FocusScope.of(context).unfocus();
+    await _act(
+      PhoneAssign(
+        net.id,
+        widget.walk.netAssigned + amount,
+        passes: WalkKeys.passed(WalkStep.emergency),
+      ),
+      context.t.planAssignedTo(
+        formatShort(amount, currency: net.currency),
+        net.name,
+      ),
+    );
+  }
+
+  Future<void> _act(PhoneRowAct act, String said) async {
     if (_acting) return;
     _acting = true;
     final PhoneActed done;
     try {
-      done = await widget.store.actRow(
-        PhoneSavingsAnswer({widget.walk.passKey: 'yes'}),
-      );
+      done = await widget.store.actRow(act);
     } catch (e) {
       debugPrint('Passing a first step on the phone failed: $e');
       if (!mounted) return;
@@ -80,6 +115,16 @@ class _PhoneWalkBandState extends State<_PhoneWalkBand> {
     final w = widget.walk;
     final Walk(:step, :steps, :bills, :days, :debt) = w;
     final nextPay = w.nextPay;
+    final net = w.net;
+    final saved = net?.currency ?? Currency.mnt;
+    final typed = _emergency.text.trim();
+    // What is typed: null when it can't be read, or is less than nothing.
+    final amount = switch (typed.isEmpty ? 0 : parseAmount(typed, saved)) {
+      final v? when v >= 0 => v,
+      _ => null,
+    };
+    // Said, never refused: more than there is to assign.
+    final over = step == WalkStep.emergency && (amount ?? 0) > w.left;
     final at = steps.indexOf(step);
     final name = _name(t, step);
     final (
@@ -89,6 +134,29 @@ class _PhoneWalkBandState extends State<_PhoneWalkBand> {
       String said,
       (String, Key, VoidCallback)? add,
     ) = switch (step) {
+      WalkStep.emergency => (
+        t.walkEmergency,
+        amount == null
+            ? t.setupCantRead(typed)
+            : over
+            ? w.left > 0
+                  ? t.budgetAssignOnly(formatGlance(w.left, currency: saved))
+                  : t.budgetAssignNone
+            : t.walkEmergencyWhy(net?.name ?? ''),
+        t.walkNotNow,
+        t.planSetAsideUndo(name),
+        // Offered once there's an amount for it to say.
+        amount == null || amount == 0
+            ? null
+            : (
+                t.planFundAssign(
+                  formatShort(amount, currency: saved),
+                  net?.name ?? '',
+                ),
+                const ValueKey('walk-emergency-assign'),
+                () => _assign(amount),
+              ),
+      ),
       WalkStep.bills => (
         bills == 0 ? t.walkBills : t.walkBillsSome(bills),
         w.cardsNext ? t.walkBillsWhyCards : t.walkBillsWhy,
@@ -200,7 +268,45 @@ class _PhoneWalkBandState extends State<_PhoneWalkBand> {
           ),
           if (why != null) ...[
             const SizedBox(height: 4),
-            Text(why, style: onest(14, color: Mid.ink2, height: 1.4)),
+            Text(
+              why,
+              key: const ValueKey('walk-why'),
+              style: onest(
+                14,
+                color: step == WalkStep.emergency && amount == null
+                    ? Mid.coral
+                    : over
+                    ? Mid.note
+                    : Mid.ink2,
+                height: 1.4,
+              ),
+            ),
+          ],
+          if (step == WalkStep.emergency) ...[
+            const SizedBox(height: 4),
+            TextField(
+              key: const ValueKey('walk-emergency'),
+              controller: _emergency,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _assign(amount),
+              inputFormatters: [GroupedAmount(saved)],
+              keyboardType: TextInputType.numberWithOptions(
+                decimal: saved.decimals > 0,
+              ),
+              textInputAction: TextInputAction.done,
+              style: onest(17, weight: 500, tabular: true),
+              cursorColor: Mid.blue,
+              decoration: InputDecoration(
+                prefixText: saved.prefix,
+                hintText: formatRounded(0, currency: saved),
+                hintStyle: onest(17, color: Mid.ink3),
+                enabledBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(
+                    color: amount == null ? Mid.coral : Mid.rule,
+                  ),
+                ),
+              ),
+            ),
           ],
           if (add case (final label, final key, final onTap)) ...[
             const SizedBox(height: 12),
@@ -216,7 +322,9 @@ class _PhoneWalkBandState extends State<_PhoneWalkBand> {
                 textStyle: onest(16, weight: 600),
               ),
               onPressed: onTap,
-              icon: const Icon(Icons.add_rounded, size: 20),
+              icon: step == WalkStep.emergency
+                  ? null
+                  : const Icon(Icons.add_rounded, size: 20),
               label: Text(label, textAlign: TextAlign.center),
             ),
           ],

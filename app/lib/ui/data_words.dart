@@ -6,6 +6,7 @@ import '../data/database.dart';
 import '../data/encryption.dart';
 import '../data/keys.dart';
 import '../data/phone_inbox.dart' show PhoneNotKeptException;
+import '../data/setup_finish.dart' show HadCorrected;
 import '../domain/account_move.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
@@ -20,6 +21,63 @@ String keyProblem(Words t, KeyProblem p) => switch (p.kind) {
   KeyProblemKind.length => t.startKeyLength(p.typed, p.total),
   KeyProblemKind.checksum => t.startKeyChecksum,
 };
+
+/// What the app put right by itself in Had before the budget (#881), as
+/// what it made of Left to assign: whole sentences for each currency, or
+/// null when nothing the page shows changed.
+String? hadCorrectedLabel(Words t, List<HadCorrected> corrected) {
+  final said = [
+    for (final h in corrected)
+      if (h.leftNow != h.leftWas) _hadCorrected(t, h),
+  ];
+  return said.isEmpty ? null : said.join(' ');
+}
+
+String _hadCorrected(Words t, HadCorrected h) {
+  String money(int v) => formatShort(v, currency: h.currency);
+  final twice = money((h.leftNow - h.leftWas).abs());
+  final left = money(h.leftNow), was = money(h.leftWas);
+  final over = money(h.leftNow.abs());
+  // The budget left some money out, or had a figure typed: all of it now.
+  if (!h.twice) {
+    return switch ((h.budget, h.leftNow < 0)) {
+      (null, false) => t.budgetUsesAll(left, was),
+      (null, true) => t.budgetUsesAllOver(over),
+      (final b?, false) => t.budgetUsesAllOf(budgetNameOf(t, b), left, was),
+      (final b?, true) => t.budgetUsesAllOverOf(budgetNameOf(t, b), over),
+    };
+  }
+  // Money in counted twice, or money out taken off twice; what is left to
+  // assign now, or how far over the budget is.
+  return switch ((h.budget, h.leftNow < h.leftWas, h.leftNow < 0)) {
+    (null, true, false) => t.budgetFixedIn(twice, left, was),
+    (null, true, true) => t.budgetFixedInOver(twice, over),
+    (null, false, false) => t.budgetFixedOut(twice, left, was),
+    (null, false, true) => t.budgetFixedOutOver(twice, over),
+    (final b?, true, false) => t.budgetFixedInOf(
+      budgetNameOf(t, b),
+      twice,
+      left,
+      was,
+    ),
+    (final b?, true, true) => t.budgetFixedInOverOf(
+      budgetNameOf(t, b),
+      twice,
+      over,
+    ),
+    (final b?, false, false) => t.budgetFixedOutOf(
+      budgetNameOf(t, b),
+      twice,
+      left,
+      was,
+    ),
+    (final b?, false, true) => t.budgetFixedOutOverOf(
+      budgetNameOf(t, b),
+      twice,
+      over,
+    ),
+  };
+}
 
 /// What the phone says when it couldn't write down what was just typed
 /// (#298), on that screen and in Recent problems.
@@ -368,14 +426,9 @@ List<String> accountMoveLines(
         into,
       ),
     for (final h in p.had)
-      if (h.budget == account.budgetId)
-        h.typed == null
-            ? t.accountMoveHadDown(from, money(h.held))
-            : t.accountMoveHadTyped(from, money(h.typed!), money(h.held))
-      else
-        h.typed == null
-            ? t.accountMoveHadUp(into, money(h.held))
-            : t.accountMoveHadTyped(into, money(h.typed!), money(h.held)),
+      h.budget == account.budgetId
+          ? t.accountMoveHadDown(from, money(h.held))
+          : t.accountMoveHadUp(into, money(h.held)),
     if (p.paymentsIn > 0)
       if (p.paymentsCategory case final c?)
         t.accountMovePaymentsUnder(

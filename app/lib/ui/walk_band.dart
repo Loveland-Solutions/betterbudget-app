@@ -6,10 +6,13 @@ part of 'ledger_screen.dart';
 /// steps named across its top, then one at a time, a sentence, the button
 /// that opens the real window for it, and the way past it. A step is done
 /// by what's in the ledger or by the person's own That's all or Not now, so
-/// a quit comes back to it.
-class _WalkBand extends StatelessWidget {
+/// a quit comes back to it. The first asks what is kept for emergencies
+/// (owner, 2026-12-26; asked at the end of setup until then) and puts it in
+/// the Safety net itself.
+class _WalkBand extends StatefulWidget {
   const _WalkBand({
     required this.walk,
+    required this.onEmergency,
     required this.onAddBill,
     required this.onAddDay,
     required this.onAddDebtBill,
@@ -19,6 +22,9 @@ class _WalkBand extends StatelessWidget {
   /// Where the walk is: the step on screen and the ones around it.
   final Walk walk;
 
+  /// This much more goes in the Safety net.
+  final ValueChanged<int> onEmergency;
+
   final VoidCallback onAddBill;
   final VoidCallback onAddDay;
   final ValueChanged<AccountInfo> onAddDebtBill;
@@ -26,7 +32,33 @@ class _WalkBand extends StatelessWidget {
   /// That's all, or Not now: [label] is what undo calls it.
   final ValueChanged<String> onPass;
 
+  @override
+  State<_WalkBand> createState() => _WalkBandState();
+}
+
+class _WalkBandState extends State<_WalkBand> {
+  late final _emergency = TextEditingController(
+    text: switch (widget.walk) {
+      Walk(:final net?, :final kept) when kept > 0 => _fieldAmount(
+        kept,
+        net.currency,
+      ),
+      _ => '',
+    },
+  );
+
+  @override
+  void dispose() {
+    _emergency.dispose();
+    super.dispose();
+  }
+
+  void _assign(int? amount) {
+    if (amount != null && amount > 0) widget.onEmergency(amount);
+  }
+
   String _name(Words t, WalkStep s) => switch (s) {
+    WalkStep.emergency => t.walkStepEmergency,
     WalkStep.bills => t.walkStepBills,
     WalkStep.debts => t.walkStepDebts,
     WalkStep.dayToDay => t.planTypeDay,
@@ -37,7 +69,18 @@ class _WalkBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final Walk(:step, :steps, :bills, :days, :debt, :cardsNext, :waiting) =
-        walk;
+        widget.walk;
+    final walk = widget.walk;
+    final net = walk.net;
+    final saved = net?.currency ?? Currency.mnt;
+    final typed = _emergency.text.trim();
+    // What is typed: null when it can't be read, or is less than nothing.
+    final amount = switch (typed.isEmpty ? 0 : parseAmount(typed, saved)) {
+      final v? when v >= 0 => v,
+      _ => null,
+    };
+    // Said, never refused: more than there is to assign.
+    final over = step == WalkStep.emergency && (amount ?? 0) > walk.left;
     final nextPay = walk.nextPay;
     final at = steps.indexOf(step);
     final (
@@ -46,6 +89,29 @@ class _WalkBand extends StatelessWidget {
       String pass,
       Widget? add,
     ) = switch (step) {
+      WalkStep.emergency => (
+        t.walkEmergency,
+        amount == null
+            ? t.setupCantRead(typed)
+            : over
+            ? walk.left > 0
+                  ? t.budgetAssignOnly(formatGlance(walk.left, currency: saved))
+                  : t.budgetAssignNone
+            : t.walkEmergencyWhy(net?.name ?? ''),
+        t.walkNotNow,
+        // Offered once there's an amount for it to say.
+        amount == null || amount == 0
+            ? null
+            : _PrimaryButton(
+                key: const ValueKey('walk-emergency-assign'),
+                label: t.planFundAssign(
+                  formatShort(amount, currency: saved),
+                  net?.name ?? '',
+                ),
+                tooltip: '',
+                onTap: () => _assign(amount),
+              ),
+      ),
       WalkStep.bills => (
         bills == 0 ? t.walkBills : t.walkBillsSome(bills),
         cardsNext ? t.walkBillsWhyCards : t.walkBillsWhy,
@@ -55,7 +121,7 @@ class _WalkBand extends StatelessWidget {
           label: t.walkAddBill,
           icon: Icons.add_rounded,
           tooltip: '',
-          onTap: onAddBill,
+          onTap: widget.onAddBill,
         ),
       ),
       WalkStep.debts => (
@@ -75,7 +141,7 @@ class _WalkBand extends StatelessWidget {
                 label: t.walkAddDebtBill(debt.account.name),
                 icon: Icons.add_rounded,
                 tooltip: '',
-                onTap: () => onAddDebtBill(debt.account),
+                onTap: () => widget.onAddDebtBill(debt.account),
               ),
       ),
       WalkStep.dayToDay => (
@@ -87,7 +153,7 @@ class _WalkBand extends StatelessWidget {
           label: t.walkAddDay,
           icon: Icons.add_rounded,
           tooltip: '',
-          onTap: onAddDay,
+          onTap: widget.onAddDay,
         ),
       ),
       // Assign what's planned is already above, under the sum: the
@@ -167,32 +233,89 @@ class _WalkBand extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
+          LayoutBuilder(
+            builder: (context, box) {
+              final said = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    sentence,
+                    key: const ValueKey('walk-sentence'),
+                    style: onest(15, weight: 600, height: 1.35),
+                  ),
+                  if (why != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      why,
+                      key: const ValueKey('walk-why'),
+                      style: onest(
+                        13,
+                        color: step == WalkStep.emergency && amount == null
+                            ? Mid.coral
+                            : over
+                            ? Mid.note
+                            : Mid.ink2,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+              final controls = [
+                if (step == WalkStep.emergency) ...[
+                  SizedBox(
+                    width: 150,
+                    height: 34,
+                    child: TextField(
+                      key: const ValueKey('walk-emergency'),
+                      controller: _emergency,
+                      inputFormatters: [GroupedAmount(saved)],
+                      textAlign: TextAlign.right,
+                      style: onest(13.5, tabular: true),
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _assign(amount),
+                      decoration: _fieldDecoration(
+                        hint: formatRounded(0, currency: saved),
+                        wrong: amount == null,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                BarButton(
+                  key: const ValueKey('walk-pass'),
+                  label: pass,
+                  onTap: () => widget.onPass(pass),
+                ),
+                if (add != null) ...[
+                  const SizedBox(width: 8),
+                  IntrinsicWidth(child: add),
+                ],
+              ];
+              // The field and its button beside the question need the room;
+              // on a small window they go under it.
+              if (step == WalkStep.emergency && box.maxWidth < 760) {
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      sentence,
-                      key: const ValueKey('walk-sentence'),
-                      style: onest(15, weight: 600, height: 1.35),
+                    said,
+                    const SizedBox(height: 10),
+                    Wrap(
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: controls,
                     ),
-                    if (why != null) ...[
-                      const SizedBox(height: 3),
-                      Text(why, style: onest(13, color: Mid.ink2, height: 1.4)),
-                    ],
                   ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              BarButton(
-                key: const ValueKey('walk-pass'),
-                label: pass,
-                onTap: () => onPass(pass),
-              ),
-              if (add != null) ...[const SizedBox(width: 8), add],
-            ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: said),
+                  const SizedBox(width: 16),
+                  ...controls,
+                ],
+              );
+            },
           ),
         ],
       ),

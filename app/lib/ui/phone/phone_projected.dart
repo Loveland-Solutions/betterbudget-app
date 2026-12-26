@@ -139,7 +139,8 @@ class _ProjectedBars extends StatelessWidget {
                   onest(14.5, weight: 600, color: Mid.blue),
                   onAddPay!,
                 )
-              : const SizedBox(height: 28),
+              // The note takes a phone's whole width, so nothing beside it.
+              : const SizedBox(height: 8),
           Text(t.barsNote, style: onest(12, color: Mid.ink2)),
         ),
         if (past != null) _opened(context, past, _sum(context, past)),

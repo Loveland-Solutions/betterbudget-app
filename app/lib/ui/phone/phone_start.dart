@@ -23,6 +23,7 @@ import '../../data/phone_ledger.dart';
 import '../../data/phone_sync.dart';
 import '../../data/problem_log.dart';
 import '../../domain/phone.dart';
+import '../../data/setup_finish.dart' show HadCorrected;
 import '../data_words.dart';
 import '../language.dart';
 import '../recovery_key_screen.dart' show RecoveryKeyDisplay, copyRecoveryKey;
@@ -298,7 +299,10 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
         try {
           // The next paydays and bills, as a computer schedules at launch
           // (#624): no computer does it for this ledger.
-          await source.keepScheduled(widget.now());
+          await source.keepScheduled(
+            widget.now(),
+            safetyNetName: mounted ? context.t.planFundCategoryName : null,
+          );
           own = await source.asItStands(widget.now());
         } catch (e) {
           debugPrint('Opening the ledger on the phone failed: $e');
@@ -325,6 +329,14 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
         await source.join(found.bytes);
       }
       final now = widget.now();
+      // Made on this phone, then moved to the folder: there may be no
+      // computer to put it right.
+      if (source.movedHere) {
+        await source.keepRight(
+          now,
+          safetyNetName: mounted ? context.t.planFundCategoryName : null,
+        );
+      }
       // A folder that never answers (no signal) isn't waited for: the
       // phone's own ledger is shown as it stands, and the look, when it
       // finishes, brings the figures up to date.
@@ -585,6 +597,8 @@ class _PhoneStartState extends State<PhoneStart> with WidgetsBindingObserver {
     }
     final news = _source?.takeNews() ?? const <PhoneNews>[];
     if (news.isNotEmpty) _store?.news.value = news;
+    final corrected = _source?.takeCorrected() ?? const <HadCorrected>[];
+    if (corrected.isNotEmpty) _store?.corrected.value = corrected;
     _store?.asking.value = _source?.asking;
     _keep();
     setState(() => _step = _Step.ready);

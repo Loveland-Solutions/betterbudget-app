@@ -10,6 +10,7 @@ import 'package:betterbudget/ui/theme.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -143,6 +144,13 @@ void main() {
       expect(
         find.descendant(of: rate, matching: find.text('Add interest rate')),
         findsOneWidget,
+      );
+      // Whole, not "Add interest ra…" (#883).
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text('Add interest rate'))
+            .didExceedMaxLines,
+        isFalse,
       );
       expect(find.byKey(ValueKey('debt-${visa.id}-rate-tip')), findsOneWidget);
       expect(find.byKey(ValueKey('debt-${visa.id}-interest')), findsNothing);

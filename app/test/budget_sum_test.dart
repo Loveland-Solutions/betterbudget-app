@@ -43,6 +43,7 @@ void main() {
             p.toCome +
             p.fromBefore +
             p.hadBefore +
+            p.added +
             p.exchanged -
             sum.given -
             sum.aside -
