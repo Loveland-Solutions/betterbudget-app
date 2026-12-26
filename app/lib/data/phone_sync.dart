@@ -90,6 +90,7 @@ import 'database.dart'
         LockedException,
         NotFoundException,
         PayChange,
+        PayLeft,
         PhoneTake,
         ReconcileRecord,
         SplitPart,
@@ -211,6 +212,14 @@ class PhoneExpectedPaycheck extends PhoneRowAct {
   final int account;
   final int pay;
   final DateTime payday;
+}
+
+/// Income answered for, asked about again (owner, 2026-12-26): the row lets go
+/// of its payday, or of being extra money, and keeps where it came from.
+class PhoneAskIncome extends PhoneRowAct {
+  const PhoneAskIncome(this.txn, this.account);
+  final int txn;
+  final int account;
 }
 
 /// No bill this time (#527): a category's scheduled bill, due [date], is
@@ -643,7 +652,8 @@ class PhoneImport extends PhoneRowAct {
 
   /// What it wrote, once done, with how many bills its rows paid and how
   /// many more a row may have paid: the snack bar says them, and its Show
-  /// opens [checkRow], the first row that may have paid one.
+  /// opens [checkRow], the first row that may have paid one, or that asks
+  /// whether it is the paycheck.
   ({ImportRecord record, int billsPaid, int billsToCheck, int? checkRow})? done;
 }
 
@@ -1882,6 +1892,8 @@ class PhoneSync implements PhoneLedgerSource {
             return again();
           },
         );
+      case PhoneAskIncome():
+        return actOnAskIncome(db, act, now, again);
       case PhoneNoBill(:final txn, :final planCategory, :final date):
         final data = await db.loadLedger();
         final plan = data.plans[planCategory];
@@ -2528,7 +2540,7 @@ Future<PhoneActed> actOnPay(
       // The categories per this pay go by the month, as the computer's
       // dialog starts them: one undo with the stop.
       final moved = <int, CategoryPlan>{};
-      final after = existing.nextAfter(today);
+      final after = existing.comingAfter(today);
       final next = after == payNever ? today : after;
       for (final p in data.plans.values) {
         if (p.payScheduleId == id) {
@@ -2764,6 +2776,57 @@ Future<PhoneActed> actOnBudgets(
     default:
       throw ArgumentError('Not a budgets act: $act');
   }
+}
+
+/// Asks about income again, as the computer does when the category is picked
+/// again, with its undo and redo. Shared by the phone's ledger and the tests'
+/// stand-in, so there is one copy.
+Future<PhoneActed> actOnAskIncome(
+  AppDatabase db,
+  PhoneAskIncome act,
+  DateTime now,
+  Future<PhoneSnapshot> Function() again,
+) async {
+  final data = await db.loadLedger();
+  final row = data
+      .registerFor(act.account)
+      .posted
+      .firstWhere((r) => r.txnId == act.txn);
+  final after = <String, String?>{
+    incomeAskKey(act.txn): incomeSource(incomeFrom(data, row)),
+    incomeExtraKey(act.txn): null,
+    incomePaydayKey(act.txn): null,
+  };
+  late Map<String, String?> before;
+  PayLeft? left;
+  await db.transaction(() async {
+    if (row.payScheduleId case final pay?) {
+      left = await db.leavePay(
+        transactionId: act.txn,
+        accountId: act.account,
+        scheduleId: pay,
+        today: dateOnly(now),
+      );
+    }
+    before = await db.sayPreferences(after);
+  });
+  return (
+    snapshot: await again(),
+    undo: () async {
+      await db.transaction(() async {
+        await db.sayPreferences(before);
+        if (left case final l?) await db.undoLeavePay(l);
+      });
+      return again();
+    },
+    redo: () async {
+      await db.transaction(() async {
+        if (left case final l?) await db.redoLeavePay(l);
+        await db.sayPreferences(after);
+      });
+      return again();
+    },
+  );
 }
 
 /// Settings' preferences (#534 piece 5), written in one transaction, with
@@ -3125,6 +3188,16 @@ Future<PhoneActed> actOnImport(
       debugPrint('Looking for bills an import paid failed: $e');
     }
   }
+  // Income the file brought is asked about on its row, which Show opens when
+  // no bill is to be checked.
+  final asks = record.asked.isEmpty
+      ? null
+      : firstAsked(
+          await db.loadLedger(),
+          act.account,
+          record.asked,
+          dateOnly(now),
+        );
   // The rows are in either way, so a failure here only costs guessing the
   // columns again next time.
   if (act.mapping case final mapping?) {
@@ -3141,7 +3214,7 @@ Future<PhoneActed> actOnImport(
     record: record,
     billsPaid: ties.length,
     billsToCheck: toCheck,
-    checkRow: checkRow?.txnId,
+    checkRow: checkRow?.txnId ?? (record.doubts.isEmpty ? asks?.txnId : null),
   );
   return (
     snapshot: await again(),
