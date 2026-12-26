@@ -1431,7 +1431,7 @@ const double _reads = 640, _stepWidth = 760;
 /// A debt line's columns: the name, what's owed, the rate. What it counts
 /// as and "Pay extra here" take what's left of [_stepWidth], and give way
 /// with "…" only when even that is too little.
-const double _debtName = 170, _debtOwed = 136, _debtRate = 130;
+const double _debtName = 170, _debtOwed = 136, _debtRate = 142;
 
 /// A rate as said: "2% a month", "24% a year".
 String _rateWords(Words t, DebtRate r) => rateWords(t, r);
