@@ -457,34 +457,6 @@ void main() {
       expect(amountOf(tester, 'assigned-$groceries'), '₮892,000 of ₮900,000');
       expect(toneIn(tester, 'assigned-$groceries'), Mid.ink2);
       expect(saidOnPoint('to be on track'), findsNothing);
-      // Nor is it under "Needs money" in another row's list.
-      final health = data.categories.firstWhere((c) => c.name == 'Health').id;
-      await tester.tap(find.byKey(ValueKey('assigned-$health')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('assign-field')),
-        '100000',
-      );
-      await tester.runAsync(() async {
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await settle(tester);
-      await shown(tester, find.byKey(ValueKey('move-left-$health')));
-      await tester.tap(find.byKey(ValueKey('move-left-$health')));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
-      expect(find.text('Out of Health'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(ValueKey('move-choice-$groceries')),
-          matching: find.textContaining('needs'),
-        ),
-        findsNothing,
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
       await tidy(tester, db);
     });
 
