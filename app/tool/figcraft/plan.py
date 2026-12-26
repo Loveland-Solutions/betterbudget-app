@@ -9,7 +9,7 @@ SESSIONS = {
     ],
     "02 Ledger rows and entry": [
         ("9. Register", ["ledger", ("ledger_tabs_four", "Four tabs"), ("row_actions", "Right-click menu"), ("row_category_list", "A row's Category list"), ("move_to", "Move to"), ("looks_paid", "Did this pay the bill?"), ("overdue_row", "Overdue"), ("stale_rows", "Old uncleared rows"), ("split_card", "A split's card"), ("ledger_smallest_window", "Smallest window")]),
-        ("10. Entry row", [("entry_open", "New"), ("edit_row", "Edit"), ("entry_needs", "What's missing"), ("date_picker", "Date"), ("entry_new_category", "Category list, new category"), ("entry_transfer", "Transfer"), ("entry_exchange", "Another currency"), ("split_at_top", "Split"), ("split_pays_two", "A split that pays two"), ("change_locked_amount", "Changing a reconciled row")]),
+        ("10. Entry row", [("entry_open", "New"), ("edit_row", "Edit"), ("entry_needs", "What's missing"), ("date_picker", "Date"), ("entry_new_category", "Category list, new category"), ("entry_transfer", "Transfer"), ("split_at_top", "Split"), ("split_pays_two", "A split that pays two"), ("change_locked_amount", "Changing a reconciled row")]),
         ("10a. All accounts", [("all_accounts", "All accounts"), ("all_accounts_category", "One category's rows"), ("all_accounts_entry", "Entering a row")]),
         ("10b. Account with no rows", ["account_start"]),
         ("10c. The bill question", [("bill_question_part", "Part of it"), ("confirm_open", "Confirm"), ("confirm_early", "Confirm early"), ("confirm_short", "Confirm, less than due")]),
