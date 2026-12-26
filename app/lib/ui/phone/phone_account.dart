@@ -211,6 +211,9 @@ class _AccountHeaderState extends State<_AccountHeader>
     int shown(int v) => _a.isOwed ? -v : v;
     // Paid past what was owed.
     final bankOwes = _a.isOwed && summary.working > 0;
+    // Cleared past it too: the lines under it are then money the bank owes
+    // you, with no minus, as on a computer.
+    int line(int v) => bankOwes && summary.cleared > 0 ? v : shown(v);
     final shut = _isShut(SyncKeys.balanceShut);
     return Container(
       key: ValueKey('account-header-${_a.id}'),
@@ -279,7 +282,7 @@ class _AccountHeaderState extends State<_AccountHeader>
                 Expanded(
                   child: _figure(
                     t.startCleared,
-                    formatShort(shown(summary.cleared), currency: _a.currency),
+                    formatShort(line(summary.cleared), currency: _a.currency),
                     'account-cleared',
                   ),
                 ),
@@ -287,10 +290,7 @@ class _AccountHeaderState extends State<_AccountHeader>
                 Expanded(
                   child: _figure(
                     t.startUncleared,
-                    formatShort(
-                      shown(summary.uncleared),
-                      currency: _a.currency,
-                    ),
+                    formatShort(line(summary.uncleared), currency: _a.currency),
                     'account-uncleared',
                   ),
                 ),
