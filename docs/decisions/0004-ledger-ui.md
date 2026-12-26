@@ -11148,3 +11148,18 @@ using the moment a row was typed, which is not when the money moved.
 - Two computers that both corrected one opening balance keep the later time, unasked.
 - Matching with a bank file stays day and amount. Of two typed rows that both fit, the one
   nearest in time is taken.
+
+## Move money is gone for now (2026-12-26, #898)
+
+The owner: "For now, until I build it, just completely remove the move money feature so
+that I can manually do it." This takes out everything "Move money between categories"
+and #764, #774 and #856 added for it: the list under a row, the click on Available that
+opened it, Move money in a row's menu, and the phone's sheet.
+
+- Nothing takes its place. Available is only read; what's said when it's pointed at (a
+  payment's money, what came from before) stays.
+- By hand: type a smaller Assigned on one category and a bigger one on the other.
+- A move only ever wrote the two categories' Assigned, so moves already made stay as
+  they are, and a device on an older version still syncs.
+- "Done spending", which moves what's left of a repeating goal to its next date, is a
+  different thing and stays.

@@ -61,7 +61,6 @@ import '../../data/phone_sync.dart'
         PhoneEdited,
         PhoneImport,
         PhoneMarkCleared,
-        PhoneMove,
         PhoneMoveRow,
         PhoneNews,
         PhoneNoBill,
@@ -161,7 +160,6 @@ part 'phone_form_rows.dart';
 part 'phone_import.dart';
 part 'phone_income.dart';
 part 'phone_payees.dart';
-part 'phone_move.dart';
 part 'phone_new_category.dart';
 part 'phone_pay.dart';
 part 'phone_projected.dart';
@@ -2481,11 +2479,6 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                                   0,
                               spent: spentNow(category, store.waiting),
                               onAdd: () => widget.onCategory(category),
-                              onMove: () => _openMove(
-                                context,
-                                store: store,
-                                category: category,
-                              ),
                               onAssign: (amount, {cleared = false}) =>
                                   _assign(category, amount, cleared: cleared),
                               onEdit: () => _edit(category),
@@ -3859,7 +3852,6 @@ class _OpenBudgetRow extends StatefulWidget {
     required this.spent,
     required this.onAdd,
     required this.onAssign,
-    required this.onMove,
     required this.onEdit,
   });
   final PhoneCategory category;
@@ -3873,9 +3865,6 @@ class _OpenBudgetRow extends StatefulWidget {
   final int free;
   final int spent;
   final VoidCallback onAdd;
-
-  /// Opens Move money.
-  final VoidCallback onMove;
 
   /// Opens Edit.
   final VoidCallback onEdit;
@@ -4150,13 +4139,6 @@ class _OpenBudgetRowState extends State<_OpenBudgetRow> {
                   onPressed: () => _assign(0, cleared: true),
                   style: style(),
                   child: Text(t.phoneClearAssigned),
-                ),
-              if (_inLedger)
-                TextButton(
-                  key: ValueKey('open-move-${c.id}'),
-                  onPressed: widget.onMove,
-                  style: style(),
-                  child: Text(t.planMoveMoney),
                 ),
               if (_inLedger)
                 TextButton(

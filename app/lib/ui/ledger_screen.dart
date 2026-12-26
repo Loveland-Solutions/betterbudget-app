@@ -7141,67 +7141,6 @@ class _LedgerScreenState extends State<LedgerScreen>
     );
   }
 
-  /// Moves [amount] from [from] to [to] in [period] (#99; ADR 0004 "Move
-  /// money between categories"): one's Assigned goes down and the other's
-  /// up, in one write and one undo. Null on a side is Not assigned, so only
-  /// the other side changes. It's allowed past what [from] has; the box
-  /// said by how much first.
-  Future<void> _moveBudget(
-    BudgetSpan period,
-    AccountInfo? from,
-    AccountInfo? to,
-    int amount,
-  ) async {
-    if (amount <= 0 || (from == null && to == null)) return;
-    final t = context.t;
-    final data = _data!;
-    final began = beganBy(data, period.start, [?from?.currency, ?to?.currency]);
-    final start = period.start, end = period.end;
-    final b = Budget.of(data, start: start, end: end, today: today);
-    final byId = moveRows(
-      data,
-      b,
-      period,
-      from: from,
-      to: to,
-      amount: amount,
-      today: today,
-    );
-    late Map<int, List<BudgetAmount>> before;
-    Future<void> write() async {
-      before = await db.setBudgetAmounts(byId, start, end);
-      await _writeBegan(began);
-    }
-
-    if (!await _accountWrite(write, what: 'category')) return;
-    final shown = formatMoney(amount, currency: (from ?? to)!.currency);
-    final (label, message) = switch ((from, to)) {
-      (final f?, final c?) => (
-        t.planMoveUndo(shown, f.name, c.name),
-        t.planMoved(shown, f.name, c.name),
-      ),
-      (null, final c?) => (
-        t.planAssignUndo(shown, c.name),
-        t.planMovedMore(shown, c.name),
-      ),
-      (final f?, null) => (
-        t.planMoveBackUndo(shown, f.name),
-        t.planMovedBack(shown, f.name),
-      ),
-      _ => throw StateError('a move needs a side'),
-    };
-    final moved = _beganMoved(began);
-    _did(
-      label,
-      message: moved == null ? message : '$message · $moved',
-      undo: () async {
-        await db.restoreBudgetAmountsOf(before, start, end);
-        await _writeBegan(began, back: true);
-      },
-      redo: write,
-    );
-  }
-
   /// Puts [c] in [currency], paid from [paidFrom] (#180). A new Paid from
   /// is quiet; a change of currency takes back what was assigned and
   /// removes the plan, and says so, with Undo.
@@ -9214,7 +9153,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                                   onStartLater: _startBudgetLater,
                                   onAssignPlanned: _assignPlanned,
                                   onClearAssigned: _clearAssigned,
-                                  onMove: _moveBudget,
                                   onSkipBill: _skipBill,
                                   onBringBackBill: _bringBackBill,
                                   onKeepStart: () => _setPref(

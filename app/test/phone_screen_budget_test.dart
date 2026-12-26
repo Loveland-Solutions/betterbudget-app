@@ -914,9 +914,8 @@ void main() {
     expect(find.byKey(ValueKey('open-planned-$trip')), findsNothing);
   }, tags: 'picture');
 
-  testWidgets('Move money on a Budget row moves between two categories or '
-      'back to Not assigned, warns past what is there, and Undo takes it back '
-      '(#528)', (tester) async {
+  testWidgets('money goes from one category to another by hand: a smaller '
+      'Assigned on one opened row, a bigger one on the other', (tester) async {
     late AppDatabase db;
     late LedgerData data;
     late int groceries, other;
@@ -955,63 +954,37 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> type(int id, String amount) async {
+      final name = data.accounts[id]!.name;
+      final field = find.byKey(ValueKey('open-assigned-field-$id'));
+      await tester.scrollUntilVisible(
+        find.text(name),
+        id == other ? -200 : 200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(field);
+      await tester.enterText(field, amount);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle();
+    }
+
     await toBudget(tester);
-    await tester.scrollUntilVisible(
-      find.text('Groceries'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Groceries'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('open-move-$groceries')));
-    await tester.pumpAndSettle();
-    // Out of Groceries into another category: one tap on its line.
-    await tester.tap(find.byKey(const ValueKey('move-out')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('move-amount')), '1000');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('move-warning')), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byKey(ValueKey('move-choice-$other')),
-        matching: find.textContaining('then'),
-      ),
-      findsOneWidget,
-    );
-    await tester.ensureVisible(find.byKey(ValueKey('move-choice-$other')));
-    await tester.tap(find.byKey(ValueKey('move-choice-$other')));
-    await settle();
+    await type(groceries, '299000');
+    expect(find.text('Move money'), findsNothing);
+    expect(assigned(groceries), 29900000);
+    await type(other, '1000');
     expect(assigned(groceries), 29900000);
     expect(assigned(other), 100000);
-    expect(find.byKey(const ValueKey('move-done')), findsOneWidget);
-    await tester.tap(find.text('Undo'));
-    await settle();
-    expect(assigned(groceries), 30000000);
-    expect(assigned(other), 0);
-    // More than it has: said first, and Move still goes ahead.
-    await tester.tap(find.byKey(ValueKey('open-move-$groceries')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('move-out')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('move-amount')),
-      '999999999',
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('move-warning')), findsOneWidget);
-    // Cancel closes it, and nothing moves.
-    await tester.tap(find.byKey(const ValueKey('move-cancel')));
-    await tester.pumpAndSettle();
-    expect(assigned(groceries), 30000000);
   });
 
   testWidgets('a payment on Budget says how much is set aside, a '
-      'row that needs money asks on the row, and the move sheet moves money '
-      'with one tap (#774)', (tester) async {
+      'row that needs money asks on the row (#774)', (tester) async {
     late AppDatabase db;
     late LedgerData data;
-    late int rent, dining;
+    late int rent;
     await tester.runAsync(() async {
       db = AppDatabase(NativeDatabase.memory());
       await seedDemoIfEmpty(db, phoneNow);
@@ -1038,9 +1011,6 @@ void main() {
         50000000,
       );
       data = await db.loadLedger();
-      dining = data.accounts.values
-          .firstWhere((a) => a.isCategory && a.name == 'Dining out')
-          .id;
     });
     addTearDown(() => tester.runAsync(db.close));
     final store = await pumpPhone(
@@ -1126,54 +1096,6 @@ void main() {
         .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
         .removeCurrentSnackBar();
     await tester.pumpAndSettle();
-    // Dining out is overspent: Move money in its opened row.
-    final diningRow = store.categories.firstWhere((c) => c.id == '$dining');
-    expect(diningRow.needMinor, greaterThan(0));
-    await tester.scrollUntilVisible(
-      find.text('Dining out'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dining out').first);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(ValueKey('open-move-$dining')));
-    await tester.tap(find.byKey(ValueKey('open-move-$dining')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('move-into')), findsOneWidget);
-    // What a tap does, with the amount, before anything is tapped.
-    expect(
-      tester.widget<Text>(find.byKey(const ValueKey('move-heading'))).data,
-      startsWith('Tap where the ₮'),
-    );
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/phone_move_sheet.png'),
-    );
-    // One tap on a line moves what the row needs into it.
-    final before = leftNow(
-      store.categories.firstWhere((c) => c.id == '$dining'),
-      store.waiting,
-    );
-    await tester.tap(find.byKey(ValueKey('move-choice-$rent')));
-    await settle();
-    expect(find.byKey(const ValueKey('move-done')), findsOneWidget);
-    expect(
-      leftNow(
-        store.categories.firstWhere((c) => c.id == '$dining'),
-        store.waiting,
-      ),
-      before + diningRow.needMinor,
-    );
-    await tester.tap(find.text('Undo'));
-    await settle();
-    expect(
-      leftNow(
-        store.categories.firstWhere((c) => c.id == '$dining'),
-        store.waiting,
-      ),
-      before,
-    );
   }, tags: 'picture');
 
   testWidgets('Edit on a Budget row opens the category on its type cards, '

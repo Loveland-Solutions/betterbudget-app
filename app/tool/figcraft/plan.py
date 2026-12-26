@@ -24,7 +24,6 @@ SESSIONS = {
     "04 Budget page": [
         ("11. The sum", [("budget_plans", "Budget"), ("budget_step_band", "With the Savings step"), ("budget_step_band_debt", "Savings step, a debt"), ("walk_bills", "First steps"), ("budget_assign_over", "Assigned too much"), ("budget_currencies", "Two currencies")]),
         ("12. Category rows", [("budget_ready", "Ready"), ("budget_envelopes", "Set amounts"), ("budget_from_column", "Left from last month"), ("budget_not_paid_yet", "Not paid yet"), ("budget_bill_skipped", "A skipped payment"), ("budget_two_earners", "Two earners"), ("budget_goal_after_date", "A goal after its date"), ("budget_goal_still_expected", "A goal still expected"), ("category_right_click", "12a. Right-click on a category")]),
-        ("14. Move money", [("budget_move", "Move"), ("budget_move_here", "Into a category"), ("budget_move_here_open", "Into, the list open")]),
         ("17a. Income tab", [("budget_income", "Income"), ("budget_income_pay", "With a regular income"), ("pay_right_click", "Right-click menu")]),
     ],
     "05 Budget windows": [
@@ -67,7 +66,7 @@ SESSIONS = {
     ],
     "11 Phone Budget": [
         ("36. Budget tab", [("phone_budget", "Budget"), ("phone_budget_sum", "The sum"), ("phone_budget_step", "Savings step"), ("phone_walk", "First steps"), ("phone_budget_sections", "Sections"), ("phone_budget_groups", "Groups"), ("phone_budget_ready", "Ready"), ("phone_budget_goal_after_date", "A goal after its date"), ("phone_budget_goal_still_expected", "A goal still expected")]),
-        ("36a. Sheets", [("phone_move_sheet", "Move money"), ("phone_goal_move", "36d. Move what's left"), ("phone_archived_categories", "36b. Archived categories")]),
+        ("36a. Sheets", [("phone_goal_move", "36d. Move what's left"), ("phone_archived_categories", "36b. Archived categories")]),
         ("36c. Income", [("phone_income", "Income"), ("phone_pay", "Regular income"), ("phone_pay_stop_ask", "36f. Stop counting on it"), ("phone_pay_leave_ask", "36f. Leaving, not saved")]),
         ("37. New category", [("phone_new_category_types", "The four types"), ("phone_new_category", "A payment"), ("phone_repeat_list", "How often"), ("phone_custom_repeat", "Custom…"), ("phone_emoji", "Emoji"), ("phone_new_group", "37a. New group"), ("phone_delete_money", "37a. Delete category"), ("phone_category_name_taken", "37b. Name taken")]),
     ],

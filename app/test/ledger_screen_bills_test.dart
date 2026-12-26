@@ -1338,45 +1338,6 @@ void main() {
     expect(find.text('Over-allocated'), findsOneWidget);
     expect(toneIn(tester, 'left-$id'), Mid.ink2);
 
-    // Money out of the payment's own row: under the amount, what will
-    // still be ready (budget app review). It isn't stopped.
-    Future<void> openList(int category) async {
-      final left = find.byKey(ValueKey('move-left-$category'));
-      await show(left);
-      await reveal(tester, left);
-      await tester.pumpAndSettle();
-      await tester.tap(left);
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
-    }
-
-    await openList(id);
-    await tester.enterText(find.byKey(const ValueKey('move-amount')), '8000');
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<Text>(find.byKey(const ValueKey('move-warning'))).data,
-      'After this, Rent will have ₮1,492,000 of ₮1,500,000 set aside.',
-    );
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('move-strip')), findsNothing);
-    // Taken for another row, the payment's line says the same, where a
-    // day-to-day category's says what it will have left.
-    await openList(groceries);
-    await tester.tap(find.byKey(const ValueKey('move-way-in')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('move-amount')), '8000');
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byKey(ValueKey('move-choice-$id')),
-        matching: find.text('then ₮1,492,000 of ₮1,500,000 set aside'),
-      ),
-      findsOneWidget,
-    );
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
     await tidy(tester, db);
   }, tags: 'picture');
 

@@ -7,7 +7,6 @@ import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -1006,8 +1005,7 @@ void main() {
             .message,
         '₮56,650.50 past this pay period’s part, which September’s money '
         'still covers\n'
-        'Includes ₮300,000 from before 09.11\n'
-        'Click to move money in from another category',
+        'Includes ₮300,000 from before 09.11',
       );
       expect(find.textContaining('past this pay period’s part'), findsNothing);
       expect(toneIn(tester, 'left-$groceries'), isNot(Mid.coral));
@@ -1676,455 +1674,38 @@ void main() {
       },
     );
 
-    testWidgets('Left moves money out, or in when short; warns; ⌘Z (#99)', (
-      tester,
-    ) async {
+    testWidgets('money goes from one category to another by hand: a smaller '
+        'Assigned on one, a bigger one on the other, and ⌘Z', (tester) async {
       final db = await pumpLedger(tester, size: const Size(1440, 960));
       await openBudget(tester);
       var data = (await tester.runAsync(db.loadLedger))!;
       int id(String name) =>
           data.categories.firstWhere((c) => c.name == name).id;
       final groceries = id('Groceries'), health = id('Health');
-      final dining = id('Dining out');
-      // Groceries ₮900,000, Tab, Health ₮100,000, as on payday.
-      await tester.tap(find.byKey(ValueKey('assigned-$groceries')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('assign-field')),
-        '900000',
-      );
-      await tester.runAsync(() async {
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('assign-field')),
-        '100000',
-      );
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await settle(tester);
-      Map<int, int> amounts() => {
-        for (final b in data.budgetAmounts) b.categoryId: b.amount,
-      };
-      Future<void> tapKey(String key) async {
-        await shown(tester, find.byKey(ValueKey(key)));
-        await tester.tap(find.byKey(ValueKey(key)));
-        await tester.pumpAndSettle();
-        // The list under a row scrolls into view once the row has grown.
-        if (find.byKey(const ValueKey('move-strip')).evaluate().isNotEmpty) {
-          await tester.pump(const Duration(milliseconds: 300));
-          await tester.pumpAndSettle();
-        }
+      Future<Map<int, int>> amounts() async {
+        data = (await tester.runAsync(db.loadLedger))!;
+        return {for (final b in data.budgetAmounts) b.categoryId: b.amount};
       }
 
-      // Pointing anywhere on a row outlines its Left, and says no "Move
-      // money" (owner, 2026-12-24).
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: Offset.zero);
-      await mouse.moveTo(
-        tester.getTopLeft(find.byKey(ValueKey('category-$groceries'))) +
-            const Offset(60, 20),
-      );
+      await assignOnRow(tester, groceries, '900000');
+      await assignOnRow(tester, health, '100000');
+      // A click on what's Available does nothing.
+      await shown(tester, find.byKey(ValueKey('left-$groceries')));
+      await tester.tap(find.byKey(ValueKey('left-$groceries')));
       await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
       expect(find.text('Move money'), findsNothing);
-      await expectLater(
-        find.byType(LedgerScreen),
-        matchesGoldenFile('goldens/budget_move_hover.png'),
-      );
-      await mouse.removePointer();
-      await tester.pumpAndSettle();
-
-      // A click on a line that writes to the ledger.
-      // A long list scrolls in its own room.
-      Future<void> showLine(Object id) async {
-        // The last scrollable in it: the amount's field is one too.
-        final list = find
-            .descendant(
-              of: find.byKey(const ValueKey('move-strip')),
-              matching: find.byType(Scrollable),
-            )
-            .last;
-        final line = find.byKey(ValueKey('move-choice-$id'));
-        final position = tester.state<ScrollableState>(list).position;
-        final box = tester.renderObject(line);
-        position.jumpTo(
-          RenderAbstractViewport.of(box)
-              .getOffsetToReveal(box, 0.5)
-              .offset
-              .clamp(position.minScrollExtent, position.maxScrollExtent),
-        );
-        await tester.pumpAndSettle();
-      }
-
-      Future<void> tapLine(Object id) async {
-        await showLine(id);
-        await tester.runAsync(() async {
-          await tester.tap(find.byKey(ValueKey('move-choice-$id')));
-          await Future<void>.delayed(const Duration(milliseconds: 300));
-        });
-        await settle(tester);
-      }
-
-      Finder onLine(Object id, String text) => find.descendant(
-        of: find.byKey(ValueKey('move-choice-$id')),
-        matching: find.text(text),
-      );
-      String mnt(int minor) => formatMoney(minor, currency: Currency.mnt);
-
-      // Groceries has money: the list under its row moves it out (#764).
-      // The categories that need money come first, under their own name.
-      await tapKey('move-left-$groceries');
-      expect(find.byKey(const ValueKey('move-strip')), findsOneWidget);
-      expect(find.text('Out of Groceries'), findsOneWidget);
-      expect(find.text('Needs money'), findsOneWidget);
-      // A line that needs nothing, clicked with no amount: nothing moves,
-      // and it says so.
-      await showLine(health);
-      await tapKey('move-choice-$health');
-      expect(find.text('Enter an amount'), findsOneWidget);
-      expect(find.byKey(const ValueKey('move-strip')), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const ValueKey('move-amount')),
-        '200000',
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Enter an amount'), findsNothing);
-      expect(find.byKey(const ValueKey('move-warning')), findsNothing);
-      // Each line says what its category will have: Health's ₮100,000 and
-      // this ₮200,000.
-      await showLine(health);
-      expect(onLine(health, 'then ${mnt(30000000)} left'), findsOneWidget);
-      // One click on the line moves it.
-      await tapLine(health);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts(), {groceries: 70000000, health: 30000000});
-      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
-      expect(
-        find.textContaining(
-          'Moved ${mnt(20000000)} '
-          'from Groceries to Health',
-        ),
-        findsOneWidget,
-      );
-
-      // One ⌘Z puts both back.
+      // ₮50,000 from Groceries to Health.
+      await assignOnRow(tester, groceries, '850000');
+      expect((await amounts())[groceries], 85000000);
+      await assignOnRow(tester, health, '150000');
+      expect(await amounts(), {groceries: 85000000, health: 15000000});
       await chord(tester, LogicalKeyboardKey.keyZ);
       await settle(tester);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts(), {groceries: 90000000, health: 10000000});
-
-      // More than Groceries has: said with the numbers; Esc moves nothing.
-      final has = await septemberLeft(tester, db, groceries);
-      final typed = has ~/ 100 + 10000;
-      await tapKey('move-left-$groceries');
-      await tester.enterText(
-        find.byKey(const ValueKey('move-amount')),
-        '$typed',
-      );
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<Text>(find.byKey(const ValueKey('move-warning'))).data,
-        'Groceries has ${mnt(has)} left. '
-        'After this, it will be '
-        '${mnt(typed * 100 - has)} overspent.',
-      );
-      // Back to Not assigned, only what Groceries has arrives: the rest
-      // leaves it overspent, which comes off again (code review).
-      expect(
-        onLine('none', 'then ${mnt(85490950 + has)} left to assign'),
-        findsOneWidget,
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts(), {groceries: 90000000, health: 10000000});
-
-      // Dining out spent with nothing assigned. There's money not
-      // assigned to cover it, so its row asks nothing; its Left opens the
-      // list with money coming in, the shortfall filled in.
-      final short = -await septemberLeft(tester, db, dining);
-      expect(short, greaterThan(0));
-      // Typed into Assigned, it's covered, and Not assigned stays where it
-      // was: the spending had already come off it. ⌘Z takes it back.
-      String notAssigned() =>
-          tester.widget<Text>(find.byKey(const ValueKey('not-assigned'))).data!;
-      final free = notAssigned();
-      await assignOnRow(
-        tester,
-        dining,
-        formatShort(short, currency: Currency.mnt).substring(1),
-      );
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts()[dining], short);
-      expect(notAssigned(), free);
       await chord(tester, LogicalKeyboardKey.keyZ);
       await settle(tester);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts()[dining], isNull);
-      await tapKey('move-left-$dining');
-      expect(find.text('Into Dining out'), findsOneWidget);
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const ValueKey('move-amount')))
-            .controller!
-            .text,
-        typedAmount(short, Currency.mnt),
-      );
-      await expectLater(
-        find.byType(LedgerScreen),
-        matchesGoldenFile('goldens/budget_move.png'),
-      );
-      // Only what holds money is offered: Childcare, at ₮0, isn't. Each
-      // line says what it has and what it will have.
-      expect(
-        find.byKey(ValueKey('move-choice-${id('Childcare')}')),
-        findsNothing,
-      );
-      expect(
-        onLine(groceries, 'then ${mnt(has - short)} left'),
-        findsOneWidget,
-      );
-      // Not assigned stays where it is, and its line says why: what was
-      // overspent came off when it was spent (owner, 2026-12-14).
-      final covered = formatShort(short, currency: Currency.mnt);
-      expect(
-        onLine(
-          'none',
-          'stays ${mnt(85490950)}: this $covered came off when it was spent',
-        ),
-        findsOneWidget,
-      );
-      // Typing more than Health has: its line says so, and still works.
-      await tester.enterText(
-        find.byKey(const ValueKey('move-amount')),
-        '150000',
-      );
-      await tester.pumpAndSettle();
-      // More than was overspent: only the rest comes off Not assigned.
-      expect(
-        onLine(
-          'none',
-          'then ${mnt(85490950 - (15000000 - short))} left to assign: '
-              '$covered of it came off when it was spent',
-        ),
-        findsOneWidget,
-      );
-      await showLine(health);
-      expect(onLine(health, 'then ${mnt(5000000)} overspent'), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const ValueKey('move-amount')),
-        typedAmount(short, Currency.mnt),
-      );
-      await tester.pumpAndSettle();
-      // Not assigned is the first line.
-      await tapLine('none');
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts()[dining], short);
-      expect(amountOf(tester, 'left-$dining'), '₮0');
-      expect(find.textContaining('more to Dining out'), findsOneWidget);
-
-      // Health's money back to not assigned: only Health changes; ⌘Z.
-      await tapKey('move-left-$health');
-      await tester.enterText(
-        find.byKey(const ValueKey('move-amount')),
-        '30000',
-      );
-      await tester.pumpAndSettle();
-      // Enter in the amount goes to the first line, Not assigned, and
-      // Enter there moves the money: no mouse.
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('move-strip')), findsOneWidget);
-      await tester.runAsync(() async {
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await settle(tester);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts(), {groceries: 90000000, health: 7000000, dining: short});
-      expect(
-        find.textContaining('from Health back to Left to assign'),
-        findsOneWidget,
-      );
-      await chord(tester, LogicalKeyboardKey.keyZ);
-      await settle(tester);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts()[health], 10000000);
-
-      // The other way: Groceries has money, and money can still come in
-      // to it (owner, 2026-10-23).
-      await tapKey('move-left-$groceries');
-      await tapKey('move-way-in');
-      expect(find.text('From'), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const ValueKey('move-amount')),
-        '10000',
-      );
-      await tester.pumpAndSettle();
-      await tapLine(health);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts()[groceries], 91000000);
-      expect(amounts()[health], 9000000);
-      expect(find.textContaining('from Health to Groceries'), findsOneWidget);
-
-      // A second click on Left closes the list; so does a click away, and
-      // Cancel.
-      await tapKey('move-left-$groceries');
-      expect(find.byKey(const ValueKey('move-strip')), findsOneWidget);
-      await tapKey('move-left-$groceries');
-      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
-      await tapKey('move-left-$groceries');
-      await tester.tapAt(tester.getCenter(find.text('September 2026')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
-      await tapKey('move-left-$groceries');
-      await tapKey('move-cancel');
-      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts()[groceries], 91000000);
-      await tidy(tester, db);
-    }, tags: 'picture');
-
-    testWidgets('a move to a category by a pay lands in one of its pays', (
-      tester,
-    ) async {
-      final db = await pumpLedger(tester);
-      var data = (await tester.runAsync(db.loadLedger))!;
-      final gifts = data.categories.firstWhere((c) => c.name == 'Gifts').id;
-      await tester.runAsync(() async {
-        final today = DateTime(2026, 9, 16);
-        final jenny = (await db.savePaySchedule(
-          accountId: data.openAccounts
-              .firstWhere((a) => a.name == 'Khan Savings')
-              .id,
-          name: 'Jenny',
-          amount: 120000000,
-          rule: PayRule.everyWeeks,
-          weeks: 2,
-          anchor: DateTime(2026, 9, 11),
-          weekend: PayWeekend.keep,
-          today: today,
-        )).after.id;
-        await db.changeCategoryPlan(
-          gifts,
-          CategoryPlan(
-            categoryId: gifts,
-            kind: PlanKind.each,
-            amount: 10000000,
-            start: today,
-            payScheduleId: jenny,
-          ),
-          today,
-        );
-      });
-      await settle(tester);
-      await openBudget(tester);
-      // The month on screen holds three of Jenny's pays; the move goes in
-      // the one today is in (09.11–09.24), not spread over all three.
-      await tester.tap(find.byKey(ValueKey('move-left-$gifts')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('move-amount')),
-        '50000',
-      );
-      await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('move-choice-none')));
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await settle(tester);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(
-        [
-          for (final b in data.budgetAmounts)
-            if (b.categoryId == gifts) (dateKey(b.date), b.amount),
-        ],
-        [('2026-09-11', 5000000)],
-      );
+      expect(await amounts(), {groceries: 90000000, health: 10000000});
       await tidy(tester, db);
     });
-
-    testWidgets('a row short of money that Not assigned can’t give: Left '
-        'opens the list, filled in, and one click moves it (#764)', (
-      tester,
-    ) async {
-      final db = await pumpLedger(tester, size: const Size(1728, 1000));
-      await openBudget(tester);
-      var data = (await tester.runAsync(db.loadLedger))!;
-      int id(String name) =>
-          data.categories.firstWhere((c) => c.name == name).id;
-      final groceries = id('Groceries'), dining = id('Dining out');
-      String mnt(int minor) => formatMoney(minor, currency: Currency.mnt);
-      // Everything, and more, goes to Groceries: nothing is left to assign.
-      await tester.tap(find.byKey(ValueKey('assigned-$groceries')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('assign-field')),
-        '2300000',
-      );
-      await tester.runAsync(() async {
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await settle(tester);
-      final short = -await septemberLeft(tester, db, dining);
-      expect(short, greaterThan(0));
-      // The row has no link of its own (owner, 2026-12-24); its Left opens
-      // the list under it, the amount filled in.
-      expect(find.textContaining('here…'), findsNothing);
-      final door = find.byKey(ValueKey('move-left-$dining'));
-      await shown(tester, door);
-      await tester.tap(door);
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
-      expect(find.text('Into Dining out'), findsOneWidget);
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const ValueKey('move-amount')))
-            .controller!
-            .text,
-        typedAmount(short, Currency.mnt),
-      );
-      // Nothing is left to assign, so Not assigned isn't on the list;
-      // Groceries is, with what it will have.
-      expect(find.byKey(const ValueKey('move-choice-none')), findsNothing);
-      final has = await septemberLeft(tester, db, groceries);
-      expect(
-        find.descendant(
-          of: find.byKey(ValueKey('move-choice-$groceries')),
-          matching: find.text('then ${mnt(has - short)} left'),
-        ),
-        findsOneWidget,
-      );
-      await expectLater(
-        find.byType(LedgerScreen),
-        matchesGoldenFile('goldens/budget_move_here_open.png'),
-      );
-      // One click on the line moves it.
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(ValueKey('move-choice-$groceries')));
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-      });
-      await settle(tester);
-      data = (await tester.runAsync(db.loadLedger))!;
-      Map<int, int> amounts() => {
-        for (final b in data.budgetAmounts) b.categoryId: b.amount,
-      };
-      expect(amounts(), {groceries: 230000000 - short, dining: short});
-      expect(find.byKey(const ValueKey('move-strip')), findsNothing);
-      expect(
-        find.textContaining('Moved ${mnt(short)} from Groceries to Dining out'),
-        findsOneWidget,
-      );
-      // ⌘Z puts it back.
-      await chord(tester, LogicalKeyboardKey.keyZ);
-      await settle(tester);
-      data = (await tester.runAsync(db.loadLedger))!;
-      expect(amounts(), {groceries: 230000000});
-      await tidy(tester, db);
-    }, tags: 'picture');
   });
 }

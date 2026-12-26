@@ -31,7 +31,7 @@ import 'package:betterbudget/domain/setup.dart' show SetupKeys, WalkKeys;
 import 'package:betterbudget/domain/budget_amounts.dart';
 import 'package:betterbudget/domain/combine.dart' show Pick;
 import 'package:betterbudget/domain/ledger.dart'
-    show AccountType, dateKey, BudgetAmount, LedgerData, dateOnly;
+    show AccountType, dateKey, LedgerData, dateOnly;
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart' show budgetPeriod;
 import 'package:betterbudget/domain/payee_rules.dart' show Remembered;
@@ -414,32 +414,6 @@ class ActingSource {
               amount,
               rows: rows,
             );
-            return _after();
-          },
-        );
-      case PhoneMove(:final from, :final to, :final amount):
-        final data = await db.loadLedger();
-        final today = dateOnly(now());
-        final period = budgetPeriod(today, data.periodSchedule);
-        final byId = moveRows(
-          data,
-          Budget.of(data, start: period.start, end: period.end, today: today),
-          period,
-          from: from == null ? null : data.accounts[from],
-          to: to == null ? null : data.accounts[to],
-          amount: amount,
-          today: today,
-        );
-        late Map<int, List<BudgetAmount>> before;
-        before = await db.setBudgetAmounts(byId, period.start, period.end);
-        return (
-          snapshot: await _after(),
-          undo: () async {
-            await db.restoreBudgetAmountsOf(before, period.start, period.end);
-            return _after();
-          },
-          redo: () async {
-            before = await db.setBudgetAmounts(byId, period.start, period.end);
             return _after();
           },
         );
