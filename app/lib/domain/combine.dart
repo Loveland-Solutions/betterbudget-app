@@ -936,6 +936,21 @@ class _Combine {
           ...hadRows.keys,
         }) {
           final any = theirRows[k] ?? finalRows[k] ?? hadRows[k]!;
+          // What this computer gave up: without it another can't tell that
+          // this one's version was chosen against.
+          if (pick != Pick.mine &&
+              hadRows[k] != null &&
+              theirRows[k] != null &&
+              !_same(hadRows[k], finalRows[k])) {
+            resolutions.add(
+              Resolution(
+                table,
+                {for (final c in combineKeys[table]!) c: any[c]},
+                hadRows[k],
+                finalRows[k],
+              ),
+            );
+          }
           resolutions.add(
             Resolution(
               table,
