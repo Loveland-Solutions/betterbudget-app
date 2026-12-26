@@ -305,7 +305,7 @@ extension _ProgramsIn on _LedgerScreenState {
     final loaded = await db.loadLedger();
     if (!mounted) return;
     _data = loaded.withIncomeNamed(context.t.ledgerIncome)
-      ..viewing = (id: _openBudgetIn(loaded));
+      ..viewing = (id: null);
   }
 
   /// A Just for's period starts: the days a plan's own amounts are kept by.

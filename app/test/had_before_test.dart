@@ -4,7 +4,6 @@
 // out of it, and in a ledger an earlier version left counting it twice.
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/setup_finish.dart';
-import 'package:betterbudget/domain/account_move.dart';
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/data/import_figures.dart';
 import 'package:betterbudget/domain/ledger.dart';
@@ -334,15 +333,6 @@ void main() {
     final p = await pool(budget: business);
     expect(p.hadBefore + p.income + p.exchanged, 1000000000);
     expect(p.notAssigned, 1000000000);
-  });
-
-  test('moving the account says what the figure goes down by', () async {
-    await opening();
-    await finish();
-    final business = await db.createBudget('Business');
-    expect(accountMovePlan(await load(), bank, business).had, [
-      (budget: null, held: 80000000),
-    ]);
   });
 
   group('a ledger an earlier version set up', () {

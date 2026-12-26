@@ -13841,132 +13841,97 @@
   "@budgetsFirstName": {
     "description": "The ledger's first budget, until the person names it (#675)."
   },
-  "budgetsSwitcherLabel": "Budget",
-  "@budgetsSwitcherLabel": {
-    "description": "Small label over the open budget's name at the top of the sidebar (#675)."
+  "oneBudgetMoveTitle": "Move {name} into {first}?",
+  "@oneBudgetMoveTitle": {
+    "description": "The question about a budget besides the first, asked when the app opens, now that the app has one budget (#933). {first} is the first budget's name, e.g. Household.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "first": {
+        "type": "String"
+      }
+    }
   },
-  "settingsBudgetsTitle": "Budgets",
-  "@settingsBudgetsTitle": {
-    "description": "Settings card listing the ledger's budgets (#675)."
+  "oneBudgetNow": "BetterBudget now has one budget.",
+  "@oneBudgetNow": {
+    "description": "Under that question: why it is asked. The accounts in the extra budget are listed below it."
   },
-  "settingsBudgetsHint": "Each account and category belongs to one budget. A new one goes into the budget that's open.",
-  "@settingsBudgetsHint": {
-    "description": "Under the Budgets card's title (#675)."
+  "oneBudgetMove": "Move into {first}",
+  "@oneBudgetMove": {
+    "description": "Button: the extra budget's accounts, categories and rows join the first budget.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
   },
-  "budgetsNew": "New budget…",
-  "@budgetsNew": {
-    "description": "Button that opens the New budget window (#675)."
-  },
-  "budgetsNewTitle": "New budget",
-  "@budgetsNewTitle": {
-    "description": "Title of the window that makes a budget (#675)."
-  },
-  "budgetsName": "Name",
-  "@budgetsName": {
-    "description": "Label of a budget's name field (#675)."
-  },
-  "budgetsAdd": "Add",
-  "@budgetsAdd": {
-    "description": "Makes the budget typed in the New budget window (#675)."
-  },
-  "budgetsDelete": "Delete…",
-  "@budgetsDelete": {
-    "description": "On a budget's row in Settings' Budgets card (not the first budget's): opens the Delete budget window (#675)."
-  },
-  "budgetsDeleteTitle": "Delete {name}?",
-  "@budgetsDeleteTitle": {
-    "description": "Title of the Delete budget window.",
-    "placeholders": {"name": {"type": "String"}}
-  },
-  "budgetsDeleteAccounts": "{name} accounts: {names}, holding {held}.",
-  "@budgetsDeleteAccounts": {
-    "description": "In the Delete budget window: the budget's open accounts by name, and what they hold together (each currency apart, e.g. '₮500,000').",
-    "placeholders": {"name": {"type": "String"}, "names": {"type": "String"}, "held": {"type": "String"}}
-  },
-  "budgetsDeleteNoAccounts": "{name} has no accounts.",
-  "@budgetsDeleteNoAccounts": {
-    "description": "In the Delete budget window, when the budget has no accounts.",
-    "placeholders": {"name": {"type": "String"}}
-  },
-  "budgetsDeleteCounts": "{name} has {categories, plural, =0{no categories} =1{1 category} other{{categories} categories}} and {rows, plural, =0{no rows} =1{1 row} other{{rows} rows}}.",
-  "@budgetsDeleteCounts": {
-    "description": "In the Delete budget window: how many categories the budget has and how many rows are in its accounts.",
-    "placeholders": {"name": {"type": "String"}, "categories": {"type": "int"}, "rows": {"type": "int"}}
-  },
-  "budgetsDeleteMove": "Move {name} accounts and categories into {first}",
-  "@budgetsDeleteMove": {
-    "description": "First choice in the Delete budget window, the default: the budget goes, its accounts, categories and rows join the first budget ({first}, e.g. Household).",
-    "placeholders": {"name": {"type": "String"}, "first": {"type": "String"}}
-  },
-  "budgetsDeleteMoveLine": "Every row stays, counted on the {first} Budget page from then on.",
-  "@budgetsDeleteMoveLine": {
-    "description": "Under the Move choice.",
-    "placeholders": {"first": {"type": "String"}}
-  },
-  "budgetsDeleteTwins": "{first} already has {names}, so {first} will have two of each, which can be merged.",
-  "@budgetsDeleteTwins": {
-    "description": "Under the Move choice, when categories of the same name are in both budgets.",
-    "placeholders": {"first": {"type": "String"}, "names": {"type": "String"}}
-  },
-  "budgetsDeleteAll": "Delete {name} accounts, categories and rows",
-  "@budgetsDeleteAll": {
-    "description": "Second choice in the Delete budget window: the budget's accounts, categories and rows are deleted with it.",
-    "placeholders": {"name": {"type": "String"}}
-  },
-  "budgetsDeleteAllLine": "{rows, plural, =0{{name} accounts have no rows to delete.} =1{The 1 row in {name} accounts is deleted, reconciled or not.} other{All {rows} rows in {name} accounts are deleted, reconciled ones included.}}",
-  "@budgetsDeleteAllLine": {
-    "description": "Under the Delete accounts, categories and rows choice: what goes, read on its own.",
-    "placeholders": {"name": {"type": "String"}, "rows": {"type": "int"}}
-  },
-  "budgetsDeleteTransfers": "{count, plural, =1{1 transfer between {name} and another budget stays on the other budget's side.} other{{count} transfers between {name} and another budget stay on the other budget's side.}}",
-  "@budgetsDeleteTransfers": {
-    "description": "Under the Delete accounts, categories and rows choice, when money moved between this budget and another.",
-    "placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}
-  },
-  "budgetsDeleteUndo": "Undo brings {name} back with everything in it.",
-  "@budgetsDeleteUndo": {
-    "description": "Last line of the Delete budget window.",
-    "placeholders": {"name": {"type": "String"}}
-  },
-  "budgetsDeleteTypeName": "To confirm, type “{name}” in the box below.",
-  "@budgetsDeleteTypeName": {
-    "description": "The Delete budget window's line above the box where the budget's name is typed before Delete works, as GitHub asks before a repository is deleted.",
-    "placeholders": {"name": {"type": "String"}}
-  },
-  "budgetsDeleteButton": "Delete {name}",
-  "@budgetsDeleteButton": {
-    "description": "The Delete budget window's button that deletes it.",
-    "placeholders": {"name": {"type": "String"}}
-  },
-  "budgetsDeleted": "{name} deleted",
-  "@budgetsDeleted": {
-    "description": "Toast and undo label after a budget is deleted.",
-    "placeholders": {"name": {"type": "String"}}
-  },
-  "budgetsCancel": "Cancel",
-  "@budgetsCancel": {
-    "description": "Closes the New budget window without making one (#675)."
-  },
-  "budgetsOpen": "Open",
-  "@budgetsOpen": {
-    "description": "Button beside a budget in Settings that opens it (#675)."
-  },
-  "budgetsIsOpen": "Open now",
-  "@budgetsIsOpen": {
-    "description": "Beside the budget that is open, in Settings (#675)."
-  },
-  "budgetsMade": "New budget {name}",
-  "@budgetsMade": {
-    "description": "Undo-menu label after a budget is made (#675).",
+  "oneBudgetDeleteAsk": "Delete {name}…",
+  "@oneBudgetDeleteAsk": {
+    "description": "Button beside Move into Household: opens the check before the extra budget is deleted.",
     "placeholders": {
       "name": {
         "type": "String"
       }
     }
   },
-  "settingsBudgetTitleNamed": "Budget: {name}",
-  "@settingsBudgetTitleNamed": {
-    "description": "Settings: the Budget card's title while the ledger has more than one budget; its choices are the open budget's (#675).",
+  "oneBudgetDeleteTitle": "Delete {name}?",
+  "@oneBudgetDeleteTitle": {
+    "description": "Title of the check before an extra budget is deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "oneBudgetDeleteLine": "{accounts, plural, =0{No accounts} =1{1 account} other{{accounts} accounts}}, {categories, plural, =0{no categories} =1{1 category} other{{categories} categories}} and {rows, plural, =0{no transactions} =1{1 transaction} other{{rows} transactions}} are deleted.",
+  "@oneBudgetDeleteLine": {
+    "description": "What deleting the extra budget takes away.",
+    "placeholders": {
+      "accounts": {
+        "type": "int"
+      },
+      "categories": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "int"
+      }
+    }
+  },
+  "oneBudgetTypeName": "To confirm, type “{name}” in the box below.",
+  "@oneBudgetTypeName": {
+    "description": "Above the box where the budget's name is typed before Delete works.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "oneBudgetDelete": "Delete {name}",
+  "@oneBudgetDelete": {
+    "description": "The button that deletes the extra budget.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "oneBudgetMoved": "{name} moved into {first}",
+  "@oneBudgetMoved": {
+    "description": "Toast and undo label after the extra budget joined the first.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "oneBudgetDeleted": "{name} deleted",
+  "@oneBudgetDeleted": {
+    "description": "Toast and undo label after the extra budget is deleted.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -14210,316 +14175,6 @@
         "type": "String"
       },
       "month": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveMenu": "Move to budget…",
-  "@accountMoveMenu": {
-    "description": "An account's ⋯: opens Move to budget's window; shown while there are two budgets or more (#685)."
-  },
-  "accountMoveTitle": "Move {account} to {budget}?",
-  "@accountMoveTitle": {
-    "description": "Move to budget's window: its title (#685).",
-    "placeholders": {
-      "account": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveRows": "{rows, plural, =0{It has no rows yet. From now on it is {budget}'s, and its spending counts there.} =1{Its 1 row goes with it: from now on it counts in {budget}'s Budget, in the month it was spent, and no longer in {from}'s.} other{Its {rows} rows go with it: from now on they count in {budget}'s Budget, each in the month it was spent, and no longer in {from}'s.}}",
-  "@accountMoveRows": {
-    "description": "Move to budget's window: what happens to the account's rows, past months included (#685, owner's pick: all of them move).",
-    "placeholders": {
-      "rows": {
-        "type": "int"
-      },
-      "budget": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveFiled": "In {budget} they go under its own {names}.",
-  "@accountMoveFiled": {
-    "description": "Move to budget's window: categories the other budget already has, which the rows go under.",
-    "placeholders": {
-      "budget": {
-        "type": "String"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveMade": "{budget} gets new categories for them: {names}. What {from} assigned to its own stays there.",
-  "@accountMoveMade": {
-    "description": "Move to budget's window: categories the other budget doesn't have, made for the rows; the assigned money stays in the budget it leaves.",
-    "placeholders": {
-      "budget": {
-        "type": "String"
-      },
-      "names": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveRepaid": "{count, plural, =1{{names} is paid from {account}. From now on {payer} pays it.} other{{names} are paid from {account}. From now on {payer} pays them.}}",
-  "@accountMoveRepaid": {
-    "description": "Move to budget's window: the budget it leaves' categories that this account paid, and the account that pays them now (one sentence per account).",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      },
-      "account": {
-        "type": "String"
-      },
-      "payer": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveRepaidNone": "{count, plural, =1{{names} is paid from {account}. {from} has no other account in its currency, so it is paid from none until you pick one in its Edit.} other{{names} are paid from {account}. {from} has no other account in their currency, so they are paid from none until you pick one in their Edit.}}",
-  "@accountMoveRepaidNone": {
-    "description": "Move to budget's window: categories this account paid, with no other account in their budget and currency to pay them.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      },
-      "account": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveAction": "Move to {budget}",
-  "@accountMoveAction": {
-    "description": "Move to budget's window: the button that moves it.",
-    "placeholders": {
-      "budget": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoved": "{account} moved to {budget}",
-  "@accountMoved": {
-    "description": "The toast after Move to budget, with Undo.",
-    "placeholders": {
-      "account": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveCategoryAmount": "{name} ({amount})",
-  "@accountMoveCategoryAmount": {
-    "description": "Move to budget's window: one category in a list, with what the account's rows spent there.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveBefore": "{rows, plural, =1{1 of its rows, {amount}, is from before {budget} began on {date}, so it counts in neither budget.} other{{rows} of its rows, {amount}, are from before {budget} began on {date}, so they count in neither budget.}}",
-  "@accountMoveBefore": {
-    "description": "Move to budget's window: rows older than the other budget's first day (owner's pick, #685).",
-    "placeholders": {
-      "rows": {
-        "type": "int"
-      },
-      "amount": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      },
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveStartEarlier": "Start {budget} on {date} instead, so they count there",
-  "@accountMoveStartEarlier": {
-    "description": "Move to budget's window: a box that moves the other budget's first day back to the account's oldest row (owner's pick, #685).",
-    "placeholders": {
-      "budget": {
-        "type": "String"
-      },
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveIncome": "{amount} it received as Income counts in {budget} from now on, not in {from}.",
-  "@accountMoveIncome": {
-    "description": "Move to budget's window: the Income the account received, which moves with it.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMovePay": "{count, plural, =1{The paycheck set up to come into {account} goes with it: from now on it is {budget}'s income, not {from}'s.} other{The {count} paychecks set up to come into {account} go with it: from now on they are {budget}'s income, not {from}'s.}}",
-  "@accountMovePay": {
-    "description": "Move to budget's window: the pay schedules paid into the account, which count in the other budget from now on (owner's pick, 2026-12-04, #719).",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "account": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMovePayNoneLeft": "{from} will have no paychecks left to budget by.",
-  "@accountMovePayNoneLeft": {
-    "description": "Move to budget's window: every paycheck of the budget it leaves goes with the account.",
-    "placeholders": {
-      "from": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMovePayFollowers": "{count, plural, =1{{names} is set to come on that payday, which will be {budget}'s.} other{{names} are set to come on that payday, which will be {budget}'s.}}",
-  "@accountMovePayFollowers": {
-    "description": "Move to budget's window: the budget it leaves' recurring payments that come on a payday that goes with the account.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveHadDown": "{budget}'s Had before the budget goes down by {amount}, which this account held when {budget} began.",
-  "@accountMoveHadDown": {
-    "description": "Move to budget's window: the budget it leaves follows its accounts for Had before the budget, so loses what the account held on its first day.",
-    "placeholders": {
-      "budget": {
-        "type": "String"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveHadUp": "{budget}'s Had before the budget goes up by {amount}, which this account held when {budget} began.",
-  "@accountMoveHadUp": {
-    "description": "Move to budget's window: the budget it goes into follows its accounts for Had before the budget, so gains what the account held on its first day.",
-    "placeholders": {
-      "budget": {
-        "type": "String"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMovePaymentsUnder": "{count, plural, =1{1 payment into it from {from}'s accounts, {amount}, is spent under {category} in {from}, and is money in for {budget}.} other{{count} payments into it from {from}'s accounts, {amount}, are spent under {category} in {from}, and are money in for {budget}.}}",
-  "@accountMovePaymentsUnder": {
-    "description": "Move to budget's window: payments into a card from the budget it leaves, counted under the card's payment category there (owner's pick, #685).",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "amount": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      },
-      "category": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMovePaymentsLoose": "{count, plural, =1{1 payment into it from {from}'s accounts, {amount}, becomes money {from} spent, with no category until you pick one on its row, and money in for {budget}.} other{{count} payments into it from {from}'s accounts, {amount}, become money {from} spent, with no category until you pick one on each row, and money in for {budget}.}}",
-  "@accountMovePaymentsLoose": {
-    "description": "Move to budget's window: payments into the account from the budget it leaves, which become money between the budgets.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "amount": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveBetween": "{count, plural, =1{1 transfer from it into {from}'s accounts, {amount}, becomes money {budget} spent, with no category until you pick one, and Income in {from}.} other{{count} transfers from it into {from}'s accounts, {amount}, become money {budget} spent, with no category until you pick one, and Income in {from}.}}",
-  "@accountMoveBetween": {
-    "description": "Move to budget's window: money the account sent to the budget it leaves, which becomes money between the budgets.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "amount": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveRecurringWith": "Move {category}'s recurring payment to {budget} too, still paid from {account}",
-  "@accountMoveRecurringWith": {
-    "description": "Move to budget's window: a box for each recurring payment the account pays (owner's pick, #685). Unticked, it stays and another account pays it.",
-    "placeholders": {
-      "category": {
-        "type": "String"
-      },
-      "budget": {
-        "type": "String"
-      },
-      "account": {
         "type": "String"
       }
     }

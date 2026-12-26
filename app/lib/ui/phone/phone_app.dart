@@ -39,11 +39,7 @@ import '../../data/phone_ledger.dart' show SavedTo;
 import '../../data/phone_sync.dart'
     show
         LedgerMove,
-        PhoneOpenBudget,
-        PhoneNewBudget,
-        PhoneRenameBudget,
         PhoneDeleteBudget,
-        PhoneMoveAccountToBudget,
         PhoneActed,
         PhoneBackups,
         PhoneKeptCopy,
@@ -98,7 +94,6 @@ import '../../import/sheet.dart';
 import '../../data/problem_log.dart';
 import '../../data/report_problem.dart';
 import '../../domain/budget_amounts.dart' show RoomIs, billSwitches;
-import '../../domain/account_move.dart';
 import '../../domain/budget.dart';
 import '../../domain/forecast.dart';
 import '../../domain/forecast_bars.dart';
@@ -145,7 +140,7 @@ import '../income_ask_line.dart';
 import '../brand.dart';
 import '../budget_figures.dart';
 import '../budget_sum_words.dart';
-import '../delete_budget_window.dart';
+import '../extra_budget_ask.dart';
 import '../category_types.dart';
 import '../emoji_chooser.dart';
 import '../savings_steps.dart';
@@ -1409,8 +1404,8 @@ class _PhoneHomeState extends State<PhoneHome> {
     // reconcile open, whatever the last one left: its tabs are there.
     widget.store.reconciling.value = false;
     widget.store.now = widget.now;
-    _open = _openShown;
     widget.store.addListener(_settingChanged);
+    widget.store.addListener(_askExtraBudgets);
     widget.store.news.addListener(_brought);
     widget.store.corrected.addListener(_sayCorrected);
     widget.store.asking.addListener(_asked);
@@ -1424,6 +1419,7 @@ class _PhoneHomeState extends State<PhoneHome> {
       _sayCorrected();
       _asked();
       _takeSent();
+      _askExtraBudgets();
     });
   }
 
@@ -1494,6 +1490,87 @@ class _PhoneHomeState extends State<PhoneHome> {
     }
   }
 
+  /// The ledger as the store has it now, for the question about an extra
+  /// budget, which closes by itself when another device answers it.
+  final _shownLedger = ValueNotifier<LedgerData?>(null);
+  var _askingBudget = false;
+
+  /// Its answer couldn't be done (no room for the copy): asked again the
+  /// next time the app opens, not over and over.
+  var _budgetFailed = false;
+
+  /// The app has one budget (#933): each other one is asked about in turn,
+  /// as on the computer.
+  void _askExtraBudgets() {
+    if (!mounted) return;
+    final data = widget.store.snapshot.data;
+    _shownLedger.value = data;
+    if (data == null ||
+        data.budgets.length < 2 ||
+        widget.store.actRowIn == null ||
+        _askingBudget ||
+        _budgetFailed) {
+      return;
+    }
+    _askingBudget = true;
+    // After this frame: the store may say so while something builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await _askNextBudget();
+      } finally {
+        _askingBudget = false;
+      }
+      if (mounted) _askExtraBudgets();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _askNextBudget() async {
+    final store = widget.store;
+    final data = store.snapshot.data;
+    final extra = data?.budgets.where((b) => !b.isFirst).firstOrNull;
+    if (!mounted || data == null || extra == null) return;
+    final keep = await askExtraBudget(
+      context,
+      ledger: _shownLedger,
+      id: extra.id!,
+      phone: true,
+    );
+    if (keep == null || !mounted) return;
+    final t = context.t;
+    final name = budgetNameOf(t, extra);
+    try {
+      final done = await store.actRow(PhoneDeleteBudget(extra.id!, keep: keep));
+      if (!mounted) return;
+      _saidWithUndo(
+        context,
+        store,
+        done,
+        keep
+            ? t.oneBudgetMoved(name, budgetNameOf(t, data.budgets.first))
+            : t.oneBudgetDeleted(name),
+        'extra-budget-done',
+      );
+    } catch (e) {
+      debugPrint('An extra budget couldn’t be moved or deleted: $e');
+      _budgetFailed = true;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            persist: false,
+            duration: phoneSnackTime,
+            backgroundColor: Mid.raised,
+            content: Text(
+              t.ledgerCouldntSave,
+              style: onest(15, color: Mid.ink),
+            ),
+          ),
+        );
+    }
+  }
+
   /// The amount pad, over the register, with Back to it.
   /// Done when the pad is closed again.
   Future<void> _openPad() {
@@ -1534,8 +1611,9 @@ class _PhoneHomeState extends State<PhoneHome> {
     if (old.store != widget.store) {
       old.store.removeListener(_settingChanged);
       widget.store.addListener(_settingChanged);
+      old.store.removeListener(_askExtraBudgets);
+      widget.store.addListener(_askExtraBudgets);
       _setting = _inSetup;
-      _open = _openShown;
       for (final l in _sentWaitsOn(old.store)) {
         l.removeListener(_takeSent);
       }
@@ -1549,6 +1627,8 @@ class _PhoneHomeState extends State<PhoneHome> {
   @override
   void dispose() {
     widget.store.removeListener(_settingChanged);
+    widget.store.removeListener(_askExtraBudgets);
+    _shownLedger.dispose();
     widget.store.news.removeListener(_brought);
     widget.store.corrected.removeListener(_sayCorrected);
     widget.store.asking.removeListener(_asked);
@@ -1615,31 +1695,7 @@ class _PhoneHomeState extends State<PhoneHome> {
 
   @override
   Widget build(BuildContext context) => _setting
-      ? _PhoneBudgetSwitcher.shows(widget.store)
-            // A budget made later opens on its own setup: the switcher
-            // above it is the way back (#675).
-            ? Scaffold(
-                backgroundColor: Mid.ground,
-                body: SafeArea(
-                  bottom: false,
-                  child: Column(
-                    children: [
-                      _PhoneBudgetSwitcher(store: widget.store),
-                      Expanded(
-                        child: MediaQuery.removePadding(
-                          context: context,
-                          removeTop: true,
-                          child: _PhoneSetup(
-                            store: widget.store,
-                            now: widget.now,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            : _PhoneSetup(store: widget.store, now: widget.now)
+      ? _PhoneSetup(store: widget.store, now: widget.now)
       : _home(context);
 
   /// A ledger that has never had an account, as one started on the phone
@@ -1655,34 +1711,19 @@ class _PhoneHomeState extends State<PhoneHome> {
   /// as on the computer.
   void _settingChanged() {
     final now = _inSetup;
-    final open = _openShown;
-    if ((now == _setting && open == _open) || !mounted) return;
+    if (now == _setting || !mounted) return;
     setState(() {
-      // Setup finished opens Budget; another budget opened keeps the tab,
-      // unless it was Savings, the first budget's only (#675).
-      if (!now && _setting && open == _open) _tab = 1;
-      if (open.$1 != null && _tab == 2) _tab = 1;
+      // Setup finished opens Budget.
+      if (!now) _tab = 1;
       _setting = now;
-      _open = open;
     });
   }
-
-  /// The budget open here and how many there are: a change redraws the
-  /// tabs (#675).
-  (int?, int) get _openShown {
-    final data = widget.store.snapshot.data;
-    return (data?.viewing?.id, data?.budgets.length ?? 0);
-  }
-
-  late (int?, int) _open;
 
   Widget _home(BuildContext context) {
     final t = context.t;
     // The phone's Back on Budget or Savings goes to Ledger, not out of the
     // app.
-    // Savings is the first budget's only (#675).
-    final data = widget.store.snapshot.data;
-    final savings = data != null && data.viewing?.id == null;
+    final savings = widget.store.snapshot.data != null;
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (popped, _) {
@@ -1710,16 +1751,6 @@ class _PhoneHomeState extends State<PhoneHome> {
                     asking == null || widget.onAnswer == null
                     ? const SizedBox.shrink()
                     : PhoneAskingLine(asking: asking, onTap: _openAsking),
-              ),
-              // Which budget the tabs show (#675, piece 5). Savings is the
-              // first budget's: opening another from it goes to Budget.
-              _PhoneBudgetSwitcher(
-                store: widget.store,
-                onOpened: (id) {
-                  if (id != null && _tab == 2 && mounted) {
-                    setState(() => _tab = 1);
-                  }
-                },
               ),
               Expanded(
                 child: IndexedStack(
@@ -7183,15 +7214,6 @@ class _AccountsScreenState extends State<_AccountsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         children: [
-          // The open budget's accounts (#675).
-          if (_PhoneBudgetSwitcher.shows(store))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
-              child: _PhoneBudgetSwitcher(
-                store: store,
-                padding: EdgeInsets.zero,
-              ),
-            ),
           if (!snapshot.onItsOwn)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -7673,197 +7695,5 @@ class _WaitingScreen extends StatelessWidget {
         ),
       );
     },
-  );
-}
-
-/// The open budget, at the top of Ledger, Budget, Accounts and a budget's
-/// setup while the ledger has more than one (#675, piece 5): a tap lists
-/// them all, and the one picked opens on this phone only, as on a
-/// computer. Each budget but the first has a trash icon that opens the
-/// Delete budget window, as the computer's menu does (#788).
-class _PhoneBudgetSwitcher extends StatelessWidget {
-  const _PhoneBudgetSwitcher({
-    required this.store,
-    this.onOpened,
-    this.padding = const EdgeInsets.fromLTRB(20, 8, 20, 0),
-  });
-
-  final PhoneStore store;
-
-  /// Around it: in line with the page's own edges.
-  final EdgeInsets padding;
-
-  /// After another budget opened, with its id (null: the first).
-  final ValueChanged<int?>? onOpened;
-
-  /// Whether there is another budget to switch to.
-  static bool shows(PhoneStore store) =>
-      (store.snapshot.data?.budgets.length ?? 0) > 1;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: store,
-    builder: (context, _) {
-      final data = store.snapshot.data;
-      if (data == null || data.budgets.length < 2) {
-        return const SizedBox.shrink();
-      }
-      final t = context.t;
-      final open = data.viewing?.id;
-      final current = data.budgets.firstWhere(
-        (b) => b.id == open,
-        orElse: () => data.budgets.first,
-      );
-      Future<void> delete(BudgetInfo b) async {
-        final keep = await showDialog<bool>(
-          context: context,
-          builder: (_) => DeleteBudgetWindow(data: data, budget: b),
-        );
-        if (keep == null || !context.mounted) return;
-        final name = budgetNameOf(t, b);
-        try {
-          final done = await store.actRow(PhoneDeleteBudget(b.id!, keep: keep));
-          if (!context.mounted) return;
-          _saidWithUndo(
-            context,
-            store,
-            done,
-            t.budgetsDeleted(name),
-            'phone-budget-deleted',
-          );
-        } catch (e) {
-          debugPrint('A budget couldn’t be deleted: $e');
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                persist: false,
-                duration: phoneSnackTime,
-                backgroundColor: Mid.raised,
-                content: Text(
-                  t.ledgerCouldntSave,
-                  style: onest(15, color: Mid.ink),
-                ),
-              ),
-            );
-        }
-      }
-
-      Future<void> pick() async {
-        final picked = await _pickBudget(context, data.budgets, current.id);
-        if (picked == null) return;
-        if (picked.delete) {
-          await delete(data.budgets.firstWhere((b) => b.id == picked.id));
-          return;
-        }
-        if (picked.id == current.id) return;
-        try {
-          await store.actRow(PhoneOpenBudget(picked.id));
-          onOpened?.call(picked.id);
-        } catch (e) {
-          debugPrint('Another budget couldn’t be opened: $e');
-        }
-      }
-
-      return Padding(
-        padding: padding,
-        child: Material(
-          color: Mid.card,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            key: const ValueKey('phone-budget-switcher'),
-            borderRadius: BorderRadius.circular(12),
-            onTap: pick,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
-              child: Row(
-                children: [
-                  Text(
-                    t.budgetsSwitcherLabel,
-                    style: onest(13, color: Mid.ink3),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      budgetNameOf(t, current),
-                      key: const ValueKey('phone-budget-open-name'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: onest(15, weight: 600),
-                    ),
-                  ),
-                  Icon(Icons.expand_more_rounded, size: 22, color: Mid.ink2),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
-
-/// The phone's budget picker (#675, piece 5; #788): each budget, the open
-/// one ticked, and a trash icon beside each but the first, which holds
-/// Savings. Pops the budget picked, or the one whose trash was tapped
-/// with [delete] set, or null.
-Future<({int? id, bool delete})?> _pickBudget(
-  BuildContext context,
-  List<BudgetInfo> budgets,
-  int? open,
-) {
-  final t = context.t;
-  return showModalBottomSheet<({int? id, bool delete})>(
-    context: context,
-    backgroundColor: Mid.panel,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-        ),
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(
-                t.budgetsSwitcherLabel,
-                style: onest(14, color: Mid.ink2),
-              ),
-            ),
-            for (final (i, b) in budgets.indexed)
-              ListTile(
-                key: ValueKey('phone-budget-pick-$i'),
-                title: Text(
-                  budgetNameOf(t, b),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: onest(16, weight: 500),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (b.id == open) Icon(Icons.check, color: Mid.blue),
-                    if (!b.isFirst)
-                      IconButton(
-                        key: ValueKey('phone-budget-trash-${b.id}'),
-                        tooltip: t.budgetsDeleteButton(budgetNameOf(t, b)),
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        color: Mid.ink3,
-                        onPressed: () =>
-                            Navigator.of(context).pop((id: b.id, delete: true)),
-                      ),
-                  ],
-                ),
-                onTap: () =>
-                    Navigator.of(context).pop((id: b.id, delete: false)),
-              ),
-          ],
-        ),
-      ),
-    ),
   );
 }

@@ -921,7 +921,6 @@ class _RegisterState extends State<_RegisterScreen>
                       when !a.deleted && !a.archived)
                     _AccountMenu(
                       account: a,
-                      canMove: _data.budgets.length > 1,
                       onPick: (act) => _accountAct(a, act),
                     ),
                   IconButton(

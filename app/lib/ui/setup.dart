@@ -156,11 +156,6 @@ class _SetupPageState extends State<_SetupPage> {
     _dateFocus.addListener(_dateLeft);
   }
 
-  /// Whether this is the first budget's setup, which keeps the Savings
-  /// steps: another budget's (#675) asks nothing of the Safety net or of
-  /// the currency saved in.
-  bool get _savings => widget.data.viewing?.id == null;
-
   /// Setup ends with what the page shows.
   Future<void> _finish() async {
     if (_finishing) return;
@@ -469,9 +464,8 @@ class _SetupPageState extends State<_SetupPage> {
   }
 
   /// Which currency is saved in is asked while the bank and cash accounts
-  /// hold more than one (owner, 2026-11-23, #616), in the first budget.
-  bool _asksSaveIn(LedgerData data) =>
-      _savings && setupCurrencies(data).length > 1;
+  /// hold more than one (owner, 2026-11-23, #616).
+  bool _asksSaveIn(LedgerData data) => setupCurrencies(data).length > 1;
 
   /// Under the accounts' totals: what an overdrawn start and balances from
   /// before the budget begins mean for it, then the currency saved in.

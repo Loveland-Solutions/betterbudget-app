@@ -32,7 +32,6 @@ import '../data/report_problem.dart';
 import '../data/setup_finish.dart';
 import '../domain/row_ready.dart' as shared;
 import '../domain/budget.dart';
-import '../domain/account_move.dart';
 import '../domain/budget_amounts.dart';
 import '../domain/combine.dart' show Ask, AskKind, AskSide, Pick;
 import '../domain/forecast.dart';
@@ -65,7 +64,7 @@ import 'emoji_chooser.dart';
 import 'entry_row.dart';
 import 'reconcile.dart';
 import 'count_panel.dart';
-import 'delete_budget_window.dart';
+import 'extra_budget_ask.dart';
 import 'recovery_key_screen.dart';
 import 'register.dart';
 import 'appearance.dart';
@@ -93,7 +92,6 @@ import 'theme.dart';
 
 part 'accounts.dart';
 part 'budget.dart';
-part 'budgets.dart';
 part 'how_often.dart';
 part 'import_dialog.dart';
 part 'pay_setup.dart';
@@ -447,7 +445,9 @@ class _LedgerScreenState extends State<LedgerScreen>
       _toast != null ||
       (_editing?.controller.isDirty() ?? false) ||
       (_adding && _entry.isDirty()) ||
-      !(ModalRoute.of(context)?.isCurrent ?? true);
+      // The question about an extra budget (#933) is the one window another
+      // device's answer has to get past: it closes it.
+      !(_budgetAskedAlone || (ModalRoute.of(context)?.isCurrent ?? true));
 
   /// Acts on what the last look found: a newer ledger is taken in, and one
   /// changed apart from this computer's is asked about, once.
@@ -658,8 +658,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     Map<Currency, ShortBy> overNow = const {};
     try {
-      // The open budget's, as before (#675).
-      overNow = over((await db.loadLedger())..viewing = (id: _openBudget));
+      overNow = over((await db.loadLedger())..viewing = (id: null));
     } catch (e) {
       debugPrint('The budget after the folder’s changes couldn’t be read: $e');
     }
@@ -1077,6 +1076,8 @@ class _LedgerScreenState extends State<LedgerScreen>
               .then((_) => db.ensurePlanBills(today))
               // Never in the way of opening: what fails is left as it was.
               .then((_) => _splitOldMonths().catchError((Object _) {}))
+              // One an older version left in a budget that is gone (#933).
+              .then((_) => db.refileStrays().catchError((Object _) {}))
               .then((_) => _correctHadBefore())
               .then(_sayAfterFrame),
         ).asyncExpand((_) => db.watchLedger()).map((data) {
@@ -1341,6 +1342,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   void dispose() {
     FocusManager.instance.removeListener(_keepKeys);
     _lookTimer?.cancel();
+    _shownLedger.dispose();
     _search.dispose();
     _searchFocus.dispose();
     _registerFocus.dispose();
@@ -1381,7 +1383,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           (data == null ? Currency.mnt : Budget.currencyOf(data)),
       paidFrom: account?.id,
       // In the budget the row's account is in (#675).
-      budget: account == null ? _openBudget : account.budgetId,
+      budget: account?.budgetId,
     );
   }
 
@@ -3684,11 +3686,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       final into =
           s.categoryId ??
           _uncategorizedId(data) ??
-          (madeHolding = await db.createCategory(
-            t.importUncategorized,
-            // The counted account's budget, the one that's open (#675).
-            budget: _openBudget,
-          ));
+          (madeHolding = await db.createCategory(t.importUncategorized));
       // The popup says what was saved, not what the panel last showed.
       saved = await db.postCount(
         accountId: account.id,
@@ -5156,8 +5154,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         }
         // Pay added after "I don't have regular pay": the saying no longer
         // holds, so stopping this pay later asks again. Undone together.
-        // The open budget's own saying (#675).
-        final noneKey = _own(noRegularPayKey);
+        final noneKey = noRegularPayKey;
         final wasNone = existing == null
             ? data.budgetView().prefs[noRegularPayKey]
             : null;
@@ -5193,7 +5190,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// (Settings). Only the asking changes: "Add your pay" stays in Settings.
   Future<void> _setNoRegularPay(bool none, {bool toast = true}) async {
     final t = context.t;
-    final key = _own(noRegularPayKey);
+    final key = noRegularPayKey;
     final old = _data?.budgetView().prefs[noRegularPayKey];
     final value = none ? '1' : null;
     if (old == value) return;
@@ -5292,15 +5289,13 @@ class _LedgerScreenState extends State<LedgerScreen>
   Future<void> _budgetBy(PaySchedule? schedule) async {
     final t = context.t;
     // Put back with the view on ⌘Z (code review).
-    // The open budget's own (#675), fixed now for its undo.
-    final budget = _openBudget;
-    final splitKey = _own(BudgetKeys.splitBy);
+    final splitKey = BudgetKeys.splitBy;
     final splitWas = _data?.budgetView().prefs[BudgetKeys.splitBy];
     // The view it already is: nothing to write or undo.
     if (schedule?.id == _data?.periodSchedule?.id) return;
     late List<int> before;
     if (!await _accountWrite(() async {
-      before = await db.setPeriodSchedule(schedule?.id, budget: budget);
+      before = await db.setPeriodSchedule(schedule?.id);
       // Kept: a month's Assigned is split by the pay last viewed by.
       if (schedule != null) {
         await db.setPreference(splitKey, '${schedule.id}');
@@ -5314,11 +5309,11 @@ class _LedgerScreenState extends State<LedgerScreen>
           : t.ledgerBudgetByPayPeriod(payTitle(t, _data!, schedule)),
       toast: false,
       undo: () async {
-        await db.setPeriodSchedule(before.firstOrNull, budget: budget);
+        await db.setPeriodSchedule(before.firstOrNull);
         await db.setPreference(splitKey, splitWas);
       },
       redo: () async {
-        await db.setPeriodSchedule(schedule?.id, budget: budget);
+        await db.setPeriodSchedule(schedule?.id);
         if (schedule != null) {
           await db.setPreference(splitKey, '${schedule.id}');
         }
@@ -6460,8 +6455,6 @@ class _LedgerScreenState extends State<LedgerScreen>
           type: type,
           currency: currency,
           cash: cash,
-          // Into the budget being set up (#675).
-          budget: _openBudget,
         );
         if (typed != null && typed != 0) {
           // What's owed is typed positive, as the bank shows it.
@@ -6514,12 +6507,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     final key = dateKey(date);
     if (old == key) return;
     final t = context.t;
-    // The open budget's setup's (#675).
-    final budget = _openBudget;
-    final dateKeyOf = _own(SetupKeys.date);
+    final dateKeyOf = SetupKeys.date;
     late Map<int, String> was;
     Future<void> write() => db.transaction(() async {
-      was = await db.redateOpeningBalances(date, budget: budget);
+      was = await db.redateOpeningBalances(date);
       await db.setPreference(dateKeyOf, key);
     });
     if (!await _accountWrite(write)) return;
@@ -6544,7 +6535,6 @@ class _LedgerScreenState extends State<LedgerScreen>
     final ok = await _accountWrite(() async {
       done = await finishSetup(
         db,
-        budget: _openBudget,
         today: today,
         safetyNetName: t.planFundCategoryName,
         saveIn: saveIn,
@@ -6561,128 +6551,79 @@ class _LedgerScreenState extends State<LedgerScreen>
     });
   }
 
-  // ---------- budgets (#675) ----------
+  // ---------- one budget (#933) ----------
 
-  /// The budget this computer has open in [d]: the one its own setting
-  /// names, while that budget still exists; else the first (null).
-  int? _openBudgetIn(LedgerData d) => d.openHere;
+  /// The ledger last shown, for the question about an extra budget, which
+  /// closes by itself when another device answers it.
+  final _shownLedger = ValueNotifier<LedgerData?>(null);
+  var _askingBudget = false;
 
-  /// The budget the screen shows: null is the first.
-  int? get _openBudget => _data?.viewing?.id;
+  /// The question is up, and over no other window.
+  var _budgetAskedAlone = false;
 
-  /// [key] as the open budget keeps it, when it's one each budget keeps for
-  /// itself (#675).
-  String _own(String key) => BudgetListKeys.own(key, _openBudget);
+  /// An answer couldn't be done (no room for the copy): asked again the next
+  /// time the app opens, not at every change.
+  var _budgetFailed = false;
 
-  /// Opens budget [id] (null: the first). Only this computer's setting
-  /// changes; the next snapshot shows it, and an account of the budget
-  /// left open takes the register.
-  Future<void> _showBudget(int? id) async {
-    if (id == _openBudget) return;
-    if (!_mayLeave()) return;
-    _endReconcile();
-    _leaveSavings(id);
-    await db.setPreference(SyncKeys.openBudget, id?.toString());
-  }
-
-  /// Savings is the first budget's only (#675): opening another from it
-  /// goes to that budget's Budget page.
-  void _leaveSavings(int? id) {
-    if (id != null && _section == AppSection.savings) {
-      setState(() {
-        _section = AppSection.budget;
-        _selected = null;
-      });
-    }
-  }
-
-  /// Asks a name, makes the budget and opens it. Undo takes it out again
-  /// and opens the budget that was open.
-  Future<void> _newBudget() async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => const _NewBudgetWindow(),
-    );
-    if (name == null || !mounted) return;
-    final was = _openBudget;
-    final int id;
+  /// The app has one budget (#933): each other one is asked about in turn,
+  /// whether it moves into the first or goes with all that's in it. One an
+  /// older version makes later, or a backup brings back, is asked about too.
+  Future<void> _askExtraBudgets() async {
+    if (_askingBudget || _budgetFailed) return;
+    _askingBudget = true;
     try {
-      id = await db.createBudget(name);
-      _leaveSavings(id);
-      await db.setPreference(SyncKeys.openBudget, '$id');
-    } catch (e) {
-      if (mounted) _showFailure(context.t.ledgerCouldntSave, error: e);
-      return;
+      while (mounted) {
+        final data = await db.loadLedger();
+        final extra = data.budgets.where((b) => !b.isFirst).firstOrNull;
+        if (extra == null || !mounted || _restoring) return;
+        _budgetAskedAlone = ModalRoute.of(context)?.isCurrent ?? true;
+        final keep = await askExtraBudget(
+          context,
+          ledger: _shownLedger,
+          id: extra.id!,
+        );
+        _budgetAskedAlone = false;
+        if (!mounted) return;
+        // Answered on another device: what is left is looked at again.
+        if (keep == null) continue;
+        if (!await _settleExtraBudget(data, extra, keep: keep)) return;
+      }
+    } finally {
+      _askingBudget = false;
     }
-    if (!mounted) return;
-    _did(
-      context.t.budgetsMade(name),
-      // Opening it says it was made: no toast (as for a new account).
-      toast: false,
-      undo: () async {
-        await db.setPreference(SyncKeys.openBudget, was?.toString());
-        await db.removeBudget(id);
-      },
-      redo: () async {
-        await db.createBudget(name, id: id);
-        await db.setPreference(SyncKeys.openBudget, '$id');
-      },
-    );
   }
 
-  /// Delete… on a budget (#675, piece 6): its window says what it holds and
-  /// asks whether its accounts and categories move into the first budget
-  /// or go too; then it goes, with Undo.
-  Future<void> _deleteBudget(BudgetInfo b) async {
-    final data = _data;
-    if (data == null || b.isFirst) return;
-    // The sidebar's trash icon is a click from the register (#788): a row
-    // half typed stays put, as it does when switching budgets.
-    if (!_mayLeave()) return;
-    final keep = await showDialog<bool>(
-      context: context,
-      builder: (_) => DeleteBudgetWindow(data: data, budget: b),
-    );
-    if (keep == null || !mounted) return;
-    // Leave the open account if it is the budget's, or the budget is open:
-    // its reconcile, its row being edited, its new row.
-    final open = _accountId == null ? null : data.accounts[_accountId];
-    if (_openBudget == b.id || (open != null && open.budgetId == b.id)) {
-      _endReconcile();
-      setState(() {
-        _selected = null;
-        _editing = null;
-        _adding = false;
-      });
-    }
+  /// Does what was answered about [b], after a copy is saved, with undo,
+  /// which brings the question back. False when it couldn't: it's asked at
+  /// the next opening.
+  Future<bool> _settleExtraBudget(
+    LedgerData data,
+    BudgetInfo b, {
+    required bool keep,
+  }) async {
     final t = context.t;
     final name = budgetNameOf(t, b);
+    final first = budgetNameOf(t, data.budgets.first);
     late DeletedBudget done;
     try {
+      // No copy, no change. A ledger in memory (tests) has no folder.
+      if (await _backups.folder() != null) {
+        await _backups.keepBeforeOneBudget(widget.clock());
+      }
       done = await db.deleteBudget(b.id!, keep: keep);
     } catch (e) {
+      debugPrint('An extra budget couldn’t be moved or deleted: $e');
+      _budgetFailed = true;
       if (mounted) _showFailure(t.ledgerCouldntSave, error: e);
-      return;
+      return false;
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     _did(
-      t.budgetsDeleted(name),
+      keep ? t.oneBudgetMoved(name, first) : t.oneBudgetDeleted(name),
       undo: () => db.restoreBudget(done),
       redo: () async => done = await db.deleteBudget(b.id!, keep: keep),
     );
-  }
-
-  /// Names [b] [name], with undo.
-  Future<void> _renameBudget(BudgetInfo b, String name) async {
-    final t = context.t;
-    final old = b.name;
-    await db.renameBudget(b.id, name);
-    if (!mounted) return;
-    _did(
-      t.ledgerRenamed(budgetNameOf(t, b), name),
-      undo: () => db.renameBudget(b.id, old),
-      redo: () => db.renameBudget(b.id, name),
-    );
+    return true;
   }
 
   // ---------- accounts ----------
@@ -6712,8 +6653,6 @@ class _LedgerScreenState extends State<LedgerScreen>
         type: type,
         currency: currency,
         cash: cash,
-        // Into the budget that's open (owner, 2026-11-29, #675).
-        budget: _openBudget,
       );
     } catch (e) {
       debugPrint('Add account failed: $e');
@@ -7304,19 +7243,11 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// the next period, and the budget begins there.
   Future<void> _startBudgetLater(BudgetSpan period, BudgetSpan next) async {
     final t = context.t;
-    // The open budget's own amounts and first day (#675).
-    final budget = _openBudget;
-    final beganKey = _own(BudgetKeys.began);
     final began = _data!.budgetView().prefs[BudgetKeys.began];
     late List<BudgetAmount> moved;
     Future<void> write() async {
-      moved = await db.moveBudgetAmounts(
-        period.start,
-        period.end,
-        next.start,
-        budget: budget,
-      );
-      await db.setPreference(beganKey, dateKey(next.start));
+      moved = await db.moveBudgetAmounts(period.start, period.end, next.start);
+      await db.setPreference(BudgetKeys.began, dateKey(next.start));
     }
 
     if (!await _accountWrite(write, what: 'category')) return;
@@ -7324,7 +7255,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       t.planStartLaterUndo(sayDate(t, next.start)),
       undo: () async {
         await db.unmoveBudgetAmounts(moved);
-        await db.setPreference(beganKey, began);
+        await db.setPreference(BudgetKeys.began, began);
       },
       redo: write,
     );
@@ -7663,8 +7594,6 @@ class _LedgerScreenState extends State<LedgerScreen>
           e.name,
           currency: e.currency,
           paidFrom: e.paidFrom,
-          // A new category goes into the budget that's open (#675).
-          budget: _openBudget,
         );
         await settings();
         if (e.plan != null) {
@@ -7869,37 +7798,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         edit: () => _editAccount(data, account),
         archive: () => _archive(data, account),
         delete: () => _deleteAccount(data, account),
-        move: data.budgets.length < 2
-            ? null
-            : () => _moveAccount(data, account),
       );
-
-  /// Move to budget… (#685, the owner's pick: its whole history goes with
-  /// it), said first in its window, with undo and redo.
-  Future<void> _moveAccount(LedgerData data, AccountInfo account) async {
-    final t = context.t;
-    final choice = await showDialog<AccountMoveChoice>(
-      context: context,
-      builder: (_) => _MoveAccountWindow(data: data, account: account),
-    );
-    if (choice == null || !mounted) return;
-    final today = widget.clock();
-    late MovedAccount done;
-    Future<MovedAccount> move({MovedAccount? redoOf}) => db.moveAccountToBudget(
-      account.id,
-      choice.to.id,
-      today: today,
-      redoOf: redoOf,
-      plansWith: choice.plansWith,
-      startOn: choice.startOn,
-    );
-    if (!await _accountWrite(() async => done = await move())) return;
-    _did(
-      t.accountMoved(account.name, budgetNameOf(t, choice.to)),
-      undo: () => db.undoAccountMove(done),
-      redo: () async => done = await move(redoOf: done),
-    );
-  }
 
   /// Stop showing how far [accountId] is from the balance it was given
   /// (#700), with undo.
@@ -8217,9 +8116,6 @@ class _LedgerScreenState extends State<LedgerScreen>
     String? Function(String? old)? from,
   }) async {
     final t = context.t;
-    // A budget's own setting is the open budget's (#675), fixed now so an
-    // Undo after switching budgets undoes this one.
-    key = BudgetListKeys.own(key, _openBudget);
     late String? old;
     try {
       // Read from the file, not the last ledger shown: two quick clicks
@@ -8249,10 +8145,6 @@ class _LedgerScreenState extends State<LedgerScreen>
     bool toast = false,
   }) async {
     final t = context.t;
-    values = {
-      for (final e in values.entries)
-        BudgetListKeys.own(e.key, _openBudget): e.value,
-    };
     // In one go, so the page changes once.
     Future<void> write(Map<String, String?> v) => db.transaction(() async {
       for (final e in v.entries) {
@@ -8931,7 +8823,11 @@ class _LedgerScreenState extends State<LedgerScreen>
     try {
       return await replace();
     } finally {
-      if (mounted) setState(() => _restoring = false);
+      if (mounted) {
+        setState(() => _restoring = false);
+        // What came in may have another budget in it (#933).
+        unawaited(_askExtraBudgets());
+      }
       _entry.payeeNames = await db.payeeNames();
     }
   }
@@ -8993,8 +8889,13 @@ class _LedgerScreenState extends State<LedgerScreen>
                 _loaded = loaded;
                 _incomeWord = incomeWord;
                 _data = loaded.withIncomeNamed(incomeWord)
-                  ..viewing = (id: _openBudgetIn(loaded));
+                  ..viewing = (id: null);
                 _keepProgramsLook();
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  _shownLedger.value = _data;
+                  if (loaded.budgets.length > 1) unawaited(_askExtraBudgets());
+                });
                 if (_nextData case final next?) {
                   _nextData = null;
                   WidgetsBinding.instance.addPostFrameCallback(
@@ -9014,7 +8915,8 @@ class _LedgerScreenState extends State<LedgerScreen>
                 }
               }
               final data = _data!;
-              // What the open budget's own pages count (#675).
+              // What the pages count: the first budget, until an extra one is
+              // answered about (#933).
               final budgetData = data.budgetView();
               final setup = inSetup(data);
               if (setup) _beginSetup(budgetData);
@@ -9046,10 +8948,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                         data: data,
                         runsOut: _runsOut(data),
                         onReportProblem: _reportProblem,
-                        openBudget: _openBudget,
-                        onOpenBudget: _showBudget,
-                        onNewBudget: _newBudget,
-                        onDeleteBudget: _deleteBudget,
                         section: _section,
                         firstOut: switch (setup ? null : _firstOut(data)) {
                           final s? when s.date == dateOnly(today) =>
@@ -9105,7 +9003,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                 onStep: (step) async {
                                   try {
                                     await db.setPreference(
-                                      _own(SetupKeys.step),
+                                      SetupKeys.step,
                                       step,
                                     );
                                   } catch (e) {
@@ -9222,14 +9120,6 @@ class _LedgerScreenState extends State<LedgerScreen>
                                           data: budgetData,
                                           onPick: _budgetBy,
                                         ),
-                                  budgets: _BudgetsSettings(
-                                    budgets: data.budgets,
-                                    open: _openBudget,
-                                    onOpen: _showBudget,
-                                    onRename: _renameBudget,
-                                    onNew: _newBudget,
-                                    onDelete: _deleteBudget,
-                                  ),
                                   register: _RegisterSettings(
                                     showSource:
                                         data.prefs[showSourceKey] != '0',
@@ -9901,22 +9791,11 @@ class _Sidebar extends StatelessWidget {
     required this.firstOut,
     required this.onForecast,
     required this.onReportProblem,
-    required this.openBudget,
-    required this.onOpenBudget,
-    required this.onNewBudget,
-    required this.onDeleteBudget,
     this.setup = false,
   });
 
   /// Opens lls.mn's form in the browser (#92).
   final VoidCallback onReportProblem;
-
-  /// The budget open (null: the first), and the switcher's two acts
-  /// (#675). The switcher shows while the ledger has more than one budget.
-  final int? openBudget;
-  final ValueChanged<int?> onOpenBudget;
-  final VoidCallback onNewBudget;
-  final ValueChanged<BudgetInfo> onDeleteBudget;
 
   /// Setup is on the page: the accounts and what they come to, and nothing
   /// to go to, since there is nothing behind the sections yet.
@@ -10054,20 +9933,6 @@ class _Sidebar extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // Always, with New budget… in it (owner,
-                                // 2026-12-01: they looked for it here); in a
-                                // new budget's setup too, as the way back to
-                                // the others, but not in a new ledger's.
-                                if (data.budgets.length > 1 || !setup) ...[
-                                  _BudgetSwitcher(
-                                    budgets: data.budgets,
-                                    open: openBudget,
-                                    onOpen: onOpenBudget,
-                                    onNew: onNewBudget,
-                                    onDelete: onDeleteBudget,
-                                  ),
-                                  const SizedBox(height: 14),
-                                ],
                                 if (!setup)
                                   header(
                                     AppSection.ledger,
@@ -10149,16 +10014,12 @@ class _Sidebar extends StatelessWidget {
                                     Icons.pie_chart_outline_rounded,
                                     t.ledgerSectionBudget,
                                   ),
-                                  // Savings is the first budget's only
-                                  // (owner's pick, #675).
-                                  if (openBudget == null) ...[
-                                    const SizedBox(height: 2),
-                                    header(
-                                      AppSection.savings,
-                                      Icons.savings_outlined,
-                                      t.ledgerSectionSavings,
-                                    ),
-                                  ],
+                                  const SizedBox(height: 2),
+                                  header(
+                                    AppSection.savings,
+                                    Icons.savings_outlined,
+                                    t.ledgerSectionSavings,
+                                  ),
                                   const SizedBox(height: 2),
                                   header(
                                     AppSection.payees,
@@ -10464,7 +10325,6 @@ class _SettingsPage extends StatelessWidget {
     this.dateFormat,
     this.register,
     this.budget,
-    this.budgets,
     this.problems,
     this.programs,
   });
@@ -10473,9 +10333,6 @@ class _SettingsPage extends StatelessWidget {
   /// Changes from programs on this computer (#801), in the Security
   /// section's company: shown only where there's a key to make them with.
   final Widget? programs;
-
-  /// The ledger's budgets, their names and New budget… (#675).
-  final Widget? budgets;
 
   /// Recent problems, a card of its own while there are any (#294).
   final Widget? problems;
@@ -10781,9 +10638,6 @@ class _SettingsPage extends StatelessWidget {
                   const SizedBox(height: 16),
                   dateFormat!,
                 ],
-                // The list of budgets before the open one's own settings
-                // (#675): "Budgets" right under "Budget" read as a slip.
-                if (budgets != null) ...[const SizedBox(height: 16), budgets!],
                 if (budget != null) ...[const SizedBox(height: 16), budget!],
                 if (register != null) ...[
                   const SizedBox(height: 16),

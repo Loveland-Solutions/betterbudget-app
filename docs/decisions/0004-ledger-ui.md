@@ -8801,6 +8801,8 @@ Left. The owner picked **the column**.
 
 ## Several budgets in one ledger (owner, 2026-11-29, #675)
 
+**Taken out 2026-12-26:** see "One budget" at the end.
+
 The owner wants to track a business's expenses in BetterBudget beside the household's, as
 a separate budget, each account belonging to one of them. Already decided when asked: no
 combined view of the budgets ("I don't need this").
@@ -11091,3 +11093,31 @@ down:** a loan's money going straight into a category, so that stays as it was.
 - One dated before the budget began was already in what the accounts held then.
 - A ledger with adjustments since its budget began reads a new Left to assign when this
   version opens.
+
+## One budget (owner, 2026-12-26, #933)
+
+The owner: "I want to remove the option for multiple budgets. That was a bad idea." For
+extra budgets people already have, they picked **asking each person when the app opens**,
+and "Build it as drawn".
+
+- **The question.** "Move Business into Household?", with a row for each account and its
+  balance, **Move into Household** and **Delete Business…**. It has to be answered: no Not
+  now, no Esc. Delete… asks for the budget's name typed, and Cancel or Esc goes back to
+  the question. A copy is saved in Backups first; without one nothing changes, and it is
+  asked again at the next opening. Undo brings the question back.
+- **One question for each extra budget, in turn**, on the computer and the phone alike.
+  Whichever device is answered first answers for all, and the question closes on the
+  others. A ledger with one budget is asked nothing. A budget that an older version makes
+  later, or that a restored backup brings back, is asked about too.
+- **Gone:** the Budget box in the sidebar and its phone twin, Settings' Budgets card, New
+  budget…, and Move to budget….
+- **After a move** money sent between the two is a plain transfer: no longer Income, nor
+  spent. What was assigned for it is taken back on the same day, so its category keeps
+  what it had left and Left to assign is the two budgets' added up. What a budget spent
+  before the other began is settled the same way. The Budget page keeps the first
+  budget's periods. Two categories of one name both stay.
+- **After a delete** the first budget's figures stay what they were: money it sent is
+  still spent, money that came is still Income.
+- The `budgets` table and `budget_id` stay, so devices on an older version still sync.
+- *Rejected:* moving every extra budget in without asking, and keeping several budgets
+  only for the people who have them.

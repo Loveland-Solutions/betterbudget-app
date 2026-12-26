@@ -5,7 +5,6 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/phone_sync.dart';
-import 'package:betterbudget/domain/setup.dart' show SetupKeys;
 import 'package:betterbudget/domain/ledger.dart'
     show
         AccountType,
@@ -79,143 +78,6 @@ void main() {
     whole();
     expect(picked('Khan Bank everyday spending').didExceedMaxLines, isTrue);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('with two budgets the phone has the switcher above its tabs: '
-      'Business opens on its own setup, and Household '
-      'comes back (#675 piece 5)', (tester) async {
-    late AppDatabase db;
-    late PhoneSnapshot first;
-    late int business;
-    Future<PhoneSnapshot> again() async {
-      final data = await db.loadLedger();
-      data.viewing = (id: data.openHere);
-      return snapshotOf(data, today: phoneNow, madeAt: phoneNow);
-    }
-
-    await tester.runAsync(() async {
-      db = AppDatabase(NativeDatabase.memory());
-      await seedDemoIfEmpty(db, phoneNow);
-      business = await db.createBudget('Business');
-      first = await again();
-    });
-    addTearDown(() => tester.runAsync(db.close));
-    final store = await pumpPhone(tester, snapshot: first);
-    store.actRowIn = (act) => switch (act) {
-      PhoneOpenBudget() => actOnOpenBudget(db, act, again),
-      _ => throw UnsupportedError('$act'),
-    };
-    String openName() => tester
-        .widget<Text>(find.byKey(const ValueKey('phone-budget-open-name')))
-        .data!;
-    Future<void> pick(int i) async {
-      await tester.tap(find.byKey(const ValueKey('phone-budget-switcher')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey('phone-budget-pick-$i')));
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    expect(openName(), 'Household');
-    expect(find.byKey(const ValueKey('to-savings')), findsOneWidget);
-
-    await pick(1);
-    expect(openName(), 'Business');
-    // A budget with no accounts yet opens on its own setup.
-    expect(find.byKey(const ValueKey('setup-step-accounts')), findsOneWidget);
-    expect(find.byKey(const ValueKey('to-savings')), findsNothing);
-
-    await pick(0);
-    expect(openName(), 'Household');
-    expect(find.byKey(const ValueKey('to-savings')), findsOneWidget);
-
-    // Business set up: its tabs, with no Savings, the first budget's only.
-    await tester.runAsync(() async {
-      await db.createAccount(
-        name: 'Business bank',
-        type: AccountType.asset,
-        budget: business,
-      );
-      await db.setPreference('budgets.$business.${SetupKeys.done}', '1');
-      store.snapshot = await again();
-    });
-    await tester.pumpAndSettle();
-    await pick(1);
-    expect(find.byKey(const ValueKey('to-budget')), findsOneWidget);
-    expect(find.byKey(const ValueKey('to-savings')), findsNothing);
-  });
-
-  testWidgets("Settings has the computer's Budgets card: New budget… makes "
-      'one and opens it on its own setup, and a name is typed in place '
-      '(#691)', (tester) async {
-    late AppDatabase db;
-    late PhoneSnapshot first;
-    Future<PhoneSnapshot> again() async {
-      final data = await db.loadLedger();
-      data.viewing = (id: data.openHere);
-      return snapshotOf(data, today: phoneNow, madeAt: phoneNow);
-    }
-
-    await tester.runAsync(() async {
-      db = AppDatabase(NativeDatabase.memory());
-      await seedDemoIfEmpty(db, phoneNow);
-      first = await again();
-    });
-    addTearDown(() => tester.runAsync(db.close));
-    final store = await pumpPhone(tester, snapshot: first);
-    store.actRowIn = (act) => switch (act) {
-      PhoneOpenBudget() => actOnOpenBudget(db, act, again),
-      PhoneNewBudget() || PhoneRenameBudget() => actOnBudgets(db, act, again),
-      _ => throw UnsupportedError('$act'),
-    };
-    Future<void> settle() async {
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    await toBudget(tester);
-    await tester.tap(find.byKey(const ValueKey('to-settings')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('settings-budgets')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('phone-budget-name-first')),
-      findsOneWidget,
-    );
-
-    // The first budget's name, typed in place and saved on Enter.
-    await tester.enterText(
-      find.byKey(const ValueKey('phone-budget-name-first')),
-      'Home',
-    );
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await settle();
-    expect((await tester.runAsync(db.loadLedger))!.budgets.first.name, 'Home');
-
-    final button = find.byKey(const ValueKey('phone-budget-new'));
-    await tester.ensureVisible(button);
-    await tester.pumpAndSettle();
-    await tester.tap(button);
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('phone-new-budget-name')),
-      'Business',
-    );
-    await drawing(tester, 'phone_new_budget');
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('phone-new-budget-add')));
-    await settle();
-    final data = (await tester.runAsync(db.loadLedger))!;
-    expect(data.budgets.last.name, 'Business');
-    expect(data.openHere, data.budgets.last.id);
-    // Settings closed: the new budget's own setup shows.
-    expect(find.byKey(const ValueKey('settings-budgets')), findsNothing);
-    expect(find.byKey(const ValueKey('setup-step-accounts')), findsOneWidget);
   });
 
   group('the amount pad', () {
@@ -652,77 +514,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(litGlowFinder, findsNothing);
-  });
-
-  testWidgets('money moved to another budget\'s account is filed on the '
-      'phone with its Category, saved into the ledger (#691, #719)', (
-    tester,
-  ) async {
-    late AppDatabase db;
-    late int txn, groceries;
-    Future<PhoneSnapshot> again() async {
-      final data = await db.loadLedger();
-      data.viewing = (id: data.openHere);
-      return snapshotOf(data, today: phoneNow, madeAt: phoneNow);
-    }
-
-    late PhoneSnapshot first;
-    await tester.runAsync(() async {
-      db = AppDatabase(NativeDatabase.memory());
-      await seedDemoIfEmpty(db, phoneNow);
-      final business = await db.createBudget('Business');
-      final theirs = await db.createAccount(
-        name: 'Business bank',
-        type: AccountType.asset,
-        budget: business,
-      );
-      final data = await db.loadLedger();
-      final checking = data.accounts.values
-          .singleWhere((a) => a.name == 'TDB Checking')
-          .id;
-      groceries = data.accounts.values
-          .singleWhere((a) => a.name == 'Groceries')
-          .id;
-      txn = await db.postTransaction(
-        date: phoneNow,
-        lines: [
-          (accountId: checking, amount: -500000, cleared: Cleared.uncleared),
-          (accountId: theirs, amount: 500000, cleared: Cleared.uncleared),
-        ],
-      );
-      first = await again();
-    });
-    addTearDown(() => tester.runAsync(db.close));
-    final store = await pumpPhone(tester, snapshot: first);
-    store.actRowIn = (act) => switch (act) {
-      PhoneSetPrefs() => actOnPrefs(db, act, phoneNow, again),
-      _ => throw UnsupportedError('$act'),
-    };
-    final row = find.byWidgetPredicate(
-      (w) =>
-          w.key is ValueKey<String> &&
-          (w.key! as ValueKey<String>).value.startsWith('register-row-$txn-'),
-    );
-    await tester.ensureVisible(row.first);
-    await tester.tap(row.first);
-    await tester.pumpAndSettle();
-    final chip = find.byKey(const ValueKey('row-spent-as'));
-    expect(chip, findsOneWidget);
-    await tester.ensureVisible(chip);
-    await tester.tap(chip);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Groceries').last);
-    await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pumpAndSettle();
-    final kept = await tester.runAsync(() => db.preference(spentAsKey(txn)));
-    expect(kept, '$groceries');
-    expect(
-      find.descendant(of: chip, matching: find.text('Groceries')),
-      findsOneWidget,
-    );
   });
 
   testWidgets('money exchanged into dollars is spent from a category picked '
@@ -1529,57 +1320,82 @@ void main() {
     expect(find.byKey(const ValueKey('clear')), findsNothing);
   }, tags: 'picture');
 
-  testWidgets("the phone's budget picker has a trash icon beside each "
-      'budget but Household; typing the name deletes it, and Undo brings '
-      'it back (#788)', (tester) async {
+  testWidgets('a budget besides the first is asked about when the phone '
+      'opens: Back does not leave it, moving it closes it, and Undo brings '
+      'the question back (#933)', (tester) async {
     late AppDatabase db;
     late PhoneSnapshot first;
     late int business;
-    Future<PhoneSnapshot> again() async {
-      final data = await db.loadLedger();
-      data.viewing = (id: data.openHere);
-      return snapshotOf(data, today: phoneNow, madeAt: phoneNow);
-    }
-
+    Future<PhoneSnapshot> again() async => snapshotOf(
+      (await db.loadLedger())..viewing = (id: null),
+      today: phoneNow,
+      madeAt: phoneNow,
+    );
     await tester.runAsync(() async {
       db = AppDatabase(NativeDatabase.memory());
       await seedDemoIfEmpty(db, phoneNow);
-      business = await db.createBudget('Side Work');
+      business = await db.createBudget('Business');
+      final bank = await db.createAccount(
+        name: 'Khan Business',
+        type: AccountType.asset,
+        budget: business,
+      );
+      await db.postOpeningBalance(
+        accountId: bank,
+        date: phoneNow,
+        balance: 845000000,
+      );
       first = await again();
     });
     addTearDown(() => tester.runAsync(db.close));
     final store = await pumpPhone(tester, snapshot: first);
     store.actRowIn = (act) => switch (act) {
-      PhoneDeleteBudget() => actOnBudgets(db, act, again),
+      PhoneDeleteBudget() => actOnExtraBudget(
+        db,
+        (_) async {},
+        act,
+        phoneNow,
+        again,
+      ),
       _ => throw UnsupportedError('$act'),
     };
-    await tester.tap(find.byKey(const ValueKey('phone-budget-switcher')));
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // The next look at the ledger asks.
+    store.snapshot = (await tester.runAsync(again))!;
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('phone-budget-trash-null')), findsNothing);
-    await drawing(tester, 'phone_budget_switcher');
-    await tester.tap(find.byKey(ValueKey('phone-budget-trash-$business')));
+    final ask = find.text('Move Business into Household?');
+    expect(ask, findsOneWidget);
+    expect(find.text('Khan Business'), findsOneWidget);
+    await drawing(tester, 'phone_extra_budget');
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Delete Side Work?'), findsOneWidget);
-    await drawing(tester, 'phone_budget_delete');
-    // Delete works only once the name is typed.
-    await tester.tap(find.byKey(const ValueKey('budget-delete-go')));
+    expect(ask, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('extra-budget-delete')));
     await tester.pumpAndSettle();
-    expect(find.text('Delete Side Work?'), findsOneWidget);
-    await tester.enterText(
-      find.byKey(const ValueKey('budget-delete-name')),
-      'Side Work',
-    );
+    expect(find.text('Delete Business?'), findsOneWidget);
+    await drawing(tester, 'phone_extra_budget_delete');
+    // Back goes to the question.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('budget-delete-go')));
-    await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Delete Side Work?'), findsNothing);
-    expect((await tester.runAsync(db.loadLedger))!.budgets.length, 1);
-    // With one budget left, the picker goes.
-    expect(find.byKey(const ValueKey('phone-budget-switcher')), findsNothing);
-    expect(find.text('Side Work deleted'), findsOneWidget);
+    expect(ask, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('extra-budget-move')));
+    await settle();
+    expect(ask, findsNothing);
+    expect(find.text('Business moved into Household'), findsOneWidget);
+    expect((await tester.runAsync(db.loadLedger))!.budgets, hasLength(1));
+
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(ask, findsOneWidget);
+    expect((await tester.runAsync(db.loadLedger))!.budgets, hasLength(2));
   });
 }
