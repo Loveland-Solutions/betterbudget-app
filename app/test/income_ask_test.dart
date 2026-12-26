@@ -471,4 +471,124 @@ void main() {
     await db.ensurePaydays(today);
     expect(await coming(), [(sep, 50000000), (oct, full), (nov, full)]);
   });
+
+  group('a payday dated far from its day keeps it (#910)', () {
+    // October's pay is in, and November's waits.
+    final early = DateTime(2026, 11, 5);
+    late RegisterRow waiting;
+    setUp(() async {
+      final row = await payday();
+      await db.editTransaction(
+        transactionId: row.txnId,
+        accountId: checking,
+        date: sep,
+        today: sep,
+        confirm: true,
+      );
+      await db.ensurePaydays(sep, only: pay);
+      final next = await payday();
+      await db.editTransaction(
+        transactionId: next.txnId,
+        accountId: checking,
+        date: oct,
+        today: oct,
+        confirm: true,
+      );
+      await db.ensurePaydays(oct, only: pay);
+      waiting = await payday();
+      expect(waiting.date, nov);
+    });
+    Future<List<DateTime>> scheduled() async => [
+      for (final r in (await load()).registerFor(checking).scheduled) r.date,
+    ];
+    Future<void> confirm(DateTime on, {int? amount}) => db.editTransaction(
+      transactionId: waiting.txnId,
+      accountId: checking,
+      date: on,
+      today: on,
+      amount: amount,
+      confirm: true,
+    );
+    final dec = DateTime(2026, 12, 25);
+
+    test('confirmed well ahead, it isn’t expected again', () async {
+      final before = await db.snapshot(waiting.txnId);
+      await confirm(early);
+      final next = await db.ensurePaydays(early, only: pay);
+      expect(await scheduled(), [dec]);
+      final data = await load();
+      final row = data
+          .registerFor(checking)
+          .posted
+          .singleWhere((r) => r.txnId == waiting.txnId);
+      expect(paydayOf(data, data.paySchedules.single, row), nov);
+      expect(await db.ensurePaydays(early), isEmpty);
+
+      // Undone, it waits as it did, and is confirmed on its day like any.
+      await db.dropPaydays(next);
+      await db.restoreSnapshot(before);
+      expect(await scheduled(), [nov]);
+      expect(await db.ensurePaydays(early), isEmpty);
+      await confirm(nov);
+      await db.ensurePaydays(nov, only: pay);
+      expect(await scheduled(), [dec]);
+    });
+
+    test('confirmed very late, the payday after it still comes', () async {
+      final late = DateTime(2026, 12, 18);
+      await confirm(late);
+      await db.ensurePaydays(late, only: pay);
+      expect(await scheduled(), [dec]);
+    });
+
+    test('moved ahead and then confirmed, it is still November’s', () async {
+      final today = DateTime(2026, 10, 26);
+      await db.editTransaction(
+        transactionId: waiting.txnId,
+        accountId: checking,
+        date: early,
+        today: today,
+      );
+      expect(await db.ensurePaydays(today), isEmpty);
+      final data = await load();
+      final rows = projectScheduled(
+        data.registerFor(checking).scheduled,
+        until: dec,
+        payById: data.payScheduleById,
+        planOf: (id) => data.plans[id],
+        said: (id) => saidPayday(data.prefs, id),
+        pays: data.paySchedules,
+      );
+      expect([for (final r in rows) r.date], [dec]);
+      // The app's own payday still: a change to the pay replaces it.
+      expect(typedAhead(data.prefs, waiting), isFalse);
+      await db.savePaySchedule(
+        id: pay,
+        accountId: checking,
+        payee: 'Altan Gadas',
+        amount: 210000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        today: today,
+      );
+      final row = await payday();
+      expect((row.date, row.amount), (nov, 210000000));
+
+      await db.editTransaction(
+        transactionId: row.txnId,
+        accountId: checking,
+        date: early,
+        today: today,
+      );
+      await db.editTransaction(
+        transactionId: row.txnId,
+        accountId: checking,
+        date: early,
+        today: early,
+        confirm: true,
+      );
+      await db.ensurePaydays(early, only: pay);
+      expect(await scheduled(), [dec]);
+    });
+  });
 }

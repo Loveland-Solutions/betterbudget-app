@@ -10733,6 +10733,10 @@ came from. It's just not a scheduled check." The third drawing: "Beautiful. Buil
   09.25, not 10.09. Pay that comes on a payday is that one's.
 - **The rest of a paycheck** left as still owed isn't asked about; it says who it is from.
   What was answered in 0.206 and 0.207 is kept.
+- **A payday dated far from its day is still that payday** (#910): November's pay confirmed on
+  11.05 was read as October's come late, so November's was expected again. The app's own
+  payday keeps its day (`income.payday.<row>`) when the date it is given is nearer another
+  one, as a bill does (#344). Pay confirmed before this isn't changed.
 - **The answer is kept with the row**: a setting for the payday it is (`income.payday.<row>`),
   that it is extra and from whom (`income.extra.<row>`), or that it is still to be asked
   (`income.ask.<row>`). No column, and nothing in a ledger changes by itself.

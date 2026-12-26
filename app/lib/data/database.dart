@@ -4284,6 +4284,13 @@ class AppDatabase extends _$AppDatabase {
             !confirm &&
             (header.scheduled || dateOnly(date).isAfter(dateOnly(today))),
       );
+      await _keepPayday(
+        header,
+        date,
+        was: mine.amountMinor,
+        amount: amount,
+        stays: !confirm,
+      );
       await (update(
         transactions,
       )..where((t) => t.id.equals(transactionId))).write(
@@ -4442,6 +4449,49 @@ class AppDatabase extends _$AppDatabase {
       }
       return rest;
     });
+  }
+
+  /// Before the scheduled payday of [header] is dated [to]: one that would
+  /// then be nearer another payday of its pay keeps its own
+  /// ([incomePaydayKey], #910), as a bill does ([_keepBill]). November's pay
+  /// confirmed on 11.05 is still November's, not October's come late, so
+  /// November's isn't expected again. With [stays] it is still scheduled:
+  /// put on another payday that has no pay yet, it is moved to that one, and
+  /// keeps nothing. [was] and [amount]: what was planned, and what came.
+  Future<void> _keepPayday(
+    TransactionRow header,
+    DateTime to, {
+    required int was,
+    int? amount,
+    bool stays = false,
+  }) async {
+    final id = header.payScheduleId;
+    if (id == null || !header.scheduled) return;
+    final key = incomePaydayKey(header.id);
+    if (await preference(key) != null) return;
+    final p = await _livePaySchedule(id);
+    if (p == null) return;
+    final on = dateOnly(to);
+    final own = p.plannedFor(parseDateKey(header.date), paid: was);
+    final near = p.plannedFor(on, paid: amount ?? was);
+    if (near == own) return;
+    if (stays && near == on) {
+      final said = await _saidPaydays();
+      final others =
+          await (select(transactions)..where(
+                (t) =>
+                    t.payScheduleId.equals(id) &
+                    t.deletedAt.isNull() &
+                    t.id.equals(header.id).not(),
+              ))
+              .get();
+      if (!others.any(
+        (t) => p.plannedFor(said[t.id] ?? parseDateKey(t.date)) == on,
+      )) {
+        return;
+      }
+    }
+    await setPreference(key, dateKey(own));
   }
 
   /// Before the row of [header] is dated [to]: a plan's bill nearer another
@@ -7980,21 +8030,19 @@ class AppDatabase extends _$AppDatabase {
   /// Takes away the schedule's unconfirmed paydays dated [today] or later,
   /// but none the person typed.
   Future<List<int>> _removeComing(int id, DateTime today) async {
-    final ids =
-        await (selectOnly(transactions)
-              ..addColumns([transactions.id])
-              ..where(
-                transactions.payScheduleId.equals(id) &
-                    transactions.scheduled.equals(true) &
-                    transactions.deletedAt.isNull() &
-                    transactions.date.isBiggerOrEqualValue(
-                      dateKey(dateOnly(today)),
-                    ),
-              ))
-            .map((r) => r.read(transactions.id)!)
-            .get();
     final said = await _saidPaydays();
-    ids.removeWhere(said.containsKey);
+    final ids = [
+      for (final x
+          in await (select(transactions)..where(
+                (t) =>
+                    t.payScheduleId.equals(id) &
+                    t.scheduled.equals(true) &
+                    t.deletedAt.isNull() &
+                    t.date.isBiggerOrEqualValue(dateKey(dateOnly(today))),
+              ))
+              .get())
+        if (!said.containsKey(x.id) || x.madeHow == MadeHow.scheduled) x.id,
+    ];
     await _dropPaydays(ids);
     return ids;
   }
@@ -11524,12 +11572,14 @@ class AppDatabase extends _$AppDatabase {
             .write(const EntriesCompanion(cleared: Value(Cleared.cleared)));
       }
       if (m.dateAfter case final to?) {
-        await _keepBill(
-          await (select(
-            transactions,
-          )..where((t) => t.id.equals(m.transactionId))).getSingle(),
-          to,
-        );
+        final header = await (select(
+          transactions,
+        )..where((t) => t.id.equals(m.transactionId))).getSingle();
+        await _keepBill(header, to);
+        final mine = await (select(
+          entries,
+        )..where((e) => e.id.equals(m.entryId))).getSingle();
+        await _keepPayday(header, to, was: mine.amountMinor);
       }
       await (update(
         transactions,

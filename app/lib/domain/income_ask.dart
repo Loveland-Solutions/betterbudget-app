@@ -1,5 +1,6 @@
 import 'ledger.dart';
 import 'pay.dart';
+import 'sync.dart' show MadeHow;
 
 // "Is this your expected paycheck, or extra money?" (owner, 2026-12-26:
 // "This should take the guess work out of it. If they enter anything under
@@ -54,6 +55,12 @@ DateTime? saidPayday(Map<String, String> prefs, int txnId) =>
       final key? => parseDateKey(key),
       null => null,
     };
+
+/// Whether [row] is a paycheck the person typed ahead for a payday, not the
+/// app's own payday, which keeps its day too once it is dated far from it
+/// (#910).
+bool typedAhead(Map<String, String> prefs, RegisterRow row) =>
+    row.madeHow != MadeHow.scheduled && saidPayday(prefs, row.txnId) != null;
 
 /// The payday [row], a paycheck of [pay], is: the one it was said to be,
 /// else the nearest to its date. Said before the pay's days were changed, it
@@ -121,8 +128,7 @@ List<IncomeChoice> incomeChoices(
               if (ahead)
                 for (final r in register.scheduled)
                   if (r.payScheduleId == p.id && r.txnId != but)
-                    if (saidPayday(data.prefs, r.txnId) case final said?)
-                      p.plannedFor(said),
+                    if (typedAhead(data.prefs, r)) paydayOf(data, p, r),
             };
             final near = p.plannedFor(date, paid: amount);
             if (!ahead && near != dateOnly(date)) {

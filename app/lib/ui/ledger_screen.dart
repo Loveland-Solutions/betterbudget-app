@@ -5813,7 +5813,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   bool _isOwnPayday(RegisterRow r) =>
       r.scheduled &&
       r.payScheduleId != null &&
-      saidPayday(_data?.prefs ?? const {}, r.txnId) == null;
+      !typedAhead(_data?.prefs ?? const {}, r);
 
   /// The settings of [r] as it is filed under [c]: under Income, with a
   /// paycheck it could be, it is still to be asked about.
