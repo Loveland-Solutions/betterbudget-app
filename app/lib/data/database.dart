@@ -152,6 +152,12 @@ class Transactions extends Table {
 
   /// Calendar date as `YYYY-MM-DD`, never a timestamp (ADR 0001).
   TextColumn get date => text()();
+
+  /// The time of day, `HH:MM` on a 24-hour clock (v30, #909): what the
+  /// person typed or left as it was offered, or what the bank's file gave.
+  /// Null when nobody said, on every row from before v30 too: when a row
+  /// was typed ([createdAt]) is not when the money moved.
+  TextColumn get time => text().nullable()();
   IntColumn get payeeId => integer().nullable().references(Payees, #id)();
   TextColumn get memo => text().nullable()();
 
@@ -557,7 +563,16 @@ typedef SplitPart = ({int categoryId, int amount});
 
 /// Everything needed to put a transaction back exactly as it was (undo).
 class TxnSnapshot {
-  const TxnSnapshot(this.header, this.entries, {this.payday});
+  const TxnSnapshot(
+    this.header,
+    this.entries, {
+    this.openingTyped = const {},
+    this.payday,
+  });
+
+  /// An opening balance's [openingTypedKey] setting, by key; empty for any
+  /// other row.
+  final Map<String, String?> openingTyped;
   final TransactionRow header;
   final List<EntryRow> entries;
 
@@ -1064,6 +1079,7 @@ class OpeningBalance {
     required this.asOf,
     required this.amount,
     required this.locked,
+    this.typed,
     int? given,
   }) : given = given ?? amount;
   final int transactionId;
@@ -1077,6 +1093,13 @@ class OpeningBalance {
   /// The day it was true for, which a move earlier leaves behind: it holds
   /// the rows up to here.
   final DateTime asOf;
+
+  /// The time it was typed that day, when it was ([openingTypedKey]).
+  final String? typed;
+
+  /// Whether it already holds a row of [date] at [time] ([openingHolds]).
+  bool holds(DateTime date, [String? time]) =>
+      openingHolds(asOf, typed, date: date, time: time);
 
   /// On the account's side.
   final int amount;
@@ -1123,6 +1146,8 @@ class MatchedImport {
     this.memo,
     this.dateBefore,
     this.dateAfter,
+    this.timeBefore,
+    this.timeAfter,
     this.amountBefore,
     this.amountAfter,
     this.confirmed = false,
@@ -1142,6 +1167,10 @@ class MatchedImport {
   /// Set when the match took the bank's date (another month).
   final DateTime? dateBefore;
   final DateTime? dateAfter;
+
+  /// The time goes with the date: the bank's, or none, on its day.
+  final String? timeBefore;
+  final String? timeAfter;
 
   /// The bank's text, put in as the memo when the typed row had none.
   final String? memo;
@@ -1494,7 +1523,7 @@ class AppDatabase extends _$AppDatabase {
   String? thisComputer;
 
   @override
-  int get schemaVersion => 29;
+  int get schemaVersion => 30;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1770,6 +1799,12 @@ class AppDatabase extends _$AppDatabase {
           // as it did.
           await _createTableOnce(m, budgets);
           await _addColumnOnce(m, accounts, accounts.budgetId);
+        }
+        if (from < 30) {
+          // A time on a transaction (#909). Empty on every row already
+          // here: when it was typed is known, when it happened isn't, and
+          // nothing is counted or matched differently without one.
+          await _addColumnOnce(m, transactions, transactions.time);
         }
         // Each trigger names its table's columns: made afresh after every
         // upgrade, whatever it changed.
@@ -3115,6 +3150,7 @@ class AppDatabase extends _$AppDatabase {
       madeHow: t.madeHow,
       madeOn: t.madeOn,
       bankPayee: t.bankPayee,
+      time: t.time,
       counted: t.countedMinor,
       entries: byTxn[t.id] ?? const [],
     );
@@ -3215,6 +3251,7 @@ class AppDatabase extends _$AppDatabase {
     String how = MadeHow.typed,
     String? on,
     String? bankPayee,
+    String? time,
   }) {
     return transaction(() async {
       final payeeId = await _payeeId(payee);
@@ -3223,6 +3260,7 @@ class AppDatabase extends _$AppDatabase {
         TransactionsCompanion.insert(
           id: await _freeId(transactions, shared),
           date: dateKey(date),
+          time: Value(time),
           payeeId: Value(payeeId),
           bankPayee: Value(bankPayee),
           memo: Value(memo?.trim().isEmpty ?? true ? null : memo!.trim()),
@@ -3306,6 +3344,7 @@ class AppDatabase extends _$AppDatabase {
     required int received,
     String? payee,
     String? memo,
+    String? time,
   }) => transaction(() async {
     await _assertLive(fromAccountId);
     await _assertLive(toAccountId);
@@ -3328,6 +3367,7 @@ class AppDatabase extends _$AppDatabase {
     final txnId = await into(transactions).insert(
       TransactionsCompanion.insert(
         date: dateKey(date),
+        time: Value(time),
         payeeId: Value(await _payeeId(payee)),
         memo: Value(memo?.trim().isEmpty ?? true ? null : memo!.trim()),
         scheduled: Value(dateOnly(date).isAfter(dateOnly(today))),
@@ -3368,6 +3408,7 @@ class AppDatabase extends _$AppDatabase {
     required int counterAccountId,
     required int amount,
     String? memo,
+    String? time,
     SharedKey? shared,
     String how = MadeHow.typed,
     String? on,
@@ -3380,6 +3421,7 @@ class AppDatabase extends _$AppDatabase {
       }
       return postTransaction(
         date: date,
+        time: time,
         payee: payee,
         memo: memo,
         scheduled: dateOnly(date).isAfter(dateOnly(today)),
@@ -3408,6 +3450,7 @@ class AppDatabase extends _$AppDatabase {
     required String payee,
     required List<SplitPart> splits,
     String? memo,
+    String? time,
     SharedKey? shared,
     String how = MadeHow.typed,
     String? on,
@@ -3418,6 +3461,7 @@ class AppDatabase extends _$AppDatabase {
       final parts = await _splitEntries(splits, total, accountId);
       return postTransaction(
         date: date,
+        time: time,
         payee: payee,
         memo: memo,
         shared: shared,
@@ -4096,15 +4140,28 @@ class AppDatabase extends _$AppDatabase {
         const TransactionsCompanion(deletedAt: Value(null)),
       );
 
-  Future<TxnSnapshot> snapshot(int transactionId) async => TxnSnapshot(
-    await (select(
+  Future<TxnSnapshot> snapshot(int transactionId) async {
+    final header = await (select(
       transactions,
-    )..where((t) => t.id.equals(transactionId))).getSingle(),
-    await (select(
+    )..where((t) => t.id.equals(transactionId))).getSingle();
+    final rows = await (select(
       entries,
-    )..where((e) => e.transactionId.equals(transactionId))).get(),
-    payday: await preference(incomePaydayKey(transactionId)),
-  );
+    )..where((e) => e.transactionId.equals(transactionId))).get();
+    return TxnSnapshot(
+      header,
+      rows,
+      payday: await preference(incomePaydayKey(transactionId)),
+      openingTyped: {
+        if (header.madeHow == MadeHow.opening)
+          for (final e in rows)
+            if (await _openingOf(e.accountId) case final o?
+                when o.transactionId == transactionId)
+              openingTypedKey(e.accountId): await preference(
+                openingTypedKey(e.accountId),
+              ),
+      },
+    );
+  }
 
   /// Puts back what an edit or a confirm changed: the header, and each
   /// entry's account and amount. Cleared state is left as it is now, since
@@ -4151,6 +4208,7 @@ class AppDatabase extends _$AppDatabase {
     await (update(transactions)..where((t) => t.id.equals(s.header.id))).write(
       TransactionsCompanion(
         date: Value(s.header.date),
+        time: Value(s.header.time),
         payeeId: Value(s.header.payeeId),
         memo: Value(s.header.memo),
         scheduled: Value(s.header.scheduled),
@@ -4186,6 +4244,9 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
       if (n == 0) await into(entries).insert(e);
+    }
+    for (final MapEntry(:key, :value) in s.openingTyped.entries) {
+      if (await preference(key) != value) await setPreference(key, value);
     }
     // The day the app kept goes back with the date. One the person said, of a
     // paycheck typed by hand, isn't the edit's to change.
@@ -4470,7 +4531,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Edits a transaction as seen from [accountId]'s register.
   ///
-  /// Date, payee and memo always apply. [amount] (signed, from [accountId]'s
+  /// Date, payee and memo always apply, and [time] when given. [amount] (signed, from [accountId]'s
   /// side) and [counterAccountId] apply only to two-entry transactions; a
   /// split keeps its lines. Reconciled transactions are locked. A posted
   /// transaction moved into the future becomes scheduled.
@@ -4497,6 +4558,7 @@ class AppDatabase extends _$AppDatabase {
     bool confirm = false,
     bool keepOwed = false,
     List<SplitPart>? splits,
+    ({String? at})? time,
   }) {
     return transaction(() async {
       if (confirm && dateOnly(date).isAfter(dateOnly(today))) {
@@ -4541,6 +4603,21 @@ class AppDatabase extends _$AppDatabase {
         }
       }
 
+      // An opening balance with a new amount or day was typed now (#909).
+      if (header.madeHow == MadeHow.opening &&
+          (dateKey(date) != header.date ||
+              amount != null && amount != mine.amountMinor)) {
+        await _openingTyped(
+          accountId,
+          transactionId,
+          openingAsOf(
+            await preference(openingAsOfKey(accountId)),
+            transactionId,
+            dateOnly(date),
+          ),
+        );
+      }
+
       await _keepBill(
         header,
         date,
@@ -4560,6 +4637,7 @@ class AppDatabase extends _$AppDatabase {
       )..where((t) => t.id.equals(transactionId))).write(
         TransactionsCompanion(
           date: Value(dateKey(date)),
+          time: time == null ? const Value.absent() : Value(time.at),
           payeeId: Value(await _payeeId(payee)),
           memo: Value(memo?.trim().isEmpty ?? true ? null : memo!.trim()),
           scheduled: Value(
@@ -9009,14 +9087,16 @@ class AppDatabase extends _$AppDatabase {
 
   /// What was in [accountId] on [date], as a cleared opening balance: the
   /// first reconcile starts from it. [balance] is in the account's own sign
-  /// (a card owing ₮500,000 is −500,000).
+  /// (a card owing ₮500,000 is −500,000). [asOf] is the day it was true for,
+  /// when that is after [date] ([openingAsOfKey]).
   Future<int> postOpeningBalance({
     required int accountId,
     required DateTime date,
     required int balance,
+    DateTime? asOf,
     SharedKey? shared,
-  }) => transaction(
-    () async => postTransaction(
+  }) => transaction(() async {
+    final id = await postTransaction(
       date: dateOnly(date),
       how: MadeHow.opening,
       shared: shared,
@@ -9028,8 +9108,32 @@ class AppDatabase extends _$AppDatabase {
           cleared: Cleared.cleared,
         ),
       ],
-    ),
-  );
+    );
+    // One every device makes from the same fact is typed on none of them.
+    if (shared == null) await _openingTyped(accountId, id, asOf ?? date);
+    return id;
+  });
+
+  /// The time now. A test sets its own.
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
+  /// [accountId]'s opening balance [transactionId], true for [asOf], was
+  /// typed just now: kept when that is today, so what's bought later today
+  /// is known not to be in it (#909). Of another day no time is known.
+  Future<void> _openingTyped(
+    int accountId,
+    int transactionId,
+    DateTime asOf,
+  ) async {
+    final now = clock();
+    final key = openingTypedKey(accountId);
+    if (dateKey(asOf) == dateKey(now)) {
+      await setPreference(key, openingTypedValue(transactionId, now));
+    } else if (await preference(key) != null) {
+      await setPreference(key, null);
+    }
+  }
 
   /// Setup's one date: every opening balance moves to [date], except one
   /// that's reconciled, which stays where its statement has it. Returns the
@@ -9795,6 +9899,7 @@ class AppDatabase extends _$AppDatabase {
               today: e.date.isAfter(today) ? e.date : today,
               payee: e.payee,
               memo: e.memo,
+              time: e.time,
               splits: parts,
               shared: SharedKey('phone', '${inbox.device}|${e.id}'),
               how: MadeHow.phone,
@@ -9859,6 +9964,7 @@ class AppDatabase extends _$AppDatabase {
             today: e.date.isAfter(today) ? e.date : today,
             payee: e.payee,
             memo: e.memo,
+            time: e.time,
             counterAccountId: category!,
             amount: e.amountMinor,
             // The same row on every computer that takes this entry in.
@@ -10675,7 +10781,8 @@ class AppDatabase extends _$AppDatabase {
     }
     final typed = await customSelect(
       'SELECT e.id AS entry_id, e.amount_minor AS amount, e.cleared AS cleared, '
-      't.id AS txn_id, t.date AS date, t.memo AS memo, p.name AS payee, '
+      't.id AS txn_id, t.date AS date, t.time AS time, t.memo AS memo, '
+      'p.name AS payee, '
       '(SELECT COUNT(*) FROM entries x WHERE x.transaction_id = t.id) AS sides, '
       '(SELECT a.type FROM entries x JOIN accounts a ON a.id = x.account_id '
       'WHERE x.transaction_id = t.id AND x.id != e.id LIMIT 1) AS other_type, '
@@ -10816,18 +10923,35 @@ class AppDatabase extends _$AppDatabase {
     // Every bank row with a typed row of its amount on its own day takes it
     // first, so an earlier row in the file can't take it from days away. The
     // names aren't compared (owner, 2026-12-26, #927: "the name is often
-    // wrong. Day and amount is enough").
+    // wrong. Day and amount is enough"). Of two such typed rows, the one
+    // nearest in time where the bank gives one (#909); never a reason not
+    // to match.
     final sameDay = <int, QueryRow>{};
     for (var i = 0; i < rows.length; i++) {
       if (known.contains(keys[i]) || repeats.contains(i)) continue;
       final day = dateKey(dateOnly(rows[i].date));
+      final at = rows[i].time;
+      QueryRow? nearest;
+      int? nearestGap;
       for (final t in typed) {
-        if (t.read<int>('amount') == rows[i].amount &&
-            t.read<String>('date') == day &&
-            used.add(t.read<int>('entry_id'))) {
-          sameDay[i] = t;
-          break;
+        if (t.read<int>('amount') != rows[i].amount ||
+            t.read<String>('date') != day ||
+            used.contains(t.read<int>('entry_id'))) {
+          continue;
         }
+        final time = t.read<String?>('time');
+        final gap = at == null || time == null
+            ? null
+            : (minutesOf(at) - minutesOf(time)).abs();
+        if (nearest == null ||
+            gap != null && (nearestGap == null || gap < nearestGap)) {
+          nearest = t;
+          nearestGap = gap;
+        }
+      }
+      if (nearest != null) {
+        used.add(nearest.read<int>('entry_id'));
+        sameDay[i] = nearest;
       }
     }
     final plan = <ImportPlanRow>[];
@@ -10948,8 +11072,7 @@ class AppDatabase extends _$AppDatabase {
     if (opening != null && opening.locked) {
       for (var i = 0; i < plan.length; i++) {
         final p = plan[i];
-        if (p.fate == ImportFate.add &&
-            !dateOnly(p.row.date).isAfter(opening.asOf)) {
+        if (p.fate == ImportFate.add && opening.holds(p.row.date, p.row.time)) {
           plan[i] = ImportPlanRow(
             row: p.row,
             key: p.key,
@@ -11121,6 +11244,7 @@ class AppDatabase extends _$AppDatabase {
               accountId,
               after: last,
               through: opening.asOf,
+              until: opening.typed,
               leaving: opening.transactionId,
             ),
       beforeFile: opening == null
@@ -11135,23 +11259,30 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// What [accountId]'s rows dated after [after] and on or before
-  /// [through] come to, scheduled ones and [leaving]'s left out.
+  /// [through] come to, scheduled ones and [leaving]'s left out, and those
+  /// on [through] with a time after [until].
   Future<int> _rowsBetween(
     int accountId, {
     required DateTime after,
     required DateTime through,
+    String? until,
     required int leaving,
   }) async {
     final row = await customSelect(
       'SELECT COALESCE(SUM(e.amount_minor), 0) AS total FROM entries e '
       'JOIN transactions t ON t.id = e.transaction_id '
       'WHERE e.account_id = ? AND t.deleted_at IS NULL AND t.scheduled = 0 '
-      'AND t.id != ? AND t.date > ? AND t.date <= ?',
+      'AND t.id != ? AND t.date > ? AND t.date <= ?'
+      "${until == null ? '' : ' AND NOT (t.date = ? AND COALESCE(t.time, \'\') > ?)'}",
       variables: [
         Variable.withInt(accountId),
         Variable.withInt(leaving),
         Variable.withString(dateKey(after)),
         Variable.withString(dateKey(through)),
+        if (until != null) ...[
+          Variable.withString(dateKey(through)),
+          Variable.withString(until),
+        ],
       ],
       readsFrom: {entries, transactions},
     ).getSingle();
@@ -11159,9 +11290,14 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// [accountId]'s starting balance when a row dated [date] is one it
-  /// already holds: on or before the day the balance was true for, and not
+  /// already holds: on or before the day the balance was true for (not one
+  /// whose [time] is after it was typed, [openingHolds]), and not
   /// locked by a reconcile. Null otherwise.
-  Future<OpeningBalance?> openingHolding(int accountId, DateTime date) async {
+  Future<OpeningBalance?> openingHolding(
+    int accountId,
+    DateTime date, {
+    String? time,
+  }) async {
     final o = await _openingOf(accountId);
     if (o == null || o.locked) return null;
     final day = openingAsOf(
@@ -11169,7 +11305,12 @@ class AppDatabase extends _$AppDatabase {
       o.transactionId,
       o.date,
     );
-    return dateOnly(date).isAfter(day) ? null : o;
+    final typed = openingTypedAt(
+      await preference(openingTypedKey(accountId)),
+      o.transactionId,
+      day,
+    );
+    return openingHolds(day, typed, date: date, time: time) ? o : null;
   }
 
   /// Takes a row of [amount], dated [date], out of [accountId]'s starting
@@ -11307,10 +11448,20 @@ class AppDatabase extends _$AppDatabase {
       await preference(openingTakenKey(accountId)),
       id,
     );
+    final asOf = openingAsOf(
+      await preference(openingAsOfKey(accountId)),
+      id,
+      date,
+    );
     return OpeningBalance(
       transactionId: id,
       date: date,
-      asOf: openingAsOf(await preference(openingAsOfKey(accountId)), id, date),
+      asOf: asOf,
+      typed: openingTypedAt(
+        await preference(openingTypedKey(accountId)),
+        id,
+        asOf,
+      ),
       amount: amount,
       given: amount + taken.values.fold(0, (a, b) => a + b),
       locked: row.read<int>('cleared') == Cleared.reconciled.index,
@@ -11397,6 +11548,7 @@ class AppDatabase extends _$AppDatabase {
             accountId: accountId,
             date: start.date,
             balance: start.amount,
+            asOf: start.asOf,
           );
     final importing = await (select(
       accounts,
@@ -11502,7 +11654,7 @@ class AppDatabase extends _$AppDatabase {
     };
     final asked = <int>[];
     final added = <int, String>{};
-    final addedOn = <int, ({DateTime date, int amount})>{};
+    final addedOn = <int, ({DateTime date, String? time, int amount})>{};
     final fixes = <(int, OpeningTake)>[];
     final matched = <MatchedImport>[];
     final nextBills = <(int, List<int>)>[];
@@ -11517,6 +11669,7 @@ class AppDatabase extends _$AppDatabase {
             final g = gone[p.key]!;
             addedOn[g.txnId] = (
               date: dateOnly(p.row.date),
+              time: p.row.time,
               amount: p.row.amount,
             );
             continue;
@@ -11559,7 +11712,11 @@ class AppDatabase extends _$AppDatabase {
                 memoAfter: _memoAdding(other.memo, memoKeeping(payee, memo)),
               );
               joined.add(j);
-              addedOn[j.transactionId] = (date: j.date, amount: j.amount);
+              addedOn[j.transactionId] = (
+                date: j.date,
+                time: p.row.time,
+                amount: j.amount,
+              );
               continue;
             }
             final filed = await _filedThere(
@@ -11586,6 +11743,7 @@ class AppDatabase extends _$AppDatabase {
               shown.isNotEmpty && payeeWords(shown) != payeeWords(payee);
           final id = await postTransaction(
             date: dateOnly(p.row.date),
+            time: p.row.time,
             payee: shown.isEmpty ? payee : shown,
             memo: named ? memoKeeping(payee, memo) : p.row.memo,
             bankPayee: named ? payee.trim() : null,
@@ -11606,7 +11764,11 @@ class AppDatabase extends _$AppDatabase {
             ],
           );
           added[id] = p.key;
-          addedOn[id] = (date: dateOnly(p.row.date), amount: p.row.amount);
+          addedOn[id] = (
+            date: dateOnly(p.row.date),
+            time: p.row.time,
+            amount: p.row.amount,
+          );
           // Money in under Income is asked about on its row, as income typed
           // by hand is: the paycheck, or extra money (owner, 2026-12-26).
           if (p.row.amount > 0 &&
@@ -11634,6 +11796,13 @@ class AppDatabase extends _$AppDatabase {
               p.key,
               dateBefore: redated == m.date ? null : m.date,
               dateAfter: redated == m.date ? null : redated,
+              timeBefore: redated == m.date
+                  ? null
+                  : (await (select(transactions)
+                              ..where((t) => t.id.equals(m.transactionId)))
+                            .getSingle())
+                        .time,
+              timeAfter: redated == m.date ? null : p.row.time,
               amountBefore: m.amount != null && m.amount != p.row.amount
                   ? m.amount
                   : null,
@@ -11704,7 +11873,7 @@ class AppDatabase extends _$AppDatabase {
             : openingTakenValue(opening.transactionId, {
                 ...openingTaken(takenBefore, opening.transactionId),
                 for (final MapEntry(:key, :value) in addedOn.entries)
-                  if (!value.date.isAfter(asOf)) key: value.amount,
+                  if (opening.holds(value.date, value.time)) key: value.amount,
               }),
         statedBefore: statedBefore,
         statedAfter: keepStated
@@ -12060,6 +12229,7 @@ class AppDatabase extends _$AppDatabase {
           date: m.dateAfter == null
               ? const Value.absent()
               : Value(dateKey(m.dateAfter!)),
+          time: m.dateAfter == null ? const Value.absent() : Value(m.timeAfter),
           scheduled: m.confirmed ? const Value(false) : const Value.absent(),
           updatedAt: Value(_now),
         ),
@@ -12149,8 +12319,14 @@ class AppDatabase extends _$AppDatabase {
             .write(const TransactionsCompanion(memo: Value(null)));
       }
       if (m.dateBefore != null) {
-        await (update(transactions)..where((t) => t.id.equals(m.transactionId)))
-            .write(TransactionsCompanion(date: Value(dateKey(m.dateBefore!))));
+        await (update(
+          transactions,
+        )..where((t) => t.id.equals(m.transactionId))).write(
+          TransactionsCompanion(
+            date: Value(dateKey(m.dateBefore!)),
+            time: Value(m.timeBefore),
+          ),
+        );
       }
       // A bill it paid waits for Confirm again; one reconciled since stays.
       if (m.confirmed &&

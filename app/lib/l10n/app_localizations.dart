@@ -3724,6 +3724,18 @@ abstract class Words {
   /// **'Category'**
   String get rowsHintCategory;
 
+  /// Placeholder in the time field under a transaction's date, and the time box's label when editing a row on the phone: the time of day it happened
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get rowsHintTime;
+
+  /// Red note when a typed time can't be read. example is 14:05.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the time like {example}'**
+  String rowsErrorTime(String example);
+
   /// Placeholder in a date field (entry row, statement date)
   ///
   /// In en, this message translates to:

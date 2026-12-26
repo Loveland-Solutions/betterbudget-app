@@ -1113,6 +1113,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           ..onProblem = _entryProblem
           ..newCategory = _newCategoryForRow
           ..incomeChoices = _entryIncome
+          ..clock = widget.clock
           ..payNamed = _payNamed
           ..remembered = (payee, category, pay) => _rememberedSo(
             _entryAccountId ?? _accountId,
@@ -1558,6 +1559,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             ? await db.postSplit(
                 accountId: here,
                 date: d.date,
+                time: d.time,
                 today: today,
                 payee: d.payee,
                 splits: splits,
@@ -1566,6 +1568,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             : await db.postSimple(
                 accountId: here,
                 date: d.date,
+                time: d.time,
                 today: today,
                 payee: d.payee,
                 // The new-transaction row always supplies one or the other.
@@ -1753,11 +1756,15 @@ class _LedgerScreenState extends State<LedgerScreen>
     // From the ledger on screen: a read here would wait behind the write.
     if (data == null || amount == null) return const [];
     final other = d.counter;
+    // The time it started with, untouched, is when it was typed: the lunch
+    // bought before the balance was may be typed after it, so it's offered
+    // as one with no time is.
+    final time = d.timeOffered ? null : d.time;
     return [
-      if (data.openingHolding(account, d.date) case final o?)
+      if (data.openingHolding(account, d.date, time: time) case final o?)
         (accountId: account, amount: amount, opening: o),
       if (other != null && other.isBalanceSheet && d.splits == null)
-        if (data.openingHolding(other.id, d.date) case final o?)
+        if (data.openingHolding(other.id, d.date, time: time) case final o?)
           (
             accountId: other.id,
             // Between currencies the other side moved by its own amount.
@@ -1800,13 +1807,30 @@ class _LedgerScreenState extends State<LedgerScreen>
     return [
       for (final account in {for (final e in before.entries) e.accountId})
         if (data.openingTook(account, rowId) case final o?)
-          if (_onAccount(after, account) case final now when now != o.taken)
+          if (_stillTaken(before, after, account)
+                  ? _onAccount(after, account)
+                  : 0
+              case final now when now != o.taken)
             (
               accountId: account,
               now: now,
               to: o.opening.amount + o.taken - now,
             ),
     ];
+  }
+
+  /// False when only a new time says the row came after [account]'s opening
+  /// balance was typed (#909): it was never in it.
+  bool _stillTaken(TxnSnapshot before, TxnSnapshot? after, int account) {
+    final now = after?.header;
+    if (now == null ||
+        now.time == before.header.time ||
+        now.date != before.header.date) {
+      return true;
+    }
+    final day = parseDateKey(now.date);
+    return _data?.openingHolding(account, day) == null ||
+        _data?.openingHolding(account, day, time: now.time) != null;
   }
 
   /// What row [s] does to [account]; 0 when it's gone ([s] null).
@@ -3193,6 +3217,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             transactionId: row.txnId,
             accountId: row.accountId,
             date: d.date,
+            time: (at: d.time),
             today: today,
             payee: d.payee,
             memo: d.memo,
@@ -3407,7 +3432,19 @@ class _LedgerScreenState extends State<LedgerScreen>
             d.splits == null &&
             !d.date.isAfter(today) &&
             _data?.openingTook(to.id, row.txnId) == null
-        ? _data?.openingHolding(to.id, d.date)
+        ? _data?.openingHolding(to.id, d.date, time: d.time)
+        : null;
+    // Its time corrected to before the opening balance was typed (#909): it
+    // is in that balance after all, and offered as a new row is.
+    final heldHere =
+        held == null &&
+            !row.scheduled &&
+            d.time != row.time &&
+            dateOnly(d.date) == dateOnly(row.date) &&
+            _data?.openingTook(row.accountId, row.txnId) == null &&
+            _data?.openingHolding(row.accountId, row.date, time: row.time) ==
+                null
+        ? _data?.openingHolding(row.accountId, d.date, time: d.time)
         : null;
     final also = billsOwedWords(t, _data, owed);
     _did(
@@ -3425,6 +3462,17 @@ class _LedgerScreenState extends State<LedgerScreen>
                   accountId: to!.id,
                   amount: _onAccount(after, to.id),
                   opening: held,
+                ),
+              ], row.txnId),
+            )
+          : heldHere != null
+          ? (
+              label: t.ledgerTakeOutOfOpening,
+              onTap: () => _takeOutOfOpening(d.date, [
+                (
+                  accountId: row.accountId,
+                  amount: _onAccount(after, row.accountId),
+                  opening: heldHere,
                 ),
               ], row.txnId),
             )
@@ -3453,6 +3501,12 @@ class _LedgerScreenState extends State<LedgerScreen>
             to!.name,
             _accountMoney(to.id, held.amount),
             sayDate(t, held.date),
+          ),
+        if (heldHere != null)
+          t.ledgerOpeningOfCountsIt(
+            _data?.accounts[row.accountId]?.name ?? '',
+            _accountMoney(row.accountId, heldHere.amount),
+            sayDate(t, heldHere.date),
           ),
       ].join(' · '),
     );

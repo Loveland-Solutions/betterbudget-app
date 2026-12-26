@@ -2706,6 +2706,14 @@ class WordsEn extends Words {
   String get rowsHintCategory => 'Category';
 
   @override
+  String get rowsHintTime => 'Time';
+
+  @override
+  String rowsErrorTime(String example) {
+    return 'Enter the time like $example';
+  }
+
+  @override
   String get rowsHintDate => 'Date';
 
   @override

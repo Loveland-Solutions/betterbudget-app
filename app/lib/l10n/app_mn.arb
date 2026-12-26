@@ -595,6 +595,8 @@
   "rowsHintNewPayee": "Шинэ гүйлгээ — харилцагч",
   "rowsHintMemo": "Тэмдэглэл",
   "rowsHintCategory": "Ангилал",
+  "rowsHintTime": "Цаг",
+  "rowsErrorTime": "Цагийг {example} хэлбэрээр бичнэ үү",
   "rowsHintDate": "Огноо",
   "rowsHintAccount": "Данс",
   "rowsLessThanPlanned": "Төлөвлөснөөс {amount} дутуу:",

@@ -1044,6 +1044,38 @@ class _Draft extends ChangeNotifier {
   /// Null is today.
   DateTime? date;
 
+  /// The time of day (#909), once it was picked ([timePicked]) or came with
+  /// the entry opened to change ([timeKept]). Until then it's the time now,
+  /// today, and none on another day.
+  String? time;
+  bool timePicked = false;
+  bool timeKept = false;
+
+  /// The time and day [keepTime] was given, for a day changed and put back.
+  (String?, DateTime?) _kept = (null, null);
+
+  String? timeAt(DateTime now) =>
+      timePicked || timeKept ? time : (date == null ? timeKey(now) : null);
+
+  void pickTime(String picked) {
+    time = picked;
+    timePicked = true;
+  }
+
+  /// The time an entry was saved with, or none; [date] is set first.
+  void keepTime(String? of) {
+    _kept = (of, date);
+    time = of;
+    timePicked = false;
+    timeKept = true;
+  }
+
+  /// Another day: a time nobody picked was the other day's.
+  void moveTo(DateTime? day) {
+    if (day != date && !timePicked) time = day == _kept.$2 ? _kept.$1 : null;
+    date = day;
+  }
+
   /// One receipt over several categories: each category and what is typed
   /// for it. [categoryId] is then [phoneSplitId]. Empty for one category.
   List<_Line> lines = [];
@@ -1131,6 +1163,9 @@ class _Draft extends ChangeNotifier {
     categoryId = null;
     accountId = null;
     date = null;
+    time = null;
+    timePicked = false;
+    timeKept = false;
     lines = [];
     editing = null;
     remember = false;
@@ -4451,6 +4486,7 @@ class _EntryState extends State<_EntryScreen> {
       madeAt: widget.now(),
       remember: to == null && _draft.remember && _canRemember,
       memo: _draft.memo,
+      time: _draft.timeAt(widget.now()),
     );
     final _Put? put;
     try {
@@ -4527,6 +4563,7 @@ class _EntryState extends State<_EntryScreen> {
             ..categoryId = category.id
             ..accountId = account.id
             ..date = date
+            ..keepTime(entry.time)
             // What she wrote under Memo comes back with the rest (#386).
             ..memo = entry.memo
             ..editing = editing;
@@ -4692,6 +4729,7 @@ class _EntryState extends State<_EntryScreen> {
       date: date ?? _day(widget.now()),
       madeAt: widget.now(),
       memo: _draft.memo,
+      time: _draft.timeAt(widget.now()),
       lines: [
         for (final (i, l) in lines.indexed)
           (
@@ -4746,6 +4784,7 @@ class _EntryState extends State<_EntryScreen> {
             ..lines = lines
             ..accountId = account.id
             ..date = date
+            ..keepTime(entry.time)
             // What she wrote under Memo comes back with the rest (#386).
             ..memo = entry.memo
             ..editing = editing;
@@ -4849,6 +4888,7 @@ class _EntryState extends State<_EntryScreen> {
       _draft.payee != null ||
       _draft.categoryId != null ||
       _draft.date != null ||
+      _draft.timePicked ||
       _draft.memo != null;
 
   /// Fills the entry screen with waiting entry [e], a split with its lines.
@@ -4881,6 +4921,7 @@ class _EntryState extends State<_EntryScreen> {
         }
         ..accountId = e.accountId
         ..date = _sameDay(e.date, today) ? null : e.date
+        ..keepTime(e.time)
         ..lines = [
           for (final l in e.lines)
             (
@@ -5044,8 +5085,16 @@ class _EntryState extends State<_EntryScreen> {
       lastDate: today,
     );
     if (picked != null && mounted) {
-      _change(() => _draft.date = picked == today ? null : picked);
+      _change(() => _draft.moveTo(picked == today ? null : picked));
     }
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await pickTimeOfDay(
+      context,
+      _draft.timeAt(widget.now()) ?? timeKey(widget.now()),
+    );
+    if (picked != null && mounted) _change(() => _draft.pickTime(picked));
   }
 
   /// What the category holds now and [after] this entry: less for money
@@ -5130,6 +5179,7 @@ class _EntryState extends State<_EntryScreen> {
           category == null &&
           _draft.accountId == null &&
           _draft.date == null &&
+          !_draft.timePicked &&
           _draft.memo == null;
       // The pad and Save sit at the foot, above Ledger and Budget, on every
       // phone. Where there isn't room, the pad's keys get lower first (down
@@ -5417,16 +5467,16 @@ class _EntryState extends State<_EntryScreen> {
                                           CrossAxisAlignment.stretch,
                                       children: [
                                         Expanded(
-                                          child: _FieldRow(
+                                          child: _WhenRow(
                                             low: low,
-                                            key: const ValueKey('date-row'),
-                                            label: t.rowsColumnDate,
-                                            value: date == null
+                                            date: date == null
                                                 ? t.today
                                                 : date.year == widget.now().year
                                                 ? shortDate(date)
                                                 : fullDate(date),
-                                            onTap: _pickDate,
+                                            time: _draft.timeAt(widget.now()),
+                                            onDate: _pickDate,
+                                            onTime: _pickTime,
                                           ),
                                         ),
                                         VerticalDivider(
@@ -6549,6 +6599,118 @@ class _FieldRow extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// Asks for a time of day, on the 24-hour clock the app writes times in;
+/// null when it's closed without one.
+Future<String?> pickTimeOfDay(BuildContext context, String from) async {
+  final minutes = minutesOf(from);
+  final picked = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+      // The app's own colors, where Flutter's would be purple.
+      child: TimePickerTheme(
+        data: TimePickerThemeData(
+          backgroundColor: Mid.panel,
+          dialBackgroundColor: Mid.ground,
+          hourMinuteColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? Mid.blue : Mid.ground,
+          ),
+          hourMinuteTextColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? Mid.onAccent : Mid.ink,
+          ),
+          dialTextColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? Mid.onAccent : Mid.ink,
+          ),
+        ),
+        child: child!,
+      ),
+    ),
+  );
+  return picked == null
+      ? null
+      : timeKey(DateTime(2000, 1, 1, picked.hour, picked.minute));
+}
+
+/// The Date row of the entry screen: the day, and the time beside it
+/// (#909), each opening its own picker. With no time, a clock stands where
+/// it would be.
+class _WhenRow extends StatelessWidget {
+  const _WhenRow({
+    required this.date,
+    required this.time,
+    required this.onDate,
+    required this.onTime,
+    required this.low,
+  });
+  final String date;
+  final String? time;
+  final VoidCallback onDate;
+  final VoidCallback onTime;
+  final bool low;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: InkWell(
+          key: const ValueKey('date-row'),
+          onTap: onDate,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: low ? 44 : 50),
+            child: Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Row(
+                children: [
+                  Text(
+                    context.t.rowsColumnDate,
+                    style: onest(15, color: Mid.ink2),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        date,
+                        // Never two lines: they'd make the row taller.
+                        maxLines: 1,
+                        softWrap: false,
+                        style: onest(15, weight: 500),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      InkWell(
+        key: const ValueKey('time-row'),
+        onTap: onTime,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: low ? 44 : 50, minWidth: 44),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 5, right: 12),
+            child: Center(
+              widthFactor: 1,
+              child: time == null
+                  ? Icon(
+                      Icons.schedule_rounded,
+                      size: 18,
+                      color: Mid.ink3,
+                      semanticLabel: context.t.rowsHintTime,
+                    )
+                  : Text(time!, style: onest(15, weight: 500)),
+            ),
+          ),
+        ),
+      ),
+    ],
   );
 }
 

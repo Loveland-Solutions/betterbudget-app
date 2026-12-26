@@ -11121,3 +11121,29 @@ and "Build it as drawn".
 - The `budgets` table and `budget_id` stay, so devices on an older version still sync.
 - *Rejected:* moving every extra budget in without asking, and keeping several budgets
   only for the people who have them.
+
+## A time on every transaction (2026-12-26, #909)
+
+A purchase typed on the day the opening balance was typed may or may not be in that
+balance, and the app couldn't know. The owner: "If the purchase was made after the balance
+was established, yes. If not, no", then "Well, then we need to have date and time", then
+"Yes, on every transaction". Of two drawings they picked **A**: a field while adding or
+editing. **Rejected:** B, the time in the Ledger list too; asking on setup day only; and
+using the moment a row was typed, which is not when the money moved.
+
+- Computer: a field under Date, level with Memo. A new row starts at the time now and is
+  empty for another day; one typed stays whatever the date becomes. Tab comes to it last,
+  so Date still goes to Payee. Phone: beside the date, each with its own picker; a small
+  clock stands there while there is none.
+- A bank file's time is kept with its row. One time on every row of a file is the bank's
+  way of writing none.
+- Rows from before have none, and none is made up for them.
+- An opening balance keeps when it was typed (`openingTypedKey`). On its own day a row
+  with a later time isn't in it: no offer to take it out, and an import adds it on top.
+  With an earlier time, the same minute or none, it is as before, and so is a new row whose
+  time was left as offered: that is when it was typed, and the lunch before the balance
+  may be typed after it. Correcting a row's time to the other side of it offers to take
+  the row out, or to put it back.
+- Two computers that both corrected one opening balance keep the later time, unasked.
+- Matching with a bank file stays day and amount. Of two typed rows that both fit, the one
+  nearest in time is taken.

@@ -539,7 +539,7 @@ void main() {
             of: find.byType(EntryRow),
             matching: find.byType(TextField),
           )
-          .at(1),
+          .at(2), // after Date and its time
       'Exchange office',
     );
     await tester.enterText(category, 'Chase');

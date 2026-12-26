@@ -103,6 +103,46 @@ DateTime openingAsOf(String? kept, int transactionId, DateTime date) {
   return day.isBefore(date) ? date : day;
 }
 
+/// The setting holding when [accountId]'s opening balance was typed, kept
+/// when it was typed on the day it was true for (#909): a row that day with
+/// a later time isn't in it.
+String openingTypedKey(int accountId) => '$openingTypedPrefix$accountId';
+const openingTypedPrefix = 'opening.typed.';
+
+/// The value kept under [openingTypedKey]: the opening balance's row, the
+/// day and the time.
+String openingTypedValue(int transactionId, DateTime at) =>
+    '$transactionId|${dateKey(at)}|${timeKey(at)}';
+
+/// The time an opening balance (row [transactionId]) true for [asOf] was
+/// typed that day; null when it was typed another day, or nobody knows.
+String? openingTypedAt(String? kept, int transactionId, DateTime asOf) {
+  final parts = kept?.split('|');
+  return parts != null &&
+          parts.length == 3 &&
+          parts[0] == '$transactionId' &&
+          parts[1] == dateKey(asOf)
+      ? parts[2]
+      : null;
+}
+
+/// Whether an opening balance true for [asOf], typed at [typed] that day,
+/// already holds a row of [date] at [time] (owner, 2026-12-26: "If the
+/// purchase was made after the balance was established, yes. If not, no"):
+/// one before that day, or that day unless both times are known and the
+/// row's is later.
+bool openingHolds(
+  DateTime asOf,
+  String? typed, {
+  required DateTime date,
+  String? time,
+}) {
+  final day = dateOnly(date);
+  if (day.isAfter(asOf)) return false;
+  if (day.isBefore(asOf) || typed == null || time == null) return true;
+  return time.compareTo(typed) <= 0;
+}
+
 /// The setting holding the rows taken out of [accountId]'s opening balance
 /// (Take it out of the opening balance), each with what was taken out for
 /// it, so deleting one, or changing its amount, can put the balance right
@@ -156,6 +196,35 @@ String? openingTakenValue(int transactionId, Map<int, int> rows) => rows.isEmpty
 /// A calendar date as stored: `YYYY-MM-DD` (ADR 0001).
 String dateKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// A time of day as stored: `HH:MM` on a 24-hour clock (#909). Two of them
+/// compare as text.
+String timeKey(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// A stored time in minutes after midnight.
+int minutesOf(String time) {
+  final p = time.split(':').map(int.parse).toList();
+  return p[0] * 60 + p[1];
+}
+
+/// A time as someone types it: `14:05`, `14.05`, `1405`, `9:30`, `9`, or
+/// `2:05 pm`. Null when it isn't one.
+String? parseTime(String input) {
+  final m = RegExp(
+    r'^(\d{1,2})(?:[:. ]?(\d{2}))?\s*([ap])?\.?(?:m\.?)?$',
+    caseSensitive: false,
+  ).firstMatch(input.trim());
+  if (m == null) return null;
+  var hour = int.parse(m[1]!);
+  final minute = int.parse(m[2] ?? '0');
+  if (m[3] case final half?) {
+    if (hour < 1 || hour > 12) return null;
+    hour = hour % 12 + (half.toLowerCase() == 'p' ? 12 : 0);
+  }
+  if (hour > 23 || minute > 59) return null;
+  return timeKey(DateTime(2000, 1, 1, hour, minute));
+}
 
 DateTime parseDateKey(String s) {
   final p = s.split('-').map(int.parse).toList();
@@ -335,6 +404,7 @@ class TxnData {
     this.madeHow,
     this.madeOn,
     this.bankPayee,
+    this.time,
     this.counted,
   });
 
@@ -350,6 +420,9 @@ class TxnData {
   /// What the bank wrote as its payee, on a row that shows a payee's name
   /// instead (v27); null on every other row.
   final String? bankPayee;
+
+  /// The time of day, [timeKey]; null when nobody said.
+  final String? time;
 
   /// A payday a pay schedule scheduled.
   final int? payScheduleId;
@@ -378,6 +451,7 @@ class TxnData {
     madeHow: madeHow,
     madeOn: madeOn,
     bankPayee: bankPayee,
+    time: time,
     counted: counted,
   );
 }
@@ -438,6 +512,7 @@ class RegisterRow {
     this.madeHow,
     this.madeOn,
     this.bankPayee,
+    this.time,
     this.counted,
     this.inBankFile = false,
     this.bankDay,
@@ -481,6 +556,9 @@ class RegisterRow {
   /// What the bank wrote as its payee, when the row shows a payee's name
   /// instead; null otherwise.
   final String? bankPayee;
+
+  /// The time of day, as [TxnData.time].
+  final String? time;
 
   /// What a remembered payee's spellings are looked for in: the bank's own
   /// words when the row shows a name in their place, so the row stays that
@@ -629,6 +707,7 @@ class RegisterRow {
     madeHow: madeHow,
     madeOn: madeOn,
     bankPayee: bankPayee,
+    time: time,
     counted: counted,
     inBankFile: inBankFile,
     bankDay: bankDay,
@@ -678,6 +757,7 @@ class RegisterRow {
         madeHow: madeHow,
         madeOn: madeOn,
         bankPayee: bankPayee,
+        time: time,
         counted: counted,
         inBankFile: inBankFile,
         bankDay: bankDay,
@@ -722,6 +802,7 @@ class RegisterRow {
     madeHow: madeHow,
     madeOn: madeOn,
     bankPayee: bankPayee,
+    time: time,
     counted: counted,
     inBankFile: inBankFile,
     bankDay: bankDay,
@@ -2007,9 +2088,10 @@ class LedgerData {
 
   /// [accountId]'s opening balance when a row dated [date] is one it
   /// already holds (owner, 2026-10-23): on or before the day the balance
-  /// was true for ([openingAsOfKey]), and not locked by a reconcile. Null
-  /// otherwise.
-  RegisterRow? openingHolding(int accountId, DateTime date) {
+  /// was true for ([openingAsOfKey]), unless its [time] says it came after
+  /// the balance was typed ([openingHolds]), and not locked by a reconcile.
+  /// Null otherwise.
+  RegisterRow? openingHolding(int accountId, DateTime date, {String? time}) {
     final o = registerFor(accountId).posted
         .where(
           (r) =>
@@ -2019,7 +2101,12 @@ class LedgerData {
         .firstOrNull;
     if (o == null || o.locked) return null;
     final day = openingAsOf(prefs[openingAsOfKey(accountId)], o.txnId, o.date);
-    return dateOnly(date).isAfter(day) ? null : o;
+    final typed = openingTypedAt(
+      prefs[openingTypedKey(accountId)],
+      o.txnId,
+      day,
+    );
+    return openingHolds(day, typed, date: date, time: time) ? o : null;
   }
 
   /// [accountId]'s opening balance, and what was taken out of it for row
@@ -2738,6 +2825,7 @@ class LedgerData {
       madeHow: t.madeHow,
       madeOn: t.madeOn,
       bankPayee: t.bankPayee,
+      time: t.time,
       counted: t.counted,
       inBankFile: e.inBankFile,
       bankDay: e.bankDay,

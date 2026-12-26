@@ -1837,6 +1837,11 @@ class _RowEditState extends State<_RowEdit> {
   late final TextEditingController _amount;
   late final TextEditingController _memo;
   late DateTime _date;
+
+  /// The time of day (#909): the row's own, or one picked here. Another day
+  /// has none until one is.
+  late String? _time = _r.time;
+  var _timePicked = false;
   late int? _category;
   late bool _moneyIn;
   String? _said;
@@ -2022,7 +2027,22 @@ class _RowEditState extends State<_RowEdit> {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked == null) return;
+    setState(() {
+      _date = picked;
+      if (!_timePicked) {
+        _time = dateOnly(picked) == dateOnly(_r.date) ? _r.time : null;
+      }
+    });
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await pickTimeOfDay(context, _time ?? '12:00');
+    if (picked == null || !mounted) return;
+    setState(() {
+      _time = picked;
+      _timePicked = true;
+    });
   }
 
   Future<void> _save() async {
@@ -2053,6 +2073,7 @@ class _RowEditState extends State<_RowEdit> {
       date: _date,
       payee: _simple ? _payee.text.trim() : _r.txnPayee,
       memo: _memo.text,
+      time: _time,
       counter: _simple && _category != _r.categoryId ? _category : null,
       amount: amount != null && amount != _r.amount ? amount : null,
       splits: splits,
@@ -2304,16 +2325,42 @@ class _RowEditState extends State<_RowEdit> {
             ),
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: InkWell(
-              key: const ValueKey('row-date'),
-              onTap: _locked ? null : _pickDate,
-              child: InputDecorator(
-                decoration: box(t.rowsColumnDate),
-                child: Text(
-                  fullDate(_date),
-                  style: onest(16, color: _locked ? Mid.ink3 : Mid.ink),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: InkWell(
+                    key: const ValueKey('row-date'),
+                    onTap: _locked ? null : _pickDate,
+                    child: InputDecorator(
+                      decoration: box(t.rowsColumnDate),
+                      child: Text(
+                        fullDate(_date),
+                        style: onest(16, color: _locked ? Mid.ink3 : Mid.ink),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                // An opening balance is no purchase: it has none.
+                if (_r.kind != RowKind.opening) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: InkWell(
+                      key: const ValueKey('row-time'),
+                      onTap: _pickTime,
+                      child: InputDecorator(
+                        decoration: box(t.rowsHintTime),
+                        isEmpty: _time == null,
+                        child: Text(
+                          _time ?? '',
+                          style: onest(16, color: Mid.ink),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           TextField(

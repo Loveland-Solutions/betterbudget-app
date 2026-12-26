@@ -553,6 +553,7 @@ class PhoneEntry {
     this.lines = const [],
     this.remember = false,
     this.memo,
+    this.time,
     this.payday,
     this.extra,
     this.replaces,
@@ -575,6 +576,9 @@ class PhoneEntry {
   /// What she wrote under Memo (#386): the row's memo once taken in. Null
   /// when nothing was.
   final String? memo;
+
+  /// The time of day (#909), [timeKey]; null when there is none.
+  final String? time;
 
   /// The box under the category was ticked: the ledger remembers the
   /// category for the payee when it takes the entry in (#403).
@@ -602,6 +606,7 @@ class PhoneEntry {
     lines: lines,
     remember: remember,
     memo: memo,
+    time: time,
     payday: payday,
     extra: extra,
     replaces: old,
@@ -619,6 +624,7 @@ class PhoneEntry {
     lines: lines,
     remember: remember,
     memo: memo,
+    time: time,
     payday: payday,
     extra: extra,
   );
@@ -635,6 +641,7 @@ class PhoneEntry {
     madeAt: madeAt,
     remember: remember,
     memo: memo,
+    time: time,
     payday: payday,
     extra: extra,
     replaces: replaces,
@@ -1558,6 +1565,7 @@ List<PhoneEntry> ownEntriesOf(LedgerData data, Set<int> ids, String device) {
         date: t.date,
         madeAt: t.date,
         memo: t.memo,
+        time: t.time,
         lines: split
             ? [
                 for (final e in others)

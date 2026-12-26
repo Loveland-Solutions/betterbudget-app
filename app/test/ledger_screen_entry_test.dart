@@ -20,6 +20,209 @@ import 'ledger_harness.dart';
 void main() {
   setUpLedgerTests();
 
+  group('the time (#909)', () {
+    final time = find.byKey(const ValueKey('entry-time'));
+    String said(WidgetTester tester) => tester
+        .widget<EditableText>(
+          find.descendant(of: time, matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+    Future<void> add(WidgetTester tester, {String? date, String? at}) async {
+      await openEntry(tester);
+      if (date != null) {
+        await tester.enterText(
+          find.widgetWithText(TextField, '2026.09.16'),
+          date,
+        );
+      }
+      if (at != null) await tester.enterText(time, at);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New transaction — payee'),
+        'Zaya',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Category'),
+        'Household',
+      );
+      await tester.enterText(find.widgetWithText(TextField, '₮0.00'), '50000');
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Save'));
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    Future<String?> kept(WidgetTester tester, AppDatabase db) async =>
+        (await tester.runAsync(db.loadLedger))!.txns
+            .singleWhere((t) => t.payee == 'Zaya')
+            .time;
+
+    testWidgets('starts at the time now, is empty for another day, and one '
+        'typed stays', (tester) async {
+      final db = await pumpLedger(tester);
+      expect(time, findsNothing);
+      await openEntry(tester);
+      expect(said(tester), '10:00');
+      final date = find.widgetWithText(TextField, '2026.09.16');
+      await tester.enterText(date, '09.15');
+      await tester.pump();
+      expect(said(tester), '');
+      final other = find.widgetWithText(TextField, '09.15');
+      await tester.enterText(other, '09.16');
+      await tester.pump();
+      expect(said(tester), '10:00');
+      await tester.enterText(time, '8.30');
+      await tester.enterText(find.widgetWithText(TextField, '09.16'), '09.15');
+      await tester.pump();
+      expect(said(tester), '8.30');
+      await tidy(tester, db);
+    });
+
+    testWidgets('left as it is, it is kept with the row; Edit changes it, '
+        'and undo puts it back', (tester) async {
+      final db = await pumpLedger(tester);
+      await add(tester);
+      expect(await kept(tester, db), '10:00');
+      await tester.tap(find.text('Zaya'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Zaya'));
+      await tester.pumpAndSettle();
+      expect(said(tester), '10:00');
+      await tester.enterText(time, '25:00');
+      await save(tester);
+      expect(find.text('Enter the time like 14:05'), findsOneWidget);
+      await tester.enterText(time, '1845');
+      await save(tester);
+      expect(await kept(tester, db), '18:45');
+      await tester.runAsync(() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+      expect(await kept(tester, db), '10:00');
+      await tidy(tester, db);
+    });
+
+    testWidgets('typed in an edit, it stays when Date is clicked or changed', (
+      tester,
+    ) async {
+      final db = await pumpLedger(tester);
+      await add(tester);
+      await tester.tap(find.text('Zaya'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Zaya'));
+      await tester.pumpAndSettle();
+      await tester.enterText(time, '18:45');
+      final date = find.widgetWithText(TextField, '2026.09.16');
+      await tester.tap(date);
+      await tester.pumpAndSettle();
+      expect(said(tester), '18:45');
+      await tester.enterText(date, '2026.09.15');
+      await tester.pump();
+      expect(said(tester), '18:45');
+      await tidy(tester, db);
+    });
+
+    testWidgets('left as it was offered on the day of the opening balance, it '
+        'is no proof of when: still offered; and one taken out, corrected to '
+        'after, is put back', (tester) async {
+      final db = await pumpLedger(tester);
+      late int savings;
+      await tester.runAsync(() async {
+        db.clock = () => DateTime(2026, 9, 16, 9, 30);
+        final data = await db.loadLedger();
+        savings = await db.createAccount(
+          name: 'New savings',
+          type: AccountType.asset,
+        );
+        await db.postOpeningBalance(
+          accountId: savings,
+          date: DateTime(2026, 9, 16),
+          balance: 50000000,
+        );
+        expect(data.txns, isNotEmpty);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New savings').first);
+      await tester.pumpAndSettle();
+      await add(tester);
+      expect(await kept(tester, db), '10:00');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Take it out of the opening balance'));
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+      Future<int> balance() async =>
+          (await tester.runAsync(db.loadLedger))!.balanceOf(savings);
+      expect(await balance(), 50000000);
+      await tester.tap(find.text('Zaya'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Zaya'));
+      await tester.pumpAndSettle();
+      await tester.enterText(time, '20:00');
+      await save(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.textContaining('Opening balance back to'));
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+      expect(await balance(), 45000000);
+      await tidy(tester, db);
+    });
+
+    for (final (at, offered) in [('09:00', true), ('14:05', false)]) {
+      testWidgets('on the day the opening balance was typed, a row at $at is '
+          '${offered ? '' : 'not '}offered to come out of it', (tester) async {
+        final db = await pumpLedger(tester);
+        await tester.runAsync(() async {
+          final data = await db.loadLedger();
+          final savings = data.accounts.values
+              .singleWhere((a) => a.name == 'Khan Savings')
+              .id;
+          final o = data.openingHolding(savings, DateTime(2026, 9))!;
+          await db.setPreference(
+            openingTypedKey(savings),
+            openingTypedValue(o.txnId, DateTime(2026, 9, 1, 9, 30)),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Khan Savings').first);
+        await tester.pumpAndSettle();
+        await add(tester, date: '09.01', at: at);
+        expect(await kept(tester, db), at);
+        expect(
+          find.text('Take it out of the opening balance'),
+          offered ? findsOneWidget : findsNothing,
+        );
+        // Corrected to the other side of it, the offer is the other way.
+        await tester.tap(find.text('Zaya'));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(find.text('Zaya'));
+        await tester.pumpAndSettle();
+        await tester.enterText(time, offered ? '20:00' : '08:00');
+        await save(tester);
+        expect(
+          find.text('Take it out of the opening balance'),
+          offered ? findsNothing : findsOneWidget,
+        );
+        await tidy(tester, db);
+      });
+    }
+  });
+
   group('adding a transaction in any order', () {
     Finder field(String hint) => find.widgetWithText(TextField, hint);
     bool focused(WidgetTester tester, String hint) => tester
@@ -474,7 +677,8 @@ void main() {
       await tester.tap(find.text('Altan Gadas LLC'));
       await tester.pumpAndSettle();
       expect(find.text('Save'), findsOneWidget);
-      // Date and amount show as text; payee, memo and category are fields.
+      // Date and amount show as text; time, payee, memo and category are
+      // fields.
       final fields = find.descendant(
         of: find.byWidgetPredicate(
           (w) =>
@@ -483,7 +687,7 @@ void main() {
         ),
         matching: find.byType(EditableText),
       );
-      expect(fields, findsNWidgets(3));
+      expect(fields, findsNWidgets(4));
       expect(find.text('2026.09.10'), findsOneWidget);
       // The double-clicked payee has the cursor. (A name that isn't a
       // suggestion, so Enter saves instead of picking one.)
