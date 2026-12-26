@@ -13,7 +13,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../domain/sync.dart';
-import 'database.dart' show ChangeRow;
+import 'database.dart' show AppDatabase, ChangeRow;
 import 'encryption.dart';
 import 'folder_io.dart';
 
@@ -657,4 +657,64 @@ bool _before(ChangeFile a, bool aOwn, ChangeFile b, bool bOwn, String? ledger) {
     return a.header.writtenAt.isAfter(b.header.writtenAt);
   }
   return aOwn && !bOwn;
+}
+
+/// Makes the changes in [files] on [ledger], a copy of a whole ledger, one
+/// after another as they were made: a copy to restore from, not one to go on
+/// with, so a row changed two ways is as the later one left it.
+void makeChangesOn(File ledger, Uint8List? key, List<ChangeFile> files) {
+  final changes = [for (final f in files) ...f.changes]
+    ..sort((a, b) {
+      final at = a.atMs.compareTo(b.atMs);
+      return at != 0 ? at : a.seq.compareTo(b.seq);
+    });
+  final db = sqlite3.open(ledger.path);
+  try {
+    if (key != null) applyCipherKey(db, key);
+    withoutKeyInErrors(() {
+      db.execute('PRAGMA journal_mode = DELETE');
+      db.execute('PRAGMA foreign_keys = OFF');
+      db.execute('BEGIN');
+      final tables = {
+        for (final r in db.select(
+          "SELECT name FROM sqlite_master WHERE type = 'table'",
+        ))
+          r['name'] as String,
+      };
+      final columnsOf = <String, Set<String>>{};
+      for (final c in changes) {
+        if (c.isMarker || c.isApplied || c.act != null) continue;
+        if (!tables.contains(c.tbl) || c.pk.isEmpty) continue;
+        final columns = columnsOf[c.tbl] ??= {
+          for (final r in db.select('PRAGMA table_info("${c.tbl}")'))
+            r['name'] as String,
+        };
+        if (!c.pk.keys.every(columns.contains)) continue;
+        db.execute(
+          'DELETE FROM "${c.tbl}" WHERE '
+          '${[for (final k in c.pk.keys) '"$k" IS ?'].join(' AND ')}',
+          [...c.pk.values],
+        );
+        final row = {
+          for (final e in (c.after ?? const <String, Object?>{}).entries)
+            if (columns.contains(e.key)) e.key: e.value,
+        };
+        if (row.isEmpty) continue;
+        db.execute(
+          'INSERT OR REPLACE INTO "${c.tbl}" '
+          '(${[for (final k in row.keys) '"$k"'].join(', ')}) '
+          'VALUES (${List.filled(row.length, '?').join(', ')})',
+          [...row.values],
+        );
+      }
+      // Restore from… refuses a copy whose rows don't go together.
+      if (db.select('PRAGMA foreign_key_check').isNotEmpty ||
+          db.select(AppDatabase.unbalancedSql).isNotEmpty) {
+        throw StateError('The changes don’t go together on that ledger');
+      }
+      db.execute('COMMIT');
+    });
+  } finally {
+    db.close();
+  }
 }

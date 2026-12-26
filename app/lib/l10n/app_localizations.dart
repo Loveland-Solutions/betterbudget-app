@@ -8324,6 +8324,12 @@ abstract class Words {
   /// **'From your computer today {time}'**
   String phoneFromMacToday(String time);
 
+  /// Phone app, at the top of a page in place of phoneFromMacToday: this phone was just set up from the folder's ledger, which can be a day old, and the changes made since are still coming. {date} reads 2026.10.06, {time} 21:40, when that ledger was written.
+  ///
+  /// In en, this message translates to:
+  /// **'Amounts are from {date} {time}. Newer changes are still coming.'**
+  String phoneCatchingUp(String date, String time);
+
   /// Phone app, under the heading: when the figures were last copied from the Mac, on an earlier day. {date} reads 2026.10.06, {time} 21:40.
   ///
   /// In en, this message translates to:
@@ -9122,6 +9128,12 @@ abstract class Words {
   /// **'Your Mac asks for the folder next: press Use This Folder.'**
   String get ledgerRestoreMacAsks;
 
+  /// Computer, on the card that asks before restoring the ledger file from a shared folder, while sharing it is not ticked. {when} is the date and time the file was written, once a day; what was changed since is in other files of the folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes made after {when} aren’t in this file and won’t be brought here.'**
+  String ledgerRestoreNotIncluded(String when);
+
   /// Title of the restore dialog when the file picked is the ledger kept in a synced folder, not a backup.
   ///
   /// In en, this message translates to:
@@ -9846,6 +9858,24 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Delete it anyway'**
   String get ledgerBothDeleteAnyway;
+
+  /// Title of the question ledgerRowsTitle, on a computer and a phone, when nobody changed these on both: the devices hold them differently. {what} is transaction, assigned, or both.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, transaction{{count, plural, =1{Your devices don’t match on 1 purchase} other{Your devices don’t match on {count} purchases}}} assigned{{count, plural, =1{Your devices don’t match on 1 assigned amount} other{Your devices don’t match on {count} assigned amounts}}} other{Your devices don’t match on {count} things}}'**
+  String ledgerDifferTitle(int count, String what);
+
+  /// Under ledgerDifferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which to keep. The other is saved in Backups.'**
+  String get ledgerDifferBody;
+
+  /// Phone app, under the heading, while this phone and another device hold something differently and nobody has been asked which is right yet.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone and another device don’t match.'**
+  String get phoneDiffers;
 
   /// Title of the question asked, with three or more computers on one ledger, about what two of them changed in a way that can’t both stand. {count} is how many.
   ///
@@ -11847,10 +11877,10 @@ abstract class Words {
   /// **'This phone’s ledger and the one in the folder can’t be put together'**
   String get phoneApartTitle;
 
-  /// Phone app, under phoneApartTitle. {count} is how many entries made on this phone no computer has taken in.
+  /// Phone app, under phoneApartTitle. {count} is how many entries made on this phone the folder’s ledger lacks.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{The folder’s ledger can be kept. Nothing made on this phone is lost.} =1{The folder’s ledger can be kept. 1 entry made on this phone isn’t on a computer yet and would be lost.} other{The folder’s ledger can be kept. {count} entries made on this phone aren’t on a computer yet and would be lost.}}'**
+  /// **'{count, plural, =0{The folder’s ledger can be kept. Nothing made on this phone is lost.} =1{The folder’s ledger can be kept. 1 entry made on this phone isn’t in it and would go from this phone.} other{The folder’s ledger can be kept. {count} entries made on this phone aren’t in it and would go from this phone.}}'**
   String phoneApartBody(int count);
 
   /// Phone app, button of the question phoneApartTitle: this phone takes the folder’s ledger as its own.
@@ -11865,16 +11895,16 @@ abstract class Words {
   /// **'Couldn’t save the choices about what was changed on two computers'**
   String get phoneProblemAnswer;
 
-  /// Phone app, under phoneApartTitle when only changes besides entries are unapplied.
+  /// Phone app, under phoneApartTitle when the folder’s ledger lacks only changes besides entries.
   ///
   /// In en, this message translates to:
-  /// **'The folder’s ledger can be kept. Changes made on this phone that no computer has taken in yet, such as assigned amounts, would be lost.'**
+  /// **'The folder’s ledger can be kept. Changes made on this phone that aren’t in it, such as assigned amounts, would go from this phone.'**
   String get phoneApartBodyOther;
 
-  /// Phone app, under phoneApartTitle when entries and other changes are unapplied.
+  /// Phone app, under phoneApartTitle when the folder’s ledger lacks entries and other changes.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{The folder’s ledger can be kept. 1 entry and other changes made on this phone aren’t on a computer yet and would be lost.} other{The folder’s ledger can be kept. {count} entries and other changes made on this phone aren’t on a computer yet and would be lost.}}'**
+  /// **'{count, plural, =1{The folder’s ledger can be kept. 1 entry and other changes made on this phone aren’t in it and would go from this phone.} other{The folder’s ledger can be kept. {count} entries and other changes made on this phone aren’t in it and would go from this phone.}}'**
   String phoneApartBodyMore(int count);
 
   /// Phone app, under a thing asked about when nothing is chosen yet (one computer deleted it and the other changed it).

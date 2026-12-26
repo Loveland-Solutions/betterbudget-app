@@ -814,6 +814,43 @@ void main() {
     expect(find.text(behind), findsOneWidget);
   });
 
+  for (final (what, catchingUp, differs, says) in [
+    (
+      'just set up from a day-old ledger',
+      true,
+      false,
+      'Amounts are from 2026.10.07 08:10. Newer changes are still coming.',
+    ),
+    (
+      'that doesn’t match another device',
+      false,
+      true,
+      'This phone and another device don’t match.',
+    ),
+  ]) {
+    testWidgets('a phone $what says so on Budget, Accounts and Ledger (#865)', (
+      tester,
+    ) async {
+      final made = DateTime(2026, 10, 7, 8, 10);
+      final data = previewSnapshot(made);
+      await pumpPhone(
+        tester,
+        snapshot: PhoneSnapshot(
+          madeAt: made,
+          accounts: data.accounts,
+          categories: data.categories,
+          catchingUp: catchingUp,
+          differs: differs,
+        ),
+      );
+      await toBudget(tester);
+      expect(find.text(says), findsOneWidget);
+      await tester.tap(find.text('Accounts'));
+      await tester.pumpAndSettle();
+      expect(find.text(says), findsOneWidget);
+    });
+  }
+
   testWidgets('cents a category’s currency can’t hold are cut, and a saved '
       'line’s Undo goes once another entry is begun', (tester) async {
     final yen = Currency.fromCode('JPY');

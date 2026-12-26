@@ -11,11 +11,19 @@ Currency _currencyOf(String? code) => Currency.fromCode(code);
 /// The window that asks: a [Pick] for every thing, by its id, on Save my
 /// choices; null when it is closed otherwise.
 class _RowsDialog extends StatefulWidget {
-  const _RowsDialog({required this.asks, required this.computer});
+  const _RowsDialog({
+    required this.asks,
+    required this.computer,
+    this.differ = false,
+  });
   final List<Ask> asks;
 
   /// What the other computer is called.
   final String? computer;
+
+  /// Nobody changed these on both: the devices don't match
+  /// ([CloudFolder.asksDiffer]).
+  final bool differ;
 
   @override
   State<_RowsDialog> createState() => _RowsDialogState();
@@ -46,12 +54,17 @@ class _RowsDialogState extends State<_RowsDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                t.ledgerRowsTitle(widget.asks.length),
+                widget.differ
+                    ? t.ledgerDifferTitle(
+                        widget.asks.length,
+                        askedAbout(widget.asks),
+                      )
+                    : t.ledgerRowsTitle(widget.asks.length),
                 style: onest(17, weight: 600, letterSpacing: -0.2),
               ),
               const SizedBox(height: 8),
               Text(
-                t.ledgerRowsBody,
+                widget.differ ? t.ledgerDifferBody : t.ledgerRowsBody,
                 style: onest(13, color: Mid.ink2, height: 1.4),
               ),
               const SizedBox(height: 14),

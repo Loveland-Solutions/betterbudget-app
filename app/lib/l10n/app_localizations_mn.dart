@@ -5726,6 +5726,11 @@ class WordsMn extends Words {
   }
 
   @override
+  String phoneCatchingUp(String date, String time) {
+    return 'Дүн нь $date $time үеийнх. Түүнээс хойших өөрчлөлт орж ирсээр байна.';
+  }
+
+  @override
   String phoneFromMacOn(String date, String time) {
     return 'Компьютероос $date $time';
   }
@@ -6337,6 +6342,11 @@ class WordsMn extends Words {
       'Mac тань дараа нь хавтсыг асууна: «Энэ хавтсыг ашиглах» товчийг дарна уу.';
 
   @override
+  String ledgerRestoreNotIncluded(String when) {
+    return 'Энэ файл $when үеийнх. Түүнээс хойш хийсэн өөрчлөлт энд орж ирэхгүй.';
+  }
+
+  @override
   String get ledgerBringLedgerTitle => 'Энэ дэвтрийг энд авчрах уу?';
 
   @override
@@ -6913,6 +6923,33 @@ class WordsMn extends Words {
 
   @override
   String get ledgerBothDeleteAnyway => 'Ямартай ч устгах';
+
+  @override
+  String ledgerDifferTitle(int count, String what) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Төхөөрөмжүүд $count худалдан авалт дээр зөрж байна',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Төхөөрөмжүүд $count оноосон дүн дээр зөрж байна',
+    );
+    String _temp2 = intl.Intl.selectLogic(what, {
+      'transaction': '$_temp0',
+      'assigned': '$_temp1',
+      'other': 'Төхөөрөмжүүд $count зүйл дээр зөрж байна',
+    });
+    return '$_temp2';
+  }
+
+  @override
+  String get ledgerDifferBody =>
+      'Алийг нь үлдээхээ сонгоно уу. Нөгөө нь нөөц хуулбарт хадгалагдана.';
+
+  @override
+  String get phoneDiffers => 'Энэ утас өөр нэг төхөөрөмжтэй зөрж байна.';
 
   @override
   String ledgerRowsTitle(int count) {
@@ -8487,7 +8524,7 @@ class WordsMn extends Words {
       count,
       locale: localeName,
       other:
-          'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн $count гүйлгээ компьютерт хараахан ороогүй тул алдагдана.',
+          'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн $count гүйлгээ тэнд ороогүй тул энэ утаснаас арилна.',
       zero: 'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн зүйл алдагдахгүй.',
     );
     return '$_temp0';
@@ -8502,7 +8539,7 @@ class WordsMn extends Words {
 
   @override
   String get phoneApartBodyOther =>
-      'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн, компьютерт хараахан ороогүй өөрчлөлт, жишээ нь оноосон дүн, алдагдана.';
+      'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн, тэнд ороогүй өөрчлөлт, жишээ нь оноосон дүн, энэ утаснаас арилна.';
 
   @override
   String phoneApartBodyMore(int count) {
@@ -8510,7 +8547,7 @@ class WordsMn extends Words {
       count,
       locale: localeName,
       other:
-          'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн $count гүйлгээ болон бусад өөрчлөлт компьютерт хараахан ороогүй тул алдагдана.',
+          'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн $count гүйлгээ болон бусад өөрчлөлт тэнд ороогүй тул энэ утаснаас арилна.',
     );
     return '$_temp0';
   }

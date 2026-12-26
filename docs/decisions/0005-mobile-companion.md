@@ -1712,8 +1712,8 @@ this), and every other computer's change files are folded in and brought in, as 
 computer. `PhoneStart` now shows that ledger: the first launch takes the folder's ledger
 as its own (`join`), every look after is the cycle, and the phone asks the folder for no
 whole ledger again. Three differences from a computer: (1) `CloudFolder(writesLedger:
-false)`: the phone never writes `Ledger.betterbudget`, which over mobile data is too
-much to send and which the computers keep; (2) the copy kept to restore from before each
+false)`: the phone leaves `Ledger.betterbudget`, which over mobile data is too much to
+send, to the computers (since 0.213.0 it writes one once nobody has for 8 days); (2) the copy kept to restore from before each
 bring-in is not kept, the folder holds the copies; (3) a row changed two ways, and two
 ledgers that can't be combined, are not asked about yet: the standing is held and the
 figures stay as they were until piece 4's asking window. A folder that never answers
@@ -1997,8 +1997,6 @@ else has them.
   folder's ledger has it, but a purchase reconciled on one stays as reconciled, and what
   only one device has stays. A purchase reconciled two ways is still the whole-ledger
   question.
-- Two phones with no computer see that they differ but can't ask yet: a phone writes the
-  folder's ledger from step 3 on.
 - A device behind a cut takes the folder's ledger with its own changes made on it
   (`_catchUpPlan`), and what it had read of the others beyond that ledger is taken back
   first (`takeBack`), so it isn't taken for its own.
@@ -2010,6 +2008,22 @@ else has them.
 - Made-up runs (three devices, late folders, the same two purchases changed over and
   over): 144 of 144 of the hardest ended the same. In 48 of them the
   digests differed 20 times, each settled by one question. 0.210.4 settled 25 of 48 of the hardest.
+
+**Step 3.**
+
+- The folder's ledger is written when the one there has stood a day (`ledgerEvery`) and
+  lacks something, at once after a restore, an erase or a version left out of an answer,
+  and at once when two devices don't match. Every change still goes out in the change
+  file within seconds, and that is what the others read.
+- The copy for the folder leaves the change log out (`dropChangeLog`), and the numbers
+  its changes run on by stay. No version has read the log in there.
+- A phone writes it once nobody has for 8 days (`phoneEvery`): a computer in use writes
+  at least once in that time, so only a household of phones does. Two phones that don't
+  match write it once it is a day old, or they would have nothing to ask from.
+- Whoever sets up from a ledger a day old sees older figures until the change files have
+  come: the phone says it is still getting the latest changes, and a restore from the
+  folder without sharing it says from when on changes aren't in the file. The two-ledger
+  question counts what the folder's ledger lacks, not what no computer has read.
 
 **Rejected for step 4 (2026-12-26): dropping a change early.** The owner asked whether the
 history could die sooner. In the same runs, keeping a change until every device had read

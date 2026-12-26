@@ -34,7 +34,7 @@ import '../domain/row_ready.dart' as shared;
 import '../domain/budget.dart';
 import '../domain/account_move.dart';
 import '../domain/budget_amounts.dart';
-import '../domain/combine.dart' show Ask, AskKind, AskSide, Pick;
+import '../domain/combine.dart' show Ask, AskKind, AskSide, Pick, askedAbout;
 import '../domain/forecast.dart';
 import '../domain/forecast_bars.dart';
 import '../domain/income_ask.dart';
@@ -767,7 +767,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     final picks = await showDialog<Map<String, Pick>>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.55),
-      builder: (_) => _RowsDialog(asks: asks, computer: null),
+      builder: (_) =>
+          _RowsDialog(asks: asks, computer: null, differ: _cloud.asksDiffer),
     );
     if (picks == null || !mounted) return;
     await _bringInFolderChanges(picks: picks);
@@ -11363,6 +11364,20 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                                     height: 1.4,
                                   ),
                                 ),
+                                if (!_keep) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    t.ledgerRestoreNotIncluded(
+                                      '${fullDate(made)} ${two(made.hour)}:${two(made.minute)}',
+                                    ),
+                                    key: const ValueKey('restore-not-included'),
+                                    style: onest(
+                                      13,
+                                      color: Mid.ink2,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),

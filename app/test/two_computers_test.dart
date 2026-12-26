@@ -24,7 +24,7 @@ import 'package:betterbudget/import/mapping.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart' show sqlite3;
+import 'package:sqlite3/sqlite3.dart' show OpenMode, sqlite3;
 
 class _Access extends FolderAccess {
   _Access(this.name, {this.id, this.machine});
@@ -2041,6 +2041,81 @@ void main() {
       expect(await balances(mac), await balances(laptop));
     });
 
+    test('an older ledger that comes to lie over the one a log was cut by is '
+        'written over at once, a day old or not (#865)', () async {
+      await agree();
+      final older = await folderLedger().readAsBytes();
+      DateTime after(int hours) => monday.add(Duration(hours: hours));
+      await mac.spend('Nomin', monday);
+      for (final c in [mac, laptop, mac]) {
+        await settle(c, after(1));
+      }
+      final me = await mac.cloud.computerId();
+      final cut = await mac.db.logCutAt();
+      await folderLedger().writeAsBytes(older);
+      expect(
+        (await lookAtLedger(folderLedger(), null)).applied[me] ?? 0,
+        lessThan(cut),
+      );
+      mac.cloud.ledgerEvery = laptop.cloud.ledgerEvery = const Duration(
+        days: 1,
+      );
+      expect(await mac.cloud.check(after(2), fresh: true), FolderStanding.ok);
+      expect(
+        (await lookAtLedger(folderLedger(), null)).applied[me],
+        greaterThanOrEqualTo(cut),
+      );
+    });
+
+    test(
+      'a ledger another left cut short in the folder is written afresh by '
+      'whoever has read everything, once it has stood a day (#865)',
+      () async {
+        await agree();
+        await mac.spend('Nomin', monday);
+        await settle(mac);
+        await settle(laptop);
+        final name = changeFileName(await mac.cloud.computerId());
+        final macsFile = File('${drive.path}/$name');
+        final good = await macsFile.readAsBytes();
+        await folderLedger().writeAsBytes(
+          (await folderLedger().readAsBytes()).sublist(0, 8192),
+        );
+        Future<FolderStanding> look(int hours) =>
+            laptop.cloud.check(monday.add(Duration(hours: hours)), fresh: true);
+        expect(await look(1), FolderStanding.arriving);
+        expect(await look(20), FolderStanding.arriving);
+        // A file it can't open: that ledger may be under another key.
+        await macsFile.writeAsString('another key');
+        expect(await look(26), FolderStanding.arriving);
+        await macsFile.writeAsBytes(good);
+        expect(await look(27), FolderStanding.ok);
+        expect((await lookAtLedger(folderLedger(), null)).sealed, isTrue);
+        // What was there is kept, and the Mac has nothing to ask.
+        expect(await laptop.backups.fromFolder(), hasLength(1));
+        await mac.spend('E-Mart', tuesday);
+        expect(
+          await mac.cloud.check(
+            monday.add(const Duration(hours: 28)),
+            fresh: true,
+          ),
+          FolderStanding.ok,
+        );
+      },
+    );
+
+    test('"Keep this computer’s" saves the other ledger with what was changed '
+        'since the folder’s was written (#865)', () async {
+      final mondays = await dayOldLedger();
+      await mac.spend('Shangri-La', tuesday);
+      await mac.cloud.check(tuesday, fresh: true);
+      expect(await folderLedger().readAsBytes(), mondays);
+      final kept = await laptop.cloud.keepMine(tuesday);
+      final restored = await laptop.backups.inspect(kept.theirs!.path, tuesday);
+      await laptop.backups.restore(restored, tuesday);
+      expect(await laptop.payees(), containsAll(['Nomin', 'Shangri-La']));
+    });
+
     test('the folder’s ledger is written again after a day, not before, and '
         'not when nothing changed (#865)', () async {
       final mondays = await dayOldLedger();
@@ -2381,7 +2456,11 @@ void main() {
         expect(ask.mine.memo == 'other', asking == laptop);
         expect(ask.hasBase, isFalse);
         final others = (pick == Pick.mine) == (asking == laptop);
+        expect(asking.cloud.asksDiffer, isTrue);
         await asking.cloud.bringIn(tuesday, picks: {ask.id: pick});
+        // The one not kept is in Backups here, whichever it was.
+        expect(await asking.backups.beforeRestore(), isNotEmpty);
+        expect(await asking.backups.fromFolder(), hasLength(1));
         for (var i = 0; i < 2; i++) {
           for (final c in [laptop, mac]) {
             await settle(c, tuesday);
@@ -2656,6 +2735,7 @@ void main() {
           mac.backups,
           access: _Access('The desk Mac'),
           io: io = _FullDrive(),
+          ledgerEvery: ledgerEvery,
         );
         addTearDown(cloud.dispose);
         await cloud.load(at);
@@ -2810,18 +2890,29 @@ void main() {
         expect((await lookAtLedger(folderLedger(), null)).sealed, isTrue);
       });
 
-      test('a change writes the whole ledger twice at most, and idle looks and '
-          'a start next to nothing', () async {
+      test('a change writes the change file and not the ledger, a day’s ledger '
+          'holds no list of changes, and idle looks and a start write next to '
+          'nothing', () async {
         await agree();
-        // As a long history leaves it: about 4 MB in both files.
+        // As a long history leaves it: about 2 MB of rows, and 6 of changes.
         await mac.db.setPreference('test.filler', 'x' * (2 << 20));
         await mac.db.setPreference('test.filler', 'y' * (2 << 20));
+        // The laptop hasn't read them, so they stay.
         await settle(mac);
-        await settle(laptop);
-        await settle(mac);
+        mac.cloud.ledgerEvery = laptop.cloud.ledgerEvery = const Duration(
+          days: 1,
+        );
         final name = changeFileName(await mac.cloud.computerId());
         final changes = File('${drive.path}/$name');
-        final both = folderLedger().lengthSync() + changes.lengthSync();
+        final whole = folderLedger();
+        expect(changes.lengthSync(), greaterThan(4 << 20));
+        expect(whole.lengthSync(), lessThan(3 << 20));
+        final there = sqlite3.open(whole.path, mode: OpenMode.readOnly);
+        addTearDown(there.close);
+        expect(
+          there.select('SELECT COUNT(*) FROM $changeLogTable').first.values,
+          [0],
+        );
 
         var from = _bytesWritten();
         for (var i = 0; i < 5; i++) {
@@ -2829,11 +2920,22 @@ void main() {
         }
         expect(_bytesWritten() - from, lessThan(20000));
 
+        final before = await whole.readAsBytes();
         await mac.spend('Nomin', monday);
         from = _bytesWritten();
         await mac.cloud.check(monday);
         await mac.cloud.check(monday);
-        expect(_bytesWritten() - from, lessThan(both * 2 + 200000));
+        expect(
+          _bytesWritten() - from,
+          lessThan(changes.lengthSync() * 2 + 200000),
+        );
+        expect(await whole.readAsBytes(), before);
+        // The day after, the ledger: a copy with the log, one without, the
+        // folder's and the one kept.
+        final next = monday.add(const Duration(days: 1, minutes: 1));
+        await mac.cloud.check(next);
+        expect(await whole.readAsBytes(), isNot(before));
+        expect(whole.lengthSync(), lessThan(3 << 20));
 
         // Every device, once each has been opened with these files there:
         // the laptop didn't write the ledger, nor the Mac's changes.

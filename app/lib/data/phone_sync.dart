@@ -70,7 +70,7 @@ import '../domain/money.dart' show Currency;
 import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
 import '../domain/setup.dart' show SetupKeys, inSetup;
 import '../domain/sync.dart'
-    show PersonAct, SyncKeys, actOp, appliedMarkerOp, sharedRowId;
+    show PersonAct, SyncKeys, parseSaved, actOp, appliedMarkerOp, sharedRowId;
 import 'account_edit.dart';
 import 'backup.dart';
 import 'cloud_folder.dart';
@@ -134,6 +134,7 @@ typedef PhoneNews = ({
 typedef PhoneAsking = ({
   List<Ask> asks,
   String? from,
+  bool differ,
   bool apart,
   int notOnComputer,
   int otherChanges,
@@ -1474,7 +1475,9 @@ class PhoneSync implements PhoneLedgerSource {
       }
       // Everything the others wrote is in, though it doesn't match one.
       whole =
-          standing == FolderStanding.ok || standing == FolderStanding.differs;
+          (standing == FolderStanding.ok ||
+              standing == FolderStanding.differs) &&
+          !cloud.writerAwaited;
       _asking = await _askingNow(cloud, standing);
     } catch (e) {
       // Offline, or the folder gone: the ledger the phone has stands.
@@ -1509,6 +1512,7 @@ class PhoneSync implements PhoneLedgerSource {
       return (
         asks: asks,
         from: cloud.theirs?.look.savedByName,
+        differ: cloud.asksDiffer,
         apart: false,
         notOnComputer: 0,
         otherChanges: 0,
@@ -1519,11 +1523,12 @@ class PhoneSync implements PhoneLedgerSource {
     if (st == FolderStanding.apart) {
       final db = _db;
       final lost = db == null
-          ? (entries: <int>{}, others: 0)
-          : await _unapplied(db, cloud.seenOfMine ?? 0);
+          ? (entries: <int>{}, touched: <int>{}, others: 0)
+          : await _unapplied(db, cloud.heldOfMine);
       return (
         asks: const <Ask>[],
         from: cloud.theirs?.look.savedByName,
+        differ: false,
         apart: true,
         notOnComputer: lost.entries.length,
         otherChanges: lost.others,
@@ -1534,14 +1539,15 @@ class PhoneSync implements PhoneLedgerSource {
     return null;
   }
 
-  /// What this phone changed that no computer has applied: its entries by
+  /// What this phone changed after its change [seen]: its entries by
   /// id, and how many changes besides (assigned amounts, categories,
-  /// payees). The lines of an entry go with it.
-  Future<({Set<int> entries, int others})> _unapplied(
+  /// payees). The lines of an entry go with it. [touched]: the entries still
+  /// here that it made or corrected, wherever they were made.
+  Future<({Set<int> entries, Set<int> touched, int others})> _unapplied(
     AppDatabase db,
     int seen,
   ) async {
-    final ids = <int>{};
+    final ids = <int>{}, touched = <int>{};
     var others = 0;
     for (final c in await db.changesSince(seen)) {
       if (c.op == appliedMarkerOp || c.op == actOp) continue;
@@ -1550,11 +1556,21 @@ class PhoneSync implements PhoneLedgerSource {
         others++;
         continue;
       }
-      if (c.op == 'delete') continue;
       final id = (jsonDecode(c.pk) as Map<String, dynamic>)['id'];
-      if (id is int) ids.add(id);
+      if (id is! int) continue;
+      c.op == 'delete' ? touched.remove(id) : touched.add(id);
+      // An entry made here and gone again is nothing lost; one made on
+      // another device and taken out or corrected here is a change of this
+      // phone's, not an entry.
+      if (c.op == 'insert') {
+        ids.add(id);
+      } else if (!ids.contains(id)) {
+        others++;
+      } else if (c.op == 'delete') {
+        ids.remove(id);
+      }
     }
-    return (entries: ids, others: others);
+    return (entries: ids, touched: touched, others: others);
   }
 
   @override
@@ -1612,14 +1628,22 @@ class PhoneSync implements PhoneLedgerSource {
     // computer heard from, all of them.
     final seen = _cloud?.seenOfMine ?? 0;
     final alone = _alone;
-    final ids = alone ? const <int>{} : (await _unapplied(db, seen)).entries;
+    final ids = alone ? const <int>{} : (await _unapplied(db, seen)).touched;
     final data = await db.loadLedger();
     // The budget open on this phone (#675, piece 5), as a computer's.
     data.viewing = (id: data.openHere);
+    // No look has gone through yet: the figures are the folder's ledger's,
+    // as old as it is (#865).
+    final looked = await _looked();
+    final joined = looked == null && !alone
+        ? parseSaved(await db.preference(SyncKeys.saved)).at
+        : null;
     return snapshotOf(
       data,
       today: now,
-      madeAt: await _looked() ?? now,
+      madeAt: looked ?? joined ?? now,
+      catchingUp: looked == null && !alone,
+      differs: _cloud?.value.standing == FolderStanding.differs,
       mineIds: ids,
       device: device,
       onItsOwn: alone,
