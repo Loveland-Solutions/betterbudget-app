@@ -42,6 +42,11 @@ const balanceAdjustmentsName = 'Balance adjustments';
 /// entries still add up to zero with no rate stored (ROADMAP E).
 const currencyExchangeName = 'Currency exchange';
 
+/// The category imported rows wait in, by the names the import gives it.
+/// It holds no money: its rows count straight in the money not assigned
+/// until they're categorized (owner's call, 2026-09-30).
+const uncategorizedNames = {'Not categorized', 'Ангилаагүй'};
+
 /// The one income category, which the app makes itself (rule 30): money
 /// coming in that isn't a refund is filed under it. Stored under this name;
 /// [LedgerData.withIncomeNamed] gives it the user's word on screen.
@@ -1900,30 +1905,61 @@ class LedgerData {
   final List<TxnData> deletedWithCards;
   final List<Reconciliation> reconciliations;
 
-  /// Deleted cards that owed nothing: what was bought on them was paid for
-  /// out of the bank, so it still counts as spent, and their payments count
-  /// as they did (#890, the owner's pick, 2026-12-26). One that still owed,
-  /// or that nothing was bought on, counts nowhere, as before.
+  /// Deleted cards whose purchases still count as spent, and whose payments
+  /// count as they did (#890, the owner's pick, 2026-12-26): those a bank or
+  /// cash account still here paid off, for that money did leave. A card that
+  /// still owed counts nowhere, as before, and so does one deleted as a
+  /// mistake (a second copy, or a bank account set up as a card), whose
+  /// money came from rows of its own; or one whose bank went first, taking
+  /// what it held out of the budget.
   late final Set<int> paidOffCards = () {
     if (deletedWithCards.isEmpty) return const <int>{};
-    final held = <int, int>{};
+    final owes = <int, int>{}, paid = <int, int>{};
     final bought = <int>{};
+    bool category(EntryData e) {
+      final a = accounts[e.accountId];
+      return a != null &&
+          a.type == AccountType.expense &&
+          !uncategorizedNames.contains(a.name);
+    }
+
     for (final t in [...txns, ...deletedWithCards]) {
       if (t.scheduled) continue;
-      final spent = t.entries.any(
-        (e) =>
-            e.amount > 0 && accounts[e.accountId]?.type == AccountType.expense,
-      );
       for (final e in t.entries) {
         final a = accounts[e.accountId];
         if (a == null || !a.deleted || !a.isOwed) continue;
-        held[a.id] = (held[a.id] ?? 0) + e.amount;
-        if (e.amount < 0 && spent) bought.add(a.id);
+        if (e.amount < 0) {
+          owes[a.id] = (owes[a.id] ?? 0) - e.amount;
+          if (t.entries.any(
+            (x) =>
+                x.amount > 0 &&
+                accounts[x.accountId]?.type == AccountType.expense,
+          )) {
+            bought.add(a.id);
+          }
+        } else if (t.entries.any((x) {
+          final from = accounts[x.accountId];
+          return x.amount < 0 &&
+              from != null &&
+              from.type == AccountType.asset &&
+              !from.deleted;
+        })) {
+          paid[a.id] = (paid[a.id] ?? 0) + e.amount;
+        } else if (t.entries.any(
+          (x) =>
+              x.amount < 0 &&
+              (category(x) ||
+                  accounts[x.accountId]?.type == AccountType.equity &&
+                      accounts[x.accountId]?.name == balanceAdjustmentsName),
+        )) {
+          // A refund, or a reconcile that found it owed less.
+          owes[a.id] = (owes[a.id] ?? 0) - e.amount;
+        }
       }
     }
     return {
       for (final id in bought)
-        if (held[id]! >= 0) id,
+        if ((paid[id] ?? 0) >= owes[id]!) id,
     };
   }();
 
@@ -1936,6 +1972,8 @@ class LedgerData {
           for (final t in deletedWithCards)
             if (t.entries.any((e) => paidOffCards.contains(e.accountId))) t,
         ];
+
+  late final Set<int> _deletedRows = {for (final t in deletedWithCards) t.id};
 
   /// [accountId]'s opening balance when a row dated [date] is one it
   /// already holds (owner, 2026-10-23): on or before the day the balance
@@ -2392,7 +2430,8 @@ class LedgerData {
   }) {
     final sums = <Currency, int>{};
     for (final t in countedTxns) {
-      if (t.scheduled) continue;
+      // Only rows that show: this is said over the rows themselves.
+      if (t.scheduled || _deletedRows.contains(t.id)) continue;
       if (from != null && t.date.isBefore(from)) continue;
       if (to != null && t.date.isAfter(to)) continue;
       for (final e in t.entries) {

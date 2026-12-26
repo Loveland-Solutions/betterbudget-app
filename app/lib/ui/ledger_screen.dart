@@ -3405,6 +3405,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     // a bank row there that this one joined.
     final held =
         joined == null &&
+            !row.scheduled &&
             to != null &&
             to.isBalanceSheet &&
             to.id != row.accountId &&
@@ -3420,21 +3421,20 @@ class _LedgerScreenState extends State<LedgerScreen>
       undo: pair.undo,
       redo: pair.redo,
       detail: kept == null ? null : d.payee,
-      more:
-          kept?.more ??
-          back.more ??
-          (held == null
-              ? null
-              : (
-                  label: t.ledgerTakeOutOfOpening,
-                  onTap: () => _takeOutOfOpening(d.date, [
-                    (
-                      accountId: to!.id,
-                      amount: _onAccount(after, to.id),
-                      opening: held,
-                    ),
-                  ], row.txnId),
-                )),
+      // The opening balance first, since the popup says it: the payee's
+      // other rows can still be filed from Payees.
+      more: held != null
+          ? (
+              label: t.ledgerTakeOutOfOpening,
+              onTap: () => _takeOutOfOpening(d.date, [
+                (
+                  accountId: to!.id,
+                  amount: _onAccount(after, to.id),
+                  opening: held,
+                ),
+              ], row.txnId),
+            )
+          : kept?.more ?? back.more,
       // Whole clauses joined by " · ", as every toast is.
       message: [
         nowScheduled

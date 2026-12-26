@@ -155,11 +155,6 @@ bool isBuildingUp(LedgerData data, int id) {
       (data.plans[id]?.rollover ?? true);
 }
 
-/// The category imported rows wait in, by the names the import gives it.
-/// It holds no money: its rows count straight in the money not assigned
-/// until they're categorized (owner's call, 2026-09-30).
-const uncategorizedNames = {'Not categorized', 'Ангилаагүй'};
-
 bool isUncategorized(AccountInfo a) =>
     a.type == AccountType.expense && uncategorizedNames.contains(a.name);
 
@@ -456,6 +451,7 @@ class BudgetPool {
     this.hadBefore = 0,
     this.added = 0,
     this.exchanged = 0,
+    this.adjusted = 0,
     this.later = 0,
     this.oldDebt = 0,
   });
@@ -476,6 +472,12 @@ class BudgetPool {
   /// other's (owner, 2026-11-17, #461). Earlier periods' is in
   /// [fromBefore].
   final int exchanged;
+
+  /// What reconcile adjustments in the period did to the accounts, for
+  /// Left to assign follows them (#902, "agreed", 2026-12-26). Neither
+  /// spent nor income, so Reports leaves it out. Earlier periods' is in
+  /// [fromBefore].
+  final int adjusted;
 
   /// Filed under Income in the period, since the budget began.
   final int income;
@@ -528,7 +530,8 @@ class BudgetPool {
       fromBefore +
       hadBefore +
       added +
-      exchanged -
+      exchanged +
+      adjusted -
       overspent -
       loose -
       later -
@@ -558,7 +561,9 @@ class BudgetPool {
     // covers it first.
     final had = hadBefore + added;
     final od = had < 0 ? -had : 0;
-    final there = income + fromBefore + had + exchanged + out + od;
+    final off = adjusted < 0 ? -adjusted : 0;
+    final there =
+        income + fromBefore + had + exchanged + out + adjusted + off + od;
     final carried = there < 0 ? min(-there, short) : 0;
     final overdrawnPart = (od - max(there, 0))
         .clamp(0, short - carried)
@@ -567,16 +572,22 @@ class BudgetPool {
     final exchangedPart = (out - available)
         .clamp(0, short - carried - overdrawnPart)
         .toInt();
-    final left = max(available - out, 0);
-    final past = (assigned + later + ahead - left)
+    final kept = max(available - out, 0);
+    final adjustedPart = (off - kept)
         .clamp(0, short - carried - overdrawnPart - exchangedPart)
         .toInt();
-    final rest = short - carried - overdrawnPart - exchangedPart - past;
+    final left = max(kept - off, 0);
+    final named = carried + overdrawnPart + exchangedPart + adjustedPart;
+    final past = (assigned + later + ahead - left)
+        .clamp(0, short - named)
+        .toInt();
+    final rest = short - named - past;
     final loosePart = min(rest, loose);
     return ShortBy(
       carried: carried,
       overdrawn: overdrawnPart,
       exchanged: exchangedPart,
+      adjusted: adjustedPart,
       assigned: past,
       spent: rest - loosePart,
       loose: loosePart,
@@ -593,10 +604,14 @@ class ShortBy {
     this.spent = 0,
     this.loose = 0,
     this.exchanged = 0,
+    this.adjusted = 0,
   });
 
   /// Money exchanged into another currency, past what there was (#461).
   final int exchanged;
+
+  /// Taken off by reconcile adjustments, past what there was (#902).
+  final int adjusted;
 
   /// The accounts were overdrawn when the budget began, past what came in
   /// since (#617).
@@ -614,13 +629,15 @@ class ShortBy {
   /// Money out with no category, past what wasn't assigned.
   final int loose;
 
-  int get total => carried + overdrawn + exchanged + assigned + spent + loose;
+  int get total =>
+      carried + overdrawn + exchanged + adjusted + assigned + spent + loose;
 
-  /// How many of the four are in it.
+  /// How many of them are in it.
   int get causes => [
     carried,
     overdrawn,
     exchanged,
+    adjusted,
     assigned,
     spent,
     loose,
@@ -632,17 +649,26 @@ class ShortBy {
       other.carried == carried &&
       other.overdrawn == overdrawn &&
       other.exchanged == exchanged &&
+      other.adjusted == adjusted &&
       other.assigned == assigned &&
       other.spent == spent &&
       other.loose == loose;
 
   @override
-  int get hashCode =>
-      Object.hash(carried, overdrawn, exchanged, assigned, spent, loose);
+  int get hashCode => Object.hash(
+    carried,
+    overdrawn,
+    exchanged,
+    adjusted,
+    assigned,
+    spent,
+    loose,
+  );
 
   @override
   String toString() =>
-      'ShortBy(carried: $carried, exchanged: $exchanged, assigned: $assigned, '
+      'ShortBy(carried: $carried, exchanged: $exchanged, adjusted: $adjusted, '
+      'assigned: $assigned, '
       'spent: $spent, '
       'loose: $loose)';
 }
@@ -1013,6 +1039,7 @@ class Budget {
     // money out with nothing behind it: that money is gone (2026-12-24).
     final loanPart = <int, Map<int, int>>{};
     final stillOwed = <int, int>{}, oldPaid = <int, int>{};
+    final givenBack = <int, int>{};
     final openings = _openings(data);
     final owing = [
       ...loans.keys,
@@ -1024,7 +1051,7 @@ class Budget {
       final starts = beganFor(c);
       if (starts == null) continue;
       var owed = 0;
-      final paid = <({DateTime d, int id, int amount})>[];
+      final paid = <({DateTime d, int id, int amount, bool adjusted})>[];
       for (final t in data.txnsWithPaidOffCards) {
         if (t.scheduled) continue;
         final d = dateOnly(t.date);
@@ -1040,12 +1067,13 @@ class Budget {
           final a = data.accounts[x.accountId];
           return x.amount < 0 && x.currency == c && a != null && counts(a, c);
         });
+        final adjusted = _isAdjustment(data, t);
         for (final x in t.entries) {
           if (x.accountId != loan || x.currency != c) continue;
           if (d.isBefore(starts) || opening) {
             owed -= x.amount;
-          } else if (x.amount > 0 && money) {
-            paid.add((d: d, id: t.id, amount: x.amount));
+          } else if (x.amount > 0 && (money || adjusted)) {
+            paid.add((d: d, id: t.id, amount: x.amount, adjusted: adjusted));
           }
           // A payment out of the bank's opening balance but still in this
           // one's: what the card or loan is said to have owed was already
@@ -1066,6 +1094,12 @@ class Budget {
       for (final p in paid) {
         final part = min(p.amount, max(owed, 0));
         owed -= part;
+        // An adjustment that owes less takes off the old debt first, which
+        // was never counted; only the rest gives money back.
+        if (p.adjusted) {
+          givenBack[p.id] = p.amount - part;
+          continue;
+        }
         parts[p.id] = (parts[p.id] ?? 0) + part;
       }
       if (loans[loan] == null) stillOwed[loan] = max(owed, 0);
@@ -1176,6 +1210,8 @@ class Budget {
     // Money exchanged from one currency to another: gone from the one,
     // come into the other (owner, 2026-11-17, #461). Signed, in is plus.
     final exchBefore = <Currency, int>{}, exchIn = <Currency, int>{};
+    // What reconcile adjustments did to the accounts (#902).
+    final adjBefore = <Currency, int>{}, adjIn = <Currency, int>{};
     void tally(
       Map<Currency, int> before,
       Map<Currency, int> inside,
@@ -1208,6 +1244,17 @@ class Budget {
           if (a.type == AccountType.expense) {
             tally(looseBefore, looseIn, x.currency, d, x.amount, out: true);
           }
+          continue;
+        }
+        // A reconcile adjustment: Left to assign follows the account. One
+        // that owes more on a card was bought on it, whatever it was. A
+        // long loan isn't money to spend, and neither is its balance.
+        if (a.isBalanceSheet &&
+            a.currency == x.currency &&
+            !isLongLoan(a) &&
+            _isAdjustment(data, t)) {
+          final v = a.isOwed && x.amount > 0 ? givenBack[t.id] ?? 0 : x.amount;
+          tally(adjBefore, adjIn, x.currency, d, v, out: true);
           continue;
         }
         if (a.type == AccountType.equity && a.name == currencyExchangeName) {
@@ -1513,16 +1560,19 @@ class Budget {
           final before =
               (incomeBefore[c] ?? 0) +
               (exchBefore[c] ?? 0) +
+              (adjBefore[c] ?? 0) +
               hadEarlier -
               (looseBefore[c] ?? 0);
           final income = incomeIn[c] ?? 0;
           final loose = looseIn[c] ?? 0, exchanged = exchIn[c] ?? 0;
+          final adjusted = adjIn[c] ?? 0;
           final raw =
               before +
               income +
               hadIn +
               addedIn +
-              exchanged -
+              exchanged +
+              adjusted -
               loose -
               (spentThrough[c] ?? 0) -
               (heldThen[c] ?? 0);
@@ -1535,6 +1585,7 @@ class Budget {
             hadBefore: hadIn,
             added: addedIn,
             exchanged: exchanged,
+            adjusted: adjusted,
             // A shortfall carries: nothing here is reset at a period's
             // end (owner, 2026-11-14: "If you overspend, you have to make
             // up for it. Otherwise, what is the point of a budget??").
@@ -3303,6 +3354,14 @@ bool _isOpening(LedgerData data, TxnData t) => t.entries.any((e) {
   return a != null &&
       a.type == AccountType.equity &&
       a.name == openingBalancesAccountName;
+});
+
+/// Whether a reconcile posted [t] to make the account match its statement.
+bool _isAdjustment(LedgerData data, TxnData t) => t.entries.any((e) {
+  final a = data.accounts[e.accountId];
+  return a != null &&
+      a.type == AccountType.equity &&
+      a.name == balanceAdjustmentsName;
 });
 
 /// The day up to which opening balances are what a budget keeping [prefs]

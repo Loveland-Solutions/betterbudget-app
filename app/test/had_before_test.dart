@@ -713,6 +713,91 @@ void main() {
     });
   });
 
+  group('a reconcile adjustment (#902)', () {
+    Future<ReconcileRecord> adjusted(int account, int balance) => db.reconcile(
+      accountId: account,
+      statementDate: DateTime(2026, 11, 6),
+      today: DateTime(2026, 11, 6),
+      balance: balance,
+      adjust: true,
+    );
+
+    test('takes off Left to assign, and gives it back with undo', () async {
+      await opening(100000000);
+      await finish();
+      final done = await adjusted(bank, 80000000);
+      final p = await pool();
+      expect((p.adjusted, p.loose, p.notAssigned), (-20000000, 0, 80000000));
+      await db.unreconcile(done);
+      expect((await pool()).notAssigned, 100000000);
+    });
+
+    test(
+      'adds to it, and in the next month is part of what was left',
+      () async {
+        await opening(80000000);
+        await finish();
+        await adjusted(bank, 100000000);
+        expect((await pool()).notAssigned, 100000000);
+        final next = Budget.of(
+          await load(),
+          start: DateTime(2026, 12, 1),
+          end: DateTime(2026, 12, 31),
+          today: DateTime(2026, 12, 1),
+        ).pools.single;
+        expect(
+          (next.fromBefore, next.adjusted, next.notAssigned),
+          (100000000, 0, 100000000),
+        );
+      },
+    );
+
+    test('that leaves it short is its own cause', () async {
+      await opening(80000000);
+      await finish();
+      await db.setBudgetAmount(food, began, DateTime(2026, 11, 30), 80000000);
+      await adjusted(bank, 60000000);
+      final p = await pool();
+      expect(p.notAssigned, -20000000);
+      expect(p.shortBy().total, 20000000);
+      expect(p.assigned, 80000000);
+    });
+
+    test('on a card counts once, however it is paid after', () async {
+      await opening(80000000);
+      final visa = await db.createAccount(
+        name: 'Visa',
+        type: AccountType.liability,
+      );
+      await db.postOpeningBalance(
+        accountId: visa,
+        date: today,
+        balance: -10000000,
+      );
+      await finish();
+      // It owes ₮50,000 more than the rows say, then ₮80,000 less.
+      await adjusted(visa, -15000000);
+      expect((await pool()).notAssigned, 75000000);
+      await db.reconcile(
+        accountId: visa,
+        statementDate: DateTime(2026, 11, 7),
+        today: DateTime(2026, 11, 7),
+        balance: -7000000,
+        adjust: true,
+      );
+      await db.postTransaction(
+        date: DateTime(2026, 11, 8),
+        lines: [
+          (accountId: bank, amount: -7000000, cleared: Cleared.cleared),
+          (accountId: visa, amount: 7000000, cleared: Cleared.cleared),
+        ],
+      );
+      // Nothing owed any more: what the bank holds.
+      expect((await load()).balanceOf(visa), 0);
+      expect((await pool()).notAssigned, 73000000);
+    });
+  });
+
   group('a deleted card that was paid off (#890)', () {
     late int visa;
     const bought = 30000000;
@@ -769,8 +854,8 @@ void main() {
         expect(before, (50000000, given - bought));
         final gone = await db.deleteAccount(visa);
         expect(await counted(), before);
-        expect((await load()).categoryTotals(food), {c: bought});
-        // Nothing of it shows as a row.
+        // Nothing of it shows as a row, nor in the total over the rows.
+        expect((await load()).categoryTotals(food), {c: 0});
         expect(
           (await load()).txns.where(
             (t) => t.entries.any((e) => e.accountId == food),
@@ -836,6 +921,90 @@ void main() {
       await db.deleteAccount(visa);
       expect(await counted(), (80000000, 0));
     });
+
+    test('a second copy of the card, deleted, counts nowhere', () async {
+      await opening();
+      await card();
+      await finish();
+      await buy();
+      await pay(bought);
+      final before = await counted();
+      final waiting = await db.createCategory('Not categorized');
+      await card();
+      await buy();
+      await db.postSimple(
+        accountId: visa,
+        date: DateTime(2026, 11, 5),
+        today: DateTime(2026, 11, 6),
+        payee: 'Payment',
+        counterAccountId: waiting,
+        amount: bought,
+      );
+      await db.deleteAccount(visa);
+      expect(await counted(), before);
+    });
+
+    test('a bank account set up as a card, deleted, counts nowhere', () async {
+      await opening();
+      await finish();
+      await card();
+      await buy();
+      await db.postSimple(
+        accountId: visa,
+        date: DateTime(2026, 11, 5),
+        today: DateTime(2026, 11, 6),
+        payee: 'Pay',
+        counterAccountId: income,
+        amount: bought * 2,
+      );
+      await db.deleteAccount(visa);
+      expect(await counted(), (80000000, 0));
+    });
+
+    test('a refund on it is off what it owed', () async {
+      await opening();
+      await card();
+      await finish();
+      await buy();
+      await db.postSimple(
+        accountId: visa,
+        date: DateTime(2026, 11, 5),
+        today: DateTime(2026, 11, 6),
+        payee: 'Shop',
+        counterAccountId: food,
+        amount: 10000000,
+      );
+      await pay(20000000);
+      final before = await counted();
+      expect(before, (60000000, -20000000));
+      await db.deleteAccount(visa);
+      expect(await counted(), before);
+    });
+
+    for (final bankFirst in [true, false]) {
+      test('with its bank deleted too, bank first $bankFirst: what is left '
+          'is in the other bank', () async {
+        await opening();
+        final tdb = await db.createAccount(
+          name: 'TDB',
+          type: AccountType.asset,
+        );
+        await db.postOpeningBalance(
+          accountId: tdb,
+          date: today,
+          balance: 10000000,
+        );
+        await card();
+        await finish();
+        await buy();
+        await pay(bought);
+        for (final id in bankFirst ? [bank, visa] : [visa, bank]) {
+          await db.deleteAccount(id);
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(await counted(), (10000000, 0));
+      });
+    }
 
     test('in another budget, that budget keeps it', () async {
       await opening();

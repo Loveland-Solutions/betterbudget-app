@@ -26,8 +26,7 @@ import '../domain/budget.dart'
         billPayments,
         billTiesRow,
         importanceOf,
-        isUncategorized,
-        uncategorizedNames;
+        isUncategorized;
 import '../domain/budget_amounts.dart';
 import '../domain/combine.dart' show Ask, Pick;
 import '../domain/forecast.dart' show ForecastSpan;
@@ -54,7 +53,8 @@ import '../domain/ledger.dart'
         billSkippedKey,
         billSkippedValue,
         dateKey,
-        spentAsPrefix;
+        spentAsPrefix,
+        uncategorizedNames;
 import '../domain/pay.dart'
     show
         PayRepeat,

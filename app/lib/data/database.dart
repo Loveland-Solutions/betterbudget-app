@@ -6,8 +6,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path_provider/path_provider.dart';
 
-import '../domain/budget.dart'
-    show Budget, BudgetKeys, CategoryType, uncategorizedNames;
+import '../domain/budget.dart' show Budget, BudgetKeys, CategoryType;
 import '../domain/combine.dart';
 import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
@@ -2975,21 +2974,25 @@ class AppDatabase extends _$AppDatabase {
     ).map((r) => entries.map(r.data)).get();
     // The rows deleted together with a card or loan ([deleteAccount] marks
     // them all at one moment), not those deleted by themselves before it.
+    // From the cards, of which there are few: looked for from the deleted
+    // rows, every load of a long ledger took twice as long.
     final withCards = await customSelect(
-      'SELECT t.* FROM transactions t WHERE t.deleted_at IS NOT NULL '
-      'AND EXISTS (SELECT 1 FROM entries e JOIN accounts a '
-      '  ON a.id = e.account_id WHERE e.transaction_id = t.id '
-      "  AND a.type = 'liability' AND a.deleted_at = t.deleted_at)",
+      'SELECT DISTINCT t.* FROM accounts a '
+      'JOIN entries e ON e.account_id = a.id '
+      'JOIN transactions t ON t.id = e.transaction_id '
+      "WHERE a.type = 'liability' AND a.deleted_at IS NOT NULL "
+      'AND t.deleted_at = a.deleted_at',
       readsFrom: {transactions, entries, accounts},
     ).map((r) => transactions.map(r.data)).get();
     if (withCards.isNotEmpty) {
       entryRows.addAll(
         await customSelect(
-          'SELECT e.* FROM entries e JOIN transactions t '
-          'ON t.id = e.transaction_id WHERE t.deleted_at IS NOT NULL '
-          'AND EXISTS (SELECT 1 FROM entries x JOIN accounts a '
-          '  ON a.id = x.account_id WHERE x.transaction_id = t.id '
-          "  AND a.type = 'liability' AND a.deleted_at = t.deleted_at)",
+          'SELECT * FROM entries WHERE transaction_id IN '
+          '(SELECT t.id FROM accounts a '
+          'JOIN entries e ON e.account_id = a.id '
+          'JOIN transactions t ON t.id = e.transaction_id '
+          "WHERE a.type = 'liability' AND a.deleted_at IS NOT NULL "
+          'AND t.deleted_at = a.deleted_at)',
           readsFrom: {transactions, entries, accounts},
         ).map((r) => entries.map(r.data)).get(),
       );

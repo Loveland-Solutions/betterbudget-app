@@ -505,7 +505,7 @@ CategorySpending? _categorySpendingOf(
           ?view.accounts[int.tryParse(
             e.key.substring(BudgetKeys.loanPrefix.length),
           )],
-    ].where((l) => !l.deleted).toList();
+    ].where((l) => !l.deleted || view.paidOffCards.contains(l.id)).toList();
     payees.add(
       SpendingPayee(
         name: loans.length == 1 ? loans.single.name : null,
