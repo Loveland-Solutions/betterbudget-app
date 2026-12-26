@@ -401,7 +401,9 @@ class _RegisterState extends State<_RegisterScreen>
                 Expanded(child: _list(t, shown, lead: lead)),
               ],
             ),
-            Positioned(right: 16, bottom: 16, child: _addButton(t)),
+            // Not over the row being edited (owner, 2026-12-26).
+            if (!shown.any((r) => (txn: r.txnId, entry: r.entryId) == _open))
+              Positioned(right: 16, bottom: 16, child: _addButton(t)),
           ],
         );
       },
@@ -468,6 +470,7 @@ class _RegisterState extends State<_RegisterScreen>
       statement: statement,
       cleared: cleared.balance,
       toLock: cleared.toLock,
+      uncleared: data.unclearedThrough(account.id, rec.date),
       hint: statement == null
           ? null
           : data.reconcileHint(
@@ -925,7 +928,6 @@ class _RegisterState extends State<_RegisterScreen>
                       when !a.deleted && !a.archived)
                     _AccountMenu(
                       account: a,
-                      canMove: _data.budgets.length > 1,
                       onPick: (act) => _accountAct(a, act),
                     ),
                   IconButton(

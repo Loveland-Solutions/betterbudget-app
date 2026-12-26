@@ -217,22 +217,7 @@ class _BudgetSettings extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Its choices are the open budget's (#675): named while there
-          // is more than one.
-          Text(
-            data.budgets.length < 2
-                ? t.settingsBudgetTitle
-                : t.settingsBudgetTitleNamed(
-                    budgetNameOf(
-                      t,
-                      data.budgets.firstWhere(
-                        (b) => b.id == data.viewing?.id,
-                        orElse: () => data.budgets.first,
-                      ),
-                    ),
-                  ),
-            style: onest(16, weight: 600),
-          ),
+          Text(t.settingsBudgetTitle, style: onest(16, weight: 600)),
           const SizedBox(height: 6),
           Text(t.budgetByHint, style: onest(13, color: Mid.ink2, height: 1.4)),
           const SizedBox(height: 12),

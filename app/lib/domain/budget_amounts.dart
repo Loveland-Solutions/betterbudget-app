@@ -218,7 +218,13 @@ Map<int, int> assignPlannedWithin(
     covers[id] = free;
     if (free > 0) tried.add(put(free));
   }
-  return assignWithin(b, categories, pool.notAssigned, covers: covers);
+  return assignWithin(
+    b,
+    categories,
+    pool.notAssigned,
+    covers: covers,
+    importance: (id) => importanceOf(data, id),
+  );
 }
 
 /// [budget] as it will be once an amount in [currency] is assigned in

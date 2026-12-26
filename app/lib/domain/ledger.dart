@@ -8,7 +8,6 @@ import 'category_emoji.dart';
 import 'money.dart';
 import 'pay.dart';
 import 'payee_rules.dart';
-import 'sync.dart' show SyncKeys;
 
 enum AccountType { asset, liability, income, expense, equity }
 
@@ -1176,6 +1175,10 @@ typedef AccountDeletePreview = ({
 
   /// Scheduled transfers that stay on another account's forecast, by date.
   List<({String on, DateTime date})> keptScheduled,
+
+  /// The names of the pay that goes into it, then of the categories paid
+  /// from it.
+  List<String> usedBy,
 });
 
 /// Case-insensitive, so "coffee" sits beside "Coffee" and a duplicate shows.
@@ -1537,14 +1540,6 @@ class LedgerData {
   Iterable<AccountInfo> inBudget(int? id) =>
       accounts.values.where((a) => a.budgetId == id);
 
-  /// The budget this computer or phone has open, by its own setting
-  /// ([SyncKeys.openBudget]), while that budget still exists; else the
-  /// first (null).
-  int? get openHere {
-    final id = int.tryParse(prefs[SyncKeys.openBudget] ?? '');
-    return id != null && budgets.any((b) => b.id == id) ? id : null;
-  }
-
   /// This ledger as the budget [viewing] shows counts it (#675, piece 3):
   /// [viewOfBudget] of that budget. With nothing viewed (the data layer,
   /// the phone until piece 5), the first: budgets are never added together.
@@ -1559,12 +1554,16 @@ class LedgerData {
   /// amounts, plans, pay and reconciles; and its own settings
   /// ([BudgetListKeys.own]) under the keys the first budget's are kept by,
   /// so everything that reads them counts one budget without knowing there
-  /// are others. A ledger with one budget is itself.
+  /// are others. A ledger with one budget is itself, unless it had another
+  /// that was deleted with its accounts (#933): the money sent to it left,
+  /// and the money that came from it came in, and both still count so.
   LedgerData viewOfBudget(int? id) {
     if (_viewOf case final v? when v.id == id) return this;
-    if (id == null && budgets.length < 2) return this;
+    if (id == null && budgets.length < 2 && !_hadOthers) return this;
     return _views[id] ??= _view(id);
   }
+
+  late final _hadOthers = accounts.values.any((a) => a.budgetId != null);
 
   /// Each budget's view, made once: a ledger's rows don't change.
   final _views = <int?, LedgerData>{};
@@ -2156,6 +2155,15 @@ class LedgerData {
       reconciled: reconciled,
       keptOn: {for (final e in kept.entries) accounts[e.key]!: e.value},
       keptScheduled: keptScheduled,
+      usedBy: [
+        for (final p in paySchedules)
+          if (p.accountId == accountId)
+            p.name ?? accounts[p.categoryId]?.name ?? '',
+        for (final c in paidFrom.keys)
+          if (paidFrom[c] == accountId)
+            if (accounts[c] case final a? when !a.deleted && !a.archived)
+              a.name,
+      ],
     );
   }
 
@@ -2301,6 +2309,22 @@ class LedgerData {
       }
     }
     return (balance: balance, toLock: toLock);
+  }
+
+  /// What the rows dated on or before [through] and not cleared yet come
+  /// to, money in and out added up as amounts: the first thing to look at when a statement doesn't match.
+  int unclearedThrough(int accountId, DateTime through) {
+    final end = dateOnly(through);
+    var sum = 0;
+    for (final t in txns) {
+      if (t.scheduled || t.date.isAfter(end)) continue;
+      for (final e in t.entries) {
+        if (e.accountId == accountId && e.cleared == Cleared.uncleared) {
+          sum += e.amount.abs();
+        }
+      }
+    }
+    return sum;
   }
 
   /// A likely cause when a statement is [off] (statement minus cleared) from

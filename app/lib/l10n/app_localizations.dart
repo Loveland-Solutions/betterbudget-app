@@ -3874,6 +3874,12 @@ abstract class Words {
   /// **'Clear the rows your bank shows'**
   String get rowsHintClearRows;
 
+  /// Reconcile panel, above the button that adds the difference to the balance, when no single row explains it: what the rows through the statement’s date that aren’t cleared come to (#908).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} of your transactions aren’t cleared yet. If the bank shows them, mark them cleared first.'**
+  String rowsHintUncleared(String amount);
+
   /// Reconcile panel, under the difference: this one uncleared row is exactly the difference. date is month and day; amount is formatted money
   ///
   /// In en, this message translates to:
@@ -4179,6 +4185,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Net worth goes up by {amount}, since what you owe on it is no longer counted.'**
   String setupWorthUpOwed(String amount);
+
+  /// Delete-account warning: names, as planNamesMore cuts them short: the pay that goes into the account and the categories paid from it.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by: {list}.'**
+  String setupDeleteUsedBy(String list);
 
   /// Delete-account warning: scheduled transfers with other accounts that stay. list is up to three "account date" items.
   ///
@@ -6622,6 +6634,28 @@ abstract class Words {
   /// **'Planned {plan}'**
   String planPlannedLine(String plan);
 
+  /// Budget page, before what a recurring payment is assigned, when this period puts aside for payments due in two months: “₮600,000 for December and ₮600,000 for January” (#911). month is a month name (monthNames), or its short one (monthShortNames) where there is less room.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} for {month} and {amount2} for {month2}'**
+  String planForMonths(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  );
+
+  /// Budget page: planForMonths where there is little room: “₮600,000 Dec + ₮600,000 Jan”. month is a short month name (monthShortNames).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} {month} + {amount2} {month2}'**
+  String planForMonthsShort(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  );
+
   /// Budget page by pay period: under a monthly category's name, the part of a month's plan this pay period asks for, all of that month's rest (#468). month is a month name (monthNames).
   ///
   /// In en, this message translates to:
@@ -6825,6 +6859,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} short'**
   String planShort(String amount);
+
+  /// Budget page: planPaidFromGoneShort, when the account was deleted. As short.
+  ///
+  /// In en, this message translates to:
+  /// **'Its account is deleted'**
+  String get planPaidFromDeletedShort;
 
   /// Budget page: a warning after a category's name, a few words that fit in about 120 points and must not be cut: the account it's paid from was archived or deleted. The whole sentence, planPaidFromGone, shows when it's pointed at; a click opens Edit (#483).
   ///
@@ -7946,6 +7986,12 @@ abstract class Words {
   /// **'{amount} of spending from the budget'**
   String planSpendingFromBudget(String amount);
 
+  /// Budget page: planPaidFromGone, when the account was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid from {account}, which is deleted: pick another to see it in a forecast'**
+  String planPaidFromDeleted(String account);
+
   /// Budget page, under a category's name: the account it's paid from was archived or deleted, so its bills and spending are in no forecast. Clicking it opens Edit. {account} is like “Golomt Visa”.
   ///
   /// In en, this message translates to:
@@ -8455,6 +8501,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Move it to a folder that Google Drive, OneDrive, Box or Dropbox keeps on this computer, and your ledger is stored there, encrypted, and saved again after each change.'**
   String get ledgerFolderNote;
+
+  /// Settings, Backups: under the buttons, while the folder the ledger was moved to is in iCloud Drive (#369).
+  ///
+  /// In en, this message translates to:
+  /// **'Android phones can’t open iCloud Drive.'**
+  String get ledgerFolderICloud;
 
   /// Settings, Backups, the “Stored in” line: the folder and when the copy there was last written, as the Daily copy line above it does. {when} reads “Today 14:32”.
   ///
@@ -12768,167 +12820,65 @@ abstract class Words {
   /// **'Household'**
   String get budgetsFirstName;
 
-  /// Small label over the open budget's name at the top of the sidebar (#675).
+  /// The question about a budget besides the first, asked when the app opens, now that the app has one budget (#933). {first} is the first budget's name, e.g. Household.
   ///
   /// In en, this message translates to:
-  /// **'Budget'**
-  String get budgetsSwitcherLabel;
+  /// **'Move {name} into {first}?'**
+  String oneBudgetMoveTitle(String name, String first);
 
-  /// Settings card listing the ledger's budgets (#675).
+  /// Under that question: why it is asked. The accounts in the extra budget are listed below it.
   ///
   /// In en, this message translates to:
-  /// **'Budgets'**
-  String get settingsBudgetsTitle;
+  /// **'BetterBudget now has one budget.'**
+  String get oneBudgetNow;
 
-  /// Under the Budgets card's title (#675).
+  /// Button: the extra budget's accounts, categories and rows join the first budget.
   ///
   /// In en, this message translates to:
-  /// **'Each account and category belongs to one budget. A new one goes into the budget that\'s open.'**
-  String get settingsBudgetsHint;
+  /// **'Move into {first}'**
+  String oneBudgetMove(String first);
 
-  /// Button that opens the New budget window (#675).
+  /// Button beside Move into Household: opens the check before the extra budget is deleted.
   ///
   /// In en, this message translates to:
-  /// **'New budget…'**
-  String get budgetsNew;
+  /// **'Delete {name}…'**
+  String oneBudgetDeleteAsk(String name);
 
-  /// Title of the window that makes a budget (#675).
-  ///
-  /// In en, this message translates to:
-  /// **'New budget'**
-  String get budgetsNewTitle;
-
-  /// Label of a budget's name field (#675).
-  ///
-  /// In en, this message translates to:
-  /// **'Name'**
-  String get budgetsName;
-
-  /// Makes the budget typed in the New budget window (#675).
-  ///
-  /// In en, this message translates to:
-  /// **'Add'**
-  String get budgetsAdd;
-
-  /// On a budget's row in Settings' Budgets card (not the first budget's): opens the Delete budget window (#675).
-  ///
-  /// In en, this message translates to:
-  /// **'Delete…'**
-  String get budgetsDelete;
-
-  /// Title of the Delete budget window.
+  /// Title of the check before an extra budget is deleted.
   ///
   /// In en, this message translates to:
   /// **'Delete {name}?'**
-  String budgetsDeleteTitle(String name);
+  String oneBudgetDeleteTitle(String name);
 
-  /// In the Delete budget window: the budget's open accounts by name, and what they hold together (each currency apart, e.g. '₮500,000').
+  /// What deleting the extra budget takes away.
   ///
   /// In en, this message translates to:
-  /// **'{name} accounts: {names}, holding {held}.'**
-  String budgetsDeleteAccounts(String name, String names, String held);
+  /// **'{accounts, plural, =0{No accounts} =1{1 account} other{{accounts} accounts}}, {categories, plural, =0{no categories} =1{1 category} other{{categories} categories}} and {rows, plural, =0{no transactions} =1{1 transaction} other{{rows} transactions}} are deleted.'**
+  String oneBudgetDeleteLine(int accounts, int categories, int rows);
 
-  /// In the Delete budget window, when the budget has no accounts.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} has no accounts.'**
-  String budgetsDeleteNoAccounts(String name);
-
-  /// In the Delete budget window: how many categories the budget has and how many rows are in its accounts.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} has {categories, plural, =0{no categories} =1{1 category} other{{categories} categories}} and {rows, plural, =0{no rows} =1{1 row} other{{rows} rows}}.'**
-  String budgetsDeleteCounts(String name, int categories, int rows);
-
-  /// First choice in the Delete budget window, the default: the budget goes, its accounts, categories and rows join the first budget ({first}, e.g. Household).
-  ///
-  /// In en, this message translates to:
-  /// **'Move {name} accounts and categories into {first}'**
-  String budgetsDeleteMove(String name, String first);
-
-  /// Under the Move choice.
-  ///
-  /// In en, this message translates to:
-  /// **'Every row stays, counted on the {first} Budget page from then on.'**
-  String budgetsDeleteMoveLine(String first);
-
-  /// Under the Move choice, when categories of the same name are in both budgets.
-  ///
-  /// In en, this message translates to:
-  /// **'{first} already has {names}, so {first} will have two of each, which can be merged.'**
-  String budgetsDeleteTwins(String first, String names);
-
-  /// Second choice in the Delete budget window: the budget's accounts, categories and rows are deleted with it.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete {name} accounts, categories and rows'**
-  String budgetsDeleteAll(String name);
-
-  /// Under the Delete accounts, categories and rows choice: what goes, read on its own.
-  ///
-  /// In en, this message translates to:
-  /// **'{rows, plural, =0{{name} accounts have no rows to delete.} =1{The 1 row in {name} accounts is deleted, reconciled or not.} other{All {rows} rows in {name} accounts are deleted, reconciled ones included.}}'**
-  String budgetsDeleteAllLine(String name, int rows);
-
-  /// Under the Delete accounts, categories and rows choice, when money moved between this budget and another.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 transfer between {name} and another budget stays on the other budget\'s side.} other{{count} transfers between {name} and another budget stay on the other budget\'s side.}}'**
-  String budgetsDeleteTransfers(String name, int count);
-
-  /// Last line of the Delete budget window.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo brings {name} back with everything in it.'**
-  String budgetsDeleteUndo(String name);
-
-  /// The Delete budget window's line above the box where the budget's name is typed before Delete works, as GitHub asks before a repository is deleted.
+  /// Above the box where the budget's name is typed before Delete works.
   ///
   /// In en, this message translates to:
   /// **'To confirm, type “{name}” in the box below.'**
-  String budgetsDeleteTypeName(String name);
+  String oneBudgetTypeName(String name);
 
-  /// The Delete budget window's button that deletes it.
+  /// The button that deletes the extra budget.
   ///
   /// In en, this message translates to:
   /// **'Delete {name}'**
-  String budgetsDeleteButton(String name);
+  String oneBudgetDelete(String name);
 
-  /// Toast and undo label after a budget is deleted.
+  /// Toast and undo label after the extra budget joined the first.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} moved into {first}'**
+  String oneBudgetMoved(String name, String first);
+
+  /// Toast and undo label after the extra budget is deleted.
   ///
   /// In en, this message translates to:
   /// **'{name} deleted'**
-  String budgetsDeleted(String name);
-
-  /// Closes the New budget window without making one (#675).
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get budgetsCancel;
-
-  /// Button beside a budget in Settings that opens it (#675).
-  ///
-  /// In en, this message translates to:
-  /// **'Open'**
-  String get budgetsOpen;
-
-  /// Beside the budget that is open, in Settings (#675).
-  ///
-  /// In en, this message translates to:
-  /// **'Open now'**
-  String get budgetsIsOpen;
-
-  /// Undo-menu label after a budget is made (#675).
-  ///
-  /// In en, this message translates to:
-  /// **'New budget {name}'**
-  String budgetsMade(String name);
-
-  /// Settings: the Budget card's title while the ledger has more than one budget; its choices are the open budget's (#675).
-  ///
-  /// In en, this message translates to:
-  /// **'Budget: {name}'**
-  String settingsBudgetTitleNamed(String name);
+  String oneBudgetDeleted(String name);
 
   /// Sidebar section and page title (#704), Reports (owner, 2026-12-02): what went out over a month or a span picked, by category. The page's own heading says it is spending. Also the phone's link to it on Accounts.
   ///
@@ -13138,168 +13088,6 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} still to set aside in {month}'**
   String planRecurringToSetAsideMonth(String amount, String month);
-
-  /// An account's ⋯: opens Move to budget's window; shown while there are two budgets or more (#685).
-  ///
-  /// In en, this message translates to:
-  /// **'Move to budget…'**
-  String get accountMoveMenu;
-
-  /// Move to budget's window: its title (#685).
-  ///
-  /// In en, this message translates to:
-  /// **'Move {account} to {budget}?'**
-  String accountMoveTitle(String account, String budget);
-
-  /// Move to budget's window: what happens to the account's rows, past months included (#685, owner's pick: all of them move).
-  ///
-  /// In en, this message translates to:
-  /// **'{rows, plural, =0{It has no rows yet. From now on it is {budget}\'s, and its spending counts there.} =1{Its 1 row goes with it: from now on it counts in {budget}\'s Budget, in the month it was spent, and no longer in {from}\'s.} other{Its {rows} rows go with it: from now on they count in {budget}\'s Budget, each in the month it was spent, and no longer in {from}\'s.}}'**
-  String accountMoveRows(int rows, String budget, String from);
-
-  /// Move to budget's window: categories the other budget already has, which the rows go under.
-  ///
-  /// In en, this message translates to:
-  /// **'In {budget} they go under its own {names}.'**
-  String accountMoveFiled(String budget, String names);
-
-  /// Move to budget's window: categories the other budget doesn't have, made for the rows; the assigned money stays in the budget it leaves.
-  ///
-  /// In en, this message translates to:
-  /// **'{budget} gets new categories for them: {names}. What {from} assigned to its own stays there.'**
-  String accountMoveMade(String budget, String names, String from);
-
-  /// Move to budget's window: the budget it leaves' categories that this account paid, and the account that pays them now (one sentence per account).
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{{names} is paid from {account}. From now on {payer} pays it.} other{{names} are paid from {account}. From now on {payer} pays them.}}'**
-  String accountMoveRepaid(
-    int count,
-    String names,
-    String account,
-    String payer,
-  );
-
-  /// Move to budget's window: categories this account paid, with no other account in their budget and currency to pay them.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{{names} is paid from {account}. {from} has no other account in its currency, so it is paid from none until you pick one in its Edit.} other{{names} are paid from {account}. {from} has no other account in their currency, so they are paid from none until you pick one in their Edit.}}'**
-  String accountMoveRepaidNone(
-    int count,
-    String names,
-    String account,
-    String from,
-  );
-
-  /// Move to budget's window: the button that moves it.
-  ///
-  /// In en, this message translates to:
-  /// **'Move to {budget}'**
-  String accountMoveAction(String budget);
-
-  /// The toast after Move to budget, with Undo.
-  ///
-  /// In en, this message translates to:
-  /// **'{account} moved to {budget}'**
-  String accountMoved(String account, String budget);
-
-  /// Move to budget's window: one category in a list, with what the account's rows spent there.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} ({amount})'**
-  String accountMoveCategoryAmount(String name, String amount);
-
-  /// Move to budget's window: rows older than the other budget's first day (owner's pick, #685).
-  ///
-  /// In en, this message translates to:
-  /// **'{rows, plural, =1{1 of its rows, {amount}, is from before {budget} began on {date}, so it counts in neither budget.} other{{rows} of its rows, {amount}, are from before {budget} began on {date}, so they count in neither budget.}}'**
-  String accountMoveBefore(int rows, String amount, String budget, String date);
-
-  /// Move to budget's window: a box that moves the other budget's first day back to the account's oldest row (owner's pick, #685).
-  ///
-  /// In en, this message translates to:
-  /// **'Start {budget} on {date} instead, so they count there'**
-  String accountMoveStartEarlier(String budget, String date);
-
-  /// Move to budget's window: the Income the account received, which moves with it.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} it received as Income counts in {budget} from now on, not in {from}.'**
-  String accountMoveIncome(String amount, String budget, String from);
-
-  /// Move to budget's window: the pay schedules paid into the account, which count in the other budget from now on (owner's pick, 2026-12-04, #719).
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{The paycheck set up to come into {account} goes with it: from now on it is {budget}\'s income, not {from}\'s.} other{The {count} paychecks set up to come into {account} go with it: from now on they are {budget}\'s income, not {from}\'s.}}'**
-  String accountMovePay(int count, String account, String budget, String from);
-
-  /// Move to budget's window: every paycheck of the budget it leaves goes with the account.
-  ///
-  /// In en, this message translates to:
-  /// **'{from} will have no paychecks left to budget by.'**
-  String accountMovePayNoneLeft(String from);
-
-  /// Move to budget's window: the budget it leaves' recurring payments that come on a payday that goes with the account.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{{names} is set to come on that payday, which will be {budget}\'s.} other{{names} are set to come on that payday, which will be {budget}\'s.}}'**
-  String accountMovePayFollowers(int count, String names, String budget);
-
-  /// Move to budget's window: the budget it leaves follows its accounts for Had before the budget, so loses what the account held on its first day.
-  ///
-  /// In en, this message translates to:
-  /// **'{budget}\'s Had before the budget goes down by {amount}, which this account held when {budget} began.'**
-  String accountMoveHadDown(String budget, String amount);
-
-  /// Move to budget's window: the budget it goes into follows its accounts for Had before the budget, so gains what the account held on its first day.
-  ///
-  /// In en, this message translates to:
-  /// **'{budget}\'s Had before the budget goes up by {amount}, which this account held when {budget} began.'**
-  String accountMoveHadUp(String budget, String amount);
-
-  /// Move to budget's window: payments into a card from the budget it leaves, counted under the card's payment category there (owner's pick, #685).
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 payment into it from {from}\'s accounts, {amount}, is spent under {category} in {from}, and is money in for {budget}.} other{{count} payments into it from {from}\'s accounts, {amount}, are spent under {category} in {from}, and are money in for {budget}.}}'**
-  String accountMovePaymentsUnder(
-    int count,
-    String amount,
-    String from,
-    String category,
-    String budget,
-  );
-
-  /// Move to budget's window: payments into the account from the budget it leaves, which become money between the budgets.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 payment into it from {from}\'s accounts, {amount}, becomes money {from} spent, with no category until you pick one on its row, and money in for {budget}.} other{{count} payments into it from {from}\'s accounts, {amount}, become money {from} spent, with no category until you pick one on each row, and money in for {budget}.}}'**
-  String accountMovePaymentsLoose(
-    int count,
-    String amount,
-    String from,
-    String budget,
-  );
-
-  /// Move to budget's window: money the account sent to the budget it leaves, which becomes money between the budgets.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 transfer from it into {from}\'s accounts, {amount}, becomes money {budget} spent, with no category until you pick one, and Income in {from}.} other{{count} transfers from it into {from}\'s accounts, {amount}, become money {budget} spent, with no category until you pick one, and Income in {from}.}}'**
-  String accountMoveBetween(
-    int count,
-    String amount,
-    String budget,
-    String from,
-  );
-
-  /// Move to budget's window: a box for each recurring payment the account pays (owner's pick, #685). Unticked, it stays and another account pays it.
-  ///
-  /// In en, this message translates to:
-  /// **'Move {category}\'s recurring payment to {budget} too, still paid from {account}'**
-  String accountMoveRecurringWith(
-    String category,
-    String budget,
-    String account,
-  );
 
   /// Button above the register, after the filter tabs: opens what can be done to every ticked row. Dim until a row's box is ticked
   ///

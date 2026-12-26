@@ -737,7 +737,13 @@ void main() {
       await typeBalance(tester, '75000');
       expect(find.text('Bank is higher'), findsOneWidget);
       // No one row is ₮5,000.
-      expect(find.text('Clear the rows your bank shows'), findsOneWidget);
+      expect(
+        find.text(
+          '₮8,000 of your transactions aren’t cleared yet. If the bank shows '
+          'them, mark them cleared first.',
+        ),
+        findsOneWidget,
+      );
       // Unitel is still uncleared: what the adjustment does is said first,
       // with the numbers, and Cancel leaves everything as it is.
       await tester.tap(find.byKey(const ValueKey('reconcile-adjust')));
