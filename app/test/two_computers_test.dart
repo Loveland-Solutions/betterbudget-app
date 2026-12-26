@@ -4,12 +4,14 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:betterbudget/data/backup.dart';
 import 'package:betterbudget/data/change_file.dart';
 import 'package:betterbudget/data/cloud_folder.dart';
 import 'package:betterbudget/domain/combine.dart' show Pick;
 import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/data/folder_io.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/ledger_seal.dart';
 import 'package:betterbudget/domain/ledger.dart';
@@ -40,6 +42,42 @@ class _Access extends FolderAccess {
   @override
   Future<String> computerName() async => name;
 }
+
+/// A folder with no room for the file called [full], while it is set.
+class _FullDrive extends DirectoryFolderIo {
+  String? full;
+  var refused = 0;
+  final wrote = <String>[];
+
+  /// A file the sync service has taken off this computer.
+  String? away;
+
+  /// Whether what is refused is left cut short in the folder.
+  var cutsShort = false;
+
+  @override
+  Future<Uint8List?> read(String folder, String name) async => name == away
+      ? throw const FileSystemException('Not on this computer')
+      : await super.read(folder, name);
+
+  @override
+  Future<void> write(String folder, String name, List<int> bytes) async {
+    if (name == full) {
+      refused++;
+      if (cutsShort) await super.write(folder, name, bytes.sublist(0, 100));
+      throw const FileSystemException('No space left on device');
+    }
+    wrote.add(name);
+    await super.write(folder, name, bytes);
+  }
+}
+
+/// Every byte this process has written so far, as Linux counts them.
+int _bytesWritten() => int.parse(
+  RegExp(r'wchar: (\d+)')
+      .firstMatch(File('/proc/self/io').readAsStringSync())!
+      .group(1)!,
+);
 
 /// One computer: its own ledger file, backups and folder setting.
 class _Computer {
@@ -1752,6 +1790,212 @@ void main() {
       await settle(laptop, idler);
       await settle(phone, idler);
       expect(await phone.payees(), contains('E-Mart'));
+    });
+
+    group('nothing is written that isn’t new (#865):', () {
+      late _FullDrive io;
+
+      /// The Mac opened again, on a folder whose writes are watched.
+      Future<CloudFolder> opened(DateTime at) async {
+        final cloud = CloudFolder(
+          mac.backups,
+          access: _Access('The desk Mac'),
+          io: io = _FullDrive(),
+        );
+        addTearDown(cloud.dispose);
+        await cloud.load(at);
+        return cloud;
+      }
+
+      test('a start with nothing changed writes neither file again', () async {
+        await agree();
+        await mac.spend('Nomin', monday);
+        await settle(mac);
+        await settle(laptop);
+        await settle(mac);
+        final again = await opened(tuesday);
+        expect(await again.check(tuesday), FolderStanding.ok);
+        expect(io.wrote, isEmpty);
+        // The next change goes out as ever.
+        await mac.spend('E-Mart', tuesday);
+        expect(await again.check(tuesday), FolderStanding.ok);
+        expect(io.wrote, hasLength(2));
+        expect((await bringIn(laptop)).transactions, 1);
+      });
+
+      test('a start writes this computer’s file again when the one there '
+          'isn’t the one it wrote', () async {
+        await agree();
+        await settle(mac);
+        final name = changeFileName(await mac.cloud.computerId());
+        await File('${drive.path}/$name').writeAsString('half of a file');
+        final again = await opened(tuesday);
+        expect(await again.check(tuesday), FolderStanding.ok);
+        expect(io.wrote, [name]);
+        await mac.spend('Nomin', tuesday);
+        await again.check(tuesday);
+        expect((await bringIn(laptop)).transactions, 1);
+      });
+
+      test('a start a week on writes this computer’s file, or the others '
+          'would count it away', () async {
+        await agree();
+        await settle(mac);
+        final again = await opened(monday.add(const Duration(days: 8)));
+        expect(io.wrote, [changeFileName(await again.computerId())]);
+      });
+
+      for (final whole in [true, false]) {
+        test('a folder that refuses the ${whole ? 'ledger' : 'change file'} '
+            'isn’t tried at every look, and takes it when it can', () async {
+          await agree();
+          await settle(mac);
+          final again = await opened(monday);
+          await mac.spend('Nomin', tuesday);
+          io.full = whole
+              ? CloudFolder.fileName
+              : changeFileName(await again.computerId());
+          // Four looks a minute for three hours.
+          for (var i = 0; i < 720; i++) {
+            expect(
+              await again.check(tuesday.add(Duration(seconds: 15 * i))),
+              FolderStanding.failing,
+            );
+          }
+          expect(io.refused, inInclusiveRange(10, whole ? 20 : 40));
+          io.full = null;
+          // The person’s own try isn’t made to wait.
+          final then = tuesday.add(const Duration(hours: 3));
+          expect(await again.check(then, fresh: true), FolderStanding.ok);
+          expect((await bringIn(laptop)).transactions, 1);
+        });
+      }
+
+      test('a change made after a refusal goes out at the quit, or once '
+          'things are quiet, without waiting', () async {
+        await agree();
+        await settle(mac);
+        for (final quits in [true, false]) {
+          final again = CloudFolder(
+            mac.backups,
+            access: _Access('The desk Mac'),
+            io: io = _FullDrive(),
+            wait: Duration(milliseconds: quits ? 60000 : 20),
+          );
+          addTearDown(again.dispose);
+          await again.load(tuesday);
+          final name = changeFileName(await again.computerId());
+          io.full = name;
+          await mac.spend('Nomin', tuesday);
+          expect(await again.check(tuesday), FolderStanding.failing);
+          io.full = null;
+          await mac.spend('E-Mart', tuesday);
+          again.ledgerChanged(() => tuesday.add(const Duration(seconds: 20)));
+          if (quits) await again.flush();
+          for (var i = 0; i < 100 && !io.wrote.contains(name); i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+          expect(io.wrote, contains(name));
+          await again.check(tuesday.add(const Duration(seconds: 40)));
+        }
+      });
+
+      test('while its own changes are refused, it still takes in the '
+          'others’', () async {
+        await agree();
+        await settle(mac);
+        final again = await opened(tuesday);
+        io.full = changeFileName(await again.computerId());
+        await mac.spend('Nomin', tuesday);
+        expect(await again.check(tuesday), FolderStanding.failing);
+        // What it wrote before the refusal, if anything, isn't the point.
+        io.wrote.clear();
+        await laptop.spend('E-Mart', tuesday);
+        await laptop.cloud.check(tuesday, fresh: true);
+        final soon = tuesday.add(const Duration(seconds: 30));
+        expect(await again.check(soon), FolderStanding.combine);
+        await again.bringIn(soon);
+        expect(await mac.payees(), containsAll(['Nomin', 'E-Mart']));
+        // And the ledger there doesn't get ahead of its own change file.
+        expect(await again.check(soon), FolderStanding.failing);
+        expect(io.wrote, isEmpty);
+      });
+
+      test('its own file taken off this computer by the sync service is '
+          'written again', () async {
+        await agree();
+        await settle(mac);
+        final name = changeFileName(await mac.cloud.computerId());
+        final again = CloudFolder(
+          mac.backups,
+          access: _Access('The desk Mac'),
+          io: io = _FullDrive()..away = name,
+        );
+        addTearDown(again.dispose);
+        await again.load(tuesday);
+        expect(again.value.standing, FolderStanding.ok);
+        expect(io.wrote, [name]);
+      });
+
+      test('its own ledger left cut short in the folder is written again '
+          'within a minute of there being room', () async {
+        await agree();
+        await settle(mac);
+        final again = await opened(monday);
+        await mac.spend('Nomin', tuesday);
+        io
+          ..full = CloudFolder.fileName
+          ..cutsShort = true;
+        for (var i = 0; i < 240; i++) {
+          await again.check(tuesday.add(Duration(seconds: 15 * i)));
+        }
+        io.full = null;
+        final room = tuesday.add(const Duration(hours: 1, minutes: 1));
+        expect(await again.check(room), FolderStanding.ok);
+        expect((await lookAtLedger(folderLedger(), null)).sealed, isTrue);
+      });
+
+      test('a change writes the whole ledger twice at most, and idle looks and '
+          'a start next to nothing', () async {
+        await agree();
+        // As a long history leaves it: about 4 MB in both files.
+        await mac.db.setPreference('test.filler', 'x' * (2 << 20));
+        await mac.db.setPreference('test.filler', 'y' * (2 << 20));
+        await settle(mac);
+        await settle(laptop);
+        await settle(mac);
+        final name = changeFileName(await mac.cloud.computerId());
+        final changes = File('${drive.path}/$name');
+        final both = folderLedger().lengthSync() + changes.lengthSync();
+
+        var from = _bytesWritten();
+        for (var i = 0; i < 5; i++) {
+          await mac.cloud.check(monday);
+        }
+        expect(_bytesWritten() - from, lessThan(20000));
+
+        await mac.spend('Nomin', monday);
+        from = _bytesWritten();
+        await mac.cloud.check(monday);
+        await mac.cloud.check(monday);
+        expect(_bytesWritten() - from, lessThan(both * 2 + 200000));
+
+        // Every device, once each has been opened with these files there:
+        // the laptop didn't write the ledger, nor the Mac's changes.
+        await settle(laptop);
+        await settle(mac);
+        for (final c in [mac, laptop]) {
+          for (final first in [true, false]) {
+            final again = CloudFolder(c.backups, access: _Access(c.name));
+            addTearDown(again.dispose);
+            from = _bytesWritten();
+            await again.load(monday);
+            expect(await again.check(monday), FolderStanding.ok);
+            if (first) continue;
+            expect(_bytesWritten() - from, lessThan(100000), reason: c.name);
+          }
+        }
+      }, skip: Platform.isLinux ? false : 'counts bytes as Linux says them');
     });
 
     test('a computer back from away with changes of its own takes the '
