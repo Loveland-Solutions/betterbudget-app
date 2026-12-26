@@ -1,5 +1,6 @@
 import 'package:betterbudget/data/database.dart';
-import 'package:betterbudget/domain/budget.dart' show paydaysIn, periodPay;
+import 'package:betterbudget/domain/budget.dart'
+    show Payday, PaydayState, paydaysIn, periodPay;
 import 'package:betterbudget/domain/forecast.dart';
 import 'package:betterbudget/domain/income_ask.dart';
 import 'package:betterbudget/domain/ledger.dart';
@@ -711,6 +712,34 @@ void main() {
       expect(data.paySchedules.single.asPlan(today).due, first);
     });
 
+    test('a payday before it never "didn\'t come", and pay that came is still '
+        'counted', () async {
+      final late = DateTime(2026, 11, 28);
+      List<Payday> november(LedgerData data) => paydaysIn(
+        data,
+        start: DateTime(2026, 11),
+        end: DateTime(2026, 11, 30),
+        today: late,
+      );
+      expect(november(await load()), isEmpty);
+      final id = await type(DateTime(2026, 11, 25), 200000000);
+      await db.editTransaction(
+        transactionId: id,
+        accountId: checking,
+        date: DateTime(2026, 11, 25),
+        today: late,
+        confirm: true,
+      );
+      await db.takeAsPay(
+        transactionId: id,
+        accountId: checking,
+        scheduleId: pay,
+        today: late,
+        payday: DateTime(2026, 11, 25),
+      );
+      expect(november(await load()).single.state, PaydayState.came);
+    });
+
     test('a pay with a name and nobody it is from shows its name', () async {
       final row = (await load()).registerFor(checking).scheduled.single;
       expect(rowPayee(WordsEn(), row), 'Jenny');
@@ -762,4 +791,32 @@ void main() {
       }
     },
   );
+
+  test('until it is answered, money said to be from a pay is not also still to '
+      'come', () async {
+    final id = await type(sep, 200000000, payee: 'ALTANGADAS LLC');
+    int toCome(LedgerData d) =>
+        periodPay(
+          d,
+          start: DateTime(2026, 9),
+          end: DateTime(2026, 9, 30),
+          today: today,
+        ).toCome[Currency.mnt] ??
+        0;
+    await db.sayPreferences({incomeAskKey(id): '$pay'});
+    // Dated ahead, so still scheduled; in, it is that pay's.
+    await db.editTransaction(
+      transactionId: id,
+      accountId: checking,
+      date: today,
+      today: today,
+      confirm: true,
+    );
+    expect(toCome(await load()), 0);
+    await db.sayPreferences({
+      incomeAskKey(id): null,
+      incomeExtraKey(id): '$pay',
+    });
+    expect(toCome(await load()), greaterThan(0));
+  });
 }

@@ -10777,6 +10777,22 @@ came from. It's just not a scheduled check." The third drawing: "Beautiful. Buil
   11.05 was read as October's come late, so November's was expected again. The app's own
   payday keeps its day (`income.payday.<row>`) when the date it is given is nearer another
   one, as a bill does (#344). Pay confirmed before this isn't changed.
+- **Income in a bank file is asked about too** (owner, 2026-12-26, #900: "Ask, yes."): it goes
+  in under Income with the question open on its row, a payee remembered as a regular income
+  included, and Show on the import's message opens the first one. Before, a remembered
+  bonus was taken for the paycheck without a word.
+- **A wrong answer can be changed on the phone** (owner, 2026-12-26, #900): tap the row, pick
+  its category again and Save, and it is asked again, as on the computer. The paycheck it
+  stood for waits again if its day hasn't gone by. No text says so.
+- **The first payday is the date typed** (owner, 2026-12-26, #923): monthly pay with First
+  payday 12.25, set up on 11.10, was saved as 11.25, a paycheck that wasn't coming.
+  Nothing is expected before the date typed. Changing the amount later keeps it.
+- **A pay with a name shows its name in Scheduled** (owner, 2026-12-26, #911), not "Income".
+- **Money between the person's own accounts isn't income** (owner, 2026-12-26, #928): the
+  Income tab's "more came in and is still in Not categorized" leaves out money into a card
+  or loan, and money that left one of their accounts and came into another.
+- **On a phone with full storage** the message ends "then try again." (owner, 2026-12-26, #900):
+  the question's two buttons can stand where Save was.
 - **The answer is kept with the row**: a setting for the payday it is (`income.payday.<row>`),
   that it is extra and from whom (`income.extra.<row>`), or that it is still to be asked
   (`income.ask.<row>`). No column, and nothing in a ledger changes by itself.

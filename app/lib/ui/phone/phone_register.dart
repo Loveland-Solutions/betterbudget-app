@@ -1219,6 +1219,16 @@ class _RegisterState extends State<_RegisterScreen>
               onCancel: () => setState(() => _open = null),
               today: widget.now(),
               onSave: (edit) => _save(r, edit),
+              onAskAgain: _answered(r)
+                  ? () => unawaited(
+                      _act(
+                        r,
+                        PhoneAskIncome(r.txnId, r.accountId),
+                        t.ledgerFiledUnder(_categoryWords(t, r)),
+                        said: (_) => t.ledgerCouldntChangeCategory,
+                      ),
+                    )
+                  : null,
               onConfirm: (edit, keepOwed) => _confirm(r, edit, keepOwed),
               onUnreconcile: r.latestReconcile
                   ? () => unawaited(_unreconcile(r))
@@ -1246,6 +1256,22 @@ class _RegisterState extends State<_RegisterScreen>
         ? KeyedSubtree(key: _revealKey, child: shown)
         : shown;
   }
+
+  /// Income already in that was answered for, as the paycheck or as extra
+  /// money, with a payday it could be: picking Income again asks again
+  /// (owner, 2026-12-26), as on the computer.
+  bool _answered(RegisterRow r) =>
+      !r.scheduled &&
+      r.isIncome &&
+      (r.payScheduleId != null || saidExtra(_data.prefs, r.txnId) != null) &&
+      incomeChoices(
+        _data,
+        accountId: r.accountId,
+        date: r.date,
+        today: dateOnly(widget.now()),
+        amount: r.amount,
+        but: r.txnId,
+      ).isNotEmpty;
 
   /// "Is this your expected paycheck, or extra money?" under income typed
   /// ahead, or marked on a row already in.
@@ -1772,6 +1798,7 @@ class _RowEdit extends StatefulWidget {
     required this.categories,
     required this.onCancel,
     required this.onSave,
+    this.onAskAgain,
     required this.onConfirm,
     required this.today,
     required this.more,
@@ -1791,6 +1818,10 @@ class _RowEdit extends StatefulWidget {
   /// Saves; returns what to say when it didn't go in.
   final Future<String?> Function(PhoneRowEdit edit) onSave;
 
+  /// Asks again whether the row is the paycheck or extra money; null when
+  /// there is nothing to ask again.
+  final VoidCallback? onAskAgain;
+
   /// Confirms a scheduled row; returns what to say when it didn't go in.
   final Future<String?> Function(PhoneRowEdit edit, bool keepOwed) onConfirm;
   final DateTime today;
@@ -1808,6 +1839,9 @@ class _RowEditState extends State<_RowEdit> {
   late bool _moneyIn;
   String? _said;
   var _saving = false;
+
+  /// The category the row is in, picked again.
+  var _again = false;
 
   /// The box under the row: remember the category for the payee (#403).
   var _remember = false;
@@ -1830,7 +1864,7 @@ class _RowEditState extends State<_RowEdit> {
   @override
   void initState() {
     super.initState();
-    _payee = TextEditingController(text: _r.txnPayee ?? _r.payee);
+    _payee = TextEditingController(text: _r.txnPayee ?? _r.payName ?? _r.payee);
     _amount = TextEditingController(text: fieldTextOf(_r.amount, _r.currency));
     _memo = TextEditingController(text: _r.memo);
     // The line about money that came short follows what is typed.
@@ -2022,9 +2056,20 @@ class _RowEditState extends State<_RowEdit> {
       splits: splits,
       remember: _remember && _canRemember ? _category : null,
     );
+    // Income picked again: asked again, once anything else typed is in.
+    final ask = _again && !_r.scheduled ? widget.onAskAgain : null;
+    if (ask != null &&
+        edit.date == _r.date &&
+        edit.payee == (_r.txnPayee ?? _r.payName ?? _r.payee) &&
+        edit.memo == _r.memo &&
+        edit.amount == null &&
+        edit.remember == null) {
+      return ask();
+    }
     final said = await (_r.scheduled
         ? widget.onConfirm(edit, short != null && _keepOwedFor(short))
         : widget.onSave(edit));
+    if (said == null) ask?.call();
     if (mounted && said != null) {
       setState(() {
         _saving = false;
@@ -2174,7 +2219,10 @@ class _RowEditState extends State<_RowEdit> {
               child: PopupMenuButton<int>(
                 key: const ValueKey('row-category'),
                 color: Mid.raised,
-                onSelected: (id) => setState(() => _category = id),
+                onSelected: (id) => setState(() {
+                  _category = id;
+                  _again = id == _r.categoryId;
+                }),
                 itemBuilder: (_) => [
                   for (final c in widget.categories)
                     PopupMenuItem<int>(

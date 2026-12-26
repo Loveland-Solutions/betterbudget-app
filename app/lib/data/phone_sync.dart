@@ -90,6 +90,7 @@ import 'database.dart'
         LockedException,
         NotFoundException,
         PayChange,
+        PayLeft,
         PhoneTake,
         ReconcileRecord,
         SplitPart,
@@ -211,6 +212,14 @@ class PhoneExpectedPaycheck extends PhoneRowAct {
   final int account;
   final int pay;
   final DateTime payday;
+}
+
+/// Income answered for, asked about again (owner, 2026-12-26): the row lets go
+/// of its payday, or of being extra money, and keeps where it came from.
+class PhoneAskIncome extends PhoneRowAct {
+  const PhoneAskIncome(this.txn, this.account);
+  final int txn;
+  final int account;
 }
 
 /// No bill this time (#527): a category's scheduled bill, due [date], is
@@ -1873,6 +1882,8 @@ class PhoneSync implements PhoneLedgerSource {
             return again();
           },
         );
+      case PhoneAskIncome():
+        return actOnAskIncome(db, act, now, again);
       case PhoneNoBill(:final txn, :final planCategory, :final date):
         final data = await db.loadLedger();
         final plan = data.plans[planCategory];
@@ -2755,6 +2766,57 @@ Future<PhoneActed> actOnBudgets(
     default:
       throw ArgumentError('Not a budgets act: $act');
   }
+}
+
+/// Asks about income again, as the computer does when the category is picked
+/// again, with its undo and redo. Shared by the phone's ledger and the tests'
+/// stand-in, so there is one copy.
+Future<PhoneActed> actOnAskIncome(
+  AppDatabase db,
+  PhoneAskIncome act,
+  DateTime now,
+  Future<PhoneSnapshot> Function() again,
+) async {
+  final data = await db.loadLedger();
+  final row = data
+      .registerFor(act.account)
+      .posted
+      .firstWhere((r) => r.txnId == act.txn);
+  final after = <String, String?>{
+    incomeAskKey(act.txn): incomeSource(incomeFrom(data, row)),
+    incomeExtraKey(act.txn): null,
+    incomePaydayKey(act.txn): null,
+  };
+  late Map<String, String?> before;
+  PayLeft? left;
+  await db.transaction(() async {
+    if (row.payScheduleId case final pay?) {
+      left = await db.leavePay(
+        transactionId: act.txn,
+        accountId: act.account,
+        scheduleId: pay,
+        today: dateOnly(now),
+      );
+    }
+    before = await db.sayPreferences(after);
+  });
+  return (
+    snapshot: await again(),
+    undo: () async {
+      await db.transaction(() async {
+        await db.sayPreferences(before);
+        if (left case final l?) await db.undoLeavePay(l);
+      });
+      return again();
+    },
+    redo: () async {
+      await db.transaction(() async {
+        if (left case final l?) await db.redoLeavePay(l);
+        await db.sayPreferences(after);
+      });
+      return again();
+    },
+  );
 }
 
 /// Settings' preferences (#534 piece 5), written in one transaction, with

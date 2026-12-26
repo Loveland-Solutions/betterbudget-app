@@ -225,9 +225,14 @@ List<RegisterRow> withoutMaybeIn(
   }
   final maybe = <(int, DateTime)>{};
   for (final r in data.registerFor(accountId).posted) {
-    final asked = incomeAsked(data, r, today: today);
-    if (asked.isEmpty) continue;
-    final most = asked.reduce(
+    final all = incomeAsked(data, r, today: today);
+    if (all.isEmpty) continue;
+    // A pay that hasn't started when the money came is the less likely.
+    final begun = [
+      for (final c in all)
+        if (!c.pay.beforeFirst(c.pay.plannedFor(r.date, paid: r.amount))) c,
+    ];
+    final most = (begun.isEmpty ? all : begun).reduce(
       (a, b) => b.pay.amountOn(b.payday) > a.pay.amountOn(a.payday) ? b : a,
     );
     maybe.add((most.pay.id, most.payday));
