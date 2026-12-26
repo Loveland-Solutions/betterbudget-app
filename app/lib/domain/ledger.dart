@@ -1175,6 +1175,10 @@ typedef AccountDeletePreview = ({
 
   /// Scheduled transfers that stay on another account's forecast, by date.
   List<({String on, DateTime date})> keptScheduled,
+
+  /// The names of the pay that goes into it, then of the categories paid
+  /// from it.
+  List<String> usedBy,
 });
 
 /// Case-insensitive, so "coffee" sits beside "Coffee" and a duplicate shows.
@@ -2151,6 +2155,15 @@ class LedgerData {
       reconciled: reconciled,
       keptOn: {for (final e in kept.entries) accounts[e.key]!: e.value},
       keptScheduled: keptScheduled,
+      usedBy: [
+        for (final p in paySchedules)
+          if (p.accountId == accountId)
+            p.name ?? accounts[p.categoryId]?.name ?? '',
+        for (final c in paidFrom.keys)
+          if (paidFrom[c] == accountId)
+            if (accounts[c] case final a? when !a.deleted && !a.archived)
+              a.name,
+      ],
     );
   }
 
@@ -2296,6 +2309,22 @@ class LedgerData {
       }
     }
     return (balance: balance, toLock: toLock);
+  }
+
+  /// What the rows dated on or before [through] and not cleared yet come
+  /// to, money in and out added up as amounts: the first thing to look at when a statement doesn't match.
+  int unclearedThrough(int accountId, DateTime through) {
+    final end = dateOnly(through);
+    var sum = 0;
+    for (final t in txns) {
+      if (t.scheduled || t.date.isAfter(end)) continue;
+      for (final e in t.entries) {
+        if (e.accountId == accountId && e.cleared == Cleared.uncleared) {
+          sum += e.amount.abs();
+        }
+      }
+    }
+    return sum;
   }
 
   /// A likely cause when a statement is [off] (statement minus cleared) from

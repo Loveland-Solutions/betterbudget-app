@@ -3874,6 +3874,12 @@ abstract class Words {
   /// **'Clear the rows your bank shows'**
   String get rowsHintClearRows;
 
+  /// Reconcile panel, above the button that adds the difference to the balance, when no single row explains it: what the rows through the statement’s date that aren’t cleared come to (#908).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} of your transactions aren’t cleared yet. If the bank shows them, mark them cleared first.'**
+  String rowsHintUncleared(String amount);
+
   /// Reconcile panel, under the difference: this one uncleared row is exactly the difference. date is month and day; amount is formatted money
   ///
   /// In en, this message translates to:
@@ -4179,6 +4185,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Net worth goes up by {amount}, since what you owe on it is no longer counted.'**
   String setupWorthUpOwed(String amount);
+
+  /// Delete-account warning: names, as planNamesMore cuts them short: the pay that goes into the account and the categories paid from it.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by: {list}.'**
+  String setupDeleteUsedBy(String list);
 
   /// Delete-account warning: scheduled transfers with other accounts that stay. list is up to three "account date" items.
   ///
@@ -6622,6 +6634,28 @@ abstract class Words {
   /// **'Planned {plan}'**
   String planPlannedLine(String plan);
 
+  /// Budget page, before what a recurring payment is assigned, when this period puts aside for payments due in two months: “₮600,000 for December and ₮600,000 for January” (#911). month is a month name (monthNames), or its short one (monthShortNames) where there is less room.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} for {month} and {amount2} for {month2}'**
+  String planForMonths(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  );
+
+  /// Budget page: planForMonths where there is little room: “₮600,000 Dec + ₮600,000 Jan”. month is a short month name (monthShortNames).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} {month} + {amount2} {month2}'**
+  String planForMonthsShort(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  );
+
   /// Budget page by pay period: under a monthly category's name, the part of a month's plan this pay period asks for, all of that month's rest (#468). month is a month name (monthNames).
   ///
   /// In en, this message translates to:
@@ -6825,6 +6859,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'{amount} short'**
   String planShort(String amount);
+
+  /// Budget page: planPaidFromGoneShort, when the account was deleted. As short.
+  ///
+  /// In en, this message translates to:
+  /// **'Its account is deleted'**
+  String get planPaidFromDeletedShort;
 
   /// Budget page: a warning after a category's name, a few words that fit in about 120 points and must not be cut: the account it's paid from was archived or deleted. The whole sentence, planPaidFromGone, shows when it's pointed at; a click opens Edit (#483).
   ///
@@ -7946,6 +7986,12 @@ abstract class Words {
   /// **'{amount} of spending from the budget'**
   String planSpendingFromBudget(String amount);
 
+  /// Budget page: planPaidFromGone, when the account was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid from {account}, which is deleted: pick another to see it in a forecast'**
+  String planPaidFromDeleted(String account);
+
   /// Budget page, under a category's name: the account it's paid from was archived or deleted, so its bills and spending are in no forecast. Clicking it opens Edit. {account} is like “Golomt Visa”.
   ///
   /// In en, this message translates to:
@@ -8449,6 +8495,12 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'Move it to a folder that Google Drive, OneDrive, Box or Dropbox keeps on this computer, and your ledger is stored there, encrypted, and saved again after each change.'**
   String get ledgerFolderNote;
+
+  /// Settings, Backups: under the buttons, while the folder the ledger was moved to is in iCloud Drive (#369).
+  ///
+  /// In en, this message translates to:
+  /// **'Android phones can’t open iCloud Drive.'**
+  String get ledgerFolderICloud;
 
   /// Settings, Backups, the “Stored in” line: the folder and when the copy there was last written, as the Daily copy line above it does. {when} reads “Today 14:32”.
   ///

@@ -181,7 +181,8 @@ Future<bool> _runAccountAct(
     case _AccountAct.delete:
       final preview = data.deletePreview(account.id);
       // Nothing in it and nothing kept elsewhere: nothing to read first.
-      final empty = preview.rows == 0 && preview.keptOn.isEmpty;
+      final empty =
+          preview.rows == 0 && preview.keptOn.isEmpty && preview.usedBy.isEmpty;
       if (!empty) {
         final go = await showDialog<bool>(
           context: context,

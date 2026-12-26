@@ -109,7 +109,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Bank is higher'), findsOneWidget);
-    expect(find.text('Clear the rows your bank shows'), findsOneWidget);
+    // What isn't cleared yet is said right above the button (#908).
+    expect(
+      find.text(
+        '₮116,400 of your transactions aren’t cleared yet. If the bank shows '
+        'them, mark them cleared first.',
+      ),
+      findsOneWidget,
+    );
     await tester.runAsync(() async {
       await tester.tap(find.text('Add ₮1,000 to the balance and lock'));
       await Future<void>.delayed(const Duration(milliseconds: 300));

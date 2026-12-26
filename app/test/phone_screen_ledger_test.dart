@@ -432,6 +432,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('register-search-close')));
     await tester.pumpAndSettle();
     expect(rows, findsWidgets);
+    // The open row closes, and Add is back.
+    final close = find.byKey(const ValueKey('row-cancel'));
+    await tester.ensureVisible(close);
+    await tester.pumpAndSettle();
+    await tester.tap(close);
+    await tester.pumpAndSettle();
     // Add opens the amount pad, and Back comes home to the register.
     await tester.tap(find.byKey(const ValueKey('add-transaction')));
     await tester.pumpAndSettle();
@@ -639,8 +645,12 @@ void main() {
     );
     final row = all.first;
     final key = '${row.txnId}-${row.entryId}';
+    final add = find.byKey(const ValueKey('add-transaction'));
+    expect(add, findsOneWidget);
     await tester.tap(find.byKey(ValueKey('register-row-$key')));
     await tester.pumpAndSettle();
+    // Not over the row being edited (owner, 2026-12-26).
+    expect(add, findsNothing);
     await tester.enterText(find.byKey(const ValueKey('row-memo')), 'Gift');
     await tester.ensureVisible(find.byKey(const ValueKey('row-save')));
     await tester.tap(find.byKey(const ValueKey('row-save')));

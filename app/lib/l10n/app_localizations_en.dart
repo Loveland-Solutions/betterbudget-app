@@ -2787,6 +2787,11 @@ class WordsEn extends Words {
   String get rowsHintClearRows => 'Clear the rows your bank shows';
 
   @override
+  String rowsHintUncleared(String amount) {
+    return '$amount of your transactions aren’t cleared yet. If the bank shows them, mark them cleared first.';
+  }
+
+  @override
   String rowsHintNotCleared(String payee, String date, String amount) {
     return '$payee on $date is $amount and isn’t cleared';
   }
@@ -3022,6 +3027,11 @@ class WordsEn extends Words {
   @override
   String setupWorthUpOwed(String amount) {
     return 'Net worth goes up by $amount, since what you owe on it is no longer counted.';
+  }
+
+  @override
+  String setupDeleteUsedBy(String list) {
+    return 'Used by: $list.';
   }
 
   @override
@@ -4722,6 +4732,26 @@ class WordsEn extends Words {
   }
 
   @override
+  String planForMonths(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  ) {
+    return '$amount for $month and $amount2 for $month2';
+  }
+
+  @override
+  String planForMonthsShort(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  ) {
+    return '$amount $month + $amount2 $month2';
+  }
+
+  @override
   String planMonthShare(String amount, String month) {
     return '$amount of $month’s this pay period';
   }
@@ -4875,6 +4905,9 @@ class WordsEn extends Words {
   String planShort(String amount) {
     return '$amount short';
   }
+
+  @override
+  String get planPaidFromDeletedShort => 'Its account is deleted';
 
   @override
   String get planPaidFromGoneShort => 'Its account is archived';
@@ -5657,6 +5690,11 @@ class WordsEn extends Words {
   }
 
   @override
+  String planPaidFromDeleted(String account) {
+    return 'Paid from $account, which is deleted: pick another to see it in a forecast';
+  }
+
+  @override
   String planPaidFromGone(String account) {
     return 'Paid from $account, which is archived: pick another to see it in a forecast';
   }
@@ -5986,6 +6024,9 @@ class WordsEn extends Words {
   @override
   String get ledgerFolderNote =>
       'Move it to a folder that Google Drive, OneDrive, Box or Dropbox keeps on this computer, and your ledger is stored there, encrypted, and saved again after each change.';
+
+  @override
+  String get ledgerFolderICloud => 'Android phones can’t open iCloud Drive.';
 
   @override
   String ledgerFolderCopied(String folder, String when) {

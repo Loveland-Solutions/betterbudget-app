@@ -56,6 +56,9 @@ typedef ReconcileCheck = ({
   int cleared,
   int toLock,
 
+  /// What the rows through the date that aren't cleared come to.
+  int uncleared,
+
   /// One row that would explain the difference, if exactly one does.
   ReconcileHint? hint,
 });
@@ -290,6 +293,9 @@ class ReconcilePanel extends StatelessWidget {
                   padding: const EdgeInsets.only(left: _label, top: 2),
                   child: Text(
                     switch (c.hint) {
+                      null when c.uncleared != 0 => t.rowsHintUncleared(
+                        money(c.uncleared),
+                      ),
                       null => t.rowsHintClearRows,
                       final h => switch (h.cause) {
                         ReconcileCause.notCleared => t.rowsHintNotCleared(
