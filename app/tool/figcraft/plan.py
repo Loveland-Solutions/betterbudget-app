@@ -4,7 +4,7 @@ line of its list. `None` as the title takes the recording's own name."""
 SESSIONS = {
     "01 Kit and sidebar": [
         ("Kit", ["@kit"]),
-        ("5. Sidebar", ["ledger", ("budget_switcher_open", "Budget switcher open"), ("account_right_click", "5a. Right-click on an account")]),
+        ("5. Sidebar", ["ledger", ("account_right_click", "5a. Right-click on an account")]),
         ("29. Toasts", [("confirm_early", "Saved, with Undo"), ("row_just_added", "A row just added"), ("two_combined", "From another computer"), ("failure_popup", "29a. Something failed")]),
     ],
     "02 Ledger rows and entry": [
@@ -44,7 +44,7 @@ SESSIONS = {
         ("25. Budgets", [("budget_new_window", "New budget"), ("budget_delete_window", "Delete budget")]),
     ],
     "08 Accounts, import, two computers": [
-        ("22. Accounts", [("account_new", "Add account"), ("account_currency_list", "Its currency"), ("account_edit", "Edit account"), ("account_archive", "Archive"), ("account_delete", "Delete"), ("account_move_budget", "22a. Move to another budget"), ("delete_locked", "22b. Delete a reconciled row")]),
+        ("22. Accounts", [("account_new", "Add account"), ("account_currency_list", "Its currency"), ("account_edit", "Edit account"), ("account_archive", "Archive"), ("account_delete", "Delete"), ("delete_locked", "22b. Delete a reconciled row")]),
         ("23. Import", [("import_columns", "The file's columns"), ("import_before_opening", "Rows before the opening balance"), ("import_same_purchase", "The same purchase")]),
         ("26. Two computers", [("two_ledgers", "Changed on two computers"), ("two_rows", "26a. Choose one by one"), ("two_erased", "Erased on the other")]),
         ("27. A folder", [("folder_has_ledger", "Already has a ledger"), ("folder_cant_open", "Can't be opened")]),
@@ -67,13 +67,13 @@ SESSIONS = {
     ],
     "11 Phone Budget": [
         ("36. Budget tab", [("phone_budget", "Budget"), ("phone_budget_sum", "The sum"), ("phone_budget_step", "Savings step"), ("phone_walk", "First steps"), ("phone_budget_sections", "Sections"), ("phone_budget_groups", "Groups"), ("phone_budget_ready", "Ready"), ("phone_budget_goal_after_date", "A goal after its date"), ("phone_budget_goal_still_expected", "A goal still expected")]),
-        ("36a. Sheets", [("phone_move_sheet", "Move money"), ("phone_goal_move", "36d. Move what's left"), ("phone_budget_switcher", "36e. Budgets"), ("phone_budget_delete", "36e. Delete budget"), ("phone_archived_categories", "36b. Archived categories")]),
+        ("36a. Sheets", [("phone_move_sheet", "Move money"), ("phone_goal_move", "36d. Move what's left"), ("phone_archived_categories", "36b. Archived categories")]),
         ("36c. Income", [("phone_income", "Income"), ("phone_pay", "Regular income"), ("phone_pay_stop_ask", "36f. Stop counting on it"), ("phone_pay_leave_ask", "36f. Leaving, not saved")]),
         ("37. New category", [("phone_new_category_types", "The four types"), ("phone_new_category", "A payment"), ("phone_repeat_list", "How often"), ("phone_custom_repeat", "Custom…"), ("phone_emoji", "Emoji"), ("phone_new_group", "37a. New group"), ("phone_delete_money", "37a. Delete category"), ("phone_category_name_taken", "37b. Name taken")]),
     ],
     "12 Phone Savings, Accounts, Payees": [
         ("38. Savings tab", [("phone_savings", "Steps"), ("phone_savings_debt", "Debts"), ("phone_savings_goals", "Goals"), ("phone_savings_compare", "Compare the two ways")]),
-        ("39. Accounts", [("phone_accounts_archived", "Accounts"), ("phone_new_account", "39a. Add account"), ("phone_edit_account", "39a. Edit account"), ("phone_account_move", "39b. Move to another budget"), ("phone_account_archive", "39b. Archive"), ("phone_account_delete", "39b. Delete")]),
+        ("39. Accounts", [("phone_accounts_archived", "Accounts"), ("phone_new_account", "39a. Add account"), ("phone_edit_account", "39a. Edit account"), ("phone_account_archive", "39b. Archive"), ("phone_account_delete", "39b. Delete")]),
         ("40. Payees", ["phone_payees", ("phone_payee_card", "A payee")]),
         ("41. Spending", [("phone_spending", "Bars"), ("phone_spending_pie", "Pie"), ("phone_spending_time", "Over time"), ("phone_spending_category", "One category"), ("phone_spending_category_pie", "One category, pie")]),
         ("45. Import", [("phone_import_which_account", "Which account?"), ("phone_import", "The columns"), ("phone_import_new_account", "Into a new account")]),
@@ -84,7 +84,7 @@ SESSIONS = {
         ("31. Setup", [("phone_setup_accounts", "31a. Accounts"), ("phone_setup_money", "31c. Money you have"), ("phone_walk", "31d. First steps")]),
         ("42. Backups", ["phone_backups", ("phone_restore_ask", "42a. Restore this backup?")]),
         ("43. Another phone or computer", [("phone_share", "Share"), ("phone_share_moved", "Moved"), ("phone_share_has_ledger", "43a. Already holds a ledger"), ("phone_share_move_back", "43a. Move back?")]),
-        ("44. Settings", [("phone_settings", "Settings"), ("phone_settings_end", "Its end"), ("phone_check_key", "Check my key"), ("phone_new_budget", "New budget"), ("phone_recent_problems", "Recent problems"), ("phone_erase_ask", "44a. Erase everything")]),
+        ("44. Settings", [("phone_settings", "Settings"), ("phone_settings_end", "Its end"), ("phone_check_key", "Check my key"), ("phone_recent_problems", "Recent problems"), ("phone_erase_ask", "44a. Erase everything")]),
         ("46. Changed in two places", [("phone_asking", "Choose"), ("phone_apart", "Can't be put together")]),
         ("47. Not on your computer yet", [("phone_waiting", "Waiting"), ("phone_waiting_open_ask", "47a. Open this entry?")]),
     ],
@@ -95,7 +95,7 @@ SESSIONS = {
 KIT = [
     ("Buttons", [("ledger", "_PrimaryButton"), ("ledger", "BarButton"), ("entry_open", "_AddButton")]),
     ("Chips", [("ledger", "CategoryChip"), ("ledger", "_KeyChip"), ("ledger", "_SpanChoice"), ("ledger", "_Tab")]),
-    ("Sidebar pieces", [("ledger", "_BudgetSwitcher"), ("ledger", "_AccountTile"), ("ledger", "Wordmark")]),
+    ("Sidebar pieces", [("ledger", "_AccountTile"), ("ledger", "Wordmark")]),
     ("Fields", [("entry_open", "_Field"), ("entry_open", "DateField"), ("entry_open", "MoneyWaySwitch"), ("ledger", "_SearchField")]),
     ("Lists", [("payee_list", "_Autocomplete", [0]), ("category_list", "_Autocomplete", [1]), ("row_category_list", "CategoryMenu", [3])]),
     ("Calendar", [("date_picker", "Calendar")]),
