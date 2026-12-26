@@ -5908,6 +5908,10 @@ class WordsEn extends Words {
   }
 
   @override
+  String get phoneCatchingUp =>
+      'Still getting the latest changes. Balances may change.';
+
+  @override
   String phoneFromMacOn(String date, String time) {
     return 'From your computer $date $time';
   }
@@ -6527,6 +6531,11 @@ class WordsEn extends Words {
   @override
   String get ledgerRestoreMacAsks =>
       'Your Mac asks for the folder next: press Use This Folder.';
+
+  @override
+  String ledgerRestoreNotIncluded(String when) {
+    return 'Changes made after $when aren’t in this file and won’t be brought here.';
+  }
 
   @override
   String get ledgerBringLedgerTitle => 'Bring this ledger here?';
@@ -8777,8 +8786,8 @@ class WordsEn extends Words {
       count,
       locale: localeName,
       other:
-          'The folder’s ledger can be kept. $count entries made on this phone aren’t on a computer yet and would be lost.',
-      one: 'The folder’s ledger can be kept. 1 entry made on this phone isn’t on a computer yet and would be lost.',
+          'The folder’s ledger can be kept. $count entries made on this phone aren’t in it and would be lost.',
+      one: 'The folder’s ledger can be kept. 1 entry made on this phone isn’t in it and would be lost.',
       zero: 'The folder’s ledger can be kept. Nothing made on this phone is lost.',
     );
     return '$_temp0';
@@ -8793,7 +8802,7 @@ class WordsEn extends Words {
 
   @override
   String get phoneApartBodyOther =>
-      'The folder’s ledger can be kept. Changes made on this phone that no computer has taken in yet, such as assigned amounts, would be lost.';
+      'The folder’s ledger can be kept. Changes made on this phone that aren’t in it, such as assigned amounts, would be lost.';
 
   @override
   String phoneApartBodyMore(int count) {
@@ -8801,8 +8810,8 @@ class WordsEn extends Words {
       count,
       locale: localeName,
       other:
-          'The folder’s ledger can be kept. $count entries and other changes made on this phone aren’t on a computer yet and would be lost.',
-      one: 'The folder’s ledger can be kept. 1 entry and other changes made on this phone aren’t on a computer yet and would be lost.',
+          'The folder’s ledger can be kept. $count entries and other changes made on this phone aren’t in it and would be lost.',
+      one: 'The folder’s ledger can be kept. 1 entry and other changes made on this phone aren’t in it and would be lost.',
     );
     return '$_temp0';
   }

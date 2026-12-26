@@ -910,8 +910,15 @@ String _signed(int minor, Currency currency) =>
 /// When the figures came from the computer. Gold once they aren't today's:
 /// older figures look the same as fresh ones otherwise.
 class _FromMac extends StatelessWidget {
-  const _FromMac({required this.made, required this.today});
+  const _FromMac({
+    required this.made,
+    required this.today,
+    this.catchingUp = false,
+  });
   final DateTime made;
+
+  /// The latest changes are still coming ([PhoneSnapshot.catchingUp]).
+  final bool catchingUp;
   final DateTime today;
 
   /// Nothing has come in for more than a day (#765): the owner's phone took
@@ -924,6 +931,13 @@ class _FromMac extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    if (catchingUp) {
+      return Text(
+        t.phoneCatchingUp,
+        key: const ValueKey('from-mac'),
+        style: onest(14, weight: 600),
+      );
+    }
     if (behind(made, today)) {
       return Text(
         t.phoneBehindSince(shortDate(made)),
@@ -2244,7 +2258,11 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                       Text(t.planBudget, style: onest(20, weight: 600)),
                       if (!snapshot.onItsOwn) ...[
                         const SizedBox(height: 4),
-                        _FromMac(made: snapshot.madeAt, today: today),
+                        _FromMac(
+                          made: snapshot.madeAt,
+                          today: today,
+                          catchingUp: snapshot.catchingUp,
+                        ),
                       ],
                     ],
                   ),
@@ -7185,7 +7203,11 @@ class _AccountsScreenState extends State<_AccountsScreen> {
           if (!snapshot.onItsOwn)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _FromMac(made: snapshot.madeAt, today: widget.now()),
+              child: _FromMac(
+                made: snapshot.madeAt,
+                today: widget.now(),
+                catchingUp: snapshot.catchingUp,
+              ),
             ),
           if (data != null && data.balanceSheetAccounts.isNotEmpty) ...[
             _netWorth(t, data, backups: store.backupActs != null),

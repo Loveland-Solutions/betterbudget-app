@@ -1502,6 +1502,11 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('restore-not-included')),
+        findsOneWidget,
+      );
+      await drawing(tester, 'bring_ledger_not_shared');
       await press(find.byKey(const ValueKey('restore-confirm')));
       expect(dialogs.openedOn, isEmpty);
       expect(find.textContaining('Restored the copy from'), findsOneWidget);

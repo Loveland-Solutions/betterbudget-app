@@ -5726,6 +5726,10 @@ class WordsMn extends Words {
   }
 
   @override
+  String get phoneCatchingUp =>
+      'Сүүлийн өөрчлөлтүүдийг авч байна. Үлдэгдэл өөрчлөгдөж магадгүй.';
+
+  @override
   String phoneFromMacOn(String date, String time) {
     return 'Компьютероос $date $time';
   }
@@ -6324,6 +6328,11 @@ class WordsMn extends Words {
   @override
   String get ledgerRestoreMacAsks =>
       'Mac тань дараа нь хавтсыг асууна: «Энэ хавтсыг ашиглах» товчийг дарна уу.';
+
+  @override
+  String ledgerRestoreNotIncluded(String when) {
+    return '$when-с хойш хийсэн өөрчлөлт энэ файлд байхгүй тул энд орж ирэхгүй.';
+  }
 
   @override
   String get ledgerBringLedgerTitle => 'Энэ дэвтрийг энд авчрах уу?';
@@ -8476,7 +8485,7 @@ class WordsMn extends Words {
       count,
       locale: localeName,
       other:
-          'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн $count гүйлгээ компьютерт хараахан ороогүй тул алдагдана.',
+          'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн $count гүйлгээ тэнд ороогүй тул алдагдана.',
       zero: 'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн зүйл алдагдахгүй.',
     );
     return '$_temp0';
@@ -8491,7 +8500,7 @@ class WordsMn extends Words {
 
   @override
   String get phoneApartBodyOther =>
-      'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн, компьютерт хараахан ороогүй өөрчлөлт, жишээ нь оноосон дүн, алдагдана.';
+      'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн, тэнд ороогүй өөрчлөлт, жишээ нь оноосон дүн, алдагдана.';
 
   @override
   String phoneApartBodyMore(int count) {
@@ -8499,7 +8508,7 @@ class WordsMn extends Words {
       count,
       locale: localeName,
       other:
-          'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн $count гүйлгээ болон бусад өөрчлөлт компьютерт хараахан ороогүй тул алдагдана.',
+          'Хавтсан дахь дэвтрийг үлдээж болно. Энэ утсан дээр хийсэн $count гүйлгээ болон бусад өөрчлөлт тэнд ороогүй тул алдагдана.',
     );
     return '$_temp0';
   }

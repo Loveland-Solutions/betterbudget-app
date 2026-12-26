@@ -437,6 +437,17 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   int? get seenOfMine => _seenOfMine;
   int? _seenOfMine;
 
+  /// The last of this computer's own changes the folder's ledger holds: what
+  /// comes after it goes when that ledger takes this one's place. It can be a
+  /// day behind what the others have applied (#865).
+  int get heldOfMine => theirs?.look.applied[_computer] ?? 0;
+
+  /// Whether the change file of the computer that wrote the folder's ledger
+  /// hasn't come down yet, as of the last look: it is always written first,
+  /// and holds what that computer changed since (#865).
+  bool get writerAwaited => _writerAwaited;
+  var _writerAwaited = false;
+
   /// How far the folder's ledger alone can be trusted with this computer's
   /// changes (#865). Kept in `cloud-folder`.
   var _settled = const Settled();
@@ -465,6 +476,12 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
 
   /// Whether this run knows the file in the folder is the one it wrote.
   var _publishedThere = false;
+
+  /// The folder can refuse a file for days (a drive that is full), and each
+  /// try makes the file afresh on this computer first: the looks every few
+  /// seconds don't each try (#865).
+  final _ledgerTries = _Tries(const Duration(hours: 1));
+  final _changesTries = _Tries(const Duration(minutes: 5));
 
   /// The last change in this run's last write of the whole ledger.
   var _putSeq = -1;
@@ -763,6 +780,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     _cancel();
     // After any write under way to the folder it is leaving.
     return _queued(() async {
+      _ledgerTries.clear();
+      _changesTries.clear();
       final before = value;
       final tokenBefore = _token;
       final seenBefore = _seen;
@@ -922,6 +941,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           if (fresh) {
             _mine = null;
             _seen = null;
+            _ledgerTries.clear();
+            _changesTries.clear();
           }
           standing = (await _sync(now)).standing;
         } catch (e) {
@@ -955,6 +976,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// the app's backups first. Throws when it can't be written.
   Future<KeptMine> keepMine(DateTime now) => _queued(() async {
     final path = value.path!;
+    _ledgerTries.clear();
+    _changesTries.clear();
     // On change files, "keep this computer's" is a choice over everything
     // the others changed that isn't here: each of their rows is written
     // down as changed from their version to this computer's, so they take
@@ -1092,6 +1115,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         throw FolderMovedOn();
       }
       _seen = null;
+      _ledgerTries.clear();
       final there = await io.stat(path, fileName) == null
           ? null
           : await _read(path);
@@ -1548,6 +1572,17 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       if (seenOfMine == null || had < seenOfMine) seenOfMine = had;
     }
     _seenOfMine = seenOfMine;
+    final writer = theirs.savedBy;
+    final wrote = theirs.applied[writer] ?? 0;
+    // Not for ever: the file may have been taken out of the folder.
+    _writerAwaited =
+        now.difference(theirs.savedAt ?? found.modified) <= awayAfter &&
+        writer != null &&
+        writer != me &&
+        wrote > 0 &&
+        !files.any(
+          (f) => f.header.computer == writer && f.header.lastSeq >= wrote,
+        );
     var held = false;
     // The folder's ledger doesn't hold another's changes up to its cut: the
     // one kind of [held] the catch-up below can't go past.
@@ -1956,6 +1991,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       return;
     }
     _name ??= await access.computerName();
+    _changesTries.start(now);
     final bytes = await writeChangeFile(
       io,
       path,
@@ -1973,6 +2009,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       await db.changesSince(0),
       scratch: await _scratch(),
     );
+    _changesTries.clear();
     final told = max(_publishedSeq, _putSeq);
     final more = told >= 0 && state.lastSeq > told;
     _publishedSeq = state.lastSeq;
@@ -2713,6 +2750,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     final db = backups.db;
     final dir = await backups.folder();
     if (dir == null) throw StateError('No database file to copy');
+    _ledgerTries.start(now);
     await dir.create(recursive: true);
     final computer = await _computerId();
     _name ??= await access.computerName();
@@ -2748,6 +2786,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         if (stat == null ||
             stat.modified != expected.modified ||
             stat.size != expected.size) {
+          _ledgerTries.clear();
           throw _FolderFileMoved();
         }
       }
@@ -2769,6 +2808,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         rethrow;
       }
       _writingMark = false;
+      _ledgerTries.clear();
       _ledgerNow = false;
       _putSeq = (await db.syncState()).lastSeq;
       _seen = null;
@@ -2791,6 +2831,38 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     loaded.dispose();
     super.dispose();
   }
+}
+
+/// Spaces out the tries of a write that keeps failing: a minute after the
+/// first, then twice as long each time, up to [most].
+class _Tries {
+  _Tries(this.most);
+  final Duration most;
+  DateTime? _last;
+  var _failed = 0;
+
+  /// Throws [_TooSoon] when the last try failed a moment ago. Counted as
+  /// failed until [clear].
+  void start(DateTime now) {
+    if (_last case final last?) {
+      final wait = Duration(minutes: 1 << min(_failed - 1, 10));
+      if (now.difference(last).abs() < (wait < most ? wait : most)) {
+        throw _TooSoon();
+      }
+    }
+    _last = now;
+    _failed++;
+  }
+
+  void clear() {
+    _last = null;
+    _failed = 0;
+  }
+}
+
+class _TooSoon implements Exception {
+  @override
+  String toString() => 'tried a moment ago';
 }
 
 /// The folder's file changed between being read and being written over.

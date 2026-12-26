@@ -10,6 +10,7 @@ import 'package:betterbudget/data/change_file.dart';
 import 'package:betterbudget/data/cloud_folder.dart';
 import 'package:betterbudget/domain/combine.dart' show Pick;
 import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/data/folder_io.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/ledger_seal.dart';
 import 'package:betterbudget/domain/ledger.dart';
@@ -45,6 +46,21 @@ class _Access extends FolderAccess {
 
   @override
   Future<String> computerName() async => name;
+}
+
+/// A folder with no room for the whole ledger while [full].
+class _FullDrive extends DirectoryFolderIo {
+  var full = false;
+  var refused = 0;
+
+  @override
+  Future<void> write(String folder, String name, List<int> bytes) async {
+    if (full && name == CloudFolder.fileName) {
+      refused++;
+      throw const FileSystemException('No space left on device');
+    }
+    await super.write(folder, name, bytes);
+  }
 }
 
 /// One computer: its own ledger file, backups and folder setting.
@@ -2029,6 +2045,36 @@ void main() {
         }
       }
       expect(await folderLedger().readAsBytes(), still);
+    });
+
+    test('a folder that refuses the ledger isn’t tried at every look, and is '
+        'written once it takes it (#865)', () async {
+      await dayOldLedger();
+      final io = _FullDrive();
+      final cloud = CloudFolder(
+        mac.backups,
+        access: _Access('The desk Mac'),
+        io: io,
+      );
+      addTearDown(cloud.dispose);
+      final late = monday.add(const Duration(days: 2));
+      await cloud.load(tuesday);
+      io.full = true;
+      // Four looks a minute for three hours.
+      for (var i = 0; i < 720; i++) {
+        expect(
+          await cloud.check(late.add(Duration(seconds: 15 * i))),
+          FolderStanding.failing,
+        );
+      }
+      expect(io.refused, inInclusiveRange(5, 10));
+      io.full = false;
+      final after = late.add(const Duration(hours: 5));
+      expect(await cloud.check(after), FolderStanding.ok);
+      expect(
+        (await lookAtLedger(folderLedger(), null)).digest,
+        (await mac.db.sealState()).digest,
+      );
     });
 
     test('a computer set up from a day-old ledger has today’s purchases and '

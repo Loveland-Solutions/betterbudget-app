@@ -11317,6 +11317,20 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                                     height: 1.4,
                                   ),
                                 ),
+                                if (!_keep) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    t.ledgerRestoreNotIncluded(
+                                      '${fullDate(made)} ${two(made.hour)}:${two(made.minute)}',
+                                    ),
+                                    key: const ValueKey('restore-not-included'),
+                                    style: onest(
+                                      13,
+                                      color: Mid.ink2,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
