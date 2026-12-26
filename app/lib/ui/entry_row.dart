@@ -185,7 +185,9 @@ class EditInitial {
            : r.date,
        plannedDate = r.date,
        confirming = confirmingOn != null,
-       payee = r.kind == RowKind.simple ? r.payee : (r.txnPayee ?? ''),
+       payee = r.kind == RowKind.simple
+           ? r.payName ?? r.payee
+           : (r.txnPayee ?? ''),
        memo = r.memo,
        category = switch (r.kind) {
          RowKind.transfer => '→ ${r.payee}',

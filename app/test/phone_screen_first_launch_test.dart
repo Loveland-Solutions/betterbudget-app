@@ -1050,7 +1050,7 @@ void main() {
       await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
       const says =
           'This transaction wasn’t saved because the phone couldn’t store '
-          'it. Tap Save again.';
+          'it. Try again.';
       expect(find.text(says), findsOneWidget);
       expect(find.textContaining('Saved'), findsNothing);
       // Nothing waits: it would be gone once the app closed.

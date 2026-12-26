@@ -1,5 +1,9 @@
-# Runs `flutter analyze` and `flutter test` on every pull request that touches the
-# app, and by hand from the Actions tab. No Flutter cache: each pull request's ref
+# Runs `flutter analyze` and `flutter test`, only when started by hand: from the
+# Actions tab (Check, Run workflow, pick a branch), or
+#   gh api -X POST repos/Loveland-Solutions/betterbudget-app/actions/workflows/check.yml/dispatches -f ref=main
+# It doesn't run on a push or a pull request (owner, 2026-12-26: "I don't even want
+# the github pipeline to run every time"). Start it once on main before a version
+# goes on the owner's Mac or to a store. No Flutter cache: each pull request's ref
 # kept its own 1.8 GB copy when the Windows build ran here (#205), and the download
 # takes about a minute.
 #
@@ -14,16 +18,12 @@
 name: Check
 
 on:
-  pull_request:
-    paths:
-      - 'app/**'
-      - '.github/workflows/check.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A new push to the same pull request stops the run still going for the old one.
+# Starting it again on the same branch stops the run still going there.
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true

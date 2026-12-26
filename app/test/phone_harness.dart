@@ -533,6 +533,8 @@ class ActingSource {
             return _after();
           },
         );
+      case PhoneAskIncome():
+        return actOnAskIncome(db, act, now(), _after);
       case PhoneSetSpan():
         return actOnSpan(db, act, _after);
       case PhoneSetPrefs():

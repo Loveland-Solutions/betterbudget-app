@@ -1118,6 +1118,35 @@ void main() {
     ledger = await phone.db!.loadLedger();
     expect(row().payScheduleId, pay);
     expect(incomeAsked(ledger, row(), today: tuesday), isEmpty);
+
+    // Picked again, it is asked again (#900). Its payday has gone by, so
+    // nothing waits on it.
+    List<DateTime> coming() => [
+      for (final r in ledger.registerFor(checking).scheduled)
+        if (r.payScheduleId == pay) r.date,
+    ];
+    final after = coming();
+    final again = await phone.actOnRow(
+      PhoneAskIncome(row().txnId, checking),
+      tuesday,
+    );
+    ledger = await phone.db!.loadLedger();
+    expect(row().payScheduleId, isNull);
+    expect(incomeFrom(ledger, row()), pay);
+    expect(
+      incomeAsked(ledger, row(), today: tuesday).single.payday,
+      asked.payday,
+    );
+    expect(coming(), after);
+    await again.undo();
+    ledger = await phone.db!.loadLedger();
+    expect(row().payScheduleId, pay);
+    expect(coming(), after);
+    await again.redo();
+    ledger = await phone.db!.loadLedger();
+    expect(row().payScheduleId, isNull);
+    await again.undo();
+
     await said.undo();
     ledger = await phone.db!.loadLedger();
     expect(row().payScheduleId, isNull);
@@ -1129,6 +1158,14 @@ void main() {
       }),
       tuesday,
     );
+    // Extra money can be asked about again too.
+    final extra = await phone.actOnRow(
+      PhoneAskIncome(row().txnId, checking),
+      tuesday,
+    );
+    ledger = await phone.db!.loadLedger();
+    expect(incomeAsked(ledger, row(), today: tuesday), hasLength(1));
+    await extra.undo();
     await phone.look(drive.path, tuesday);
     await mac.check(tuesday);
     await mac.bringIn(tuesday);

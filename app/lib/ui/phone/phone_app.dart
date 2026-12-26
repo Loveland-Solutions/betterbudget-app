@@ -66,6 +66,7 @@ import '../../data/phone_sync.dart'
         PhoneNews,
         PhoneNoBill,
         PhoneNoPay,
+        PhoneAskIncome,
         PhoneExpectedPaycheck,
         PhoneNotIt,
         PhoneNotTheBill,

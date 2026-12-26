@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-26** · version 0.211.1 · schema v29 · 2047 tests pass
+**Last updated: 2026-12-26** · version 0.212.0 · schema v29 · 2144 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -18,7 +18,7 @@ Money moves only between accounts in one currency (#926, 0.211.0, the owner's pi
 
 The app has one budget (#933, 0.212.0, the owner's pick, 2026-12-26). A ledger with more is asked about each extra one as it opens: move it into the first, or delete it, after a copy in Backups, with Undo (ADR 0004, "One budget"). Next: update every device before answering, since an older version doesn't settle the figures as it moves a budget; the Mongolian words wait for Tanan (#90).
 
-Income typed by hand is asked about (#877, 0.209.0, the owner's pick, 2026-12-26): "Is this your expected paycheck, or extra money?", with **Extra money** and **Expected paycheck, 09.25** in place of Add, or of Save on the phone. The paycheck takes its payday's place and is counted once; extra money is counted on top and still says who it's from. A row marked as Income is asked about too, and income typed ahead earlier once, on its row (ADR 0004, "Expected paycheck, or extra money?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
+Income typed by hand is asked about (#877, 0.209.0, the owner's pick, 2026-12-26): "Is this your expected paycheck, or extra money?", with **Extra money** and **Expected paycheck, 09.25** in place of Add, or of Save on the phone. The paycheck takes its payday's place and is counted once; extra money is counted on top and still says who it's from. A row marked as Income is asked about too, and income typed ahead earlier once, on its row; since 0.212.0 (#900, #923) also income in a bank file, the phone can change an answer, and nothing is expected before First payday (ADR 0004, "Expected paycheck, or extra money?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
 With its storage full, a phone says over Save that the transaction, count or category wasn't saved, and what was typed stays to try again (#298, 0.207.3, 2026-12-25; ADR 0004, "A phone with full storage says the entry wasn't saved"). Next: the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
@@ -255,10 +255,9 @@ session loses the statement balance.
 - **If tests stall** (widget tests time out with the CPU idle), look for leftover
   `flutter_tester` or `dart pub get` processes (`ps -ax | grep -E "flutter|dart"`), then
   restart the Mac.
-- **Checks on GitHub:** `.github/workflows/check.yml` runs analyze and test on each pull
-  request touching `app/`, the tests that compare pictures on one Mac and
-  the rest on Linux and on Windows, not required for merging (MAP.md "Checks on
-  GitHub").
+- **Checks on GitHub:** `.github/workflows/check.yml` runs analyze and every test, only
+  when started by hand: once before a version goes on the owner's Mac or to a store,
+  never for a pull request (CLAUDE.md "Checks"; MAP.md "Checks on GitHub").
 - **The logo** and the Savings pictures are made by `assets/logo/prepared/prepare.py` from
   the owner's five vectors in `assets/logo/Images/`; the rest of that folder is on the
   owner's Mac only, not in git.

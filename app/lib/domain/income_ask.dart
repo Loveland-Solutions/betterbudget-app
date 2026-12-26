@@ -1,5 +1,6 @@
 import 'ledger.dart';
 import 'pay.dart';
+import 'sync.dart' show MadeHow;
 
 // "Is this your expected paycheck, or extra money?" (owner, 2026-12-26:
 // "This should take the guess work out of it. If they enter anything under
@@ -54,6 +55,12 @@ DateTime? saidPayday(Map<String, String> prefs, int txnId) =>
       final key? => parseDateKey(key),
       null => null,
     };
+
+/// Whether [row] is a paycheck the person typed ahead for a payday, not the
+/// app's own payday, which keeps its day too once it is dated far from it
+/// (#910).
+bool typedAhead(Map<String, String> prefs, RegisterRow row) =>
+    row.madeHow != MadeHow.scheduled && saidPayday(prefs, row.txnId) != null;
 
 /// The payday [row], a paycheck of [pay], is: the one it was said to be,
 /// else the nearest to its date. Said before the pay's days were changed, it
@@ -121,10 +128,13 @@ List<IncomeChoice> incomeChoices(
               if (ahead)
                 for (final r in register.scheduled)
                   if (r.payScheduleId == p.id && r.txnId != but)
-                    if (saidPayday(data.prefs, r.txnId) case final said?)
-                      p.plannedFor(said),
+                    if (typedAhead(data.prefs, r)) paydayOf(data, p, r),
             };
-            final near = p.plannedFor(date, paid: amount);
+            var near = p.plannedFor(date, paid: amount);
+            // Not one that isn't coming: the first payday is later.
+            if (p.beforeFirst(near) && !near.isBefore(dateOnly(today))) {
+              near = p.comingAfter(near);
+            }
             if (!ahead && near != dateOnly(date)) {
               // Pay that comes late is the late one's, not the next's.
               final late = [
@@ -137,7 +147,7 @@ List<IncomeChoice> incomeChoices(
               if (late.isNotEmpty) return late.last;
             }
             if (!came.contains(near)) return near;
-            final next = p.nextAfter(near);
+            final next = p.comingAfter(near);
             return next == payNever || came.contains(next) ? null : next;
           }()
           case final payday?)
@@ -173,6 +183,19 @@ List<IncomeChoice> incomeAsked(
   );
 }
 
+/// The earliest of [ids], rows a bank file brought into [accountId], that
+/// asks whether it is the paycheck; null when none does.
+RegisterRow? firstAsked(
+  LedgerData data,
+  int accountId,
+  List<int> ids,
+  DateTime today,
+) => ([
+  for (final r in data.registerFor(accountId).posted)
+    if (ids.contains(r.txnId) && incomeAsked(data, r, today: today).isNotEmpty)
+      r,
+]..sort((a, b) => a.date.compareTo(b.date))).firstOrNull;
+
 /// [rows] scheduled in an account, without income still to be asked about:
 /// it may be the paycheck already expected, and counting both would show
 /// more money than there is.
@@ -202,9 +225,14 @@ List<RegisterRow> withoutMaybeIn(
   }
   final maybe = <(int, DateTime)>{};
   for (final r in data.registerFor(accountId).posted) {
-    final asked = incomeAsked(data, r, today: today);
-    if (asked.isEmpty) continue;
-    final most = asked.reduce(
+    final all = incomeAsked(data, r, today: today);
+    if (all.isEmpty) continue;
+    // A pay that hasn't started when the money came is the less likely.
+    final begun = [
+      for (final c in all)
+        if (!c.pay.beforeFirst(c.pay.plannedFor(r.date, paid: r.amount))) c,
+    ];
+    final most = (begun.isEmpty ? all : begun).reduce(
       (a, b) => b.pay.amountOn(b.payday) > a.pay.amountOn(a.payday) ? b : a,
     );
     maybe.add((most.pay.id, most.payday));

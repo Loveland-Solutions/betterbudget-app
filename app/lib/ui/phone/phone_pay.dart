@@ -476,7 +476,7 @@ class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
       day1: shape.day1,
       day2: shape.day2,
       weeks: shape.weeks,
-      anchor: shape.anchor,
+      anchor: _existing?.firstKept(plan, widget.today) ?? shape.anchor,
       repeat: shape.repeat,
       weekend: plan.weekend,
     ));
@@ -518,7 +518,7 @@ class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
         if (_data.plans[c.id]?.payScheduleId == p.id) c,
     ];
     final title = payTitle(t, _data, p);
-    final next = p.nextAfter(widget.today);
+    final next = p.comingAfter(widget.today);
     final money = formatShort(
       p.amountOn(next == payNever ? widget.today : next),
       currency: _currency,
@@ -832,7 +832,7 @@ class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
     if (problem != null) return _tried ? problem : null;
     final preview = _preview(t);
     if (preview == null) return null;
-    final next = preview.nextAfter(widget.today);
+    final next = preview.comingAfter(widget.today);
     if (next == payNever) return null;
     String money(int v) => formatShort(v, currency: _currency);
     final date = sayFullDate(t, next);

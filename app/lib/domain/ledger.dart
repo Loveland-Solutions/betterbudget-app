@@ -416,6 +416,7 @@ class RegisterRow {
     required this.categoryId,
     required this.splitLines,
     this.txnPayee,
+    this.payName,
     this.lockedIn,
     this.reconciledOn,
     this.latestReconcile = false,
@@ -532,6 +533,10 @@ class RegisterRow {
   /// transfer is the other account.
   final String? txnPayee;
 
+  /// A payday still scheduled with nobody it is from: what the person named
+  /// the pay, which the row shows (owner, 2026-12-26).
+  final String? payName;
+
   /// A transfer reconciled on the other account's side: this side can still
   /// be cleared, but not edited or deleted. Names that account.
   final String? lockedIn;
@@ -603,6 +608,7 @@ class RegisterRow {
     otherAccountId: otherAccountId,
     splitLines: splitLines,
     txnPayee: txnPayee,
+    payName: payName,
     lockedIn: lockedIn,
     reconciledOn: reconciledOn,
     latestReconcile: latestReconcile,
@@ -650,6 +656,7 @@ class RegisterRow {
         otherAccountId: otherAccountId,
         splitLines: splitLines,
         txnPayee: txnPayee,
+        payName: payName,
         lockedIn: lockedIn,
         reconciledOn: reconciledOn,
         latestReconcile: latestReconcile,
@@ -695,6 +702,7 @@ class RegisterRow {
     otherAccountId: otherAccountId,
     splitLines: splitLines,
     txnPayee: txnPayee,
+    payName: payName,
     lockedIn: lockedIn,
     reconciledOn: reconciledOn,
     latestReconcile: latestReconcile,
@@ -2659,6 +2667,9 @@ class LedgerData {
       otherAccountId: otherAccountId,
       splitLines: lines,
       txnPayee: t.payee,
+      payName: t.scheduled && (t.payee ?? '').isEmpty
+          ? _schedulesById[t.payScheduleId]?.name
+          : null,
       incomeCategory: incomeCategory,
       otherClosed: otherClosed,
       deletedOther: deletedOther,
