@@ -953,8 +953,10 @@ class Budget {
     // are in the same currency: the payment is budgeted like rent, and what's
     // owed is the Savings page's business.
     final loans = <int, int>{};
+    // A deleted card that was paid off counts as it did (#890).
+    bool gone(AccountInfo a) => a.deleted && !data.paidOffCards.contains(a.id);
     for (final a in data.accounts.values) {
-      if (a.deleted || !a.isOwed) continue;
+      if (gone(a) || !a.isOwed) continue;
       final c = loanCategory(data, a.id);
       if (c != null &&
           envelopes.contains(c) &&
@@ -1015,8 +1017,7 @@ class Budget {
     final owing = [
       ...loans.keys,
       for (final a in data.accounts.values)
-        if (a.isOwed && !a.deleted && !isLongLoan(a) && loans[a.id] == null)
-          a.id,
+        if (a.isOwed && !gone(a) && !isLongLoan(a) && loans[a.id] == null) a.id,
     ];
     for (final loan in owing) {
       final c = data.accounts[loan]!.currency;
@@ -1024,7 +1025,7 @@ class Budget {
       if (starts == null) continue;
       var owed = 0;
       final paid = <({DateTime d, int id, int amount})>[];
-      for (final t in data.txns) {
+      for (final t in data.txnsWithPaidOffCards) {
         if (t.scheduled) continue;
         final d = dateOnly(t.date);
         // An opening balance is owed from before, whatever day it's dated:
@@ -1202,7 +1203,7 @@ class Budget {
       for (final x in t.entries) {
         final a = data.accounts[x.accountId];
         if (a == null) continue;
-        if (a.deleted) {
+        if (gone(a)) {
           // Spent all the same, with no category left to hold it.
           if (a.type == AccountType.expense) {
             tally(looseBefore, looseIn, x.currency, d, x.amount, out: true);
@@ -3270,7 +3271,7 @@ typedef _Openings =
 _Openings _openings(LedgerData data) {
   final openings =
       <int, ({DateTime dated, DateTime day, Map<int, int> taken})>{};
-  for (final t in data.txns) {
+  for (final t in data.txnsWithPaidOffCards) {
     if (t.scheduled || !_isOpening(data, t)) continue;
     final day = dateOnly(t.date);
     for (final e in t.entries) {

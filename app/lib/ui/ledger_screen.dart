@@ -3399,13 +3399,42 @@ class _LedgerScreenState extends State<LedgerScreen>
       row.txnId,
       _openingsToPutBack(row.txnId, before, after),
     );
+    // Made a transfer to an account whose opening balance already counts it:
+    // offered as for one that's typed (#890, the owner's pick, 2026-12-26).
+    // The row's own account was asked about when the row came in, and so was
+    // a bank row there that this one joined.
+    final held =
+        joined == null &&
+            to != null &&
+            to.isBalanceSheet &&
+            to.id != row.accountId &&
+            to.id != row.otherAccountId &&
+            d.splits == null &&
+            !d.date.isAfter(today) &&
+            _data?.openingTook(to.id, row.txnId) == null
+        ? _data?.openingHolding(to.id, d.date)
+        : null;
     final also = billsOwedWords(t, _data, owed);
     _did(
       t.ledgerEdited(name),
       undo: pair.undo,
       redo: pair.redo,
       detail: kept == null ? null : d.payee,
-      more: kept?.more ?? back.more,
+      more:
+          kept?.more ??
+          back.more ??
+          (held == null
+              ? null
+              : (
+                  label: t.ledgerTakeOutOfOpening,
+                  onTap: () => _takeOutOfOpening(d.date, [
+                    (
+                      accountId: to!.id,
+                      amount: _onAccount(after, to.id),
+                      opening: held,
+                    ),
+                  ], row.txnId),
+                )),
       // Whole clauses joined by " · ", as every toast is.
       message: [
         nowScheduled
@@ -3425,6 +3454,12 @@ class _LedgerScreenState extends State<LedgerScreen>
           ),
         ...also,
         ...back.said,
+        if (held != null)
+          t.ledgerOpeningOfCountsIt(
+            to!.name,
+            _accountMoney(to.id, held.amount),
+            sayDate(t, held.date),
+          ),
       ].join(' · '),
     );
     _light(row.txnId);

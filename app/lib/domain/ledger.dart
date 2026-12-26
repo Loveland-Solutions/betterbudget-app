@@ -1491,6 +1491,7 @@ class LedgerData {
     this.payeeRules = const [],
     this.stoppedPaySchedules = const [],
     this.prefs = const {},
+    this.deletedWithCards = const [],
     this.budgetAmounts = const [],
     List<CategoryPlan> plans = const [],
     this.paidFrom = const {},
@@ -1590,7 +1591,7 @@ class LedgerData {
       ]);
     }
 
-    final viewTxns = [
+    List<TxnData> viewed(List<TxnData> txns) => [
       for (final t in txns)
         if (t.entries.any((e) => owned(accounts[e.accountId])))
           if (betweenBudgets(t))
@@ -1603,6 +1604,7 @@ class LedgerData {
                 if (kept(accounts[e.accountId])) e,
             ]),
     ];
+    final viewTxns = viewed(txns);
     final loose = viewTxns.any(
       (t) => t.entries.any((e) => e.accountId == notYetCategorizedId),
     );
@@ -1620,6 +1622,7 @@ class LedgerData {
           ),
       ],
       txns: viewTxns,
+      deletedWithCards: viewed(deletedWithCards),
       reconciliations: [
         for (final r in reconciliations)
           if (owned(accounts[r.accountId])) r,
@@ -1715,6 +1718,7 @@ class LedgerData {
   LedgerData withPlan(int categoryId, CategoryPlan? plan) => LedgerData(
     accounts: accounts.values.toList(),
     txns: txns,
+    deletedWithCards: deletedWithCards,
     reconciliations: reconciliations,
     paySchedules: paySchedules,
     payeeRules: payeeRules,
@@ -1736,6 +1740,7 @@ class LedgerData {
   LedgerData withPrefs(Map<String, String> more) => LedgerData(
     accounts: accounts.values.toList(),
     txns: txns,
+    deletedWithCards: deletedWithCards,
     reconciliations: reconciliations,
     paySchedules: paySchedules,
     payeeRules: payeeRules,
@@ -1758,6 +1763,7 @@ class LedgerData {
   ) => LedgerData(
     accounts: accounts.values.toList(),
     txns: txns,
+    deletedWithCards: deletedWithCards,
     reconciliations: reconciliations,
     paySchedules: paySchedules,
     payeeRules: payeeRules,
@@ -1785,6 +1791,7 @@ class LedgerData {
       category,
     ],
     txns: txns,
+    deletedWithCards: deletedWithCards,
     reconciliations: reconciliations,
     paySchedules: paySchedules,
     payeeRules: payeeRules,
@@ -1817,6 +1824,7 @@ class LedgerData {
           a,
     ],
     txns: txns,
+    deletedWithCards: deletedWithCards,
     reconciliations: reconciliations,
     paySchedules: paySchedules,
     payeeRules: payeeRules,
@@ -1850,6 +1858,7 @@ class LedgerData {
   LedgerData withAmounts(List<BudgetAmount> more) => LedgerData(
     accounts: accounts.values.toList(),
     txns: txns,
+    deletedWithCards: deletedWithCards,
     reconciliations: reconciliations,
     paySchedules: paySchedules,
     payeeRules: payeeRules,
@@ -1868,6 +1877,7 @@ class LedgerData {
   LedgerData viewedBy(PaySchedule? schedule) => LedgerData(
     accounts: accounts.values.toList(),
     txns: txns,
+    deletedWithCards: deletedWithCards,
     reconciliations: reconciliations,
     paySchedules: [
       for (final p in paySchedules) p.withDefinesPeriod(p.id == schedule?.id),
@@ -1884,7 +1894,48 @@ class LedgerData {
 
   final Map<int, AccountInfo> accounts;
   final List<TxnData> txns;
+
+  /// The rows that were deleted with a credit card or loan, as the ledger
+  /// keeps them. They show nowhere; [paidOffCards]' still count as spent.
+  final List<TxnData> deletedWithCards;
   final List<Reconciliation> reconciliations;
+
+  /// Deleted cards that owed nothing: what was bought on them was paid for
+  /// out of the bank, so it still counts as spent, and their payments count
+  /// as they did (#890, the owner's pick, 2026-12-26). One that still owed,
+  /// or that nothing was bought on, counts nowhere, as before.
+  late final Set<int> paidOffCards = () {
+    if (deletedWithCards.isEmpty) return const <int>{};
+    final held = <int, int>{};
+    final bought = <int>{};
+    for (final t in [...txns, ...deletedWithCards]) {
+      if (t.scheduled) continue;
+      final spent = t.entries.any(
+        (e) =>
+            e.amount > 0 && accounts[e.accountId]?.type == AccountType.expense,
+      );
+      for (final e in t.entries) {
+        final a = accounts[e.accountId];
+        if (a == null || !a.deleted || !a.isOwed) continue;
+        held[a.id] = (held[a.id] ?? 0) + e.amount;
+        if (e.amount < 0 && spent) bought.add(a.id);
+      }
+    }
+    return {
+      for (final id in bought)
+        if (held[id]! >= 0) id,
+    };
+  }();
+
+  /// [txns], and [paidOffCards]' own rows with them: what the budget and
+  /// Reports count from.
+  late final List<TxnData> txnsWithPaidOffCards = paidOffCards.isEmpty
+      ? txns
+      : [
+          ...txns,
+          for (final t in deletedWithCards)
+            if (t.entries.any((e) => paidOffCards.contains(e.accountId))) t,
+        ];
 
   /// [accountId]'s opening balance when a row dated [date] is one it
   /// already holds (owner, 2026-10-23): on or before the day the balance
@@ -2408,7 +2459,7 @@ class LedgerData {
   /// exchange that [exchangeSpends] has its side through the exchange, in
   /// the currency the money leaves, under the category picked instead.
   late final List<TxnData> countedTxns = [
-    for (final t in txns)
+    for (final t in txnsWithPaidOffCards)
       if (exchangeSpends(t)) _spentExchange(t) else t,
   ];
 

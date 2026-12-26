@@ -4618,6 +4618,11 @@ Settled in the comb's follow-ups (2026-10-24):
   account's opening balance is offered too: one button, "Take it out of both
   opening balances" when both hold it, each account named in the popup, one
   undo (#261).
+- **A row changed to a transfer** later, a bank file's or a typed one, gets the
+  same offer for the account it now goes to ("Okay", 2026-12-26, #890): cash
+  taken out before the cash was counted was in Cash twice. Its own account was
+  asked about when the row came in, and so was a bank row there that it joined,
+  so neither is asked again.
 - **Putting it back.** The rows taken out of an opening balance are kept
   with it, each with the amount taken out (`opening.taken.<account>`, by the
   balance's row; an import's rows too), so a popup missed on the way doesn't
@@ -10959,3 +10964,17 @@ to fix first: "Fix them, and payments already waiting".
   as a month has.
 - **Undo on another page is that page's (#907).** With the empty next row left open on
   Ledger, ⌘Z in a field elsewhere deleted the last transaction.
+
+## A deleted card's purchases still count as spent (2026-12-26, #890)
+
+₮800,000 in the bank, ₮300,000 of food bought on Visa, Visa paid off, then deleted: the
+bank held ₮500,000 and the budget ₮800,000, as Left to assign or in Food. Asked whether
+what was bought should still count as spent, **the owner said yes**. **Rejected:** taking
+the payment off Left to assign and giving Food its money back.
+
+- Food, Left to assign, Reports and a payment category stay as they were before the card
+  was deleted (`LedgerData.paidOffCards`). Its rows show nowhere, as before.
+- Only a card that owed nothing, with something bought on it. A row deleted by itself
+  before the card stays deleted: a card and its rows are marked at one moment.
+- Budgets where such a card was deleted earlier change when the new version opens. The
+  question said so.

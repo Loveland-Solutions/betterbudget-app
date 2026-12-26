@@ -713,6 +713,144 @@ void main() {
     });
   });
 
+  group('a deleted card that was paid off (#890)', () {
+    late int visa;
+    const bought = 30000000;
+    Future<void> card({int owed = 0}) async {
+      visa = await db.createAccount(name: 'Visa', type: AccountType.liability);
+      if (owed > 0) {
+        await db.postOpeningBalance(
+          accountId: visa,
+          date: today,
+          balance: -owed,
+        );
+      }
+    }
+
+    Future<int> buy() => db.postSimple(
+      accountId: visa,
+      date: DateTime(2026, 11, 4),
+      today: DateTime(2026, 11, 6),
+      payee: 'Shop',
+      counterAccountId: food,
+      amount: -bought,
+    );
+
+    Future<void> pay(int amount) => db.postTransaction(
+      date: DateTime(2026, 11, 5),
+      lines: [
+        (accountId: bank, amount: -amount, cleared: Cleared.cleared),
+        (accountId: visa, amount: amount, cleared: Cleared.cleared),
+      ],
+    );
+
+    Future<(int, int?)> counted() async {
+      final b = Budget.of(
+        await load(),
+        start: began,
+        end: DateTime(2026, 11, 30),
+        today: today,
+      );
+      return (b.notAssigned, b.lines[food]?.left);
+    }
+
+    for (final given in [0, bought]) {
+      test('its purchases still count, with $given assigned, and through '
+          'undo', () async {
+        await opening();
+        await card();
+        await finish();
+        if (given > 0) {
+          await db.setBudgetAmount(food, began, DateTime(2026, 11, 30), given);
+        }
+        await buy();
+        await pay(bought);
+        final before = await counted();
+        expect(before, (50000000, given - bought));
+        final gone = await db.deleteAccount(visa);
+        expect(await counted(), before);
+        expect((await load()).categoryTotals(food), {c: bought});
+        // Nothing of it shows as a row.
+        expect(
+          (await load()).txns.where(
+            (t) => t.entries.any((e) => e.accountId == food),
+          ),
+          isEmpty,
+        );
+        await db.undeleteAccount(gone);
+        expect(await counted(), before);
+      });
+    }
+
+    test('what it owed at setup still counts as paid', () async {
+      await opening();
+      await card(owed: 10000000);
+      await finish();
+      await buy();
+      await pay(bought + 10000000);
+      final before = await counted();
+      expect(before.$1, 40000000);
+      await db.deleteAccount(visa);
+      expect(await counted(), before);
+    });
+
+    test('its payment category keeps what it paid', () async {
+      await opening();
+      await card(owed: 10000000);
+      final pays = await db.createCategory('Visa payment');
+      await db.setPreference('${BudgetKeys.loanPrefix}$visa', '$pays');
+      await finish();
+      await buy();
+      await pay(bought + 10000000);
+      Future<int?> left() async => Budget.of(
+        await load(),
+        start: began,
+        end: DateTime(2026, 11, 30),
+        today: today,
+      ).lines[pays]?.left;
+      final before = (await counted(), await left());
+      expect(before.$2, -10000000);
+      await db.deleteAccount(visa);
+      expect((await counted(), await left()), before);
+    });
+
+    test('a row deleted by itself before the card stays deleted', () async {
+      await opening();
+      await card();
+      await finish();
+      await buy();
+      final mistake = await buy();
+      await pay(bought);
+      await db.softDeleteMany([mistake]);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final before = await counted();
+      await db.deleteAccount(visa);
+      expect(await counted(), before);
+    });
+
+    test('one that still owed counts as it did before', () async {
+      await opening();
+      await card();
+      await finish();
+      await buy();
+      await db.deleteAccount(visa);
+      expect(await counted(), (80000000, 0));
+    });
+
+    test('in another budget, that budget keeps it', () async {
+      await opening();
+      await finish();
+      final business = await db.createBudget('Business');
+      await card();
+      await buy();
+      await pay(bought);
+      final before = (await pool()).notAssigned;
+      await db.deleteAccount(visa);
+      expect((await pool()).notAssigned, before);
+      expect((await pool(budget: business)).notAssigned, 0);
+    });
+  });
+
   group('set up with nothing in the accounts', () {
     Future<void> paid() async {
       final row = await db.createAccount(name: 'TDB', type: AccountType.asset);
