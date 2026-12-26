@@ -1362,7 +1362,7 @@ class Budget {
         } else if (uncategorized.contains(a.id)) {
           // Money in there is said beside Income and isn't counted until
           // it's filed; money out was spent, whatever it turns out to be.
-          if (within(d) && x.amount < 0) {
+          if (within(d) && x.amount < 0 && !_betweenOwn(data, t, d)) {
             cameInUncategorized[x.currency] =
                 (cameInUncategorized[x.currency] ?? 0) - x.amount;
           }
@@ -3234,11 +3234,15 @@ PeriodPay periodPay(
   final tied = _payTied(data, start: start, end: end);
   for (final p in data.paySchedules) {
     final c = data.accounts[p.accountId]?.currency ?? Currency.mnt;
-    var all = 0, ahead = 0;
+    var all = 0, ahead = 0, came = tied[p.id] ?? 0;
     var d = p.nextAfter(DateTime(start.year, start.month, start.day - 1));
     for (var i = 0; i < 40 && !d.isAfter(end); i++) {
-      all += p.amountOn(d);
-      if (!d.isBefore(day)) ahead += p.amountOn(d);
+      // Before the first payday nothing is coming; pay that came is counted.
+      if (came > 0 || !p.beforeFirst(d)) {
+        came -= p.amountOn(d);
+        all += p.amountOn(d);
+        if (!d.isBefore(day)) ahead += p.amountOn(d);
+      }
       d = p.nextAfter(d);
     }
     expected[c] = (expected[c] ?? 0) + all;
@@ -3292,6 +3296,10 @@ List<Payday> paydaysIn(
     var came = tied[p.id] ?? 0;
     var d = p.nextAfter(DateTime(start.year, start.month, start.day - 1));
     for (var i = 0; i < 40 && !d.isAfter(end); i++) {
+      if (came <= 0 && p.beforeFirst(d)) {
+        d = p.nextAfter(d);
+        continue;
+      }
       final amount = p.amountOn(d);
       final PaydayState state;
       if (came > 0) {
@@ -3350,16 +3358,61 @@ Map<int, int> _payTied(
     ];
     // Extra money, a bonus: it came, and the pay is still due.
     if (saidExtra(data.prefs, x.id) != null) continue;
+    // Still to be asked about, and said to be from a pay: until it is
+    // answered it may be that pay's, so the pay isn't also to come.
+    final from = int.tryParse(incomeSourceAsked(data.prefs, x.id) ?? '');
     if (mine.isEmpty) continue;
     for (final e in x.entries) {
       if (e.amount <= 0 || moneyAt[e.accountId] == null) continue;
       final p = mine
-          .where((p) => p.accountId == e.accountId && _fromItsPayer(x, p))
+          .where(
+            (p) =>
+                p.accountId == e.accountId &&
+                (p.id == from || _fromItsPayer(x, p)),
+          )
           .firstOrNull;
       if (p != null) tied[p.id] = (tied[p.id] ?? 0) + e.amount;
     }
   }
   return tied;
+}
+
+/// Whether [t], money in still in Not categorized, is no income: into a card
+/// or a loan (a payment, a refund), or moved from another of the person's own
+/// accounts, whose own bank row of it is in Not categorized too (owner,
+/// 2026-12-26, #928).
+bool _betweenOwn(LedgerData data, TxnData t, DateTime date) {
+  final into = [
+    for (final e in t.entries)
+      if (e.amount > 0 && (data.accounts[e.accountId]?.isBalanceSheet ?? false))
+        e,
+  ];
+  if (into.any(
+    (e) => data.accounts[e.accountId]!.type == AccountType.liability,
+  )) {
+    return true;
+  }
+  return into.any(
+    (e) => data.txns.any(
+      (o) =>
+          !o.scheduled &&
+          o.id != t.id &&
+          o.date.difference(date).inDays.abs() <= bankDaysAfter &&
+          o.entries.any(
+            (x) =>
+                x.amount == -e.amount &&
+                x.currency == e.currency &&
+                x.accountId != e.accountId &&
+                (data.accounts[x.accountId]?.isBalanceSheet ?? false),
+          ) &&
+          o.entries.any(
+            (x) => switch (data.accounts[x.accountId]) {
+              final a? => isUncategorized(a),
+              null => false,
+            },
+          ),
+    ),
+  );
 }
 
 /// Whether an untied row of Income could be [p]'s pay, by who it is from

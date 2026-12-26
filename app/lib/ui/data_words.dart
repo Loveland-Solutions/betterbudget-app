@@ -147,7 +147,7 @@ String rowPayee(Words t, RegisterRow r) {
   }
   if (r.deletedOther case final name?) return t.startDeletedAccount(name);
   if (r.counted != null && (r.txnPayee ?? '').isEmpty) return t.countRowPayee;
-  return r.payee;
+  return r.payName ?? r.payee;
 }
 
 /// The category a row shows: "Transfer", "3 categories", the app's own

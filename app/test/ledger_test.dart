@@ -3,6 +3,7 @@ import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/phone_sync.dart' show PhoneBillPaid, tieBill;
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/forecast.dart';
+import 'package:betterbudget/domain/income_ask.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart' show Currency;
 import 'package:betterbudget/domain/pay.dart';
@@ -5308,7 +5309,7 @@ void main() {
       await db.undoTakeAsPay(again);
 
       // "Always file LoveSol under Income · Loveland Solutions": the next
-      // file's paycheck is the pay's without being asked.
+      // file's money from there is asked about on its row (#900).
       await db.softDelete(id);
       await db.addPayeeRule(
         name: 'LoveSol',
@@ -5341,11 +5342,30 @@ void main() {
         uncategorizedNames: ['Not categorized'],
         today: today,
       );
-      expect(record.paid, hasLength(1)); // money out is never a paycheck
-      expect(await coming(), [DateTime(2026, 10, 23)]);
-      await db.undoImport(record);
+      expect(record.asked, hasLength(1)); // money out is never a paycheck
       expect(await coming(), [DateTime(2026, 9, 25)]);
+      Future<List<IncomeChoice>> asked() async {
+        final data = await db.loadLedger();
+        final r = firstAsked(data, checking, record.asked, today);
+        return r == null ? const [] : incomeAsked(data, r, today: today);
+      }
+
+      final choice = (await asked()).single;
+      expect((choice.pay.id, choice.payday), (pay.id, DateTime(2026, 9, 25)));
+      await db.undoImport(record);
+      expect(await asked(), isEmpty);
       await db.redoImport(record, checking);
+      expect(await asked(), hasLength(1));
+
+      // Expected paycheck: it takes the payday's place.
+      await db.takeAsPay(
+        transactionId: record.asked.single,
+        accountId: checking,
+        scheduleId: pay.id,
+        today: today,
+        payday: choice.payday,
+      );
+      expect(await asked(), isEmpty);
       expect(await coming(), [DateTime(2026, 10, 23)]);
     });
 

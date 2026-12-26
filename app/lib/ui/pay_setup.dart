@@ -393,7 +393,7 @@ class _PayFormState extends State<_PayForm> {
         day1: shape.day1,
         day2: shape.day2,
         weeks: shape.weeks,
-        anchor: shape.anchor,
+        anchor: widget.existing?.firstKept(plan, widget.today) ?? shape.anchor,
         repeat: shape.repeat,
         weekend: plan.weekend,
       )),
@@ -424,7 +424,7 @@ class _PayFormState extends State<_PayForm> {
         ? 0
         : _history.where((h) => h < amount).length;
     final preview = _preview;
-    final next = preview?.nextAfter(
+    final next = preview?.comingAfter(
       widget.today.subtract(const Duration(days: 1)),
     );
 

@@ -3858,6 +3858,24 @@ void main() {
       expect(of(d, nov).cameInUncategorized, isEmpty);
     });
 
+    test('money moved between own accounts, or paid to a card, is not said to '
+        'be income (#928)', () {
+      const savings = 40;
+      final d = ledger(
+        more: [acct(savings, 'Savings', AccountType.asset)],
+        rows: [
+          // From Savings, each side by its own bank file.
+          move(DateTime(2026, 10, 10), waiting, checking, 30000000),
+          move(DateTime(2026, 10, 9), savings, waiting, 30000000),
+          // A payment the card's file has.
+          move(DateTime(2026, 10, 11), waiting, visa, 20000000),
+          // A gift, with nothing gone from another account for it.
+          move(DateTime(2026, 10, 12), waiting, checking, 5000000),
+        ],
+      );
+      expect(of(d, oct).cameInUncategorized, {Currency.mnt: 5000000});
+    });
+
     test('pay in dollars came in, in dollars', () {
       final d = ledger(
         rows: [
