@@ -2858,6 +2858,15 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<String> time = GeneratedColumn<String>(
+    'time',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _payeeIdMeta = const VerificationMeta(
     'payeeId',
   );
@@ -3015,6 +3024,7 @@ class $TransactionsTable extends Transactions
   List<GeneratedColumn> get $columns => [
     id,
     date,
+    time,
     payeeId,
     memo,
     importKey,
@@ -3051,6 +3061,12 @@ class $TransactionsTable extends Transactions
       );
     } else if (isInserting) {
       context.missing(_dateMeta);
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+        _timeMeta,
+        time.isAcceptableOrUnknown(data['time']!, _timeMeta),
+      );
     }
     if (data.containsKey('payee_id')) {
       context.handle(
@@ -3160,6 +3176,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}date'],
       )!,
+      time: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time'],
+      ),
       payeeId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}payee_id'],
@@ -3226,6 +3246,12 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
 
   /// Calendar date as `YYYY-MM-DD`, never a timestamp (ADR 0001).
   final String date;
+
+  /// The time of day, `HH:MM` on a 24-hour clock (v30, #909): what the
+  /// person typed or left as it was offered, or what the bank's file gave.
+  /// Null when nobody said, on every row from before v30 too: when a row
+  /// was typed ([createdAt]) is not when the money moved.
+  final String? time;
   final int? payeeId;
   final String? memo;
 
@@ -3264,6 +3290,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   const TransactionRow({
     required this.id,
     required this.date,
+    this.time,
     this.payeeId,
     this.memo,
     this.importKey,
@@ -3283,6 +3310,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['date'] = Variable<String>(date);
+    if (!nullToAbsent || time != null) {
+      map['time'] = Variable<String>(time);
+    }
     if (!nullToAbsent || payeeId != null) {
       map['payee_id'] = Variable<int>(payeeId);
     }
@@ -3323,6 +3353,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     return TransactionsCompanion(
       id: Value(id),
       date: Value(date),
+      time: time == null && nullToAbsent ? const Value.absent() : Value(time),
       payeeId: payeeId == null && nullToAbsent
           ? const Value.absent()
           : Value(payeeId),
@@ -3365,6 +3396,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     return TransactionRow(
       id: serializer.fromJson<int>(json['id']),
       date: serializer.fromJson<String>(json['date']),
+      time: serializer.fromJson<String?>(json['time']),
       payeeId: serializer.fromJson<int?>(json['payeeId']),
       memo: serializer.fromJson<String?>(json['memo']),
       importKey: serializer.fromJson<String?>(json['importKey']),
@@ -3386,6 +3418,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'date': serializer.toJson<String>(date),
+      'time': serializer.toJson<String?>(time),
       'payeeId': serializer.toJson<int?>(payeeId),
       'memo': serializer.toJson<String?>(memo),
       'importKey': serializer.toJson<String?>(importKey),
@@ -3405,6 +3438,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   TransactionRow copyWith({
     int? id,
     String? date,
+    Value<String?> time = const Value.absent(),
     Value<int?> payeeId = const Value.absent(),
     Value<String?> memo = const Value.absent(),
     Value<String?> importKey = const Value.absent(),
@@ -3421,6 +3455,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   }) => TransactionRow(
     id: id ?? this.id,
     date: date ?? this.date,
+    time: time.present ? time.value : this.time,
     payeeId: payeeId.present ? payeeId.value : this.payeeId,
     memo: memo.present ? memo.value : this.memo,
     importKey: importKey.present ? importKey.value : this.importKey,
@@ -3443,6 +3478,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     return TransactionRow(
       id: data.id.present ? data.id.value : this.id,
       date: data.date.present ? data.date.value : this.date,
+      time: data.time.present ? data.time.value : this.time,
       payeeId: data.payeeId.present ? data.payeeId.value : this.payeeId,
       memo: data.memo.present ? data.memo.value : this.memo,
       importKey: data.importKey.present ? data.importKey.value : this.importKey,
@@ -3470,6 +3506,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     return (StringBuffer('TransactionRow(')
           ..write('id: $id, ')
           ..write('date: $date, ')
+          ..write('time: $time, ')
           ..write('payeeId: $payeeId, ')
           ..write('memo: $memo, ')
           ..write('importKey: $importKey, ')
@@ -3491,6 +3528,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   int get hashCode => Object.hash(
     id,
     date,
+    time,
     payeeId,
     memo,
     importKey,
@@ -3511,6 +3549,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       (other is TransactionRow &&
           other.id == this.id &&
           other.date == this.date &&
+          other.time == this.time &&
           other.payeeId == this.payeeId &&
           other.memo == this.memo &&
           other.importKey == this.importKey &&
@@ -3529,6 +3568,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
 class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
   final Value<int> id;
   final Value<String> date;
+  final Value<String?> time;
   final Value<int?> payeeId;
   final Value<String?> memo;
   final Value<String?> importKey;
@@ -3545,6 +3585,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
   const TransactionsCompanion({
     this.id = const Value.absent(),
     this.date = const Value.absent(),
+    this.time = const Value.absent(),
     this.payeeId = const Value.absent(),
     this.memo = const Value.absent(),
     this.importKey = const Value.absent(),
@@ -3562,6 +3603,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
   TransactionsCompanion.insert({
     this.id = const Value.absent(),
     required String date,
+    this.time = const Value.absent(),
     this.payeeId = const Value.absent(),
     this.memo = const Value.absent(),
     this.importKey = const Value.absent(),
@@ -3581,6 +3623,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
   static Insertable<TransactionRow> custom({
     Expression<int>? id,
     Expression<String>? date,
+    Expression<String>? time,
     Expression<int>? payeeId,
     Expression<String>? memo,
     Expression<String>? importKey,
@@ -3598,6 +3641,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (date != null) 'date': date,
+      if (time != null) 'time': time,
       if (payeeId != null) 'payee_id': payeeId,
       if (memo != null) 'memo': memo,
       if (importKey != null) 'import_key': importKey,
@@ -3617,6 +3661,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
   TransactionsCompanion copyWith({
     Value<int>? id,
     Value<String>? date,
+    Value<String?>? time,
     Value<int?>? payeeId,
     Value<String?>? memo,
     Value<String?>? importKey,
@@ -3634,6 +3679,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     return TransactionsCompanion(
       id: id ?? this.id,
       date: date ?? this.date,
+      time: time ?? this.time,
       payeeId: payeeId ?? this.payeeId,
       memo: memo ?? this.memo,
       importKey: importKey ?? this.importKey,
@@ -3658,6 +3704,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     }
     if (date.present) {
       map['date'] = Variable<String>(date.value);
+    }
+    if (time.present) {
+      map['time'] = Variable<String>(time.value);
     }
     if (payeeId.present) {
       map['payee_id'] = Variable<int>(payeeId.value);
@@ -3706,6 +3755,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     return (StringBuffer('TransactionsCompanion(')
           ..write('id: $id, ')
           ..write('date: $date, ')
+          ..write('time: $time, ')
           ..write('payeeId: $payeeId, ')
           ..write('memo: $memo, ')
           ..write('importKey: $importKey, ')
@@ -10830,6 +10880,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
     TransactionsCompanion Function({
       Value<int> id,
       required String date,
+      Value<String?> time,
       Value<int?> payeeId,
       Value<String?> memo,
       Value<String?> importKey,
@@ -10848,6 +10899,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
     TransactionsCompanion Function({
       Value<int> id,
       Value<String> date,
+      Value<String?> time,
       Value<int?> payeeId,
       Value<String?> memo,
       Value<String?> importKey,
@@ -10955,6 +11007,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<String> get date => $composableBuilder(
     column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get time => $composableBuilder(
+    column: $table.time,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11122,6 +11179,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get time => $composableBuilder(
+    column: $table.time,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get memo => $composableBuilder(
     column: $table.memo,
     builder: (column) => ColumnOrderings(column),
@@ -11256,6 +11318,9 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<String> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get time =>
+      $composableBuilder(column: $table.time, builder: (column) => column);
 
   GeneratedColumn<String> get memo =>
       $composableBuilder(column: $table.memo, builder: (column) => column);
@@ -11419,6 +11484,7 @@ class $$TransactionsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> date = const Value.absent(),
+                Value<String?> time = const Value.absent(),
                 Value<int?> payeeId = const Value.absent(),
                 Value<String?> memo = const Value.absent(),
                 Value<String?> importKey = const Value.absent(),
@@ -11435,6 +11501,7 @@ class $$TransactionsTableTableManager
               }) => TransactionsCompanion(
                 id: id,
                 date: date,
+                time: time,
                 payeeId: payeeId,
                 memo: memo,
                 importKey: importKey,
@@ -11453,6 +11520,7 @@ class $$TransactionsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required String date,
+                Value<String?> time = const Value.absent(),
                 Value<int?> payeeId = const Value.absent(),
                 Value<String?> memo = const Value.absent(),
                 Value<String?> importKey = const Value.absent(),
@@ -11469,6 +11537,7 @@ class $$TransactionsTableTableManager
               }) => TransactionsCompanion.insert(
                 id: id,
                 date: date,
+                time: time,
                 payeeId: payeeId,
                 memo: memo,
                 importKey: importKey,

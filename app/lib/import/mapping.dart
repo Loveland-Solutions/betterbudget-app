@@ -8,6 +8,7 @@ library;
 
 import 'dart:convert';
 
+import '../domain/ledger.dart' show timeKey;
 import '../domain/money.dart';
 import 'sheet.dart';
 
@@ -387,6 +388,7 @@ class ImportRow {
     this.memo,
     this.balance,
     this.hasTime = false,
+    this.timesDiffer = true,
     this.bankId,
   });
 
@@ -396,6 +398,18 @@ class ImportRow {
   /// The date, with the time of day when the file had one.
   final DateTime date;
   final bool hasTime;
+
+  /// The time of day the file gave, as a transaction keeps it (#909); null
+  /// at midnight, which is how a file writes a day alone.
+  String? get time {
+    if (!hasTime || !timesDiffer) return null;
+    final t = timeKey(date);
+    return t == '00:00' ? null : t;
+  }
+
+  /// False when every row of the file has the one time, which then stands
+  /// for none (some banks write 12:00 on each).
+  final bool timesDiffer;
 
   /// Minor units, signed for the account: money in is positive.
   final int amount;
@@ -408,10 +422,15 @@ class ImportRow {
   /// The bank's own id for this transaction, when the file gives one.
   final String? bankId;
 
-  ImportRow withBalance(int? b) => ImportRow(
+  ImportRow withBalance(int? b) => _with(b, timesDiffer);
+
+  ImportRow withoutTime() => _with(balance, false);
+
+  ImportRow _with(int? b, bool timesDiffer) => ImportRow(
     sourceRow: sourceRow,
     date: date,
     hasTime: hasTime,
+    timesDiffer: timesDiffer,
     amount: amount,
     payee: payee,
     memo: memo,
@@ -567,6 +586,12 @@ ReadResult readRows(Sheet sheet, ImportMapping m, {int decimals = 2}) {
         bankId: sheet.rowIds[r],
       ),
     );
+  }
+
+  // One time on every row is the file's way of writing none.
+  if (rows.length > 1 &&
+      rows.map((r) => (r.date.hour, r.date.minute)).toSet().length == 1) {
+    rows.setAll(0, [for (final r in rows) r.withoutTime()]);
   }
 
   // Newest first when the dates run backwards overall.

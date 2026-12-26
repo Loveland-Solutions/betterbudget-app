@@ -11001,3 +11001,25 @@ down:** a loan's money going straight into a category, so that stays as it was.
 - One dated before the budget began was already in what the accounts held then.
 - A ledger with adjustments since its budget began reads a new Left to assign when this
   version opens.
+
+## A time on every transaction (2026-12-26, #909)
+
+A purchase typed on the day the opening balance was typed may or may not be in that
+balance, and the app couldn't know. The owner: "If the purchase was made after the balance
+was established, yes. If not, no", then "Well, then we need to have date and time", then
+"Yes, on every transaction". Of two drawings they picked **A**: a field while adding or
+editing. **Rejected:** B, the time in the Ledger list too; asking on setup day only; and
+using the moment a row was typed, which is not when the money moved.
+
+- Computer: a field under Date, level with Memo. A new row starts at the time now and is
+  empty for another day; one typed stays whatever the date becomes. Tab comes to it last,
+  so Date still goes to Payee. Phone: beside the date, each with its own picker; a small
+  clock stands there while there is none.
+- A bank file's time is kept with its row. One time on every row of a file is the bank's
+  way of writing none.
+- Rows from before have none, and none is made up for them.
+- An opening balance keeps when it was typed (`openingTypedKey`). On its own day a row
+  with a later time isn't in it: no offer to take it out, and an import adds it on top.
+  With an earlier time, the same minute or none, it is as before.
+- Matching with a bank file stays day and amount. Of two typed rows that both fit, the one
+  nearest in time is taken.

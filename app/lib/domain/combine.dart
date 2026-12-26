@@ -1744,6 +1744,10 @@ class _Combine {
           y is int) {
         // Agreed, whatever the time: the earlier, the same on both.
         out[c] = min(x, y);
+      } else if (c == 'time' && (x == null || y == null)) {
+        // One made by a build from before times (v30): it says nothing
+        // about when, the other does.
+        out[c] = x ?? y;
       } else if (_madeBy.contains(c)) {
         // Who made it (v21): each computer says itself. The smaller word
         // wins, a missing one yields, so both computers keep the same.

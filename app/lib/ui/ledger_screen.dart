@@ -1107,6 +1107,7 @@ class _LedgerScreenState extends State<LedgerScreen>
           ..onProblem = _entryProblem
           ..newCategory = _newCategoryForRow
           ..incomeChoices = _entryIncome
+          ..clock = widget.clock
           ..payNamed = _payNamed
           ..remembered = (payee, category, pay) => _rememberedSo(
             _entryAccountId ?? _accountId,
@@ -1552,6 +1553,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             ? await db.postSplit(
                 accountId: here,
                 date: d.date,
+                time: d.time,
                 today: today,
                 payee: d.payee,
                 splits: splits,
@@ -1565,6 +1567,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                 sent: amount < 0 ? amount.abs() : other,
                 received: amount < 0 ? other : amount.abs(),
                 date: d.date,
+                time: d.time,
                 today: today,
                 payee: d.payee,
                 memo: d.memo,
@@ -1572,6 +1575,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             : await db.postSimple(
                 accountId: here,
                 date: d.date,
+                time: d.time,
                 today: today,
                 payee: d.payee,
                 // The new-transaction row always supplies one or the other.
@@ -1760,10 +1764,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (data == null || amount == null) return const [];
     final other = d.counter;
     return [
-      if (data.openingHolding(account, d.date) case final o?)
+      if (data.openingHolding(account, d.date, time: d.time) case final o?)
         (accountId: account, amount: amount, opening: o),
       if (other != null && other.isBalanceSheet && d.splits == null)
-        if (data.openingHolding(other.id, d.date) case final o?)
+        if (data.openingHolding(other.id, d.date, time: d.time) case final o?)
           (
             accountId: other.id,
             // Between currencies the other side moved by its own amount.
@@ -3199,6 +3203,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             transactionId: row.txnId,
             accountId: row.accountId,
             date: d.date,
+            time: (at: d.time),
             today: today,
             payee: d.payee,
             memo: d.memo,
@@ -3413,7 +3418,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             d.splits == null &&
             !d.date.isAfter(today) &&
             _data?.openingTook(to.id, row.txnId) == null
-        ? _data?.openingHolding(to.id, d.date)
+        ? _data?.openingHolding(to.id, d.date, time: d.time)
         : null;
     final also = billsOwedWords(t, _data, owed);
     _did(
