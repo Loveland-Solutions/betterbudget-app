@@ -28,7 +28,8 @@ Review the scope you're given (a diff, a feature or a page) for:
    `tester.runAsync`? Are goldens pinning intentional visuals only?
 6. **Simplicity.** Duplication, dead code, and state that could drift.
 
-Run `cd app && flutter analyze && flutter test` and report the result.
+Run `cd app && flutter analyze` and only the tests that cover the change, by name
+(CLAUDE.md "Checks"), never the whole suite, and report the result.
 
 Report findings ranked most severe first. Give each one a file:line, a concrete failure
 scenario (inputs, then the wrong result), and a suggested fix. Separate confirmed bugs
