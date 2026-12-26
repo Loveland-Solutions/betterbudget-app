@@ -747,6 +747,205 @@ void main() {
     });
   });
 
+  group('first payday moved later while paychecks still wait (#923)', () {
+    final today = DateTime(2026, 11, 10);
+    final later = DateTime(2026, 12, 25);
+    final oct = DateTime(2026, 10, 23), nov = DateTime(2026, 11, 25);
+    Future<List<DateTime>> scheduled() async =>
+        [for (final r in (await load()).registerFor(checking).scheduled) r.date]
+          ..sort();
+    Future<PayChange> save({
+      DateTime? anchor,
+      bool? removeOld,
+      int amount = 200000000,
+      int day1 = 25,
+    }) => db.savePaySchedule(
+      id: pay,
+      accountId: checking,
+      name: 'Jenny',
+      amount: amount,
+      rule: PayRule.monthly,
+      day1: day1,
+      anchor: anchor ?? later,
+      removeOld: removeOld,
+      today: today,
+    );
+    setUp(() async {
+      await db.stopPaySchedule(pay, sep);
+      await db.softDeleteMany([
+        for (final r in (await load()).registerFor(checking).scheduled) r.txnId,
+      ]);
+      pay = (await db.savePaySchedule(
+        accountId: checking,
+        name: 'Jenny',
+        amount: 200000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        anchor: DateTime(2026, 10, 25),
+        today: DateTime(2026, 10, 10),
+      )).after.id;
+      await db.ensurePaydays(today);
+      expect(await scheduled(), [oct, nov]);
+    });
+
+    test('asked about only when other paydays are picked', () async {
+      final data = await load();
+      final p = data.paySchedules.single;
+      final plan = p.asPlan(today);
+      CategoryPlan first(DateTime d) => CategoryPlan(
+        categoryId: 1,
+        kind: PlanKind.byDate,
+        amount: plan.amount,
+        start: today,
+        due: d,
+        everyMonths: 1,
+      );
+      expect(p.newFirst(plan, today), isNull);
+      expect(p.newFirst(first(later), today), later);
+      // Earlier than the form showed too: late pay may be waiting.
+      expect(
+        p.newFirst(first(DateTime(2026, 11, 20)), today),
+        DateTime(2026, 11, 20),
+      );
+      // On dates, the form's first one moves on by itself.
+      PaySchedule dates(DateTime anchor) => PaySchedule(
+        id: 1,
+        categoryId: 1,
+        accountId: 1,
+        amount: 100,
+        rule: PayRule.custom,
+        anchor: anchor,
+        repeat: const PayRepeat(onDates: [(3, 15), (9, 15)]),
+      );
+      expect(
+        dates(DateTime(2026, 3, 15))
+            .newFirst(dates(DateTime(2027, 3, 15)).asPlan(today), today),
+        isNull,
+      );
+      expect(
+        [for (final t in paychecksBefore(data, p, later)) t.date],
+        [oct, nov],
+      );
+      expect(paychecksBefore(data, p, oct), isEmpty);
+    });
+
+    test('Remove takes the late one and the coming one, with undo and '
+        'redo', () async {
+      final c = await save(removeOld: true);
+      expect(await scheduled(), [later]);
+      await db.ensurePaydays(today);
+      expect(await scheduled(), [later]);
+      await db.undoPayChange(c);
+      expect(await scheduled(), [oct, nov]);
+      await db.redoPayChange(c);
+      expect(await scheduled(), [later]);
+    });
+
+    test('Keep leaves both beside the new one, and a later change does '
+        'too', () async {
+      final c = await save(removeOld: false);
+      expect(await scheduled(), [oct, nov, later]);
+      await db.ensurePaydays(today);
+      expect(await scheduled(), [oct, nov, later]);
+      final again = await save(amount: 210000000);
+      expect(await scheduled(), [oct, nov, later]);
+      await db.undoPayChange(again);
+      await db.undoPayChange(c);
+      expect(await scheduled(), [oct, nov]);
+      expect((await load()).prefs.keys.where((k) => k.contains('payday')), []);
+      await db.redoPayChange(c);
+      expect(await scheduled(), [oct, nov, later]);
+    });
+
+    test('one kept is its own, not the First payday\'s, when the day of the '
+        'month changes', () async {
+      final fifth = DateTime(2026, 12, 4);
+      await save(anchor: DateTime(2026, 12, 5), day1: 5, removeOld: false);
+      expect(await scheduled(), [oct, nov, fifth]);
+      var data = await load();
+      final until = DateTime(2027, 1, 10);
+      List<DateTime> ahead(LedgerData data) => [
+        for (final r in projectScheduled(
+          data.registerFor(checking).scheduled,
+          until: until,
+          payById: data.payScheduleById,
+          planOf: (_) => null,
+          said: (id) => saidPayday(data.prefs, id),
+        ))
+          r.date,
+      ];
+      expect(ahead(data), [DateTime(2027, 1, 5)]);
+      // Budget's November expects it.
+      final days = paydaysIn(
+        data,
+        start: DateTime(2026, 11),
+        end: DateTime(2026, 11, 30),
+        today: today,
+      );
+      expect([for (final d in days) d.date], [nov]);
+      expect(
+        periodPay(
+          data,
+          start: DateTime(2026, 11),
+          end: DateTime(2026, 11, 30),
+          today: today,
+        ).toCome[Currency.mnt],
+        200000000,
+      );
+      // Money that comes for it is asked about as it.
+      expect(
+        incomeChoices(
+          data,
+          accountId: checking,
+          date: nov,
+          today: nov,
+        ).single.payday,
+        nov,
+      );
+      final row = data
+          .registerFor(checking)
+          .scheduled
+          .firstWhere((r) => r.date == nov);
+      await db.editTransaction(
+        transactionId: row.txnId,
+        accountId: checking,
+        date: nov,
+        today: nov,
+        confirm: true,
+      );
+      await db.ensurePaydays(nov);
+      expect(await scheduled(), [oct, fifth]);
+    });
+
+    test('only the weekend changed: the one waiting moves with it', () async {
+      final sunday = DateTime(2026, 10, 25);
+      final from = DateTime(2026, 10, 12);
+      await db.softDeleteMany([
+        for (final r in (await load()).registerFor(checking).scheduled) r.txnId,
+      ]);
+      pay = (await db.savePaySchedule(
+        accountId: checking,
+        name: 'Jeff',
+        amount: 100000000,
+        rule: PayRule.monthly,
+        anchor: sunday,
+        today: from,
+      )).after.id;
+      expect(await scheduled(), [oct]);
+      await db.savePaySchedule(
+        id: pay,
+        accountId: checking,
+        name: 'Jeff',
+        amount: 100000000,
+        rule: PayRule.monthly,
+        anchor: sunday,
+        weekend: PayWeekend.after,
+        today: from,
+      );
+      expect(await scheduled(), [DateTime(2026, 10, 26)]);
+    });
+  });
+
   test('a changed pay keeps its first payday until another is picked', () {
     final today = DateTime(2026, 11, 10);
     final p = PaySchedule(

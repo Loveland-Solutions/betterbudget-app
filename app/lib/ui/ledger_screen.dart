@@ -5122,7 +5122,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             }
           },
         );
-      case PaySave(:final draft):
+      case PaySave(:final draft, :final removeOld, :final old):
         if (!await _accountWrite(
           () async => change = await db.savePaySchedule(
             id: existing?.id,
@@ -5142,6 +5142,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             // The Budget page's view is chosen there; editing a pay
             // leaves it as it is.
             definesPeriod: existing?.definesPeriod ?? false,
+            removeOld: removeOld,
             today: today,
           ),
           what: 'pay',
@@ -5165,6 +5166,8 @@ class _LedgerScreenState extends State<LedgerScreen>
           toast: toast,
           message: payday == null
               ? t.ledgerPaySaved
+              : removeOld ?? false
+              ? t.payOldRemoved(old, sayFullDate(t, payday.date))
               : t.ledgerPaySavedNext(sayFullDate(t, payday.date)),
           undo: () async {
             await db.undoPayChange(change);

@@ -295,6 +295,85 @@ void main() {
     expect(data.paySchedules, hasLength(1));
   }, tags: 'picture');
 
+  testWidgets('First payday moved later asks about the paychecks still '
+      'waiting before it (#923)', (tester) async {
+    late AppDatabase db;
+    late LedgerData data;
+    late int pay;
+    await tester.runAsync(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      final into = (await db.loadLedger()).openAccounts.firstWhere(
+        (a) => a.name == 'TDB Checking',
+      );
+      pay = (await db.savePaySchedule(
+        accountId: into.id,
+        name: 'Altan Gadas',
+        amount: 200000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        anchor: DateTime(2026, 9, 25),
+        today: DateTime(2026, 9, 20),
+      )).after.id;
+      await db.ensurePaydays(phoneNow);
+      data = await db.loadLedger();
+    });
+    addTearDown(() => tester.runAsync(db.close));
+    final store = await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    final source = ActingSource(db, () => phoneNow, (d) => data = d);
+    store.actRowIn = (act) => source.act(act);
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    List<DateTime> waiting() => [
+      for (final t in data.txns)
+        if (t.scheduled && t.payScheduleId == pay) t.date,
+    ]..sort();
+    // October's falls on a Sunday, and comes the Friday before.
+    final old = [DateTime(2026, 9, 25), DateTime(2026, 10, 23)];
+    expect(waiting(), old);
+    await toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-line')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sum-income-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('edit-pay-$pay')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('pay-date')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pay-date')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('25').last);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pay-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove the paychecks before 11.25?'), findsOneWidget);
+    await drawing(tester, 'phone_old_paychecks');
+    await tester.tap(find.byKey(const ValueKey('old-paychecks-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pay-page')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pay-save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('old-paychecks-remove')));
+    await settle();
+    expect(waiting(), [DateTime(2026, 11, 25)]);
+    expect(find.textContaining('2 paychecks removed. The next'), findsOne);
+    await tester.tap(find.text('Undo'));
+    await settle();
+    expect(waiting(), old);
+  });
+
   testWidgets('a category that began the period overspent says so on its '
       'assigned line (#885)', (tester) async {
     await pumpPhone(

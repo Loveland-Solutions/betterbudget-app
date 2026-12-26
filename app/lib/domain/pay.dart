@@ -262,6 +262,12 @@ class PaySchedule {
       ? _offWeekend(dateOnly(anchor!))
       : null;
 
+  /// The day before which nothing of this pay is expected, or null when it
+  /// has no First payday (twice a month).
+  DateTime? get firstDay => rule == PayRule.twiceMonthly || anchor == null
+      ? null
+      : _offWeekend(dateOnly(anchor!));
+
   /// The first payday to keep when [plan], the form's answers, changes this
   /// pay: the one kept, unless the person picked another date than the form
   /// opened with ([asPlan]), which only says when the next one is.
@@ -273,6 +279,42 @@ class PaySchedule {
         ? anchor ?? dateOnly(today)
         : shape.anchor;
   }
+
+  /// The first payday when [plan], the form's answers, says other paydays
+  /// than the form opened with: paychecks still waiting from before it are
+  /// asked about (owner, 2026-12-26, #923). Null when only the amount, the
+  /// weekend or the end changed, and for twice a month, which has no First
+  /// payday.
+  DateTime? newFirst(CategoryPlan plan, DateTime today) {
+    if (shapeOf(plan).rule == PayRule.twiceMonthly) return null;
+    // On dates, the form works its first date out again from today.
+    String days(CategoryPlan p) => [
+      if (p.onDates == null) dateOnly(p.due ?? p.start),
+      p.everyMonths,
+      p.everyDays,
+      p.onDates,
+      p.monthDays,
+      p.weekdays,
+      p.nth,
+      p.nthWeekday,
+    ].join('|');
+    return days(plan) == days(asPlan(today))
+        ? null
+        : offWeekend(shapeOf(plan).anchor, plan.weekend);
+  }
+
+  /// The payday a paycheck said to be [day]'s is. Said before the pay's days
+  /// were changed, it is the nearest of the new ones; one kept from before
+  /// the First payday is its own day's, never the First payday itself. A few
+  /// days before is that payday all the same, moved for a weekend.
+  DateTime paydaySaid(DateTime day) =>
+      wellBeforeFirst(day) ? dateOnly(day) : plannedFor(day);
+
+  /// Whether [day] is more than a weekend before the First payday.
+  bool wellBeforeFirst(DateTime day) => switch (firstDay) {
+    final first? => dateOnly(day).isBefore(_addDays(first, -3)),
+    null => false,
+  };
 
   /// The last payday on or before [day] (the schedule's rhythm, even before
   /// an every-N-weeks start), or null if none is found.

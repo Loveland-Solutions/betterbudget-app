@@ -1,4 +1,5 @@
 import 'ledger.dart';
+import 'money.dart' show Currency;
 import 'pay.dart';
 import 'sync.dart' show MadeHow;
 
@@ -67,7 +68,7 @@ bool typedAhead(Map<String, String> prefs, RegisterRow row) =>
 /// is the nearest of the new ones.
 DateTime paydayOf(LedgerData data, PaySchedule pay, RegisterRow row) =>
     switch (saidPayday(data.prefs, row.txnId)) {
-      final said? => pay.plannedFor(said),
+      final said? => pay.paydaySaid(said),
       null => pay.plannedFor(row.date, paid: row.amount),
     };
 
@@ -134,6 +135,19 @@ List<IncomeChoice> incomeChoices(
             // Not one that isn't coming: the first payday is later.
             if (p.beforeFirst(near) && !near.isBefore(dateOnly(today))) {
               near = p.comingAfter(near);
+            }
+            // One kept from before the First payday is none of the paydays
+            // above, and is this one when it is nearer.
+            int away(DateTime d) => d.difference(dateOnly(date)).inHours.abs();
+            final kept = [
+              for (final r in register.scheduled)
+                if (r.payScheduleId == p.id && r.txnId != but)
+                  if (saidPayday(data.prefs, r.txnId) case final d?
+                      when p.wellBeforeFirst(d) && !came.contains(d))
+                    d,
+            ]..sort((a, b) => away(a).compareTo(away(b)));
+            if (kept.isNotEmpty && away(kept.first) <= away(near)) {
+              return kept.first;
             }
             if (!ahead && near != dateOnly(date)) {
               // Pay that comes late is the late one's, not the next's.
@@ -245,4 +259,27 @@ List<RegisterRow> withoutMaybeIn(
       else
         r,
   ];
+}
+
+/// Paychecks of [pay] still waiting in Scheduled from before [first], oldest
+/// first: what "Remove the paychecks before 12.25?" asks about.
+List<TxnData> paychecksBefore(
+  LedgerData data,
+  PaySchedule pay,
+  DateTime first,
+) => [
+  for (final t in data.txns)
+    if (t.scheduled &&
+        t.payScheduleId == pay.id &&
+        t.date.isBefore(dateOnly(first)))
+      t,
+]..sort((a, b) => a.date.compareTo(b.date));
+
+/// What [t], a paycheck, brings in and in which currency.
+({int amount, Currency currency}) paycheckAmount(LedgerData data, TxnData t) {
+  final e = t.entries.firstWhere(
+    (e) => data.accounts[e.accountId]?.isBalanceSheet ?? false,
+    orElse: () => t.entries.first,
+  );
+  return (amount: e.amount, currency: e.currency);
 }

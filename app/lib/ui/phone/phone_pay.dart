@@ -134,6 +134,120 @@ Future<void> _sayNoPay(
   );
 }
 
+/// "Remove the paychecks before 12.25?", as the computer asks it
+/// (`_OldPaychecksDialog`).
+class _OldPaychecksAsk extends StatelessWidget {
+  const _OldPaychecksAsk({
+    required this.data,
+    required this.pay,
+    required this.first,
+    required this.old,
+  });
+  final LedgerData data;
+  final PaySchedule pay;
+  final DateTime first;
+  final List<TxnData> old;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return SafeArea(
+      child: SingleChildScrollView(
+        key: const ValueKey('old-paychecks'),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              t.payOldTitle(old.length, shortDate(first)),
+              style: onest(19, weight: 600),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              t.payOldWaiting(old.length),
+              style: onest(15, color: Mid.ink2),
+            ),
+            const SizedBox(height: 14),
+            for (final x in old)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: Mid.raised,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      shortDate(x.date),
+                      style: onest(15, color: Mid.ink2, tabular: true),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Text(
+                        paycheckName(t, data, pay, x),
+                        style: onest(15),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      paycheckMoney(data, x),
+                      style: onest(15, weight: 600, tabular: true),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+            FilledButton(
+              key: const ValueKey('old-paychecks-remove'),
+              onPressed: () => Navigator.of(context).pop(true),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                backgroundColor: Mid.fill,
+                foregroundColor: Mid.onFill,
+                textStyle: onest(16, weight: 600),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(t.payOldRemove),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              key: const ValueKey('old-paychecks-keep'),
+              onPressed: () => Navigator.of(context).pop(false),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                foregroundColor: Mid.ink,
+                side: BorderSide(color: Mid.ink2.withValues(alpha: 0.6)),
+                textStyle: onest(16, weight: 600),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(t.payOldKeep),
+            ),
+            const SizedBox(height: 6),
+            TextButton(
+              key: const ValueKey('old-paychecks-cancel'),
+              onPressed: () => Navigator.of(context).pop(),
+              style: TextButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                foregroundColor: Mid.ink2,
+                textStyle: onest(16),
+              ),
+              child: Text(t.setupCancel),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PayPage extends StatefulWidget {
   const _PayPage({required this.store, required this.today, this.existing});
   final PhoneStore store;
@@ -465,6 +579,29 @@ class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
     final plan = _draftPlan;
     if (plan == null) return;
     final shape = PaySchedule.shapeOf(plan);
+    // Another First payday while paychecks from before it still wait:
+    // the computer's question (#923).
+    bool? removeOld;
+    var waiting = 0;
+    if (_existing?.newFirst(plan, widget.today) case final first?) {
+      final old = paychecksBefore(_data, _existing!, first);
+      if (old.isNotEmpty) {
+        removeOld = await showModalBottomSheet<bool>(
+          context: context,
+          backgroundColor: Mid.ground,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (_) => _OldPaychecksAsk(
+            data: _data,
+            pay: _existing!,
+            first: first,
+            old: old,
+          ),
+        );
+        if (removeOld == null || !mounted) return;
+        waiting = old.length;
+      }
+    }
     final act = PhoneSavePay(_existing?.id, (
       accountId: _account.id,
       name: _name.text,
@@ -479,7 +616,7 @@ class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
       anchor: _existing?.firstKept(plan, widget.today) ?? shape.anchor,
       repeat: shape.repeat,
       weekend: plan.weekend,
-    ));
+    ), removeOld: removeOld);
     setState(() => _busy = true);
     final PhoneActed done;
     try {
@@ -505,7 +642,23 @@ class _PayPageState extends State<_PayPage> with _FormRows<_PayPage> {
       return;
     }
     if (!mounted) return;
-    Navigator.of(context).pop(_PayDone(done, t.ledgerPaySaved));
+    final next = !(removeOld ?? false)
+        ? null
+        : done.snapshot.data?.txns
+              .where((x) => x.scheduled && x.payScheduleId == _existing!.id)
+              .map((x) => x.date)
+              .fold<DateTime?>(
+                null,
+                (m, d) => m == null || d.isBefore(m) ? d : m,
+              );
+    Navigator.of(context).pop(
+      _PayDone(
+        done,
+        next == null
+            ? t.ledgerPaySaved
+            : t.payOldRemoved(waiting, sayFullDate(t, next)),
+      ),
+    );
   }
 
   /// Stop counting on this income: says what will happen, with this

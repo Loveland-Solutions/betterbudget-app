@@ -14070,6 +14070,36 @@ abstract class Words {
   /// In en, this message translates to:
   /// **'This is your {date} paycheck'**
   String incomeIsPaycheck(String date);
+
+  /// Asked when a regular income's First payday is moved later while n paychecks from before it still wait in Scheduled. date is the new first payday, short.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Remove the paycheck before {date}?} other{Remove the paychecks before {date}?}}'**
+  String payOldTitle(int n, String date);
+
+  /// Under payOldTitle, above the list of the n paychecks.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{This is still waiting in Scheduled.} other{These are still waiting in Scheduled.}}'**
+  String payOldWaiting(int n);
+
+  /// Button: removes the paychecks listed.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get payOldRemove;
+
+  /// Button: the paychecks listed stay in Scheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get payOldKeep;
+
+  /// Toast with Undo after payOldRemove. date is a full date.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 paycheck removed. The next one is on {date}.} other{{n} paychecks removed. The next one is on {date}.}}'**
+  String payOldRemoved(int n, String date);
 }
 
 class _WordsDelegate extends LocalizationsDelegate<Words> {

@@ -10747,4 +10747,43 @@ class WordsEn extends Words {
   String incomeIsPaycheck(String date) {
     return 'This is your $date paycheck';
   }
+
+  @override
+  String payOldTitle(int n, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Remove the paychecks before $date?',
+      one: 'Remove the paycheck before $date?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payOldWaiting(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'These are still waiting in Scheduled.',
+      one: 'This is still waiting in Scheduled.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get payOldRemove => 'Remove';
+
+  @override
+  String get payOldKeep => 'Keep';
+
+  @override
+  String payOldRemoved(int n, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n paychecks removed. The next one is on $date.',
+      one: '1 paycheck removed. The next one is on $date.',
+    );
+    return '$_temp0';
+  }
 }

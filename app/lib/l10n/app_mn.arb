@@ -2294,5 +2294,10 @@
   "incomeExtra": "Нэмэлт мөнгө",
   "incomeExpected": "Хүлээж байсан цалин, {date}",
   "incomeExpectedFrom": "Хүлээж байсан цалин ({name}), {date}",
-  "incomeIsPaycheck": "Энэ таны цалин, {date}"
+  "incomeIsPaycheck": "Энэ таны цалин, {date}",
+  "payOldTitle": "{n, plural, =1{{date}-ны өмнөх цалинг хасах уу?} other{{date}-ны өмнөх цалингуудыг хасах уу?}}",
+  "payOldWaiting": "{n, plural, =1{Энэ нь Хуваарьт хүлээгдэж байна.} other{Эдгээр нь Хуваарьт хүлээгдэж байна.}}",
+  "payOldRemove": "Хасах",
+  "payOldKeep": "Үлдээх",
+  "payOldRemoved": "{n, plural, =1{1 цалин хаслаа. Дараагийнх нь {date}.} other{{n} цалин хаслаа. Дараагийнх нь {date}.}}"
 }

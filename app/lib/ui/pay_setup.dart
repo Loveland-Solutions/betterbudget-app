@@ -30,8 +30,13 @@ sealed class PaySetupResult {
 }
 
 class PaySave extends PaySetupResult {
-  const PaySave(this.draft);
+  const PaySave(this.draft, {this.removeOld, this.old = 0});
   final PayDraft draft;
+
+  /// What the person said of the [old] paychecks still waiting from before
+  /// the First payday: remove, keep, or null when it wasn't asked.
+  final bool? removeOld;
+  final int old;
 }
 
 class PayStop extends PaySetupResult {
@@ -375,28 +380,59 @@ class _PayFormState extends State<_PayForm> {
     widget.onResult(stop);
   }
 
-  void _save() {
+  bool _asking = false;
+
+  Future<void> _save() async {
+    if (_asking) return;
     if (_noDay) return widget.onResult(const PayNone());
     if (_problem != null) return;
     final plan = _draftPlan;
     if (plan == null) return;
     final shape = PaySchedule.shapeOf(plan);
+    // Another First payday while paychecks from before it still wait
+    // (owner, 2026-12-26, #923). Cancel goes back to the form.
+    bool? removeOld;
+    var waiting = 0;
+    final existing = widget.existing;
+    if (existing?.newFirst(plan, widget.today) case final first?) {
+      final old = paychecksBefore(widget.data, existing!, first);
+      if (old.isNotEmpty) {
+        _asking = true;
+        removeOld = await showDialog<bool>(
+          context: context,
+          builder: (_) => _OldPaychecksDialog(
+            data: widget.data,
+            pay: existing,
+            first: first,
+            old: old,
+          ),
+        );
+        _asking = false;
+        if (removeOld == null || !mounted) return;
+        waiting = old.length;
+      }
+    }
     widget.onResult(
-      PaySave((
-        accountId: _account.id,
-        name: _name.text,
-        payee: _payee.text,
-        amount: _plan.amount,
-        amount2: _plan.amount2,
-        varies: _varies,
-        rule: shape.rule,
-        day1: shape.day1,
-        day2: shape.day2,
-        weeks: shape.weeks,
-        anchor: widget.existing?.firstKept(plan, widget.today) ?? shape.anchor,
-        repeat: shape.repeat,
-        weekend: plan.weekend,
-      )),
+      PaySave(
+        (
+          accountId: _account.id,
+          name: _name.text,
+          payee: _payee.text,
+          amount: _plan.amount,
+          amount2: _plan.amount2,
+          varies: _varies,
+          rule: shape.rule,
+          day1: shape.day1,
+          day2: shape.day2,
+          weeks: shape.weeks,
+          anchor:
+              widget.existing?.firstKept(plan, widget.today) ?? shape.anchor,
+          repeat: shape.repeat,
+          weekend: plan.weekend,
+        ),
+        removeOld: removeOld,
+        old: waiting,
+      ),
     );
   }
 
@@ -933,6 +969,143 @@ class _PayCard extends StatelessWidget {
           part(t.setupCardForecast, forecast),
           part(t.setupCardBudget, budget),
         ],
+      ),
+    );
+  }
+}
+
+/// "Remove the paychecks before 12.25?": First payday was changed, and
+/// these still wait in Scheduled. True to remove them, false to keep them,
+/// null to go back to the form.
+class _OldPaychecksDialog extends StatelessWidget {
+  const _OldPaychecksDialog({
+    required this.data,
+    required this.pay,
+    required this.first,
+    required this.old,
+  });
+  final LedgerData data;
+  final PaySchedule pay;
+  final DateTime first;
+  final List<TxnData> old;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Dialog(
+      key: const ValueKey('old-paychecks'),
+      backgroundColor: Mid.panel,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Mid.rule),
+      ),
+      child: SizedBox(
+        width: 560,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(26, 24, 26, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.payOldTitle(old.length, shortDate(first)),
+                style: onest(18, weight: 600, letterSpacing: -0.2),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t.payOldWaiting(old.length),
+                style: onest(14, color: Mid.ink2),
+              ),
+              const SizedBox(height: 14),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (final x in old)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Mid.raised,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 110,
+                                child: Text(
+                                  fullDate(x.date),
+                                  style: onest(
+                                    14,
+                                    color: Mid.ink2,
+                                    tabular: true,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  paycheckName(t, data, pay, x),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: onest(14),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                paycheckMoney(data, x),
+                                style: onest(14, weight: 600, tabular: true),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  TextButton(
+                    key: const ValueKey('old-paychecks-cancel'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Mid.ink2,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 36),
+                      textStyle: onest(14),
+                    ),
+                    child: Text(t.setupCancel),
+                  ),
+                  const Spacer(),
+                  OutlinedButton(
+                    key: const ValueKey('old-paychecks-keep'),
+                    onPressed: () => Navigator.of(context).pop(false),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      foregroundColor: Mid.ink,
+                      side: BorderSide(color: Mid.ink2.withValues(alpha: 0.6)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      textStyle: onest(13, weight: 600),
+                    ),
+                    child: Text(t.payOldKeep),
+                  ),
+                  const SizedBox(width: 10),
+                  _PrimaryButton(
+                    key: const ValueKey('old-paychecks-remove'),
+                    label: t.payOldRemove,
+                    tooltip: '',
+                    onTap: () => Navigator.of(context).pop(true),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

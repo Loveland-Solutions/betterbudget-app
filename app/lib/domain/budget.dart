@@ -3107,6 +3107,10 @@ PeriodPay periodPay(
       }
       d = p.nextAfter(d);
     }
+    for (final k in _keptIn(data, p, start: start, end: end)) {
+      all += k.amount;
+      if (!k.date.isBefore(day)) ahead += k.amount;
+    }
     expected[c] = (expected[c] ?? 0) + all;
     final owed = min(ahead, max(all - (tied[p.id] ?? 0), 0));
     if (owed > 0) toCome[c] = (toCome[c] ?? 0) + owed;
@@ -3173,6 +3177,14 @@ List<Payday> paydaysIn(
       out.add((date: d, pay: p, amount: amount, state: state));
       d = p.nextAfter(d);
     }
+    for (final k in _keptIn(data, p, start: start, end: end)) {
+      out.add((
+        date: k.date,
+        pay: p,
+        amount: k.amount,
+        state: k.date.isBefore(day) ? PaydayState.missed : PaydayState.ahead,
+      ));
+    }
   }
   out.sort((a, b) {
     final byDate = a.date.compareTo(b.date);
@@ -3180,6 +3192,24 @@ List<Payday> paydaysIn(
   });
   return out;
 }
+
+/// Paychecks of [p] kept from before its First payday and still waiting,
+/// dated in the period: none of the paydays above (#923).
+List<({DateTime date, int amount})> _keptIn(
+  LedgerData data,
+  PaySchedule p, {
+  required DateTime start,
+  required DateTime end,
+}) => [
+  for (final x in data.txns)
+    if (x.scheduled &&
+        x.payScheduleId == p.id &&
+        !x.date.isBefore(dateOnly(start)) &&
+        !x.date.isAfter(end))
+      if (saidPayday(data.prefs, x.id) case final day?
+          when p.wellBeforeFirst(day))
+        (date: x.date, amount: paycheckAmount(data, x).amount),
+];
 
 /// Each schedule's pay that came in the period, by schedule id: rows tied
 /// to it, into any of its currency's money (#461: pay picked on a row that

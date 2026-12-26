@@ -15064,5 +15064,48 @@
         "example": "09.25"
       }
     }
+  },
+  "payOldTitle": "{n, plural, =1{Remove the paycheck before {date}?} other{Remove the paychecks before {date}?}}",
+  "@payOldTitle": {
+    "description": "Asked when a regular income's First payday is moved later while n paychecks from before it still wait in Scheduled. date is the new first payday, short.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String",
+        "example": "12.25"
+      }
+    }
+  },
+  "payOldWaiting": "{n, plural, =1{This is still waiting in Scheduled.} other{These are still waiting in Scheduled.}}",
+  "@payOldWaiting": {
+    "description": "Under payOldTitle, above the list of the n paychecks.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "payOldRemove": "Remove",
+  "@payOldRemove": {
+    "description": "Button: removes the paychecks listed."
+  },
+  "payOldKeep": "Keep",
+  "@payOldKeep": {
+    "description": "Button: the paychecks listed stay in Scheduled."
+  },
+  "payOldRemoved": "{n, plural, =1{1 paycheck removed. The next one is on {date}.} other{{n} paychecks removed. The next one is on {date}.}}",
+  "@payOldRemoved": {
+    "description": "Toast with Undo after payOldRemove. date is a full date.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String",
+        "example": "December 25, 2026"
+      }
+    }
   }
 }

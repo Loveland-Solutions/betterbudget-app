@@ -10312,4 +10312,43 @@ class WordsMn extends Words {
   String incomeIsPaycheck(String date) {
     return 'Энэ таны цалин, $date';
   }
+
+  @override
+  String payOldTitle(int n, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$date-ны өмнөх цалингуудыг хасах уу?',
+      one: '$date-ны өмнөх цалинг хасах уу?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String payOldWaiting(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Эдгээр нь Хуваарьт хүлээгдэж байна.',
+      one: 'Энэ нь Хуваарьт хүлээгдэж байна.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get payOldRemove => 'Хасах';
+
+  @override
+  String get payOldKeep => 'Үлдээх';
+
+  @override
+  String payOldRemoved(int n, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n цалин хаслаа. Дараагийнх нь $date.',
+      one: '1 цалин хаслаа. Дараагийнх нь $date.',
+    );
+    return '$_temp0';
+  }
 }

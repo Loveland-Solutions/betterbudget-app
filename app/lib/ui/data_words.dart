@@ -8,6 +8,7 @@ import '../data/keys.dart';
 import '../data/phone_inbox.dart' show PhoneNotKeptException;
 import '../data/setup_finish.dart' show HadCorrected;
 import '../domain/account_move.dart';
+import '../domain/income_ask.dart' show paycheckAmount;
 import '../domain/ledger.dart';
 import '../domain/money.dart';
 import '../domain/pay.dart';
@@ -287,6 +288,19 @@ String payTitle(Words t, LedgerData data, PaySchedule p) {
     return t.payStopped(_payTitle(t, data, p));
   }
   return _payTitle(t, data, p);
+}
+
+/// Who [t], a paycheck of [pay] still waiting, is from: as Scheduled says it.
+String paycheckName(Words w, LedgerData data, PaySchedule pay, TxnData t) =>
+    switch (t.payee) {
+      final who? when who.isNotEmpty => who,
+      _ => payTitle(w, data, pay),
+    };
+
+/// What [t], a paycheck, brings in, with its currency.
+String paycheckMoney(LedgerData data, TxnData t) {
+  final (:amount, :currency) = paycheckAmount(data, t);
+  return formatShort(amount, currency: currency);
 }
 
 String _payTitle(Words t, LedgerData data, PaySchedule p) {

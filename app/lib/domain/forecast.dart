@@ -141,7 +141,7 @@ List<RegisterRow> projectScheduled(
     if (r.payScheduleId case final id? when r.amount > 0) {
       final day = said?.call(r.txnId);
       if (day != null) {
-        (held[id] ??= {}).add(payById(id)?.plannedFor(day) ?? day);
+        (held[id] ??= {}).add(payById(id)?.paydaySaid(day) ?? day);
       }
       final was = paydays[id];
       final typed = day != null;
@@ -169,7 +169,7 @@ List<RegisterRow> projectScheduled(
     final own = said?.call(r.txnId);
     var d = own == null
         ? pay.plannedFor(r.date, paid: r.amount)
-        : pay.plannedFor(own);
+        : pay.paydaySaid(own);
     for (var i = 0; i < atMost; i++) {
       d = pay.comingAfter(d);
       if (d.isAfter(until)) break;

@@ -591,6 +591,7 @@ class PayChange {
     required this.created,
     required this.removed,
     required this.periodBefore,
+    this.kept = const {},
   });
   final PayScheduleRow? before;
   final PayScheduleRow after;
@@ -599,6 +600,10 @@ class PayChange {
   final List<int> created;
   final List<int> removed;
   final List<int> periodBefore;
+
+  /// The settings that say which day each paycheck kept from before the
+  /// First payday is for ([incomePaydayKey]).
+  final Map<String, String> kept;
 }
 
 /// What [AppDatabase.takeAsPay] did, for undo and redo: the row became a
@@ -4672,7 +4677,7 @@ class AppDatabase extends _$AppDatabase {
     if (p == null) return;
     final on = dateOnly(to);
     final own = kept != null
-        ? p.plannedFor(parseDateKey(kept))
+        ? p.paydaySaid(parseDateKey(kept))
         : p.plannedFor(parseDateKey(header.date), paid: was);
     final near = p.plannedFor(on, paid: amount ?? was);
     if (near == own) return setPreference(key, null);
@@ -4687,7 +4692,12 @@ class AppDatabase extends _$AppDatabase {
               ))
               .get();
       if (!others.any(
-        (t) => p.plannedFor(said[t.id] ?? parseDateKey(t.date)) == on,
+        (t) =>
+            switch (said[t.id]) {
+              final day? => p.paydaySaid(day),
+              null => p.plannedFor(parseDateKey(t.date)),
+            } ==
+            on,
       )) {
         return setPreference(key, null);
       }
@@ -7798,6 +7808,10 @@ class AppDatabase extends _$AppDatabase {
   /// is viewed by it and no other. Paydays it had scheduled from today on are replaced
   /// by ones from the new plan. Income typed ahead stays as typed: whether
   /// it's the paycheck or extra money is asked on its row (`income_ask.dart`).
+  ///
+  /// [removeOld]: what the person said of the paychecks still waiting from
+  /// before the First payday (#923). True takes them away; false keeps each
+  /// as its own day's, through later changes too; null when it wasn't asked.
   Future<PayChange> savePaySchedule({
     int? id,
     required int accountId,
@@ -7815,6 +7829,7 @@ class AppDatabase extends _$AppDatabase {
     PayRepeat? repeat,
     PayWeekend weekend = PayWeekend.before,
     bool definesPeriod = false,
+    bool? removeOld,
   }) => transaction(() async {
     final categoryId = await incomeCategory();
     await _assertLive(accountId);
@@ -7887,16 +7902,51 @@ class AppDatabase extends _$AppDatabase {
       )..where((p) => p.id.equals(id))).write(companion);
     }
     if (definesPeriod) await _onlyPeriod(sid);
-    final removed = await _removeComing(sid, today);
+    final after = await (select(
+      paySchedules,
+    )..where((p) => p.id.equals(sid))).getSingle();
+    final now = _schedule(after);
+    final old = [
+      if (removeOld != null)
+        if (now.firstDay case final first?) ...await _waitingBefore(sid, first),
+    ];
+    final kept = <String, String>{};
+    if (removeOld ?? false) {
+      await _dropPaydays([for (final x in old) x.id]);
+    } else {
+      final said = await _saidPaydays();
+      for (final x in old) {
+        if (said[x.id] == null) kept[incomePaydayKey(x.id)] = x.date;
+      }
+      await _setPreferences(kept);
+    }
+    final was = before == null ? null : _schedule(before);
+    final removed = [
+      if (removeOld ?? false)
+        for (final x in old) x.id,
+      ...await _removeComing(
+        sid,
+        today,
+        but: {
+          if (removeOld == false)
+            for (final x in old) x.id,
+          // Kept at an earlier change.
+          for (final MapEntry(key: id, value: day)
+              in (await _saidPaydays()).entries)
+            if ((was?.wellBeforeFirst(day) ?? false) &&
+                (now.firstDay == null || now.wellBeforeFirst(day)))
+              id,
+        },
+      ),
+    ];
     final created = await ensurePaydays(today, only: sid);
     return PayChange(
       before: before,
-      after: await (select(
-        paySchedules,
-      )..where((p) => p.id.equals(sid))).getSingle(),
+      after: after,
       created: created,
       removed: removed,
       periodBefore: periodBefore,
+      kept: kept,
     );
   });
 
@@ -7932,6 +7982,7 @@ class AppDatabase extends _$AppDatabase {
     final sid = c.after.id;
     await _dropPaydays(c.created);
     await _bringBackPaydays(c.removed, sid);
+    await _setPreferences({for (final k in c.kept.keys) k: null});
     final before = c.before;
     if (before == null) {
       await (update(paySchedules)..where((p) => p.id.equals(sid))).write(
@@ -7953,6 +8004,7 @@ class AppDatabase extends _$AppDatabase {
     if (c.after.definesPeriod) await _onlyPeriod(sid);
     await _dropPaydays(c.removed);
     await _bringBackPaydays(c.created, sid);
+    await _setPreferences(c.kept);
   });
 
   /// The Budget page is viewed by [id]'s pay periods, or by month with
@@ -8126,7 +8178,7 @@ class AppDatabase extends _$AppDatabase {
     // late, the nearest planned one.
     final planned = payday == null
         ? p.plannedFor(parseDateKey(txn.date), paid: mine?.amountMinor)
-        : p.plannedFor(payday);
+        : p.paydaySaid(payday);
     final said = await _saidPaydays();
     final waiting =
         await (select(transactions)..where(
@@ -8152,7 +8204,7 @@ class AppDatabase extends _$AppDatabase {
       for (final x in waiting)
         if ((said[x.id] == null
                 ? p.plannedFor(parseDateKey(x.date), paid: came[x.id])
-                : p.plannedFor(said[x.id]!)) ==
+                : p.paydaySaid(said[x.id]!)) ==
             planned)
           x.id,
     ];
@@ -8204,7 +8256,15 @@ class AppDatabase extends _$AppDatabase {
                 p.plannedFor(parseDateKey(txn.date), paid: mine?.amountMinor))
             .isBefore(dateOnly(today));
     final removed = ahead
-        ? await _removeComing(scheduleId, today)
+        ? await _removeComing(
+            scheduleId,
+            today,
+            but: {
+              for (final MapEntry(key: id, value: day)
+                  in (await _saidPaydays()).entries)
+                if (p.wellBeforeFirst(day)) id,
+            },
+          )
         : const <int>[];
     final created = ahead
         ? await ensurePaydays(today, only: scheduleId)
@@ -8311,9 +8371,25 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  /// The schedule's paychecks still waiting from before [first], typed ones
+  /// too: what the person was asked about.
+  Future<List<TransactionRow>> _waitingBefore(int id, DateTime first) =>
+      (select(transactions)..where(
+            (t) =>
+                t.payScheduleId.equals(id) &
+                t.scheduled.equals(true) &
+                t.deletedAt.isNull() &
+                t.date.isSmallerThanValue(dateKey(first)),
+          ))
+          .get();
+
   /// Takes away the schedule's unconfirmed paydays dated [today] or later,
-  /// but none the person typed.
-  Future<List<int>> _removeComing(int id, DateTime today) async {
+  /// but none the person typed, and none of [but].
+  Future<List<int>> _removeComing(
+    int id,
+    DateTime today, {
+    Set<int> but = const {},
+  }) async {
     final said = await _saidPaydays();
     final ids = [
       for (final x
@@ -8326,11 +8402,13 @@ class AppDatabase extends _$AppDatabase {
               ))
               .get())
         // One kept for a payday gone by is late pay: still to come.
-        if (switch (said[x.id]) {
-          null => true,
-          final day =>
-            x.madeHow == MadeHow.scheduled && !day.isBefore(dateOnly(today)),
-        })
+        if (!but.contains(x.id) &&
+            switch (said[x.id]) {
+              null => true,
+              final day =>
+                x.madeHow == MadeHow.scheduled &&
+                    !day.isBefore(dateOnly(today)),
+            })
           x.id,
     ];
     await _dropPaydays(ids);
@@ -8398,12 +8476,12 @@ class AppDatabase extends _$AppDatabase {
           final typed = {
             for (final x in linked)
               if (x.scheduled && said[x.id] != null)
-                schedule.plannedFor(said[x.id]!): x,
+                schedule.paydaySaid(said[x.id]!): x,
           };
           final planned = [
             for (final x in linked)
               if (!x.scheduled && said[x.id] != null)
-                schedule.plannedFor(said[x.id]!)
+                schedule.paydaySaid(said[x.id]!)
               else if (!typed.containsValue(x))
                 x.scheduled
                     ? parseDateKey(x.date)

@@ -363,9 +363,13 @@ typedef PhonePayDraft = ({
 /// A regular income saved on the Income page (#528), new when [id] is null,
 /// written as the computer's `_applyPay` writes it.
 class PhoneSavePay extends PhoneRowAct {
-  PhoneSavePay(this.id, this.draft);
+  PhoneSavePay(this.id, this.draft, {this.removeOld});
   final int? id;
   final PhonePayDraft draft;
+
+  /// What was said of the paychecks still waiting from before the First
+  /// payday: remove, keep, or null when it wasn't asked.
+  final bool? removeOld;
 }
 
 /// A regular income stopped (#528). The categories budgeted by its pay
@@ -2475,7 +2479,7 @@ Future<PhoneActed> actOnPay(
   Future<PhoneSnapshot> Function() again,
 ) async {
   switch (act) {
-    case PhoneSavePay(:final id, :final draft):
+    case PhoneSavePay(:final id, :final draft, :final removeOld):
       final data = await db.loadLedger();
       final today = dateOnly(now);
       late PayChange change;
@@ -2502,6 +2506,7 @@ Future<PhoneActed> actOnPay(
           definesPeriod: id == null
               ? false
               : data.payScheduleById(id)?.definesPeriod ?? false,
+          removeOld: removeOld,
           today: today,
         );
         // Pay added after "I don't have regular income": the saying no

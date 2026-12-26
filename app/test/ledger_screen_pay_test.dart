@@ -621,6 +621,109 @@ void main() {
       },
     );
 
+    testWidgets('First payday moved later asks about the paychecks still '
+        'waiting before it (#923)', (tester) async {
+      final db = await pumpLedger(tester);
+      final today = DateTime(2026, 9, 16);
+      late int pay;
+      await tester.runAsync(() async {
+        final into = (await db.loadLedger()).openAccounts.firstWhere(
+          (a) => a.name == 'TDB Checking',
+        );
+        pay = (await db.savePaySchedule(
+          accountId: into.id,
+          name: 'Altan Gadas',
+          amount: 200000000,
+          rule: PayRule.monthly,
+          day1: 25,
+          anchor: DateTime(2026, 8, 25),
+          today: DateTime(2026, 8, 20),
+        )).after.id;
+        await db.ensurePaydays(today);
+      });
+      Future<List<DateTime>> waiting() async => [
+        for (final t in (await tester.runAsync(db.loadLedger))!.txns)
+          if (t.scheduled && t.payScheduleId == pay) t.date,
+      ]..sort();
+      final aug = DateTime(2026, 8, 25), sep = DateTime(2026, 9, 25);
+      final nov = DateTime(2026, 11, 25);
+      expect(await waiting(), [aug, sep]);
+      await settle(tester);
+      await openBudget(tester);
+      await tester.tap(find.byKey(const ValueKey('budget-tab-income')));
+      await tester.pumpAndSettle();
+      Future<void> moveIt() async {
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(ValueKey('edit-pay-$pay')));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('plan-date')),
+          '2026.11.25',
+        );
+        await tester.pumpAndSettle();
+        // Clicking elsewhere closes the calendar.
+        await tester.tap(find.byKey(const ValueKey('pay-name')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('pay-save')));
+        await tester.pumpAndSettle();
+      }
+
+      await moveIt();
+      expect(find.text('Remove the paychecks before 11.25?'), findsOneWidget);
+      expect(find.text('These are still waiting in Scheduled.'), findsOne);
+      final asked = find.byKey(const ValueKey('old-paychecks'));
+      for (final said in ['2026.08.25', '2026.09.25']) {
+        expect(
+          find.descendant(of: asked, matching: find.text(said)),
+          findsOneWidget,
+        );
+      }
+      await drawing(tester, 'pay_old_paychecks');
+      // Cancel goes back to the form with nothing saved.
+      await tester.tap(find.byKey(const ValueKey('old-paychecks-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pay-save')), findsOneWidget);
+      expect(await waiting(), [aug, sep]);
+      await tester.tap(find.byKey(const ValueKey('pay-save')));
+      await tester.pumpAndSettle();
+      await tapAndWait(
+        tester,
+        find.byKey(const ValueKey('old-paychecks-remove')),
+      );
+      expect(await waiting(), [nov]);
+      expect(
+        find.text('2 paychecks removed. The next one is on 2026.11.25.'),
+        findsOneWidget,
+      );
+      await drawing(tester, 'pay_old_paychecks_removed');
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(await waiting(), [aug, sep]);
+      await moveIt();
+      await tapAndWait(
+        tester,
+        find.byKey(const ValueKey('old-paychecks-keep')),
+      );
+      expect(await waiting(), [aug, sep, nov]);
+      // Kept is kept: another change to the pay doesn't ask again.
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(ValueKey('edit-pay-$pay')));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('pay-amount')),
+        '2100000',
+      );
+      await tester.pumpAndSettle();
+      await tapAndWait(tester, find.byKey(const ValueKey('pay-save')));
+      expect(find.byKey(const ValueKey('old-paychecks')), findsNothing);
+      expect(await waiting(), [aug, sep, nov]);
+      await tidy(tester, db);
+    });
+
     testWidgets('the Budget screen says the income and what pay is set up', (
       tester,
     ) async {

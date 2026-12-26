@@ -10797,6 +10797,15 @@ came from. It's just not a scheduled check." The third drawing: "Beautiful. Buil
 - **The first payday is the date typed** (owner, 2026-12-26, #923): monthly pay with First
   payday 12.25, set up on 11.10, was saved as 11.25, a paycheck that wasn't coming.
   Nothing is expected before the date typed. Changing the amount later keeps it.
+- **Paychecks left before a new First payday are asked about** (owner, 2026-12-26, #923: "if
+  there are still hanging paychecks, we should ask the user if they want to remove them",
+  then "do it" to the drawing): changing First payday, or How often, while paychecks from
+  before it still wait, late or coming, asks "Remove the paychecks before 12.25?" and lists
+  them. **Remove** takes them away in the one Undo with the change. **Keep** leaves them
+  counted, through later changes to the pay too, each as its own day's
+  (`income.payday.<row>`), so the new First payday is still expected beside them.
+  **Cancel** goes back to the form. Nothing waiting, or only the amount, the weekend or the
+  end changed: it just saves.
 - **A pay with a name shows its name in Scheduled** (owner, 2026-12-26, #911), not "Income".
 - **Money between the person's own accounts isn't income** (owner, 2026-12-26, #928): the
   Income tab's "more came in and is still in Not categorized" leaves out money into a card
