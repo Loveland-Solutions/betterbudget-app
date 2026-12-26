@@ -2047,6 +2047,26 @@ void main() {
       expect(await folderLedger().readAsBytes(), still);
     });
 
+    test('an idle look writes nothing, though the day-old ledger lacks what '
+        'the others changed since (#865)', () async {
+      await dayOldLedger();
+      await settle(laptop, tuesday);
+      int written() => int.parse(
+        RegExp(r'wchar: (\d+)')
+            .firstMatch(File('/proc/self/io').readAsStringSync())!
+            .group(1)!,
+      );
+      for (final c in [mac, laptop]) {
+        await c.cloud.check(tuesday);
+        final before = written();
+        for (var i = 1; i <= 5; i++) {
+          await c.cloud.check(tuesday.add(Duration(seconds: 15 * i)));
+        }
+        // A line or two of the test's own output at most.
+        expect(written() - before, lessThan(2000), reason: c.name);
+      }
+    }, skip: Platform.isLinux ? false : 'counts the bytes as Linux says them');
+
     test('a folder that refuses the ledger isn’t tried at every look, and is '
         'written once it takes it (#865)', () async {
       await dayOldLedger();

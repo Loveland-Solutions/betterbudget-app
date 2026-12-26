@@ -2239,6 +2239,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         butComputer: me,
         afterSeq: has,
         ledger: state.ledger,
+        // Read again only when a file changed: this runs at each look.
+        seen: _changeFiles,
       ))
         f.header.computer: f,
     };
@@ -2462,11 +2464,22 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     String mineDigest,
     DateTime now,
   ) async {
+    // Nothing moved here or there since it last said to wait: it says so
+    // again, and an idle look reads neither ledger.
+    final stands = [
+      '${found.look.digest}|${encodeApplied(found.look.applied)}',
+      mineDigest,
+      encodeApplied(state.applied),
+      '${state.lastSeq}',
+    ].join('|');
+    if (_picks[found.look.digest] == null && _foundLater == stands) return null;
     final differs = await _heldApart(found, me, state, mineDigest, now);
     if (differs == null) return null;
     final (:apart, :here, :there, :later) = differs;
     if (apart.isEmpty) {
-      if (!later) {
+      if (later) {
+        _foundLater = stands;
+      } else {
         _foundSame =
             '${found.look.digest}|${encodeApplied(found.look.applied)}';
       }
@@ -2623,6 +2636,9 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
 
   /// The folder's ledger last found to hold what this one does.
   String? _foundSame;
+
+  /// Where both stood when the only differences were things changed since.
+  String? _foundLater;
 
   /// As the digest sees it.
   static bool _sameHeld(Row? a, Row? b) {
