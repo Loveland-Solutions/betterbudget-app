@@ -2,11 +2,13 @@
 // currency, totals never added across currencies, and transfers between
 // them with both sides entered.
 import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/domain/budget.dart' show isUncategorized;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/import/mapping.dart';
 import 'package:betterbudget/import/sheet.dart';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -223,7 +225,7 @@ void main() {
             isA<LockedException>().having(
               (e) => e.problem,
               'problem',
-              DbProblem.needsOtherAmount,
+              DbProblem.otherCurrency,
             ),
           ),
         );
@@ -252,13 +254,13 @@ void main() {
       },
     );
 
-    test('an edit can take a transfer across currencies and back, and undo '
-        'restores it exactly', () async {
+    test('an edit never takes a transfer to another currency; an older one '
+        'changes its amounts, or comes back to one', () async {
       final khan = await db.createAccount(
         name: 'Khan',
         type: AccountType.asset,
       );
-      final id = await db.postSimple(
+      final plain = await db.postSimple(
         accountId: tdb,
         date: DateTime(2026, 9, 5),
         today: today,
@@ -266,33 +268,31 @@ void main() {
         counterAccountId: khan,
         amount: -345000000,
       );
-      final before = await db.snapshot(id);
+      for (final arrives in [null, 100000]) {
+        await expectLater(
+          db.editTransaction(
+            transactionId: plain,
+            accountId: tdb,
+            date: DateTime(2026, 9, 5),
+            today: today,
+            counterAccountId: chase,
+            counterAmount: arrives,
+          ),
+          throwsA(isA<LockedException>()),
+        );
+      }
+      expect(await currencies(plain), ['MNT', 'MNT']);
+      await db.softDelete(plain);
 
-      // Without the other side it can't go to dollars.
-      expect(
-        () => db.editTransaction(
-          transactionId: id,
-          accountId: tdb,
-          date: DateTime(2026, 9, 5),
-          today: today,
-          counterAccountId: chase,
-        ),
-        throwsA(isA<LockedException>()),
-      );
-      await db.editTransaction(
-        transactionId: id,
-        accountId: tdb,
+      final id = await db.postExchange(
+        fromAccountId: tdb,
+        toAccountId: chase,
         date: DateTime(2026, 9, 5),
         today: today,
-        counterAccountId: chase,
-        counterAmount: 100000,
+        sent: 345000000,
+        received: 100000,
       );
-      var data = await db.loadLedger();
-      expect(data.balanceOf(khan), 0);
-      expect(data.balanceOf(chase), 100000);
-      expect(data.registerFor(tdb).posted.single.otherAmount, 100000);
-
-      // The dollar side changes on its own.
+      final before = await db.snapshot(id);
       await db.editTransaction(
         transactionId: id,
         accountId: chase,
@@ -300,26 +300,9 @@ void main() {
         today: today,
         amount: 99000,
       );
-      data = await db.loadLedger();
+      var data = await db.loadLedger();
       expect(data.balanceOf(chase), 99000);
       expect(data.balanceOf(tdb), -345000000);
-
-      // Undo is the snapshot from before: plain tugrik again.
-      await db.restoreSnapshot(before);
-      data = await db.loadLedger();
-      expect(data.balanceOf(chase), 0);
-      expect(data.balanceOf(khan), 345000000);
-      expect(await currencies(id), ['MNT', 'MNT']);
-
-      // And back from dollars to tugrik by edit, the exchange legs go.
-      await db.editTransaction(
-        transactionId: id,
-        accountId: tdb,
-        date: DateTime(2026, 9, 5),
-        today: today,
-        counterAccountId: chase,
-        counterAmount: 100000,
-      );
       await db.editTransaction(
         transactionId: id,
         accountId: tdb,
@@ -330,7 +313,94 @@ void main() {
       expect((await db.snapshot(id)).entries.length, 2);
       data = await db.loadLedger();
       expect(data.balanceOf(khan), 345000000);
+      expect(data.balanceOf(chase), 0);
+      await db.restoreSnapshot(before);
+      data = await db.loadLedger();
+      expect(data.balanceOf(khan), 0);
+      expect(data.balanceOf(chase), 100000);
     });
+
+    test('one still scheduled becomes two rows that aren\'t linked; one that '
+        'has happened stays', () async {
+      Future<int> move(DateTime date) => db.postExchange(
+        fromAccountId: tdb,
+        toAccountId: chase,
+        date: date,
+        today: today,
+        sent: 35000000,
+        received: 10000,
+      );
+      final past = await move(DateTime(2026, 9, 5));
+      final ahead = await move(today.add(const Duration(days: 5)));
+      await db.ensurePaydays(today);
+      var data = await db.loadLedger();
+      expect(data.registerFor(tdb).posted.single.otherAmount, 10000);
+      expect(data.registerFor(tdb).posted.single.txnId, past);
+      final out = data.registerFor(tdb).scheduled.single;
+      final inn = data.registerFor(chase).scheduled.single;
+      expect(
+        (out.txnId, out.kind, out.amount, out.payee),
+        (ahead, RowKind.simple, -35000000, 'Chase'),
+      );
+      expect(
+        (inn.kind, inn.amount, inn.currency),
+        (RowKind.simple, 10000, Currency.usd),
+      );
+      expect(inn.txnId, isNot(ahead));
+      expect(inn.date, out.date);
+      expect(isUncategorized(data.accounts[out.categoryId]!), isTrue);
+      expect(isUncategorized(data.accounts[inn.categoryId]!), isTrue);
+      // Again: nothing more. Deleting one leaves the other, and it stays
+      // deleted.
+      await db.softDelete(inn.txnId);
+      await db.ensurePaydays(today);
+      data = await db.loadLedger();
+      expect(data.registerFor(tdb).scheduled.single.txnId, ahead);
+      expect(data.registerFor(chase).scheduled, isEmpty);
+    });
+
+    test('one still scheduled keeps the category picked for it', () async {
+      final id = await db.postExchange(
+        fromAccountId: tdb,
+        toAccountId: chase,
+        date: today.add(const Duration(days: 5)),
+        today: today,
+        sent: 35000000,
+        received: 10000,
+      );
+      await db.setPreference(spentAsKey(id), '$food');
+      await db.ensurePaydays(today);
+      final data = await db.loadLedger();
+      expect(data.registerFor(tdb).scheduled.single.categoryId, food);
+    });
+
+    test(
+      'an older one is matched to its row in either bank\'s file (#926)',
+      () async {
+        final id = await db.postExchange(
+          fromAccountId: tdb,
+          toAccountId: chase,
+          date: DateTime(2026, 9, 5),
+          today: today,
+          sent: 35000000,
+          received: 10000,
+        );
+        for (final (account, amount) in [(tdb, -35000000), (chase, 10000)]) {
+          final rows = [
+            ImportRow(
+              sourceRow: 1,
+              date: DateTime(2026, 9, 5),
+              amount: amount,
+              payee: 'FX',
+              memo: '',
+            ),
+          ];
+          final plan = await db.planImport(account, rows, ['k$account']);
+          expect(plan.rows.single.fate, ImportFate.match);
+          expect(plan.rows.single.match!.transactionId, id);
+        }
+      },
+    );
 
     test(
       'a memo edit on a reconciled exchange writes no money and undoes',

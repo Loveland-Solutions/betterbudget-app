@@ -2667,7 +2667,8 @@ sides of a transfer between currencies. Built on that:
 - **Never added across currencies:** net worth is a line per currency ("₮16,228,750"
   then "$250"); a category's total reads "₮X · $Y". *Rejected (ROADMAP E):* one
   total at a typed rate.
-- **A transfer between currencies takes both amounts.** Under the transfer line the
+- **A transfer between currencies takes both amounts** (taken out on 2026-12-26, see
+  "Money moves only within one currency"; older ones still read this way). Under the transfer line the
   entry row asks "Arrives in Chase:" (or "Left Chase:" for money in), and shows the
   rate once both are in ("₮3,450.00 per $1"). The row then reads "$1,000.00 there ·
   ₮3,450.00 per $1". Each currency's entries pass through a hidden "Currency
@@ -10968,6 +10969,27 @@ to fix first: "Fix them, and payments already waiting".
   as a month has.
 - **Undo on another page is that page's (#907).** With the empty next row left open on
   Ledger, ⌘Z in a field elsewhere deleted the last transaction.
+
+## Money moves only within one currency (owner, 2026-12-26, #926)
+
+The app let ₮350,000 leave a tugrik account and arrive as $100, as one transfer. The
+owner: "We are not in the business of doing exchanges", and "We don't link those
+transactions. If something goes from one currency to another, then it's just an outflow
+in one account, and an unrelated inflow in another. We don't mess with conversions."
+
+- A row's Category offers only the accounts in the row's currency, in the editor and in
+  the quick list, and typing another one's name doesn't find it. The phone, Move to,
+  payees and imports already worked this way. So a dollar card isn't paid from a tugrik
+  account either.
+- **One already scheduled becomes two** (the owner's pick): the ₮350,000 out and the
+  $100 in, not categorized and unrelated, each with the other account's name as its
+  payee. Money out that already had a category or payment keeps it. Every device makes
+  the same two rows (`unlinkScheduledExchanges`).
+- **Ones that have happened stay as they are**, with both amounts, their rate and
+  **Exchanged** on Budget, so old months don't change. They can be edited and deleted,
+  and a bank's file is matched to them instead of adding the money again (#926).
+- *Rejected:* splitting the past ones too (past months' figures would change until each
+  was categorized), and leaving scheduled ones linked.
 
 ## A deleted card's purchases still count as spent (2026-12-26, #890)
 

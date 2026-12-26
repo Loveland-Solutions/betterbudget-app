@@ -3231,8 +3231,8 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// The currency of a transaction whose accounts share one: the accounts'
-  /// (a category takes whatever is filed under it). Accounts in two
-  /// currencies need [postExchange].
+  /// (a category takes whatever is filed under it). Money doesn't move
+  /// between two currencies (owner, 2026-12-26).
   Future<Currency> _currencyOfLines(Iterable<int> accountIds) async {
     final rows = await (select(
       accounts,
@@ -3241,7 +3241,7 @@ class AppDatabase extends _$AppDatabase {
       for (final a in rows)
         if (_reconcilable.contains(a.type)) Currency.fromCode(a.currency),
     };
-    if (found.length > 1) throw LockedException(DbProblem.needsOtherAmount);
+    if (found.length > 1) throw LockedException(DbProblem.otherCurrency);
     return found.firstOrNull ?? Currency.mnt;
   }
 
@@ -3251,11 +3251,14 @@ class AppDatabase extends _$AppDatabase {
     )..where((a) => a.id.equals(accountId))).getSingle()).currency,
   );
 
-  /// A transfer between accounts in two currencies (ROADMAP E): [sent]
+  /// A transfer between accounts in two currencies, as the app made them
+  /// before 2026-12-26, for the tests that ledgers holding them still read
+  /// right. Nothing makes one now: [sent]
   /// leaves [fromAccountId] in its currency, [received] arrives in
   /// [toAccountId] in its own. Each currency's side passes through the
   /// hidden exchange account, so each still adds up to zero; the rate is
   /// never stored, only shown (sent / received).
+  @visibleForTesting
   Future<int> postExchange({
     required int fromAccountId,
     required int toAccountId,
@@ -4171,8 +4174,175 @@ class AppDatabase extends _$AppDatabase {
     await _assertBalanced(s.header.id);
   });
 
+  /// Makes each scheduled move between two currencies into two rows that
+  /// have nothing to do with each other: the money out of the one account,
+  /// and the money into the other (owner, 2026-12-26). Ones that have
+  /// happened stay as they are. Each side goes to Not categorized, but the
+  /// money out keeps the category or payment it was already for.
+  ///
+  /// Every computer and phone that does this makes the same rows. One that
+  /// comes back linked, from a device with an older version, loses the
+  /// second side again, and that side's own row, while still scheduled,
+  /// takes what the device changed. One confirmed there stays linked, as
+  /// one that has happened, and that side's own row goes: its money is in.
+  Future<void> unlinkScheduledExchanges() => transaction(() async {
+    final exchange = await _findEquity(currencyExchangeName);
+    if (exchange == null) return;
+    int otherOf(int id) => sharedRowId('unlinked', '$id');
+    final happened = await customSelect(
+      'SELECT DISTINCT t.id AS id FROM transactions t '
+      'JOIN entries e ON e.transaction_id = t.id '
+      'WHERE t.scheduled = 0 AND t.deleted_at IS NULL AND e.account_id = ?',
+      variables: [Variable.withInt(exchange)],
+      readsFrom: {transactions, entries},
+    ).get();
+    if (happened.isNotEmpty) {
+      final others = {for (final r in happened) otherOf(r.read<int>('id'))};
+      final waiting = await (select(
+        transactions,
+      )..where((t) => t.scheduled.equals(true) & t.deletedAt.isNull())).get();
+      final twice = [
+        for (final t in waiting)
+          if (others.contains(t.id)) t.id,
+      ];
+      if (twice.isNotEmpty) await softDeleteMany(twice);
+    }
+    final linked = await customSelect(
+      'SELECT DISTINCT t.id AS id FROM transactions t '
+      'JOIN entries e ON e.transaction_id = t.id '
+      'WHERE t.scheduled = 1 AND t.deleted_at IS NULL AND e.account_id = ? '
+      'ORDER BY t.id',
+      variables: [Variable.withInt(exchange)],
+      readsFrom: {transactions, entries},
+    ).get();
+    for (final id in linked.map((r) => r.read<int>('id'))) {
+      final header = await (select(
+        transactions,
+      )..where((t) => t.id.equals(id))).getSingle();
+      final rows = await (select(
+        entries,
+      )..where((e) => e.transactionId.equals(id))).get();
+      final sides = rows.where((e) => e.accountId != exchange).toList();
+      final from = sides.where((e) => e.amountMinor < 0).firstOrNull;
+      final to = sides.where((e) => e.amountMinor > 0).firstOrNull;
+      if (rows.length != 4 || from == null || to == null) continue;
+      final legs = rows.where((e) => e.accountId == exchange);
+      final legFrom = legs
+          .where((e) => e.currency == from.currency)
+          .firstOrNull;
+      final legTo = legs.where((e) => e.currency == to.currency).firstOrNull;
+      if (legFrom == null || legTo == null) continue;
+      final all = {for (final a in await select(accounts).get()) a.id: a};
+      final out = all[from.accountId]!, arrives = all[to.accountId]!;
+      final said =
+          all[header.planCategoryId ??
+              int.tryParse(await preference(spentAsKey(id)) ?? '')];
+      final spent =
+          said != null &&
+          said.type == AccountType.expense &&
+          said.deletedAt == null &&
+          said.budgetId == out.budgetId &&
+          said.currency == from.currency;
+      await (update(entries)..where((e) => e.id.equals(legFrom.id))).write(
+        EntriesCompanion(
+          accountId: Value(
+            spent ? said.id : await _notCategorizedIn(out.budgetId),
+          ),
+        ),
+      );
+      await (delete(entries)..where((e) => e.id.isIn([to.id, legTo.id]))).go();
+      if (header.payeeId == null) {
+        await (update(transactions)..where((t) => t.id.equals(id))).write(
+          TransactionsCompanion(payeeId: Value(await _payeeId(arrives.name))),
+        );
+      }
+      await _touch(id);
+      await _assertBalanced(id);
+
+      final shared = SharedKey('unlinked', '$id');
+      final other = otherOf(id);
+      final made = await (select(
+        transactions,
+      )..where((t) => t.id.equals(other))).getSingleOrNull();
+      if (made != null) {
+        if (made.scheduled && made.deletedAt == null) {
+          await (update(transactions)..where((t) => t.id.equals(other))).write(
+            TransactionsCompanion(
+              date: Value(header.date),
+              updatedAt: Value(_now),
+            ),
+          );
+          for (final (into, amount) in [
+            (true, to.amountMinor),
+            (false, -to.amountMinor),
+          ]) {
+            await (update(entries)..where(
+                  (e) =>
+                      e.transactionId.equals(other) &
+                      (into
+                          ? e.accountId.equals(to.accountId)
+                          : e.accountId.equals(to.accountId).not()),
+                ))
+                .write(EntriesCompanion(amountMinor: Value(amount)));
+          }
+          await _assertBalanced(other);
+        }
+        continue;
+      }
+      await into(transactions).insert(
+        TransactionsCompanion.insert(
+          id: Value(other),
+          date: header.date,
+          payeeId: Value(header.payeeId ?? await _payeeId(out.name)),
+          memo: Value(header.memo),
+          scheduled: const Value(true),
+          madeHow: Value(header.madeHow),
+          madeOn: Value(header.madeOn),
+          createdAt: header.createdAt,
+          updatedAt: _now,
+        ),
+      );
+      final holding = await _notCategorizedIn(arrives.budgetId);
+      for (final (i, (account, amount)) in [
+        (to.accountId, to.amountMinor),
+        (holding, -to.amountMinor),
+      ].indexed) {
+        await into(entries).insert(
+          EntriesCompanion.insert(
+            id: await _freeId(entries, shared.line(i)),
+            transactionId: other,
+            accountId: account,
+            amountMinor: amount,
+            cleared: Cleared.uncleared,
+            currency: Value(to.currency),
+          ),
+        );
+      }
+      await _assertBalanced(other);
+    }
+  });
+
+  /// [budget]'s Not categorized, made when it has none.
+  Future<int> _notCategorizedIn(int? budget) async {
+    final there =
+        await (select(accounts)
+              ..where(
+                (a) =>
+                    a.name.isIn(uncategorizedNames) &
+                    a.type.equalsValue(AccountType.expense) &
+                    a.deletedAt.isNull() &
+                    a.archivedAt.isNull() &
+                    a.budgetId.equalsNullable(budget),
+              )
+              ..orderBy([(a) => OrderingTerm(expression: a.id)]))
+            .get();
+    return there.firstOrNull?.id ??
+        await createCategory(uncategorizedNames.first, budget: budget);
+  }
+
   /// The part of an edit that involves two currencies: a transfer between
-  /// them, or one being moved to an account in another currency. Returns
+  /// them, made before 2026-12-26, keeping its accounts or brought back to
+  /// one currency. Any other move to another currency is refused. Returns
   /// false when neither side is in another currency, for the plain edit.
   Future<bool> _editAcrossCurrencies({
     required int transactionId,
@@ -4221,30 +4391,23 @@ class AppDatabase extends _$AppDatabase {
       );
       return true;
     }
-    final otherSize =
-        counterAmount?.abs() ??
-        (exchange.isEmpty ? null : other.amountMinor.abs());
-    if (otherSize == null || otherSize == 0) {
+    if (exchange.isEmpty || moved) {
+      throw LockedException(DbProblem.otherCurrency);
+    }
+    final otherSize = counterAmount?.abs() ?? other.amountMinor.abs();
+    if (otherSize == 0) {
       throw LockedException(DbProblem.needsOtherAmount);
     }
     // Money leaves one side and arrives on the other, whichever way.
     final newOther = -newMine.sign * otherSize;
-    if (exchange.isNotEmpty &&
-        !moved &&
-        newMine == mine.amountMinor &&
-        newOther == other.amountMinor) {
+    if (newMine == mine.amountMinor && newOther == other.amountMinor) {
       return true; // nothing about the money changed: nothing is written
     }
     await (update(entries)..where((e) => e.id.equals(mine.id))).write(
       EntriesCompanion(amountMinor: Value(newMine)),
     );
     await (update(entries)..where((e) => e.id.equals(other.id))).write(
-      EntriesCompanion(
-        accountId: Value(targetId),
-        amountMinor: Value(newOther),
-        currency: Value(targetCurrency.code),
-        cleared: moved ? const Value(Cleared.uncleared) : const Value.absent(),
-      ),
+      EntriesCompanion(amountMinor: Value(newOther)),
     );
     // The legs are updated in place when there are two, one per currency,
     // so an undo finds the same entries it saved.
@@ -8187,6 +8350,7 @@ class AppDatabase extends _$AppDatabase {
   /// ahead is waiting already. Returns what it scheduled, for undo.
   Future<List<int>> ensurePaydays(DateTime today, {int? only}) =>
       transaction(() async {
+        if (only == null) await unlinkScheduledExchanges();
         final created = <int>[];
         final t = dateOnly(today);
         final todayKey = dateKey(t);
@@ -10373,7 +10537,8 @@ class AppDatabase extends _$AppDatabase {
             : p,
     ];
     // Rows typed on this account near the file's dates, never a starting
-    // balance or an adjustment (the other side is an equity account).
+    // balance or an adjustment (the other side is an equity account); a
+    // move between currencies, whose sides pass through one, is (#926).
     // Reconciled ones match too, or they'd come in twice.
     var from = rows.isEmpty ? DateTime(1900) : dateOnly(rows.first.date);
     var to = from;
@@ -10396,9 +10561,11 @@ class AppDatabase extends _$AppDatabase {
       'WHERE e.account_id = ? AND t.deleted_at IS NULL AND t.scheduled = 0 '
       'AND e.import_key IS NULL AND NOT EXISTS (SELECT 1 FROM entries o '
       'JOIN accounts a ON a.id = o.account_id WHERE o.transaction_id = t.id '
-      "AND o.id != e.id AND a.type = 'equity') AND t.date BETWEEN ? AND ?",
+      "AND o.id != e.id AND a.type = 'equity' AND a.name != ?) "
+      'AND t.date BETWEEN ? AND ?',
       variables: [
         Variable.withInt(accountId),
+        Variable.withString(currencyExchangeName),
         Variable.withString(
           dateKey(from.subtract(const Duration(days: matchDaysAfter))),
         ),
