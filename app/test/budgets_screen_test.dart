@@ -290,17 +290,18 @@ void main() {
     await addInSetup(tester, 'setup-add-bank', 'Business checking', '500,000');
     await press(tester, 'setup-continue');
     await press(tester, 'pay-none');
-    await press(tester, 'setup-continue');
-    // Money you have: all of it, and no question about emergencies, which
-    // are Savings', the household's.
-    expect(find.byKey(const ValueKey('setup-had-all-MNT')), findsOneWidget);
-    expect(find.byKey(const ValueKey('setup-emergency')), findsNothing);
     await press(tester, 'setup-done');
+    // No question about emergencies on its Budget page: those are Savings',
+    // the household's.
+    expect(find.byKey(const ValueKey('walk-band')), findsOneWidget);
+    expect(find.byKey(const ValueKey('walk-emergency')), findsNothing);
 
     var data = await stored(tester, db);
     String? own(String key) => data.prefs['budgets.$business.$key'];
     expect(own(SetupKeys.done), '1');
-    expect(own(BudgetKeys.hadBefore(Currency.mnt)), '50000000');
+    // All of it follows its accounts (#881).
+    expect(own(BudgetKeys.hadBefore(Currency.mnt)), isNull);
+    expect(own(BudgetKeys.hadFrom(Currency.mnt)), isNotNull);
     expect(own(BudgetKeys.began), isNotNull);
     expect(own(noRegularPayKey), '1');
     // Nothing of the household's moved.

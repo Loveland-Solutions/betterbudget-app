@@ -6,6 +6,7 @@ import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/data/phone_inbox.dart' show PhoneNotKeptException;
 import 'package:betterbudget/domain/budget.dart';
+import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/combine.dart'
     show Ask, AskKind, AskLine, AskSide, Pick;
 import 'package:betterbudget/domain/ledger.dart' show CategoryPlan, PlanKind;
@@ -100,6 +101,31 @@ void main() {
     expect(find.byKey(const ValueKey('brought-in')), findsOneWidget);
     expect(find.textContaining('Tom’s MacBook Air'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('Had before the budget put right as the ledger opened is said '
+      'once, with no Undo (#881)', (tester) async {
+    final store = await pumpPhone(tester);
+    store.corrected.value = [
+      (
+        currency: Currency.mnt,
+        twice: true,
+        leftWas: 120000000,
+        leftNow: 80000000,
+        budget: null,
+      ),
+    ];
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.text(
+        'A mistake in BetterBudget counted ₮400,000 twice. You have ₮800,000 '
+        'left to assign, not ₮1,200,000.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Undo'), findsNothing);
+    expect(store.corrected.value, isEmpty);
   });
 
   testWidgets('another computer’s erase is said in its own words (#451)', (

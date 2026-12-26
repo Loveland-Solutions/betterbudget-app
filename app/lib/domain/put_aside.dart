@@ -2,6 +2,7 @@ import 'budget.dart';
 import 'forecast.dart';
 import 'income_ask.dart';
 import 'ledger.dart';
+import 'loan_by_hand.dart';
 import 'pay.dart';
 
 // The money in a bank account that is put aside for later, for the Projected
@@ -15,6 +16,14 @@ typedef Aside = ({DateTime date, int amount, Map<int, int> of});
 /// Money that leaves a category on [date]; [via] is the account that pays.
 typedef _Spend = ({DateTime date, int category, int amount, int via});
 
+/// A second bank account, as its own bars have it: the money still to come
+/// into it, what its budget spends and what its cards owe today.
+typedef FilledBank = ({
+  List<({DateTime date, int amount})> comesIn,
+  List<({int id, DateTime date, int amount})> spent,
+  Map<int, int> owed,
+});
+
 /// What [account] holds for later from [today] through [horizon], the first
 /// from today and then each day it changes.
 ///
@@ -25,6 +34,11 @@ typedef _Spend = ({DateTime date, int category, int amount, int via});
 ///   never more than comes in. What this period is still short is in the next
 ///   money that comes in. A bill or a goal gets nothing in the period it is
 ///   due: its cost comes out on its date.
+/// - A Safety net nothing says the account of is where there is most room for
+///   it ([_netIn], #860).
+/// - [banks] are the second bank accounts this one fills: what their
+///   categories hold past what they have is here, and so is what their plans
+///   ask for past what comes in there.
 /// - A payment out of a category takes down what that category holds, and
 ///   only that. One made with a card or a wallet does so when the bank pays
 ///   the card or fills the wallet ([rows] and [spent]).
@@ -37,40 +51,105 @@ List<Aside> asidesOf(
   required List<({DateTime date, RegisterRow row})> rows,
   required List<({int id, DateTime date, int amount})> spent,
   required Map<int, int> owed,
+  Map<int, FilledBank> banks = const {},
 }) {
-  final funding = fundingAccount(data, account.currency) == account.id;
-  // The cards and wallets whose spending comes out of this account.
-  final feeds = {
-    if (funding)
-      for (final a in data.openAccounts)
-        if (a.currency == account.currency && (a.isOwed || a.isCash)) a.id,
+  final funding = fundingAccount(data, account) == account.id;
+  // The cards, loans and wallets whose spending comes out of [bank].
+  Set<int> fedBy(int bank) => {
+    for (final a in data.openAccounts)
+      if (fundedWith(a, account) && payerOf(data, a) == bank) a.id,
   };
-  final spends = _spendsOf(data, [account.id, ...feeds], today, horizon);
+  final feeds = fedBy(account.id);
+  // A loan paid by hand is paid out of its category.
+  List<_Spend> byHand(
+    int bank,
+    List<({int id, DateTime date, int amount})> spent,
+  ) => [
+    for (final x in spent)
+      if (data.accounts[x.id] case final loan?
+          when loan.isOwed && !isCard(data, loan))
+        if (Budget.loanCategory(data, x.id) case final id?)
+          (date: x.date, category: id, amount: x.amount, via: bank),
+  ];
+  // What goes on a second bank's card is out of that bank when the card is
+  // next paid.
+  List<_Spend> ofBank(int bank) => [
+    ..._spendsOf(data, [bank], today, horizon),
+    ...byHand(bank, banks[bank]!.spent),
+    for (final id in fedBy(bank))
+      if (_spendsOf(data, [id], today, horizon) case final its
+          when its.isNotEmpty)
+        if (paymentsInto(
+              data,
+              data.accounts[id]!,
+              start: today,
+              until: horizon,
+            ).map((p) => p.date).toList()
+            case final paid)
+          for (final s in its)
+            (
+              date:
+                  (paid.where((d) => !d.isBefore(s.date)).toList()..sort())
+                      .firstOrNull ??
+                  s.date,
+              category: s.category,
+              amount: s.amount,
+              via: bank,
+            ),
+  ];
+  final spends = [
+    ..._spendsOf(data, [account.id, ...feeds], today, horizon),
+    ...byHand(account.id, spent),
+    for (final bank in banks.keys) ...ofBank(bank),
+  ];
+
+  /// What the categories of [bank] hold for later, less what is already
+  /// taken out for the cards and loans they pay ([owed]).
+  Map<int, int> keptIn(AccountInfo bank, Map<int, int> owed) {
+    final kept = <int, int>{
+      ...?builtUpIn(
+        data,
+        bank,
+        today: today,
+        until: today,
+        funds: false,
+      )?.byCategory,
+    };
+    for (final id in kept.keys.toList()) {
+      final loans = loansOfCategory(data, id);
+      if (loans.isEmpty) continue;
+      var less = loans.fold(0, (a, l) => a + (owed[l.id] ?? 0));
+      for (final s in spends) {
+        if (s.category == id && !s.date.isAfter(today)) less += s.amount;
+      }
+      _take(kept, id, less);
+    }
+    return kept;
+  }
 
   /// What each category has for later, wherever the money is.
-  final saved = <int, int>{
-    ...?builtUpIn(
-      data,
-      account,
-      today: today,
-      until: today,
-      funds: false,
-    )?.byCategory,
-  };
-  for (final id in saved.keys.toList()) {
-    final loan = Budget.loanOfCategory(data, id);
-    if (loan == null) continue;
-    var less = owed[loan] ?? 0;
-    for (final s in spends) {
-      if (s.category == id && !s.date.isAfter(today)) less += s.amount;
-    }
-    _take(saved, id, less);
+  final saved = keptIn(account, owed);
+  // The part of it that is here.
+  final here = {...saved};
+  final net = _netIn(data, account, today);
+  if (net != null) {
+    saved[net.id] = net.whole;
+    here[net.id] = net.here;
   }
-  // The part of it this account has, the largest first.
+  for (final MapEntry(key: id, value: bank) in banks.entries) {
+    var fits = data.summaryFor(id).working;
+    for (final e in keptIn(data.accounts[id]!, bank.owed).entries) {
+      final has = fits <= 0 ? 0 : (e.value < fits ? e.value : fits);
+      fits -= has;
+      saved[e.key] = e.value;
+      if (e.value > has) here[e.key] = e.value - has;
+    }
+  }
+  // Never more than this account has, the largest first.
   final held = <int, int>{};
   var room = most;
   for (final e
-      in saved.entries.toList()..sort((a, b) => b.value.compareTo(a.value))) {
+      in here.entries.toList()..sort((a, b) => b.value.compareTo(a.value))) {
     final fits = e.value < room ? e.value : room;
     if (fits <= 0) break;
     held[e.key] = fits;
@@ -101,6 +180,11 @@ List<Aside> asidesOf(
       _take(saved, s.category, s.amount);
       if (s.via == account.id) {
         _take(held, s.category, s.amount);
+      } else if (banks.containsKey(s.via)) {
+        // What that bank couldn't pay itself is moved there the same day
+        // ([spent]): what is kept here is what the category still has.
+        final has = held[s.category] ?? 0, still = saved[s.category] ?? 0;
+        if (has > still) _take(held, s.category, has - still);
       } else {
         (waiting[s.via] ??= []).add((category: s.category, amount: s.amount));
       }
@@ -138,7 +222,22 @@ List<Aside> asidesOf(
     }
   }
 
-  final plans = _savingPlans(data, account, feeds: feeds, funding: funding);
+  final plans = _savingPlans(
+    data,
+    account,
+    feeds: {
+      ...feeds,
+      for (final bank in banks.keys) ...{bank, ...fedBy(bank)},
+    },
+    funding: funding,
+  );
+  // The second bank each category is paid from.
+  final bankOf = <int, int>{
+    for (final p in plans)
+      if (data.paidFrom[p.categoryId] case final from?)
+        for (final bank in banks.keys)
+          if (from == bank || fedBy(bank).contains(from)) p.categoryId: bank,
+  };
   final by = data.periodSchedule;
   final incomes = <DateTime, int>{};
   for (final r in rows) {
@@ -170,6 +269,26 @@ List<Aside> asidesOf(
     ]..sort();
     final comesIn = paydays.fold(0, (a, d) => a + incomes[d]!);
     final asked = _asked(data, plans, p, saved: saved, today: today);
+    // A second bank puts aside for its own what comes in there, as its own
+    // bars have it ([fits] below); the rest is asked of this one.
+    for (final MapEntry(key: bank, value: its) in banks.entries) {
+      final comes = its.comesIn
+          .where((x) => !x.date.isBefore(p.start) && !x.date.isAfter(p.end))
+          .fold(0, (a, x) => a + x.amount);
+      final ids = [
+        for (final id in asked.keys)
+          if (bankOf[id] == bank) id,
+      ];
+      final all = ids.fold(0, (a, id) => a + asked[id]!);
+      if (comes <= 0 || all <= 0) continue;
+      for (final id in ids) {
+        final there = comes >= all
+            ? asked[id]!
+            : (asked[id]! * (comes / all)).floor();
+        saved[id] = (saved[id] ?? 0) + there;
+        asked[id] = asked[id]! - there;
+      }
+    }
     for (final e in missed.entries) {
       asked[e.key] = (asked[e.key] ?? 0) + e.value;
     }
@@ -180,7 +299,8 @@ List<Aside> asidesOf(
     for (final MapEntry(key: id, value: v) in asked.entries) {
       final given = fits == 1 ? v : (v * fits).floor();
       if (given > 0) toGive[id] = given;
-      if (given < v && typeOf(data, id) == CategoryType.fund) {
+      // What a second bank is short of is this one's to put aside, above.
+      if (funding && given < v && typeOf(data, id) == CategoryType.fund) {
         missed[id] = v - given;
       }
     }
@@ -293,12 +413,94 @@ List<CategoryPlan> _savingPlans(
             !c.deleted &&
             !c.archived &&
             c.currency == account.currency &&
+            c.budgetId == account.budgetId &&
             typeOf(data, c.id) != CategoryType.dayToDay)
       if (data.paidFrom[c.id] case final from
           when from == account.id ||
-              funding && (from == null || feeds.contains(from)))
+              funding && from == null ||
+              feeds.contains(from))
         p,
 ];
+
+/// The part of a Safety net with no Paid from that [account] is taken to
+/// hold, where there are several bank accounts: the one with the most room
+/// comes first, then the next, so none of it is counted as free anywhere,
+/// and an account it isn't in isn't said to run out. Room is what is left
+/// before more money comes in ([_roomIn]), not today's balance, or the net
+/// would seem to move into Checking each payday; what fits nowhere is taken
+/// from the balances all the same. Null with none, or when there is a Paid
+/// from.
+({int id, int whole, int here})? _netIn(
+  LedgerData data,
+  AccountInfo account,
+  DateTime today,
+) {
+  final funding = fundingAccount(data, account);
+  if (funding == null) return null;
+  BuiltUp? builtUp(AccountInfo a) =>
+      builtUpIn(data, a, today: today, until: today, funds: false);
+  final net = builtUp(data.accounts[funding]!)?.noAccount;
+  if (net == null) return null;
+  final banks = [
+    for (final a in data.openAccounts)
+      if (a.type == AccountType.asset && !a.isCash && fundedWith(a, account)) a,
+  ];
+  final here = <int, int>{};
+  var left = net.amount;
+  void fill(int Function(AccountInfo a) roomIn) {
+    final rooms =
+        [for (final a in banks) (id: a.id, room: roomIn(a) - (here[a.id] ?? 0))]
+          ..sort((a, b) {
+            final o = b.room.compareTo(a.room);
+            if (o != 0) return o;
+            // The one pay goes into first: a bar there errs low.
+            return (a.id == funding ? 0 : 1) - (b.id == funding ? 0 : 1);
+          });
+    for (final r in rooms) {
+      final fits = r.room <= 0 ? 0 : (r.room < left ? r.room : left);
+      here[r.id] = (here[r.id] ?? 0) + fits;
+      left -= fits;
+    }
+  }
+
+  fill((a) => _roomIn(data, a, today));
+  fill((a) => data.summaryFor(a.id).working - (builtUp(a)?.amount ?? 0));
+  return (id: net.id, whole: net.amount, here: here[account.id] ?? 0);
+}
+
+/// What is left in the bank account [a] before more money is expected in,
+/// a month at most: everything planned until then is out, and so is what its
+/// own categories hold for later.
+int _roomIn(LedgerData data, AccountInfo a, DateTime today) {
+  final scheduled = data.registerFor(a.id).scheduled;
+  var end = DateTime(today.year, today.month + 1, today.day);
+  for (final r in scheduled) {
+    final d = dateOnly(r.date);
+    if (r.amount > 0 && d.isAfter(today) && !d.isAfter(end)) {
+      end = DateTime(d.year, d.month, d.day - 1);
+    }
+  }
+  var room = data.summaryFor(a.id).working;
+  for (final r in scheduled) {
+    if (r.amount < 0 && !dateOnly(r.date).isAfter(end)) room += r.amount;
+  }
+  final owed = <int, int>{};
+  for (final x in forecastSpending(
+    data,
+    a,
+    today: today,
+    until: end,
+    atOnce: false,
+    funds: false,
+    wholeLeft: true,
+    owedToday: owed,
+  )) {
+    room += x.amount;
+  }
+  room -= owed.values.fold(0, (a, v) => a + v);
+  return room -
+      (builtUpIn(data, a, today: today, until: end, funds: false)?.amount ?? 0);
+}
 
 /// What [plans] ask to be put aside in the budget period [p], by category.
 Map<int, int> _asked(
