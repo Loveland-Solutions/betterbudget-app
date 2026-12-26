@@ -1935,3 +1935,42 @@ one phone had taken in less than a tenth of the Mac's changes, and none since 11
 - Replayed on a copy of the owner's folder: a phone stopped where the Pixel did
   takes everything in, in one look, and holds what the folder's ledger holds;
   the old code took nothing.
+
+## Writes the size of the change (#865, the owner's pick, 2026-12-26)
+
+One change on a ledger with a long history wrote the folder's ledger four times and
+the change file twice, and an opening with nothing new wrote both again: hundreds of
+megabytes a day for a household whose rows take three. The owner: "we'll wait as long
+as we need to to get this fix out". It comes in five steps, each safe by itself:
+
+1. Nothing is written that isn't new (0.210.6, below).
+2. Each change file carries a digest of what its writer holds. Two devices that have
+   read the same changes and hold different rows say so, and ask about those rows.
+3. The folder's whole ledger is written about once a day, and at once after a restore
+   or an erase, without the change log inside it (no reader uses that).
+4. The change file keeps the recent changes only. Older ones go into sealed parts,
+   each written once. The files of a device not heard from for 90 days are removed
+   once the folder's ledger holds everything in them.
+5. The ledger on each device, and so its backups, stop carrying the old history.
+
+Decided with it: an erased app set up again is a new device; a phone writes the
+folder's ledger weekly when no computer does; when devices differ, the question window
+there already is asks. Steps 4 and 5 get a week of the owner's own use before anyone
+else has them.
+
+**Step 1.**
+
+- The change file's hash is kept in `cloud-folder` with what it says (its last change,
+  vector, schema, ledger, device name and form). A start that finds that very file in
+  the folder leaves it alone; one it can't read is written again, as if it weren't there.
+- What a device reads from the folder stays on it (`folder-look`, `folder-changes`)
+  and is read there while the folder's bytes are the same. Compared by content, never
+  by time.
+- The ledger made for the folder is moved to its place as the agreed one, not copied.
+- A folder that refuses a write (a full drive) isn't tried at every look: each try
+  makes the whole file first. A minute, then twice as long, up to 15 minutes for the
+  ledger and 5 for the change file; one minute while this device's own ledger lies cut
+  short there. A new change, a quit, and a choice the person makes are tried at once,
+  and the others' changes still come in meanwhile (code review).
+- What a change costs is counted in bytes by a test (`two_computers_test.dart`,
+  "nothing is written that isn't new").
