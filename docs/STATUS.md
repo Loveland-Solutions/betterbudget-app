@@ -253,10 +253,9 @@ session loses the statement balance.
 - **If tests stall** (widget tests time out with the CPU idle), look for leftover
   `flutter_tester` or `dart pub get` processes (`ps -ax | grep -E "flutter|dart"`), then
   restart the Mac.
-- **Checks on GitHub:** `.github/workflows/check.yml` runs analyze and test on each pull
-  request touching `app/`, the tests that compare pictures on one Mac and
-  the rest on Linux and on Windows, not required for merging (MAP.md "Checks on
-  GitHub").
+- **Checks on GitHub:** `.github/workflows/check.yml` runs analyze and every test, only
+  when started by hand: once before a version goes on the owner's Mac or to a store,
+  never for a pull request (CLAUDE.md "Checks"; MAP.md "Checks on GitHub").
 - **The logo** and the Savings pictures are made by `assets/logo/prepared/prepare.py` from
   the owner's five vectors in `assets/logo/Images/`; the rest of that folder is on the
   owner's Mac only, not in git.

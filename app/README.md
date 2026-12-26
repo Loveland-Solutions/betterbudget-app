@@ -7,7 +7,7 @@ rules are in [ADR 0004](../docs/decisions/0004-ledger-ui.md).
 
 ```sh
 flutter run -d macos          # run the app (Xcode must be selected, license accepted)
-flutter analyze && flutter test
+flutter analyze && flutter test test/<file>_test.dart --plain-name "<name>"  # only what covers the change
 dart run build_runner build   # after changing tables in lib/data/database.dart
 flutter test --update-goldens # after an intentional visual change; then look at the PNGs
 ```
