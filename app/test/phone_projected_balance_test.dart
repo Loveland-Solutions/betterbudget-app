@@ -203,6 +203,10 @@ void main() {
     await tap(tester, 'projected-ahead-12');
     expect(it.data().prefs[BarsAhead.prefKey], '12');
     expect(find.text('1 year'), findsOneWidget);
+    // The month that is there twice says its year, both times (#874).
+    expect(find.text('Oct 2026'), findsOneWidget);
+    expect(find.text('Oct 2027'), findsOneWidget);
+    expect(find.text('Oct'), findsNothing);
     expect(find.text('May'), findsOneWidget);
     same();
     await top(tester);
