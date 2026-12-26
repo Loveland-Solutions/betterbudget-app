@@ -6266,6 +6266,15 @@ class WordsMn extends Words {
   }
 
   @override
+  String ledgerFolderAwaited(String folder) {
+    return '$folder · Өөр төхөөрөмжийн өөрчлөлт орж ирсээр байна.';
+  }
+
+  @override
+  String get ledgerFolderAwaitedAlert =>
+      'Өөр төхөөрөмжийн өөрчлөлт орж ирсээр байна.';
+
+  @override
   String ledgerFolderArriving(String folder) {
     return '$folder · тэнд байгаа дэвтрийг одоохондоо уншиж чадахгүй байна';
   }

@@ -1206,13 +1206,9 @@ computer"). No schema change; the change file's form is the same.
   does. The first time, the ledger is kept whole with its log
   (`before-history-cut-….betterbudget` in Backups, never cleared away). The folder's ledger
   shrinks at its next write, not at once.
-- **That cut, off for now (0.207.2; the owner's pick, 2026-12-25).** Two devices that
-  answered the same question differently at about the same time, each picking the other's
-  version, swap and don't notice. It is older than the cut (made-up runs do it as often
-  on 0.177.0), but the rule that settles crossed answers reads them in this log, so the
-  log is kept whole until that is fixed: `CloudFolder.cutsBySize` is false in the app and
-  true in the cut's own tests. The 45-day cut above it is unchanged. The cost: a large log
-  stays large, and is written twice at every save.
+- **That cut is gone (0.218.0).** It was off from 0.207.2, since the rule that settles
+  crossed answers reads them in this log. Sealed parts ("Writes the size of the change",
+  step 4) keep every change until everyone has it, without writing it again.
 - **Answers that crossed, whatever each picked (#865, 0.210.2).** When each device picked
   the *other's* version, the two swapped and both said they were up to date: an answer
   was written down only as "the other's version → the chosen one", which says nothing
@@ -1713,7 +1709,7 @@ computer. `PhoneStart` now shows that ledger: the first launch takes the folder'
 as its own (`join`), every look after is the cycle, and the phone asks the folder for no
 whole ledger again. Three differences from a computer: (1) `CloudFolder(writesLedger:
 false)`: the phone leaves `Ledger.betterbudget`, which over mobile data is too much to
-send, to the computers (since 0.213.0 it writes one once nobody has for 8 days); (2) the copy kept to restore from before each
+send, to the computers (since 0.217.0 it writes one once nobody has for 8 days); (2) the copy kept to restore from before each
 bring-in is not kept, the folder holds the copies; (3) a row changed two ways, and two
 ledgers that can't be combined, are not asked about yet: the standing is held and the
 figures stay as they were until piece 4's asking window. A folder that never answers
@@ -2024,6 +2020,42 @@ else has them.
   come: the phone says it is still getting the latest changes, and a restore from the
   folder without sharing it says from when on changes aren't in the file. The two-ledger
   question counts what the folder's ledger lacks, not what no computer has read.
+
+**Step 4.**
+
+- A sealed part (`Computer <id> <first>-<last>.betterbudget-part`, `sealed_part.dart`)
+  holds a run of a device's changes, packed, and is written once. The change file keeps
+  what came after, starting with the note a compacted log starts with, so a version
+  before parts reads it as compacted and takes the folder's ledger if it is behind.
+- Sealed at the end of a look with nothing waiting, when the change file is over 64 KB
+  or its oldest change is a day old, and never beyond what the folder's ledger holds, nor
+  what a device on a version before parts, in use in the last 8 days, has read. So the
+  change file and the folder's ledger are always enough without the parts.
+- The part is read back before anything counts on it, and has ten minutes' start before
+  the change file leaves its changes out. A change file over 1 MB (an import) has the
+  folder's ledger written at once, so it can be sealed.
+- A reader looks for parts only when a change file starts after what it has
+  (`SealedParts.fill`). One that is missing or cut short is waited for, never "up to
+  date"; after a day the folder's ledger is taken, with this device's changes made on it.
+  Since when is kept in the settings: a phone's app is seldom open for a day.
+- The writer looks once a day that its parts are there. One taken out has its changes put
+  back in the change file, from the log, and sealed again.
+- Taking the folder's ledger whole empties the log, so the parts from before are dropped
+  and the file no longer mentions them: what came after the last one may be in neither.
+- Parts go when everyone seen in the last 45 days has read them (`compactionCut`, as
+  before). A device silent for 90 days has its files taken out of the folder by a
+  computer, once the folder's ledger and every device in use hold what is in them, and the
+  computer has known it silent for a week (one just switched on has a folder as old as
+  itself). Back,
+  it catches up and writes its file again.
+- Clearing by size (`cutsBySize`, `logCap`, `Settled`) is gone.
+- iCloud's name for a copy ("… 2") is read as the same file's.
+- Waiting for another device's changes with the folder's ledger read, Settings and the red
+  dot say "Changes from another device are still on their way." (the owner's pick,
+  2026-12-26). They said that the ledger there couldn't be read, and that this one couldn't
+  be saved, neither of which was so.
+- Not built: an erased app telling the others it is gone. Its small file costs nothing
+  while they count it away.
 
 **Rejected for step 4 (2026-12-26): dropping a change early.** The owner asked whether the
 history could die sooner. In the same runs, keeping a change until every device had read
