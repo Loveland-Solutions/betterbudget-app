@@ -6642,7 +6642,13 @@ class _WhenRow extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
-                      child: Text(date, style: onest(15, weight: 500)),
+                      child: Text(
+                        date,
+                        // Never two lines: they'd make the row taller.
+                        maxLines: 1,
+                        softWrap: false,
+                        style: onest(15, weight: 500),
+                      ),
                     ),
                   ),
                 ],
