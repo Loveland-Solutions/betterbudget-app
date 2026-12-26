@@ -1180,6 +1180,9 @@ class Budget {
     final cameInUncategorized = <Currency, int>{};
     final otherRows = <int, int>{}, otherAmount = <int, int>{};
     final otherCurrency = <int, Currency>{};
+    // What was spent in a repeating plan's category by rows that aren't
+    // tied to one of its payments, on the day it was spent.
+    final untied = <int, List<({DateTime date, int amount})>>{};
     // [on]: the day the plan counts it, when that isn't [d] (a bill the
     // bank took a day before its date).
     void spend(int id, DateTime d, int amount, bool counted, {DateTime? on}) {
@@ -1427,6 +1430,9 @@ class Budget {
             }
           }
           spend(a.id, d, x.amount, counted, on: planned);
+          if (planned == null && counted && plans[a.id]?.repeats == true) {
+            (untied[a.id] ??= []).add((date: d, amount: x.amount));
+          }
           notePaid(a.id, d, planned);
         } else if (loans[a.id] case final c?
             when x.amount > 0 && fromMoney(x.currency)) {
@@ -1545,6 +1551,7 @@ class Budget {
               paid: billsPaid[id] ?? const {},
               waiting: billsWaiting[id] ?? const {},
               paidDay: paidDay[id] ?? const {},
+              untied: untied[id] ?? const [],
               today: today,
               currency: currency,
             );
@@ -2229,6 +2236,7 @@ class Budget {
     Set<DateTime> paidEver = const {},
     Set<DateTime> waiting = const {},
     Map<DateTime, DateTime> paidDay = const {},
+    List<({DateTime date, int amount})> untied = const [],
     DateTime? today,
     Currency currency = Currency.mnt,
     bool goal = false,
@@ -2461,6 +2469,17 @@ class Budget {
       while (counted(dueOf(n0)).isBefore(begins.start) && n0 < _mostPeriods) {
         n0++;
       }
+      // A goal made, or changed, in the period right after one of its
+      // dates: that date is still being spent on, so it is the plan's too,
+      // and what is spent on it isn't saved for the next.
+      if (goal &&
+          n0 > 0 &&
+          nextBudgetPeriod(
+            budgetPeriod(counted(dueOf(n0 - 1)), by),
+            by,
+          ).start.isAtSameMomentAs(begins.start)) {
+        n0--;
+      }
     }
     // A once-only bill from before the plan, paid on its date: its own
     // payment isn't a minus to find on top of it.
@@ -2646,6 +2665,37 @@ class Budget {
       final extra = base - bill * (n - n0);
       need = atLeast0(bill + atLeast0(-carried) - atLeast0(extra));
     }
+    // Bought since for the payment before (last winter's meat, in
+    // November): a purchase counts for the date it is nearest, as a
+    // payment does. Past what was held for that one, the money given to
+    // cover it is gone, not set aside for the next.
+    var ranOver = 0, ranOverHere = 0;
+    if (repeats && !goal && untied.isNotEmpty) {
+      final held = heldBefore(from.start);
+      final int spare;
+      if (kept < n0 && since == kept) {
+        spare = atLeast0(base - bill);
+      } else if (kept < n - 1) {
+        spare = held - free(held) + atLeast0(free(held) - bill);
+      } else {
+        spare = atLeast0(held - atLeast0(base - bill * (n - n0)));
+      }
+      // What payments still to make ask for is asked for by them ([owed]).
+      final int covered = max(spare, bill * earlier.length);
+      int spentOnLast(DateTime until) {
+        var sum = 0;
+        for (final x in untied) {
+          if (x.date.isBefore(from.start) || !x.date.isBefore(until)) continue;
+          final nearest = billDate(plan, x.date, pay: pay, skipped: absent);
+          if (nearest == null || nearest.isBefore(due)) sum += x.amount;
+        }
+        return atLeast0(sum - covered);
+      }
+
+      ranOver = spentOnLast(nextBudgetPeriod(p, by).start);
+      ranOverHere = ranOver - spentOnLast(p.start);
+      need += ranOver;
+    }
     // What was assigned toward it before this period, and what's still
     // missing. Counted by what was assigned, not what's left: spending
     // the money on the thing itself (a gift bought early) isn't falling
@@ -2820,7 +2870,8 @@ class Budget {
         behind = atLeast0(prevBefore + asked - before);
       } else {
         final beforePrev = assignedIn(from.start, prev.start);
-        final asked = partIn(prev, atLeast0(need - beforePrev));
+        // What ran over only this period, last period didn't ask for.
+        final asked = partIn(prev, atLeast0(need - ranOverHere - beforePrev));
         behind = atLeast0(beforePrev + asked - before);
       }
     }

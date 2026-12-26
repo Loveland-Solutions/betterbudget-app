@@ -712,6 +712,7 @@ void main() {
       List<(DateTime, int)> spends = const [],
       Map<DateTime, int> more = const {},
       String? moved,
+      CategoryPlan? plan,
     }) {
       var data = LedgerData(
         accounts: [
@@ -737,7 +738,7 @@ void main() {
           ReadyKeys.goal(wedding): 'yes',
           ReadyKeys.goalMoved(wedding): ?moved,
         },
-        plans: [christmas],
+        plans: [plan ?? christmas],
         budgetAmounts: [
           for (var m = 0; m < 12; m++)
             BudgetAmount(
@@ -893,6 +894,30 @@ void main() {
       expect(early.overrun, 800000);
       expect(early.toward, 650000 * 3 - 800000);
       expect(early.wasEach, isNull);
+    });
+
+    test('changed in the month after its date: what is still bought for '
+        'that one isn\'t saved for the next', () {
+      final changed = CategoryPlan(
+        categoryId: wedding,
+        kind: PlanKind.byDate,
+        amount: 7000000,
+        start: DateTime(2026, 12, 3),
+        due: DateTime(2026, 11, 1),
+        everyMonths: 12,
+      );
+      // ₮70,008 held, all spent in November, then ₮4,000 more in December
+      // and covered.
+      final d = xmas(
+        plan: changed,
+        spends: [
+          (DateTime(2026, 11, 20), 583400 * 12),
+          (DateTime(2026, 12, 10), 400000),
+        ],
+        more: {DateTime(2026, 12): 400000},
+      );
+      expect(line(d, DateTime(2026, 12, 15)).toward, 0);
+      expect(line(d, DateTime(2027, 1, 10)).planned, 636400);
     });
 
     final spent2026 = [

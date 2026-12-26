@@ -11163,3 +11163,18 @@ opened it, Move money in a row's menu, and the phone's sheet.
   they are, and a device on an older version still syncs.
 - "Done spending", which moves what's left of a repeating goal to its next date, is a
   different thing and stays.
+
+## Money spent on the last date isn't saved for the next (owner, 2026-12-26, #965)
+
+The owner, asked whether to fix a yearly payment that asked too little because money
+already spent on this year's counted as saved for next year's: "yes".
+
+- **A Recurring payment:** a purchase in its category counts for whichever of its dates is
+  nearer, as a payment taken as paying it already does. Firewood due 06.01, bought in
+  November: last June's, so what is assigned to cover it isn't saved for the next. Bought
+  in March: early for the coming June, and it still counts toward it.
+- What was held for the date gone by pays for it first; only what ran past that is left
+  out of the next one's.
+- **A Savings goal** keeps its own rule (#425): in the pay period after its date, spending
+  is that date's; later it is buying early. The rule now also holds when the goal was made
+  or changed in that very period.
