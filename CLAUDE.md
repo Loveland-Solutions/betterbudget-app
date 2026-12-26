@@ -124,15 +124,15 @@ recommendation (the Design artifact type draws them): `ui-designer` (layout),
 `budget-expert` is for how money is counted, not presentation. Don't bring back the same
 row of controls with better words (owner, 2026-10-04).
 
-## Checks: the app first, tests by name, the whole suite once
+## Checks: only the tests that cover the change
 
 The owner does not wait on tests (2026-12-02: "I can't wait 20 minutes every time I
-need to change something"; 2026-12-14: "Testing is making development for this app
-untenable", after one feature cost about 70 minutes of test runs). The rule:
+need to change something"; 2026-12-26: "I don't want the full test suite every time. I
+don't even want the github pipeline to run every time. I want this to be quick").
+The rule:
 
 1. **Show first.** When the change compiles (`cd app && flutter analyze`) and the few
-   tests for it pass, rebuild and relaunch the macOS app. No test run stands between
-   the owner and the app.
+   tests that cover it pass, show the owner the change. Nothing else runs first.
 2. **Tests by name while working**, never a whole long file:
    `flutter test test/<file>_test.dart --plain-name "<part of the test's name>"`.
    Domain files (`budget_test.dart` and the like) are quick and can run whole.
@@ -148,13 +148,15 @@ untenable", after one feature cost about 70 minutes of test runs). The rule:
    only that test's goldens; look at the PNGs you changed in `test/goldens/`. A change
    that moves every page's picture (the top of a page, a font, a color) is the one case
    for `--update-goldens` over a whole file, once.
-   A test that compares a picture says `tags: 'picture'`, so GitHub runs it on a Mac.
-4. **The whole suite once per pull request**, plain (`cd app && flutter test`, into a
-   log, in the background), after the owner has the app in hand, and not again for a
-   follow-up fix unless it touched something the named tests don't cover. Don't build
-   the app while it runs: the two together took 20 minutes. On "ship it", merge on
-   that one local pass; GitHub runs the suite again, the pictures on a Mac and the rest
-   on Linux.
+   A test that compares a picture says `tags: 'picture'`, so the full run does it on a Mac.
+4. **Merge on those tests.** Don't run the whole suite for a pull request, a commit or
+   a merge. GitHub runs nothing by itself, so there is no check to wait for.
+5. **One full run before a version goes on the owner's Mac or to a store**, however
+   many changes are in it. Start it by hand on main, on GitHub (the pictures on a Mac,
+   the rest on Linux and Windows, about 20 minutes), and work on something else
+   meanwhile:
+   `gh api -X POST repos/Loveland-Solutions/betterbudget-app/actions/workflows/check.yml/dispatches -f ref=main`.
+   If a test fails, fix it and run that test by name, not everything again.
 
 Also before a PR:
 
