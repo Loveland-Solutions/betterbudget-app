@@ -225,7 +225,8 @@ screens at https://claude.ai/artifact/45WadFF4LmDnbYxTTNeT8S.
   the sidebar's navy, lit a little from above, with the white B, the green B and
   the coins, so the subject stays light when macOS's dark style turns tiles
   charcoal (`design/icon/app_icon.py`). Drawn beside it and not chosen: the same
-  logo on a soft white tile. Android still has the white tile.
+  logo on a soft white tile. **Android has the navy tile too since 2026-12-26**
+  (the owner, of the white one on their phone: "it's using the wrong icon").
 
 ### Gold is an accent, and the new colors come first (owner, 2026-10-09)
 
