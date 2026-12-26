@@ -153,7 +153,12 @@ void main() {
     );
     await tapAndWait(tester, key('projected-ahead-12'));
     expect(find.text('1 year'), findsOneWidget);
-    expect(find.text('Sep'), findsNWidgets(2));
+    // The month that is there twice says its year, both times (the owner,
+    // 2026-12-26, #874).
+    expect(find.text('Sep 2026'), findsOneWidget);
+    expect(find.text('Sep 2027'), findsOneWidget);
+    expect(find.text('Sep'), findsNothing);
+    expect(find.text('Oct'), findsOneWidget);
     await expectLater(
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/projected_balance_year.png'),

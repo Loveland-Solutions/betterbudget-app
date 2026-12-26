@@ -10496,6 +10496,10 @@ first; the phone's is below.
   hides behind a later one. Where nothing comes in for longer than a month, bars end with
   the month. **Past three months, a bar is a month at its lowest point**, never its end.
   The last bar is whole, so what falls just past the day picked is in it.
+- **A month that is in the view twice says its year, both times** ("Yes, have the years on
+  both", the owner, 2026-12-26, #874): "Sep 2026" and "Sep 2027" at the ends of 1 year, on the
+  computer and the phone, and in what the mouse and a screen reader are told. The rest are the
+  month alone; one beside a year with no room for its name goes without.
 - **It errs low, never high** (the owner's rule: "the absolute worst thing a budget can do
   is to make them think they have more money than they do"):
   - everything planned for the stretch is out, whatever day it is spent on; a category takes
