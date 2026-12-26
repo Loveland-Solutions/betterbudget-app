@@ -6,8 +6,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
-import '../domain/budget.dart'
-    show Budget, BudgetKeys, CategoryType, uncategorizedNames;
+import '../domain/budget.dart' show Budget, BudgetKeys, CategoryType;
 import '../domain/combine.dart';
 import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
@@ -2977,6 +2976,31 @@ class AppDatabase extends _$AppDatabase {
       'WHERE t.deleted_at IS NULL',
       readsFrom: {entries, transactions},
     ).map((r) => entries.map(r.data)).get();
+    // The rows deleted together with a card or loan ([deleteAccount] marks
+    // them all at one moment), not those deleted by themselves before it.
+    // From the cards, of which there are few: looked for from the deleted
+    // rows, every load of a long ledger took twice as long.
+    final withCards = await customSelect(
+      'SELECT DISTINCT t.* FROM accounts a '
+      'JOIN entries e ON e.account_id = a.id '
+      'JOIN transactions t ON t.id = e.transaction_id '
+      "WHERE a.type = 'liability' AND a.deleted_at IS NOT NULL "
+      'AND t.deleted_at = a.deleted_at',
+      readsFrom: {transactions, entries, accounts},
+    ).map((r) => transactions.map(r.data)).get();
+    if (withCards.isNotEmpty) {
+      entryRows.addAll(
+        await customSelect(
+          'SELECT * FROM entries WHERE transaction_id IN '
+          '(SELECT t.id FROM accounts a '
+          'JOIN entries e ON e.account_id = a.id '
+          'JOIN transactions t ON t.id = e.transaction_id '
+          "WHERE a.type = 'liability' AND a.deleted_at IS NOT NULL "
+          'AND t.deleted_at = a.deleted_at)',
+          readsFrom: {transactions, entries, accounts},
+        ).map((r) => entries.map(r.data)).get(),
+      );
+    }
     final recRows = await select(reconciliations).get();
     final schedules = await select(paySchedules).get();
     final prefRows = await select(preferences).get();
@@ -3012,6 +3036,21 @@ class AppDatabase extends _$AppDatabase {
             ),
           );
     }
+
+    TxnData txn(TransactionRow t) => TxnData(
+      id: t.id,
+      date: parseDateKey(t.date),
+      payee: t.payeeId == null ? null : payeeNames[t.payeeId],
+      memo: t.memo,
+      scheduled: t.scheduled,
+      payScheduleId: t.payScheduleId,
+      planCategoryId: t.planCategoryId,
+      madeHow: t.madeHow,
+      madeOn: t.madeOn,
+      bankPayee: t.bankPayee,
+      counted: t.countedMinor,
+      entries: byTxn[t.id] ?? const [],
+    );
 
     return LedgerData(
       accounts: [
@@ -3050,23 +3089,8 @@ class AppDatabase extends _$AppDatabase {
             amount: b.amountMinor,
           ),
       ],
-      txns: [
-        for (final t in txnRows)
-          TxnData(
-            id: t.id,
-            date: parseDateKey(t.date),
-            payee: t.payeeId == null ? null : payeeNames[t.payeeId],
-            memo: t.memo,
-            scheduled: t.scheduled,
-            payScheduleId: t.payScheduleId,
-            planCategoryId: t.planCategoryId,
-            madeHow: t.madeHow,
-            madeOn: t.madeOn,
-            bankPayee: t.bankPayee,
-            counted: t.countedMinor,
-            entries: byTxn[t.id] ?? const [],
-          ),
-      ],
+      txns: [for (final t in txnRows) txn(t)],
+      deletedWithCards: [for (final t in withCards) txn(t)],
       paySchedules: [
         for (final p in schedules)
           if (p.deletedAt == null) _schedule(p),
