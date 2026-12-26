@@ -703,7 +703,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             t.ledgerCombinedOverLoose(a),
           // Both kinds of spending and nothing else: Over budget on the
           // page, so over here too (code review).
-          (ShortBy(carried: 0, assigned: 0), final a) =>
+          (ShortBy(carried: 0, assigned: 0, adjusted: 0), final a) =>
             t.ledgerCombinedOverSpent(a),
           (_, final a) => t.ledgerCombinedOverMixed(a),
         },
@@ -3386,13 +3386,42 @@ class _LedgerScreenState extends State<LedgerScreen>
       row.txnId,
       _openingsToPutBack(row.txnId, before, after),
     );
+    // Made a transfer to an account whose opening balance already counts it:
+    // offered as for one that's typed (#890, the owner's pick, 2026-12-26).
+    // The row's own account was asked about when the row came in, and so was
+    // a bank row there that this one joined.
+    final held =
+        joined == null &&
+            !row.scheduled &&
+            to != null &&
+            to.isBalanceSheet &&
+            to.id != row.accountId &&
+            to.id != row.otherAccountId &&
+            d.splits == null &&
+            !d.date.isAfter(today) &&
+            _data?.openingTook(to.id, row.txnId) == null
+        ? _data?.openingHolding(to.id, d.date)
+        : null;
     final also = billsOwedWords(t, _data, owed);
     _did(
       t.ledgerEdited(name),
       undo: pair.undo,
       redo: pair.redo,
       detail: kept == null ? null : d.payee,
-      more: kept?.more ?? back.more,
+      // The opening balance first, since the popup says it: the payee's
+      // other rows can still be filed from Payees.
+      more: held != null
+          ? (
+              label: t.ledgerTakeOutOfOpening,
+              onTap: () => _takeOutOfOpening(d.date, [
+                (
+                  accountId: to!.id,
+                  amount: _onAccount(after, to.id),
+                  opening: held,
+                ),
+              ], row.txnId),
+            )
+          : kept?.more ?? back.more,
       // Whole clauses joined by " · ", as every toast is.
       message: [
         nowScheduled
@@ -3412,6 +3441,12 @@ class _LedgerScreenState extends State<LedgerScreen>
           ),
         ...also,
         ...back.said,
+        if (held != null)
+          t.ledgerOpeningOfCountsIt(
+            to!.name,
+            _accountMoney(to.id, held.amount),
+            sayDate(t, held.date),
+          ),
       ].join(' · '),
     );
     _light(row.txnId);

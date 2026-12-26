@@ -18,7 +18,7 @@ import 'language.dart';
   required String Function(int) short,
 }) {
   final label = switch (cause) {
-    ShortBy(exchanged: > 0) => t.planKeyOverMixed,
+    ShortBy(exchanged: > 0) || ShortBy(adjusted: > 0) => t.planKeyOverMixed,
     _ when cause.causes > 1 => t.planKeyOverMixed,
     ShortBy(overdrawn: > 0) => t.planKeyOverOverdrawn,
     ShortBy(carried: 0, assigned: 0) => t.planKeyOverSpent,
