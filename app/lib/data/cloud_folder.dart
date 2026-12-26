@@ -2286,7 +2286,12 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
             cut == 0 &&
             (begins == 0
                 ? state.lastSeq > _sealedTo
-                : begins > _sealedTo + 1)) {
+                // Before the change file leaves anything to a part, the log
+                // must still begin where the first one does. That needn't be
+                // at change 1: a ledger taken whole from the folder goes on
+                // from its number, with no note of a cut.
+                : begins >
+                      (_sealedTo > 0 ? _sealedTo + 1 : _sealed.first.first))) {
       _sealed = [];
       _sealedTo = 0;
       _partsSeen = null;

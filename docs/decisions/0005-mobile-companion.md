@@ -2056,6 +2056,9 @@ else has them.
   be saved, neither of which was so.
 - Not built: an erased app telling the others it is gone. Its small file costs nothing
   while they count it away.
+- A log needn't begin at change 1: one emptied when the folder's ledger was taken goes on
+  from its number, with no note of a cut. 0.219.0 took that for a part gone wrong, and
+  wrote and deleted the same part at every look (0.219.2; found on the owner's Mac).
 
 **Step 5.**
 
