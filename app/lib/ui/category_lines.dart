@@ -23,6 +23,19 @@ String transferLabel(AccountInfo a, Iterable<AccountInfo> among) {
   return twin ? '→ ${a.name} · ${a.currency.code}' : '→ ${a.name}';
 }
 
+/// The accounts of [accounts] a row in [currency] can move money to or
+/// from: those in its currency (owner, 2026-12-26: "We don't mess with
+/// conversions"). [keepId] stays either way: the other side of a move
+/// between currencies made before that.
+List<AccountInfo> transfersIn(
+  Iterable<AccountInfo> accounts,
+  Currency currency, {
+  int? keepId,
+}) => [
+  for (final a in accounts)
+    if (a.currency == currency || a.id == keepId) a,
+];
+
 /// What a row's Category list offers, in its order, wherever it opens: in
 /// the row's editor and in the quick list on its category (owner,
 /// 2026-11-25: "Those two lists should be the same!"). New category and
@@ -32,7 +45,8 @@ String transferLabel(AccountInfo a, Iterable<AccountInfo> among) {
 /// ([keepId], the row's own, stays either way). With money in, the pays
 /// and Income come first; otherwise the spending categories do (owner,
 /// 2026-10-06). The accounts come last, never the row's own
-/// ([fromAccountId]).
+/// ([fromAccountId]), and only those in the row's currency
+/// ([transfersIn]).
 List<CategoryLine> categoryLines({
   required Iterable<AccountInfo> categories,
   required Iterable<AccountInfo> transfers,
@@ -40,8 +54,10 @@ List<CategoryLine> categoryLines({
   required Currency currency,
   required bool moneyIn,
   int? keepId,
+  int? keepTransferId,
   int? fromAccountId,
 }) {
+  final targets = transfersIn(transfers, currency, keepId: keepTransferId);
   final offered = [
     for (final c in categories)
       if (!c.archived && (c.id == keepId || categoryTakes(c, currency))) c,
@@ -64,8 +80,8 @@ List<CategoryLine> categoryLines({
       ...spending,
       ...incomeLines,
     ],
-    for (final a in transfers)
+    for (final a in targets)
       if (!a.archived && a.isBalanceSheet && a.id != fromAccountId)
-        (label: transferLabel(a, transfers), account: a, payId: null),
+        (label: transferLabel(a, targets), account: a, payId: null),
   ];
 }
