@@ -664,10 +664,22 @@ void main() {
             ),
           ),
         );
-        await Future<void>.delayed(const Duration(milliseconds: 400));
       });
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('settings')));
+      // As long as it takes: a Windows computer of GitHub's can need seconds
+      // for what takes a Mac a moment.
+      Future<void> until(bool Function() there) async {
+        for (var i = 0; i < 150 && !there(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 200)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(there(), isTrue);
+      }
+
+      final settings = find.byKey(const ValueKey('settings'));
+      await until(() => settings.evaluate().isNotEmpty);
+      await tester.tap(settings);
       await tester.pumpAndSettle();
 
       Future<void> press(Finder f) async {
@@ -713,6 +725,7 @@ void main() {
       }
 
       await press(find.byKey(const ValueKey('keep-in-folder')));
+      await until(copy().existsSync);
 
       // A second computer opens the folder's ledger, on an
       // older version, and makes a budget.
@@ -741,8 +754,7 @@ void main() {
 
       final ask = find.text('Move Business into Household?');
       await comeBackToTheFront();
-      await tester.pumpAndSettle();
-      expect(ask, findsOneWidget);
+      await until(() => ask.evaluate().isNotEmpty);
 
       await tester.runAsync(() async {
         final data = await other.loadLedger();
@@ -750,8 +762,7 @@ void main() {
         expect(await otherCloud.check(today, fresh: true), FolderStanding.ok);
       });
       await comeBackToTheFront();
-      await tester.pumpAndSettle();
-      expect(ask, findsNothing);
+      await until(() => ask.evaluate().isEmpty);
       await tester.runAsync(() async {
         final here = await db.loadLedger();
         expect(here.budgets, hasLength(1));
