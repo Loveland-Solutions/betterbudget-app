@@ -221,7 +221,10 @@ the file's columns once per account, and the app remembers. The screen is in
   back again and gives the deleted rows their keys back.
 - **Matching typed rows:** a bank row matches a row on the same account (any state,
   so a reconciled one isn't brought in twice; it only takes the key) that has no key, isn't scheduled and has exactly the same
-  amount, dated from 3 days after to 10 days before the bank's date. The closest date
+  amount, dated from 3 days after to 10 days before the bank's date. A bank row
+  and a typed row on the same day are matched before any on different days, in any
+  order of the file; the name isn't used to choose (owner, 2026-12-26, #927: "the name
+  is often wrong. Day and amount is enough"). Otherwise the closest date
   wins, and each typed row matches at most once. The match keeps the user's
   payee, category and date (the bank's date when it's in another month, owner
   2026-09-30), takes the key, and becomes cleared. Paydays aren't matched.
