@@ -2257,6 +2257,77 @@ void main() {
       );
     });
 
+    test('what was bought for the last date isn\'t saved for the next', () {
+      // Firewood, ₮1,200,000 by 06.01 every year, the plan made in November
+      // as ₮900,000 of last season's was bought, and covered since.
+      final wood = CategoryPlan(
+        categoryId: xmas,
+        kind: PlanKind.byDate,
+        amount: 120000000,
+        start: DateTime(2026, 11, 5),
+        due: DateTime(2026, 6, 1),
+        everyMonths: 12,
+      );
+      ({DateTime start, DateTime end}) month(int y, int m) =>
+          (start: DateTime(y, m), end: DateTime(y, m + 1, 0));
+      LedgerData wooded({
+        List<TxnData> rows = const [],
+        List<BudgetAmount> amounts = const [],
+      }) => ledger(
+        plans: [wood],
+        rows: [move(DateTime(2026, 11, 7), checking, xmas, 90000000), ...rows],
+        amounts: [put(xmas, nov.start, 90000000), ...amounts],
+      );
+      // Seven months to 06.01, and all of it still to save.
+      var l = of(wooded(), month(2026, 12)).lines[xmas]!.plan!;
+      expect(l.each, 17142900);
+      expect(l.toward, 0);
+      // December's part in: January asks the same again, nothing short.
+      final kept = [put(xmas, dec.start, 17142900)];
+      l = of(wooded(amounts: kept), month(2027, 1)).lines[xmas]!.plan!;
+      expect(l.each, 17142900);
+      expect(l.overdue, 0);
+      expect(l.toward, 17142900);
+      // Bought in January out of it: nearer 06.01 coming than the one gone
+      // by, so it is bought early, and what was set aside still counts.
+      l = of(
+        wooded(
+          amounts: kept,
+          rows: [move(DateTime(2027, 1, 20), checking, xmas, 10000000)],
+        ),
+        month(2027, 2),
+      ).lines[xmas]!.plan!;
+      expect(l.toward, 17142900);
+    });
+
+    test('a later year: money held for the date gone by pays for it first', () {
+      final wood = CategoryPlan(
+        categoryId: xmas,
+        kind: PlanKind.byDate,
+        amount: 120000000,
+        start: DateTime(2026, 5, 1),
+        due: DateTime(2026, 10, 1),
+        everyMonths: 12,
+      );
+      PlanLine dec0(int spent, int cover) => of(
+        ledger(
+          plans: [wood],
+          rows: [move(DateTime(2026, 11, 7), checking, xmas, spent)],
+          amounts: [
+            put(xmas, DateTime(2026, 9), 120000000),
+            put(xmas, nov.start, cover),
+          ],
+        ),
+        dec,
+      ).lines[xmas]!.plan!;
+      // All of it out of what was held: the next starts from nothing, and
+      // November's own ₮100,000 is toward it.
+      expect(dec0(120000000, 10000000).toward, 10000000);
+      // ₮300,000 past it, covered in November: none of that is saved.
+      expect(dec0(150000000, 30000000).toward, 0);
+      expect(dec0(150000000, 40000000).toward, 10000000);
+    });
+
     test('a missed part spreads over the periods left', () {
       // СӨХ, ₮270,000 due 01.10, made in October: four parts of ₮67,500.
       final fee = plan(
