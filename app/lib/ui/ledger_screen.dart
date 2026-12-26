@@ -887,7 +887,12 @@ class _LedgerScreenState extends State<LedgerScreen>
     // Nor over a popup still on screen, whose Undo would be lost.
     if (_toast != null) return;
     // Nor while the folder's ledger isn't this computer's.
-    if (_cloud.value.standing != FolderStanding.ok) return;
+    if (!const {
+      FolderStanding.ok,
+      FolderStanding.differs,
+    }.contains(_cloud.value.standing)) {
+      return;
+    }
     _takingPhones = true;
     try {
       final inboxes = await readPhoneInboxes(
@@ -10622,6 +10627,11 @@ class _SettingsPage extends StatelessWidget {
                                     FolderStanding.arriving =>
                                       t.ledgerFolderArriving(
                                         folderName(keptIn),
+                                      ),
+                                    FolderStanding.differs =>
+                                      t.ledgerFolderDiffers(
+                                        folderName(keptIn),
+                                        '${defaultTargetPlatform == TargetPlatform.macOS}',
                                       ),
                                     FolderStanding.ok ||
                                     FolderStanding.newer ||
