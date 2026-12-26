@@ -10,6 +10,7 @@ import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/data/backup.dart';
 import 'package:betterbudget/data/cloud_folder.dart';
 import 'package:betterbudget/data/database.dart';
+import 'package:betterbudget/domain/ledger.dart' show AccountType;
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
@@ -40,6 +41,9 @@ class _FakeAccess extends FolderAccess {
   Future<String> computerName() async => 'The desk Mac';
 
   @override
+  bool get idIsKept => true;
+
+  @override
   Future<String?> derivedComputerId() async =>
       'ffffffff-ffff-5fff-bfff-ffffffffffff';
 
@@ -55,6 +59,9 @@ class _DerivedAccess extends _FakeAccess {
   final String id;
 
   @override
+  bool get idIsKept => false;
+
+  @override
   Future<String?> derivedComputerId() async => id;
 }
 
@@ -64,6 +71,9 @@ class _OtherAccess extends FolderAccess {
 
   @override
   Future<String> computerName() async => 'The laptop';
+
+  @override
+  bool get idIsKept => true;
 
   /// Lower than this computer's ([_FakeAccess]): where nothing else
   /// decides, the laptop's version is kept on both.
@@ -123,6 +133,14 @@ void main() {
     }
   }
 
+  test('a folder in iCloud Drive is known by its path (#369)', () {
+    const mac = '/Users/a/Library/Mobile Documents/com~apple~CloudDocs/Money';
+    expect(inICloud(mac), isTrue);
+    expect(inICloud(r'C:\Users\a\iCloudDrive\Money'), isTrue);
+    expect(inICloud('/Users/a/Library/CloudStorage/GoogleDrive-x'), isFalse);
+    expect(inICloud(r'C:\Users\a\OneDrive\Money'), isFalse);
+  });
+
   group('the copy', () {
     setUp(() async {
       dir = await Directory.systemTemp.createTemp('bb-cloud');
@@ -171,20 +189,24 @@ void main() {
       again.dispose();
     });
 
-    test('a computer with no id takes the one worked out from its Mac and '
-        'account; one that has an id keeps it', () async {
+    test('a computer keeps its id with its ledger file: when its settings '
+        'are lost, and when its Mac or account is another', () async {
       final fixed = CloudFolder(backups, access: _DerivedAccess('guid-1'));
       await fixed.load(today);
-      expect(await fixed.computerId(), 'guid-1');
+      final id = await fixed.computerId();
       await fixed.keepIn(drive.path, today);
       fixed.dispose();
 
-      // The settings were saved with it, and a different derivation
-      // (another account) changes nothing for this computer.
       final again = CloudFolder(backups, access: _DerivedAccess('guid-2'));
       await again.load(today);
-      expect(await again.computerId(), 'guid-1');
+      expect(await again.computerId(), id);
       again.dispose();
+
+      await File('${dir.path}/cloud-folder').delete();
+      final lost = CloudFolder(backups, access: _DerivedAccess('guid-2'));
+      await lost.load(today);
+      expect(await lost.computerId(), id);
+      lost.dispose();
     });
 
     test('the worked-out id is a GUID, the same for the same Mac and '
@@ -330,6 +352,9 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       expect(cloud.value.copiedAt, later);
+      // The time shows before the last files are put away: wait for those too,
+      // or the test's folder can't be deleted (GitHub's Windows).
+      await cloud.check(later);
       cloud.dispose();
     });
 
@@ -621,6 +646,164 @@ void main() {
       if (File(icons).existsSync()) await _loadFont('MaterialIcons', icons);
     });
 
+    testWidgets('the question about an extra budget closes when another '
+        'computer answers it, and what that one did is here (#933)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final dialogs = _FakeDialogs();
+      final before = FileSelectorPlatform.instance;
+      FileSelectorPlatform.instance = dialogs;
+      addTearDown(() => FileSelectorPlatform.instance = before);
+
+      late AppDatabase other;
+      late Backups otherBackups;
+      late CloudFolder otherCloud;
+      await tester.runAsync(() async {
+        dir = await Directory.systemTemp.createTemp('bb-two-ui');
+        drive = await Directory('${dir.path}/My Drive/BetterBudget')
+            .create(recursive: true);
+        await Directory('${dir.path}/here').create();
+        await Directory('${dir.path}/other').create();
+        db = AppDatabase(
+          NativeDatabase(File('${dir.path}/here/Ledger.betterbudget')),
+        );
+      });
+      final made = dir;
+      addTearDown(() => made.deleteSync(recursive: true));
+      dialogs.folder = drive.path;
+
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: appTheme(),
+            home: LedgerScreen(
+              demo: true,
+              db: db,
+              clock: () => today,
+              folderAccess: _FakeAccess(),
+            ),
+          ),
+        );
+      });
+      // As long as it takes: a Windows computer of GitHub's can need seconds
+      // for what takes a Mac a moment.
+      Future<void> until(bool Function() there) async {
+        for (var i = 0; i < 150 && !there(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 200)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(there(), isTrue);
+      }
+
+      final settings = find.byKey(const ValueKey('settings'));
+      await until(() => settings.evaluate().isNotEmpty);
+      await tester.tap(settings);
+      await tester.pumpAndSettle();
+
+      Future<void> press(Finder f) async {
+        await tester.runAsync(() async {
+          await tester.tap(f);
+          await Future<void>.delayed(const Duration(milliseconds: 600));
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      Future<void> comeBackToTheFront() async {
+        await tester.runAsync(() async {
+          // A popup still up holds an arrival back: its own six seconds,
+          // on the real clock it was made on.
+          await Future<void>.delayed(const Duration(milliseconds: 6500));
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.runAsync(() async {
+          for (final state in [
+            AppLifecycleState.inactive,
+            AppLifecycleState.hidden,
+            AppLifecycleState.paused,
+            AppLifecycleState.hidden,
+            AppLifecycleState.inactive,
+            AppLifecycleState.resumed,
+          ]) {
+            tester.binding.handleAppLifecycleStateChanged(state);
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 900));
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        // What the look began finishes on both clocks before the test
+        // reads the ledger: a write left waiting on pumps would hold it.
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 150)),
+          );
+          await tester.pump();
+        }
+      }
+
+      await press(find.byKey(const ValueKey('keep-in-folder')));
+      await until(copy().existsSync);
+
+      // A second computer opens the folder's ledger, on an
+      // older version, and makes a budget.
+      await tester.runAsync(() async {
+        other = AppDatabase(
+          NativeDatabase(File('${dir.path}/other/Ledger.betterbudget')),
+        );
+        await seedDemoIfEmpty(other, today);
+        otherBackups = Backups(other);
+        otherCloud = CloudFolder(otherBackups, access: _OtherAccess());
+        await otherBackups.restore(
+          await otherBackups.inspect(copy().path, today),
+          today,
+          fromFolder: true,
+        );
+        await otherCloud.keepIn(drive.path, today);
+        expect(otherCloud.value.standing, FolderStanding.ok);
+        final business = await other.createBudget('Business');
+        await other.createAccount(
+          name: 'Business bank',
+          type: AccountType.asset,
+          budget: business,
+        );
+        expect(await otherCloud.check(today, fresh: true), FolderStanding.ok);
+      });
+
+      final ask = find.text('Move Business into Household?');
+      await comeBackToTheFront();
+      await until(() => ask.evaluate().isNotEmpty);
+
+      await tester.runAsync(() async {
+        final data = await other.loadLedger();
+        await other.deleteBudget(data.budgets.last.id!, keep: true);
+        expect(await otherCloud.check(today, fresh: true), FolderStanding.ok);
+      });
+      await comeBackToTheFront();
+      await until(() => ask.evaluate().isEmpty);
+      await tester.runAsync(() async {
+        final here = await db.loadLedger();
+        expect(here.budgets, hasLength(1));
+        expect(
+          here.accounts.values
+              .singleWhere((a) => a.name == 'Business bank')
+              .budgetId,
+          isNull,
+        );
+        await tester.pumpWidget(const SizedBox());
+        otherCloud.dispose();
+        await other.close();
+        await db.close();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+    });
+
     testWidgets('a newer ledger in the folder is opened; one changed '
         'apart is asked about, and nothing is written until then', (
       tester,
@@ -740,7 +923,11 @@ void main() {
         );
         await seedDemoIfEmpty(other, today);
         otherBackups = Backups(other);
-        otherCloud = CloudFolder(otherBackups, access: _OtherAccess());
+        otherCloud = CloudFolder(
+          otherBackups,
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherBackups.restore(
           await otherBackups.inspect(copy().path, today),
           today,
@@ -992,7 +1179,11 @@ void main() {
         );
         await seedDemoIfEmpty(other, today);
         otherBackups = Backups(other);
-        otherCloud = CloudFolder(otherBackups, access: _OtherAccess());
+        otherCloud = CloudFolder(
+          otherBackups,
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherBackups.restore(
           await otherBackups.inspect(copy().path, today),
           today,
@@ -1178,7 +1369,11 @@ void main() {
         );
         await seedDemoIfEmpty(other, today);
         otherBackups = Backups(other);
-        otherCloud = CloudFolder(otherBackups, access: _OtherAccess());
+        otherCloud = CloudFolder(
+          otherBackups,
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherBackups.restore(
           await otherBackups.inspect(copy().path, today),
           today,
@@ -1271,6 +1466,51 @@ void main() {
         expect(nomin.entries.map((e) => e.amount), contains(-2100000));
         // Written to the folder, and the other computer has it as it is.
         expect(await otherCloud.check(today, fresh: true), FolderStanding.ok);
+      });
+
+      // Held another way here with no change that says so: both have read the
+      // same, and don't match. This one says so; the other can compare, and
+      // asks (#865).
+      await comeBackToTheFront();
+      await tester.runAsync(() async {
+        await otherCloud.check(today, fresh: true);
+        final last = await db.lastChangeSeq();
+        final data = await db.loadLedger();
+        int account(String name) =>
+            data.accounts.values.singleWhere((a) => a.name == name).id;
+        await db.editTransaction(
+          transactionId: id,
+          accountId: account('TDB Checking'),
+          date: today,
+          today: today,
+          payee: 'Nomin',
+          memo: 'other',
+          counterAccountId: account('Groceries'),
+          amount: -2100000,
+        );
+        await db.customStatement('DELETE FROM changes WHERE seq > $last');
+      });
+      await comeBackToTheFront();
+      // The other reads all of this one's, and this one reads that it has.
+      await tester.runAsync(() async {
+        for (var i = 0; i < 2; i++) {
+          if (await otherCloud.check(today, fresh: true) ==
+              FolderStanding.combine) {
+            await otherCloud.bringIn(today);
+          }
+        }
+      });
+      await comeBackToTheFront();
+      expect(
+        find.text(
+          'My Drive/BetterBudget · This computer and another device don’t match. '
+          'One of them will ask you which is right.',
+        ),
+        findsOneWidget,
+      );
+      await drawing(tester, 'devices_differ');
+      await tester.runAsync(() async {
+        expect(await otherCloud.check(today, fresh: true), FolderStanding.rows);
       });
 
       await tester.runAsync(() async {
@@ -1370,7 +1610,11 @@ void main() {
         );
         await seedDemoIfEmpty(other, today);
         otherBackups = Backups(other);
-        otherCloud = CloudFolder(otherBackups, access: _OtherAccess());
+        otherCloud = CloudFolder(
+          otherBackups,
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherCloud.keepIn(drive.path, today);
         await spendOnTheOther('Nomin');
         theirs = await copy().readAsBytes();
@@ -1669,7 +1913,11 @@ void main() {
           NativeDatabase(File('${dir.path}/other/Ledger.betterbudget')),
         );
         await seedDemoIfEmpty(other, today);
-        otherCloud = CloudFolder(Backups(other), access: _OtherAccess());
+        otherCloud = CloudFolder(
+          Backups(other),
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherCloud.keepIn(drive.path, today);
         theirs = await copy().readAsBytes();
         // Nothing here yet: a new computer.

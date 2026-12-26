@@ -11,6 +11,7 @@ import '../domain/combine.dart';
 import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
+import '../domain/one_budget.dart';
 import '../domain/pay.dart';
 import '../domain/payee_rules.dart';
 import '../domain/phone.dart';
@@ -562,13 +563,21 @@ typedef SplitPart = ({int categoryId, int amount});
 
 /// Everything needed to put a transaction back exactly as it was (undo).
 class TxnSnapshot {
-  const TxnSnapshot(this.header, this.entries, {this.openingTyped = const {}});
+  const TxnSnapshot(
+    this.header,
+    this.entries, {
+    this.openingTyped = const {},
+    this.payday,
+  });
 
   /// An opening balance's [openingTypedKey] setting, by key; empty for any
   /// other row.
   final Map<String, String?> openingTyped;
   final TransactionRow header;
   final List<EntryRow> entries;
+
+  /// The payday kept for it, when it's dated far from its day.
+  final String? payday;
 }
 
 /// What [AppDatabase.moveToAccount] changed: one entry's account, and its
@@ -747,6 +756,13 @@ typedef DeletedBudget = ({
   List<DeletedCategory> categories,
   Map<String, String?> prefs,
   bool wasOpen,
+
+  /// Moving it in: the days its categories count from now, with what each
+  /// setting was; the amounts written (`noLongerSpent`); and its pay the
+  /// Budget page was viewed by.
+  Map<String, String?> from,
+  List<int> amounts,
+  List<int> periodPay,
 });
 
 /// What [AppDatabase.moveAccountToBudget] did, for an exact undo: each
@@ -1170,7 +1186,7 @@ class ImportRecord {
     this.uncategorizedCount = 0,
     this.openingMove,
     this.openingId,
-    this.paid = const [],
+    this.asked = const [],
     this.openingFixes = const [],
     this.openingKept,
     this.joined = const [],
@@ -1227,8 +1243,9 @@ class ImportRecord {
   /// amount (Same purchase): the balance put right with it, by account.
   final List<(int, OpeningTake)> openingFixes;
 
-  /// New rows a payee rule made a pay's paychecks ([AppDatabase.takeAsPay]).
-  final List<PayTaken> paid;
+  /// New rows of income to ask about: the expected paycheck, or extra money
+  /// (`income_ask.dart`).
+  final List<int> asked;
 
   /// The opening balance made with the rows, when a new account was started
   /// from its bank file.
@@ -1994,10 +2011,51 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(c) => OrderingTerm.asc(c.seq)]))
           .get();
 
+  /// Which computer this file's log and its numbers are, and the machine it
+  /// was on, as [CloudFolder] last wrote it; null for a file no computer has
+  /// said this of (#865). It belongs to the file, as the log does: a ledger
+  /// put in or taken from the folder leaves it as it is.
+  ///
+  /// Kept as a view with one fixed row. Not a setting, which goes with the
+  /// ledger's rows, and not a table: every build counts each table of a file
+  /// as part of the ledger ([ledgerTables]), so one here would make builds
+  /// before this read the folder's ledger as changed by hand.
+  Future<({String id, String? machine})?> logOwner() async {
+    final there = await customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = ?",
+      variables: [Variable.withString(_logOwnerView)],
+    ).get();
+    if (there.isEmpty) return null;
+    final row = await customSelect('SELECT id, machine FROM $_logOwnerView')
+        .getSingle();
+    return (id: row.read<String>('id'), machine: row.read<String?>('machine'));
+  }
+
+  Future<void> setLogOwner(String id, String? machine) => transaction(() async {
+    // A view takes no bound values.
+    String text(String? v) =>
+        v == null ? 'NULL' : "'${v.replaceAll("'", "''")}'";
+    await customStatement('DROP VIEW IF EXISTS $_logOwnerView');
+    await customStatement(
+      'CREATE VIEW $_logOwnerView AS '
+      'SELECT ${text(id)} AS id, ${text(machine)} AS machine',
+    );
+  });
+
+  static const _logOwnerView = 'log_owner';
+
   /// The first change still in the log; 0 when none.
   Future<int> firstChangeSeq() async => (await customSelect(
     'SELECT COALESCE(MIN(seq), 0) AS n FROM $changeLogTable',
   ).getSingle()).read<int>('n');
+
+  /// Whether an erase, a restore, or the undo of one is in the log after
+  /// [seq]: the whole ledger is another one since.
+  Future<bool> actedSince(int seq) async => (await customSelect(
+    'SELECT EXISTS(SELECT 1 FROM $changeLogTable WHERE seq > ? '
+    "AND op IN ('$actOp', 'restore', 'erase')) AS n",
+    variables: [Variable.withInt(seq)],
+  ).getSingle()).read<bool>('n');
 
   /// Drops this computer's changes up to [cut] from its log, once every
   /// computer that reads them, and the folder's ledger, holds them (ADR
@@ -2247,14 +2305,17 @@ class AppDatabase extends _$AppDatabase {
   /// counts it carries (ADR 0005, "Never write blind"), read in one go. A
   /// digest that isn't the seal means it was changed since it was last
   /// written to a folder or taken from one.
-  Future<({String digest, String? seal, SyncComputers computers})>
+  Future<
+    ({String digest, String shared, String? seal, SyncComputers computers})
+  >
   sealState() => transaction(() async {
-    final digest = await ledgerDigest(
+    final (:digest, :shared) = await ledgerDigests(
       (sql) async => [for (final r in await customSelect(sql).get()) r.data],
     );
     final prefs = await _syncPrefs();
     return (
       digest: digest,
+      shared: shared,
       seal: prefs[SyncKeys.seal],
       computers: SyncComputers.parse(prefs[SyncKeys.computers]),
     );
@@ -3062,6 +3123,21 @@ class AppDatabase extends _$AppDatabase {
             ),
           );
     }
+    final billsDeleted =
+        await (select(transactions)..where(
+              (t) =>
+                  t.deletedAt.isNotNull() &
+                  t.scheduled.equals(false) &
+                  t.planCategoryId.isNotNull(),
+            ))
+            .map(
+              (t) => (
+                row: t.id,
+                category: t.planCategoryId!,
+                date: parseDateKey(t.date),
+              ),
+            )
+            .get();
 
     TxnData txn(TransactionRow t) => TxnData(
       id: t.id,
@@ -3135,7 +3211,7 @@ class AppDatabase extends _$AppDatabase {
             balance: r.statementBalanceMinor,
           ),
       ],
-    );
+    )..billsDeleted = billsDeleted;
   }
 
   Future<List<String>> payeeNames() async =>
@@ -4074,6 +4150,7 @@ class AppDatabase extends _$AppDatabase {
     return TxnSnapshot(
       header,
       rows,
+      payday: await preference(incomePaydayKey(transactionId)),
       openingTyped: {
         if (header.madeHow == MadeHow.opening)
           for (final e in rows)
@@ -4170,6 +4247,11 @@ class AppDatabase extends _$AppDatabase {
     }
     for (final MapEntry(:key, :value) in s.openingTyped.entries) {
       if (await preference(key) != value) await setPreference(key, value);
+    }
+    // The day the app kept goes back with the date. One the person said, of a
+    // paycheck typed by hand, isn't the edit's to change.
+    if (s.header.madeHow == MadeHow.scheduled) {
+      await setPreference(incomePaydayKey(s.header.id), s.payday);
     }
     await _assertBalanced(s.header.id);
   });
@@ -4543,6 +4625,13 @@ class AppDatabase extends _$AppDatabase {
             !confirm &&
             (header.scheduled || dateOnly(date).isAfter(dateOnly(today))),
       );
+      await _keepPayday(
+        header,
+        date,
+        was: mine.amountMinor,
+        amount: amount,
+        stays: !confirm,
+      );
       await (update(
         transactions,
       )..where((t) => t.id.equals(transactionId))).write(
@@ -4702,6 +4791,53 @@ class AppDatabase extends _$AppDatabase {
       }
       return rest;
     });
+  }
+
+  /// Before the scheduled payday of [header] is dated [to]: one that would
+  /// then be nearer another payday of its pay keeps its own
+  /// ([incomePaydayKey], #910), as a bill does ([_keepBill]). November's pay
+  /// confirmed on 11.05 is still November's, not October's come late, so
+  /// November's isn't expected again. With [stays] it is still scheduled:
+  /// put on another payday that has no pay yet, it is moved to that one, and
+  /// keeps nothing. [was] and [amount]: what was planned, and what came.
+  Future<void> _keepPayday(
+    TransactionRow header,
+    DateTime to, {
+    required int was,
+    int? amount,
+    bool stays = false,
+  }) async {
+    final id = header.payScheduleId;
+    if (id == null || !header.scheduled) return;
+    final key = incomePaydayKey(header.id);
+    final kept = await preference(key);
+    // The payday a paycheck typed by hand is was the person's answer.
+    if (kept != null && header.madeHow != MadeHow.scheduled) return;
+    final p = await _livePaySchedule(id);
+    if (p == null) return;
+    final on = dateOnly(to);
+    final own = kept != null
+        ? p.plannedFor(parseDateKey(kept))
+        : p.plannedFor(parseDateKey(header.date), paid: was);
+    final near = p.plannedFor(on, paid: amount ?? was);
+    if (near == own) return setPreference(key, null);
+    if (stays && near == on) {
+      final said = await _saidPaydays();
+      final others =
+          await (select(transactions)..where(
+                (t) =>
+                    t.payScheduleId.equals(id) &
+                    t.deletedAt.isNull() &
+                    t.id.equals(header.id).not(),
+              ))
+              .get();
+      if (!others.any(
+        (t) => p.plannedFor(said[t.id] ?? parseDateKey(t.date)) == on,
+      )) {
+        return setPreference(key, null);
+      }
+    }
+    await setPreference(key, dateKey(own));
   }
 
   /// Before the row of [header] is dated [to]: a plan's bill nearer another
@@ -5027,7 +5163,8 @@ class AppDatabase extends _$AppDatabase {
   });
 
   /// Deletes budget [id] (#675, piece 6). With [keep], its accounts and
-  /// categories, and so every row, move into the first budget. Without,
+  /// categories, and so every row, move into the first budget, each category
+  /// with what it had left ([countsFromOwnStart], [noLongerSpent]). Without,
   /// its accounts go as Delete on an account takes them (every row only
   /// theirs, a transfer with another budget keeping that side), and its
   /// categories go too; one that still has rows from another budget's
@@ -5043,8 +5180,30 @@ class AppDatabase extends _$AppDatabase {
         final moved = <int>[];
         final gone = <DeletedAccount>[];
         final goneCategories = <DeletedCategory>[];
-        if (keep) {
+        final from = <String, String?>{};
+        final amounts = <int>[];
+        var periodPay = <int>[];
+        final before = keep ? await loadLedger() : null;
+        if (before != null) {
           moved.addAll(own.map((a) => a.id));
+          for (final e in countsFromOwnStart(before, id).entries) {
+            final key = '${BudgetKeys.fromPrefix}${e.key}';
+            from[key] = await preference(key);
+            await setPreference(key, dateKey(e.value));
+          }
+          // The Budget page stays viewed as the first budget's was.
+          periodPay = [
+            for (final p
+                in await (select(paySchedules)..where(
+                      (p) =>
+                          p.definesPeriod.equals(true) &
+                          p.accountId.isIn(moved),
+                    ))
+                    .get())
+              p.id,
+          ];
+          await (update(paySchedules)..where((p) => p.id.isIn(periodPay)))
+              .write(const PaySchedulesCompanion(definesPeriod: Value(false)));
         } else {
           for (final a in own) {
             if (_reconcilable.contains(a.type)) {
@@ -5078,6 +5237,30 @@ class AppDatabase extends _$AppDatabase {
         await (update(budgets)..where((b) => b.id.equals(id))).write(
           BudgetsCompanion(deletedAt: Value(_now)),
         );
+        if (before != null) {
+          for (final a in noLongerSpent(
+            before,
+            await loadLedger(),
+            id,
+            today: DateTime.now(),
+          )) {
+            final row = await _freeId(
+              budgetAmounts,
+              // The same on every device, so two that both answer write one.
+              SharedKey('one-budget', '$id|${a.categoryId}|${dateKey(a.date)}'),
+            );
+            amounts.add(
+              await into(budgetAmounts).insert(
+                BudgetAmountsCompanion.insert(
+                  id: row,
+                  categoryId: a.categoryId,
+                  date: dateKey(a.date),
+                  amountMinor: a.amount,
+                ),
+              ),
+            );
+          }
+        }
         return (
           id: id,
           moved: moved,
@@ -5085,6 +5268,9 @@ class AppDatabase extends _$AppDatabase {
           categories: goneCategories,
           prefs: prefs,
           wasOpen: open == '$id',
+          from: from,
+          amounts: amounts,
+          periodPay: periodPay,
         );
       });
 
@@ -5105,9 +5291,20 @@ class AppDatabase extends _$AppDatabase {
     for (final a in d.accounts.reversed) {
       await undeleteAccount(a);
     }
+    await (delete(budgetAmounts)..where((b) => b.id.isIn(d.amounts))).go();
+    for (final e in d.from.entries) {
+      await setPreference(e.key, e.value);
+    }
+    await (update(paySchedules)..where((p) => p.id.isIn(d.periodPay))).write(
+      const PaySchedulesCompanion(definesPeriod: Value(true)),
+    );
     if (d.wasOpen) await setPreference(SyncKeys.openBudget, '${d.id}');
   });
 
+  /// What Move to budget… did up to 0.210: no page calls it since the app
+  /// has one budget (#933), but an older version still does, and the tests
+  /// of what comes in from one ([refileAcrossBudgets]) make its move with it.
+  ///
   /// Moves account [accountId] into budget [to] (null: the first) with its
   /// whole history (#685, the owner's pick of three, ADR 0004 "Move an
   /// account to another budget"). Each of its rows filed under a category
@@ -5413,6 +5610,36 @@ class AppDatabase extends _$AppDatabase {
     );
   });
 
+  /// Puts an account or category of a budget that is gone into the first
+  /// (#933): one added on a device that hadn't heard the budget was moved or
+  /// deleted. It would be on no page. Every device writes the very same.
+  Future<void> _adoptStrays() async {
+    if (!await hasStrays()) return;
+    final here = selectOnly(budgets)
+      ..addColumns([budgets.id])
+      ..where(budgets.deletedAt.isNull());
+    await (update(accounts)..where(
+          (a) =>
+              a.deletedAt.isNull() &
+              a.budgetId.isNotNull() &
+              a.budgetId.isNotInQuery(here),
+        ))
+        .write(const AccountsCompanion(budgetId: Value(null)));
+  }
+
+  /// [refileAcrossBudgets] when something is in a budget that is gone, as a
+  /// ledger opens.
+  Future<void> refileStrays() async {
+    if (await hasStrays()) await refileAcrossBudgets();
+  }
+
+  /// Whether an account or category is in a budget that is gone.
+  Future<bool> hasStrays() async => (await customSelect(
+    'SELECT 1 FROM accounts WHERE deleted_at IS NULL '
+    'AND budget_id IS NOT NULL AND budget_id NOT IN '
+    '(SELECT id FROM budgets WHERE deleted_at IS NULL) LIMIT 1',
+  ).get()).isNotEmpty;
+
   /// Files a row whose category is another budget's than its account's
   /// under its account's own budget (#719): a row typed on a phone or
   /// another computer before it heard the account was moved (Visa moved to
@@ -5429,6 +5656,7 @@ class AppDatabase extends _$AppDatabase {
   /// others take it; two that both do it write the very same thing.
   /// Returns how many lines were refiled.
   Future<int> refileAcrossBudgets() => transaction(() async {
+    await _adoptStrays();
     final all = {for (final a in await select(accounts).get()) a.id: a};
     final lines = await (select(entries).join([
       innerJoin(transactions, transactions.id.equalsExp(entries.transactionId)),
@@ -8323,21 +8551,25 @@ class AppDatabase extends _$AppDatabase {
   /// Takes away the schedule's unconfirmed paydays dated [today] or later,
   /// but none the person typed.
   Future<List<int>> _removeComing(int id, DateTime today) async {
-    final ids =
-        await (selectOnly(transactions)
-              ..addColumns([transactions.id])
-              ..where(
-                transactions.payScheduleId.equals(id) &
-                    transactions.scheduled.equals(true) &
-                    transactions.deletedAt.isNull() &
-                    transactions.date.isBiggerOrEqualValue(
-                      dateKey(dateOnly(today)),
-                    ),
-              ))
-            .map((r) => r.read(transactions.id)!)
-            .get();
     final said = await _saidPaydays();
-    ids.removeWhere(said.containsKey);
+    final ids = [
+      for (final x
+          in await (select(transactions)..where(
+                (t) =>
+                    t.payScheduleId.equals(id) &
+                    t.scheduled.equals(true) &
+                    t.deletedAt.isNull() &
+                    t.date.isBiggerOrEqualValue(dateKey(dateOnly(today))),
+              ))
+              .get())
+        // One kept for a payday gone by is late pay: still to come.
+        if (switch (said[x.id]) {
+          null => true,
+          final day =>
+            x.madeHow == MadeHow.scheduled && !day.isBefore(dateOnly(today)),
+        })
+          x.id,
+    ];
     await _dropPaydays(ids);
     return ids;
   }
@@ -8439,7 +8671,7 @@ class AppDatabase extends _$AppDatabase {
           final from = latest == null || latest.isBefore(yesterday)
               ? yesterday
               : latest;
-          var date = schedule.nextAfter(from);
+          var date = schedule.comingAfter(from);
           var waits = false;
           while (typed.containsKey(date)) {
             final x = typed[date]!;
@@ -8449,7 +8681,7 @@ class AppDatabase extends _$AppDatabase {
               waits = true;
               break;
             }
-            date = schedule.nextAfter(date);
+            date = schedule.comingAfter(date);
           }
           // A pay that has ended has no payday left to schedule.
           if (waits || date == payNever) continue;
@@ -11405,7 +11637,22 @@ class AppDatabase extends _$AppDatabase {
       for (final r in await allPayeeRules())
         if (r.accountIds.contains(accountId)) r,
     ];
-    final paid = <PayTaken>[];
+    // The regular incomes into this account, and what is Income.
+    final payIds = {
+      for (final p
+          in await (select(paySchedules)..where(
+                (p) => p.accountId.equals(accountId) & p.deletedAt.isNull(),
+              ))
+              .get())
+        p.id,
+    };
+    final incomeIds = {
+      for (final a in await (select(
+        accounts,
+      )..where((a) => a.type.equalsValue(AccountType.income))).get())
+        a.id,
+    };
+    final asked = <int>[];
     final added = <int, String>{};
     final addedOn = <int, ({DateTime date, String? time, int amount})>{};
     final fixes = <(int, OpeningTake)>[];
@@ -11522,27 +11769,17 @@ class AppDatabase extends _$AppDatabase {
             time: p.row.time,
             amount: p.row.amount,
           );
-          // Money in from a payee the person said is a pay's paycheck.
-          final pay = rule?.payId;
-          if (pay != null && today != null && p.row.amount > 0) {
-            final schedule = await _livePaySchedule(pay);
-            if (schedule != null &&
-                schedule.accountId == accountId &&
-                schedule.categoryId == category) {
-              final taken = await _takePayday(id, accountId, schedule, today);
-              paid.add(
-                PayTaken(
-                  transactionId: id,
-                  accountId: accountId,
-                  scheduleId: pay,
-                  payBefore: null,
-                  categoryId: category,
-                  categoryBefore: const {},
-                  removed: taken.removed,
-                  created: taken.created,
-                ),
-              );
-            }
+          // Money in under Income is asked about on its row, as income typed
+          // by hand is: the paycheck, or extra money (owner, 2026-12-26).
+          if (p.row.amount > 0 &&
+              payIds.isNotEmpty &&
+              incomeIds.contains(category)) {
+            final from = rule?.payId;
+            await setPreference(
+              incomeAskKey(id),
+              incomeSource(payIds.contains(from) ? from : null),
+            );
+            asked.add(id);
           }
         case ImportFate.match:
           final m = p.match!;
@@ -11687,7 +11924,7 @@ class AppDatabase extends _$AppDatabase {
       uncategorizedCount: holding,
       openingMove: openingMove,
       openingId: openingId,
-      paid: paid,
+      asked: asked,
       openingFixes: fixes,
       openingKept: openingKept,
       joined: joined,
@@ -11979,12 +12216,10 @@ class AppDatabase extends _$AppDatabase {
             .write(const EntriesCompanion(cleared: Value(Cleared.cleared)));
       }
       if (m.dateAfter case final to?) {
-        await _keepBill(
-          await (select(
-            transactions,
-          )..where((t) => t.id.equals(m.transactionId))).getSingle(),
-          to,
-        );
+        final header = await (select(
+          transactions,
+        )..where((t) => t.id.equals(m.transactionId))).getSingle();
+        await _keepBill(header, to);
       }
       await (update(
         transactions,
@@ -12032,9 +12267,6 @@ class AppDatabase extends _$AppDatabase {
     }
     for (final (a, f) in r.openingFixes.reversed) {
       await redoTakeOutOfOpening(a, f, back: true);
-    }
-    for (final p in r.paid.reversed) {
-      await _untakePayday(p);
     }
     // A joined row goes back to the other account's row in Not
     // categorized; one reconciled since stays.
@@ -12174,9 +12406,6 @@ class AppDatabase extends _$AppDatabase {
         }
         for (final (a, f) in r.openingFixes) {
           await redoTakeOutOfOpening(a, f);
-        }
-        for (final p in r.paid) {
-          await _retakePayday(p);
         }
         for (final (c, made) in r.nextBills) {
           await bringBackPlanBills(made, c);

@@ -6,7 +6,7 @@
 # Only a Check whose every failed part never started is rerun: a real test failure
 # stays failed, and is never tried again until it passes. Three reruns at most.
 # GitHub runs this file from main only, so a change here works once it's merged. It
-# checks out no code from the pull request.
+# checks out no code.
 name: Retry check
 
 on:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   retry:
-    # A Check stopped by a newer push ends as "cancelled", not "failure".
+    # A Check stopped by a newer one ends as "cancelled", not "failure".
     if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt <= 3
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -40,11 +40,11 @@ jobs:
             exit 0
           fi
 
-          # Rerunning an old Check would stop the one for a newer push.
+          # Rerunning an old Check would stop a newer one on the same branch.
           newest=$(gh api -X GET "$RUNS" -f branch="$BRANCH" -f per_page=100 \
             | jq --argjson workflow "$WORKFLOW_ID" '[.workflow_runs[] | select(.workflow_id == $workflow) | .id] | max')
           if [ "$newest" != "$RUN_ID" ]; then
-            echo "Not rerun: a newer push has its own Check."
+            echo "Not rerun: the branch has a newer Check."
             exit 0
           fi
 

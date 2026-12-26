@@ -814,7 +814,7 @@ class WordsMn extends Words {
       'category': 'Утасны санах ой дүүрсэн тул энэ ангиллыг хадгалсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
       'undo': 'Утасны санах ой дүүрсэн тул буцааж чадсангүй, гүйлгээ хадгалагдсан хэвээр байна. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
       'removal': 'Утасны санах ой дүүрсэн тул устгаж чадсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
-      'other': 'Утасны санах ой дүүрсэн тул энэ гүйлгээг хадгалсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад «Хадгалах»-ыг дахин дарна уу.',
+      'other': 'Утасны санах ой дүүрсэн тул энэ гүйлгээг хадгалсангүй. Аппыг хаалгүйгээр утсандаа зай гаргаад дахин оролдоно уу.',
     });
     return '$_temp0';
   }
@@ -826,7 +826,7 @@ class WordsMn extends Words {
       'category': 'Утас өөрчлөлтийг бичиж чадаагүй тул энэ ангиллыг хадгалсангүй. Дахин оролдоно уу.',
       'undo': 'Утас өөрчлөлтийг бичиж чадаагүй тул буцааж чадсангүй, гүйлгээ хадгалагдсан хэвээр байна. Дахин оролдоно уу.',
       'removal': 'Утас өөрчлөлтийг бичиж чадаагүй тул устгаж чадсангүй. Дахин оролдоно уу.',
-      'other': 'Утас өөрчлөлтийг бичиж чадаагүй тул энэ гүйлгээг хадгалсангүй. «Хадгалах»-ыг дахин дарна уу.',
+      'other': 'Утас өөрчлөлтийг бичиж чадаагүй тул энэ гүйлгээг хадгалсангүй. Дахин оролдоно уу.',
     });
     return '$_temp0';
   }
@@ -2712,6 +2712,11 @@ class WordsMn extends Words {
       'Банкинд харагдаж буй гүйлгээг баталгаажуулна уу';
 
   @override
+  String rowsHintUncleared(String amount) {
+    return 'Таны $amount-ийн гүйлгээ хараахан баталгаажаагүй. Банкинд харагдаж байвал эхлээд баталгаажуулна уу.';
+  }
+
+  @override
   String rowsHintNotCleared(String payee, String date, String amount) {
     return '$payee ($date) $amount, баталгаажаагүй';
   }
@@ -2939,6 +2944,11 @@ class WordsMn extends Words {
   @override
   String setupWorthUpOwed(String amount) {
     return 'Энэ дансны өр цаашид тооцогдохгүй тул цэвэр хөрөнгө $amount өснө.';
+  }
+
+  @override
+  String setupDeleteUsedBy(String list) {
+    return 'Ашигладаг: $list.';
   }
 
   @override
@@ -4556,6 +4566,26 @@ class WordsMn extends Words {
   }
 
   @override
+  String planForMonths(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  ) {
+    return '$month: $amount, $month2: $amount2';
+  }
+
+  @override
+  String planForMonthsShort(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  ) {
+    return '$month $amount + $month2 $amount2';
+  }
+
+  @override
   String planMonthShare(String amount, String month) {
     return 'энэ орлогын үед $monthын $amount';
   }
@@ -4709,6 +4739,9 @@ class WordsMn extends Words {
   String planShort(String amount) {
     return '$amount дутуу';
   }
+
+  @override
+  String get planPaidFromDeletedShort => 'Төлдөг дансыг устгасан';
 
   @override
   String get planPaidFromGoneShort => 'Төлдөг дансыг архивласан';
@@ -5483,6 +5516,11 @@ class WordsMn extends Words {
   }
 
   @override
+  String planPaidFromDeleted(String account) {
+    return '$account данснаас төлдөг, тэр данс устгагдсан: төсөөлөлд харахын тулд өөр данс сонгоно уу';
+  }
+
+  @override
   String planPaidFromGone(String account) {
     return '$account данснаас төлдөг, тэр данс архивласан: төсөөлөлд харахын тулд өөр данс сонгоно уу';
   }
@@ -5812,6 +5850,10 @@ class WordsMn extends Words {
   @override
   String get ledgerFolderNote =>
       'Google Drive, OneDrive, Box эсвэл Dropbox-ын энэ компьютер дээрх хавтас руу зөөвөл дэвтэр тань тэнд шифрлэгдэн хадгалагдаж, өөрчлөлт бүрийн дараа дахин хадгалагдана.';
+
+  @override
+  String get ledgerFolderICloud =>
+      'Android утас iCloud Drive-ыг нээж чадахгүй.';
 
   @override
   String ledgerFolderCopied(String folder, String when) {
@@ -6221,6 +6263,17 @@ class WordsMn extends Words {
   @override
   String ledgerFolderArriving(String folder) {
     return '$folder · тэнд байгаа дэвтрийг одоохондоо уншиж чадахгүй байна';
+  }
+
+  @override
+  String ledgerFolderDiffers(String folder, String mac) {
+    String _temp0 = intl.Intl.selectLogic(mac, {
+      'true':
+          '$folder · Энэ Mac болон өөр төхөөрөмж зөрүүтэй байна. Аль нь зөв болохыг тэдгээрийн нэг нь танаас асууна.',
+      'other':
+          '$folder · Энэ компьютер болон өөр төхөөрөмж зөрүүтэй байна. Аль нь зөв болохыг тэдгээрийн нэг нь танаас асууна.',
+    });
+    return '$_temp0';
   }
 
   @override
@@ -9124,136 +9177,69 @@ class WordsMn extends Words {
   String get budgetsFirstName => 'Гэр бүл';
 
   @override
-  String get budgetsSwitcherLabel => 'Төсөв';
+  String oneBudgetMoveTitle(String name, String first) {
+    return '$name-г $first руу шилжүүлэх үү?';
+  }
 
   @override
-  String get settingsBudgetsTitle => 'Төсвүүд';
+  String get oneBudgetNow => 'BetterBudget одоо нэг төсөвтэй.';
 
   @override
-  String get settingsBudgetsHint =>
-      'Данс, ангилал бүр нэг төсөвт хамаарна. Шинээр нэмсэн нь нээлттэй байгаа төсөвт орно.';
+  String oneBudgetMove(String first) {
+    return '$first руу шилжүүлэх';
+  }
 
   @override
-  String get budgetsNew => 'Шинэ төсөв…';
+  String oneBudgetDeleteAsk(String name) {
+    return '$name-г устгах…';
+  }
 
   @override
-  String get budgetsNewTitle => 'Шинэ төсөв';
-
-  @override
-  String get budgetsName => 'Нэр';
-
-  @override
-  String get budgetsAdd => 'Нэмэх';
-
-  @override
-  String get budgetsDelete => 'Устгах…';
-
-  @override
-  String budgetsDeleteTitle(String name) {
+  String oneBudgetDeleteTitle(String name) {
     return '$name-г устгах уу?';
   }
 
   @override
-  String budgetsDeleteAccounts(String name, String names, String held) {
-    return '$name төсвийн данс: $names, нийт $held.';
-  }
-
-  @override
-  String budgetsDeleteNoAccounts(String name) {
-    return '$name төсөвт данс байхгүй.';
-  }
-
-  @override
-  String budgetsDeleteCounts(String name, int categories, int rows) {
+  String oneBudgetDeleteLine(int accounts, int categories, int rows) {
     String _temp0 = intl.Intl.pluralLogic(
+      accounts,
+      locale: localeName,
+      other: '$accounts данс',
+      zero: 'Данс байхгүй',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
       categories,
       locale: localeName,
       other: '$categories ангилал',
       zero: 'ангилал байхгүй',
     );
-    String _temp1 = intl.Intl.pluralLogic(
+    String _temp2 = intl.Intl.pluralLogic(
       rows,
       locale: localeName,
       other: '$rows гүйлгээ',
       zero: 'гүйлгээ байхгүй',
     );
-    return '$name төсөвт $_temp0, $_temp1.';
+    return '$_temp0, $_temp1, $_temp2 устгагдана.';
   }
 
   @override
-  String budgetsDeleteMove(String name, String first) {
-    return '$name төсвийн данс, ангиллыг $first руу шилжүүлэх';
-  }
-
-  @override
-  String budgetsDeleteMoveLine(String first) {
-    return 'Бүх гүйлгээ хэвээр үлдэж, цаашид $first төсвийн Төсөв хуудсанд тооцогдоно.';
-  }
-
-  @override
-  String budgetsDeleteTwins(String first, String names) {
-    return '$first төсөвт $names аль хэдийн бий: $first төсөвт тус бүр хоёр болно, дараа нь нэгтгэж болно.';
-  }
-
-  @override
-  String budgetsDeleteAll(String name) {
-    return '$name төсвийн данс, ангилал, гүйлгээг устгах';
-  }
-
-  @override
-  String budgetsDeleteAllLine(String name, int rows) {
-    String _temp0 = intl.Intl.pluralLogic(
-      rows,
-      locale: localeName,
-      other:
-          '$name төсвийн дансан дахь $rows гүйлгээ бүгд устгагдана, тулгасан нь ч мөн.',
-      zero: '$name төсвийн дансанд устгах гүйлгээ алга.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String budgetsDeleteTransfers(String name, int count) {
-    return '$name төсөв болон өөр төсвийн хооронд хийсэн $count шилжүүлэг нөгөө төсвийн талд үлдэнэ.';
-  }
-
-  @override
-  String budgetsDeleteUndo(String name) {
-    return 'Буцаах нь $name төсвийг доторх бүх зүйлтэй нь сэргээнэ.';
-  }
-
-  @override
-  String budgetsDeleteTypeName(String name) {
+  String oneBudgetTypeName(String name) {
     return 'Баталгаажуулахын тулд доорх нүдэнд “$name” гэж бичнэ үү.';
   }
 
   @override
-  String budgetsDeleteButton(String name) {
+  String oneBudgetDelete(String name) {
     return '$name-г устгах';
   }
 
   @override
-  String budgetsDeleted(String name) {
+  String oneBudgetMoved(String name, String first) {
+    return '$name-г $first руу шилжүүллээ';
+  }
+
+  @override
+  String oneBudgetDeleted(String name) {
     return '$name устгагдлаа';
-  }
-
-  @override
-  String get budgetsCancel => 'Болих';
-
-  @override
-  String get budgetsOpen => 'Нээх';
-
-  @override
-  String get budgetsIsOpen => 'Нээлттэй';
-
-  @override
-  String budgetsMade(String name) {
-    return 'Шинэ төсөв: $name';
-  }
-
-  @override
-  String settingsBudgetTitleNamed(String name) {
-    return 'Төсөв: $name';
   }
 
   @override
@@ -9410,204 +9396,6 @@ class WordsMn extends Words {
   @override
   String planRecurringToSetAsideMonth(String amount, String month) {
     return '$month: $amount хуваарилах үлдсэн';
-  }
-
-  @override
-  String get accountMoveMenu => 'Өөр төсөвт шилжүүлэх…';
-
-  @override
-  String accountMoveTitle(String account, String budget) {
-    return '$account-г $budget руу шилжүүлэх үү?';
-  }
-
-  @override
-  String accountMoveRows(int rows, String budget, String from) {
-    String _temp0 = intl.Intl.pluralLogic(
-      rows,
-      locale: localeName,
-      other:
-          '$rows гүйлгээ нь хамт шилжинэ: цаашид $from-д биш, $budget-н Төсөвт, тус бүр зарцуулсан сардаа тооцогдоно.',
-      zero:
-          'Одоогоор гүйлгээгүй. Цаашид $budget-н данс болж, зарлага нь тэнд тооцогдоно.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountMoveFiled(String budget, String names) {
-    return '$budget-д өөрийн $names ангилалд орно.';
-  }
-
-  @override
-  String accountMoveMade(String budget, String names, String from) {
-    return '$budget-д тэдгээрт зориулсан шинэ ангилал нэмэгдэнэ: $names. $from-н өөрийн ангилалд хуваарилсан мөнгө тэндээ үлдэнэ.';
-  }
-
-  @override
-  String accountMoveRepaid(
-    int count,
-    String names,
-    String account,
-    String payer,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$names-г $account-аас төлдөг. Цаашид $payer-аас төлнө.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountMoveRepaidNone(
-    int count,
-    String names,
-    String account,
-    String from,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '$names-г $account-аас төлдөг. $from-д тухайн валютын өөр данс байхгүй тул Засах хэсэгт сонгох хүртэл аль ч данснаас төлөгдөхгүй.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountMoveAction(String budget) {
-    return '$budget руу шилжүүлэх';
-  }
-
-  @override
-  String accountMoved(String account, String budget) {
-    return '$account-г $budget руу шилжүүллээ';
-  }
-
-  @override
-  String accountMoveCategoryAmount(String name, String amount) {
-    return '$name ($amount)';
-  }
-
-  @override
-  String accountMoveBefore(
-    int rows,
-    String amount,
-    String budget,
-    String date,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      rows,
-      locale: localeName,
-      other:
-          '$rows гүйлгээ нь, $amount, $budget $date-нд эхлэхээс өмнөх тул аль ч төсөвт тооцогдохгүй.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountMoveStartEarlier(String budget, String date) {
-    return '$budget-г оронд нь $date-нд эхлүүлж, тэнд тооцох';
-  }
-
-  @override
-  String accountMoveIncome(String amount, String budget, String from) {
-    return 'Орлого болгон авсан $amount нь цаашид $from-д биш, $budget-д тооцогдоно.';
-  }
-
-  @override
-  String accountMovePay(int count, String account, String budget, String from) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '$account руу орохоор тохируулсан цалин түүнтэй хамт шилжинэ: цаашид $from-н биш, $budget-н орлого болно.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountMovePayNoneLeft(String from) {
-    return '$from-д төсөв гаргах цалин үлдэхгүй.';
-  }
-
-  @override
-  String accountMovePayFollowers(int count, String names, String budget) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '$names тэр цалингийн өдөр төлөгдөхөөр тохируулагдсан бөгөөд тэр өдөр $budget-н болно.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountMoveHadDown(String budget, String amount) {
-    return '$budget-н «Төсөв эхлэхэд байсан мөнгө» $amount-аар буурна: $budget эхлэхэд энэ дансанд тэр мөнгө байсан.';
-  }
-
-  @override
-  String accountMoveHadUp(String budget, String amount) {
-    return '$budget-н «Төсөв эхлэхэд байсан мөнгө» $amount-аар нэмэгдэнэ: $budget эхлэхэд энэ дансанд тэр мөнгө байсан.';
-  }
-
-  @override
-  String accountMovePaymentsUnder(
-    int count,
-    String amount,
-    String from,
-    String category,
-    String budget,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '$from-н данснаас үүн рүү хийсэн $count төлбөр, $amount, $from-д $category-д зарцуулалт болж, $budget-д орлого болно.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountMovePaymentsLoose(
-    int count,
-    String amount,
-    String from,
-    String budget,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '$from-н данснаас үүн рүү хийсэн $count төлбөр, $amount, $from-н зарцуулалт болж, мөр бүр дээр ангилал сонгох хүртэл ангилалгүй байна; $budget-д орлого болно.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountMoveBetween(
-    int count,
-    String amount,
-    String budget,
-    String from,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Үүнээс $from-н данс руу хийсэн $count шилжүүлэг, $amount, $budget-н зарцуулалт болж, ангилал сонгох хүртэл ангилалгүй байна; $from-д орлого болно.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountMoveRecurringWith(
-    String category,
-    String budget,
-    String account,
-  ) {
-    return '$category-н тогтмол төлбөрийг мөн $budget руу шилжүүлж, $account-аас төлсөөр байх';
   }
 
   @override

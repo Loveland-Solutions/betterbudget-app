@@ -5,6 +5,7 @@
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
 import 'package:betterbudget/domain/budget.dart';
+import 'package:betterbudget/domain/income_ask.dart';
 import 'package:betterbudget/domain/ledger.dart' show LedgerData, PlanKind;
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
@@ -728,7 +729,7 @@ void main() {
     await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
     const says =
         'This transaction wasn’t saved because the phone’s storage is full. '
-        'Keep the app open, free up some space, then tap Save again.';
+        'Keep the app open, free up some space, then try again.';
     expect(find.text(says), findsOneWidget);
     expect(store.waiting, isEmpty);
     expect(find.text('−₮8,000'), findsOneWidget);
@@ -1004,7 +1005,11 @@ void main() {
   // "Is this your expected paycheck, or extra money?" (owner, 2026-12-26).
   group('expected paycheck, or extra money?', () {
     Future<({PhoneStore store, int bank, int pay, LedgerData Function() data})>
-    open(WidgetTester tester, {bool typedAhead = false}) async {
+    open(
+      WidgetTester tester, {
+      bool typedAhead = false,
+      bool answered = false,
+    }) async {
       late AppDatabase db;
       late LedgerData data;
       late int bank, pay;
@@ -1034,6 +1039,17 @@ void main() {
             amount: 200000000,
           );
         }
+        if (answered) {
+          final id = await db.postSimple(
+            accountId: bank,
+            date: phoneNow,
+            today: phoneNow,
+            payee: 'Altan Gadas bonus',
+            counterAccountId: await db.incomeCategory(),
+            amount: 50000000,
+          );
+          await db.sayPreferences({incomeExtraKey(id): '$pay'});
+        }
         data = await db.loadLedger();
       });
       addTearDown(() => tester.runAsync(db.close));
@@ -1045,7 +1061,7 @@ void main() {
       store.actRowIn = source.act;
       store.registerRequest.value = bank;
       await tester.pumpAndSettle();
-      if (!typedAhead) {
+      if (!typedAhead && !answered) {
         await tester.tap(find.byKey(const ValueKey('add-transaction')));
         await tester.pumpAndSettle();
       }
@@ -1099,6 +1115,50 @@ void main() {
     testWidgets('money out isn\'t asked about', (tester) async {
       await open(tester);
       await spendEntry(tester, 'Transport', '8000', 'UB Cab');
+      expect(find.byKey(const ValueKey('income-ask')), findsNothing);
+    });
+
+    testWidgets('a wrong answer: Income picked again and saved asks again, '
+        'with Undo (#900)', (tester) async {
+      await open(tester, answered: true);
+      Future<void> settle() async {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.byKey(const ValueKey('income-ask')), findsNothing);
+      await tester.ensureVisible(find.text('Altan Gadas bonus'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Altan Gadas bonus'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('row-category')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('row-category')));
+      await tester.pumpAndSettle();
+      final income = find.descendant(
+        of: find.byType(PopupMenuItem<int>),
+        matching: find.text('Income'),
+      );
+      await tester.ensureVisible(income);
+      await tester.pumpAndSettle();
+      await tester.tap(income);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('row-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('row-save')));
+      await settle();
+      await tester.scrollUntilVisible(
+        find.text('Altan Gadas bonus'),
+        -100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Expected paycheck, 10.12'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await settle();
       expect(find.byKey(const ValueKey('income-ask')), findsNothing);
     });
 

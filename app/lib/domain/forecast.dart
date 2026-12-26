@@ -171,7 +171,7 @@ List<RegisterRow> projectScheduled(
         ? pay.plannedFor(r.date, paid: r.amount)
         : pay.plannedFor(own);
     for (var i = 0; i < atMost; i++) {
-      d = pay.nextAfter(d);
+      d = pay.comingAfter(d);
       if (d.isAfter(until)) break;
       if (own == null && !d.isAfter(r.date)) continue;
       if (held[id]?.contains(d) ?? false) continue;
@@ -2255,7 +2255,7 @@ const forecastWarnSpan = ForecastSpan.days60;
   if (plan == null) return null;
   // From the payday it was planned as, by amount for split pay: one moved
   // a few days by hand mustn't make that same payday the next.
-  final next = plan.nextAfter(paydayOf(data, plan, row));
+  final next = plan.comingAfter(paydayOf(data, plan, row));
   // A pay that ends has no next payday after its last.
   if (next == payNever) return null;
   // Typed by hand already: on its day, for its amount.

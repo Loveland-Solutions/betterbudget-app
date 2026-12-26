@@ -8801,6 +8801,8 @@ Left. The owner picked **the column**.
 
 ## Several budgets in one ledger (owner, 2026-11-29, #675)
 
+**Taken out 2026-12-26:** see "One budget" at the end.
+
 The owner wants to track a business's expenses in BetterBudget beside the household's, as
 a separate budget, each account belonging to one of them. Already decided when asked: no
 combined view of the budgets ("I don't need this").
@@ -10549,6 +10551,18 @@ first; the phone's is below.
   owes that no payment covers is out today; so is a debt with neither, which can't be told
   apart. Its kind on Savings, where the person said, comes first. Rejected: a question when
   the account is added, since how it is used answers it.
+- **What Budget still asks for stays out** (#924, 2026-12-26, the owner: "That's frightening
+  that this isn't already happening"):
+  - a recurring payment confirmed and its row then deleted is out again, due today, as long
+    as Budget says it isn't paid yet; before, the bars forgot it, since only the next one is
+    scheduled. Nothing is written to the ledger and Scheduled stays as it is, so the bank's
+    own row, filed in the category, is not a second payment. What was typed in the category
+    near its date is taken off it. No bill this time still takes it out for good;
+  - a savings goal's part for the period stays out once the period's pay is in, never more
+    than is left to assign: money with another job is taken out as that. It comes out of
+    the account pay goes into, once, however many banks there are;
+  - a goal due just after a month starts is split over the pays before it, as Budget splits
+    it: due 02.01, nothing is left for February's pay.
 - **A click on a bar shows its sum** in place of the transactions: what there was, each
   thing in and out, what is left. The same bar again, Back to transactions or Esc brings
   the list back with its filter, search and place. A row half typed is saved or discarded
@@ -10783,6 +10797,26 @@ came from. It's just not a scheduled check." The third drawing: "Beautiful. Buil
   09.25, not 10.09. Pay that comes on a payday is that one's.
 - **The rest of a paycheck** left as still owed isn't asked about; it says who it is from.
   What was answered in 0.206 and 0.207 is kept.
+- **A payday dated far from its day is still that payday** (#910): November's pay confirmed on
+  11.05 was read as October's come late, so November's was expected again. The app's own
+  payday keeps its day (`income.payday.<row>`) when the date it is given is nearer another
+  one, as a bill does (#344). Pay confirmed before this isn't changed.
+- **Income in a bank file is asked about too** (owner, 2026-12-26, #900: "Ask, yes."): it goes
+  in under Income with the question open on its row, a payee remembered as a regular income
+  included, and Show on the import's message opens the first one. Before, a remembered
+  bonus was taken for the paycheck without a word.
+- **A wrong answer can be changed on the phone** (owner, 2026-12-26, #900): tap the row, pick
+  its category again and Save, and it is asked again, as on the computer. The paycheck it
+  stood for waits again if its day hasn't gone by. No text says so.
+- **The first payday is the date typed** (owner, 2026-12-26, #923): monthly pay with First
+  payday 12.25, set up on 11.10, was saved as 11.25, a paycheck that wasn't coming.
+  Nothing is expected before the date typed. Changing the amount later keeps it.
+- **A pay with a name shows its name in Scheduled** (owner, 2026-12-26, #911), not "Income".
+- **Money between the person's own accounts isn't income** (owner, 2026-12-26, #928): the
+  Income tab's "more came in and is still in Not categorized" leaves out money into a card
+  or loan, and money that left one of their accounts and came into another.
+- **On a phone with full storage** the message ends "then try again." (owner, 2026-12-26, #900):
+  the question's two buttons can stand where Save was.
 - **The answer is kept with the row**: a setting for the payday it is (`income.payday.<row>`),
   that it is extra and from whom (`income.extra.<row>`), or that it is still to be asked
   (`income.ask.<row>`). No column, and nothing in a ledger changes by itself.
@@ -10970,6 +11004,42 @@ to fix first: "Fix them, and payments already waiting".
 - **Undo on another page is that page's (#907).** With the empty next row left open on
   Ledger, ⌘Z in a field elsewhere deleted the last transaction.
 
+## The second round of people using the app (owner, 2026-12-26, #922, #929, #908, #911, #369)
+
+The owner answered one list of questions. What they said yes to, and how it's built:
+
+- **A payment stays on Budget until it's paid or skipped (#922).** Rent due 12.05, before
+  December's pay, was November's to set aside; if November didn't, December's page showed
+  only 01.05. The row now stays on 12.05 and December asks for what it lacks, as well as
+  its own part. Paid from somewhere else, what it lacked is still asked for, since the
+  category is overspent by it.
+- **Fill categories gives this month first (#929).** Among categories as important as each
+  other, what the period needs comes before payments due after it ends. ₮800,000 fills
+  December's rent and food before January's rent. A Can wait category still comes after
+  every Must have.
+- **A card that's paid off gives its money back (#925): a yes, not built yet.** A first
+  try, worked out from the day the card reached ₮0, was taken out after the reviews: with
+  interest left off, a loan reads ₮0 while the bank is still owed, and a card used again
+  the same month took back what was assigned for it.
+- **Rent asking for two months says why (#911):** "₮600,000 for December and ₮600,000 for
+  January" before the Assigned figure, or "₮600,000 Dec + ₮600,000 Jan" where there is
+  less room, only while something is still to set aside.
+- **Reconcile says what isn't cleared (#908):** "₮990,000 of your transactions aren’t
+  cleared yet. If the bank shows them, mark them cleared first.", in the place of "Clear
+  the rows your bank shows", when no one transaction explains the difference.
+  Money in and money out are added up as amounts, so the figure is never ₮0 or less than
+  what waits.
+- **A deleted account is said to be deleted**, not archived, and the window that asks
+  before deleting names the pay and categories that use it.
+- **The phone's add button goes while a transaction is open for editing.** While
+  reconciling it stays: it's how something the bank shows and the ledger lacks is added.
+- **"Android phones can’t open iCloud Drive."** is in Settings while the ledger is in a
+  folder there.
+- *Rejected by the owner:* a line about the monthly amount beside a changed plan ("make
+  sure it's very apparent in the title at the top that they're seeing their pay period,
+  not the month"), explanations under a bar's sum, "Due today" on the phone, asking about
+  loans in every currency, and money moved between currencies ("We don't do conversions").
+
 ## Money moves only within one currency (owner, 2026-12-26, #926)
 
 The app let ₮350,000 leave a tugrik account and arrive as $100, as one transfer. The
@@ -11023,6 +11093,34 @@ down:** a loan's money going straight into a category, so that stays as it was.
 - One dated before the budget began was already in what the accounts held then.
 - A ledger with adjustments since its budget began reads a new Left to assign when this
   version opens.
+
+## One budget (owner, 2026-12-26, #933)
+
+The owner: "I want to remove the option for multiple budgets. That was a bad idea." For
+extra budgets people already have, they picked **asking each person when the app opens**,
+and "Build it as drawn".
+
+- **The question.** "Move Business into Household?", with a row for each account and its
+  balance, **Move into Household** and **Delete Business…**. It has to be answered: no Not
+  now, no Esc. Delete… asks for the budget's name typed, and Cancel or Esc goes back to
+  the question. A copy is saved in Backups first; without one nothing changes, and it is
+  asked again at the next opening. Undo brings the question back.
+- **One question for each extra budget, in turn**, on the computer and the phone alike.
+  Whichever device is answered first answers for all, and the question closes on the
+  others. A ledger with one budget is asked nothing. A budget that an older version makes
+  later, or that a restored backup brings back, is asked about too.
+- **Gone:** the Budget box in the sidebar and its phone twin, Settings' Budgets card, New
+  budget…, and Move to budget….
+- **After a move** money sent between the two is a plain transfer: no longer Income, nor
+  spent. What was assigned for it is taken back on the same day, so its category keeps
+  what it had left and Left to assign is the two budgets' added up. What a budget spent
+  before the other began is settled the same way. The Budget page keeps the first
+  budget's periods. Two categories of one name both stay.
+- **After a delete** the first budget's figures stay what they were: money it sent is
+  still spent, money that came is still Income.
+- The `budgets` table and `budget_id` stay, so devices on an older version still sync.
+- *Rejected:* moving every extra budget in without asking, and keeping several budgets
+  only for the people who have them.
 
 ## A time on every transaction (2026-12-26, #909)
 

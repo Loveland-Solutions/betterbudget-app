@@ -533,16 +533,15 @@ class ActingSource {
             return _after();
           },
         );
+      case PhoneAskIncome():
+        return actOnAskIncome(db, act, now(), _after);
       case PhoneSetSpan():
         return actOnSpan(db, act, _after);
       case PhoneSetPrefs():
         return actOnPrefs(db, act, now(), _after);
-      case PhoneOpenBudget():
-        return actOnOpenBudget(db, act, _after);
-      case PhoneNewBudget() || PhoneRenameBudget() || PhoneDeleteBudget():
-        return actOnBudgets(db, act, _after);
-      case PhoneMoveAccountToBudget():
-        return actOnAccount(db, act, now(), _after);
+      case PhoneDeleteBudget():
+        // The copy before is `PhoneSync`'s.
+        return actOnExtraBudget(db, (_) async {}, act, now(), _after);
       case PhoneStartOver():
         // The copy before is `PhoneSync`'s, tested in `phone_sync_test.dart`.
         return actOnStartOver(db, (_) async {}, act, now(), _after);

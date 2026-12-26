@@ -1649,19 +1649,7 @@ class _BudgetPageState extends State<_BudgetPage> {
             child: Row(
               children: [
                 Text(
-                  // Named while there is more than one budget (#692), in
-                  // the words of the sidebar's switcher and Settings' card.
-                  data.budgets.length < 2
-                      ? t.planBudget
-                      : t.settingsBudgetTitleNamed(
-                          budgetNameOf(
-                            t,
-                            data.budgets.firstWhere(
-                              (b) => b.id == data.viewing?.id,
-                              orElse: () => data.budgets.first,
-                            ),
-                          ),
-                        ),
+                  t.planBudget,
                   key: const ValueKey('budget-title'),
                   style: onest(22, weight: 600, letterSpacing: -0.3),
                 ),
@@ -3114,6 +3102,101 @@ String _usageText(Words t, CategoryUsage? u) {
   return parts.isEmpty ? t.planNoRows : parts.join(' · ');
 }
 
+/// [child], what a row is assigned, and before it why it asks for more than
+/// one payment (owner, 2026-12-26, #911), in fewer words where there is less
+/// room, or nothing.
+class _WhyTwo extends StatelessWidget {
+  const _WhyTwo({
+    super.key,
+    required this.months,
+    required this.currency,
+    required this.child,
+  });
+
+  final List<({int month, int amount})> months;
+  final Currency currency;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final [a, b] = months.isEmpty
+        ? const <({int month, int amount})?>[null, null]
+        : months;
+    if (a == null || b == null) {
+      return Align(alignment: Alignment.centerRight, child: child);
+    }
+    String money(int v) => formatGlance(v, up: true, currency: currency);
+    String says(String Function(int month) name) => t.planForMonths(
+      money(a.amount),
+      name(a.month),
+      money(b.amount),
+      name(b.month),
+    );
+    final short = t.monthShortNames.split('|');
+    final style = onest(12, color: Mid.ink2, tabular: true);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final base = DefaultTextStyle.of(context).style;
+              bool fits(String text) {
+                final painter = TextPainter(
+                  text: TextSpan(text: text, style: base.merge(style)),
+                  textDirection: TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                  maxLines: 1,
+                )..layout();
+                final wide = painter.width.ceilToDouble() + 1;
+                painter.dispose();
+                return wide + _barGap <= box.maxWidth;
+              }
+
+              final text = [
+                says((m) => monthName(t, m)),
+                says((m) => short[m - 1]),
+                t.planForMonthsShort(
+                  money(a.amount),
+                  short[a.month - 1],
+                  money(b.amount),
+                  short[b.month - 1],
+                ),
+              ].where(fits).firstOrNull;
+              return text == null
+                  ? const SizedBox.shrink()
+                  : Text(
+                      text,
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: TextAlign.end,
+                      style: style,
+                    );
+            },
+          ),
+        ),
+        const SizedBox(width: 14),
+        child,
+      ],
+    );
+  }
+}
+
+/// What [line] still wants, by the month its payments are due in, while it
+/// is for payments in two months; empty otherwise.
+List<({int month, int amount})> _twoMonths(EnvelopeLine? line) {
+  if (line == null || line.toAssign <= 0) return const [];
+  final byMonth = <int, int>{};
+  for (final b in line.plan?.bills ?? const <({DateTime date, int amount})>[]) {
+    if (b.amount <= 0) continue;
+    byMonth[b.date.month] = (byMonth[b.date.month] ?? 0) + b.amount;
+  }
+  return byMonth.length != 2
+      ? const []
+      : [for (final e in byMonth.entries) (month: e.key, amount: e.value)];
+}
+
 /// One category. A double-click opens it in Edit under the row; ⋯ or a
 /// right-click has Edit and Delete.
 class _CategoryRow extends StatefulWidget {
@@ -3338,6 +3421,9 @@ class _CategoryRowState extends State<_CategoryRow> {
         ),
     ];
     final spokenFor = widget.bill || widget.saved;
+    final months = widget.editing
+        ? const <({int month, int amount})>[]
+        : _twoMonths(line);
     // How much is left to spend; money for a payment or a goal has none.
     final bar = line == null || spokenFor || widget.dueDay != null
         ? null
@@ -3540,7 +3626,7 @@ class _CategoryRowState extends State<_CategoryRow> {
                           child: leftOf(line),
                         ),
                       ),
-                      if (w.bar > 0)
+                      if (w.bar > 0 && months.isEmpty)
                         Padding(
                           padding: const EdgeInsets.only(left: _barGap),
                           child: SizedBox(
@@ -3555,9 +3641,13 @@ class _CategoryRowState extends State<_CategoryRow> {
                           ),
                         ),
                       SizedBox(
-                        width: w.assigned - (w.bar > 0 ? w.bar + _barGap : 0),
-                        child: Align(
-                          alignment: Alignment.centerRight,
+                        width:
+                            w.assigned -
+                            (w.bar > 0 && months.isEmpty ? w.bar + _barGap : 0),
+                        child: _WhyTwo(
+                          key: ValueKey('for-months-${c.id}'),
+                          months: months,
+                          currency: widget.currency,
                           child: _AssignField(
                             key: ValueKey('assigned-${c.id}'),
                             amount: line.assigned,
@@ -5825,8 +5915,12 @@ List<_LineFlag> _lineFlags(
     // is picked (warn, don't block).
     if (paidGone && paid != null && (paid.archived || paid.deleted))
       (
-        text: t.planPaidFromGone(paid.name),
-        short: t.planPaidFromGoneShort,
+        text: paid.deleted
+            ? t.planPaidFromDeleted(paid.name)
+            : t.planPaidFromGone(paid.name),
+        short: paid.deleted
+            ? t.planPaidFromDeletedShort
+            : t.planPaidFromGoneShort,
         onTap: onAccounts,
       ),
     if (line.otherCurrency case final other? when line.otherRows > 0)

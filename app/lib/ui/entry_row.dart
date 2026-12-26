@@ -197,7 +197,9 @@ class EditInitial {
            : r.date,
        plannedDate = r.date,
        confirming = confirmingOn != null,
-       payee = r.kind == RowKind.simple ? r.payee : (r.txnPayee ?? ''),
+       payee = r.kind == RowKind.simple
+           ? r.payName ?? r.payee
+           : (r.txnPayee ?? ''),
        memo = r.memo,
        time = r.time,
        timed = r.kind != RowKind.opening,

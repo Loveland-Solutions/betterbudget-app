@@ -141,7 +141,8 @@ class PaySchedule {
   /// Every [weeks] weeks, counting from [anchor] (a payday).
   final int weeks;
 
-  /// Every N weeks: the payday it counts from. [PayRule.custom]: the first.
+  /// The first payday, as typed. Every N weeks counts from it too. Twice a
+  /// month has no such answer, and there it is only a date the form made.
   final DateTime? anchor;
 
   /// [PayRule.custom] only: how it repeats.
@@ -225,7 +226,8 @@ class PaySchedule {
     var a = dateOnly(after);
     final start = anchor;
     if (rule == PayRule.everyWeeks && start != null) {
-      final dayBefore = _addDays(dateOnly(start), -1);
+      // As it is paid: one on a Saturday may come the Friday before.
+      final dayBefore = _addDays(_offWeekend(dateOnly(start)), -1);
       if (a.isBefore(dayBefore)) a = dayBefore;
     }
     // Nominal dates are generated in order and each is moved off a weekend;
@@ -236,6 +238,40 @@ class PaySchedule {
     }
     // Only a pay that ends runs out of paydays.
     return payNever;
+  }
+
+  /// The first payday after [after] that is coming: none before the First
+  /// payday typed (owner, 2026-12-26, #923). [nextAfter] is the rhythm of a
+  /// monthly pay, which paychecks already in and past periods go by, since
+  /// the date moves on when a pay is changed.
+  DateTime comingAfter(DateTime after) {
+    final first = _firstComing;
+    final a = dateOnly(after);
+    return nextAfter(
+      first != null && a.isBefore(first) ? _addDays(first, -1) : a,
+    );
+  }
+
+  /// Whether [payday] is before the First payday typed.
+  bool beforeFirst(DateTime payday) => switch (_firstComing) {
+    final first? => dateOnly(payday).isBefore(first),
+    null => false,
+  };
+
+  DateTime? get _firstComing => rule == PayRule.monthly && anchor != null
+      ? _offWeekend(dateOnly(anchor!))
+      : null;
+
+  /// The first payday to keep when [plan], the form's answers, changes this
+  /// pay: the one kept, unless the person picked another date than the form
+  /// opened with ([asPlan]), which only says when the next one is.
+  DateTime firstKept(CategoryPlan plan, DateTime today) {
+    final shape = shapeOf(plan);
+    return rule == PayRule.monthly &&
+            shape.rule == PayRule.monthly &&
+            shape.anchor == dateOnly(asPlan(today).due!)
+        ? anchor ?? dateOnly(today)
+        : shape.anchor;
   }
 
   /// The last payday on or before [day] (the schedule's rhythm, even before
@@ -401,7 +437,10 @@ class PaySchedule {
         kind: PlanKind.byDate,
         amount: amount,
         start: t,
-        due: onOrAfter(day1),
+        due: switch (anchor) {
+          final first? when dateOnly(first).isAfter(t) => dateOnly(first),
+          _ => onOrAfter(day1),
+        },
         everyMonths: 1,
         weekend: weekend,
       ),

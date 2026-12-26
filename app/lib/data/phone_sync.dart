@@ -34,7 +34,6 @@ import '../domain/income_ask.dart';
 import '../domain/ledger.dart'
     show
         AccountRole,
-        BudgetListKeys,
         AccountType,
         BudgetAmount,
         CategoryPlan,
@@ -70,7 +69,7 @@ import '../domain/money.dart' show Currency;
 import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
 import '../domain/setup.dart' show SetupKeys, inSetup;
 import '../domain/sync.dart'
-    show PersonAct, SyncKeys, actOp, appliedMarkerOp, sharedRowId;
+    show PersonAct, actOp, appliedMarkerOp, sharedRowId;
 import 'account_edit.dart';
 import 'backup.dart';
 import 'cloud_folder.dart';
@@ -81,7 +80,6 @@ import 'database.dart'
         CategoryMoney,
         ChangedSinceException,
         DeletedAccount,
-        MovedAccount,
         PlanChange,
         DbProblem,
         ImportPlan,
@@ -90,6 +88,7 @@ import 'database.dart'
         LockedException,
         NotFoundException,
         PayChange,
+        PayLeft,
         PhoneTake,
         ReconcileRecord,
         SplitPart,
@@ -212,6 +211,14 @@ class PhoneExpectedPaycheck extends PhoneRowAct {
   final int account;
   final int pay;
   final DateTime payday;
+}
+
+/// Income answered for, asked about again (owner, 2026-12-26): the row lets go
+/// of its payday, or of being extra money, and keeps where it came from.
+class PhoneAskIncome extends PhoneRowAct {
+  const PhoneAskIncome(this.txn, this.account);
+  final int txn;
+  final int account;
 }
 
 /// No bill this time (#527): a category's scheduled bill, due [date], is
@@ -406,56 +413,13 @@ class PhoneSetPrefs extends PhoneRowAct {
   final Map<String, String?> prefs;
 }
 
-/// Another budget opened on this phone (#675, piece 5): this phone's own
-/// setting, as each computer's is, never sent to the others. [id] null is
-/// the first budget.
-class PhoneOpenBudget extends PhoneRowAct {
-  const PhoneOpenBudget(this.id);
-  final int? id;
-}
-
-/// Settings' New budget… on the phone (#691): the budget made, after the
-/// others, and opened on this phone, as a computer's New budget… opens it.
-/// [made] is filled in.
-class PhoneNewBudget extends PhoneRowAct {
-  PhoneNewBudget(this.name);
-  final String name;
-  int? made;
-}
-
-/// A budget deleted from the phone's budget picker (#788), as a computer's
-/// Delete does: [keep] moves its accounts and categories into the first
-/// budget, otherwise they go with the rows only theirs. Never the first.
+/// What was answered about a budget besides the first (#933): [keep] moves
+/// its accounts and categories into the first budget, otherwise they go with
+/// the rows only theirs. A copy is saved in Backups first.
 class PhoneDeleteBudget extends PhoneRowAct {
   const PhoneDeleteBudget(this.id, {required this.keep});
   final int id;
   final bool keep;
-}
-
-/// A budget's name typed in place on Settings' Budgets card (#691); [id]
-/// null is the first.
-class PhoneRenameBudget extends PhoneRowAct {
-  const PhoneRenameBudget(this.id, this.name);
-  final int? id;
-  final String name;
-}
-
-/// An account's Move to budget… (#685, #691): its whole history goes with
-/// it, as the computer's does (`moveAccountToBudget`).
-class PhoneMoveAccountToBudget extends PhoneRowAct {
-  const PhoneMoveAccountToBudget(
-    this.account,
-    this.to, {
-    this.plansWith = const {},
-    this.startOn,
-  });
-  final int account;
-  final int? to;
-
-  /// The window's boxes: recurring payments that go with it, and the day
-  /// to start [to] on instead.
-  final Set<int> plansWith;
-  final DateTime? startOn;
 }
 
 /// Settings' Start over (#534 piece 5): a copy saved in Backups first, then
@@ -644,7 +608,8 @@ class PhoneImport extends PhoneRowAct {
 
   /// What it wrote, once done, with how many bills its rows paid and how
   /// many more a row may have paid: the snack bar says them, and its Show
-  /// opens [checkRow], the first row that may have paid one.
+  /// opens [checkRow], the first row that may have paid one, or that asks
+  /// whether it is the paycheck.
   ({ImportRecord record, int billsPaid, int billsToCheck, int? checkRow})? done;
 }
 
@@ -910,6 +875,9 @@ class PhoneFolderAccess extends FolderAccess {
   final Future<String> Function() nameOf;
 
   @override
+  bool get idIsKept => true;
+
+  @override
   Future<String?> derivedComputerId() async => device;
 
   @override
@@ -1076,6 +1044,8 @@ class PhoneSync implements PhoneLedgerSource {
     _scheduledAt = now;
     _scheduledIn = db;
     try {
+      // One an older version left in a budget that is gone (#933).
+      await db.refileStrays();
       await db.ensurePaydays(now);
       await db.ensurePlanBills(now);
     } catch (e) {
@@ -1105,7 +1075,10 @@ class PhoneSync implements PhoneLedgerSource {
     if (_closed || _db == null) return const [];
     final backups = _ownBackups;
     final copies = <PhoneKeptCopy>[
-      for (final f in await backups.automatic())
+      for (final f in [
+        ...await backups.automatic(),
+        ...await backups.beforeOneBudget(),
+      ])
         (
           path: f.path,
           madeAt: Backups.madeAtOf(f),
@@ -1460,7 +1433,9 @@ class PhoneSync implements PhoneLedgerSource {
         }
         break;
       }
-      whole = standing == FolderStanding.ok;
+      // Everything the others wrote is in, though it doesn't match one.
+      whole =
+          standing == FolderStanding.ok || standing == FolderStanding.differs;
       _asking = await _askingNow(cloud, standing);
     } catch (e) {
       // Offline, or the folder gone: the ledger the phone has stands.
@@ -1600,8 +1575,8 @@ class PhoneSync implements PhoneLedgerSource {
     final alone = _alone;
     final ids = alone ? const <int>{} : (await _unapplied(db, seen)).entries;
     final data = await db.loadLedger();
-    // The budget open on this phone (#675, piece 5), as a computer's.
-    data.viewing = (id: data.openHere);
+    // The first budget, until an extra one is answered about (#933).
+    data.viewing = (id: null);
     return snapshotOf(
       data,
       today: now,
@@ -1620,11 +1595,7 @@ class PhoneSync implements PhoneLedgerSource {
     if (db == null) return null;
     // Each is a row of this phone's own, written to its log: the folder
     // cycle's next look puts it in the phone's change file.
-    final took = await db.takePhoneEntries(
-      [inbox],
-      today: now,
-      budget: (await db.loadLedger()).openHere,
-    );
+    final took = await db.takePhoneEntries([inbox], today: now);
     return (snapshot: await asItStands(now), take: took);
   }
 
@@ -1880,6 +1851,8 @@ class PhoneSync implements PhoneLedgerSource {
             return again();
           },
         );
+      case PhoneAskIncome():
+        return actOnAskIncome(db, act, now, again);
       case PhoneNoBill(:final txn, :final planCategory, :final date):
         final data = await db.loadLedger();
         final plan = data.plans[planCategory];
@@ -1944,8 +1917,7 @@ class PhoneSync implements PhoneLedgerSource {
         return _notTheBill(db, act, now);
       case PhoneAssign(:final category, :final amount, :final passes):
         final data = await db.loadLedger();
-        // The budget open on this phone (#675).
-        data.viewing = (id: data.openHere);
+        data.viewing = (id: null);
         final c = data.accounts[category];
         if (c == null) throw NotFoundException(DbProblem.notCategory);
         final today = dateOnly(now);
@@ -1989,8 +1961,7 @@ class PhoneSync implements PhoneLedgerSource {
         );
       case PhoneMove(:final from, :final to, :final amount):
         final data = await db.loadLedger();
-        // The budget open on this phone (#675).
-        data.viewing = (id: data.openHere);
+        data.viewing = (id: null);
         final f = from == null ? null : data.accounts[from];
         final c = to == null ? null : data.accounts[to];
         if (amount <= 0 ||
@@ -2266,12 +2237,14 @@ class PhoneSync implements PhoneLedgerSource {
         return actOnSpan(db, act, again);
       case PhoneSetPrefs():
         return actOnPrefs(db, act, now, again);
-      case PhoneOpenBudget():
-        return actOnOpenBudget(db, act, again);
-      case PhoneNewBudget() || PhoneRenameBudget() || PhoneDeleteBudget():
-        return actOnBudgets(db, act, again);
-      case PhoneMoveAccountToBudget():
-        return actOnAccount(db, act, now, again);
+      case PhoneDeleteBudget():
+        return actOnExtraBudget(
+          db,
+          _ownBackups.keepBeforeOneBudget,
+          act,
+          now,
+          again,
+        );
       case PhoneStartOver():
         return actOnStartOver(
           db,
@@ -2470,8 +2443,7 @@ Future<PhoneActed> actOnPay(
       final data = await db.loadLedger();
       final today = dateOnly(now);
       late PayChange change;
-      // The open budget's own (#675).
-      final noPay = BudgetListKeys.own(noRegularPayKey, data.openHere);
+      final noPay = noRegularPayKey;
       final wasNone = id == null ? data.prefs[noPay] : null;
       await db.transaction(() async {
         change = await db.savePaySchedule(
@@ -2526,7 +2498,7 @@ Future<PhoneActed> actOnPay(
       // The categories per this pay go by the month, as the computer's
       // dialog starts them: one undo with the stop.
       final moved = <int, CategoryPlan>{};
-      final after = existing.nextAfter(today);
+      final after = existing.comingAfter(today);
       final next = after == payNever ? today : after;
       for (final p in data.plans.values) {
         if (p.payScheduleId == id) {
@@ -2568,7 +2540,7 @@ Future<PhoneActed> actOnPay(
       );
     case PhoneNoPay(:final none):
       final data = await db.loadLedger();
-      final key = BudgetListKeys.own(noRegularPayKey, data.openHere);
+      final key = noRegularPayKey;
       final old = data.prefs[key];
       final value = none ? '1' : null;
       // Said already: nothing changes, so nothing is undone (as the
@@ -2599,17 +2571,14 @@ Future<PhoneActed> actOnSetup(
   DateTime now,
   Future<PhoneSnapshot> Function() again,
 ) async {
-  // Into the budget open here (#675), as the computer's setup writes it.
-  final budget = (await db.loadLedger()).openHere;
-  String own(String key) => BudgetListKeys.own(key, budget);
   switch (act) {
     case PhoneSetupDate(:final date):
-      final old = await db.preference(own(SetupKeys.date));
+      final old = await db.preference(SetupKeys.date);
       final key = dateKey(date);
       var was = <int, String>{};
       Future<void> write() => db.transaction(() async {
-        was = await db.redateOpeningBalances(date, budget: budget);
-        await db.setPreference(own(SetupKeys.date), key);
+        was = await db.redateOpeningBalances(date);
+        await db.setPreference(SetupKeys.date, key);
       });
       if (old != key) await write();
       return (
@@ -2618,7 +2587,7 @@ Future<PhoneActed> actOnSetup(
           if (old != key) {
             await db.transaction(() async {
               await db.setTransactionDates(was);
-              await db.setPreference(own(SetupKeys.date), old);
+              await db.setPreference(SetupKeys.date, old);
             });
           }
           return again();
@@ -2629,12 +2598,12 @@ Future<PhoneActed> actOnSetup(
         },
       );
     case PhoneBudgetBy(:final schedule):
-      final splitWas = await db.preference(own(BudgetKeys.splitBy));
+      final splitWas = await db.preference(BudgetKeys.splitBy);
       Future<List<int>> write() => db.transaction(() async {
-        final before = await db.setPeriodSchedule(schedule, budget: budget);
+        final before = await db.setPeriodSchedule(schedule);
         // Kept: a month's Assigned is split by the pay last viewed by.
         if (schedule != null) {
-          await db.setPreference(own(BudgetKeys.splitBy), '$schedule');
+          await db.setPreference(BudgetKeys.splitBy, '$schedule');
         }
         return before;
       });
@@ -2643,8 +2612,8 @@ Future<PhoneActed> actOnSetup(
         snapshot: await again(),
         undo: () async {
           await db.transaction(() async {
-            await db.setPeriodSchedule(before.firstOrNull, budget: budget);
-            await db.setPreference(own(BudgetKeys.splitBy), splitWas);
+            await db.setPeriodSchedule(before.firstOrNull);
+            await db.setPreference(BudgetKeys.splitBy, splitWas);
           });
           return again();
         },
@@ -2656,7 +2625,6 @@ Future<PhoneActed> actOnSetup(
     case PhoneFinishSetup(:final safetyNetName, :final saveIn):
       final done = await finishSetup(
         db,
-        budget: budget,
         today: dateOnly(now),
         safetyNetName: safetyNetName,
         saveIn: saveIn,
@@ -2677,91 +2645,79 @@ Future<PhoneActed> actOnSetup(
   }
 }
 
-/// Opens budget [PhoneOpenBudget.id] on this phone. Not a change of the
-/// ledger's, so nothing to undo: the undo and redo open the one before and
-/// this one again.
-Future<PhoneActed> actOnOpenBudget(
+/// The answer about an extra budget (#933), after [saveFirst] has kept a
+/// copy of the ledger: no copy, no change.
+Future<PhoneActed> actOnExtraBudget(
   AppDatabase db,
-  PhoneOpenBudget act,
+  Future<void> Function(DateTime now) saveFirst,
+  PhoneDeleteBudget act,
+  DateTime now,
   Future<PhoneSnapshot> Function() again,
 ) async {
-  final was = (await db.loadLedger()).openHere;
-  Future<PhoneSnapshot> open(int? id) async {
-    await db.setPreference(SyncKeys.openBudget, id?.toString());
-    return again();
-  }
-
+  await saveFirst(now);
+  var done = await db.deleteBudget(act.id, keep: act.keep);
   return (
-    snapshot: await open(act.id),
-    undo: () => open(was),
-    redo: () => open(act.id),
+    snapshot: await again(),
+    undo: () async {
+      await db.restoreBudget(done);
+      return again();
+    },
+    redo: () async {
+      done = await db.deleteBudget(act.id, keep: act.keep);
+      return again();
+    },
   );
 }
 
-/// New budget… and a budget's name on the phone (#691), as a computer's
-/// Settings does them: a budget made opens at once, and Undo takes it back
-/// out and opens the one open before.
-Future<PhoneActed> actOnBudgets(
+/// Asks about income again, as the computer does when the category is picked
+/// again, with its undo and redo. Shared by the phone's ledger and the tests'
+/// stand-in, so there is one copy.
+Future<PhoneActed> actOnAskIncome(
   AppDatabase db,
-  PhoneRowAct act,
+  PhoneAskIncome act,
+  DateTime now,
   Future<PhoneSnapshot> Function() again,
 ) async {
-  switch (act) {
-    case PhoneNewBudget(:final name):
-      final was = (await db.loadLedger()).openHere;
-      Future<void> make({int? id}) async {
-        final made = await db.createBudget(name, id: id);
-        act.made = made;
-        await db.setPreference(SyncKeys.openBudget, '$made');
-      }
-
-      await make();
-      final id = act.made!;
-      return (
-        snapshot: await again(),
-        undo: () async {
-          await db.setPreference(SyncKeys.openBudget, was?.toString());
-          await db.removeBudget(id);
-          return again();
-        },
-        redo: () async {
-          await make(id: id);
-          return again();
-        },
+  final data = await db.loadLedger();
+  final row = data
+      .registerFor(act.account)
+      .posted
+      .firstWhere((r) => r.txnId == act.txn);
+  final after = <String, String?>{
+    incomeAskKey(act.txn): incomeSource(incomeFrom(data, row)),
+    incomeExtraKey(act.txn): null,
+    incomePaydayKey(act.txn): null,
+  };
+  late Map<String, String?> before;
+  PayLeft? left;
+  await db.transaction(() async {
+    if (row.payScheduleId case final pay?) {
+      left = await db.leavePay(
+        transactionId: act.txn,
+        accountId: act.account,
+        scheduleId: pay,
+        today: dateOnly(now),
       );
-    case PhoneDeleteBudget(:final id, :final keep):
-      var done = await db.deleteBudget(id, keep: keep);
-      return (
-        snapshot: await again(),
-        undo: () async {
-          await db.restoreBudget(done);
-          return again();
-        },
-        redo: () async {
-          done = await db.deleteBudget(id, keep: keep);
-          return again();
-        },
-      );
-    case PhoneRenameBudget(:final id, :final name):
-      final data = await db.loadLedger();
-      final before = id == null
-          ? data.prefs[BudgetListKeys.firstName]
-          : data.budgets.firstWhere((b) => b.id == id).name;
-      await db.renameBudget(id, name);
-      return (
-        snapshot: await again(),
-        undo: () async {
-          await db.renameBudget(id, before);
-          return again();
-        },
-        redo: () async {
-          await db.renameBudget(id, name);
-          return again();
-        },
-      );
-    default:
-      throw ArgumentError('Not a budgets act: $act');
-  }
+    }
+    before = await db.sayPreferences(after);
+  });
+  return (
+    snapshot: await again(),
+    undo: () async {
+      await db.transaction(() async {
+        await db.sayPreferences(before);
+        if (left case final l?) await db.undoLeavePay(l);
+      });
+      return again();
+    },
+    redo: () async {
+      await db.transaction(() async {
+        if (left case final l?) await db.redoLeavePay(l);
+        await db.sayPreferences(after);
+      });
+      return again();
+    },
+  );
 }
 
 /// Settings' preferences (#534 piece 5), written in one transaction, with
@@ -2793,12 +2749,7 @@ Future<PhoneActed> actOnPrefs(
       },
     );
   }
-  // A budget's own settings are the open one's (#675).
-  final budget = (await db.loadLedger()).openHere;
-  final prefs = {
-    for (final e in act.prefs.entries)
-      BudgetListKeys.own(e.key, budget): e.value,
-  };
+  final prefs = act.prefs;
   final was = <String, String?>{
     for (final k in prefs.keys) k: await db.preference(k),
   };
@@ -2898,13 +2849,7 @@ Future<PhoneActed> actOnSavings(
   DateTime now,
   Future<PhoneSnapshot> Function() again,
 ) async {
-  // Setup's answers kept here are the open budget's own (#675); Savings'
-  // own keys are no budget's but the first's.
-  final budget = (await db.loadLedger()).openHere;
-  final values = {
-    for (final e in act.values.entries)
-      BudgetListKeys.own(e.key, budget): e.value,
-  };
+  final values = {...act.values};
   if (act.aside case (final step, final aside)?) {
     values[ReadyKeys.setAside] = Readiness.setAsideStored(
       await db.preference(ReadyKeys.setAside),
@@ -3123,6 +3068,16 @@ Future<PhoneActed> actOnImport(
       debugPrint('Looking for bills an import paid failed: $e');
     }
   }
+  // Income the file brought is asked about on its row, which Show opens when
+  // no bill is to be checked.
+  final asks = record.asked.isEmpty
+      ? null
+      : firstAsked(
+          await db.loadLedger(),
+          act.account,
+          record.asked,
+          dateOnly(now),
+        );
   // The rows are in either way, so a failure here only costs guessing the
   // columns again next time.
   if (act.mapping case final mapping?) {
@@ -3139,7 +3094,7 @@ Future<PhoneActed> actOnImport(
     record: record,
     billsPaid: ties.length,
     billsToCheck: toCheck,
-    checkRow: checkRow?.txnId,
+    checkRow: checkRow?.txnId ?? (record.doubts.isEmpty ? asks?.txnId : null),
   );
   return (
     snapshot: await again(),
@@ -3366,8 +3321,6 @@ Future<PhoneActed> actOnAccount(
           type: act.type,
           currency: act.currency,
           cash: act.cash,
-          // Into the budget open here (#675).
-          budget: (await db.loadLedger()).openHere,
         );
         // Kept for Savings, step 2.
         if (act.rate != null) {
@@ -3439,33 +3392,6 @@ Future<PhoneActed> actOnAccount(
         },
         redo: () async {
           await db.setArchived(account, archived);
-          return again();
-        },
-      );
-    case PhoneMoveAccountToBudget(
-      :final account,
-      :final to,
-      :final plansWith,
-      :final startOn,
-    ):
-      Future<MovedAccount> move({MovedAccount? redoOf}) =>
-          db.moveAccountToBudget(
-            account,
-            to,
-            today: now,
-            redoOf: redoOf,
-            plansWith: plansWith,
-            startOn: startOn,
-          );
-      var moved = await move();
-      return (
-        snapshot: await again(),
-        undo: () async {
-          await db.undoAccountMove(moved);
-          return again();
-        },
-        redo: () async {
-          moved = await move(redoOf: moved);
           return again();
         },
       );

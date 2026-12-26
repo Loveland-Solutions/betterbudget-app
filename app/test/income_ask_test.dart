@@ -1,11 +1,15 @@
 import 'package:betterbudget/data/database.dart';
-import 'package:betterbudget/domain/budget.dart' show periodPay;
+import 'package:betterbudget/domain/budget.dart'
+    show Payday, PaydayState, paydaysIn, periodPay;
 import 'package:betterbudget/domain/forecast.dart';
 import 'package:betterbudget/domain/income_ask.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart' show Currency;
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/phone.dart';
+import 'package:betterbudget/domain/setup.dart' show nextPayday;
+import 'package:betterbudget/l10n/app_localizations_en.dart';
+import 'package:betterbudget/ui/data_words.dart' show rowPayee;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -470,5 +474,349 @@ void main() {
     expect(await asked(rest!), isEmpty);
     await db.ensurePaydays(today);
     expect(await coming(), [(sep, 50000000), (oct, full), (nov, full)]);
+  });
+
+  group('a payday dated far from its day keeps it (#910)', () {
+    // October's pay is in, and November's waits.
+    final early = DateTime(2026, 11, 5);
+    late RegisterRow waiting;
+    setUp(() async {
+      final row = await payday();
+      await db.editTransaction(
+        transactionId: row.txnId,
+        accountId: checking,
+        date: sep,
+        today: sep,
+        confirm: true,
+      );
+      await db.ensurePaydays(sep, only: pay);
+      final next = await payday();
+      await db.editTransaction(
+        transactionId: next.txnId,
+        accountId: checking,
+        date: oct,
+        today: oct,
+        confirm: true,
+      );
+      await db.ensurePaydays(oct, only: pay);
+      waiting = await payday();
+      expect(waiting.date, nov);
+    });
+    Future<List<DateTime>> scheduled() async => [
+      for (final r in (await load()).registerFor(checking).scheduled) r.date,
+    ];
+    Future<void> confirm(DateTime on, {int? amount}) => db.editTransaction(
+      transactionId: waiting.txnId,
+      accountId: checking,
+      date: on,
+      today: on,
+      amount: amount,
+      confirm: true,
+    );
+    final dec = DateTime(2026, 12, 25);
+
+    test('confirmed well ahead, it isn’t expected again', () async {
+      final before = await db.snapshot(waiting.txnId);
+      await confirm(early);
+      final next = await db.ensurePaydays(early, only: pay);
+      expect(await scheduled(), [dec]);
+      final data = await load();
+      final row = data
+          .registerFor(checking)
+          .posted
+          .singleWhere((r) => r.txnId == waiting.txnId);
+      expect(paydayOf(data, data.paySchedules.single, row), nov);
+      expect(await db.ensurePaydays(early), isEmpty);
+
+      // Undone, it waits as it did, and is confirmed on its day like any.
+      await db.dropPaydays(next);
+      await db.restoreSnapshot(before);
+      expect(await scheduled(), [nov]);
+      expect(await db.ensurePaydays(early), isEmpty);
+      await confirm(nov);
+      await db.ensurePaydays(nov, only: pay);
+      expect(await scheduled(), [dec]);
+    });
+
+    test('confirmed very late, the payday after it still comes', () async {
+      final late = DateTime(2026, 12, 18);
+      await confirm(late);
+      await db.ensurePaydays(late, only: pay);
+      expect(await scheduled(), [dec]);
+    });
+
+    test('moved ahead and then confirmed, it is still November’s', () async {
+      final today = DateTime(2026, 10, 26);
+      await db.editTransaction(
+        transactionId: waiting.txnId,
+        accountId: checking,
+        date: early,
+        today: today,
+      );
+      expect(await db.ensurePaydays(today), isEmpty);
+      final data = await load();
+      final rows = projectScheduled(
+        data.registerFor(checking).scheduled,
+        until: dec,
+        payById: data.payScheduleById,
+        planOf: (id) => data.plans[id],
+        said: (id) => saidPayday(data.prefs, id),
+        pays: data.paySchedules,
+      );
+      expect([for (final r in rows) r.date], [dec]);
+      // The app's own payday still: a change to the pay replaces it.
+      expect(typedAhead(data.prefs, waiting), isFalse);
+      await db.savePaySchedule(
+        id: pay,
+        accountId: checking,
+        payee: 'Altan Gadas',
+        amount: 210000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        today: today,
+      );
+      final row = await payday();
+      expect((row.date, row.amount), (nov, 210000000));
+
+      await db.editTransaction(
+        transactionId: row.txnId,
+        accountId: checking,
+        date: early,
+        today: today,
+      );
+      await db.editTransaction(
+        transactionId: row.txnId,
+        accountId: checking,
+        date: early,
+        today: early,
+        confirm: true,
+      );
+      await db.ensurePaydays(early, only: pay);
+      expect(await scheduled(), [dec]);
+    });
+
+    Future<void> move(DateTime to, DateTime today) => db.editTransaction(
+      transactionId: waiting.txnId,
+      accountId: checking,
+      date: to,
+      today: today,
+    );
+    Future<List<DateTime>> forecast(DateTime until) async {
+      final data = await load();
+      return [
+        for (final r in projectScheduled(
+          data.registerFor(checking).scheduled,
+          until: until,
+          payById: data.payScheduleById,
+          planOf: (id) => data.plans[id],
+          said: (id) => saidPayday(data.prefs, id),
+          pays: data.paySchedules,
+        ))
+          r.date,
+      ];
+    }
+
+    final jan = DateTime(2027, 1, 25);
+
+    test('moved ahead and then onto the next payday, it is that one', () async {
+      final today = DateTime(2026, 10, 26);
+      await move(early, today);
+      final ahead = await db.snapshot(waiting.txnId);
+      await move(dec, today);
+      expect(await forecast(jan), [jan]);
+      final onDec = await db.snapshot(waiting.txnId);
+
+      // Undone it is November's again, and redone December's.
+      await db.restoreSnapshot(ahead);
+      expect(saidPayday((await load()).prefs, waiting.txnId), nov);
+      await db.restoreSnapshot(onDec);
+      expect(await forecast(jan), [jan]);
+      await confirm(dec);
+      await db.ensurePaydays(dec, only: pay);
+      expect(await scheduled(), [jan]);
+    });
+
+    test('an undone confirm leaves no day behind', () async {
+      final before = await db.snapshot(waiting.txnId);
+      await confirm(early);
+      final after = await db.snapshot(waiting.txnId);
+      await db.restoreSnapshot(before);
+      expect(saidPayday((await load()).prefs, waiting.txnId), isNull);
+      await db.restoreSnapshot(after);
+      expect(saidPayday((await load()).prefs, waiting.txnId), nov);
+    });
+
+    test('late pay still to come stays when the pay is changed', () async {
+      final late = DateTime(2026, 12, 12);
+      await move(late, nov);
+      final today = DateTime(2026, 12);
+      await db.ensurePaydays(today, only: pay);
+      expect(await scheduled(), unorderedEquals([late, dec]));
+      await db.savePaySchedule(
+        id: pay,
+        accountId: checking,
+        payee: 'Altan Gadas',
+        amount: 210000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        today: today,
+      );
+      expect(await scheduled(), unorderedEquals([late, dec]));
+    });
+  });
+
+  group('the first payday is the date typed (#923)', () {
+    final today = DateTime(2026, 11, 10);
+    final first = DateTime(2026, 12, 25);
+    Future<List<DateTime>> scheduled() async => [
+      for (final r in (await load()).registerFor(checking).scheduled) r.date,
+    ];
+    setUp(() async {
+      await db.stopPaySchedule(pay, sep);
+      await db.softDeleteMany([
+        for (final r in (await load()).registerFor(checking).scheduled) r.txnId,
+      ]);
+      pay = (await db.savePaySchedule(
+        accountId: checking,
+        name: 'Jenny',
+        amount: 200000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        anchor: first,
+        today: today,
+      )).after.id;
+    });
+
+    test('nothing is expected before it', () async {
+      expect(await scheduled(), [first]);
+      final data = await load();
+      expect(nextPayday(data, today), first);
+      expect(
+        paydaysIn(
+          data,
+          start: DateTime(2026, 11),
+          end: DateTime(2026, 11, 30),
+          today: today,
+        ),
+        isEmpty,
+      );
+      // Money in November isn't offered as a paycheck that isn't coming.
+      final choice = incomeChoices(
+        data,
+        accountId: checking,
+        date: DateTime(2026, 11, 24),
+        today: today,
+      ).single;
+      expect(choice.payday, first);
+      // The form opens on the date typed.
+      expect(data.paySchedules.single.asPlan(today).due, first);
+    });
+
+    test('a payday before it never "didn\'t come", and pay that came is still '
+        'counted', () async {
+      final late = DateTime(2026, 11, 28);
+      List<Payday> november(LedgerData data) => paydaysIn(
+        data,
+        start: DateTime(2026, 11),
+        end: DateTime(2026, 11, 30),
+        today: late,
+      );
+      expect(november(await load()), isEmpty);
+      final id = await type(DateTime(2026, 11, 25), 200000000);
+      await db.editTransaction(
+        transactionId: id,
+        accountId: checking,
+        date: DateTime(2026, 11, 25),
+        today: late,
+        confirm: true,
+      );
+      await db.takeAsPay(
+        transactionId: id,
+        accountId: checking,
+        scheduleId: pay,
+        today: late,
+        payday: DateTime(2026, 11, 25),
+      );
+      expect(november(await load()).single.state, PaydayState.came);
+    });
+
+    test('a pay with a name and nobody it is from shows its name', () async {
+      final row = (await load()).registerFor(checking).scheduled.single;
+      expect(rowPayee(WordsEn(), row), 'Jenny');
+      expect(row.txnPayee, isNull);
+    });
+  });
+
+  test('a changed pay keeps its first payday until another is picked', () {
+    final today = DateTime(2026, 11, 10);
+    final p = PaySchedule(
+      id: 1,
+      categoryId: 1,
+      accountId: 1,
+      amount: 100,
+      rule: PayRule.monthly,
+      day1: 31,
+      anchor: DateTime(2026, 8, 31),
+    );
+    // The form shows a month that has a 31st; November's still comes.
+    final shown = p.asPlan(today);
+    expect(shown.due, DateTime(2026, 12, 31));
+    expect(p.firstKept(shown, today), DateTime(2026, 8, 31));
+    expect(p.comingAfter(today), DateTime(2026, 11, 30));
+    final later = CategoryPlan(
+      categoryId: 1,
+      kind: PlanKind.byDate,
+      amount: 100,
+      start: today,
+      due: DateTime(2027, 1, 31),
+      everyMonths: 1,
+    );
+    expect(p.firstKept(later, today), DateTime(2027, 1, 31));
+  });
+
+  test(
+    'a first payday on a weekend is paid the Friday before, not skipped',
+    () {
+      for (final rule in [PayRule.monthly, PayRule.everyWeeks]) {
+        final p = PaySchedule(
+          id: 1,
+          categoryId: 1,
+          accountId: 1,
+          amount: 100,
+          rule: rule,
+          day1: 10,
+          anchor: DateTime(2026, 10, 10), // a Saturday
+        );
+        expect(p.comingAfter(DateTime(2026, 9, 20)), DateTime(2026, 10, 9));
+      }
+    },
+  );
+
+  test('until it is answered, money said to be from a pay is not also still to '
+      'come', () async {
+    final id = await type(sep, 200000000, payee: 'ALTANGADAS LLC');
+    int toCome(LedgerData d) =>
+        periodPay(
+          d,
+          start: DateTime(2026, 9),
+          end: DateTime(2026, 9, 30),
+          today: today,
+        ).toCome[Currency.mnt] ??
+        0;
+    await db.sayPreferences({incomeAskKey(id): '$pay'});
+    // Dated ahead, so still scheduled; in, it is that pay's.
+    await db.editTransaction(
+      transactionId: id,
+      accountId: checking,
+      date: today,
+      today: today,
+      confirm: true,
+    );
+    expect(toCome(await load()), 0);
+    await db.sayPreferences({
+      incomeAskKey(id): null,
+      incomeExtraKey(id): '$pay',
+    });
+    expect(toCome(await load()), greaterThan(0));
   });
 }

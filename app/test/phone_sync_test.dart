@@ -50,6 +50,9 @@ import 'package:flutter_test/flutter_test.dart';
 class _MacAccess extends FolderAccess {
   const _MacAccess();
   @override
+  bool get idIsKept => true;
+
+  @override
   Future<String?> derivedComputerId() async => 'aaaa';
   @override
   Future<String?> remember(String path) async => null;
@@ -435,6 +438,33 @@ void main() {
     ).inspect(made().first.path, tuesday);
     expect(candidate.accounts, 1);
     await Backups(alone.db!, dataKey: key).discard(candidate);
+  });
+
+  test('a phone on its own saves a copy before an extra budget is moved, '
+      'and lists it with the others (#933)', () async {
+    final alone = PhoneSync(
+      dir: await Directory('${root.path}/alone').create(),
+      dataKey: key,
+      device: 'dddd',
+      io: const DirectoryFolderIo(),
+    )..onItsOwn = true;
+    addTearDown(alone.close);
+    await alone.startNew();
+    final business = await alone.db!.createBudget('Business');
+    await alone.db!.createAccount(
+      name: 'Business bank',
+      type: AccountType.asset,
+      budget: business,
+    );
+    await alone.asItStands(monday);
+    await alone.actOnRow(PhoneDeleteBudget(business, keep: true), monday);
+    expect((await alone.db!.loadLedger()).budgets, hasLength(1));
+    final copy = (await alone.keptCopies()).singleWhere(
+      (c) => c.path.contains(Backups.oneBudgetPrefix),
+    );
+    final backups = Backups(alone.db!, dataKey: key);
+    final candidate = await backups.inspect(copy.path, tuesday);
+    await backups.discard(candidate);
   });
 
   test('a phone on its own schedules the next payday when it opens past '
@@ -1093,6 +1123,35 @@ void main() {
     ledger = await phone.db!.loadLedger();
     expect(row().payScheduleId, pay);
     expect(incomeAsked(ledger, row(), today: tuesday), isEmpty);
+
+    // Picked again, it is asked again (#900). Its payday has gone by, so
+    // nothing waits on it.
+    List<DateTime> coming() => [
+      for (final r in ledger.registerFor(checking).scheduled)
+        if (r.payScheduleId == pay) r.date,
+    ];
+    final after = coming();
+    final again = await phone.actOnRow(
+      PhoneAskIncome(row().txnId, checking),
+      tuesday,
+    );
+    ledger = await phone.db!.loadLedger();
+    expect(row().payScheduleId, isNull);
+    expect(incomeFrom(ledger, row()), pay);
+    expect(
+      incomeAsked(ledger, row(), today: tuesday).single.payday,
+      asked.payday,
+    );
+    expect(coming(), after);
+    await again.undo();
+    ledger = await phone.db!.loadLedger();
+    expect(row().payScheduleId, pay);
+    expect(coming(), after);
+    await again.redo();
+    ledger = await phone.db!.loadLedger();
+    expect(row().payScheduleId, isNull);
+    await again.undo();
+
     await said.undo();
     ledger = await phone.db!.loadLedger();
     expect(row().payScheduleId, isNull);
@@ -1104,6 +1163,14 @@ void main() {
       }),
       tuesday,
     );
+    // Extra money can be asked about again too.
+    final extra = await phone.actOnRow(
+      PhoneAskIncome(row().txnId, checking),
+      tuesday,
+    );
+    ledger = await phone.db!.loadLedger();
+    expect(incomeAsked(ledger, row(), today: tuesday), hasLength(1));
+    await extra.undo();
     await phone.look(drive.path, tuesday);
     await mac.check(tuesday);
     await mac.bringIn(tuesday);
