@@ -10959,3 +10959,39 @@ to fix first: "Fix them, and payments already waiting".
   as a month has.
 - **Undo on another page is that page's (#907).** With the empty next row left open on
   Ledger, ⌘Z in a field elsewhere deleted the last transaction.
+
+## The second round of people using the app (owner, 2026-12-26, #922, #925, #929, #908, #911, #369)
+
+The owner answered one list of questions. What they said yes to, and how it's built:
+
+- **A payment stays on Budget until it's paid or skipped (#922).** Rent due 12.05, before
+  December's pay, was November's to set aside; if November didn't, December's page showed
+  only 01.05. The row now stays on 12.05 and December asks for what it lacks, as well as
+  its own part. Paid from somewhere else, what it lacked is still asked for, since the
+  category is overspent by it.
+- **Fill categories gives this month first (#929).** Among categories as important as each
+  other, what the period needs comes before payments due after it ends. ₮800,000 fills
+  December's rent and food before January's rent. A Can wait category still comes after
+  every Must have.
+- **A card or loan that owes nothing gives its money back (#925).** On the day it reaches
+  ₮0, what its category holds goes to Left to assign, and its payments leave Budget, Ledger
+  and Projected Balance until it owes again. Nothing is written: it is worked out from the
+  transactions, so an Undo or a later purchase brings the payments back, and months gone by
+  read the same rule. A debt that never owed anything isn't one that was paid off. What the
+  category was overspent by is still asked for.
+- **Rent asking for two months says why (#911):** "₮600,000 for December and ₮600,000 for
+  January" before the Assigned figure, or "₮600,000 Dec + ₮600,000 Jan" where there is
+  less room, only while something is still to set aside.
+- **Reconcile says what isn't cleared (#908):** "₮990,000 of your transactions aren’t
+  cleared yet. If the bank shows them, mark them cleared first.", in the place of "Clear
+  the rows your bank shows", when no one transaction explains the difference.
+- **A deleted account is said to be deleted**, not archived, and the window that asks
+  before deleting names the pay and categories that use it.
+- **The phone's add button goes while a transaction is open for editing.** While
+  reconciling it stays: it's how something the bank shows and the ledger lacks is added.
+- **"Android phones can’t open iCloud Drive."** is in Settings while the ledger is in a
+  folder there.
+- *Rejected by the owner:* a line about the monthly amount beside a changed plan ("make
+  sure it's very apparent in the title at the top that they're seeing their pay period,
+  not the month"), explanations under a bar's sum, "Due today" on the phone, asking about
+  loans in every currency, and money moved between currencies ("We don't do conversions").
