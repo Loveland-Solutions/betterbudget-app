@@ -1976,10 +1976,51 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(c) => OrderingTerm.asc(c.seq)]))
           .get();
 
+  /// Which computer this file's log and its numbers are, and the machine it
+  /// was on, as [CloudFolder] last wrote it; null for a file no computer has
+  /// said this of (#865). It belongs to the file, as the log does: a ledger
+  /// put in or taken from the folder leaves it as it is.
+  ///
+  /// Kept as a view with one fixed row. Not a setting, which goes with the
+  /// ledger's rows, and not a table: every build counts each table of a file
+  /// as part of the ledger ([ledgerTables]), so one here would make builds
+  /// before this read the folder's ledger as changed by hand.
+  Future<({String id, String? machine})?> logOwner() async {
+    final there = await customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = ?",
+      variables: [Variable.withString(_logOwnerView)],
+    ).get();
+    if (there.isEmpty) return null;
+    final row = await customSelect('SELECT id, machine FROM $_logOwnerView')
+        .getSingle();
+    return (id: row.read<String>('id'), machine: row.read<String?>('machine'));
+  }
+
+  Future<void> setLogOwner(String id, String? machine) => transaction(() async {
+    // A view takes no bound values.
+    String text(String? v) =>
+        v == null ? 'NULL' : "'${v.replaceAll("'", "''")}'";
+    await customStatement('DROP VIEW IF EXISTS $_logOwnerView');
+    await customStatement(
+      'CREATE VIEW $_logOwnerView AS '
+      'SELECT ${text(id)} AS id, ${text(machine)} AS machine',
+    );
+  });
+
+  static const _logOwnerView = 'log_owner';
+
   /// The first change still in the log; 0 when none.
   Future<int> firstChangeSeq() async => (await customSelect(
     'SELECT COALESCE(MIN(seq), 0) AS n FROM $changeLogTable',
   ).getSingle()).read<int>('n');
+
+  /// Whether an erase, a restore, or the undo of one is in the log after
+  /// [seq]: the whole ledger is another one since.
+  Future<bool> actedSince(int seq) async => (await customSelect(
+    'SELECT EXISTS(SELECT 1 FROM $changeLogTable WHERE seq > ? '
+    "AND op IN ('$actOp', 'restore', 'erase')) AS n",
+    variables: [Variable.withInt(seq)],
+  ).getSingle()).read<bool>('n');
 
   /// Drops this computer's changes up to [cut] from its log, once every
   /// computer that reads them, and the folder's ledger, holds them (ADR
@@ -2229,14 +2270,17 @@ class AppDatabase extends _$AppDatabase {
   /// counts it carries (ADR 0005, "Never write blind"), read in one go. A
   /// digest that isn't the seal means it was changed since it was last
   /// written to a folder or taken from one.
-  Future<({String digest, String? seal, SyncComputers computers})>
+  Future<
+    ({String digest, String shared, String? seal, SyncComputers computers})
+  >
   sealState() => transaction(() async {
-    final digest = await ledgerDigest(
+    final (:digest, :shared) = await ledgerDigests(
       (sql) async => [for (final r in await customSelect(sql).get()) r.data],
     );
     final prefs = await _syncPrefs();
     return (
       digest: digest,
+      shared: shared,
       seal: prefs[SyncKeys.seal],
       computers: SyncComputers.parse(prefs[SyncKeys.computers]),
     );
@@ -3044,6 +3088,21 @@ class AppDatabase extends _$AppDatabase {
             ),
           );
     }
+    final billsDeleted =
+        await (select(transactions)..where(
+              (t) =>
+                  t.deletedAt.isNotNull() &
+                  t.scheduled.equals(false) &
+                  t.planCategoryId.isNotNull(),
+            ))
+            .map(
+              (t) => (
+                row: t.id,
+                category: t.planCategoryId!,
+                date: parseDateKey(t.date),
+              ),
+            )
+            .get();
 
     TxnData txn(TransactionRow t) => TxnData(
       id: t.id,
@@ -3116,7 +3175,7 @@ class AppDatabase extends _$AppDatabase {
             balance: r.statementBalanceMinor,
           ),
       ],
-    );
+    )..billsDeleted = billsDeleted;
   }
 
   Future<List<String>> payeeNames() async =>

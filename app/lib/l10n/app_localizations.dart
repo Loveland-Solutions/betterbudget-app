@@ -8954,6 +8954,12 @@ abstract class Words {
   /// **'{folder} · the ledger there can’t be read yet'**
   String ledgerFolderArriving(String folder);
 
+  /// Settings, Backups, the “Stored in” line: this computer and another of the person's devices have read the same changes and still hold a purchase or an assigned amount differently. One of the two (it can be the other) shows the question. {mac} is true on a Mac (owner's words, 2026-12-26).
+  ///
+  /// In en, this message translates to:
+  /// **'{mac, select, true{{folder} · This Mac and another device don’t match. One of them will ask you which is right.} other{{folder} · This computer and another device don’t match. One of them will ask you which is right.}}'**
+  String ledgerFolderDiffers(String folder, String mac);
+
   /// Settings, Backups, the “Stored in” line, in red: another computer with a newer version of the app saved the ledger in the folder, so this computer can’t read it and won’t write over it until its app is updated.
   ///
   /// In en, this message translates to:

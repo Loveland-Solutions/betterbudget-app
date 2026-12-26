@@ -10551,6 +10551,18 @@ first; the phone's is below.
   owes that no payment covers is out today; so is a debt with neither, which can't be told
   apart. Its kind on Savings, where the person said, comes first. Rejected: a question when
   the account is added, since how it is used answers it.
+- **What Budget still asks for stays out** (#924, 2026-12-26, the owner: "That's frightening
+  that this isn't already happening"):
+  - a recurring payment confirmed and its row then deleted is out again, due today, as long
+    as Budget says it isn't paid yet; before, the bars forgot it, since only the next one is
+    scheduled. Nothing is written to the ledger and Scheduled stays as it is, so the bank's
+    own row, filed in the category, is not a second payment. What was typed in the category
+    near its date is taken off it. No bill this time still takes it out for good;
+  - a savings goal's part for the period stays out once the period's pay is in, never more
+    than is left to assign: money with another job is taken out as that. It comes out of
+    the account pay goes into, once, however many banks there are;
+  - a goal due just after a month starts is split over the pays before it, as Budget splits
+    it: due 02.01, nothing is left for February's pay.
 - **A click on a bar shows its sum** in place of the transactions: what there was, each
   thing in and out, what is left. The same bar again, Back to transactions or Esc brings
   the list back with its filter, search and place. A row half typed is saved or discarded

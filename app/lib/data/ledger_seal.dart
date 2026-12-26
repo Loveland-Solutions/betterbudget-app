@@ -9,7 +9,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../domain/combine.dart' show LedgerRows;
+import '../domain/combine.dart' show LedgerRows, viewOnlySettings;
 import '../domain/sync.dart';
 import 'encryption.dart';
 
@@ -22,12 +22,17 @@ import 'encryption.dart';
 /// first, so two files holding the same rows give the same digest however
 /// each was made (an upgraded file's columns are in another order than a new
 /// one's).
-Future<String> ledgerDigest(
+///
+/// `shared` is the same without the settings each device keeps its own of
+/// ([viewOnlySettings]): what two devices that have read the same changes must
+/// agree on (#865).
+Future<({String digest, String shared})> ledgerDigests(
   Future<List<Map<String, Object?>>> Function(String sql) select,
 ) async {
   final tables = await ledgerTables(select);
-  final out = _Collected();
+  final out = _Collected(), outShared = _Collected();
   final input = sha256.startChunkedConversion(out);
+  final shared = sha256.startChunkedConversion(outShared);
   for (final table in tables) {
     final rows = await select(
       table == 'preferences'
@@ -49,11 +54,20 @@ Future<String> ledgerDigest(
     ]..sort();
     input.add(utf8.encode('$table ${lines.length}\n'));
     for (final line in lines) {
-      input.add(utf8.encode('$line\n'));
+      final bytes = utf8.encode('$line\n');
+      input.add(bytes);
+      if (table != 'preferences') shared.add(bytes);
+    }
+    if (table != 'preferences') continue;
+    for (final line in lines) {
+      final columns = jsonDecode(line) as List;
+      final key = columns[columns.indexOf('key') + 1];
+      if (!viewOnlySettings.contains(key)) shared.add(utf8.encode('$line\n'));
     }
   }
   input.close();
-  return out.value.toString();
+  shared.close();
+  return (digest: '${out.value}', shared: '${outShared.value}');
 }
 
 /// The columns that say when a row was written here, or by whom (`made_how`,
@@ -112,6 +126,7 @@ class LedgerLook {
   const LedgerLook({
     required this.schemaVersion,
     required this.digest,
+    required this.shared,
     required this.seal,
     required this.computers,
     required this.savedBy,
@@ -135,8 +150,9 @@ class LedgerLook {
   /// The version of the app's tables it was saved with.
   final int schemaVersion;
 
-  /// [ledgerDigest] of what it holds now.
+  /// [ledgerDigests] of what it holds now.
   final String digest;
+  final String shared;
 
   /// The digest it was sealed with, if a build that seals wrote it.
   final String? seal;
@@ -164,7 +180,7 @@ Future<LedgerLook> lookAtLedger(File file, Uint8List? key) async {
     final version = withoutKeyInErrors(
       () => db.select('PRAGMA user_version').first.values.first as int,
     );
-    final digest = await ledgerDigest(
+    final (:digest, :shared) = await ledgerDigests(
       (sql) async => withoutKeyInErrors(
         () => [for (final row in db.select(sql)) Map.of(row)],
       ),
@@ -182,6 +198,7 @@ Future<LedgerLook> lookAtLedger(File file, Uint8List? key) async {
     return LedgerLook(
       schemaVersion: version,
       digest: digest,
+      shared: shared,
       seal: prefs[SyncKeys.seal],
       computers: SyncComputers.parse(prefs[SyncKeys.computers]),
       savedBy: saved.by,

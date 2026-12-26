@@ -55,6 +55,7 @@ class ChangeFileHeader {
     required this.lastSeq,
     required this.writtenAt,
     this.knowsCuts = true,
+    this.digest,
   });
 
   final String computer;
@@ -89,7 +90,32 @@ class ChangeFileHeader {
   /// when it is behind one. A file without it is from an older build, which
   /// would pass over what was cut: such a computer is never counted away.
   final bool knowsCuts;
+
+  /// The writer's whole ledger as it was with exactly [applied] taken in
+  /// (its digest, as a full copy carries). Two devices that have read the
+  /// same changes must show the same (#865). Null from a build before it.
+  final String? digest;
+
+  /// Whether a member of [ledger] that has taken in [applied], on the same
+  /// tables, holds something else than the writer does though the two have
+  /// read exactly the same changes. False when it can't be told.
+  bool holdsOther({
+    required String? ledger,
+    required int schema,
+    required Map<String, int> applied,
+    required String digest,
+  }) =>
+      this.digest != null &&
+      this.digest != digest &&
+      this.schema == schema &&
+      (this.ledger == null || ledger == null || this.ledger == ledger) &&
+      sameApplied(this.applied, applied);
 }
+
+/// Whether two members have taken in exactly the same changes: one never
+/// heard of is one with nothing taken in.
+bool sameApplied(Map<String, int> a, Map<String, int> b) =>
+    {...a.keys, ...b.keys}.every((k) => (a[k] ?? 0) == (b[k] ?? 0));
 
 /// One row's change as the file carries it: the key and the whole row
 /// before and after, by column name.
@@ -408,7 +434,7 @@ Future<Uint8List> writeChangeFile(
         'schema INTEGER NOT NULL, applied TEXT NOT NULL, '
         'first_seq INTEGER NOT NULL, last_seq INTEGER NOT NULL, '
         'written_at TEXT NOT NULL, notes_applied INTEGER NOT NULL, '
-        'knows_cuts INTEGER NOT NULL)',
+        'knows_cuts INTEGER NOT NULL, digest TEXT)',
       );
       db.execute(
         'CREATE TABLE changes (seq INTEGER PRIMARY KEY, tbl TEXT NOT NULL, '
@@ -416,21 +442,25 @@ Future<Uint8List> writeChangeFile(
         'at_ms INTEGER NOT NULL, with_schema INTEGER NOT NULL)',
       );
       db.execute('BEGIN');
-      db.execute('INSERT INTO computer VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-        header.computer,
-        header.name,
-        header.ledger,
-        header.schema,
-        encodeApplied(header.applied),
-        firstSeqOf(rows),
-        header.lastSeq,
-        header.writtenAt.toIso8601String(),
-        // Its log writes down what it applied ([appliedMarkerOp]): no note
-        // before a change means nothing applied, not "unknown".
-        1,
-        // It knows a cut (step 5).
-        1,
-      ]);
+      db.execute(
+        'INSERT INTO computer VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          header.computer,
+          header.name,
+          header.ledger,
+          header.schema,
+          encodeApplied(header.applied),
+          firstSeqOf(rows),
+          header.lastSeq,
+          header.writtenAt.toIso8601String(),
+          // Its log writes down what it applied ([appliedMarkerOp]): no note
+          // before a change means nothing applied, not "unknown".
+          1,
+          // It knows a cut (step 5).
+          1,
+          header.digest,
+        ],
+      );
       final insert = db.prepare(
         'INSERT INTO changes VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       );
@@ -485,6 +515,7 @@ ChangeFile readChangeFile(File file, Uint8List? key, {int afterSeq = 0}) {
             DateTime.tryParse(c['written_at'] as String) ??
             DateTime.fromMillisecondsSinceEpoch(0),
         knowsCuts: c.containsKey('knows_cuts') && c['knows_cuts'] == 1,
+        digest: c.containsKey('digest') ? c['digest'] as String? : null,
       );
       final changes = [
         for (final r in db.select(

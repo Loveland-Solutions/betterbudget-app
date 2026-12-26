@@ -874,6 +874,9 @@ class PhoneFolderAccess extends FolderAccess {
   final Future<String> Function() nameOf;
 
   @override
+  bool get idIsKept => true;
+
+  @override
   Future<String?> derivedComputerId() async => device;
 
   @override
@@ -1429,7 +1432,9 @@ class PhoneSync implements PhoneLedgerSource {
         }
         break;
       }
-      whole = standing == FolderStanding.ok;
+      // Everything the others wrote is in, though it doesn't match one.
+      whole =
+          standing == FolderStanding.ok || standing == FolderStanding.differs;
       _asking = await _askingNow(cloud, standing);
     } catch (e) {
       // Offline, or the folder gone: the ledger the phone has stands.

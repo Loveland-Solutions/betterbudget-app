@@ -284,6 +284,7 @@ class PlanLine {
     this.noBills = const [],
     this.dueHere = false,
     this.unpaidBefore,
+    this.unpaidHere = const [],
     this.goalLeft = 0,
     this.goalLeftOf,
     this.overrun = 0,
@@ -326,6 +327,9 @@ class PlanLine {
   /// stays on it until its row is in (owner, 2026-12-14, #764). Null once
   /// it's paid, when it was skipped, and before the plan's first bill.
   final DateTime? unpaidBefore;
+
+  /// The bills due in this period with no payment entered (#924).
+  final List<DateTime> unpaidHere;
 
   final CategoryPlan plan;
 
@@ -2782,6 +2786,7 @@ class Budget {
           : null,
       noBills: noBills,
       dueHere: !counted(due).isAfter(p.end),
+      unpaidHere: counted(due).isAfter(p.end) ? const [] : unpaid.toList(),
       unpaidBefore: repeats && kept >= n0 && !paidEver.contains(dueOf(kept))
           ? dueOf(kept)
           : null,
