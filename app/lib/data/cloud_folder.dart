@@ -466,6 +466,9 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// Whether this run knows the file in the folder is the one it wrote.
   var _publishedThere = false;
 
+  /// The last change in this run's last write of the whole ledger.
+  var _putSeq = -1;
+
   /// Two ledgers that couldn't be combined after all, by their digests:
   /// asked about, not tried again.
   String? _cantCombine;
@@ -1012,6 +1015,24 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           onlyIfDigest: mine.digest,
           resolutions: resolutions,
           applied: (computer: f.header.computer, seq: f.header.lastSeq),
+        );
+      }
+      // And what the folder's ledger holds another way with nothing in the
+      // change files about it, or the others would be asked again.
+      state = await db.syncState();
+      final mine = await db.sealState();
+      final found = await _read(path);
+      final differs = found == null
+          ? null
+          : await _heldApart(found, me, state, mine.digest, now);
+      if (differs != null && differs.apart.isNotEmpty) {
+        await db.applyCombined(
+          const [],
+          onlyIfDigest: mine.digest,
+          resolutions: [
+            for (final d in differs.apart)
+              Resolution(d.table, d.key, d.theirs, d.mine),
+          ],
         );
       }
       _plan = null;
@@ -1949,7 +1970,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       await db.changesSince(0),
       scratch: await _scratch(),
     );
-    final more = _publishedSeq >= 0 && state.lastSeq > _publishedSeq;
+    final told = max(_publishedSeq, _putSeq);
+    final more = told >= 0 && state.lastSeq > told;
     _publishedSeq = state.lastSeq;
     _publishedFirst = first;
     _publishedAt = now;
@@ -2400,6 +2422,79 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     String mineDigest,
     DateTime now,
   ) async {
+    final differs = await _heldApart(found, me, state, mineDigest, now);
+    if (differs == null) return null;
+    final (:apart, :here, :there, :later) = differs;
+    if (apart.isEmpty) {
+      if (!later) {
+        _foundSame =
+            '${found.look.digest}|${encodeApplied(found.look.applied)}';
+      }
+      return null;
+    }
+    final theirs = found.look;
+    _Plan plan(Combined found) => _Plan(
+      mine: mineDigest,
+      theirs: theirs.digest,
+      found: found,
+      catchUp: const {},
+      differs: true,
+    );
+    const asked = {'transactions', 'entries', 'budget_amounts'};
+    for (final d in apart) {
+      if (!asked.contains(d.table)) {
+        return plan(Combined.conflict('the two hold another ${d.about.first}'));
+      }
+    }
+    final things = {for (final d in apart) ...d.about};
+    // Everything else as it is here: only these are asked about.
+    final alike = {
+      for (final e in here.entries) e.key: [...e.value],
+    };
+    final without = {
+      for (final e in here.entries) e.key: [...e.value],
+    };
+    for (final table in asked) {
+      bool about(Row r) => things.contains(_thingOf(table, r));
+      without[table]?.removeWhere(about);
+      alike[table] = [
+        ...?without[table],
+        for (final r in there[table] ?? const <Row>[])
+          if (about(r)) r,
+      ];
+    }
+    return plan(
+      combine(
+        base: without,
+        mine: here,
+        theirs: alike,
+        picks: _picks[theirs.digest] ?? const {},
+        askAbout: things,
+        logged: true,
+      ),
+    );
+  }
+
+  /// The rows this ledger and the folder's hold differently though neither
+  /// side changed them since ([_differPlan]), each with the thing it is part
+  /// of; [later] when others were changed since, so can't be told yet. Null
+  /// when it can't be told at all, or this ledger changed meanwhile.
+  Future<
+    ({
+      List<({String table, Row key, Row? mine, Row? theirs, Set<String> about})>
+      apart,
+      LedgerRows here,
+      LedgerRows there,
+      bool later,
+    })?
+  >
+  _heldApart(
+    FolderTheirs found,
+    String me,
+    SyncState state,
+    String mineDigest,
+    DateTime now,
+  ) async {
     final theirs = found.look;
     if (theirs.savedBy == null ||
         theirs.savedBy == me ||
@@ -2434,23 +2529,11 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       return null;
     }
     if (at != _changed) return null;
-    final things = <String>{};
-    String? other;
     var later = false;
-    final alike = {
-      for (final e in rows.entries) e.key: [...e.value],
-    };
-    final without = {
-      for (final e in rows.entries) e.key: [...e.value],
-    };
-    String thing(String table, Row row) => unitOf(
-      FoldChange(
-        tbl: table,
-        pk: {for (final k in combineKeys[table]!) k: row[k]},
-        op: 'update',
-        after: row,
-      ),
-    );
+    final apart =
+        <
+          ({String table, Row key, Row? mine, Row? theirs, Set<String> about})
+        >[];
     for (final table in combineKeys.keys) {
       String key(Row r) => combineKeys[table]!.map((k) => r[k]).join('|');
       final here = {for (final r in rows[table] ?? const <Row>[]) key(r): r};
@@ -2460,58 +2543,34 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         if (_sameHeld(here[k], its[k])) continue;
         final about = {
           for (final r in [here[k], its[k]])
-            if (r != null) thing(table, r),
+            if (r != null) _thingOf(table, r),
         };
         if (about.any(since.contains)) {
           later = true;
           continue;
         }
-        if (table == 'transactions' ||
-            table == 'entries' ||
-            table == 'budget_amounts') {
-          things.addAll(about);
-        } else {
-          other = about.first;
-        }
+        final row = here[k] ?? its[k]!;
+        apart.add((
+          table: table,
+          key: {for (final c in combineKeys[table]!) c: row[c]},
+          mine: here[k],
+          theirs: its[k],
+          about: about,
+        ));
       }
     }
-    if (things.isEmpty && other == null) {
-      if (!later) {
-        _foundSame = '${theirs.digest}|${encodeApplied(theirs.applied)}';
-      }
-      return null;
-    }
-    debugPrint('Held differently: ${things.length} ${other ?? ''}');
-    _Plan plan(Combined found) => _Plan(
-      mine: mineDigest,
-      theirs: theirs.digest,
-      found: found,
-      catchUp: const {},
-      differs: true,
-    );
-    if (other != null) {
-      return plan(Combined.conflict('the two hold another $other'));
-    }
-    // Everything else as it is here: only these are asked about.
-    for (final table in const ['transactions', 'entries', 'budget_amounts']) {
-      bool about(Row r) => things.contains(thing(table, r));
-      without[table]?.removeWhere(about);
-      alike[table] = [
-        ...?without[table],
-        for (final r in there[table] ?? const <Row>[])
-          if (about(r)) r,
-      ];
-    }
-    final combined = combine(
-      base: without,
-      mine: rows,
-      theirs: alike,
-      picks: _picks[theirs.digest] ?? const {},
-      askAbout: things,
-      logged: true,
-    );
-    return plan(combined);
+    return (apart: apart, here: rows, there: there, later: later);
   }
+
+  /// The thing a row is part of, by [unitOf].
+  static String _thingOf(String table, Row row) => unitOf(
+    FoldChange(
+      tbl: table,
+      pk: {for (final k in combineKeys[table]!) k: row[k]},
+      op: 'update',
+      after: row,
+    ),
+  );
 
   /// How often this computer settled a thing by itself since a person last
   /// chose here ([crossedAnswers]). Kept in `cloud-folder`: three devices can
@@ -2708,6 +2767,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       }
       _writingMark = false;
       _ledgerNow = false;
+      _putSeq = (await db.syncState()).lastSeq;
       _seen = null;
       await _keepAgreed(made, wrote!, made: true);
       await io.delete(path, earlierFileName);
