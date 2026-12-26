@@ -20,6 +20,8 @@ With its storage full, a phone says over Save that the transaction, count or cat
 
 Clearing the sync history by size (#865) is off for now (0.207.2, the owner's pick, 2026-12-25): two devices that each pick the other's version of the same purchase swap without noticing, and the rule that settles it reads that history. That is fixed in 0.210.2, which every device needs; rows that already differ aren't mended. Next: the owner says when the clearing goes back on (`CloudFolder.cutsBySize`, ADR 0005).
 
+The first payment added for a card or loan pays it down, ones already waiting are corrected when the ledger opens, Savings no longer counts rent twice in a month of expenses, and undo while typing on another page leaves the last transaction alone (#904, #906, #907, 0.210.3, the owner's pick, 2026-12-26; ADR 0004, "What people using the app found, before the release"). They came from agents using the whole app (#896). Next: a second round with this week's changes in it, then a last one on the store build.
+
 Each category says how important it is: Must have, Important or Can wait (#901, 0.208.0, the owner's pick, 2026-12-26). Every one is a Must have until it's changed. Fix over-allocation opens filled in from what can wait first, and Fill categories gives to the most important first (ADR 0004, "How important is it?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
 A gold Budget row's Assign button stops at what's left to assign (#858, 0.205.0, the owner's pick, 2026-12-25), on the computer and the phone: it gives what there is and says "Only ₮54,909 is left to assign", or that nothing is; typing more still works, and Tab reaches the button. Next: the owner uses it; the Mongolian words wait for Tanan (#90).
@@ -259,12 +261,18 @@ session loses the statement balance.
 - **Run:** `cd app && flutter run -d macos`, or build with `flutter build macos --debug`
   and open `app/build/macos/Build/Products/Debug/BetterBudget.app`.
 - **Rebuild and relaunch** (from `app/`): the owner runs a Release build signed by the
-  company team (44H5SLX8KR), so build that, then quit and open it: `flutter build macos
-  --release --config-only && xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner
-  -configuration Release -derivedDataPath build/macos-company -allowProvisioningUpdates
-  -destination 'platform=macOS,arch=arm64' build && pkill -f
-  "BetterBudget.app/Contents/MacOS"; open
-  build/macos-company/Build/Products/Release/BetterBudget.app`. The first step writes
+  company team (44H5SLX8KR), open from `build/macos-company`. Never build into that
+  folder: replacing the files of an open app can crash it (#863). Build into
+  `build/macos-next`: `flutter build macos --release --config-only && xcodebuild
+  -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release
+  -derivedDataPath build/macos-next -allowProvisioningUpdates
+  -destination 'platform=macOS,arch=arm64' build`. Only once that succeeds, quit the app
+  (`osascript -e 'quit app "BetterBudget"'`) and check that it has gone
+  (`pgrep -f "BetterBudget.app/Contents/MacOS"` prints nothing). Then put the new one in
+  the old one's place and open it: `P=Build/Products/Release; mkdir -p
+  build/macos-company/$P && rm -rf build/macos-company/$P/BetterBudget.app && ditto
+  build/macos-next/$P/BetterBudget.app build/macos-company/$P/BetterBudget.app && open
+  build/macos-company/$P/BetterBudget.app`. The first step writes
   pubspec's version where Xcode reads it (without it the app keeps the last version
   written); without `-destination`, xcodebuild lists the Macs and builds nothing.
 - **App data:** `~/Library/Containers/com.lovelandsolutions.betterbudget/Data/Library/Application Support/com.lovelandsolutions.betterbudget/Ledger.betterbudget`

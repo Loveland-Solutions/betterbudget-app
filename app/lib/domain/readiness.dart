@@ -273,7 +273,8 @@ class MonthOfSpending {
   /// spending category in [main] that isn't archived, what its plan asks
   /// for the month or what is assigned to it, whichever is more (a month
   /// half assigned still counts the plan; a category with no plan counts
-  /// what it was given this month or last, whichever is more). A card or loan payment budgeted as a category is
+  /// what it was given this month or last, whichever is more), but never two
+  /// months of one bill. A card or loan payment budgeted as a category is
   /// in it like rent. A category that holds the safety net isn't an
   /// expense, so it's left out, as is one the person left out
   /// ([inMonthOfExpenses]). 0 when nothing is budgeted.
@@ -296,10 +297,46 @@ class MonthOfSpending {
       if (fund.contains(id) || !inMonthOfExpenses(data, id)) continue;
       final planned = line.plan?.planned ?? 0;
       final before = line.plan == null ? last.lines[id]?.assigned ?? 0 : 0;
-      final most = [planned, line.assigned, before].reduce(max);
+      // Rent on the 1st and on the 1st after can both be asked of one month,
+      // when no pay comes between them; a month costs one of them (#906).
+      final twice = switch (line.plan?.plan) {
+        final plan? when plan.kind == PlanKind.byDate => max(
+          0,
+          planned - _billsOfMonth(data, plan, day),
+        ),
+        _ => 0,
+      };
+      final most = [planned, line.assigned, before].reduce(max) - twice;
       if (most > 0) sum += most;
     }
     return sum;
+  }
+
+  /// What [plan]'s bills come to in a month: [day]'s calendar month, or the
+  /// month from its first bill when that is later, so a weekly bill made on
+  /// the 26th counts as many as a month has. At least one bill, as what is
+  /// put by for a yearly one is never more. One that comes once a month is
+  /// one, though a weekend can bring two into a calendar month.
+  static int _billsOfMonth(LedgerData data, CategoryPlan plan, DateTime day) {
+    final monthly =
+        plan.everyMonths != null &&
+        plan.everyDays == null &&
+        plan.payScheduleId == null &&
+        (plan.monthDays?.length ?? 1) < 2 &&
+        (plan.onDates?.isEmpty ?? true);
+    if (monthly || !plan.repeats) return plan.amount;
+    final pay = data.payScheduleById(plan.payScheduleId);
+    final month = DateTime(day.year, day.month);
+    final made = Budget.dueAfter(plan, 0, pay: pay);
+    final from = made.isAfter(month) ? made : month;
+    final to = DateTime(from.year, from.month + 1, from.day);
+    var due = 0;
+    for (var n = 0; n < 5200; n++) {
+      final d = Budget.dueAfter(plan, n, pay: pay);
+      if (!d.isBefore(to) || Budget.over(plan, d, pay: pay)) break;
+      if (!d.isBefore(from)) due++;
+    }
+    return plan.amount * max(1, due);
   }
 
   /// Spending categories' posted rows over the last three months (or since
