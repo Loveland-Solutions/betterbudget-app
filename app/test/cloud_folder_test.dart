@@ -343,6 +343,8 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       expect(cloud.value.copiedAt, later);
+      // What it still writes after that is done before the folder goes.
+      await cloud.check(later);
       cloud.dispose();
     });
 
