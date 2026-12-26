@@ -984,6 +984,129 @@ void main() {
     );
   });
 
+  test('two rent days before the next pay are one rent in a month of '
+      'expenses, filled or not (#906)', () {
+    // Paid on the 25th. Seen on 12.26: the rents of 12.21 and of 01.21 both
+    // come before January's pay, so December asks for the two.
+    const income = 9;
+    final day = DateTime(2026, 12, 26);
+    LedgerData data({List<BudgetAmount> amounts = const []}) => LedgerData(
+      accounts: [
+        acct(checking, 'Checking', AccountType.asset),
+        acct(rent, 'Rent', AccountType.expense),
+        acct(food, 'Food', AccountType.expense),
+        acct(income, 'Income', AccountType.income),
+      ],
+      txns: const [],
+      budgetAmounts: amounts,
+      paySchedules: const [
+        PaySchedule(
+          id: 1,
+          categoryId: income,
+          accountId: checking,
+          amount: 150000000,
+          rule: PayRule.monthly,
+          day1: 25,
+          weekend: PayWeekend.keep,
+        ),
+      ],
+      plans: [
+        CategoryPlan(
+          categoryId: rent,
+          kind: PlanKind.byDate,
+          amount: 60000000,
+          start: DateTime(2026, 12, 20),
+          due: DateTime(2026, 12, 21),
+          everyMonths: 1,
+        ),
+        CategoryPlan(
+          categoryId: food,
+          kind: PlanKind.each,
+          amount: 46500000,
+          start: DateTime(2026, 12),
+        ),
+      ],
+    );
+    final open = data();
+    expect(
+      monthBudget(open, day).lines[rent]!.plan!.planned,
+      120000000,
+      reason: 'the month asks for both',
+    );
+    expect(MonthOfSpending.budgeted(open, day, Currency.mnt), 106500000);
+    // Filled with both: still one rent a month.
+    expect(
+      MonthOfSpending.budgeted(
+        data(
+          amounts: [
+            BudgetAmount(categoryId: rent, date: day, amount: 120000000),
+          ],
+        ),
+        day,
+        Currency.mnt,
+      ),
+      106500000,
+    );
+  });
+
+  test('a weekly bill and one on the 1st and 15th count as many as a month '
+      'has, though they are made at the end of one (#906)', () {
+    const income = 9;
+    final day = DateTime(2026, 12, 26);
+    int month(CategoryPlan plan) => MonthOfSpending.budgeted(
+      LedgerData(
+        accounts: [
+          acct(checking, 'Checking', AccountType.asset),
+          acct(food, 'Food', AccountType.expense),
+          acct(income, 'Income', AccountType.income),
+        ],
+        txns: const [],
+        paySchedules: const [
+          PaySchedule(
+            id: 1,
+            categoryId: income,
+            accountId: checking,
+            amount: 150000000,
+            rule: PayRule.monthly,
+            day1: 25,
+            weekend: PayWeekend.keep,
+          ),
+        ],
+        plans: [plan],
+      ),
+      day,
+      Currency.mnt,
+    );
+    // Four come before January's pay.
+    expect(
+      month(
+        CategoryPlan(
+          categoryId: food,
+          kind: PlanKind.byDate,
+          amount: 5000000,
+          start: day,
+          due: DateTime(2026, 12, 28),
+          everyDays: 7,
+        ),
+      ),
+      20000000,
+    );
+    expect(
+      month(
+        CategoryPlan(
+          categoryId: food,
+          kind: PlanKind.byDate,
+          amount: 10000000,
+          start: day,
+          due: DateTime(2027),
+          everyMonths: 1,
+          monthDays: const [1, 15],
+        ),
+      ),
+      20000000,
+    );
+  });
+
   test('a category left out is not in a month of expenses', () {
     final amounts = [
       BudgetAmount(categoryId: food, date: DateTime(2026, 9), amount: 90000000),

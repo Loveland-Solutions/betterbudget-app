@@ -51,14 +51,14 @@ Future<AccountEdited> editAccount(
     if (renamed) await db.renameAccount(accountId, name);
     if (kind) flipped = await db.setAccountType(accountId, newType);
     if (rateNow != rateWas) await db.setPreference(rateKey, rateNow);
-    if (loanNow != loanWas) await db.setPreference(loanKey, loanNow);
+    if (loanNow != loanWas) await db.setLoanCategory(accountId, loanNow);
   });
 
   await write();
   return (
     flipped: flipped,
     undo: () => db.transaction(() async {
-      if (loanNow != loanWas) await db.setPreference(loanKey, loanWas);
+      if (loanNow != loanWas) await db.setLoanCategory(accountId, loanWas);
       if (rateNow != rateWas) await db.setPreference(rateKey, rateWas);
       if (kind) await db.setAccountType(accountId, oldType);
       if (renamed) await db.renameAccount(accountId, oldName);
