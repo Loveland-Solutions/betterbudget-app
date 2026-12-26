@@ -753,7 +753,11 @@ void main() {
         );
         await seedDemoIfEmpty(other, today);
         otherBackups = Backups(other);
-        otherCloud = CloudFolder(otherBackups, access: _OtherAccess());
+        otherCloud = CloudFolder(
+          otherBackups,
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherBackups.restore(
           await otherBackups.inspect(copy().path, today),
           today,
@@ -1005,7 +1009,11 @@ void main() {
         );
         await seedDemoIfEmpty(other, today);
         otherBackups = Backups(other);
-        otherCloud = CloudFolder(otherBackups, access: _OtherAccess());
+        otherCloud = CloudFolder(
+          otherBackups,
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherBackups.restore(
           await otherBackups.inspect(copy().path, today),
           today,
@@ -1191,7 +1199,11 @@ void main() {
         );
         await seedDemoIfEmpty(other, today);
         otherBackups = Backups(other);
-        otherCloud = CloudFolder(otherBackups, access: _OtherAccess());
+        otherCloud = CloudFolder(
+          otherBackups,
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherBackups.restore(
           await otherBackups.inspect(copy().path, today),
           today,
@@ -1383,7 +1395,11 @@ void main() {
         );
         await seedDemoIfEmpty(other, today);
         otherBackups = Backups(other);
-        otherCloud = CloudFolder(otherBackups, access: _OtherAccess());
+        otherCloud = CloudFolder(
+          otherBackups,
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherCloud.keepIn(drive.path, today);
         await spendOnTheOther('Nomin');
         theirs = await copy().readAsBytes();
@@ -1682,7 +1698,11 @@ void main() {
           NativeDatabase(File('${dir.path}/other/Ledger.betterbudget')),
         );
         await seedDemoIfEmpty(other, today);
-        otherCloud = CloudFolder(Backups(other), access: _OtherAccess());
+        otherCloud = CloudFolder(
+          Backups(other),
+          access: _OtherAccess(),
+          ledgerEvery: Duration.zero,
+        );
         await otherCloud.keepIn(drive.path, today);
         theirs = await copy().readAsBytes();
         // Nothing here yet: a new computer.
