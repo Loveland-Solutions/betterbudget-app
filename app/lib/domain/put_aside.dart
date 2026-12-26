@@ -294,21 +294,14 @@ List<Aside> asidesOf(
       asked[e.key] = (asked[e.key] ?? 0) + e.value;
     }
     missed.clear();
-    final now = !first
+    final now = !first || !funding
         ? const <int, int>{}
         : _fromHere(
             data,
             account,
             p,
-            asked: {
-              for (final e in asked.entries)
-                // Its own bank's pay is in: that one puts it aside.
-                if (bankOf[e.key] == null ||
-                    _cameIn(data, bankOf[e.key]!, p, today) == 0)
-                  e.key: e.value,
-            },
+            asked: asked,
             comesIn: comesIn,
-            funding: funding,
             today: today,
           );
     for (final MapEntry(key: id, value: v) in now.entries) {
@@ -358,20 +351,19 @@ List<Aside> asidesOf(
 /// what the pay to come ([comesIn]) can't cover. Without it, confirming the
 /// pay would set the money for a goal free while Budget still asks for it.
 /// Never more than is left to assign: money with another job is taken out as
-/// that.
+/// that. Only out of the account pay goes into: left to assign is one sum for
+/// every bank, and taken out of each it would be counted twice.
 Map<int, int> _fromHere(
   LedgerData data,
   AccountInfo account,
   BudgetSpan p, {
   required Map<int, int> asked,
   required int comesIn,
-  required bool funding,
   required DateTime today,
 }) {
   final whole = asked.values.fold(0, (a, v) => a + v);
   if (whole <= 0) return const {};
   final came = _cameIn(data, account.id, p, today);
-  if (!funding && came == 0) return const {};
   final later = comesIn <= 0
       ? 0.0
       : comesIn / (came + comesIn > whole ? came + comesIn : whole);

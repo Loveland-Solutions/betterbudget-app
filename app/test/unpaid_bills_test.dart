@@ -2,6 +2,7 @@ import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/forecast_bars.dart';
 import 'package:betterbudget/domain/ledger.dart';
+import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/domain/unpaid_bills.dart';
@@ -181,6 +182,37 @@ void main() {
     final due = await lefts();
     await db.softDeleteMany([await confirm(rent)]);
     expect(await lefts(), due);
+    // The bank's own row for it, a transfer nobody tied to the payment.
+    await db.postTransaction(
+      date: DateTime(2026, 11, 11),
+      lines: [
+        (accountId: bank, amount: -50000000, cleared: Cleared.cleared),
+        (accountId: loan, amount: 50000000, cleared: Cleared.uncleared),
+      ],
+    );
+    expect(await lefts(), due);
+  });
+
+  test('a date the app never scheduled, or whose row was moved, is no '
+      'payment to come', () async {
+    // Made today with a first date gone by: October's and December's are
+    // scheduled, November's isn't.
+    await plan(rent, due: DateTime(2026, 10, 5), start: today);
+    await db.ensurePlanBills(today);
+    var data = await db.loadLedger();
+    expect(withUnpaidBills(data, today), same(data));
+    final gym = await db.createCategory('Gym');
+    await plan(gym, amount: 1000000, months: null, days: 7);
+    await db.ensurePlanBills(november);
+    final r = await next(gym);
+    await db.editTransaction(
+      transactionId: r.txnId,
+      accountId: bank,
+      date: DateTime(2026, 11, 17),
+      today: today,
+    );
+    data = await db.loadLedger();
+    expect(withUnpaidBills(data, today), same(data));
   });
 
   test('next month it is still out while its money is there', () async {
@@ -264,6 +296,32 @@ void main() {
       final first = (await bars(payday)).stretches.first;
       // ₮100,000 is left to assign, so that is all of the goal's there is.
       expect(first.left, 300000000 - 90000000 - 10000000);
+    });
+
+    test('is out once, however many banks there are', () async {
+      await goal(DateTime(2027, 1, 20));
+      final second = await db.addAccount(
+        name: 'Second bank',
+        type: AccountType.asset,
+      );
+      await db.setCategoryMoney(trip, currency: Currency.mnt, paidFrom: second);
+      await payArrives();
+      // ₮300,000 moved there for everything it pays.
+      await db.postTransaction(
+        date: payday,
+        lines: [
+          (accountId: bank, amount: -30000000, cleared: Cleared.uncleared),
+          (accountId: second, amount: 30000000, cleared: Cleared.uncleared),
+        ],
+      );
+      final data = await db.loadLedger();
+      int left(int id) => forecastBars(
+        data,
+        data.accounts[id]!,
+        today: payday,
+      ).stretches.first.left;
+      expect(left(second), 30000000);
+      expect(left(bank), 300000000 - 30000000 - 20000000);
     });
 
     test('due just after New Year is split over the pays before it, as '

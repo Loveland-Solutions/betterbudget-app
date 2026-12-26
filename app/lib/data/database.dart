@@ -3008,6 +3008,21 @@ class AppDatabase extends _$AppDatabase {
             ),
           );
     }
+    final billsDeleted =
+        await (select(transactions)..where(
+              (t) =>
+                  t.deletedAt.isNotNull() &
+                  t.scheduled.equals(false) &
+                  t.planCategoryId.isNotNull(),
+            ))
+            .map(
+              (t) => (
+                row: t.id,
+                category: t.planCategoryId!,
+                date: parseDateKey(t.date),
+              ),
+            )
+            .get();
 
     return LedgerData(
       accounts: [
@@ -3080,7 +3095,7 @@ class AppDatabase extends _$AppDatabase {
             balance: r.statementBalanceMinor,
           ),
       ],
-    );
+    )..billsDeleted = billsDeleted;
   }
 
   Future<List<String>> payeeNames() async =>

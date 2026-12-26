@@ -10551,7 +10551,8 @@ first; the phone's is below.
     own row, filed in the category, is not a second payment. What was typed in the category
     near its date is taken off it. No bill this time still takes it out for good;
   - a savings goal's part for the period stays out once the period's pay is in, never more
-    than is left to assign: money with another job is taken out as that;
+    than is left to assign: money with another job is taken out as that. It comes out of
+    the account pay goes into, once, however many banks there are;
   - a goal due just after a month starts is split over the pays before it, as Budget splits
     it: due 02.01, nothing is left for February's pay.
 - **A click on a bar shows its sum** in place of the transactions: what there was, each

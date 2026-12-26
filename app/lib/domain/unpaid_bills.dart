@@ -10,8 +10,10 @@ import 'pay.dart';
 
 final _memo = Expando<Map<DateTime, LedgerData>>();
 
-/// [data] with a payment scheduled for each bill Budget says isn't paid yet
-/// and no scheduled row pays; [data] itself when there are none. The rows
+/// [data] with a payment scheduled for each bill whose row was deleted while
+/// Budget says it isn't paid yet; [data] itself when there are none. Only
+/// those: a date the app never scheduled (before the plan was made, or whose
+/// row the person moved to another day) is no payment to come. The rows
 /// have ids below zero: there is no row in the ledger to open.
 LedgerData withUnpaidBills(LedgerData data, DateTime today) {
   final day = dateOnly(today);
@@ -23,10 +25,13 @@ LedgerData withUnpaidBills(LedgerData data, DateTime today) {
 }
 
 List<TxnData> _unpaid(LedgerData data, DateTime today) {
+  if (data.billsDeleted.isEmpty) return const [];
   // Each as its own budget's page says it, whichever one is open.
   final budgets = <int?, Budget>{};
   final out = <TxnData>[];
   for (final MapEntry(key: id, value: plan) in data.plans.entries) {
+    final gone = data.billsDeleted.where((x) => x.category == id).toList();
+    if (gone.isEmpty) continue;
     final category = data.accounts[id];
     final from = data.accounts[plan.paidFrom];
     if (plan.kind != PlanKind.byDate ||
@@ -47,12 +52,25 @@ List<TxnData> _unpaid(LedgerData data, DateTime today) {
     }()).lines[id];
     final its = line?.plan;
     if (its == null) continue;
+    final pay = data.payScheduleById(plan.payScheduleId);
+    final skipped = Budget.skippedBills(data, plan);
+    final had = {
+      for (final x in gone)
+        Budget.billOf(
+          data.prefs,
+          x.row,
+          plan,
+          x.date,
+          pay: pay,
+          skipped: skipped,
+        ),
+    };
     // As the Budget page says it: an earlier one while its money is still
     // there, and those of the period today is in.
     final due = <DateTime>{
       if (its.unpaidBefore case final d? when line!.left > 0) d,
       ...its.unpaidHere,
-    };
+    }.where(had.contains).toSet();
     if (due.isEmpty) continue;
     final loan = switch (data.accounts[Budget.loanOfCategory(data, id)]) {
       final a?
@@ -60,15 +78,13 @@ List<TxnData> _unpaid(LedgerData data, DateTime today) {
         a.id,
       _ => null,
     };
-    final pay = data.payScheduleById(plan.payScheduleId);
-    final skipped = Budget.skippedBills(data, plan);
-    DateTime? last;
-    // Paid nearest each bill without being said to pay it: a part of it.
+    // Paid nearest each bill without being said to pay it: a part of it,
+    // as is money moved to the loan it pays.
     final typed = <DateTime, int>{};
     for (final t in data.txns) {
       final own = t.planCategoryId == id;
       final into = t.entries
-          .where((e) => e.accountId == id)
+          .where((e) => e.accountId == id || e.accountId == loan)
           .fold(0, (a, e) => a + e.amount);
       if (!own && into <= 0) continue;
       final d = dateOnly(t.date);
@@ -86,11 +102,8 @@ List<TxnData> _unpaid(LedgerData data, DateTime today) {
       }
       due.remove(d);
       due.remove(bill);
-      if (own && (last == null || d.isAfter(last))) last = d;
     }
     for (final d in due) {
-      // The ones after the latest scheduled come from it.
-      if (last != null && d.isAfter(last)) continue;
       final amount = plan.amount - (typed[d] ?? 0);
       // Nine tenths of a bill pays it ([BillFit.paid]).
       if (amount * 10 <= plan.amount) continue;

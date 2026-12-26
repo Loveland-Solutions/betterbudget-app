@@ -1663,7 +1663,8 @@ class LedgerData {
     );
     return view
       ..viewing = (id: id)
-      .._viewOf = (id: id);
+      .._viewOf = (id: id)
+      ..billsDeleted = billsDeleted;
   }
 
   /// The budget this is [viewOfBudget] of; null for a whole ledger.
@@ -1678,7 +1679,12 @@ class LedgerData {
   void _carry(LedgerData from) {
     viewing = from.viewing;
     _viewOf = from._viewOf;
+    billsDeleted = from.billsDeleted;
   }
+
+  /// The rows deleted that had been entered as paying a plan's bill (#924),
+  /// by row, its category and its date: nothing schedules that bill again.
+  List<({int row, int category, DateTime date})> billsDeleted = const [];
 
   /// By spending category, the account it's paid from (#180): its bills
   /// are scheduled there and its forecast spending comes out of it. Any
