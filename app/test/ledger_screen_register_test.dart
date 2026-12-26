@@ -7,6 +7,7 @@ import 'package:betterbudget/ui/register.dart' show RegisterPanel, SmoothHeight;
 import 'package:betterbudget/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,6 +15,19 @@ import 'ledger_harness.dart';
 
 void main() {
   setUpLedgerTests();
+
+  testWidgets('the search box shows its hint whole, beside Ctrl F too (#883)', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester, size: const Size(1360, 760));
+    expect(
+      tester
+          .renderObject<RenderParagraph>(find.text('Payee, memo, amount'))
+          .didExceedMaxLines,
+      isFalse,
+    );
+    await tidy(tester, db);
+  });
 
   testWidgets('ledger renders balances and register', (tester) async {
     final db = await pumpLedger(tester);
@@ -1829,7 +1843,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpLedger(tester);
-    final search = find.widgetWithText(TextField, 'Search payee, memo, amount');
+    final search = find.widgetWithText(TextField, 'Payee, memo, amount');
     expect(find.text('Unitel'), findsOneWidget);
     expect(find.text('Sakura Coffee'), findsWidgets);
     // As the row reads, and as a person types it.

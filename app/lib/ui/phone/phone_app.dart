@@ -119,11 +119,10 @@ import '../../domain/setup.dart'
     show
         SetupKeys,
         Walk,
+        WalkKeys,
         WalkStep,
         inSetup,
-        setupAsksMoney,
         setupDate,
-        setupEmergency,
         setupCurrencies,
         setupHeld,
         setupSaveIn,
@@ -137,6 +136,7 @@ import '../account_words.dart';
 import '../amount_input.dart';
 import '../combined_label.dart';
 import '../restore_words.dart';
+import '../../data/setup_finish.dart' show HadCorrected;
 import '../data_words.dart';
 import '../forecast_words.dart';
 import '../import_words.dart';
@@ -257,6 +257,10 @@ class PhoneStore extends ChangeNotifier {
   /// What the last look brought in from the other computers, to be said
   /// once by the screen it is on.
   final news = ValueNotifier<List<PhoneNews>>(const []);
+
+  /// The figures of Had before the budget the app put right as the ledger
+  /// opened (#881), to be said once.
+  final corrected = ValueNotifier<List<HadCorrected>>(const []);
 
   /// What waits for an answer, or null: things changed here and on a
   /// computer both, or two ledgers that can't be put together.
@@ -1407,6 +1411,7 @@ class _PhoneHomeState extends State<PhoneHome> {
     _open = _openShown;
     widget.store.addListener(_settingChanged);
     widget.store.news.addListener(_brought);
+    widget.store.corrected.addListener(_sayCorrected);
     widget.store.asking.addListener(_asked);
     widget.store.registerRequest.addListener(_showRegister);
     for (final l in _sentWaitsOn(widget.store)) {
@@ -1415,6 +1420,7 @@ class _PhoneHomeState extends State<PhoneHome> {
     // What the first look brought in was set before this screen was up.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _brought();
+      _sayCorrected();
       _asked();
       _takeSent();
     });
@@ -1543,6 +1549,7 @@ class _PhoneHomeState extends State<PhoneHome> {
   void dispose() {
     widget.store.removeListener(_settingChanged);
     widget.store.news.removeListener(_brought);
+    widget.store.corrected.removeListener(_sayCorrected);
     widget.store.asking.removeListener(_asked);
     widget.store.registerRequest.removeListener(_showRegister);
     for (final l in _sentWaitsOn(widget.store)) {
@@ -1551,6 +1558,27 @@ class _PhoneHomeState extends State<PhoneHome> {
     _draft.dispose();
     _savingsAt.dispose();
     super.dispose();
+  }
+
+  /// What the app put right in Had before the budget (#881), said once: no
+  /// Undo, for it isn't what this person did.
+  void _sayCorrected() {
+    final corrected = widget.store.corrected.value;
+    if (corrected.isEmpty || !mounted) return;
+    widget.store.corrected.value = const [];
+    final said = hadCorrectedLabel(context.t, corrected);
+    if (said == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          duration: phoneSnackTime,
+          key: const ValueKey('had-before-corrected'),
+          backgroundColor: Mid.raised,
+          content: Text(said, style: onest(15, color: Mid.ink)),
+        ),
+      );
   }
 
   /// What another computer's changes brought in, said as the computer's
@@ -2671,6 +2699,15 @@ class _SumLines extends StatelessWidget {
               -p.hadBefore,
               hue: Mid.coral,
               key: 'sum-had',
+            ),
+          // What accounts added in the period held (owner, 2026-12-26).
+          if (p.added != 0)
+            line(
+              p.added > 0 ? '+' : '−',
+              t.planSumAdded,
+              p.added.abs(),
+              hue: p.added > 0 ? Mid.green : Mid.coral,
+              key: 'sum-added',
             ),
           if (p.exchanged != 0)
             line(

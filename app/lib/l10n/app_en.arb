@@ -1483,7 +1483,7 @@
   "@ledgerEraseEverything": {
     "description": "Erase-everything dialog, red button."
   },
-  "ledgerSearchHint": "Search payee, memo, amount",
+  "ledgerSearchHint": "Payee, memo, amount",
   "@ledgerSearchHint": {
     "description": "Search field hint above the register (280px wide)."
   },
@@ -7131,35 +7131,177 @@
   "@planSumExchanged": {
     "description": "Budget page, the top card's sum: money changed into this currency from another (after a +) or out of it into another (after a −) in the period (owner, 2026-11-17, #461)."
   },
-  "settingsHadBefore": "Had before the budget",
-  "@settingsHadBefore": {
-    "description": "Settings' Budget card: the label of a box for the money the household already had when the budget began, in cash and the bank (#461). The owner's own words."
+  "planSumAdded": "Accounts you added",
+  "@planSumAdded": {
+    "description": "Phone, Budget’s sum: what bank and cash accounts added in this period held when they were added. A short label."
   },
-  "settingsHadBeforeHintOn": "The budget uses the income that comes in from {date} on, and the money you had that day, typed here.",
-  "@settingsHadBeforeHintOn": {
-    "description": "Settings' Budget card, under Had before the budget, once the budget has begun. {date} is the day it began, like 10.01.",
+  "budgetUsesAll": "Your budget now uses all the money in your accounts. You have {left} left to assign, not {was}.",
+  "@budgetUsesAll": {
+    "description": "Popup once, after an update, when a budget that left some money out, or had a typed figure for it, starts using all of it.",
     "placeholders": {
-      "date": {
+      "left": {
+        "type": "String"
+      },
+      "was": {
         "type": "String"
       }
     }
   },
-  "settingsHadBeforeHintOff": "The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.",
-  "@settingsHadBeforeHintOff": {
-    "description": "Settings' Budget card, under Had before the budget, before any money is assigned."
-  },
-  "settingsHadBeforeSet": "Had before the budget: {amount}",
-  "@settingsHadBeforeSet": {
-    "description": "Toast after the amount had before the budget is typed in Settings. {amount} with its currency, like ₮2,000,000.",
+  "budgetUsesAllOver": "Your budget now uses all the money in your accounts. It is over-allocated by {over}.",
+  "@budgetUsesAllOver": {
+    "description": "As budgetUsesAll, when more is assigned than there is.",
     "placeholders": {
-      "amount": {
+      "over": {
         "type": "String"
       }
     }
   },
-  "settingsHadBeforeCleared": "Had before the budget no longer used",
-  "@settingsHadBeforeCleared": {
-    "description": "Toast after the amount had before the budget is emptied in Settings: it no longer counts."
+  "budgetUsesAllOf": "{budget} now uses all the money in its accounts. You have {left} left to assign there, not {was}.",
+  "@budgetUsesAllOf": {
+    "description": "As budgetUsesAll, for one of several budgets; {budget} is its name.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetUsesAllOverOf": "{budget} now uses all the money in its accounts. It is over-allocated by {over}.",
+  "@budgetUsesAllOverOf": {
+    "description": "As budgetUsesAllOver, for one of several budgets; {budget} is its name.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "over": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetFixedIn": "A mistake in BetterBudget counted {twice} twice. You have {left} left to assign, not {was}.",
+  "@budgetFixedIn": {
+    "description": "Popup once, after the app corrects a budget that counted the same money twice (#881). Money that came in was counted twice. Amounts with their currency, like ₮400,000.",
+    "placeholders": {
+      "twice": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetFixedInOver": "A mistake in BetterBudget counted {twice} twice. Your budget is over-allocated by {over}.",
+  "@budgetFixedInOver": {
+    "description": "Popup once, after the app corrects a budget that counted the same money twice (#881). Money that came in was counted twice. Amounts with their currency, like ₮400,000. More is assigned than there is: {over} is by how much, as in planFundOverAssigned.",
+    "placeholders": {
+      "twice": {
+        "type": "String"
+      },
+      "over": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetFixedOut": "A mistake in BetterBudget took off {twice} twice. You have {left} left to assign, not {was}.",
+  "@budgetFixedOut": {
+    "description": "Popup once, after the app corrects a budget that counted the same money twice (#881). Money that went out was taken off twice. Amounts with their currency, like ₮400,000.",
+    "placeholders": {
+      "twice": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetFixedOutOver": "A mistake in BetterBudget took off {twice} twice. Your budget is over-allocated by {over}.",
+  "@budgetFixedOutOver": {
+    "description": "Popup once, after the app corrects a budget that counted the same money twice (#881). Money that went out was taken off twice. Amounts with their currency, like ₮400,000. More is assigned than there is: {over} is by how much, as in planFundOverAssigned.",
+    "placeholders": {
+      "twice": {
+        "type": "String"
+      },
+      "over": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetFixedInOf": "A mistake in BetterBudget counted {twice} twice in {budget}. You have {left} left to assign there, not {was}.",
+  "@budgetFixedInOf": {
+    "description": "Popup once, after the app corrects a budget that counted the same money twice (#881). Money that came in was counted twice. Amounts with their currency, like ₮400,000. The ledger has several budgets; {budget} is this one’s name.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "twice": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetFixedInOverOf": "A mistake in BetterBudget counted {twice} twice in {budget}. That budget is over-allocated by {over}.",
+  "@budgetFixedInOverOf": {
+    "description": "Popup once, after the app corrects a budget that counted the same money twice (#881). Money that came in was counted twice. Amounts with their currency, like ₮400,000. More is assigned than there is: {over} is by how much, as in planFundOverAssigned. The ledger has several budgets; {budget} is this one’s name.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "twice": {
+        "type": "String"
+      },
+      "over": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetFixedOutOf": "A mistake in BetterBudget took off {twice} twice in {budget}. You have {left} left to assign there, not {was}.",
+  "@budgetFixedOutOf": {
+    "description": "Popup once, after the app corrects a budget that counted the same money twice (#881). Money that went out was taken off twice. Amounts with their currency, like ₮400,000. The ledger has several budgets; {budget} is this one’s name.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "twice": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetFixedOutOverOf": "A mistake in BetterBudget took off {twice} twice in {budget}. That budget is over-allocated by {over}.",
+  "@budgetFixedOutOverOf": {
+    "description": "Popup once, after the app corrects a budget that counted the same money twice (#881). Money that went out was taken off twice. Amounts with their currency, like ₮400,000. More is assigned than there is: {over} is by how much, as in planFundOverAssigned. The ledger has several budgets; {budget} is this one’s name.",
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "twice": {
+        "type": "String"
+      },
+      "over": {
+        "type": "String"
+      }
+    }
   },
   "planSumFromPay": "From the pay period before",
   "@planSumFromPay": {
@@ -13145,34 +13287,12 @@
       }
     }
   },
-  "setupStepMoney": "Money you have",
-  "@setupStepMoney": {"description": "Setup step name across the top: what the accounts hold today."},
-  "setupMoneyHeading": "The money in your accounts today",
-  "@setupMoneyHeading": {"description": "Heading of setup's Money you have step."},
-  "setupMoneyLine": "Your budget uses the income that comes in from today on. To use the money you already have too, add it here.",
-  "@setupMoneyLine": {"description": "Line under the Money you have heading. The owner's word is 'uses', not 'counts'."},
-  "setupHadAll": "All of it: {amount}",
-  "@setupHadAll": {"description": "Answer: the budget uses all the money the accounts hold. amount is that total.", "placeholders": {"amount": {"type": "String"}}},
-  "setupHadPart": "Some of it",
-  "@setupHadPart": {"description": "Answer: the budget uses part of the money, with an amount field beside it."},
-  "setupHadNone": "None of it",
-  "@setupHadNone": {"description": "Answer: the budget uses none of the money already in the accounts."},
-  "setupHadUses": "Your budget will use this {amount} as well. You can change it later in Settings, under Had before the budget.",
-  "@setupHadUses": {"description": "Under the answers. amount is what the budget will use.", "placeholders": {"amount": {"type": "String"}}},
-  "setupHadNoneLine": "Your budget will use only the income that comes in from today on.",
-  "@setupHadNoneLine": {"description": "Under the answers when None of it is picked."},
-  "setupFromAccounts": "From your accounts",
-  "@setupFromAccounts": {"description": "Small heading over the list of accounts and what each holds."},
-  "setupOwedNote": "What your credit cards and loans owe isn’t taken off here. Each one’s payment becomes a category on the Budget page.",
-  "@setupOwedNote": {"description": "Under the accounts list when a credit card or loan owes money."},
-  "setupEmergencyQ": "Is any of this money kept for emergencies?",
-  "@setupEmergencyQ": {"description": "Question on Money you have, with an amount field."},
-  "setupEmergencyHint": "It goes into your {name}, so the budget won’t offer it for spending.",
-  "@setupEmergencyHint": {"description": "Beside the emergency amount. name is the Safety net category's name.", "placeholders": {"name": {"type": "String"}}},
-  "setupEmergencyMore": "That’s more than your budget will use, so it would start {amount} short.",
-  "@setupEmergencyMore": {"description": "Warning when the emergency amount is more than the budget uses. amount is the shortfall.", "placeholders": {"amount": {"type": "String"}}},
-  "setupFinishAssign": "Assign {amount} to {name} and finish setup",
-  "@setupFinishAssign": {"description": "Setup's last button when money goes into the Safety net. name is that category's name.", "placeholders": {"amount": {"type": "String"}, "name": {"type": "String"}}},
+  "walkStepEmergency": "Emergency money",
+  "@walkStepEmergency": {"description": "Budget's first steps after setup, the first step's name in the row across the top."},
+  "walkEmergency": "Is any of this money kept for emergencies?",
+  "@walkEmergency": {"description": "Budget's first step after setup, with an amount field. 'This money' is what is left to assign, right above it."},
+  "walkEmergencyWhy": "It goes in {name}, so you don’t spend it by mistake.",
+  "@walkEmergencyWhy": {"description": "Under walkEmergency. name is the Safety net category's name.", "placeholders": {"name": {"type": "String"}}},
   "walkStepBills": "Recurring payments",
   "@walkStepBills": {"description": "The walkthrough band's step names, across its top: bills paid on a set date."},
   "walkStepDebts": "Credit cards and loans",
@@ -13211,8 +13331,6 @@
   "@walkAssignWait": {"description": "Walkthrough band, the assign step, before any money is there to give out. date is the next payday.", "placeholders": {"date": {"type": "String"}}},
   "walkAssignNoPay": "When money comes in, Fill categories, below, gives each category its money.",
   "@walkAssignNoPay": {"description": "Walkthrough band, the assign step, before any money is there and with no regular income."},
-  "setupHadMore": "That’s {amount} more than your accounts hold today, so your budget would start with money that isn’t there.",
-  "@setupHadMore": {"description": "Setup, Money you have: warning when Some of it is more than the accounts hold. amount is the difference.", "placeholders": {"amount": {"type": "String"}}},
   "phoneWalkAssign": "Now give each category its money: tap one, then Fill category gives it its plan’s amount.",
   "@phoneWalkAssign": {"description": "Phone's walkthrough band, the assign step. Fill category is in a category's open row on the phone, not above."},
   "phoneWalkAssignWait": "Your regular income is due {date}. Then tap a category, and Fill category gives it its money.",
@@ -13271,43 +13389,30 @@
   "@phoneOtherWays": {
     "description": "Phone app, first launch: link under a problem screen reached from Open ledger, back to How do you want to start?"
   },
-  "phoneSetupHadType": "Type how much of it your budget uses.",
-  "@phoneSetupHadType": {
-    "description": "Phone setup, Money you have: under Some of it while its amount is empty."
-  },
   "phoneNoRegularPayToast": "No regular income: the app won’t ask for it. Tap Income on Budget to change this.",
   "@phoneNoRegularPayToast": {
     "description": "Phone app: snack bar after I don't have regular income."
   },
   "setupSaveInQ": "Which currency do you save in?",
   "@setupSaveInQ": {
-    "description": "Setup, Money you have, while the accounts hold more than one currency (#616): the question over a choice per currency."
+    "description": "Setup, Accounts, while they hold more than one currency (#616): the question over a choice per currency."
   },
   "setupSaveInHint": "Your Safety net is kept in it, and your budget counts in it first.",
   "@setupSaveInHint": {
-    "description": "Setup, Money you have: under Which currency do you save in?"
+    "description": "Setup, Accounts: under Which currency do you save in?"
   },
   "setupOverdrawn": "Your accounts are {amount} overdrawn, so your budget starts {amount} short.",
   "@setupOverdrawn": {
-    "description": "Setup, Money you have, in place of All / Some / None when a currency's bank and cash accounts are below zero (#617). {amount} reads ₮400,000.",
+    "description": "Setup, Accounts, under the totals when a currency's bank and cash accounts are below zero (#617). {amount} reads ₮400,000.",
     "placeholders": {
       "amount": {
         "type": "String"
       }
     }
   },
-  "setupMoneyHeadingOn": "The money in your accounts on {date}",
-  "@setupMoneyHeadingOn": {
-    "description": "Setup, Money you have: heading while Balances as of isn't today. {date} reads 10.07.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "setupHadFollows": "Your budget uses what was in your accounts on {start}. Rows you add from {from} to {end} change it.",
   "@setupHadFollows": {
-    "description": "Setup, Money you have, under All of it while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).",
+    "description": "Setup, Accounts, under the totals while Balances as of is before the budget's first day (#618). {start} is the first day (11.01), {from} the day after the balances (10.08), {end} the day before the budget began (10.31).",
     "placeholders": {
       "start": {
         "type": "String"
@@ -13636,27 +13741,6 @@
     "description": "Phone Settings: snack bar after an archived account is shown in Accounts again.",
     "placeholders": {
       "name": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsHadBeforeSetLeft": "Had before the budget: {amount} · Left to assign is now {left}",
-  "@settingsHadBeforeSetLeft": {
-    "description": "Phone Settings: toast after Had before the budget is saved; left is the budget's Not assigned after it, such as ₮2,500,000 or −₮300,000.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "left": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsHadBeforeIn": "Had before the budget, in {currency}",
-  "@settingsHadBeforeIn": {
-    "description": "Phone Settings: the label of Had before the budget when the budget has more than one currency; currency is its code, such as USD.",
-    "placeholders": {
-      "currency": {
         "type": "String"
       }
     }
@@ -14278,21 +14362,6 @@
     "description": "Move to budget's window: the budget it goes into follows its accounts for Had before the budget, so gains what the account held on its first day.",
     "placeholders": {
       "budget": {
-        "type": "String"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "accountMoveHadTyped": "{budget}'s Had before the budget stays {had}, as typed in Settings, though this account held {amount} when {budget} began. Change it in Settings, under Budget, if it should.",
-  "@accountMoveHadTyped": {
-    "description": "Move to budget's window: a budget whose Had before the budget was typed in Settings doesn't follow the move.",
-    "placeholders": {
-      "budget": {
-        "type": "String"
-      },
-      "had": {
         "type": "String"
       },
       "amount": {
@@ -14932,8 +15001,8 @@
   },
   "barsTitle": "Projected Balance*",
   "@barsTitle": {"description": "Ledger, over the bars beside a bank account's balances (the owner's words, 2026-12-25). The star goes with barsNote's."},
-  "barsNote": "*Based on budgeted spending",
-  "@barsNote": {"description": "Ledger, small, under the bars: what barsTitle's star says (the owner's words, 2026-12-25)."},
+  "barsNote": "*Based on budgeted spending. Assumes all “As needed” money is spent.",
+  "@barsNote": {"description": "Ledger, small, under the bars: what barsTitle's star says (the owner's words, 2026-12-25 and 2026-12-26). As needed is planTypeDay's."},
   "barsAheadMonths": "{count, plural, =1{1 month} other{{count} months}}",
   "@barsAheadMonths": {"description": "Ledger, how far ahead the bars look, in a dropdown.", "placeholders": {"count": {"type": "int"}}},
   "barsAheadYear": "1 year",
