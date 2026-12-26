@@ -1,5 +1,6 @@
 import '../domain/ledger.dart';
 import '../domain/money.dart';
+import 'forecast_words.dart' show namesSaid;
 import 'data_words.dart';
 import 'language.dart';
 
@@ -84,9 +85,7 @@ List<Say> deleteWarnings(AccountInfo a, int balance, AccountDeletePreview p) {
   };
   final Say? used = p.usedBy.isEmpty
       ? null
-      : (t) => t.setupDeleteUsedBy(
-          '${p.usedBy.take(3).join(', ')}${p.usedBy.length > 3 ? ', …' : ''}',
-        );
+      : (t) => t.setupDeleteUsedBy(namesSaid(t, p.usedBy));
   return [rows, ?worth, ?used, ?keptLine, ?pendingLine];
 }
 

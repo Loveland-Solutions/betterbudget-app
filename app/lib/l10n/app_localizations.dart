@@ -4186,7 +4186,7 @@ abstract class Words {
   /// **'Net worth goes up by {amount}, since what you owe on it is no longer counted.'**
   String setupWorthUpOwed(String amount);
 
-  /// Delete-account warning: up to three names, comma-separated: the pay that goes into the account and the categories paid from it.
+  /// Delete-account warning: names, as planNamesMore cuts them short: the pay that goes into the account and the categories paid from it.
   ///
   /// In en, this message translates to:
   /// **'Used by: {list}.'**

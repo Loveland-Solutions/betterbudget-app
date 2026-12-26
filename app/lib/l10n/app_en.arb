@@ -4416,7 +4416,7 @@
   },
   "setupDeleteUsedBy": "Used by: {list}.",
   "@setupDeleteUsedBy": {
-    "description": "Delete-account warning: up to three names, comma-separated: the pay that goes into the account and the categories paid from it.",
+    "description": "Delete-account warning: names, as planNamesMore cuts them short: the pay that goes into the account and the categories paid from it.",
     "placeholders": {
       "list": {
         "type": "String"
