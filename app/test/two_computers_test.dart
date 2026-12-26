@@ -1965,6 +1965,127 @@ void main() {
       expect(await before.cloud.computerId(), id);
     });
 
+    /// The Mac and the laptop agree on Monday evening, with the folder's
+    /// ledger written once a day as the app does. On Tuesday both buy
+    /// something: the ledger there is the one from Monday.
+    Future<List<int>> dayOldLedger() async {
+      await agree();
+      mac.cloud.ledgerEvery = laptop.cloud.ledgerEvery = const Duration(
+        days: 1,
+      );
+      final mondays = await folderLedger().readAsBytes();
+      await mac.spend('Nomin', tuesday);
+      await mac.cloud.check(tuesday, fresh: true);
+      await laptop.spend('E-Mart', tuesday);
+      await settle(laptop, tuesday);
+      await settle(mac, tuesday);
+      expect(await folderLedger().readAsBytes(), mondays);
+      return mondays;
+    }
+
+    Future<Map<int, int>> balances(_Computer on) async {
+      final ledger = await on.db.loadLedger();
+      final sums = <int, int>{};
+      for (final t in ledger.txns) {
+        for (final e in t.entries) {
+          sums[e.accountId] = (sums[e.accountId] ?? 0) + e.amount;
+        }
+      }
+      return sums;
+    }
+
+    test('between two daily ledgers a change is on the other computer at its '
+        'next look (#865)', () async {
+      await dayOldLedger();
+      expect(await laptop.payees(), containsAll(['Nomin', 'E-Mart']));
+      expect(await mac.payees(), containsAll(['Nomin', 'E-Mart']));
+      expect(await balances(mac), await balances(laptop));
+    });
+
+    test('the folder’s ledger is written again after a day, not before, and '
+        'not when nothing changed (#865)', () async {
+      final mondays = await dayOldLedger();
+      final evening = monday.add(const Duration(hours: 23));
+      await mac.cloud.check(evening, fresh: true);
+      expect(await folderLedger().readAsBytes(), mondays);
+      final next = monday.add(const Duration(days: 1, minutes: 1));
+      await mac.cloud.check(next, fresh: true);
+      final written = await folderLedger().readAsBytes();
+      expect(written, isNot(mondays));
+      expect(
+        (await lookAtLedger(folderLedger(), null)).digest,
+        (await mac.db.sealState()).digest,
+      );
+      // Both take each other's vector in, then days go by with nothing new.
+      for (var day = 2; day < 5; day++) {
+        for (final c in [laptop, mac]) {
+          await settle(c, monday.add(Duration(days: day)));
+        }
+      }
+      final still = await folderLedger().readAsBytes();
+      for (var day = 5; day < 9; day++) {
+        for (final c in [laptop, mac]) {
+          await settle(c, monday.add(Duration(days: day)));
+        }
+      }
+      expect(await folderLedger().readAsBytes(), still);
+    });
+
+    test('a computer set up from a day-old ledger has today’s purchases and '
+        'the same balances, and is asked nothing (#865)', () async {
+      await dayOldLedger();
+      final again = await setUpAgain('a-third-machine', 'third');
+      again.cloud.ledgerEvery = const Duration(days: 1);
+      expect(await again.payees(), isNot(contains('Nomin')));
+      await again.cloud.keepIn(drive.path, tuesday);
+      await settle(again, tuesday);
+      expect(again.cloud.value.standing, FolderStanding.ok);
+      expect(await again.payees(), containsAll(['Nomin', 'E-Mart']));
+      expect(await balances(again), await balances(mac));
+      expect(
+        (await again.db.sealState()).digest,
+        (await mac.db.sealState()).digest,
+      );
+    });
+
+    test('one set up from a day-old ledger before a list of changes has '
+        'arrived catches up when it does (#865)', () async {
+      await dayOldLedger();
+      final macs = File(
+        '${drive.path}/${changeFileName(await mac.cloud.computerId())}',
+      );
+      final aside = await macs.rename('${root.path}/aside');
+      final again = await setUpAgain('a-third-machine', 'third');
+      again.cloud.ledgerEvery = const Duration(days: 1);
+      await again.cloud.keepIn(drive.path, tuesday);
+      await settle(again, tuesday);
+      await again.spend('Shangri-La', tuesday);
+      await settle(again, tuesday);
+      await aside.rename(macs.path);
+      await allTheSame([again, mac, laptop], ['Nomin', 'E-Mart', 'Shangri-La']);
+      expect(await balances(again), await balances(mac));
+    });
+
+    test('one away for ten days, with a ledger there newer than what it '
+        'last saw but a day old, is asked nothing (#865)', () async {
+      await agree();
+      mac.cloud.ledgerEvery = laptop.cloud.ledgerEvery = const Duration(
+        days: 1,
+      );
+      for (var day = 1; day < 10; day++) {
+        final at = monday.add(Duration(days: day, hours: day % 3));
+        await mac.spend('Nomin $day', at);
+        await settle(mac, at);
+      }
+      final back = monday.add(const Duration(days: 10));
+      await laptop.spend('E-Mart', back);
+      await settle(laptop, back);
+      expect(laptop.cloud.value.standing, FolderStanding.ok);
+      await settle(mac, back);
+      expect(await balances(laptop), await balances(mac));
+      expect(await laptop.payees(), containsAll(['Nomin 9', 'E-Mart']));
+    });
+
     /// All three hold "Shop"; the Mac does [macDoes] to it, cuts its log and
     /// is shut; the phone, which hasn't looked, does [phoneDoes]; the laptop
     /// takes the phone's file before the Mac's reaches it.

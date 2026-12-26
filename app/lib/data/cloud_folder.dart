@@ -345,7 +345,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// written over it (#865). The change files carry every change right away;
   /// the ledger is for a new device, one that was away, and cutting the log,
   /// and none of those needs the last hours in it.
-  final Duration ledgerEvery;
+  Duration ledgerEvery;
 
   /// How long after the last change the ledger is written: a run of edits
   /// makes one write, not one each.
