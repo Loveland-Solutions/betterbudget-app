@@ -341,6 +341,47 @@ void main() {
     expect(find.byKey(const ValueKey('beside-assigned-h')), findsNothing);
   });
 
+  testWidgets('a reconcile adjustment is a line in the sum (#902)', (
+    tester,
+  ) async {
+    final data = (await tester.runAsync(() async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await seedDemoIfEmpty(db, phoneNow);
+      final bank = (await db.loadLedger()).accounts.values.firstWhere(
+        (a) => a.name == 'TDB Checking',
+      );
+      final cleared = (await db.loadLedger()).summaryFor(bank.id).cleared;
+      final food = (await db.loadLedger()).categories.firstWhere(
+        (c) => c.name == 'Groceries',
+      );
+      await db.setBudgetAmount(
+        food.id,
+        DateTime(2026, 10),
+        DateTime(2026, 10, 31),
+        60000000,
+      );
+      await db.reconcile(
+        accountId: bank.id,
+        statementDate: phoneNow,
+        today: phoneNow,
+        balance: cleared - 20000000,
+        adjust: true,
+      );
+      final data = await db.loadLedger();
+      await db.close();
+      return data;
+    }))!;
+    await pumpPhone(
+      tester,
+      snapshot: snapshotOf(data, today: phoneNow, madeAt: phoneNow),
+    );
+    await toBudget(tester);
+    await tester.tap(find.byKey(const ValueKey('sum-line')));
+    await tester.pumpAndSettle();
+    expect(find.text('Balance adjustments'), findsOneWidget);
+    expect(find.text('₮200,000'), findsOneWidget);
+  });
+
   testWidgets('Budget opens with the sum, the computer\'s terms with their '
       'signs, above the step and the categories (#528)', (tester) async {
     final (data, _) = await stepLedger(tester);

@@ -10974,7 +10974,24 @@ the payment off Left to assign and giving Food its money back.
 
 - Food, Left to assign, Reports and a payment category stay as they were before the card
   was deleted (`LedgerData.paidOffCards`). Its rows show nowhere, as before.
-- Only a card that owed nothing, with something bought on it. A row deleted by itself
-  before the card stays deleted: a card and its rows are marked at one moment.
+- Only a card with something bought on it that a bank or cash account still here paid
+  off. One deleted as a mistake (a second copy, or a bank account set up as a card)
+  counts nowhere, and so does one whose bank was deleted too, for what that held left the
+  budget. A row deleted by itself before the card stays deleted: a card and its rows are
+  marked at one moment.
+- The total over a category's rows on Ledger adds up the rows it shows.
 - Budgets where such a card was deleted earlier change when the new version opens. The
   question said so.
+
+## Left to assign follows a reconcile adjustment (2026-12-26, #902)
+
+The account said ₮1,000,000, the bank ₮800,000, and "Take ₮200,000 off the balance and
+lock" left ₮1,000,000 to assign. The owner: "agreed" that it says ₮800,000. **Turned
+down:** a loan's money going straight into a category, so that stays as it was.
+
+- It is neither spent nor income, so Reports leaves it out. The phone's sum has a line
+  for it, in the word the row already has: Balance adjustments.
+- On a credit card, one that owes more counts as if bought. One that owes less takes off
+  the debt from before the budget first, which was never counted, then gives money back.
+  A long loan's changes nothing.
+- One dated before the budget began was already in what the accounts held then.
