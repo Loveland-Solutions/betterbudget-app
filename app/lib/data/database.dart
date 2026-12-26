@@ -557,9 +557,12 @@ typedef SplitPart = ({int categoryId, int amount});
 
 /// Everything needed to put a transaction back exactly as it was (undo).
 class TxnSnapshot {
-  const TxnSnapshot(this.header, this.entries);
+  const TxnSnapshot(this.header, this.entries, {this.payday});
   final TransactionRow header;
   final List<EntryRow> entries;
+
+  /// The payday kept for it, when it's dated far from its day.
+  final String? payday;
 }
 
 /// What [AppDatabase.moveToAccount] changed: one entry's account, and its
@@ -4005,6 +4008,7 @@ class AppDatabase extends _$AppDatabase {
     await (select(
       entries,
     )..where((e) => e.transactionId.equals(transactionId))).get(),
+    payday: await preference(incomePaydayKey(transactionId)),
   );
 
   /// Puts back what an edit or a confirm changed: the header, and each
@@ -4087,6 +4091,11 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
       if (n == 0) await into(entries).insert(e);
+    }
+    // The day the app kept goes back with the date. One the person said, of a
+    // paycheck typed by hand, isn't the edit's to change.
+    if (s.header.madeHow == MadeHow.scheduled) {
+      await setPreference(incomePaydayKey(s.header.id), s.payday);
     }
     await _assertBalanced(s.header.id);
   });
@@ -4468,13 +4477,17 @@ class AppDatabase extends _$AppDatabase {
     final id = header.payScheduleId;
     if (id == null || !header.scheduled) return;
     final key = incomePaydayKey(header.id);
-    if (await preference(key) != null) return;
+    final kept = await preference(key);
+    // The payday a paycheck typed by hand is was the person's answer.
+    if (kept != null && header.madeHow != MadeHow.scheduled) return;
     final p = await _livePaySchedule(id);
     if (p == null) return;
     final on = dateOnly(to);
-    final own = p.plannedFor(parseDateKey(header.date), paid: was);
+    final own = kept != null
+        ? p.plannedFor(parseDateKey(kept))
+        : p.plannedFor(parseDateKey(header.date), paid: was);
     final near = p.plannedFor(on, paid: amount ?? was);
-    if (near == own) return;
+    if (near == own) return setPreference(key, null);
     if (stays && near == on) {
       final said = await _saidPaydays();
       final others =
@@ -4488,7 +4501,7 @@ class AppDatabase extends _$AppDatabase {
       if (!others.any(
         (t) => p.plannedFor(said[t.id] ?? parseDateKey(t.date)) == on,
       )) {
-        return;
+        return setPreference(key, null);
       }
     }
     await setPreference(key, dateKey(own));
@@ -8041,7 +8054,13 @@ class AppDatabase extends _$AppDatabase {
                     t.date.isBiggerOrEqualValue(dateKey(dateOnly(today))),
               ))
               .get())
-        if (!said.containsKey(x.id) || x.madeHow == MadeHow.scheduled) x.id,
+        // One kept for a payday gone by is late pay: still to come.
+        if (switch (said[x.id]) {
+          null => true,
+          final day =>
+            x.madeHow == MadeHow.scheduled && !day.isBefore(dateOnly(today)),
+        })
+          x.id,
     ];
     await _dropPaydays(ids);
     return ids;
@@ -11576,10 +11595,6 @@ class AppDatabase extends _$AppDatabase {
           transactions,
         )..where((t) => t.id.equals(m.transactionId))).getSingle();
         await _keepBill(header, to);
-        final mine = await (select(
-          entries,
-        )..where((e) => e.id.equals(m.entryId))).getSingle();
-        await _keepPayday(header, to, was: mine.amountMinor);
       }
       await (update(
         transactions,

@@ -590,5 +590,74 @@ void main() {
       await db.ensurePaydays(early, only: pay);
       expect(await scheduled(), [dec]);
     });
+
+    Future<void> move(DateTime to, DateTime today) => db.editTransaction(
+      transactionId: waiting.txnId,
+      accountId: checking,
+      date: to,
+      today: today,
+    );
+    Future<List<DateTime>> forecast(DateTime until) async {
+      final data = await load();
+      return [
+        for (final r in projectScheduled(
+          data.registerFor(checking).scheduled,
+          until: until,
+          payById: data.payScheduleById,
+          planOf: (id) => data.plans[id],
+          said: (id) => saidPayday(data.prefs, id),
+          pays: data.paySchedules,
+        ))
+          r.date,
+      ];
+    }
+
+    final jan = DateTime(2027, 1, 25);
+
+    test('moved ahead and then onto the next payday, it is that one', () async {
+      final today = DateTime(2026, 10, 26);
+      await move(early, today);
+      final ahead = await db.snapshot(waiting.txnId);
+      await move(dec, today);
+      expect(await forecast(jan), [jan]);
+      final onDec = await db.snapshot(waiting.txnId);
+
+      // Undone it is November's again, and redone December's.
+      await db.restoreSnapshot(ahead);
+      expect(saidPayday((await load()).prefs, waiting.txnId), nov);
+      await db.restoreSnapshot(onDec);
+      expect(await forecast(jan), [jan]);
+      await confirm(dec);
+      await db.ensurePaydays(dec, only: pay);
+      expect(await scheduled(), [jan]);
+    });
+
+    test('an undone confirm leaves no day behind', () async {
+      final before = await db.snapshot(waiting.txnId);
+      await confirm(early);
+      final after = await db.snapshot(waiting.txnId);
+      await db.restoreSnapshot(before);
+      expect(saidPayday((await load()).prefs, waiting.txnId), isNull);
+      await db.restoreSnapshot(after);
+      expect(saidPayday((await load()).prefs, waiting.txnId), nov);
+    });
+
+    test('late pay still to come stays when the pay is changed', () async {
+      final late = DateTime(2026, 12, 12);
+      await move(late, nov);
+      final today = DateTime(2026, 12);
+      await db.ensurePaydays(today, only: pay);
+      expect(await scheduled(), unorderedEquals([late, dec]));
+      await db.savePaySchedule(
+        id: pay,
+        accountId: checking,
+        payee: 'Altan Gadas',
+        amount: 210000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        today: today,
+      );
+      expect(await scheduled(), unorderedEquals([late, dec]));
+    });
   });
 }
