@@ -1735,22 +1735,6 @@ class LedgerData {
     holdCurrencies: _viewOf == null,
   ).._carry(this);
 
-  /// This ledger with only [txns] for its rows.
-  LedgerData withTxns(List<TxnData> txns) => LedgerData(
-    accounts: accounts.values.toList(),
-    txns: txns,
-    reconciliations: reconciliations,
-    paySchedules: paySchedules,
-    payeeRules: payeeRules,
-    stoppedPaySchedules: stoppedPaySchedules,
-    prefs: prefs,
-    budgetAmounts: budgetAmounts,
-    paidFrom: paidFrom,
-    plans: plans.values.toList(),
-    otherBudgets: _others,
-    holdCurrencies: _viewOf == null,
-  ).._carry(this);
-
   /// This ledger with [more] among its settings: what one of them would do
   /// before it's saved.
   LedgerData withPrefs(Map<String, String> more) => LedgerData(
@@ -2213,7 +2197,7 @@ class LedgerData {
   }
 
   /// What the rows dated on or before [through] and not cleared yet come
-  /// to: the first thing to look at when a statement doesn't match.
+  /// to, money in and out added up as amounts: the first thing to look at when a statement doesn't match.
   int unclearedThrough(int accountId, DateTime through) {
     final end = dateOnly(through);
     var sum = 0;
@@ -2221,7 +2205,7 @@ class LedgerData {
       if (t.scheduled || t.date.isAfter(end)) continue;
       for (final e in t.entries) {
         if (e.accountId == accountId && e.cleared == Cleared.uncleared) {
-          sum += e.amount;
+          sum += e.amount.abs();
         }
       }
     }

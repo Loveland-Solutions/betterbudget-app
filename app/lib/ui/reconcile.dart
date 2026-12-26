@@ -294,7 +294,7 @@ class ReconcilePanel extends StatelessWidget {
                   child: Text(
                     switch (c.hint) {
                       null when c.uncleared != 0 => t.rowsHintUncleared(
-                        money(c.uncleared.abs()),
+                        money(c.uncleared),
                       ),
                       null => t.rowsHintClearRows,
                       final h => switch (h.cause) {

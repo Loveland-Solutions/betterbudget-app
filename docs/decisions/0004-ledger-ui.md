@@ -10960,7 +10960,7 @@ to fix first: "Fix them, and payments already waiting".
 - **Undo on another page is that page's (#907).** With the empty next row left open on
   Ledger, ⌘Z in a field elsewhere deleted the last transaction.
 
-## The second round of people using the app (owner, 2026-12-26, #922, #925, #929, #908, #911, #369)
+## The second round of people using the app (owner, 2026-12-26, #922, #929, #908, #911, #369)
 
 The owner answered one list of questions. What they said yes to, and how it's built:
 
@@ -10973,18 +10973,18 @@ The owner answered one list of questions. What they said yes to, and how it's bu
   other, what the period needs comes before payments due after it ends. ₮800,000 fills
   December's rent and food before January's rent. A Can wait category still comes after
   every Must have.
-- **A card or loan that owes nothing gives its money back (#925).** On the day it reaches
-  ₮0, what its category holds goes to Left to assign, and its payments leave Budget, Ledger
-  and Projected Balance until it owes again. Nothing is written: it is worked out from the
-  transactions, so an Undo or a later purchase brings the payments back, and months gone by
-  read the same rule. A debt that never owed anything isn't one that was paid off. What the
-  category was overspent by is still asked for.
+- **A card that's paid off gives its money back (#925): a yes, not built yet.** A first
+  try, worked out from the day the card reached ₮0, was taken out after the reviews: with
+  interest left off, a loan reads ₮0 while the bank is still owed, and a card used again
+  the same month took back what was assigned for it.
 - **Rent asking for two months says why (#911):** "₮600,000 for December and ₮600,000 for
   January" before the Assigned figure, or "₮600,000 Dec + ₮600,000 Jan" where there is
   less room, only while something is still to set aside.
 - **Reconcile says what isn't cleared (#908):** "₮990,000 of your transactions aren’t
   cleared yet. If the bank shows them, mark them cleared first.", in the place of "Clear
   the rows your bank shows", when no one transaction explains the difference.
+  Money in and money out are added up as amounts, so the figure is never ₮0 or less than
+  what waits.
 - **A deleted account is said to be deleted**, not archived, and the window that asks
   before deleting names the pay and categories that use it.
 - **The phone's add button goes while a transaction is open for editing.** While

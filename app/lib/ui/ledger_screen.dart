@@ -40,7 +40,6 @@ import '../domain/forecast_bars.dart';
 import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
-import '../domain/paid_off.dart';
 import '../domain/pay.dart';
 import '../domain/payee_offers.dart';
 import '../domain/payee_rules.dart';
@@ -1075,8 +1074,7 @@ class _LedgerScreenState extends State<LedgerScreen>
               .then((_) => _splitOldMonths().catchError((Object _) {}))
               .then((_) => _correctHadBefore())
               .then(_sayAfterFrame),
-        ).asyncExpand((_) => db.watchLedger()).map((loaded) {
-          final data = withoutPaidOffPayments(loaded);
+        ).asyncExpand((_) => db.watchLedger()).map((data) {
           _ensureSafetyNet(data);
           _keepReached(data);
           // The first look isn't a change; [CloudFolder.load] copies at launch.

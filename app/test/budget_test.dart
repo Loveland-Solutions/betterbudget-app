@@ -4,7 +4,6 @@ import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/budget.dart';
 import 'package:betterbudget/domain/budget_amounts.dart';
 import 'package:betterbudget/domain/ledger.dart';
-import 'package:betterbudget/domain/paid_off.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/phone.dart';
@@ -625,97 +624,11 @@ void main() {
     );
     final b = of(d, oct);
     expect(b.lines[food]!.spent, 8800000);
-    // The payment is money already counted in Groceries, and the card owes
-    // nothing: what was given to the payment category goes back (#925).
+    // The payment is money already counted in Groceries: what was given to
+    // the payment category is still there to move back.
     expect(b.lines[housing]!.spent, 0);
-    expect(b.lines[housing]!.left, 0);
-    expect(b.notAssigned, 200000000 - 90000000);
-  });
-
-  group('a card that owes nothing (owner, 2026-12-26, #925)', () {
-    // The Visa owed ₮860,000. ₮1,000,000 was given to its payment, and
-    // ₮860,000 paid it off on 10.15.
-    LedgerData paidOff({
-      int paid = 86000000,
-      int given = 100000000,
-      List<TxnData> more = const [],
-      bool planned = true,
-    }) => ledger(
-      amounts: [put(housing, oct.start, given)],
-      plans: [
-        if (planned)
-          CategoryPlan(
-            categoryId: housing,
-            kind: PlanKind.byDate,
-            amount: 30000000,
-            start: oct.start,
-            due: DateTime(2026, 10, 28),
-            everyMonths: 1,
-          ),
-      ],
-      rows: [
-        move(DateTime(2026, 10, 1), salary, checking, 200000000),
-        move(DateTime(2026, 10, 15), checking, visa, paid),
-        move(
-          DateTime(2026, 11, 28),
-          checking,
-          visa,
-          30000000,
-          scheduled: true,
-          plan: housing,
-        ),
-        ...more,
-      ],
-      prefs: {'${BudgetKeys.loanPrefix}$visa': '$housing'},
-    );
-
-    test('what its category holds goes back, and no more is asked', () {
-      for (final planned in [true, false]) {
-        final d = paidOff(planned: planned);
-        final o = of(d, oct), n = of(d, nov);
-        expect((o.lines[housing]!.left, o.notAssigned), (0, 114000000));
-        expect(o.lines[housing]!.toAssign, 0);
-        expect((n.lines[housing]!.left, n.notAssigned), (0, 114000000));
-        expect(n.lines[housing]!.toAssign, 0);
-      }
-    });
-
-    test('while it still owes, nothing changes', () {
-      final d = paidOff(paid: 80000000);
-      final o = of(d, oct);
-      expect((o.lines[housing]!.left, o.notAssigned), (20000000, 100000000));
-      expect(withoutPaidOffPayments(d).txns.length, d.txns.length);
-    });
-
-    test('its payments wait until it owes again', () {
-      bool waits(LedgerData d) =>
-          withoutPaidOffPayments(d).txns.any((t) => t.scheduled);
-      expect(waits(paidOff()), isFalse);
-      final again = paidOff(
-        more: [move(DateTime(2026, 10, 18), visa, food, 5000000)],
-      );
-      expect(waits(again), isTrue);
-      // What went back stays back, and the payment is asked for again.
-      expect(of(again, oct).lines[housing]!.left, 0);
-      expect(of(again, nov).lines[housing]!.toAssign, 30000000);
-    });
-
-    test('what it was overspent by is still asked for', () {
-      final d = paidOff(given: 10000000);
-      expect(of(d, oct).lines[housing]!.left, -76000000);
-      expect(of(d, nov).lines[housing]!.toAssign, 76000000);
-    });
-
-    test('a debt that never owed anything is not paid off', () {
-      final d = ledger(
-        more: [acct(70, 'Loan', AccountType.liability)],
-        prefs: {'${BudgetKeys.loanPrefix}70': '$housing'},
-        rows: [move(DateTime(2026, 10, 5), checking, 70, 5000000)],
-      );
-      final off = paidOffDays(d, [70]);
-      expect(off.days, isEmpty);
-      expect(off.now, isFalse);
-    });
+    expect(b.lines[housing]!.left, 8800000);
+    expect(b.notAssigned, 200000000 - 90000000 - 8800000);
   });
 
   // Exchanged money is gone from one currency and come into the other
@@ -2845,6 +2758,92 @@ void main() {
       test('with no payment waiting, nothing old is asked for', () {
         expect(line().plan!.owed, 0);
       });
+    });
+
+    group('a payment not every month, late and paid for later (#922)', () {
+      const pay = PaySchedule(
+        id: 1,
+        categoryId: salary,
+        accountId: checking,
+        amount: 100000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        weekend: PayWeekend.keep,
+      );
+      // Every 3 months: 10.22 was September's to set aside, 1.22 is
+      // December's.
+      final school = plan(
+        housing,
+        PlanKind.byDate,
+        60000000,
+        due: DateTime(2026, 7, 22),
+        every: 3,
+        start: DateTime(2026, 7, 1),
+      );
+      TxnData bill({required bool scheduled, DateTime? on}) => move(
+        on ?? DateTime(2026, 10, 22),
+        checking,
+        housing,
+        60000000,
+        scheduled: scheduled,
+        plan: housing,
+      );
+      LedgerData d(int october, {required bool paid}) => ledger(
+        plans: [school],
+        pay: const [pay],
+        amounts: [
+          // The budget began in July.
+          put(food, DateTime(2026, 7, 1), 100),
+          put(housing, oct.start, october),
+        ],
+        rows: [bill(scheduled: !paid)],
+      );
+      test('what October gave is the late one’s first', () {
+        final o = of(d(0, paid: true), oct).lines[housing]!.plan!;
+        expect((o.owed, o.planned), (60000000, 80000000));
+        // All of it assigned: November has the next one's part to find.
+        final n = of(d(80000000, paid: true), nov).lines[housing]!.plan!;
+        expect((n.owed, n.planned), (0, 20000000));
+        // Half of the late one: the rest is still to find.
+        final h = of(d(30000000, paid: true), nov).lines[housing]!.plan!;
+        expect((h.owed, h.planned), (30000000, 60000000));
+      });
+    });
+
+    test('a card’s late payment for what was counted when bought lacks '
+        'nothing (#922)', () {
+      const pay = PaySchedule(
+        id: 1,
+        categoryId: salary,
+        accountId: checking,
+        amount: 100000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        weekend: PayWeekend.keep,
+      );
+      final d = ledger(
+        plans: [
+          plan(
+            housing,
+            PlanKind.byDate,
+            30000000,
+            due: DateTime(2026, 9, 22),
+            every: 1,
+            start: DateTime(2026, 9, 1),
+          ),
+        ],
+        pay: const [pay],
+        amounts: [put(food, DateTime(2026, 9, 1), 100)],
+        prefs: {'${BudgetKeys.loanPrefix}$visa': '$housing'},
+        rows: [
+          // What it owed from before, paid in September.
+          move(DateTime(2026, 9, 5), checking, visa, 86000000),
+          move(DateTime(2026, 9, 6), visa, food, 90000000),
+          move(DateTime(2026, 10, 22), checking, visa, 30000000, plan: housing),
+        ],
+      );
+      final l = of(d, oct).lines[housing]!;
+      expect((l.spent, l.plan!.owed), (0, 0));
     });
 
     test('Fill categories gives what this month needs before next month’s '
