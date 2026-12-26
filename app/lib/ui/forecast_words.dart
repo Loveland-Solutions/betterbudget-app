@@ -274,3 +274,25 @@ List<({String key, String says, RegisterRow? row})> barNotes(
       ),
   ];
 }
+
+/// The month each bar is for: [short], its name under or beside it, and
+/// [long], as it is said. One that is in the view twice says its year (owner,
+/// 2026-12-26, #874: "have the years on both").
+List<({String short, String long, bool year})> barMonths(
+  Words t,
+  List<ForecastBar> view,
+) {
+  final names = t.monthShortNames.split('|');
+  return [
+    for (final b in view)
+      if (b.month case final m?)
+        if (view.where((o) => o.month?.month == m.month).length > 1)
+          (
+            short: t.planMonthYear(names[m.month - 1], '${m.year}'),
+            long: t.planMonthYear(monthName(t, m.month), '${m.year}'),
+            year: true,
+          )
+        else
+          (short: names[m.month - 1], long: monthName(t, m.month), year: false),
+  ];
+}
