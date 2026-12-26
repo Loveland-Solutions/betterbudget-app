@@ -330,6 +330,9 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       expect(cloud.value.copiedAt, later);
+      // The time shows before the last files are put away: wait for those too,
+      // or the test's folder can't be deleted (GitHub's Windows).
+      await cloud.check(later);
       cloud.dispose();
     });
 

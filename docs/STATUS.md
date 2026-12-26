@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-26** · version 0.211.1 · schema v29 · 2047 tests pass
+**Last updated: 2026-12-26** · version 0.212.0 · schema v29 · 2144 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -16,7 +16,7 @@ not for reading unless the owner asks.
 
 Money moves only between accounts in one currency (#926, 0.211.0, the owner's pick, 2026-12-26; ADR 0004, "Money moves only within one currency"): one already scheduled between currencies becomes two unrelated rows, and past ones stay. Next: the owner uses it.
 
-Income typed by hand is asked about (#877, 0.209.0, the owner's pick, 2026-12-26): "Is this your expected paycheck, or extra money?", with **Extra money** and **Expected paycheck, 09.25** in place of Add, or of Save on the phone. The paycheck takes its payday's place and is counted once; extra money is counted on top and still says who it's from. A row marked as Income is asked about too, and income typed ahead earlier once, on its row (ADR 0004, "Expected paycheck, or extra money?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
+Income typed by hand is asked about (#877, 0.209.0, the owner's pick, 2026-12-26): "Is this your expected paycheck, or extra money?", with **Extra money** and **Expected paycheck, 09.25** in place of Add, or of Save on the phone. The paycheck takes its payday's place and is counted once; extra money is counted on top and still says who it's from. A row marked as Income is asked about too, and income typed ahead earlier once, on its row; since 0.212.0 (#900, #923) also income in a bank file, the phone can change an answer, and nothing is expected before First payday (ADR 0004, "Expected paycheck, or extra money?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
 With its storage full, a phone says over Save that the transaction, count or category wasn't saved, and what was typed stays to try again (#298, 0.207.3, 2026-12-25; ADR 0004, "A phone with full storage says the entry wasn't saved"). Next: the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 

@@ -820,7 +820,7 @@ class WordsEn extends Words {
       'category': 'This category wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.',
       'undo': 'The entry is still saved: it couldn’t be undone because the phone’s storage is full. Keep the app open, free up some space, then try again.',
       'removal': 'This wasn’t deleted because the phone’s storage is full. Keep the app open, free up some space, then try again.',
-      'other': 'This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then tap Save again.',
+      'other': 'This transaction wasn’t saved because the phone’s storage is full. Keep the app open, free up some space, then try again.',
     });
     return '$_temp0';
   }
@@ -832,7 +832,7 @@ class WordsEn extends Words {
       'category': 'This category wasn’t saved because the phone couldn’t store it. Try again.',
       'undo': 'The entry is still saved: it couldn’t be undone because the phone couldn’t store the change. Try again.',
       'removal': 'This wasn’t deleted because the phone couldn’t store the change. Try again.',
-      'other': 'This transaction wasn’t saved because the phone couldn’t store it. Tap Save again.',
+      'other': 'This transaction wasn’t saved because the phone couldn’t store it. Try again.',
     });
     return '$_temp0';
   }
