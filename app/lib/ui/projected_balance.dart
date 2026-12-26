@@ -417,15 +417,44 @@ class _Chart extends StatelessWidget {
         placed[i] = at;
       }
 
-      final months = bars.first.month != null;
-      String under(ForecastBar b) => months
-          ? t.monthShortNames.split('|')[b.month!.month - 1]
-          : shortDate(b.to);
+      final months = bars.first.month != null ? barMonths(t, bars) : null;
+      String under(int i) => months?[i].short ?? shortDate(bars[i].to);
       final dateStyle = onest(13, tabular: true);
+      final wides = [for (var i = 0; i < n; i++) wide(under(i), dateStyle)];
       // Every second or third one where they'd run into each other.
-      final widest = [for (final b in bars) wide(under(b), dateStyle)]
-          .reduce(max);
+      final yearly = months?.any((m) => m.year) ?? false;
+      final widest = [
+        for (var i = 0; i < n; i++)
+          if (!(months?[i].year ?? false)) wides[i],
+      ].fold(0.0, max);
       final every = max(1, ((widest + 6) / each).ceil());
+      // Where each one under a bar begins. With years, which are wider than
+      // a bar, the two ends come first and stay within the chart, and one
+      // with no room beside those already there is left out.
+      final named = <int, double>{};
+      for (final i in {
+        if (yearly) ...{0, n - 1},
+        for (var i = 0; i < n; i += every) i,
+      }) {
+        final middle = i * each + (each - wides[i]) / 2;
+        var x = middle;
+        if (yearly) {
+          x = min(max(0.0, x), max(0.0, width - wides[i]));
+          bool meets(int o) =>
+              x < named[o]! + wides[o] + 6 && named[o]! < x + wides[i] + 6;
+          // A few pixels off its bar's middle, before it is left out.
+          for (final o in named.keys.where(meets).toList()) {
+            x = named[o]! < x
+                ? named[o]! + wides[o] + 6
+                : named[o]! - wides[i] - 6;
+          }
+          if ((x - middle).abs() > 8 && i != 0 && i != n - 1 ||
+              named.keys.any(meets)) {
+            continue;
+          }
+        }
+        named[i] = x;
+      }
 
       Widget column(int i) {
         final b = bars[i];
@@ -438,8 +467,8 @@ class _Chart extends StatelessWidget {
           top: 0,
           bottom: 0,
           child: Tooltip(
-            message: months
-                ? t.barsLowestIn(monthName(t, b.month!.month), says[i])
+            message: months != null
+                ? t.barsLowestIn(months[i].long, says[i])
                 : t.barsLeftOnAmount(barDay(t, b.to, today), says[i]),
             child: Hoverable(
               key: ValueKey('forecast-pick-$i'),
@@ -454,6 +483,8 @@ class _Chart extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Stack(
+                  // A year goes past its bar's own width.
+                  clipBehavior: Clip.none,
                   children: [
                     Positioned(
                       left: (each - barWidth) / 2,
@@ -470,17 +501,17 @@ class _Chart extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (i % every == 0)
+                    if (named[i] case final x?)
                       Positioned(
-                        left: 0,
-                        right: 0,
+                        left: x + wides[i] / 2 - (i + 0.5) * each,
+                        width: each,
                         bottom: 0,
                         height: line,
                         child: OverflowBox(
                           minWidth: 0,
                           maxWidth: double.infinity,
                           child: Text(
-                            under(b),
+                            under(i),
                             maxLines: 1,
                             softWrap: false,
                             style: dateStyle.copyWith(
