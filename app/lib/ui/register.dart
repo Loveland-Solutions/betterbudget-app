@@ -324,6 +324,7 @@ Widget rowCategoryMenu({
     currency: r.currency,
     moneyIn: r.amount > 0,
     keepId: r.categoryId,
+    keepTransferId: r.otherAccountId,
     fromAccountId: r.accountId,
   );
   final pays = [
