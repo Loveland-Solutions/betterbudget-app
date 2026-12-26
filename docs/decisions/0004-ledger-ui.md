@@ -10211,7 +10211,8 @@ without asking, then listed for the owner and approved ("approved. build it."). 
   lender that isn't a bank (cards and loans are one type).
 - **No minus stands above "Bank owes you"** once the account balance itself is past what
   was owed: the lines are then the bank's debt to you. While the payment that overpays is
-  uncleared, they stay ₮640,200 − ₮690,200.
+  uncleared, they stay ₮640,200 − ₮690,200. Cleared and Uncleared on the phone's account
+  page follow the same rule (owner, 2026-12-26: "Yes, do it.").
 - **"Never reconciled" has no lock and isn't clickable**: nothing is locked and there are
   no rows to list.
 - **A click on a row's mark lets go of the highlight** that pointing at it lit; it used to
@@ -10936,3 +10937,25 @@ owner picked **First step on Budget** over leaving it out of the first steps:
 - **The Safety net is made when setup ends**, amount or not. A phone with no computer
   only got one when an amount was typed; one set up before gets it when it opens
   (`ensureSafetyNet`).
+
+## What people using the app found, before the release (owner, 2026-12-26, #896)
+
+Agents used the whole app as different people, on made-up money. The owner's pick of what
+to fix first: "Fix them, and payments already waiting".
+
+- **A debt's first payment goes into the debt (#904).** The payment added in the first
+  steps, on the computer or the phone, was scheduled before the card was tied to its
+  category, so confirming it left the debt whole. Tying a category to a card or loan now
+  points its waiting payments at the debt, and changing or clearing "Payments come out
+  of" points them back, as part of the same Undo.
+- **Payments already waiting are corrected** the next time the ledger opens, with nothing
+  said and no Undo, as the person didn't do it. One already confirmed stays as it is, and
+  so does one the person split. A waiting payment filed back under the category by hand
+  goes to the debt again: while the card is tied, its payments go there.
+  Rejected: fixing only payments made from now on.
+- **A month of expenses never counts two months of one bill (#906).** With two rent days
+  before the next pay, Budget asks this month for both, and Savings counted both. Savings
+  counts a bill that comes monthly once, and a weekly or twice-a-month one as many times
+  as a month has.
+- **Undo on another page is that page's (#907).** With the empty next row left open on
+  Ledger, ⌘Z in a field elsewhere deleted the last transaction.
