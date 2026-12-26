@@ -117,7 +117,7 @@ void main() {
     await db.setBudgetAmount(net, september.$1, september.$2, 500000000);
     final said = (await builtUp())!;
     expect(said.amount, 0);
-    expect(said.noAccount, (name: 'Safety net', amount: 500000000));
+    expect(said.noAccount, (id: net, name: 'Safety net', amount: 500000000));
     final savings = data.balanceSheetAccounts
         .firstWhere((a) => a.name == 'Khan Savings')
         .id;

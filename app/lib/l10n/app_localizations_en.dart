@@ -10674,7 +10674,8 @@ class WordsEn extends Words {
   String get barsTitle => 'Projected Balance*';
 
   @override
-  String get barsNote => '*Based on budgeted spending';
+  String get barsNote =>
+      '*Based on budgeted spending. Assumes all “As needed” money is spent.';
 
   @override
   String barsAheadMonths(int count) {

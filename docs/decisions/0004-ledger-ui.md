@@ -10481,6 +10481,8 @@ first; the phone's is below.
   smaller type. Reconcile and "Last reconciled on" moved to the end of the account's title.
 - **"Projected Balance*"** at the top, "*Based on budgeted spending" a little smaller under
   the bars, with "Runs out on 09.03" at the left: all the owner's words and places.
+  Then (2026-12-26, computer and phone): "*Based on budgeted spending. Assumes all “As needed”
+  money is spent.", since the bars take all of it out. Rejected: one sentence for both.
 - **How far ahead is a dropdown**: 1, 3 or 6 months, 1 year, Custom date… (the
   owner's list). It opens on three months. One choice for every account.
 - **Up to three months, a bar is what is left the day before money comes in.** Every date
@@ -10501,6 +10503,41 @@ first; the phone's is below.
     payment covers, on that payment's date. Any payment, however small, used to hide all of
     the card's spending;
   - late pay, and money due to be moved in by today, are in no bar until they are here.
+- **As needed categories at their worst** (owner, 2026-12-25: "Assume that they spend all
+  available money in grocery type budget categories. We want them to be prepared for teh worst
+  case scenario", and 2026-12-26: "you assume i spent all my grocery money"). Everything
+  Available in a category, rolled-over money included, is spent before any more money comes in,
+  and so is the rest of its plan once the period's pay is in. Paid twice a month, all of the
+  month is out before the second pay. "You only budget what you have" (the owner): the days of a
+  new month before its payday are lived on the money already there, so they take what is
+  Available, or those days' share of the plan where less than that is assigned. Rejected: the
+  whole month's plan on the 1st, money that hasn't come yet ("Runs out on 10.01" every month for
+  a household that breaks even).
+- **What the app isn't told is still taken out** (#860, 2026-12-25), on the computer and the
+  phone:
+  - a Safety net with no Paid from, where there are several bank accounts, is taken out of
+    the one with the most room for it before more money comes in, then the next, and the
+    bar's sum still asks for its Account paid from. Always taking it from the account pay
+    goes into would say "Runs out on" in Checking to everyone whose net is in Savings;
+  - a loan with no payment scheduled and no plan comes out each month until nothing is owed,
+    on the days it was last paid: as typed on its line on Savings, else as in the middle one
+    of the last three months, so one extra payment isn't expected again. What is assigned to
+    its category past that still counts as spent;
+  - what a second bank account can't pay itself comes out of the account pay goes into, the
+    day it is needed; so does what its categories are to put aside past what comes in there;
+  - a card or loan comes out of the account that pays it: its category's Paid from, else
+    where its scheduled or last payment came from, else the account pay goes into.
+  A loan's payment and money for a second bank are said "To Car loan", "To Savings", the
+  words a scheduled transfer has. Each budget's accounts pay only for its own. Not known, so
+  not taken out: a loan in another currency.
+- **A card or a loan** (#905, 2026-12-26, the owner's yes to fixing it before the release):
+  both are added as "Credit card or loan", and the bars took a whole car loan out today. A
+  debt nothing was bought on, with a payment that is planned, repeats, is typed on Savings or
+  was made in two months, is a loan: only its payments come out. (One payment made can be a
+  card's, whose purchases weren't entered.) Any other is a card, and all it
+  owes that no payment covers is out today; so is a debt with neither, which can't be told
+  apart. Its kind on Savings, where the person said, comes first. Rejected: a question when
+  the account is added, since how it is used answers it.
 - **A click on a bar shows its sum** in place of the transactions: what there was, each
   thing in and out, what is left. The same bar again, Back to transactions or Esc brings
   the list back with its filter, search and place. A row half typed is saved or discarded
