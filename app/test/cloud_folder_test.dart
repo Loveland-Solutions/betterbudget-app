@@ -40,6 +40,9 @@ class _FakeAccess extends FolderAccess {
   Future<String> computerName() async => 'The desk Mac';
 
   @override
+  bool get idIsKept => true;
+
+  @override
   Future<String?> derivedComputerId() async =>
       'ffffffff-ffff-5fff-bfff-ffffffffffff';
 
@@ -55,6 +58,9 @@ class _DerivedAccess extends _FakeAccess {
   final String id;
 
   @override
+  bool get idIsKept => false;
+
+  @override
   Future<String?> derivedComputerId() async => id;
 }
 
@@ -64,6 +70,9 @@ class _OtherAccess extends FolderAccess {
 
   @override
   Future<String> computerName() async => 'The laptop';
+
+  @override
+  bool get idIsKept => true;
 
   /// Lower than this computer's ([_FakeAccess]): where nothing else
   /// decides, the laptop's version is kept on both.
@@ -171,20 +180,24 @@ void main() {
       again.dispose();
     });
 
-    test('a computer with no id takes the one worked out from its Mac and '
-        'account; one that has an id keeps it', () async {
+    test('a computer keeps its id with its ledger file: when its settings '
+        'are lost, and when its Mac or account is another', () async {
       final fixed = CloudFolder(backups, access: _DerivedAccess('guid-1'));
       await fixed.load(today);
-      expect(await fixed.computerId(), 'guid-1');
+      final id = await fixed.computerId();
       await fixed.keepIn(drive.path, today);
       fixed.dispose();
 
-      // The settings were saved with it, and a different derivation
-      // (another account) changes nothing for this computer.
       final again = CloudFolder(backups, access: _DerivedAccess('guid-2'));
       await again.load(today);
-      expect(await again.computerId(), 'guid-1');
+      expect(await again.computerId(), id);
       again.dispose();
+
+      await File('${dir.path}/cloud-folder').delete();
+      final lost = CloudFolder(backups, access: _DerivedAccess('guid-2'));
+      await lost.load(today);
+      expect(await lost.computerId(), id);
+      lost.dispose();
     });
 
     test('the worked-out id is a GUID, the same for the same Mac and '

@@ -30,6 +30,9 @@ class _Access extends FolderAccess {
   @override
   Future<String> computerName() async => 'Office Mac';
   @override
+  bool get idIsKept => true;
+
+  @override
   Future<String?> derivedComputerId() async =>
       'ffffffff-ffff-5fff-bfff-ffffffffffff';
   @override

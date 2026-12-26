@@ -24,15 +24,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 class _Access extends FolderAccess {
-  _Access(this.name, {this.id});
+  _Access(this.name, {this.id, this.machine});
   final String name;
 
   /// The computer's id, fixed for a test that says which is the lower;
   /// random otherwise.
   final String? id;
 
+  /// The Mac it is on, for a test that erases the app there.
+  final String? machine;
+
   @override
-  Future<String?> derivedComputerId() async => id;
+  bool get idIsKept => machine == null;
+
+  @override
+  Future<String?> derivedComputerId() async => machine ?? id;
 
   @override
   Future<String?> remember(String path) async => null;
@@ -43,10 +49,11 @@ class _Access extends FolderAccess {
 
 /// One computer: its own ledger file, backups and folder setting.
 class _Computer {
-  _Computer(this.dir, this.name, {this.id})
+  _Computer(this.dir, this.name, {this.id, this.machine})
     : db = AppDatabase(NativeDatabase(File('${dir.path}/Ledger.betterbudget')));
 
   final String? id;
+  final String? machine;
 
   final Directory dir;
   final String name;
@@ -54,7 +61,7 @@ class _Computer {
   late final backups = Backups(db);
   late final cloud = CloudFolder(
     backups,
-    access: _Access(name, id: id),
+    access: _Access(name, id: id, machine: machine),
     // Off in the app for now, on here for its tests.
     cutsBySize: true,
   );
@@ -1753,6 +1760,344 @@ void main() {
       await settle(phone, idler);
       expect(await phone.payees(), contains('E-Mart'));
     });
+
+    /// A phone in the same folder, holding what the others hold.
+    Future<_Computer> thirdDevice() async {
+      final phone = _Computer(
+        await Directory('${root.path}/phone').create(),
+        'The phone',
+      );
+      addTearDown(phone.close);
+      await seedDemoIfEmpty(phone.db, monday);
+      await phone.backups.restore(
+        await phone.backups.inspect(folderLedger().path, monday),
+        monday,
+        fromFolder: true,
+      );
+      await phone.cloud.keepIn(drive.path, monday);
+      await settle(phone);
+      return phone;
+    }
+
+    test('a computer behind the cut that has a third device’s newer purchase '
+        'the folder’s ledger lacks catches up at once, and keeps it', () async {
+      await agree();
+      final phone = await thirdDevice();
+      await settle(mac);
+      await settle(laptop);
+      // The phone buys twice and is shut; only the laptop has looked since.
+      await macCuts();
+      final folder = await folderLedger().readAsBytes();
+      await phone.spend('Emart', idler);
+      await phone.spend('CU', idler);
+      final phones = changeFileName(await phone.cloud.computerId());
+      await phone.cloud.check(idler, fresh: true);
+      // The folder's ledger is the Mac's, without them.
+      await folderLedger().writeAsBytes(folder);
+      // The laptop took them in before the Mac's cut reached it.
+      final macs = File(
+        '${drive.path}/${changeFileName(await mac.cloud.computerId())}',
+      );
+      final cut = await macs.readAsBytes();
+      await macs.delete();
+      expect(File('${drive.path}/$phones').existsSync(), isTrue);
+      expect(
+        await laptop.cloud.check(idler, fresh: true),
+        FolderStanding.combine,
+      );
+      await laptop.cloud.bringIn(idler);
+      expect(await laptop.payees(), containsAll(['Emart', 'CU']));
+      await folderLedger().writeAsBytes(folder);
+      await macs.writeAsBytes(cut);
+
+      await laptop.spend('Nomin', idler);
+      await settle(laptop, idler);
+      expect(await laptop.cloud.check(idler, fresh: true), FolderStanding.ok);
+      expect(await laptop.payees(), containsAll(['Emart', 'CU', 'Nomin']));
+      expect((await laptop.db.loadLedger()).prefs['test.a0'], isNotNull);
+      for (var i = 0; i < 2; i++) {
+        for (final c in [mac, phone, laptop]) {
+          await settle(c, idler);
+        }
+      }
+      final held = {
+        for (final c in [mac, phone, laptop]) (await c.db.sealState()).digest,
+      };
+      expect(held, hasLength(1));
+      expect(await mac.payees(), containsAll(['Emart', 'CU', 'Nomin']));
+    });
+
+    test(
+      'a computer updated first, behind the cut with a purchase of its '
+      'own, catches up with a folder’s ledger an older version wrote',
+      () async {
+        await agree();
+        await macCuts();
+        final raw = sqlite3.open(folderLedger().path);
+        raw.execute('PRAGMA user_version = ${mac.db.schemaVersion - 1}');
+        raw.close();
+        await laptop.spend('E-Mart', idler);
+        await settle(laptop, idler);
+        expect(await laptop.payees(), contains('E-Mart'));
+        expect(await laptop.cloud.check(idler, fresh: true), FolderStanding.ok);
+        await settle(mac, idler);
+        expect(await mac.payees(), contains('E-Mart'));
+        expect(
+          (await mac.db.sealState()).digest,
+          (await laptop.db.sealState()).digest,
+        );
+      },
+    );
+
+    /// The laptop's Mac with the app erased, and set up again from the
+    /// folder's ledger as it is there now.
+    Future<_Computer> setUpAgain(String machine, String dir) async {
+      final again = _Computer(
+        await Directory('${root.path}/$dir').create(),
+        'The laptop',
+        machine: machine,
+      );
+      addTearDown(again.close);
+      await seedDemoIfEmpty(again.db, tuesday);
+      await again.backups.restore(
+        await again.backups.inspect(folderLedger().path, tuesday),
+        tuesday,
+        fromFolder: true,
+      );
+      return again;
+    }
+
+    Future<void> allTheSame(List<_Computer> on, List<String> payees) async {
+      for (var i = 0; i < 3; i++) {
+        for (final c in on) {
+          await settle(c, tuesday);
+        }
+      }
+      for (final c in on) {
+        expect(
+          (await c.payees()).where(payees.contains),
+          unorderedEquals(payees),
+        );
+      }
+      expect({
+        for (final c in on) (await c.db.sealState()).digest,
+      }, hasLength(1));
+    }
+
+    for (final late in [false, true]) {
+      test('an app erased and set up again on the same Mac: the others get '
+          'what it adds, and it gets what the erased one had sent'
+          '${late ? ', though their files come later' : ''}', () async {
+        expect(await mac.cloud.check(monday, fresh: true), FolderStanding.ok);
+        final first = await setUpAgain('the-macs-guid', 'first');
+        await first.cloud.keepIn(drive.path, monday);
+        await settle(first);
+        await settle(mac);
+        await first.spend('First', monday);
+        await settle(first);
+        await settle(mac);
+        final old = await folderLedger().readAsBytes();
+        // Bought just before it is erased: its small file went up, the
+        // ledger didn't, and the Mac took it from the file.
+        await first.spend('Last', tuesday);
+        await first.cloud.check(tuesday, fresh: true);
+        await folderLedger().writeAsBytes(old);
+        await settle(mac, tuesday);
+        final newer = await folderLedger().readAsBytes();
+        await folderLedger().writeAsBytes(old);
+        final macs = File(
+          '${drive.path}/${changeFileName(await mac.cloud.computerId())}',
+        );
+        final macFile = await macs.readAsBytes();
+        if (late) await macs.delete();
+
+        final again = await setUpAgain('the-macs-guid', 'again');
+        // Added before its first look at the folder, and after.
+        await again.spend('CU', tuesday);
+        await again.cloud.keepIn(drive.path, tuesday);
+        await settle(again, tuesday);
+        await again.spend('GS25', tuesday);
+        await settle(again, tuesday);
+        if (late) {
+          await macs.writeAsBytes(macFile);
+          await folderLedger().writeAsBytes(newer);
+        }
+        await allTheSame([mac, again], ['First', 'Last', 'CU', 'GS25']);
+      });
+    }
+
+    test('the ledger set aside and started again with the settings still '
+        'there is a new computer to the others; settings lost beside the same '
+        'ledger are not', () async {
+      expect(await mac.cloud.check(monday, fresh: true), FolderStanding.ok);
+      final first = await setUpAgain('the-macs-guid', 'first');
+      await first.cloud.keepIn(drive.path, monday);
+      await settle(first);
+      final id = await first.cloud.computerId();
+      final settings = File('${first.dir.path}/cloud-folder');
+      final saved = await settings.readAsString();
+
+      await settings.delete();
+      final lost = CloudFolder(
+        first.backups,
+        access: _Access('The laptop', machine: 'the-macs-guid'),
+      );
+      addTearDown(lost.dispose);
+      await lost.load(monday);
+      expect(await lost.computerId(), id);
+
+      final again = await setUpAgain('the-macs-guid', 'again');
+      await File('${again.dir.path}/cloud-folder').writeAsString(saved);
+      await again.cloud.load(tuesday);
+      expect(await again.cloud.computerId(), isNot(id));
+
+      // Settings from a build that didn't write the log's owner down.
+      final before = await setUpAgain('the-macs-guid', 'before');
+      await File('${before.dir.path}/cloud-folder').writeAsString(
+        jsonEncode({...jsonDecode(saved) as Map}..remove('owned')),
+      );
+      await before.cloud.load(tuesday);
+      expect(await before.cloud.computerId(), id);
+    });
+
+    /// All three hold "Shop"; the Mac does [macDoes] to it, cuts its log and
+    /// is shut; the phone, which hasn't looked, does [phoneDoes]; the laptop
+    /// takes the phone's file before the Mac's reaches it.
+    Future<_Computer> crossed(
+      Future<void> Function(int id) macDoes,
+      Future<void> Function(_Computer phone, int id) phoneDoes,
+    ) async {
+      await mac.spend('Shop', monday);
+      await agree();
+      final phone = await thirdDevice();
+      await settle(mac);
+      await settle(laptop);
+      final id = (await bought(mac, 'Shop')).id;
+      await macDoes(id);
+      await macCuts();
+      final folder = await folderLedger().readAsBytes();
+      final macs = File(
+        '${drive.path}/${changeFileName(await mac.cloud.computerId())}',
+      );
+      final cut = await macs.readAsBytes();
+      await macs.delete();
+      await phoneDoes(phone, id);
+      await phone.cloud.check(idler, fresh: true);
+      await folderLedger().writeAsBytes(folder);
+      expect(
+        await laptop.cloud.check(idler, fresh: true),
+        FolderStanding.combine,
+      );
+      await laptop.cloud.bringIn(idler);
+      await folderLedger().writeAsBytes(folder);
+      await macs.writeAsBytes(cut);
+      return phone;
+    }
+
+    Future<void> edit(
+      _Computer on,
+      int id, {
+      String payee = 'Shop',
+      String? memo,
+    }) async => on.db.editTransaction(
+      transactionId: id,
+      accountId: await on.account('TDB Checking'),
+      date: monday,
+      today: tuesday,
+      payee: payee,
+      memo: memo,
+    );
+
+    for (final own in [false, true]) {
+      test('a purchase the Mac and a third device each changed, met by one '
+          'behind the Mac’s cut${own ? ' with a purchase of its own' : ''}: '
+          'all three end with both changes', () async {
+        final phone = await crossed(
+          (id) => edit(mac, id, memo: 'from the Mac'),
+          (phone, id) => edit(phone, id, payee: 'Shop two'),
+        );
+        if (own) await laptop.spend('Nomin', idler);
+        for (var i = 0; i < 3; i++) {
+          for (final c in [laptop, mac, phone]) {
+            await settle(c, idler.add(Duration(minutes: 20 * i)));
+          }
+        }
+        for (final c in [laptop, mac, phone]) {
+          expect((await bought(c, 'Shop two')).memo, 'from the Mac');
+          expect((await c.payees()).contains('Nomin'), own);
+        }
+        expect({
+          for (final c in [laptop, mac, phone]) (await c.db.sealState()).digest,
+        }, hasLength(1));
+      });
+    }
+
+    test('a purchase the Mac deleted and a third device changed is asked '
+        'about, not brought back, by one behind the Mac’s cut', () async {
+      final phone = await crossed(
+        (id) => mac.db.softDelete(id),
+        (phone, id) => edit(phone, id, payee: 'Shop two'),
+      );
+      expect(await laptop.cloud.check(idler, fresh: true), FolderStanding.rows);
+      expect(laptop.cloud.asks, hasLength(1));
+      await laptop.cloud.bringIn(
+        idler,
+        picks: {for (final a in laptop.cloud.asks) a.id: Pick.theirs},
+      );
+      for (var i = 0; i < 3; i++) {
+        for (final c in [laptop, mac, phone]) {
+          await settle(c, idler.add(Duration(minutes: 20 * i)));
+        }
+      }
+      for (final c in [laptop, mac, phone]) {
+        expect(await c.payees(), isNot(contains('Shop two')));
+      }
+    });
+
+    for (final own in [false, true]) {
+      test('two others whose files each rest on the other’s, met for the first '
+          'time: the folder’s ledger is taken${own ? ', with a purchase of '
+                    'its own made on it' : ''}, not waited beside', () async {
+        await agree();
+        final phone = await thirdDevice();
+        // The two trade purchases, each taking the folder's ledger whole, so
+        // each log starts afresh with a note naming the other's.
+        for (final (on, payee) in [
+          (laptop, 'Emart'),
+          (phone, 'CU'),
+          (laptop, 'GS25'),
+        ]) {
+          await on.backups.restore(
+            await on.backups.inspect(folderLedger().path, tuesday),
+            tuesday,
+            fromFolder: true,
+          );
+          await on.spend(payee, tuesday);
+          await on.cloud.check(tuesday, fresh: true);
+        }
+        await phone.backups.restore(
+          await phone.backups.inspect(folderLedger().path, tuesday),
+          tuesday,
+          fromFolder: true,
+        );
+        await phone.cloud.check(tuesday, fresh: true);
+        if (own) await mac.spend('Nomin', tuesday);
+        await settle(mac, tuesday);
+        // With a change of its own, once the folder's ledger has stood.
+        await settle(mac, tuesday.add(const Duration(minutes: 11)));
+        expect(
+          await mac.payees(),
+          containsAll(['Emart', 'CU', 'GS25', if (own) 'Nomin']),
+        );
+        expect(
+          await mac.cloud.check(
+            tuesday.add(const Duration(minutes: 12)),
+            fresh: true,
+          ),
+          FolderStanding.ok,
+        );
+      });
+    }
 
     test('a computer back from away with changes of its own takes the '
         'folder’s ledger with them made on it, without waiting for another '

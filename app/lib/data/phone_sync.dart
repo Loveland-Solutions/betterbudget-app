@@ -906,6 +906,9 @@ class PhoneFolderAccess extends FolderAccess {
   final Future<String> Function() nameOf;
 
   @override
+  bool get idIsKept => true;
+
+  @override
   Future<String?> derivedComputerId() async => device;
 
   @override
