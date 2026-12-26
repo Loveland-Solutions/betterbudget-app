@@ -4911,24 +4911,72 @@ class WordsEn extends Words {
   String get planSumExchanged => 'Exchanged';
 
   @override
-  String get settingsHadBefore => 'Had before the budget';
+  String get planSumAdded => 'Accounts you added';
 
   @override
-  String settingsHadBeforeHintOn(String date) {
-    return 'The budget uses the income that comes in from $date on, and the money you had that day, typed here.';
+  String budgetUsesAll(String left, String was) {
+    return 'Your budget now uses all the money in your accounts. You have $left left to assign, not $was.';
   }
 
   @override
-  String get settingsHadBeforeHintOff =>
-      'The budget uses the income that comes in from the day you first assign money, and the money you had that day, typed here.';
-
-  @override
-  String settingsHadBeforeSet(String amount) {
-    return 'Had before the budget: $amount';
+  String budgetUsesAllOver(String over) {
+    return 'Your budget now uses all the money in your accounts. It is over-allocated by $over.';
   }
 
   @override
-  String get settingsHadBeforeCleared => 'Had before the budget no longer used';
+  String budgetUsesAllOf(String budget, String left, String was) {
+    return '$budget now uses all the money in its accounts. You have $left left to assign there, not $was.';
+  }
+
+  @override
+  String budgetUsesAllOverOf(String budget, String over) {
+    return '$budget now uses all the money in its accounts. It is over-allocated by $over.';
+  }
+
+  @override
+  String budgetFixedIn(String twice, String left, String was) {
+    return 'A mistake in BetterBudget counted $twice twice. You have $left left to assign, not $was.';
+  }
+
+  @override
+  String budgetFixedInOver(String twice, String over) {
+    return 'A mistake in BetterBudget counted $twice twice. Your budget is over-allocated by $over.';
+  }
+
+  @override
+  String budgetFixedOut(String twice, String left, String was) {
+    return 'A mistake in BetterBudget took off $twice twice. You have $left left to assign, not $was.';
+  }
+
+  @override
+  String budgetFixedOutOver(String twice, String over) {
+    return 'A mistake in BetterBudget took off $twice twice. Your budget is over-allocated by $over.';
+  }
+
+  @override
+  String budgetFixedInOf(String budget, String twice, String left, String was) {
+    return 'A mistake in BetterBudget counted $twice twice in $budget. You have $left left to assign there, not $was.';
+  }
+
+  @override
+  String budgetFixedInOverOf(String budget, String twice, String over) {
+    return 'A mistake in BetterBudget counted $twice twice in $budget. That budget is over-allocated by $over.';
+  }
+
+  @override
+  String budgetFixedOutOf(
+    String budget,
+    String twice,
+    String left,
+    String was,
+  ) {
+    return 'A mistake in BetterBudget took off $twice twice in $budget. You have $left left to assign there, not $was.';
+  }
+
+  @override
+  String budgetFixedOutOverOf(String budget, String twice, String over) {
+    return 'A mistake in BetterBudget took off $twice twice in $budget. That budget is over-allocated by $over.';
+  }
 
   @override
   String get planSumFromPay => 'From the pay period before';
@@ -8957,58 +9005,14 @@ class WordsEn extends Words {
   }
 
   @override
-  String get setupStepMoney => 'Money you have';
+  String get walkStepEmergency => 'Emergency money';
 
   @override
-  String get setupMoneyHeading => 'The money in your accounts today';
+  String get walkEmergency => 'Is any of this money kept for emergencies?';
 
   @override
-  String get setupMoneyLine =>
-      'Your budget uses the income that comes in from today on. To use the money you already have too, add it here.';
-
-  @override
-  String setupHadAll(String amount) {
-    return 'All of it: $amount';
-  }
-
-  @override
-  String get setupHadPart => 'Some of it';
-
-  @override
-  String get setupHadNone => 'None of it';
-
-  @override
-  String setupHadUses(String amount) {
-    return 'Your budget will use this $amount as well. You can change it later in Settings, under Had before the budget.';
-  }
-
-  @override
-  String get setupHadNoneLine =>
-      'Your budget will use only the income that comes in from today on.';
-
-  @override
-  String get setupFromAccounts => 'From your accounts';
-
-  @override
-  String get setupOwedNote =>
-      'What your credit cards and loans owe isn’t taken off here. Each one’s payment becomes a category on the Budget page.';
-
-  @override
-  String get setupEmergencyQ => 'Is any of this money kept for emergencies?';
-
-  @override
-  String setupEmergencyHint(String name) {
-    return 'It goes into your $name, so the budget won’t offer it for spending.';
-  }
-
-  @override
-  String setupEmergencyMore(String amount) {
-    return 'That’s more than your budget will use, so it would start $amount short.';
-  }
-
-  @override
-  String setupFinishAssign(String amount, String name) {
-    return 'Assign $amount to $name and finish setup';
+  String walkEmergencyWhy(String name) {
+    return 'It goes in $name, so you don’t spend it by mistake.';
   }
 
   @override
@@ -9091,11 +9095,6 @@ class WordsEn extends Words {
       'When money comes in, Fill categories, below, gives each category its money.';
 
   @override
-  String setupHadMore(String amount) {
-    return 'That’s $amount more than your accounts hold today, so your budget would start with money that isn’t there.';
-  }
-
-  @override
   String get phoneWalkAssign =>
       'Now give each category its money: tap one, then Fill category gives it its plan’s amount.';
 
@@ -9162,9 +9161,6 @@ class WordsEn extends Words {
   String get phoneOtherWays => 'Other ways to start';
 
   @override
-  String get phoneSetupHadType => 'Type how much of it your budget uses.';
-
-  @override
   String get phoneNoRegularPayToast =>
       'No regular income: the app won’t ask for it. Tap Income on Budget to change this.';
 
@@ -9174,11 +9170,6 @@ class WordsEn extends Words {
   @override
   String get setupSaveInHint =>
       'Your Safety net is kept in it, and your budget counts in it first.';
-
-  @override
-  String setupMoneyHeadingOn(String date) {
-    return 'The money in your accounts on $date';
-  }
 
   @override
   String setupHadFollows(String start, String from, String end) {
@@ -9435,16 +9426,6 @@ class WordsEn extends Words {
   @override
   String phoneBackInAccounts(String name) {
     return '$name back in Accounts';
-  }
-
-  @override
-  String settingsHadBeforeSetLeft(String amount, String left) {
-    return 'Had before the budget: $amount · Left to assign is now $left';
-  }
-
-  @override
-  String settingsHadBeforeIn(String currency) {
-    return 'Had before the budget, in $currency';
   }
 
   @override
@@ -9902,11 +9883,6 @@ class WordsEn extends Words {
   @override
   String accountMoveHadUp(String budget, String amount) {
     return '$budget\'s Had before the budget goes up by $amount, which this account held when $budget began.';
-  }
-
-  @override
-  String accountMoveHadTyped(String budget, String had, String amount) {
-    return '$budget\'s Had before the budget stays $had, as typed in Settings, though this account held $amount when $budget began. Change it in Settings, under Budget, if it should.';
   }
 
   @override
@@ -10698,7 +10674,8 @@ class WordsEn extends Words {
   String get barsTitle => 'Projected Balance*';
 
   @override
-  String get barsNote => '*Based on budgeted spending';
+  String get barsNote =>
+      '*Based on budgeted spending. Assumes all “As needed” money is spent.';
 
   @override
   String barsAheadMonths(int count) {

@@ -37,6 +37,7 @@ import 'package:betterbudget/domain/ledger.dart'
 import 'package:betterbudget/domain/pay.dart' show PayRule;
 import 'package:betterbudget/domain/money.dart' show Currency;
 import 'package:betterbudget/domain/sync.dart' show SyncKeys;
+import 'package:betterbudget/domain/readiness.dart' show isSafetyNet;
 import 'package:betterbudget/domain/setup.dart'
     show SetupKeys, WalkKeys, inSetup;
 import 'package:betterbudget/domain/phone.dart';
@@ -473,6 +474,33 @@ void main() {
     expect(await waiting(), ['2026-10-23', '2026-12-25']);
   });
 
+  test('a phone on its own gets the Safety net its setup did not make, once '
+      'setup is done, and only one (#881)', () async {
+    final alone = PhoneSync(
+      dir: await Directory('${root.path}/alone').create(),
+      dataKey: key,
+      device: 'dddd',
+      io: const DirectoryFolderIo(),
+    )..onItsOwn = true;
+    addTearDown(alone.close);
+    await alone.startNew();
+    final db = alone.db!;
+    await db.addAccount(name: 'Khan Checking', type: AccountType.asset);
+    await db.setPreference(SetupKeys.date, dateKey(monday));
+    Future<int> nets() async =>
+        (await db.loadLedger()).accounts.values.where(isSafetyNet).length;
+    await alone.keepScheduled(monday, safetyNetName: 'Safety net');
+    expect(await nets(), 0);
+    await db.setPreference(SetupKeys.done, '1');
+    for (final h in [2, 4]) {
+      await alone.keepScheduled(
+        monday.add(Duration(hours: h)),
+        safetyNetName: 'Safety net',
+      );
+      expect(await nets(), 1);
+    }
+  });
+
   test('a phone on its own: Back up to…\'s copy is a backup, is recorded '
       'once saved, and Restore from… puts it back with Undo and Redo '
       '(#534 piece 3)', () async {
@@ -837,11 +865,7 @@ void main() {
 
     final done = await actOnSetup(
       db,
-      const PhoneFinishSetup(
-        had: {Currency.mnt: 100000000},
-        emergency: 30000000,
-        safetyNetName: 'Safety net',
-      ),
+      const PhoneFinishSetup(safetyNetName: 'Safety net'),
       tuesday,
       again,
     );
@@ -852,11 +876,10 @@ void main() {
         .fold(0, (sum, b) => sum + b.amount);
     void finished(LedgerData d) {
       expect(d.prefs[SetupKeys.done], '1');
-      expect(d.prefs[BudgetKeys.hadBefore(Currency.mnt)], '100000000');
+      expect(d.prefs[BudgetKeys.hadFrom(Currency.mnt)], isNotNull);
       expect(d.prefs[BudgetKeys.keptStart], '1');
       expect(d.prefs[WalkKeys.started], isNotNull);
       expect(d.prefs[BudgetKeys.began], isNotNull);
-      expect(netAssigned(d), 30000000);
       expect(inSetup(d), isFalse);
     }
 
@@ -864,12 +887,12 @@ void main() {
     await done.undo();
     data = await db.loadLedger();
     expect(data.prefs[SetupKeys.done], isNull);
-    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
+    expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], isNull);
     expect(data.prefs[BudgetKeys.began], isNull);
-    expect(netAssigned(data), 0);
     expect(inSetup(data), isTrue);
     await done.redo();
     finished(await db.loadLedger());
+    expect(netAssigned(await db.loadLedger()), 0);
 
     // Budget by paycheck, and back by Undo.
     final pay = await db.savePaySchedule(

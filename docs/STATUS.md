@@ -1,6 +1,6 @@
 # Where things stand
 
-**Last updated: 2026-12-26** · version 0.209.3 · schema v29 · 1937 tests pass
+**Last updated: 2026-12-26** · version 0.210.4 · schema v29 · 2039 tests pass
 
 **This file holds the current state, nothing else.** What's left to do (features, bugs,
 questions for the owner) is on the [BetterBudget board](https://github.com/orgs/Loveland-Solutions/projects/1), one issue each. No log of PRs:
@@ -18,7 +18,9 @@ Income typed by hand is asked about (#877, 0.209.0, the owner's pick, 2026-12-26
 
 With its storage full, a phone says over Save that the transaction, count or category wasn't saved, and what was typed stays to try again (#298, 0.207.3, 2026-12-25; ADR 0004, "A phone with full storage says the entry wasn't saved"). Next: the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
-Clearing the sync history by size (#865) is off for now (0.207.2, the owner's pick, 2026-12-25): two devices that each pick the other's version of the same purchase swap without noticing, and the rule that settles it reads that history. Next: that fix, asked before it merges, then the clearing back on (`CloudFolder.cutsBySize`, ADR 0005).
+Clearing the sync history by size (#865) is off for now (0.207.2, the owner's pick, 2026-12-25): two devices that each pick the other's version of the same purchase swap without noticing, and the rule that settles it reads that history. That is fixed in 0.210.2, which every device needs; rows that already differ aren't mended. Next: the owner says when the clearing goes back on (`CloudFolder.cutsBySize`, ADR 0005).
+
+The first payment added for a card or loan pays it down, ones already waiting are corrected when the ledger opens, Savings no longer counts rent twice in a month of expenses, and undo while typing on another page leaves the last transaction alone (#904, #906, #907, 0.210.3, the owner's pick, 2026-12-26; ADR 0004, "What people using the app found, before the release"). They came from agents using the whole app (#896). Next: a second round with this week's changes in it, then a last one on the store build.
 
 Each category says how important it is: Must have, Important or Can wait (#901, 0.208.0, the owner's pick, 2026-12-26). Every one is a Must have until it's changed. Fix over-allocation opens filled in from what can wait first, and Fill categories gives to the most important first (ADR 0004, "How important is it?"). Next: the owner uses it; the Mongolian words wait for Tanan (#90).
 
@@ -34,9 +36,11 @@ The New category form and Edit (0.199.0, the owner's words, 2026-12-24): the hea
 
 A new category is one of three types (0.198.0, the owner's pick, 2026-12-24, computer and phone): **As needed**, **Recurring payment** and **Savings goal**, each with a new picture. As needed takes in what were Day-to-day and Costs that come up; its form asks one question about leftovers, Rollover? Yes or No (0.199.0), and a category saved before then as built up for later stays one and says "building up" on Budget. Nothing in the ledger changed: the file still keeps the two kinds apart. The forecast's chip, band and card say **Spending** (ADR 0004, "Three cards: As needed, Recurring payment, Savings goal"). Next: the owner uses it; the Mongolian words wait for Tanan (#90) and are not in `mongolian-review.csv` yet; the phone has it with the next Play build.
 
+The budget uses all the money in the accounts (#881, 0.210.0, 2026-12-26, computer and phone): money a bank file brings out of an opening balance is no longer counted twice, setup no longer asks how much to budget, Had before the budget is gone from Settings, and an account added later brings its money into Left to assign. A budget from before is changed once at the first launch, with a popup (ADR 0004, "The budget uses all the money in the accounts"). Setup is Accounts and Income, and what is kept for emergencies is Budget's first step. The Mongolian waits for Tanan (#90).
+
 The top of the Budget page is the pay period, one number and one button (0.200.0, the owner's pick, 2026-12-24, computer): **Left to assign**, or **Over-allocated**, alone at the top left. Beside Add category: **Fill categories**, in blue, gives each category its plan's amount and stops when the money runs out; while over-allocated, **Fix over-allocation**, in gold, takes money back. Only income that has arrived counts, on the phone too; money given to a later period and what pays off an old card debt are out of it. Overspent, the Safety net's progress and Left's total are on the rows, and transactions with no category are a count beside Ledger in the sidebar (ADR 0004, "The top of Budget: the pay period, one number, one button"). Next: the owner uses it, and says what else on Budget changes ("We'll change the rest later"); the forecast's rework stays on #830; the Mongolian words wait for Tanan (#90).
 
-A bank account's Ledger shows its **Projected Balance*** beside its balances (#405, 0.203.0, the owner's pick, 2026-12-25, computer): the balances take a third of the card, the bars the rest. A dropdown looks 1, 3 or 6 months, 1 year or to a day picked ahead: a bar the day before each payday up to three months, a bar at each month's lowest point past that. Everything planned is taken out, and so are money put aside for later and a card's debt no payment covers. Under them, "Runs out on 09.03", a year ahead, and "*Based on budgeted spending". A click on a bar shows its sum in place of the transactions. There is no Forecast page (it was built and never shipped); Reconcile is at the end of the account's title; a card's and a wallet's forecast are as they were (ADR 0004, "Projected Balance: bars beside the balances"). The phone has it too (#873, 0.206.0, the owner's pick, 2026-12-25): a line for each payday, its bar and its amount, a tap opening its sum; the balances and Projected Balance each collapse to one line, kept on that phone (ADR 0004, "Projected Balance on the phone"). What the entries below say of the Ledger's chart, on either, holds for a card and a wallet. Next: the owner uses it, and says whether they use the card's forecast; the Mongolian words wait for Tanan (#90).
+A bank account's Ledger shows its **Projected Balance*** beside its balances (#405, 0.203.0, the owner's pick, 2026-12-25, computer): the balances take a third of the card, the bars the rest. A dropdown looks 1, 3 or 6 months, 1 year or to a day picked ahead: a bar the day before each payday up to three months, a bar at each month's lowest point past that. Everything planned is taken out, and so are money put aside for later and a card's debt no payment covers. Under them, "Runs out on 09.03", a year ahead, and "*Based on budgeted spending. Assumes all “As needed” money is spent." A click on a bar shows its sum in place of the transactions. There is no Forecast page (it was built and never shipped); Reconcile is at the end of the account's title; a card's and a wallet's forecast are as they were (ADR 0004, "Projected Balance: bars beside the balances"). The phone has it too (#873, 0.206.0, the owner's pick, 2026-12-25): a line for each payday, its bar and its amount, a tap opening its sum; the balances and Projected Balance each collapse to one line, kept on that phone (ADR 0004, "Projected Balance on the phone"). What the app isn't told is taken out too (#860, 0.210.1): a Safety net with no Paid from, a loan paid by hand, what a second bank can't pay, a card by the account that pays it. A loan is no longer taken out whole (#905). As needed money counts as all spent before more comes in (the owner, 2026-12-26). What the entries below say of the Ledger's chart, on either, holds for a card and a wallet. Next: the owner uses it, and says whether they use the card's forecast; the Mongolian words wait for Tanan (#90).
 Budget's rows say how much is left (#856, 0.202.0, the owner's pick, 2026-12-25, computer and phone): Available, Set aside so far or Saved so far, and "started -₮50,000" by the name of one that began the period overspent; Assigned as "₮100,000 of ₮217,700"; green with the proper amount in, gold when short. A gold amount says "Assign an additional ₮60,000 to be on track", and a click offers it on a button. As needed has a bar that empties from left to right: green while whole, gold once some is spent, empty and red at zero or below. The phone's sum is one line that opens (ADR 0004, "Budget rows: how much is left"). Next: the owner uses it; the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
 
 The forecast says how much of its money is put aside for later (#417, 0.195.0, computer and phone): a sentence under the chart, "₮1,000,000 of the money in this forecast is put aside for later: Car repairs.", for the Safety net, As needed categories built up for later, Savings goals and dated costs being saved for, less what the line takes out by the last day drawn (ADR 0004, "Money put aside for later, said under the forecast"). A Safety net with no Paid from is asked for one where there are several bank accounts. #830 may move or reword it; the Mongolian words wait for Tanan (#90); the phone has it with the next Play build.
@@ -257,12 +261,18 @@ session loses the statement balance.
 - **Run:** `cd app && flutter run -d macos`, or build with `flutter build macos --debug`
   and open `app/build/macos/Build/Products/Debug/BetterBudget.app`.
 - **Rebuild and relaunch** (from `app/`): the owner runs a Release build signed by the
-  company team (44H5SLX8KR), so build that, then quit and open it: `flutter build macos
-  --release --config-only && xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner
-  -configuration Release -derivedDataPath build/macos-company -allowProvisioningUpdates
-  -destination 'platform=macOS,arch=arm64' build && pkill -f
-  "BetterBudget.app/Contents/MacOS"; open
-  build/macos-company/Build/Products/Release/BetterBudget.app`. The first step writes
+  company team (44H5SLX8KR), open from `build/macos-company`. Never build into that
+  folder: replacing the files of an open app can crash it (#863). Build into
+  `build/macos-next`: `flutter build macos --release --config-only && xcodebuild
+  -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release
+  -derivedDataPath build/macos-next -allowProvisioningUpdates
+  -destination 'platform=macOS,arch=arm64' build`. Only once that succeeds, quit the app
+  (`osascript -e 'quit app "BetterBudget"'`) and check that it has gone
+  (`pgrep -f "BetterBudget.app/Contents/MacOS"` prints nothing). Then put the new one in
+  the old one's place and open it: `P=Build/Products/Release; mkdir -p
+  build/macos-company/$P && rm -rf build/macos-company/$P/BetterBudget.app && ditto
+  build/macos-next/$P/BetterBudget.app build/macos-company/$P/BetterBudget.app && open
+  build/macos-company/$P/BetterBudget.app`. The first step writes
   pubspec's version where Xcode reads it (without it the app keeps the last version
   written); without `-destination`, xcodebuild lists the Macs and builds nothing.
 - **App data:** `~/Library/Containers/com.lovelandsolutions.betterbudget/Data/Library/Application Support/com.lovelandsolutions.betterbudget/Ledger.betterbudget`

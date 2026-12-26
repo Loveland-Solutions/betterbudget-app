@@ -349,12 +349,6 @@ void main() {
     expect(find.text('Your regular income'), findsOneWidget);
     expect(find.text('Your accounts'), findsNothing);
     await press(tester, 'pay-none');
-    // With money in the account, Pay goes on to Money you have.
-    await press(tester, 'setup-continue');
-    expect(find.text('The money in your accounts today'), findsOneWidget);
-    // Quit there: that is the step it opens on.
-    await open(tester, db);
-    expect(find.text('The money in your accounts today'), findsOneWidget);
     await press(tester, 'setup-done');
     expect(find.text('Your regular income'), findsNothing);
     // Setup ends on Budget, with the walkthrough's band (#475).
@@ -599,7 +593,6 @@ void main() {
     await press(tester, 'pay-cancel');
     expect(find.byKey(const ValueKey('pay-save')), findsNothing);
     expect((await ledger(tester, db)).paySchedules, hasLength(1));
-    await press(tester, 'setup-continue');
     await press(tester, 'setup-done');
     expect((await ledger(tester, db)).prefs[SetupKeys.done], '1');
     await tidy(tester, db);
@@ -616,7 +609,7 @@ void main() {
     expect((await ledger(tester, db)).prefs['pay.none'], '1');
     expect(find.text('No regular income'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
-    expect(find.byKey(const ValueKey('setup-continue')), findsOneWidget);
+    expect(find.byKey(const ValueKey('setup-done')), findsOneWidget);
     await expectLater(
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/setup_pay_none.png'),
@@ -849,9 +842,8 @@ void main() {
     },
   );
 
-  // Money you have (#475): the budget counts income from the day it began,
-  // so what the accounts already hold is used only as Had before the
-  // budget, which setup now asks.
+  // The budget counts income from the day it began, and what the accounts
+  // already hold as what it had before; all of it, never asked (#475, #881).
   int notAssigned(LedgerData data) {
     final p = budgetPeriod(DateTime(2026, 10, 7), data.periodSchedule);
     return Budget.of(
@@ -862,67 +854,43 @@ void main() {
     ).pools.first.notAssigned;
   }
 
-  testWidgets('Money you have: all of it to begin with, money for '
-      'emergencies to the Safety net, in one undo (#475)', (tester) async {
+  int inNet(LedgerData data) {
+    final net = data.accounts.values.singleWhere(
+      (a) => !a.deleted && isSafetyNet(a),
+    );
+    return data.budgetAmounts
+        .where((b) => b.categoryId == net.id)
+        .fold(0, (s, b) => s + b.amount);
+  }
+
+  testWidgets('setup ends with Income and the budget uses all the money, in '
+      'one undo (#475)', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await open(tester, db);
     await add(tester, 'setup-add-bank', 'TDB Checking', '1,500,000');
     await add(tester, 'setup-add-bank', 'Khan Savings', '2,000,000');
     await add(tester, 'setup-add-cash', 'Wallet', '100,000');
     await add(tester, 'setup-add-owed', 'Golomt Visa', '300,000');
-    expect(find.text('Money you have'), findsOneWidget);
+    // One currency: nothing to pick between.
+    expect(find.text('Which currency do you save in?'), findsNothing);
     await toPay(tester);
     await press(tester, 'pay-none');
-    await press(tester, 'setup-continue');
-    expect(find.text('The money in your accounts today'), findsOneWidget);
-    // What a credit card owes isn't taken off: its payment is a category.
-    expect(find.text('All of it: ₮3,600,000'), findsOneWidget);
-    expect(find.byKey(const ValueKey('setup-owed-note')), findsOneWidget);
-    expect(
-      find.text(
-        'Your budget will use this ₮3,600,000 as well. You can change it '
-        'later in Settings, under Had before the budget.',
-      ),
-      findsOneWidget,
-    );
-    // No amount filled in for them: nothing goes to the Safety net yet.
+    expect(find.byKey(const ValueKey('setup-continue')), findsNothing);
     expect(find.text('Finish setup'), findsOneWidget);
-    await tester.enterText(
-      find.byKey(const ValueKey('setup-emergency')),
-      '2,000,000',
-    );
-    await tester.pumpAndSettle();
-    // A click that moves money says where it goes.
-    expect(
-      find.text('Assign ₮2,000,000 to Safety net and finish setup'),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('setup-emergency-more')), findsNothing);
-    await expectLater(
-      find.byType(LedgerScreen),
-      matchesGoldenFile('goldens/setup_money.png'),
-    );
     await press(tester, 'setup-done');
     var data = await ledger(tester, db);
     expect(data.prefs[SetupKeys.done], '1');
-    // Balances from inside the budget's first month: kept as an amount,
-    // since rows typed later count in the month itself (#618).
-    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], '360000000');
-    expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], isNull);
+    // All of it follows the accounts, their opening balances only: rows
+    // typed later count in the month itself (#881).
+    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
+    expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], isNotNull);
     expect(data.prefs[BudgetKeys.began], '2026-10-01');
     // Setup said where the budget starts: no offer to start it later.
     expect(data.prefs[BudgetKeys.keptStart], '1');
     expect(data.prefs[WalkKeys.started], '2026-10-07');
-    final net = data.accounts.values.singleWhere(
-      (a) => !a.deleted && isSafetyNet(a),
-    );
-    expect(
-      data.budgetAmounts
-          .where((b) => b.categoryId == net.id)
-          .fold(0, (s, b) => s + b.amount),
-      200000000,
-    );
-    expect(notAssigned(data), 160000000);
+    // The Safety net is there, with nothing in it until they say.
+    expect(inNet(data), 0);
+    expect(notAssigned(data), 360000000);
     // One undo puts it all back, and setup opens where it was.
     await undo(tester);
     await settle(tester);
@@ -933,81 +901,143 @@ void main() {
     expect(data.prefs[BudgetKeys.began], isNull);
     expect(data.prefs[BudgetKeys.keptStart], isNull);
     expect(data.prefs[WalkKeys.started], isNull);
-    expect(data.budgetAmounts, isEmpty);
-    expect(find.text('The money in your accounts today'), findsOneWidget);
+    expect(data.prefs[WalkKeys.asksEmergency], isNull);
+    expect(find.text('Your regular income'), findsOneWidget);
     await tidy(tester, db);
-  }, tags: 'picture');
+  });
 
-  testWidgets('Money you have: part of it, none of it, and more for '
-      'emergencies than the budget uses is said, not refused (#475)', (
+  testWidgets('Budget’s first step asks what is kept for emergencies: the '
+      'button puts it in the Safety net, in one undo (owner, 2026-12-26)', (
     tester,
   ) async {
     final db = AppDatabase(NativeDatabase.memory());
     await open(tester, db);
-    await add(tester, 'setup-add-bank', 'TDB Checking', '1,000,000');
+    await add(tester, 'setup-add-bank', 'TDB Checking', '3,600,000');
+    await add(tester, 'setup-add-owed', 'Golomt Visa', '300,000');
     await toPay(tester);
     await press(tester, 'pay-none');
-    await press(tester, 'setup-continue');
-    await press(tester, 'setup-had-part-MNT');
-    await tester.enterText(
-      find.byKey(const ValueKey('setup-had-amount-MNT')),
-      '400,000',
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Your budget will use this ₮400,000 as well.'),
-      findsOneWidget,
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('setup-had-amount-MNT')),
-      '1,200,000',
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('That’s ₮200,000 more than your accounts hold'),
-      findsOneWidget,
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('setup-had-amount-MNT')),
-      '400,000',
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('setup-emergency')),
-      '500,000',
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'That’s more than your budget will use, so it would start '
-        '₮100,000 short.',
-      ),
-      findsOneWidget,
-    );
-    // None of it: the question about emergencies goes, and its amount
-    // with it.
-    await press(tester, 'setup-had-none-MNT');
-    expect(
-      find.text(
-        'Your budget will use only the income that comes in from today on.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('setup-emergency')), findsNothing);
-    expect(find.text('Finish setup'), findsOneWidget);
-    // Part again keeps what was typed.
-    await press(tester, 'setup-had-part-MNT');
-    expect(find.text('400,000'), findsOneWidget);
     await press(tester, 'setup-done');
-    final data = await ledger(tester, db);
-    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], '40000000');
-    // Warned, then let go ahead: the budget starts ₮100,000 short.
-    expect(notAssigned(data), -10000000);
+    expect(
+      find.text('Is any of this money kept for emergencies?'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('It goes in Safety net, so you don’t spend it by mistake.'),
+      findsOneWidget,
+    );
+    for (final s in ['emergency', 'bills', 'debts', 'dayToDay', 'assign']) {
+      expect(find.byKey(ValueKey('walk-step-$s')), findsOneWidget);
+    }
+    final field = find.byKey(const ValueKey('walk-emergency'));
+    final button = find.byKey(const ValueKey('walk-emergency-assign'));
+    // Nothing typed: nothing to assign yet.
+    expect(button, findsNothing);
+    // More than there is: said, never refused.
+    await tester.enterText(field, '3,700,000');
+    await tester.pumpAndSettle();
+    expect(find.text('Only ₮3,600,000 is left to assign'), findsOneWidget);
+    expect(button, findsOneWidget);
+    await tester.enterText(field, '2,000,000');
+    await tester.pumpAndSettle();
+    expect(find.text('Assign ₮2,000,000 to Safety net'), findsOneWidget);
+    await expectLater(
+      find.byType(LedgerScreen),
+      matchesGoldenFile('goldens/walk_emergency.png'),
+    );
+    await press(tester, 'walk-emergency-assign');
+    var data = await ledger(tester, db);
+    expect(inNet(data), 200000000);
+    expect(notAssigned(data), 160000000);
+    expect(field, findsNothing);
+    expect(find.byKey(const ValueKey('walk-add-bill')), findsOneWidget);
+    // One undo: the money and the step.
+    await undo(tester);
+    data = await ledger(tester, db);
+    expect(inNet(data), 0);
+    expect(data.prefs[WalkKeys.passed(WalkStep.emergency)], isNull);
+    expect(field, findsOneWidget);
+    // Not now goes on, and is undone as an answer.
+    await press(tester, 'walk-pass');
+    expect(field, findsNothing);
+    await undo(tester);
+    expect(field, findsOneWidget);
+    await tidy(tester, db);
+  }, tags: 'picture');
+
+  testWidgets('a setup left on Money you have by an older version opens on '
+      'Income, and the amount typed there is in Budget’s first step', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() async {
+      final id = await db.createAccount(
+        name: 'TDB Checking',
+        type: AccountType.asset,
+      );
+      await db.postOpeningBalance(
+        accountId: id,
+        date: DateTime(2026, 10, 7),
+        balance: 100000000,
+      );
+      await db.setPreference(SetupKeys.date, '2026-10-07');
+      await db.setPreference(SetupKeys.step, SetupKeys.stepMoneyBefore);
+      await db.setPreference(noRegularPayKey, '1');
+      await db.setPreference(SetupKeys.had(Currency.mnt), 'none');
+      await db.setPreference(SetupKeys.emergency, '20000000');
+    });
+    await open(tester, db);
+    expect(find.text('Your regular income'), findsOneWidget);
+    await press(tester, 'setup-done');
+    expect(notAssigned(await ledger(tester, db)), 100000000);
+    expect(find.text('Assign ₮200,000 to Safety net'), findsOneWidget);
     await tidy(tester, db);
   });
 
-  testWidgets('with nothing in the accounts, Money you have isn’t asked '
-      '(#475)', (tester) async {
+  testWidgets('Accounts asks which currency is saved in while they hold two, '
+      'and the Safety net is in it (#616)', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() async {
+      await db.setPreference(SetupKeys.date, '2026-10-07');
+      for (final (name, c, v) in [
+        ('TDB Checking', Currency.mnt, 418245000),
+        ('Golomt Dollars', Currency.usd, 125000),
+      ]) {
+        final id = await db.createAccount(
+          name: name,
+          type: AccountType.asset,
+          currency: c,
+        );
+        await db.postOpeningBalance(
+          accountId: id,
+          date: DateTime(2026, 10, 7),
+          balance: v,
+        );
+      }
+    });
+    await open(tester, db);
+    expect(find.text('Which currency do you save in?'), findsOneWidget);
+    await expectLater(
+      find.byType(LedgerScreen),
+      matchesGoldenFile('goldens/setup_save_in.png'),
+    );
+    await press(tester, 'setup-save-in-USD');
+    await toPay(tester);
+    await press(tester, 'pay-none');
+    await press(tester, 'setup-done');
+    final data = await ledger(tester, db);
+    expect(
+      data.accounts.values.singleWhere(isSafetyNet).currency,
+      Currency.usd,
+    );
+    expect(Budget.currencyOf(data), Currency.usd);
+    await tester.enterText(find.byKey(const ValueKey('walk-emergency')), '500');
+    await tester.pumpAndSettle();
+    expect(find.text('Assign \$500 to Safety net'), findsOneWidget);
+    await tidy(tester, db);
+  }, tags: 'picture');
+
+  testWidgets('with nothing in the accounts, emergency money isn’t asked '
+      'about (#475)', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await open(tester, db);
     await tester.tap(find.byKey(const ValueKey('setup-add-bank')));
@@ -1018,14 +1048,14 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('setup-add')));
     await settle(tester);
-    expect(find.text('Money you have'), findsNothing);
     await toPay(tester);
     await press(tester, 'pay-none');
-    expect(find.byKey(const ValueKey('setup-continue')), findsNothing);
     await press(tester, 'setup-done');
     final data = await ledger(tester, db);
     expect(data.prefs[SetupKeys.done], '1');
     expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
+    expect(find.byKey(const ValueKey('walk-emergency')), findsNothing);
+    expect(find.byKey(const ValueKey('walk-add-bill')), findsOneWidget);
     await tidy(tester, db);
   });
 
@@ -1060,10 +1090,11 @@ void main() {
     await add(tester, 'setup-add-owed', 'Car loan', '5,000,000');
     await toPay(tester);
     await press(tester, 'pay-none');
-    await press(tester, 'setup-continue');
     await press(tester, 'setup-done');
     // Setup opens on Budget, the band on its first step.
     expect(find.byKey(const ValueKey('walk-band')), findsOneWidget);
+    expect(find.byKey(const ValueKey('walk-emergency')), findsOneWidget);
+    await press(tester, 'walk-pass');
     expect(find.byKey(const ValueKey('step-band')), findsNothing);
     expect(
       find.text(
@@ -1123,6 +1154,16 @@ void main() {
     data = await ledger(tester, db);
     final pays = data.categories.singleWhere((c) => c.name == 'Visa payment');
     expect(Budget.loanCategory(data, visa.id), pays.id);
+    // The payment waiting goes into the card, so confirming it pays the
+    // debt (#904).
+    expect(
+      data.txns
+          .singleWhere((t) => t.scheduled && t.planCategoryId == pays.id)
+          .entries
+          .singleWhere((e) => e.amount > 0)
+          .accountId,
+      visa.id,
+    );
     // The popup's Undo takes back both, the bill and the tie to the card.
     await tester.runAsync(() async {
       await tester.tap(find.text('Undo'));

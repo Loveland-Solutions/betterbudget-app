@@ -128,7 +128,12 @@ void main() {
     final db = await pumpLedger(tester);
     await paid(tester, db);
     expect(find.text('Projected Balance*'), findsOneWidget);
-    expect(find.text('*Based on budgeted spending'), findsOneWidget);
+    expect(
+      find.text(
+        '*Based on budgeted spending. Assumes all “As needed” money is spent.',
+      ),
+      findsOneWidget,
+    );
     expect(key('section-forecast'), findsNothing);
     final card = tester.getSize(find.byType(BalanceHeader)).width;
     expect(tester.getSize(key('sum-box')).width, closeTo(card / 3, 1));

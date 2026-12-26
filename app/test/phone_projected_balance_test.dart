@@ -171,7 +171,12 @@ void main() {
     }
 
     expect(find.text('Projected Balance*'), findsOneWidget);
-    expect(find.text('*Based on budgeted spending'), findsOneWidget);
+    expect(
+      find.text(
+        '*Based on budgeted spending. Assumes all “As needed” money is spent.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('3 months'), findsOneWidget);
     // Its chevron is right under the balance's (owner, 2026-12-25).
     expect(

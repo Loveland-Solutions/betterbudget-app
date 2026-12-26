@@ -558,6 +558,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     } catch (e) {
       debugPrint('Scheduling after the folder’s ledger failed: $e');
     }
+    final fixed = await _correctHadBefore();
     // Earlier actions point at rows the folder's ledger replaced.
     _history.clear();
     _redo.clear();
@@ -575,7 +576,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     // No Undo (owner, 2026-10-10: "Only undo what the user in front of
     // the computer did or decided. Nothing else"): this was the other
     // computer's doing. What was here is in Backups, for Restore from….
-    _showToast(label, detail: detail);
+    _showToast(label, detail: fixed == null ? detail : '$detail\n$fixed');
   }
 
   /// This computer and another both changed the ledger, in ways that can
@@ -641,6 +642,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     } catch (e) {
       debugPrint('Scheduling after the folder’s changes failed: $e');
     }
+    final fixed = await _correctHadBefore();
     if (!done.quiet) {
       // Earlier actions may point at rows the other computer changed.
       _history.clear();
@@ -650,7 +652,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     await _cloud.check(widget.clock(), fresh: true);
     // What the two had made alike, settled, and nothing else: nothing to
     // say.
-    if (done.quiet) return;
+    if (done.quiet) {
+      _sayAfterFrame(fixed);
+      return;
+    }
     Map<Currency, ShortBy> overNow = const {};
     try {
       // The open budget's, as before (#675).
@@ -678,6 +683,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         .where((e) => e.value.total > (overBefore[e.key]?.total ?? 0))
         .firstOrNull;
     final extra = [
+      ?fixed,
       // An erase or a restore that came: this computer's ledger from before
       // it is in Backups, under a name of its own (#451).
       if (said != null && done.act?.undone == false) t.ledgerOthersBeforeKept,
@@ -1065,7 +1071,9 @@ class _LedgerScreenState extends State<LedgerScreen>
               .then((_) => db.ensurePaydays(today))
               .then((_) => db.ensurePlanBills(today))
               // Never in the way of opening: what fails is left as it was.
-              .then((_) => _splitOldMonths().catchError((Object _) {})),
+              .then((_) => _splitOldMonths().catchError((Object _) {}))
+              .then((_) => _correctHadBefore())
+              .then(_sayAfterFrame),
         ).asyncExpand((_) => db.watchLedger()).map((data) {
           _ensureSafetyNet(data);
           _keepReached(data);
@@ -2260,8 +2268,13 @@ class _LedgerScreenState extends State<LedgerScreen>
     if (_restoring) return KeyEventResult.handled;
     if (undo || redo) {
       // Right after Add the next row is empty: ⌘Z undoes the Add, not
-      // typing that isn't there.
-      final emptyRow = _adding && !_entry.isDirty() && !_searchFocus.hasFocus;
+      // typing that isn't there. Only on Ledger: on another page the
+      // typing is in that page's field (#907).
+      final emptyRow =
+          _section == AppSection.ledger &&
+          _adding &&
+          !_entry.isDirty() &&
+          !_searchFocus.hasFocus;
       if (_typing && !emptyRow) return KeyEventResult.ignored;
       if (event is KeyDownEvent) undo ? _undo() : _redoLast();
       return KeyEventResult.handled;
@@ -6495,27 +6508,17 @@ class _LedgerScreenState extends State<LedgerScreen>
 
   /// Setup is left for the ledger, and doesn't open again. What the
   /// budget uses of the money already in the accounts is Had before the
-  /// budget (#475), the budget begins in today's period, and what's kept
-  /// for emergencies is assigned to the Safety net, all in one write and
-  /// one undo, which opens setup again as it was.
-  Future<void> _finishSetup(
-    Map<Currency, int> had,
-    int emergency,
-    Set<Currency> follows,
-    Currency? saveIn,
-  ) async {
+  /// budget (#475), and the budget begins in today's period, all in one
+  /// write and one undo, which opens setup again as it was.
+  Future<void> _finishSetup(Currency? saveIn) async {
     final t = context.t;
     late SetupDone done;
     final ok = await _accountWrite(() async {
       done = await finishSetup(
         db,
         budget: _openBudget,
-        had: had,
-        // The Safety net is the first budget's (#675).
-        emergency: _openBudget == null ? emergency : 0,
         today: today,
         safetyNetName: t.planFundCategoryName,
-        follows: follows,
         saveIn: saveIn,
       );
     }, what: 'category');
@@ -6859,6 +6862,29 @@ class _LedgerScreenState extends State<LedgerScreen>
     });
   }
 
+  /// A budget from before it used all of the money in its accounts (#881):
+  /// put right once per budget, without asking (owner, 2026-12-26). Returns
+  /// what to say about it, null when Left to assign is as it was. Not
+  /// undoable: the app did it, not the person (owner-corrections).
+  Future<String?> _correctHadBefore() async {
+    // The demo ledger is made up, and made as it should look.
+    if (widget.demo) return null;
+    try {
+      final corrected = await correctHadBefore(db, today);
+      return mounted ? hadCorrectedLabel(context.t, corrected) : null;
+    } catch (e) {
+      debugPrint('Correcting Had before the budget failed: $e');
+      return null;
+    }
+  }
+
+  void _sayAfterFrame(String? said) {
+    if (said == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showToast(said);
+    });
+  }
+
   Future<void> _writeBegan(List<BudgetBegan> began, {bool back = false}) async {
     for (final b in began) {
       await db.setPreference(b.key, back ? b.was : b.now);
@@ -6877,13 +6903,15 @@ class _LedgerScreenState extends State<LedgerScreen>
 
   /// [label] names it for undo when "Assign [amount]" wouldn't say it;
   /// [done] is said in the popup when the amount finished something (it
-  /// filled a Savings step).
+  /// filled a Savings step). [passes] is the first step (`WalkKeys`) it
+  /// answers, passed in the same change.
   Future<void> _setBudgetAmount(
     AccountInfo c,
     BudgetSpan period,
     int amount, {
     String? label,
     String? done,
+    String? passes,
   }) async {
     final t = context.t;
     final data = _data!;
@@ -6897,7 +6925,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       amount,
       today: today,
     );
-    Future<List<BudgetAmount>> write() async {
+    Future<List<BudgetAmount>> write() => db.transaction(() async {
       final before = await db.setBudgetAmount(
         c.id,
         start,
@@ -6906,8 +6934,9 @@ class _LedgerScreenState extends State<LedgerScreen>
         rows: rows,
       );
       await _writeBegan(began);
+      if (passes != null) await db.setPreference(passes, 'yes');
       return before;
-    }
+    });
 
     late List<BudgetAmount> before;
     if (!await _accountWrite(
@@ -6933,8 +6962,25 @@ class _LedgerScreenState extends State<LedgerScreen>
       undo: () async {
         await db.restoreBudgetAmounts(c.id, start, end, before);
         await _writeBegan(began, back: true);
+        if (passes != null) await db.setPreference(passes, null);
       },
       redo: () async => before = await write(),
+    );
+  }
+
+  /// Budget's first step after setup (owner, 2026-12-26): [amount] more in
+  /// the Safety net, and the step answered, in one undo.
+  Future<void> _assignEmergency(Walk walk, BudgetSpan period, int amount) {
+    final t = context.t;
+    final net = walk.net!;
+    final said = formatShort(amount, currency: net.currency);
+    return _setBudgetAmount(
+      net,
+      period,
+      walk.netAssigned + amount,
+      label: t.planAssignUndo(said, net.name),
+      done: t.planAssignedTo(said, net.name),
+      passes: WalkKeys.passed(WalkStep.emergency),
     );
   }
 
@@ -7640,7 +7686,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     String? was;
     try {
       was = await db.preference(key);
-      await db.setPreference(key, '$id');
+      await db.setLoanCategory(loan.id, '$id');
     } catch (err) {
       _showFailure(t.ledgerCouldntSave, error: err);
       return added;
@@ -7648,8 +7694,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     _did(
       e.name,
       toast: false,
-      undo: () => db.setPreference(key, was),
-      redo: () => db.setPreference(key, '$id'),
+      undo: () => db.setLoanCategory(loan.id, was),
+      redo: () => db.setLoanCategory(loan.id, '$id'),
     );
     _joinHistory(mark, t.ledgerAdded(e.name));
     // The add's own popup undid only half: this one takes back both, and
@@ -8107,8 +8153,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   }
 
   /// Safety net is built in (ADR 0004 "Four Savings steps"): a ledger past
-  /// setup that has none gets it, once. A category the user made for it
-  /// under the build before, or one already called that, becomes it.
+  /// setup that has none gets it, once.
   void _ensureSafetyNet(LedgerData data) {
     if (_safetyNetAsked || inSetup(data.viewOfBudget(null))) return;
     if (data.accounts.values.any(isSafetyNet)) return;
@@ -8116,23 +8161,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final name = context.t.planFundCategoryName;
-      final made = data
-          .accounts[int.tryParse(data.prefs[ReadyKeys.fundCategories] ?? '')];
-      final named = _categoryNamed(data, name);
-      bool own(AccountInfo? a) =>
-          a != null && a.type == AccountType.expense && !a.deleted;
       try {
-        await db.safetyNetCategory(
-          name: name,
-          // The budget's own currency: the one setup was told is saved in
-          // (#616), else the one most accounts are in.
-          currency: Budget.currencyOf(data.viewOfBudget(null)),
-          adopt: own(made)
-              ? made!.id
-              : own(named)
-              ? named!.id
-              : null,
-        );
+        await ensureSafetyNet(db, data, name);
       } catch (_) {
         // Tried again the next time the app opens.
       }
@@ -8712,6 +8742,12 @@ class _LedgerScreenState extends State<LedgerScreen>
     // back those rows only, so what another computer changed since stays
     // (ADR 0005, step 5), and its redo takes back the undo's.
     var changes = done.changes;
+    try {
+      changes = await correctRestored(db, changes, today);
+    } catch (e) {
+      debugPrint('Correcting Had before the budget failed: $e');
+    }
+    if (!mounted) return false;
     _did(
       label,
       // Off the folder first: what was here before is this computer's own,
@@ -8755,6 +8791,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         );
         done = await _whileRestoring(() => bringFromFolder(again));
         await schedule();
+        await _correctHadBefore();
       },
       message: to != null && !kept
           ? t.ledgerRestoredNotOnFolder(_folderName(to))
@@ -9043,24 +9080,9 @@ class _LedgerScreenState extends State<LedgerScreen>
                                       scheduleId: existing?.id,
                                       payee: payee,
                                     ),
-                                onHad: (c, v) => _setPref(
-                                  SetupKeys.had(c),
-                                  v,
-                                  context.t.setupStepMoney,
-                                ),
-                                onEmergency: (v) async {
-                                  try {
-                                    await db.setPreference(
-                                      _own(SetupKeys.emergency),
-                                      v?.toString(),
-                                    );
-                                  } catch (e) {
-                                    debugPrint('Keeping the amount failed: $e');
-                                  }
-                                },
                                 onDone: _finishSetup,
-                                // An amount typed in the other currency
-                                // means nothing in this one.
+                                // An amount an older version kept in the
+                                // other currency means nothing in this one.
                                 onSaveIn: (c) => _setPrefs({
                                   SetupKeys.saveIn: c.code,
                                   SetupKeys.emergency: null,
@@ -9151,25 +9173,12 @@ class _LedgerScreenState extends State<LedgerScreen>
                                       now: widget.clock,
                                     ),
                                   },
-                                  budget: _BudgetSettings(
-                                    data: budgetData,
-                                    onPick: _budgetBy,
-                                    // A figure typed here takes the place
-                                    // of setup's, which followed the
-                                    // accounts (#618).
-                                    onHadBefore: (c, v) => _setPrefs(
-                                      {
-                                        BudgetKeys.hadBefore(c): v?.toString(),
-                                        BudgetKeys.hadFrom(c): null,
-                                      },
-                                      v == null
-                                          ? context.t.settingsHadBeforeCleared
-                                          : context.t.settingsHadBeforeSet(
-                                              formatMoney(v, currency: c),
-                                            ),
-                                      toast: true,
-                                    ),
-                                  ),
+                                  budget: budgetData.paySchedules.isEmpty
+                                      ? null
+                                      : _BudgetSettings(
+                                          data: budgetData,
+                                          onPick: _budgetBy,
+                                        ),
                                   budgets: _BudgetsSettings(
                                     budgets: data.budgets,
                                     open: _openBudget,
@@ -9211,6 +9220,7 @@ class _LedgerScreenState extends State<LedgerScreen>
                                       _setPref(key, value, label, toast: true),
                                   onTakeBack: _takeBack,
                                   onAddPaying: _addCategoryPaying,
+                                  onEmergency: _assignEmergency,
                                   onWalkPass: (key, label) =>
                                       _setPref(key, 'yes', label),
                                   onStartLater: _startBudgetLater,
@@ -11999,7 +12009,7 @@ class _PrimaryButton extends StatelessWidget {
   const _PrimaryButton({
     super.key,
     required this.label,
-    required this.icon,
+    this.icon,
     required this.onTap,
     this.tooltip,
     this.focusNode,
@@ -12007,7 +12017,7 @@ class _PrimaryButton extends StatelessWidget {
     this.ink,
   });
   final String label;
-  final IconData icon;
+  final IconData? icon;
   final VoidCallback onTap;
   final FocusNode? focusNode;
 
@@ -12037,8 +12047,10 @@ class _PrimaryButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              Icon(icon, size: 16, color: onFill),
-              const SizedBox(width: 8),
+              if (icon != null) ...[
+                Icon(icon, size: 16, color: onFill),
+                const SizedBox(width: 8),
+              ],
               Text(label, style: onest(13, weight: 600, color: onFill)),
             ],
           ),
