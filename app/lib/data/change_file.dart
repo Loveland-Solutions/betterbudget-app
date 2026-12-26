@@ -560,6 +560,7 @@ Future<List<ChangeFile>> readChangeFiles(
     for (final n in await io.names(folder))
       if (isChangeFileName(n)) n,
   ]..sort();
+  seen.sweep(scratch, names);
   for (final name in names) {
     final computer = computerOfChangeFile(name);
     if (computer == null || computer == butComputer) continue;

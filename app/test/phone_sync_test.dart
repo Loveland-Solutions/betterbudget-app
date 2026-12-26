@@ -50,9 +50,6 @@ import 'package:flutter_test/flutter_test.dart';
 class _MacAccess extends FolderAccess {
   const _MacAccess();
   @override
-  bool get idIsKept => true;
-
-  @override
   Future<String?> derivedComputerId() async => 'aaaa';
   @override
   Future<String?> remember(String path) async => null;
@@ -671,111 +668,6 @@ void main() {
 
     // The Mac, looking, finds the phone's file and has nothing to take.
     expect(await mac.check(tuesday), FolderStanding.ok);
-  });
-
-  /// A phone set up on Tuesday (or [on]) from the folder's ledger as it was,
-  /// written the evening before, the Mac having bought "Nomin" since (#865).
-  Future<PhoneSync> newPhone([DateTime? on]) async {
-    final mondays = await folderLedger().readAsBytes();
-    await spend('Nomin');
-    await mac.check(on ?? tuesday);
-    // Once a day: the folder's ledger isn't written again.
-    expect(await folderLedger().readAsBytes(), mondays);
-    final other = PhoneSync(
-      dir: await Directory('${root.path}/new-phone').create(),
-      dataKey: key,
-      device: 'cccc',
-      io: const DirectoryFolderIo(),
-    );
-    addTearDown(other.close);
-    await other.join(await folderLedger().readAsBytes());
-    return other;
-  }
-
-  Future<Map<int, int>> balances(AppDatabase db) async {
-    final sums = <int, int>{};
-    for (final t in (await db.loadLedger()).txns) {
-      for (final e in t.entries) {
-        sums[e.accountId] = (sums[e.accountId] ?? 0) + e.amount;
-      }
-    }
-    return sums;
-  }
-
-  test('a phone set up from a day-old ledger has today’s changes and the '
-      'computer’s balances after its first look (#865)', () async {
-    final other = await newPhone();
-    // Until then the figures are as old as the ledger, and say so.
-    final before = await other.asItStands(tuesday);
-    expect(before.madeAt, monday);
-    expect(before.catchingUp, isTrue);
-    expect(await balances(other.db!), isNot(await balances(macDb)));
-
-    final after = await other.look(drive.path, tuesday);
-    expect(after.catchingUp, isFalse);
-    expect(after.madeAt, tuesday);
-    expect(await balances(other.db!), await balances(macDb));
-    expect(other.asking, isNull);
-  });
-
-  test('set up before the computer’s list of changes has come down, it says '
-      'it is catching up until it has (#865)', () async {
-    // The ledger there holds a change of the Mac's own.
-    final wednesday = tuesday.add(const Duration(days: 1));
-    final later = wednesday.add(const Duration(hours: 3));
-    await spend('E-Mart');
-    await mac.check(wednesday);
-    final other = await newPhone(later);
-    final macs = File('${drive.path}/${changeFileName('aaaa')}');
-    final aside = await macs.rename('${root.path}/aside');
-    expect((await other.look(drive.path, later)).catchingUp, isTrue);
-    await aside.rename(macs.path);
-    expect((await other.look(drive.path, later)).catchingUp, isFalse);
-    expect(await balances(other.db!), await balances(macDb));
-    // Once it has caught up, a file that goes missing says nothing new.
-    await macs.delete();
-    expect((await other.look(drive.path, later)).catchingUp, isFalse);
-  });
-
-  test('keeping the folder’s ledger counts what that ledger lacks, though a '
-      'computer has it (#865)', () async {
-    await phone.look(drive.path, monday);
-    final mondays = await folderLedger().readAsBytes();
-    final ledger = await phone.db!.loadLedger();
-    int id(String name) =>
-        ledger.accounts.values.singleWhere((a) => a.name == name).id;
-    await phone.take(
-      PhoneInbox(
-        device: 'bbbb',
-        entries: [
-          PhoneEntry(
-            id: 'e1',
-            categoryId: '${id('Groceries')}',
-            accountId: '${id('TDB Checking')}',
-            payee: 'Nomin',
-            amountMinor: -1250000,
-            date: tuesday,
-            madeAt: tuesday,
-          ),
-        ],
-      ),
-      tuesday,
-    );
-    await phone.look(drive.path, tuesday);
-    expect(await mac.check(tuesday), FolderStanding.combine);
-    await mac.bringIn(tuesday);
-    // Then a whole ledger is put in on the Mac, as a build before 0.110
-    // did, and the folder's is still Monday's.
-    await macDb.customStatement(
-      'INSERT INTO changes (tbl, pk, op, at_ms, with_schema) '
-      "VALUES ('', '{}', 'restore', 0, ${macDb.schemaVersion})",
-    );
-    await mac.check(tuesday);
-    await folderLedger().writeAsBytes(mondays);
-
-    await phone.look(drive.path, tuesday);
-    expect(phone.asking?.apart, isTrue);
-    expect(phone.asking!.notOnComputer, 1);
   });
 
   test('a look with nothing new changes nothing, and again later brings in '

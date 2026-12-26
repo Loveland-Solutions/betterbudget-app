@@ -5,7 +5,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import 'cipher.dart';
 
@@ -89,6 +89,11 @@ class DirectoryFolderIo extends FolderIo {
 /// a sync service may show a new version's before its contents have come. A
 /// change missed that way would stay missed until the file was written again.
 class FolderFiles<T> {
+  /// [keeps]: the copies stay in their folder, so a start that finds the same
+  /// bytes in the shared one writes none of them again (#865).
+  FolderFiles({this.keeps = false});
+  final bool keeps;
+
   final _kept = <String, _Kept<T>>{};
 
   /// How many copies were written, for the tests.
@@ -127,9 +132,14 @@ class FolderFiles<T> {
     _kept.remove(key);
     final copy = File('${scratch.path}/$name');
     try {
-      await scratch.create(recursive: true);
-      copies++;
-      await copy.writeAsBytes(bytes);
+      if (!keeps ||
+          !copy.existsSync() ||
+          copy.lengthSync() != bytes.length ||
+          !sameBytes(await copy.readAsBytes(), bytes)) {
+        await scratch.create(recursive: true);
+        copies++;
+        await copy.writeAsBytes(bytes);
+      }
       final value = decode(copy);
       _kept[key] = _Opened(bytes, value);
       return value;
@@ -138,7 +148,21 @@ class FolderFiles<T> {
       if (e.notADatabase) _kept[key] = _Broken(bytes, e);
       rethrow;
     } finally {
-      if (copy.existsSync()) copy.deleteSync();
+      if (!keeps && copy.existsSync()) copy.deleteSync();
+    }
+  }
+
+  /// Deletes the kept copies in [scratch] of files no longer among [names].
+  void sweep(Directory scratch, Iterable<String> names) {
+    if (!keeps || !scratch.existsSync()) return;
+    final there = names.toSet();
+    for (final f in scratch.listSync().whereType<File>()) {
+      if (there.contains(f.uri.pathSegments.last)) continue;
+      try {
+        f.deleteSync();
+      } on FileSystemException catch (e) {
+        debugPrint('An old copy couldn’t be deleted: $e');
+      }
     }
   }
 }

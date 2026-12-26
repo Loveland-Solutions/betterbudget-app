@@ -10,7 +10,7 @@ import 'fold.dart' show FoldChange, crossedValue, sameRow;
 
 /// What came of the things whose answers crossed.
 class Crossed {
-  const Crossed(this.units, this.rows, this.asked, this.left, this._untold);
+  const Crossed(this.units, this.rows, this.asked);
 
   /// The things ([unitOf]) settled here: the other's changes to them are not
   /// folded in.
@@ -26,10 +26,7 @@ class Crossed {
       for (final r in rows)
         if (!sameRow(r.here, r.after)) _unitOfRow(r),
     };
-    return rows.where((r) {
-      final unit = _unitOfRow(r);
-      return changed.contains(unit) && !_untold.contains(unit);
-    });
+    return rows.where((r) => changed.contains(_unitOfRow(r)));
   }
 
   static String _unitOfRow(CrossedRow r) => unitOf(
@@ -42,21 +39,9 @@ class Crossed {
     ),
   );
 
-  /// The things [told] tells of.
-  Set<String> get toldOf => {for (final r in told) _unitOfRow(r)};
-
   /// Each row of the things neither answer settles, as this device has it and
   /// as the other does: to be asked about, never taken from either in quiet.
   final List<CrossedRow> asked;
-
-  /// The things left as they are here: three devices' answers went round and
-  /// round, each settled pair by pair and undone by the third. The two whole
-  /// ledgers are compared instead, and a person asked (#865).
-  final Set<String> left;
-
-  /// The things taken without saying so once more, which would send the same
-  /// three round again.
-  final Set<String> _untold;
 }
 
 /// A row as this device has it, as the other has it ([there]), and as it is
@@ -80,10 +65,6 @@ String unitOf(FoldChange c) {
     _ => _rowOf(c),
   };
 }
-
-/// This many times in a row this device settled one thing by itself, and it
-/// is [Crossed.left] the next time: two devices settle in one or two.
-const mostTurns = 3;
 
 /// One device's last answer about a thing: the changes it wrote answering,
 /// what it knew then, and what it changed of it before and since.
@@ -195,16 +176,12 @@ Row? _replay(Row? row, List<FoldChange>? since) {
 /// other's version when it answered, one both changed two ways since, one
 /// deleted on one and changed on the other since, and one whose reconciled
 /// row would change.
-///
-/// [turns]: how often this device settled each thing by itself since a person
-/// last chose here. Counted by the caller, since a log is cut.
 Crossed crossedAnswers(
   List<FoldChange> mine,
   List<FoldChange> theirs, {
   required String me,
   required String them,
   required Row? Function(String table, Row key) here,
-  Map<String, int> turns = const {},
 }) {
   Map<String, List<FoldChange>> byUnit(List<FoldChange> of) {
     final out = <String, List<FoldChange>>{};
@@ -215,7 +192,7 @@ Crossed crossedAnswers(
   }
 
   final lower = me.compareTo(them) < 0;
-  final units = <String>{}, left = <String>{}, untold = <String>{};
+  final units = <String>{};
   final rows = <CrossedRow>[], asked = <CrossedRow>[];
 
   /// Both versions put side by side, where they differ.
@@ -236,9 +213,6 @@ Crossed crossedAnswers(
   }
 
   final ours = byUnit(mine);
-  // A change of this device's own since is news, whatever came before.
-  int turnsOf(String unit) =>
-      ours[unit]?.last.op == 'resolve' ? turns[unit] ?? 0 : 0;
   for (final MapEntry(key: unit, value: all) in byUnit(theirs).entries) {
     final t = _Answer.of(all), m = _Answer.of(ours[unit] ?? const []);
     if (t == null) continue;
@@ -250,9 +224,6 @@ Crossed crossedAnswers(
       } else {
         units.add(unit);
         rows.addAll(out);
-        if (turnsOf(unit) >= mostTurns) {
-          untold.add(unit);
-        }
       }
       continue;
     }
@@ -264,11 +235,6 @@ Crossed crossedAnswers(
       iWin = lower;
     } else {
       if (t.knew! >= m.seq || m.knew! >= t.seq) continue;
-      if (turnsOf(unit) >= mostTurns) {
-        units.add(unit);
-        left.add(unit);
-        continue;
-      }
       final iKnew = m.knewOf(t), theyKnew = t.knewOf(m);
       final two = {me, them};
       if (m.echo != t.echo && (m.echo ? t.covers(m, two) : m.covers(t, two))) {
@@ -335,7 +301,7 @@ Crossed crossedAnswers(
     units.add(unit);
     rows.addAll(out);
   }
-  return Crossed(units, rows, asked, left, untold);
+  return Crossed(units, rows, asked);
 }
 
 /// Per thing, up to which of the other's changes ([theirs]) the two agreed

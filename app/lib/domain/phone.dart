@@ -424,12 +424,7 @@ class PhoneSnapshot {
     this.income = const PhoneIncome(),
     this.walk,
     this.onItsOwn = false,
-    this.catchingUp = false,
   });
-
-  /// The figures are from the folder's whole ledger, up to a day old, while
-  /// what was changed since is still coming (#865): a phone just set up.
-  final bool catchingUp;
 
   /// The phone holds the only ledger, kept in no folder (#534): no line says
   /// when a computer's copy came, and nothing waits for a computer.
@@ -1114,7 +1109,6 @@ PhoneSnapshot snapshotOf(
   Set<int> mineIds = const {},
   String? device,
   bool onItsOwn = false,
-  bool catchingUp = false,
 }) {
   final data = whole.budgetView();
   // The period the Mac's Budget page opens on, so the two agree.
@@ -1306,7 +1300,6 @@ PhoneSnapshot snapshotOf(
         ? const []
         : ownEntriesOf(whole, mineIds, device),
     onItsOwn: onItsOwn,
-    catchingUp: catchingUp,
     taken: PhoneTaken.decode(whole.prefs[phoneTakenKey]),
     periodEnd: by == null ? null : period.end,
     walk: walkOf(data, budget, today),

@@ -178,36 +178,6 @@ class FoldChange {
   return (base: base, theirs: theirs, madeUp: madeUp);
 }
 
-/// [rows] as they were before [changes] (oldest first), which are in them:
-/// only the columns each one changed go back, so what others did to the rest
-/// of a row stays. Null when a row isn't there to take a change back from.
-LedgerRows? takeBack(LedgerRows rows, List<FoldChange> changes) {
-  final out = _copy(rows);
-  for (final e in _byKey(changes).entries) {
-    final keys = combineKeys[e.key]!;
-    final here = _index(keys, out[e.key]);
-    for (final run in e.value.entries) {
-      var row = here[run.key];
-      for (final c in run.value.reversed) {
-        final before = c.before, after = c.after;
-        if (before == null || after == null) {
-          row = before;
-        } else if (row == null) {
-          return null;
-        } else {
-          row = {
-            ...row,
-            for (final k in before.keys)
-              if (before[k] != after[k]) k: before[k],
-          };
-        }
-      }
-      _set(out, e.key, keys, run.key, row);
-    }
-  }
-  return out;
-}
-
 /// What `combine` reads as an ancestor for a row both changed apart, by
 /// column ([foldChanges]).
 ({Row row, bool madeUp}) _apart(

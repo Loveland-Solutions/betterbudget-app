@@ -70,7 +70,7 @@ import '../domain/money.dart' show Currency;
 import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
 import '../domain/setup.dart' show SetupKeys, inSetup;
 import '../domain/sync.dart'
-    show PersonAct, SyncKeys, parseSaved, actOp, appliedMarkerOp, sharedRowId;
+    show PersonAct, SyncKeys, actOp, appliedMarkerOp, sharedRowId;
 import 'account_edit.dart';
 import 'backup.dart';
 import 'cloud_folder.dart';
@@ -909,9 +909,6 @@ class PhoneFolderAccess extends FolderAccess {
   final Future<String> Function() nameOf;
 
   @override
-  bool get idIsKept => true;
-
-  @override
   Future<String?> derivedComputerId() async => device;
 
   @override
@@ -1457,7 +1454,7 @@ class PhoneSync implements PhoneLedgerSource {
         }
         break;
       }
-      whole = standing == FolderStanding.ok && !cloud.writerAwaited;
+      whole = standing == FolderStanding.ok;
       _asking = await _askingNow(cloud, standing);
     } catch (e) {
       // Offline, or the folder gone: the ledger the phone has stands.
@@ -1503,7 +1500,7 @@ class PhoneSync implements PhoneLedgerSource {
       final db = _db;
       final lost = db == null
           ? (entries: <int>{}, others: 0)
-          : await _unapplied(db, cloud.heldOfMine);
+          : await _unapplied(db, cloud.seenOfMine ?? 0);
       return (
         asks: const <Ask>[],
         from: cloud.theirs?.look.savedByName,
@@ -1517,7 +1514,7 @@ class PhoneSync implements PhoneLedgerSource {
     return null;
   }
 
-  /// What this phone changed after its change [seen]: its entries by
+  /// What this phone changed that no computer has applied: its entries by
   /// id, and how many changes besides (assigned amounts, categories,
   /// payees). The lines of an entry go with it.
   Future<({Set<int> entries, int others})> _unapplied(
@@ -1599,17 +1596,10 @@ class PhoneSync implements PhoneLedgerSource {
     final data = await db.loadLedger();
     // The budget open on this phone (#675, piece 5), as a computer's.
     data.viewing = (id: data.openHere);
-    // No look has gone through yet: the figures are the folder's ledger's,
-    // as old as it is (#865).
-    final looked = await _looked();
-    final joined = looked == null && !alone
-        ? parseSaved(await db.preference(SyncKeys.saved)).at
-        : null;
     return snapshotOf(
       data,
       today: now,
-      madeAt: looked ?? joined ?? now,
-      catchingUp: looked == null && !alone,
+      madeAt: await _looked() ?? now,
       mineIds: ids,
       device: device,
       onItsOwn: alone,

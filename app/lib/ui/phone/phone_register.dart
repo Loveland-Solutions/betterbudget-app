@@ -379,11 +379,7 @@ class _RegisterState extends State<_RegisterScreen>
                 // Behind for more than a day (#765): said where the rows are,
                 // above them, whichever account is open.
                 if (!widget.store.snapshot.onItsOwn &&
-                    (widget.store.snapshot.catchingUp ||
-                        _FromMac.behind(
-                          widget.store.snapshot.madeAt,
-                          widget.now(),
-                        )))
+                    _FromMac.behind(widget.store.snapshot.madeAt, widget.now()))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                     child: Align(
@@ -391,7 +387,6 @@ class _RegisterState extends State<_RegisterScreen>
                       child: _FromMac(
                         made: widget.store.snapshot.madeAt,
                         today: widget.now(),
-                        catchingUp: widget.store.snapshot.catchingUp,
                       ),
                     ),
                   ),
