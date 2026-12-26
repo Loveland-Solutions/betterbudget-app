@@ -48,6 +48,10 @@ class _Access extends FolderAccess {
 }
 
 /// One computer: its own ledger file, backups and folder setting.
+/// How old the folder's ledger may get in a test. Most look at what the
+/// ledger there holds after each change; the app's own is a day.
+var ledgerEvery = Duration.zero;
+
 class _Computer {
   _Computer(this.dir, this.name, {this.id, this.machine})
     : db = AppDatabase(NativeDatabase(File('${dir.path}/Ledger.betterbudget')));
@@ -64,6 +68,7 @@ class _Computer {
     access: _Access(name, id: id, machine: machine),
     // Off in the app for now, on here for its tests.
     cutsBySize: true,
+    ledgerEvery: ledgerEvery,
   );
 
   Future<int> account(String name) async => (await db.loadLedger())

@@ -22,8 +22,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:crypto/crypto.dart' show sha256;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../domain/crossed.dart';
@@ -306,6 +306,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     this.wait = const Duration(seconds: 5),
     this.writesLedger = true,
     this.cutsBySize = false,
+    this.ledgerEvery = const Duration(days: 1),
   }) : super(const CloudFolderState()) {
     // Any write to the ledger, the app's own scheduling included: what was
     // worked out about it no longer holds.
@@ -339,6 +340,12 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// the answers in this log. To be turned on again once that is fixed; the
   /// tests of the cut turn it on themselves.
   final bool cutsBySize;
+
+  /// How old the folder's whole ledger may get before one that holds more is
+  /// written over it (#865). The change files carry every change right away;
+  /// the ledger is for a new device, one that was away, and cutting the log,
+  /// and none of those needs the last hours in it.
+  final Duration ledgerEvery;
 
   /// How long after the last change the ledger is written: a run of edits
   /// makes one write, not one each.
@@ -445,11 +452,19 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   int _publishedSeq = -1;
   int _publishedFirst = -1;
 
-  /// When this computer's file was last written in this run: rewritten at
+  /// When this computer's file was last written: rewritten at
   /// least weekly, so another computer doesn't count this one as away
   /// ([awayAfter]) while it is only idle.
   DateTime? _publishedAt;
   String? _publishedVector;
+
+  /// The tables it was written with, and its bytes' hash: a start that finds
+  /// the same file there doesn't write it again (#865).
+  int? _publishedSchema;
+  String? _publishedHash;
+
+  /// Whether this run knows the file in the folder is the one it wrote.
+  var _publishedThere = false;
 
   /// Two ledgers that couldn't be combined after all, by their digests:
   /// asked about, not tried again.
@@ -485,13 +500,22 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       File('${(await backups.folder())!.parent.path}/cloud-folder-agreed');
 
   /// Keeps [file], whose contents give [digest], as the ledger both agreed
-  /// on. Whole or not at all.
-  Future<void> _keepAgreed(File file, String digest) async {
+  /// on. Whole or not at all. [made] is this computer's own copy, moved
+  /// there rather than written a second time.
+  Future<void> _keepAgreed(
+    File file,
+    String digest, {
+    bool made = false,
+  }) async {
     final kept = await _agreedFile();
-    if (_agreed == digest && kept.existsSync()) return;
+    if (!made && _agreed == digest && kept.existsSync()) return;
     try {
-      final temp = await file.copy('${kept.path}.tmp');
-      await temp.rename(kept.path);
+      if (made) {
+        await file.rename(kept.path);
+      } else {
+        final temp = await file.copy('${kept.path}.tmp');
+        await temp.rename(kept.path);
+      }
       _agreed = digest;
       await _save();
     } catch (e) {
@@ -570,6 +594,15 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         if (saved['published']['first'] case final int first) {
           _publishedFirst = first;
         }
+        if (saved['published'] case {
+          'at': final String at,
+          'schema': final int schema,
+          'hash': final String hash,
+        }) {
+          _publishedAt = DateTime.tryParse(at);
+          _publishedSchema = schema;
+          _publishedHash = hash;
+        }
       }
       _agreed = saved['agreed'] as String?;
       _settled = Settled.fromJson(saved['settled']);
@@ -623,6 +656,9 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           'published': {
             'seq': _publishedSeq,
             'first': _publishedFirst,
+            'at': ?_publishedAt?.toIso8601String(),
+            'schema': ?_publishedSchema,
+            'hash': ?_publishedHash,
             'vector': _publishedVector,
           },
         if (path != null && _settled.since != null)
@@ -726,6 +762,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       value = CloudFolderState(path: path);
       _seen = null;
       _askAbout = null;
+      _publishedThere = false;
       // Another folder's ledger is timed afresh.
       _settled = const Settled();
       try {
@@ -1800,8 +1837,13 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     );
     if (behind.isEmpty) {
       // Written afresh when the rows differ; a vector alone that moved on
-      // isn't worth a whole upload (the change files carry it).
-      if (writesLedger && theirs.digest != mine.digest) {
+      // isn't worth a whole upload (the change files carry it), nor is every
+      // change: one that stands a day is new enough.
+      final at = theirs.savedAt ?? found.modified;
+      if (writesLedger &&
+          theirs.digest != mine.digest &&
+          (theirs.schemaVersion < db.schemaVersion ||
+              now.difference(at).abs() >= ledgerEvery)) {
         await _put(
           path,
           now,
@@ -1840,12 +1882,13 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         _publishedFirst == first &&
         _publishedVector == vector &&
         _publishedAt != null &&
-        now.difference(_publishedAt!) < const Duration(days: 7) &&
-        await io.stat(path, name) != null) {
+        _publishedSchema == db.schemaVersion &&
+        now.difference(_publishedAt!).abs() < const Duration(days: 7) &&
+        await _isPublished(path, name)) {
       return;
     }
     _name ??= await access.computerName();
-    await writeChangeFile(
+    final bytes = await writeChangeFile(
       io,
       path,
       name,
@@ -1862,11 +1905,33 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       await db.changesSince(0),
       scratch: await _scratch(),
     );
+    final more = _publishedSeq >= 0 && state.lastSeq > _publishedSeq;
     _publishedSeq = state.lastSeq;
     _publishedFirst = first;
     _publishedAt = now;
     _publishedVector = vector;
+    _publishedSchema = db.schemaVersion;
+    _publishedHash = '${sha256.convert(bytes)}';
+    _publishedThere = true;
+    // Every change is in the folder now, whatever its whole ledger holds.
+    if (more && value.path == path) {
+      value = CloudFolderState(
+        path: path,
+        copiedAt: now,
+        standing: value.standing,
+        stuck: value.stuck,
+      );
+    }
     await _save();
+  }
+
+  /// Whether the change file in the folder is the one this computer last
+  /// wrote. Read once in a run; after that it only has to be there.
+  Future<bool> _isPublished(String path, String name) async {
+    if (_publishedThere) return await io.stat(path, name) != null;
+    final bytes = await io.read(path, name);
+    return _publishedThere =
+        bytes != null && '${sha256.convert(bytes)}' == _publishedHash;
   }
 
   /// Another computer's changes, folded into what [combine] compares with
@@ -2354,6 +2419,14 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     if (bytes == null) {
       throw FileSystemException('No ledger in the folder', path);
     }
+    // The very file this computer keeps as the one both agreed on, after its
+    // own write or at a start: read there, not written out again.
+    final kept = await _agreedFile();
+    if (kept.existsSync() &&
+        kept.lengthSync() == bytes.length &&
+        sameBytes(await kept.readAsBytes(), bytes)) {
+      return kept;
+    }
     final scratch = await _scratch();
     if (scratch.existsSync()) await scratch.delete(recursive: true);
     await scratch.create(recursive: true);
@@ -2438,7 +2511,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       }
       _writingMark = false;
       _seen = null;
-      await _keepAgreed(made, wrote!);
+      await _keepAgreed(made, wrote!, made: true);
       await io.delete(path, earlierFileName);
       if (value.path == path) {
         value = CloudFolderState(path: path, copiedAt: now);

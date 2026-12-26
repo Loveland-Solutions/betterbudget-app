@@ -160,7 +160,6 @@ class _Broken<T> extends _Kept<T> {
 
 /// Eight bytes at a time: a change file can be tens of megabytes, compared at
 /// every look.
-@visibleForTesting
 bool sameBytes(Uint8List a, Uint8List b) {
   if (a.length != b.length) return false;
   final x = ByteData.sublistView(a), y = ByteData.sublistView(b);

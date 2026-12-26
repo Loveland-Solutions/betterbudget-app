@@ -386,7 +386,8 @@ int firstSeqOf(List<ChangeRow> rows) {
 /// own files in [scratch], then written over [target] in place (or made,
 /// the first time), so a sync service sees one file with a new version. A
 /// null [key] writes it plain (tests).
-Future<void> writeChangeFile(
+/// Gives back the bytes written.
+Future<Uint8List> writeChangeFile(
   FolderIo io,
   String folder,
   String name,
@@ -455,7 +456,9 @@ Future<void> writeChangeFile(
     db.close();
   }
   try {
-    await io.write(folder, name, await made.readAsBytes());
+    final bytes = await made.readAsBytes();
+    await io.write(folder, name, bytes);
+    return bytes;
   } finally {
     if (made.existsSync()) await made.delete();
   }
