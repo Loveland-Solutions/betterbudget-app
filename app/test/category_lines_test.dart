@@ -31,7 +31,8 @@ void main() {
       archived: true,
     );
     expect(transferLabel(cash, [cash, gone]), '→ Cash');
-    // The list a row opens: both, each with its code.
+    // The list a row opens: only the one in its currency (owner,
+    // 2026-12-26), so it needs no code.
     expect(
       categoryLines(
         categories: const [],
@@ -39,6 +40,19 @@ void main() {
         pays: const [],
         currency: Currency.mnt,
         moneyIn: false,
+        fromAccountId: 3,
+      ).map((l) => l.label),
+      ['→ Cash'],
+    );
+    // An older move between currencies keeps the account it has.
+    expect(
+      categoryLines(
+        categories: const [],
+        transfers: all,
+        pays: const [],
+        currency: Currency.mnt,
+        moneyIn: false,
+        keepTransferId: 2,
         fromAccountId: 3,
       ).map((l) => l.label),
       ['→ Cash · MNT', '→ Cash · USD'],

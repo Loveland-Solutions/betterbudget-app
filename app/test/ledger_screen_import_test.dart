@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/import/mapping.dart' show ImportRow, importKeys;
+import 'package:betterbudget/ui/entry_row.dart';
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
@@ -416,8 +417,8 @@ void main() {
     await tidy(tester, db);
   });
 
-  testWidgets('a dollar account: made in dollars, shown in dollars, and a '
-      'transfer to it from tugrik takes both amounts', (tester) async {
+  testWidgets('a dollar account: made in dollars, shown in dollars, and no '
+      'transfer goes to it from tugrik', (tester) async {
     final db = await pumpLedger(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('add-account')));
     await tester.pumpAndSettle();
@@ -511,67 +512,48 @@ void main() {
       r'$250.00',
     );
 
-    // From TDB Checking, a transfer to Chase asks what arrived there.
+    // From TDB Checking, Chase isn't among the accounts money can go to,
+    // nor found by typing it (owner, 2026-12-26).
     await tester.ensureVisible(find.text('TDB Checking').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('TDB Checking').first);
     await tester.pumpAndSettle();
     await openEntry(tester);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Category'),
-      '→ Chase',
-    );
-    await tester.enterText(find.widgetWithText(TextField, '₮0.00'), '3450000');
-    await tester.pump();
-    expect(find.text('Arrives in Chase:'), findsOneWidget);
-    await tester.enterText(
-      find.descendant(
-        of: find.byKey(const ValueKey('exchange-amount')),
-        matching: find.byType(TextField),
-      ),
-      '1000',
-    );
-    await tester.pump();
-    expect(find.text(r'₮3,450.00 per $1'), findsOneWidget);
+    final category = find.widgetWithText(TextField, 'Category');
+    await tester.tap(category);
+    await tester.enterText(category, '→');
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(LedgerScreen),
-      matchesGoldenFile('goldens/entry_exchange.png'),
-    );
+    expect(find.text('→ Khan Savings'), findsOneWidget);
+    expect(find.text('→ Chase'), findsNothing);
+    await tester.enterText(category, '→ Chase');
+    await tester.enterText(find.widgetWithText(TextField, '₮0.00'), '350000');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('exchange-amount')), findsNothing);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
+    expect(find.text('That account is in another currency'), findsOneWidget);
+    // Without the arrow it doesn't quietly become a new category either.
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(EntryRow),
+            matching: find.byType(TextField),
+          )
+          .at(1),
+      'Exchange office',
+    );
+    await tester.enterText(category, 'Chase');
+    await tester.enterText(find.widgetWithText(TextField, '₮0.00'), '350001');
+    await tester.pump();
+    expect(find.text('That account is in another currency'), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
+    expect(find.text('That account is in another currency'), findsOneWidget);
     final data = (await tester.runAsync(db.loadLedger))!;
     final chase = data.balanceSheetAccounts.firstWhere(
       (a) => a.name == 'Chase',
     );
-    expect(data.balanceOf(chase.id), 125000);
-    expect(
-      find.text(r'$1,250.00'),
-      findsWidgets,
-    ); // sidebar, net worth, the page
-    expect(
-      find.textContaining(r'Chase: $1,000.00 · ₮3,450.00 per $1'),
-      findsOneWidget,
-    );
-    // The row stays open for the next one, with no second amount left over.
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Category'),
-      '→ Chase',
-    );
-    await tester.pump();
-    expect(
-      tester
-          .widget<TextField>(
-            find.descendant(
-              of: find.byKey(const ValueKey('exchange-amount')),
-              matching: find.byType(TextField),
-            ),
-          )
-          .controller!
-          .text,
-      '',
-    );
+    expect(data.balanceOf(chase.id), 25000);
     await tidy(tester, db);
   }, tags: 'picture');
 

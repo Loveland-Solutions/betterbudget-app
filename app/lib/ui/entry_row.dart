@@ -360,9 +360,9 @@ class _EntryRowState extends State<EntryRow> {
     // currency's code too, as the list names it (#656).
     text: switch (_initial?.row.otherAccountId) {
       final id? when !_initial!.lockCategory =>
-        widget.transferTargets
+        _transfers
                 .where((a) => a.id == id)
-                .map((a) => transferLabel(a, widget.transferTargets))
+                .map((a) => transferLabel(a, _transfers))
                 .firstOrNull ??
             _initial.category,
       _ => _initial?.category ?? '',
@@ -506,10 +506,10 @@ class _EntryRowState extends State<EntryRow> {
   List<({String label, AccountInfo account})> get _counterOptions => [
     ..._payOptions,
     for (final c in widget.categories) (label: c.name, account: c),
-    for (final a in widget.transferTargets)
+    for (final a in _transfers)
       // Not a transfer to the account it's coming from.
       if (!_picking || a.id != widget.controller.account?.id)
-        (label: transferLabel(a, widget.transferTargets), account: a),
+        (label: transferLabel(a, _transfers), account: a),
   ];
 
   /// All accounts, adding: the row asks which account.
@@ -548,6 +548,14 @@ class _EntryRowState extends State<EntryRow> {
       ? (widget.controller.account?.currency ?? widget.currency)
       : widget.currency;
 
+  /// The accounts Category can name: those in the row's currency, and the
+  /// other side of an older move between currencies.
+  List<AccountInfo> get _transfers => transfersIn(
+    widget.transferTargets,
+    _hereCurrency,
+    keepId: _initial?.row.otherAccountId,
+  );
+
   /// The account a transfer typed in Category goes to or comes from.
   AccountInfo? get _transferOther {
     if (!_isTransfer) return null;
@@ -561,8 +569,8 @@ class _EntryRowState extends State<EntryRow> {
   /// the first (#656). Kept while Category still names it.
   late int? _transferId = _initial?.row.otherAccountId;
 
-  /// A transfer with an account in another currency: both sides are asked
-  /// for, since no rate is stored (ROADMAP E).
+  /// The other side of a transfer between currencies, while one made before
+  /// 2026-12-26 is edited: it keeps both amounts. None can be made now.
   AccountInfo? get _exchangeWith {
     if (_initial?.lockCategory ?? false) {
       final r = _initial!.row;
@@ -639,7 +647,8 @@ class _EntryRowState extends State<EntryRow> {
   Iterable<({String label, AccountInfo account})> get _listOptions => [
     for (final l in categoryLines(
       categories: widget.categories,
-      transfers: widget.transferTargets,
+      transfers: _transfers,
+      keepTransferId: _initial?.row.otherAccountId,
       pays: [
         for (final p in widget.pays)
           if (!_editing &&
@@ -733,7 +742,7 @@ class _EntryRowState extends State<EntryRow> {
           _openSplit();
         } else if (transfer != null) {
           _transferId = transfer.id;
-          _category.text = transferLabel(transfer, widget.transferTargets);
+          _category.text = transferLabel(transfer, _transfers);
           setState(() => _remember = remember);
         }
       });
@@ -835,6 +844,19 @@ class _EntryRowState extends State<EntryRow> {
                   .firstOrNull);
   }
 
+  /// Whether Category names an account in another currency, which money in
+  /// this row can't move to or from.
+  bool get _namesOtherCurrency {
+    final q = _category.text.trim().toLowerCase().replaceFirst(
+      RegExp(r'^→\s*'),
+      '',
+    );
+    return _counterFor(_category.text) == null &&
+        widget.transferTargets.any(
+          (a) => a.currency != _hereCurrency && a.name.toLowerCase() == q,
+        );
+  }
+
   /// A name typed in Category that isn't one yet: saving creates it.
   String? get _newCategory {
     if (_split != null || (_initial?.lockCategory ?? false)) return null;
@@ -852,10 +874,11 @@ class _EntryRowState extends State<EntryRow> {
     if (typed == null || _chosenNew == typed) return null;
     final t = context.t;
     final q = typed.toLowerCase();
-    final account = widget.transferTargets
+    final account = _transfers
         .where((a) => a.name.toLowerCase() == q)
         .firstOrNull;
     if (account != null) return t.rowsDidYouMeanTransfer(account.name);
+    if (_namesOtherCurrency) return t.ledgerDbOtherCurrency;
     final near = _listOptions
         .where((o) => o.label.toLowerCase().contains(q))
         .map((o) => o.label)
@@ -1030,8 +1053,8 @@ class _EntryRowState extends State<EntryRow> {
         !_lockAmount &&
         !(_split != null && (_splitSum != 0 || _splitEven)))
       (name: 'amount', focus: _amountFocus),
-    // A transfer to an account in another currency: what the other side
-    // sent or got is wanted too.
+    // An older transfer between currencies: what the other side sent or
+    // got is wanted too.
     if (_exchangeWith != null &&
         _otherAmount.text.trim().replaceFirst('+', '').isEmpty &&
         !_lockAmount)
@@ -1906,7 +1929,9 @@ class _EntryRowState extends State<EntryRow> {
         counter == null &&
         _newCategory == null) {
       (error, fix) = (
-        t.rowsErrorNoAccount(_category.text.trim()),
+        _namesOtherCurrency
+            ? t.ledgerDbOtherCurrency
+            : t.rowsErrorNoAccount(_category.text.trim()),
         _categoryFocus,
       );
     } else if (_split == null &&
