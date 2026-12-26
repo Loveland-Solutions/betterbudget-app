@@ -1721,6 +1721,45 @@ void main() {
       );
     });
 
+    test('a log that starts late, with no note of a cut, is sealed once, and '
+        'its part is left alone (#865)', () async {
+      await agree();
+      // As a ledger taken whole from the folder leaves it: the numbers go on.
+      await mac.db.customStatement('DELETE FROM changes');
+      await mac.spend('Nomin', tuesday);
+      await fill(mac, 'a');
+      expect(await mac.db.firstChangeSeq(), greaterThan(1));
+      expect(await mac.db.logCutAt(), 0);
+      await mac.cloud.check(tuesday, fresh: true);
+      await mac.cloud.check(tuesday, fresh: true);
+      final id = await mac.cloud.computerId();
+      final p = (await partsOf(mac)).single;
+      final part = File('${drive.path}/${partFileName(id, p.first, p.last)}');
+      final old = DateTime(2020);
+      part.setLastModifiedSync(old);
+      for (final m in [1, 5, 9]) {
+        await mac.cloud.check(tuesday.add(Duration(minutes: m)), fresh: true);
+        expect(part.lastModifiedSync(), old);
+      }
+      final later = tuesday.add(partLead);
+      await mac.cloud.check(later, fresh: true);
+      expect(size(id), lessThan(30000));
+      for (var i = 0; i < 3; i++) {
+        await mac.spend('E-Mart $i', later);
+        await mac.cloud.check(later, fresh: true);
+        expect(size(id), lessThan(30000));
+        expect(part.lastModifiedSync(), old);
+      }
+      expect(await mac.db.logSize(), lessThan(30000));
+
+      await settle(laptop, later);
+      expect(await laptop.payees(), containsAll(['Nomin', 'E-Mart 2']));
+      expect(
+        (await mac.db.sealState()).shared,
+        (await laptop.db.sealState()).shared,
+      );
+    });
+
     test('a part that isn’t here yet is waited for, and never said to be up to '
         'date; after a day the folder’s ledger is taken instead', () async {
       final later = await macSeals();
