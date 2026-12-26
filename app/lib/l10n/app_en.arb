@@ -9403,6 +9403,18 @@
       }
     }
   },
+  "ledgerFolderDiffers": "{mac, select, true{{folder} · This Mac and another device don’t match. One of them will ask you which is right.} other{{folder} · This computer and another device don’t match. One of them will ask you which is right.}}",
+  "@ledgerFolderDiffers": {
+    "description": "Settings, Backups, the “Stored in” line: this computer and another of the person's devices have read the same changes and still hold a purchase or an assigned amount differently. One of the two (it can be the other) shows the question. {mac} is true on a Mac (owner's words, 2026-12-26).",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      },
+      "mac": {
+        "type": "String"
+      }
+    }
+  },
   "ledgerFolderNewerAppLine": "{folder} · saved by a newer version of BetterBudget · update BetterBudget on this computer",
   "@ledgerFolderNewerAppLine": {
     "description": "Settings, Backups, the “Stored in” line, in red: another computer with a newer version of the app saved the ledger in the folder, so this computer can’t read it and won’t write over it until its app is updated.",

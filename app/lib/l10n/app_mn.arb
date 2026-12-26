@@ -1469,6 +1469,7 @@
   "ledgerCombinedOverLoose": "Одоо ангилаагүй зарцуулалтаас болж төсөв хэтэрсэн: {amount}",
   "ledgerCombinedOverMixed": "Одоо төсөв {amount}-өөр хэт хуваарилагдсан байна",
   "ledgerFolderCouldntOpen": "{folder} доторх дэвтрийг нээж чадсангүй · юу ч өөрчлөгдөөгүй",
+  "ledgerFolderDiffers": "{mac, select, true{{folder} · Энэ Mac болон өөр төхөөрөмж зөрүүтэй байна. Аль нь зөв болохыг тэдгээрийн нэг нь танаас асууна.} other{{folder} · Энэ компьютер болон өөр төхөөрөмж зөрүүтэй байна. Аль нь зөв болохыг тэдгээрийн нэг нь танаас асууна.}}",
   "ledgerFolderArriving": "{folder} · тэнд байгаа дэвтрийг одоохондоо уншиж чадахгүй байна",
   "ledgerFolderNewerAppLine": "{folder} · BetterBudget-ийн шинэ хувилбараар хадгалсан · энэ компьютер дээрх BetterBudget-ээ шинэчилнэ үү",
   "ledgerFolderApart": "{folder} · өөр компьютер дээр бас өөрчлөгдсөн · энэ компьютерийн өөрчлөлт хавтсанд ороогүй",

@@ -89,7 +89,8 @@ extension _ProgramsIn on _LedgerScreenState {
     if (data == null || inSetup(data)) return;
     // Nor while the folder's ledger isn't this computer's.
     if (_cloud.value.path != null &&
-        _cloud.value.standing != FolderStanding.ok) {
+        _cloud.value.standing != FolderStanding.ok &&
+        _cloud.value.standing != FolderStanding.differs) {
       return;
     }
     _takingPrograms = true;

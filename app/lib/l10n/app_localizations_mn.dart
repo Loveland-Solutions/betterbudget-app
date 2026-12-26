@@ -6258,6 +6258,17 @@ class WordsMn extends Words {
   }
 
   @override
+  String ledgerFolderDiffers(String folder, String mac) {
+    String _temp0 = intl.Intl.selectLogic(mac, {
+      'true':
+          '$folder · Энэ Mac болон өөр төхөөрөмж зөрүүтэй байна. Аль нь зөв болохыг тэдгээрийн нэг нь танаас асууна.',
+      'other':
+          '$folder · Энэ компьютер болон өөр төхөөрөмж зөрүүтэй байна. Аль нь зөв болохыг тэдгээрийн нэг нь танаас асууна.',
+    });
+    return '$_temp0';
+  }
+
+  @override
   String ledgerFolderNewerAppLine(String folder) {
     return '$folder · BetterBudget-ийн шинэ хувилбараар хадгалсан · энэ компьютер дээрх BetterBudget-ээ шинэчилнэ үү';
   }

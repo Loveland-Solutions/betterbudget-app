@@ -123,6 +123,19 @@ class AskSide {
     changedAtMs: ms,
   );
 
+  /// Whether a person reading the two would find no difference.
+  bool readsAs(AskSide other) {
+    List<String> said(AskSide s) =>
+        [for (final l in s.lines) '${l.account}|${l.amountMinor}|${l.currency}']
+          ..sort();
+    if (deleted || other.deleted) return deleted == other.deleted;
+    return date == other.date &&
+        payee == other.payee &&
+        (memo ?? '') == (other.memo ?? '') &&
+        assignedMinor == other.assignedMinor &&
+        said(this).join('\n') == said(other).join('\n');
+  }
+
   /// A transaction taken away in this version.
   final bool deleted;
   final String? date;
@@ -226,6 +239,7 @@ class Combined {
     this.payee,
     this.cameBack = const [],
     this.stayed = const [],
+    this.left = const {},
   }) : conflict = null,
        asking = false;
   const Combined.conflict(String this.conflict)
@@ -238,6 +252,7 @@ class Combined {
       payee = null,
       cameBack = const [],
       stayed = const [],
+      left = const {},
       asking = false;
 
   /// Things both computers changed that need an answer, with nothing
@@ -251,8 +266,15 @@ class Combined {
       payee = null,
       cameBack = const [],
       stayed = const [],
+      left = const {},
       conflict = null,
       asking = true;
+
+  /// Things (by [Ask.id]) the other changed over a version this ledger never
+  /// had, so what it holds now can't be made out from its changes (a split's
+  /// other part isn't in them): left as they are here, for the two whole
+  /// ledgers to be compared (#865).
+  final Set<String> left;
 
   /// The things the person has to choose for. When [combine] was given a
   /// [Pick] for each, the ones that were chosen.
@@ -386,7 +408,7 @@ const _references = <(String, String, String)>[
 
 /// Settings that only change what a page shows: when both changed one,
 /// this computer keeps its own and nobody is asked.
-const _viewOnly = {
+const viewOnlySettings = {
   ForecastSpan.prefKey,
   ForecastSpan.customEndKey,
   ForecastWorst.atOnceKey,
@@ -499,7 +521,8 @@ List<LedgerRows> _sameColumns(List<LedgerRows> ledgers) {
 /// comes back in [Combined.asks]. With a [Pick] for each in [picks] it is
 /// settled as chosen; with none for some, nothing is brought in yet
 /// ([Combined.asking]). Anything else that can't stand is a conflict, and
-/// the person chooses a whole ledger.
+/// the person chooses a whole ledger. [askAbout]: things (by [Ask.id]) known
+/// to differ with nothing to say why, asked about from the start.
 Combined combine({
   required LedgerRows base,
   required LedgerRows mine,
@@ -510,6 +533,7 @@ Combined combine({
   bool logged = false,
   Map<String, int> mineAt = const {},
   Map<String, int> theirsAt = const {},
+  Set<String> askAbout = const {},
 }) {
   // A row from a computer before v21 has no `made_how` or `made_on`: it is
   // the same row with them empty.
@@ -518,8 +542,24 @@ Combined combine({
   // this computer's ledger holds the choice, and the other's version of it
   // mustn't come in again over it.
   final units = <String, _Unit>{
-    for (final id in picks.keys) id: _Unit.parse(id),
+    for (final id in {...askAbout, ...picks.keys}) id: _Unit.parse(id),
   };
+  // As [_Combine._ask] has it: a reconciled row's lock isn't a choice.
+  for (final id in askAbout) {
+    final unit = _Unit.parse(id);
+    if (unit.transaction == null) continue;
+    final locked = [mine, theirs].any(
+      (of) => (of['entries'] ?? const <Row>[]).any(
+        (e) =>
+            e['transaction_id'] == unit.transaction &&
+            e['reconciliation_id'] != null,
+      ),
+    );
+    if (locked) {
+      return Combined.conflict('$id is held another way, and reconciled');
+    }
+  }
+  final left = <String>{};
   while (true) {
     try {
       final run = _Combine(
@@ -536,8 +576,13 @@ Combined combine({
       );
       final found = run.run();
       if (units.isEmpty) return found;
-      final asks = run.asks();
-      if (units.keys.any((id) => !picks.containsKey(id))) {
+      final asks = [
+        for (final a in run.asks())
+          if (!left.contains(a.id)) a,
+      ];
+      if (units.keys.any(
+        (id) => !picks.containsKey(id) && !left.contains(id),
+      )) {
         return Combined.asking(asks);
       }
       return Combined(
@@ -550,7 +595,13 @@ Combined combine({
         payee: found.payee,
         cameBack: found.cameBack,
         stayed: found.stayed,
+        left: left,
       );
+    } on _Leave catch (l) {
+      if (!left.add(l.unit.id)) {
+        return Combined.conflict('${l.unit.id} can’t be left as it is');
+      }
+      units[l.unit.id] = l.unit;
     } on _Ask catch (a) {
       // Asked about twice: left out of the comparison and still in the way.
       if (units.containsKey(a.unit.id) || units.length >= _mostAsks) {
@@ -582,6 +633,12 @@ class _Unit {
   String get id => transaction != null
       ? 'transaction|$transaction'
       : 'assigned|$category|$date';
+}
+
+/// A thing left as it is here ([Combined.left]).
+class _Leave implements Exception {
+  _Leave(this.unit);
+  final _Unit unit;
 }
 
 class _Ask implements Exception {
@@ -849,6 +906,18 @@ class _Combine {
           }
         }
       }
+    }
+    // A version that can't be made out whole can't be offered: choosing it
+    // would do nothing.
+    if (logged && u.transaction != null) {
+      final there = [
+        for (final e in theirs['entries'] ?? const <Row>[])
+          if (e['transaction_id'] == u.transaction) e,
+      ];
+      final has = (theirs['transactions'] ?? const <Row>[]).any(
+        (t) => t['id'] == u.transaction,
+      );
+      if (has && !_addsUp(there)) throw _Leave(u);
     }
     throw _Ask(u, why);
   }
@@ -1888,7 +1957,7 @@ class _Combine {
         }
         continue;
       }
-      if (_viewOnly.contains(k)) continue;
+      if (viewOnlySettings.contains(k)) continue;
       // A phone named on both, differently: the same one on both computers.
       if ((k.startsWith(phoneNamePrefix) ||
               k.startsWith(computerNamePrefix) ||
@@ -1962,6 +2031,15 @@ class _Combine {
     return out;
   }
 
+  static bool _addsUp(List<Row>? entries) {
+    final sums = <Object?, int>{};
+    for (final e in entries ?? const <Row>[]) {
+      sums[e['currency']] =
+          (sums[e['currency']] ?? 0) + (e['amount_minor'] as int);
+    }
+    return (entries?.length ?? 0) >= 2 && sums.values.every((s) => s == 0);
+  }
+
   void _checkTransactions() {
     final bt = _index('transactions', base['transactions']);
     final mt = _index('transactions', mine['transactions']);
@@ -1979,13 +2057,16 @@ class _Combine {
         continue;
       }
       // Every write keeps this (ADR 0003); so must this one.
-      final sums = <Object?, int>{};
-      for (final e in entries) {
-        sums[e['currency']] =
-            (sums[e['currency']] ?? 0) + (e['amount_minor'] as int);
-      }
-      if (entries.length < 2 || sums.values.any((s) => s != 0)) {
-        _stop('transaction $id wouldn’t add up');
+      if (!_addsUp(entries)) {
+        final why = 'transaction $id wouldn’t add up';
+        // Two edits whose parts don't fit together (split on one, another
+        // amount on the other), each right by itself: one or the other.
+        if (_addsUp(me[id]) && _addsUp(te[id])) {
+          _ask(_Unit.transaction(id), why);
+        }
+        // The other's version can't be made out from its changes alone.
+        if (logged && _addsUp(me[id])) throw _Leave(_Unit.transaction(id));
+        _stop(why);
       }
       // Deleted on one computer and changed on the other: the change would
       // land in a row that is gone, or a paycheck confirmed there would go.

@@ -50,6 +50,9 @@ import 'package:flutter_test/flutter_test.dart';
 class _MacAccess extends FolderAccess {
   const _MacAccess();
   @override
+  bool get idIsKept => true;
+
+  @override
   Future<String?> derivedComputerId() async => 'aaaa';
   @override
   Future<String?> remember(String path) async => null;
