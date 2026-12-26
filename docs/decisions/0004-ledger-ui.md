@@ -10809,6 +10809,17 @@ Make sure it's on windows also"). The words are as they were, a click on them st
 the row, and they go once it is confirmed. On the computer (Mac and Windows) and the phone.
 **Rejected:** only in the first bar, as it was.
 
+## Words cut off with room beside them (owner, 2026-12-26, #883)
+
+Built before the owner was asked, then listed and approved ("approved. build it.").
+
+- **The phone's Ledger title is whole** at 360 wide: the account's name takes what is left
+  beside it, and is the one cut when it is long. A blank gap had been taking half the room.
+- **The search box says "Payee, memo, amount"**, not "Search payee, memo, amo…": the
+  magnifying glass already says search, as the Mongolian hint does without the word. A
+  wider box would have made the tabs beside it smaller.
+- **"Add interest rate" fits** on Savings: its column is a little wider.
+
 ## The budget uses all the money in the accounts (2026-12-25 and 26, #881)
 
 Setup on 11.03 with ₮800,000 in the bank kept Had before the budget at ₮800,000. The
