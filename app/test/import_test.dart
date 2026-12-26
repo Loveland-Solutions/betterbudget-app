@@ -3517,6 +3517,41 @@ void main() {
       },
     );
 
+    test('a typed row goes to the bank row of its own day, whatever the names '
+        'and the order of the file (#927)', () async {
+      Future<int> typed(int day, String payee) => db.postSimple(
+        accountId: bank,
+        date: DateTime(2026, 9, day),
+        today: DateTime(2026, 9, 30),
+        payee: payee,
+        counterAccountId: groceries,
+        amount: -20000,
+      );
+      final shop = await typed(21, 'Shop');
+      final earlier = row(19, -20000, 'Shop');
+      final same = row(21, -20000, 'Fuel station');
+      for (final rows in [
+        [earlier, same],
+        [same, earlier],
+      ]) {
+        final p = await plan(rows);
+        final on = p.singleWhere((x) => x.row.date.day == 21);
+        expect((on.fate, on.match?.transactionId), (ImportFate.match, shop));
+        final off = p.singleWhere((x) => x.row.date.day == 19);
+        expect(off.fate, ImportFate.add);
+      }
+      // No bank row on its day: the one a few days off still takes it.
+      final alone = (await plan([earlier])).single;
+      expect(
+        (alone.fate, alone.match?.transactionId),
+        (ImportFate.match, shop),
+      );
+      // Two typed on the day and one bank row there: one each.
+      final cafe = await typed(21, 'Cafe');
+      final both = await plan([earlier, same]);
+      expect({for (final x in both) x.match?.transactionId}, {shop, cafe});
+    });
+
     test('a typed row too far from the bank date is not matched', () async {
       await db.postSimple(
         accountId: bank,
