@@ -1478,7 +1478,7 @@ abstract class Words {
   /// Search field hint above the register (280px wide).
   ///
   /// In en, this message translates to:
-  /// **'Search payee, memo, amount'**
+  /// **'Payee, memo, amount'**
   String get ledgerSearchHint;
 
   /// All accounts, filter chip: rows of the budget’s current span. period is "This month" or "This pay period"; start and end are month.day.

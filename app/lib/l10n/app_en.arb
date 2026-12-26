@@ -1483,7 +1483,7 @@
   "@ledgerEraseEverything": {
     "description": "Erase-everything dialog, red button."
   },
-  "ledgerSearchHint": "Search payee, memo, amount",
+  "ledgerSearchHint": "Payee, memo, amount",
   "@ledgerSearchHint": {
     "description": "Search field hint above the register (280px wide)."
   },
