@@ -6419,6 +6419,15 @@ class WordsEn extends Words {
   }
 
   @override
+  String ledgerFolderAwaited(String folder) {
+    return '$folder · Changes from another device are still on their way.';
+  }
+
+  @override
+  String get ledgerFolderAwaitedAlert =>
+      'Changes from another device are still on their way.';
+
+  @override
   String ledgerFolderArriving(String folder) {
     return '$folder · the ledger there can’t be read yet';
   }

@@ -8,6 +8,7 @@ import 'package:betterbudget/data/phone_inbox.dart';
 import 'package:betterbudget/domain/sync.dart' show SyncKeys;
 import 'package:betterbudget/domain/phone.dart';
 import 'package:betterbudget/data/backup.dart';
+import 'package:betterbudget/data/change_file.dart';
 import 'package:betterbudget/data/cloud_folder.dart';
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/data/demo_seed.dart';
@@ -1359,6 +1360,23 @@ void main() {
       await tester.runAsync(() async {
         expect(await otherCloud.check(today, fresh: true), FolderStanding.rows);
       });
+
+      // Half of the other's changes have come down (#865).
+      await tester.runAsync(() async {
+        final theirs = File(
+          '${drive.path}/${changeFileName(await otherCloud.computerId())}',
+        );
+        final bytes = await theirs.readAsBytes();
+        await theirs.writeAsBytes(bytes.sublist(0, 4096));
+      });
+      await comeBackToTheFront();
+      expect(
+        find.text(
+          'My Drive/BetterBudget · Changes from another device are still on '
+          'their way.',
+        ),
+        findsOneWidget,
+      );
 
       await tester.runAsync(() async {
         await tester.pumpWidget(const SizedBox());

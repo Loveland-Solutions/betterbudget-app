@@ -10191,6 +10191,8 @@ class _Sidebar extends StatelessWidget {
                                 folder.value.standing == FolderStanding.apart ||
                                     folder.value.standing == FolderStanding.rows
                                 ? context.t.ledgerFolderApartAlert
+                                : folder.value.held && folder.value.awaiting
+                                ? context.t.ledgerFolderAwaitedAlert
                                 : folder.value.held
                                 ? context.t.ledgerFolderAlert
                                 : backupHealth.value.alarmingAt(now())
@@ -10669,6 +10671,9 @@ class _SettingsPage extends StatelessWidget {
                                       t.ledgerFolderNewerAppLine(
                                         folderName(keptIn),
                                       ),
+                                    FolderStanding.arriving
+                                        when kept.awaiting =>
+                                      t.ledgerFolderAwaited(folderName(keptIn)),
                                     FolderStanding.arriving =>
                                       t.ledgerFolderArriving(
                                         folderName(keptIn),

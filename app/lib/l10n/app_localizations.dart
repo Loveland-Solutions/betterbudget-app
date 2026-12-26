@@ -8954,6 +8954,18 @@ abstract class Words {
   /// **'Couldn’t open the ledger in {folder} · nothing was changed'**
   String ledgerFolderCouldntOpen(String folder);
 
+  /// Settings, Backups, the “Stored in” line: this computer’s ledger is in the folder, but another device’s changes haven’t come down whole.
+  ///
+  /// In en, this message translates to:
+  /// **'{folder} · Changes from another device are still on their way.'**
+  String ledgerFolderAwaited(String folder);
+
+  /// Tooltip on the Settings gear’s red dot when another device’s changes have been on their way for some minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes from another device are still on their way.'**
+  String get ledgerFolderAwaitedAlert;
+
   /// Settings, Backups, the “Stored in” line: the folder holds a ledger file this computer can’t read, usually because the sync app is still bringing it. Nothing is written over it.
   ///
   /// In en, this message translates to:

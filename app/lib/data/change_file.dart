@@ -16,6 +16,7 @@ import '../domain/sync.dart';
 import 'database.dart' show AppDatabase, ChangeRow;
 import 'encryption.dart';
 import 'folder_io.dart';
+import 'sealed_part.dart';
 
 /// Not a ledger, so not the ledger's extension; not a phone's either.
 const changeFileExtension = 'betterbudget-changes';
@@ -40,8 +41,9 @@ String? computerOfChangeFile(String name) => isChangeFileName(name)
           .replaceFirst(_syncCopySuffix, '')
     : null;
 
-/// " (1)", " (2)": what a sync service adds to a copy's name.
-final _syncCopySuffix = RegExp(r' \(\d+\)$');
+/// " (1)", or " 2" as iCloud names one: what a sync service adds to a copy's
+/// name. A computer's id has no space in it.
+final _syncCopySuffix = RegExp(r'(?: \(\d+\)| \d+)$');
 
 /// What the writing computer says about itself and what it has applied.
 class ChangeFileHeader {
@@ -56,6 +58,8 @@ class ChangeFileHeader {
     required this.writtenAt,
     this.knowsCuts = true,
     this.digest,
+    this.sealedFrom,
+    this.knowsParts = true,
   });
 
   final String computer;
@@ -95,6 +99,30 @@ class ChangeFileHeader {
   /// (its digest, as a full copy carries). Two devices that have read the
   /// same changes must show the same (#865). Null from a build before it.
   final String? digest;
+
+  /// The first change in the writer's sealed parts (`sealed_part.dart`), which
+  /// hold everything from it up to [firstSeq]. Null when it has none.
+  final int? sealedFrom;
+
+  /// Written by a build that reads sealed parts (#865). To one before it, a
+  /// file that starts after a part looks compacted.
+  final bool knowsParts;
+
+  /// The same, of a file that starts at [first].
+  ChangeFileHeader startingAt(int first) => ChangeFileHeader(
+    computer: computer,
+    name: name,
+    ledger: ledger,
+    schema: schema,
+    applied: applied,
+    firstSeq: first,
+    lastSeq: lastSeq,
+    writtenAt: writtenAt,
+    knowsCuts: knowsCuts,
+    digest: digest,
+    sealedFrom: sealedFrom,
+    knowsParts: knowsParts,
+  );
 
   /// Whether a member of [ledger] that has taken in [applied], on the same
   /// tables, holds something else than the writer does though the two have
@@ -171,6 +199,20 @@ class ChangeRecord {
     after: _json(r.after),
     atMs: r.atMs,
   );
+
+  /// From a row of a file's `changes`, by column name.
+  factory ChangeRecord.fromColumns(Map<String, Object?> r) => ChangeRecord(
+    seq: r['seq']! as int,
+    tbl: r['tbl']! as String,
+    pk: _json(r['pk'] as String?) ?? const {},
+    op: r['op']! as String,
+    before: _json(r['before'] as String?),
+    after: _json(r['after'] as String?),
+    atMs: r['at_ms']! as int,
+  );
+
+  /// The note a cut log starts with ([cutOfNote]).
+  bool get isCut => isApplied && before?[cutKey] is int;
 
   static Map<String, Object?>? _json(String? text) =>
       text == null ? null : (jsonDecode(text) as Map).cast<String, Object?>();
@@ -307,97 +349,19 @@ int compactionCut({
   return cut;
 }
 
-/// How large a computer's log may grow, in bytes of the rows it holds, before
-/// it is cut without asking who has read it (#865), and what is left of it
-/// then. Every save writes the whole log, twice.
-const logCap = 512 * 1024;
-const logKept = 256 * 1024;
-
-/// How long the folder's ledger must have held a change before that ledger
-/// alone is trusted with it: another computer's older copy of the ledger may
-/// still be on its way up and land over it.
-const settleAfter = Duration(days: 1);
-
-/// A computer whose file was written this lately is in use, and a log is not
-/// cut past what it has read whatever its size: two in use whose folder isn't
-/// syncing would each cut what the other needs. One that is open writes its
-/// file at least weekly.
+/// A computer whose file was written this lately is in use. One that is open
+/// writes its file at least weekly.
 const inUse = Duration(days: 8);
 
-/// How far computer [me] may cut a log over [logCap] (#865): to [settled],
-/// and no further than what every computer in use has read. A phone set up
-/// again, one lost, or a file nobody can open holds it back for days, not
-/// for good, since a computer behind the cut takes the folder's ledger, with
-/// its own changes made on it.
-///
-/// One kind holds it however long it is silent: a computer on a build that would pass over a cut
-/// unseen (before 0.109.0), and whose tables are not older than the folder's
-/// ledger's ([folderSchema]). One whose tables are older stops at that ledger
-/// until it is updated, and then knows a cut.
-int settledCut({
-  required String me,
-  required String? ledger,
-  required int settled,
-  required int folderSchema,
-  required List<ChangeFileHeader> files,
-  required DateTime now,
-}) {
-  var cut = settled;
-  for (final h in files) {
-    if (h.computer == me) continue;
-    // Either way: a clock set far ahead is not one in use for years.
-    final lately = now.difference(h.writtenAt).abs() <= inUse;
-    final wouldMiss = !h.knowsCuts && h.schema >= folderSchema;
-    if (!lately && !wouldMiss) continue;
-    if (h.ledger != null && ledger != null && h.ledger != ledger) continue;
-    final had = h.applied[me] ?? 0;
-    if (had < cut) cut = had;
-  }
-  return cut;
-}
+/// A computer whose file hasn't been written for this long is gone, not away:
+/// its files are taken out of the folder once the folder's ledger holds all
+/// that is in them (owner, 2026-12-26). Come back, it catches up from that
+/// ledger as one that was away does, and writes its file again.
+const goneAfter = Duration(days: 90);
 
-/// The last of a computer's own changes that the folder's ledger has held for
-/// [settleAfter] ([seq]), and the one being timed: the folder's ledger has
-/// held [next] at every look since [since]. One at a time, so a change made
-/// while an earlier one is being timed takes up to two days.
-class Settled {
-  const Settled({this.seq = 0, this.next = 0, this.since});
-  final int seq;
-  final int next;
-  final DateTime? since;
-
-  /// After a look at [now] that found the folder's ledger holding this
-  /// computer's changes up to [held]. This one itself when nothing moved.
-  Settled seen(int held, DateTime now) {
-    final since = this.since;
-    // An older ledger was put back over it: only what that holds counts.
-    if (held < seq) return Settled(seq: held, next: held, since: now);
-    // Nothing timed yet, or the clock was set back.
-    if (since == null || now.isBefore(since)) {
-      return Settled(seq: seq, next: held, since: now);
-    }
-    final all = held < next ? held : next;
-    if (now.difference(since) >= settleAfter) {
-      // Nothing new to time: the same again, so nothing is written down.
-      if (all == seq && held == next) return this;
-      return Settled(seq: all, next: held, since: now);
-    }
-    return all == next ? this : Settled(seq: seq, next: all, since: since);
-  }
-
-  Map<String, Object?> toJson() => {
-    'seq': seq,
-    'next': next,
-    'since': ?since?.toIso8601String(),
-  };
-
-  static Settled fromJson(Object? saved) => switch (saved) {
-    {'seq': final int seq, 'next': final int next, 'since': final String at}
-        when DateTime.tryParse(at) != null =>
-      Settled(seq: seq, next: next, since: DateTime.parse(at)),
-    _ => const Settled(),
-  };
-}
+/// How long a computer has known a device to be gone before it takes its files
+/// out: its own folder may be as old as itself, just switched on again.
+const goneSeenFor = Duration(days: 7);
 
 /// The first change a file of [rows] holds, for its header: the row after
 /// the cut when the log was compacted (its first row only says where it
@@ -422,6 +386,45 @@ Future<Uint8List> writeChangeFile(
   List<ChangeRow> rows, {
   required Directory scratch,
 }) async {
+  return writeFolderFile(io, folder, name, key, scratch: scratch, (db) {
+    writeHeader(db, header, firstSeqOf(rows));
+    db.execute(
+      'CREATE TABLE changes (seq INTEGER PRIMARY KEY, tbl TEXT NOT NULL, '
+      'pk TEXT NOT NULL, op TEXT NOT NULL, before TEXT, after TEXT, '
+      'at_ms INTEGER NOT NULL, with_schema INTEGER NOT NULL)',
+    );
+    final insert = db.prepare(
+      'INSERT INTO changes VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    );
+    try {
+      for (final r in rows) {
+        insert.execute([
+          r.seq,
+          r.tbl,
+          r.pk,
+          r.op,
+          r.before,
+          r.after,
+          r.atMs,
+          r.withSchema,
+        ]);
+      }
+    } finally {
+      insert.close();
+    }
+  });
+}
+
+/// Writes one of this computer's own files to [folder] as [name], whole: made
+/// by [fill] in a file of [scratch], then written. Gives back its bytes.
+Future<Uint8List> writeFolderFile(
+  FolderIo io,
+  String folder,
+  String name,
+  Uint8List? key,
+  void Function(Database db) fill, {
+  required Directory scratch,
+}) async {
   await scratch.create(recursive: true);
   final made = File('${scratch.path}/$name.tmp');
   if (made.existsSync()) await made.delete();
@@ -429,57 +432,8 @@ Future<Uint8List> writeChangeFile(
   try {
     if (key != null) applyCipherKey(db, key);
     withoutKeyInErrors(() {
-      db.execute(
-        'CREATE TABLE computer (id TEXT NOT NULL, name TEXT, ledger TEXT, '
-        'schema INTEGER NOT NULL, applied TEXT NOT NULL, '
-        'first_seq INTEGER NOT NULL, last_seq INTEGER NOT NULL, '
-        'written_at TEXT NOT NULL, notes_applied INTEGER NOT NULL, '
-        'knows_cuts INTEGER NOT NULL, digest TEXT)',
-      );
-      db.execute(
-        'CREATE TABLE changes (seq INTEGER PRIMARY KEY, tbl TEXT NOT NULL, '
-        'pk TEXT NOT NULL, op TEXT NOT NULL, before TEXT, after TEXT, '
-        'at_ms INTEGER NOT NULL, with_schema INTEGER NOT NULL)',
-      );
       db.execute('BEGIN');
-      db.execute(
-        'INSERT INTO computer VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [
-          header.computer,
-          header.name,
-          header.ledger,
-          header.schema,
-          encodeApplied(header.applied),
-          firstSeqOf(rows),
-          header.lastSeq,
-          header.writtenAt.toIso8601String(),
-          // Its log writes down what it applied ([appliedMarkerOp]): no note
-          // before a change means nothing applied, not "unknown".
-          1,
-          // It knows a cut (step 5).
-          1,
-          header.digest,
-        ],
-      );
-      final insert = db.prepare(
-        'INSERT INTO changes VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      );
-      try {
-        for (final r in rows) {
-          insert.execute([
-            r.seq,
-            r.tbl,
-            r.pk,
-            r.op,
-            r.before,
-            r.after,
-            r.atMs,
-            r.withSchema,
-          ]);
-        }
-      } finally {
-        insert.close();
-      }
+      fill(db);
       db.execute('COMMIT');
     });
   } finally {
@@ -494,6 +448,63 @@ Future<Uint8List> writeChangeFile(
   }
 }
 
+/// Puts [header] in [db], a file of changes that starts at [first].
+void writeHeader(Database db, ChangeFileHeader header, int first) {
+  db.execute(
+    'CREATE TABLE computer (id TEXT NOT NULL, name TEXT, ledger TEXT, '
+    'schema INTEGER NOT NULL, applied TEXT NOT NULL, '
+    'first_seq INTEGER NOT NULL, last_seq INTEGER NOT NULL, '
+    'written_at TEXT NOT NULL, notes_applied INTEGER NOT NULL, '
+    'knows_cuts INTEGER NOT NULL, digest TEXT, sealed_from INTEGER)',
+  );
+  db.execute(
+    'INSERT INTO computer VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      header.computer,
+      header.name,
+      header.ledger,
+      header.schema,
+      encodeApplied(header.applied),
+      first,
+      header.lastSeq,
+      header.writtenAt.toIso8601String(),
+      // Its log writes down what it applied ([appliedMarkerOp]): no note
+      // before a change means nothing applied, not "unknown".
+      1,
+      // It knows a cut (step 5).
+      1,
+      header.digest,
+      header.sealedFrom,
+    ],
+  );
+}
+
+/// The header in [db], and whether its log writes down what it applied.
+({ChangeFileHeader header, bool notes}) readHeader(Database db) {
+  final c = db.select('SELECT * FROM computer').single;
+  return (
+    header: ChangeFileHeader(
+      computer: c['id'] as String,
+      name: c['name'] as String?,
+      ledger: c['ledger'] as String?,
+      schema: c['schema'] as int,
+      applied: parseApplied(c['applied'] as String?),
+      firstSeq: c['first_seq'] as int,
+      lastSeq: c['last_seq'] as int,
+      writtenAt:
+          DateTime.tryParse(c['written_at'] as String) ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      knowsCuts: c.containsKey('knows_cuts') && c['knows_cuts'] == 1,
+      digest: c.containsKey('digest') ? c['digest'] as String? : null,
+      sealedFrom: c.containsKey('sealed_from')
+          ? c['sealed_from'] as int?
+          : null,
+      knowsParts: c.containsKey('sealed_from'),
+    ),
+    notes: c.containsKey('notes_applied') && c['notes_applied'] == 1,
+  );
+}
+
 /// Reads a computer's change file: its header and the changes after
 /// [afterSeq]. Throws when [key] doesn't open it or it isn't one
 /// (half-arrived, or another ledger's).
@@ -502,35 +513,13 @@ ChangeFile readChangeFile(File file, Uint8List? key, {int afterSeq = 0}) {
   try {
     if (key != null) applyCipherKey(db, key);
     return withoutKeyInErrors(() {
-      final c = db.select('SELECT * FROM computer').single;
-      final header = ChangeFileHeader(
-        computer: c['id'] as String,
-        name: c['name'] as String?,
-        ledger: c['ledger'] as String?,
-        schema: c['schema'] as int,
-        applied: parseApplied(c['applied'] as String?),
-        firstSeq: c['first_seq'] as int,
-        lastSeq: c['last_seq'] as int,
-        writtenAt:
-            DateTime.tryParse(c['written_at'] as String) ??
-            DateTime.fromMillisecondsSinceEpoch(0),
-        knowsCuts: c.containsKey('knows_cuts') && c['knows_cuts'] == 1,
-        digest: c.containsKey('digest') ? c['digest'] as String? : null,
-      );
+      final (:header, :notes) = readHeader(db);
       final changes = [
         for (final r in db.select(
           'SELECT * FROM changes WHERE seq > ? ORDER BY seq',
           [afterSeq],
         ))
-          ChangeRecord(
-            seq: r['seq'] as int,
-            tbl: r['tbl'] as String,
-            pk: ChangeRecord._json(r['pk'] as String?) ?? const {},
-            op: r['op'] as String,
-            before: ChangeRecord._json(r['before'] as String?),
-            after: ChangeRecord._json(r['after'] as String?),
-            atMs: r['at_ms'] as int,
-          ),
+          ChangeRecord.fromColumns(r),
       ];
       final before = db.select(
         'SELECT after FROM changes WHERE op = ? AND seq <= ? '
@@ -538,7 +527,6 @@ ChangeFile readChangeFile(File file, Uint8List? key, {int afterSeq = 0}) {
         [appliedMarkerOp, afterSeq],
       );
       Map<String, int>? knewBefore;
-      final notes = c.containsKey('notes_applied') && c['notes_applied'] == 1;
       if (before.isNotEmpty) {
         knewBefore = ChangeRecord(
           seq: 0,
@@ -566,7 +554,8 @@ typedef ChangeFileRead = ({ChangeFile file, int after});
 /// from a copy in [scratch] so nothing is opened inside the folder a sync
 /// app is watching. [afterSeq] says, by computer, what is already applied.
 /// A file that can't be read (still arriving) is named in [unreadable] and
-/// left for the next look. [seen] keeps what was read from one look to the
+/// left for the next look, and so is one whose sealed parts ([parts]) aren't
+/// all here. [seen] keeps what was read from one look to the
 /// next, so a file is copied again only once it has changed.
 Future<List<ChangeFile>> readChangeFiles(
   FolderIo io,
@@ -578,6 +567,8 @@ Future<List<ChangeFile>> readChangeFiles(
   List<String>? unreadable,
   String? ledger,
   FolderFiles<ChangeFileRead>? seen,
+  SealedParts? parts,
+  List<ChangeFileHeader>? awaited,
 }) async {
   seen ??= FolderFiles<ChangeFileRead>();
   // One file a computer: a sync service's copy of one ("Computer abc (1)…")
@@ -587,8 +578,9 @@ Future<List<ChangeFile>> readChangeFiles(
   final found = <String, ChangeFile>{};
   final ownName = <String, bool>{};
   final failed = <String>{};
+  final all = await io.names(folder);
   final names = [
-    for (final n in await io.names(folder))
+    for (final n in all)
       if (isChangeFileName(n)) n,
   ]..sort();
   seen.sweep(scratch, names);
@@ -638,6 +630,24 @@ Future<List<ChangeFile>> readChangeFiles(
   // Unreadable only when no file of that computer's could be read: a copy
   // that never will (cut short) doesn't hold the look up for good.
   unreadable?.addAll(failed.where((c) => !found.containsKey(c)));
+  if (parts != null) {
+    for (final MapEntry(key: computer, value: f) in [...found.entries]) {
+      final had = afterSeq[computer] ?? 0;
+      if (!SealedParts.needed(f.header, had)) {
+        parts.settled(computer);
+        continue;
+      }
+      final whole = await parts.fill(io, folder, all, key, f, had, scratch);
+      if (whole != null) {
+        found[computer] = whole;
+      } else if (!parts.gaveUp(computer)) {
+        // On its way: never "up to date" until it is here.
+        found.remove(computer);
+        awaited?.add(f.header);
+        unreadable?.add(computer);
+      }
+    }
+  }
   return [...found.values];
 }
 
