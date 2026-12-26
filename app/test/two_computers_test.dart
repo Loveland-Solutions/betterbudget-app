@@ -1684,6 +1684,36 @@ void main() {
       }
     });
 
+    test('changes in a part are moved out of the ledger’s own file, and its '
+        'copies are small; the log still has them all', () async {
+      await agree();
+      await fill(mac, 'a');
+      await fill(mac, 'b');
+      final all = await mac.db.changesSince(0);
+      for (final t in [tuesday, tuesday, tuesday.add(partLead)]) {
+        await mac.cloud.check(t, fresh: true);
+      }
+      await mac.cloud.check(tuesday.add(partLead), fresh: true);
+      expect(await mac.db.logSize(), lessThan(20000));
+      final now = await mac.db.changesSince(0);
+      expect(now.where((r) => all.contains(r)), all);
+      final copies = Directory('${mac.dir.path}/Backups');
+      // As it was, once, before the first move.
+      expect(
+        copies.listSync().where((f) => f.path.contains(Backups.historyPrefix)),
+        hasLength(1),
+      );
+      final copy = '${mac.dir.path}/copy.betterbudget';
+      await mac.db.copyTo(copy);
+      // The settings themselves are still 100 KB each.
+      expect(File(copy).lengthSync(), lessThan(2200000));
+      await settle(laptop, tuesday.add(partLead));
+      expect(
+        (await mac.db.sealState()).shared,
+        (await laptop.db.sealState()).shared,
+      );
+    });
+
     test('a part taken out of the folder: its changes are back in the change '
         'file within a day, and sealed again', () async {
       final later = await macSeals();

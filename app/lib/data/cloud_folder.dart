@@ -42,6 +42,7 @@ import 'database.dart'
 import 'folder_io.dart';
 import 'ledger_file.dart';
 import 'ledger_seal.dart';
+import 'own_history.dart';
 import 'sealed_part.dart';
 
 /// Keeps permission to a picked folder across launches. A sandboxed Mac app
@@ -509,6 +510,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   final _ledgerTries = _Tries(const Duration(minutes: 15));
   final _changesTries = _Tries(const Duration(minutes: 5));
   final _partTries = _Tries(const Duration(hours: 6));
+  final _moveTries = _Tries(const Duration(hours: 6));
 
   /// This look came too soon after a refusal to write this computer's change
   /// file again. It still takes in what the others sent.
@@ -633,9 +635,39 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   Future<void> load(DateTime now) async {
     _loadStarted = true;
     try {
+      await _attachHistory();
       await _load(now);
+      await _clearUnshared();
     } finally {
       loaded.value = true;
+    }
+  }
+
+  /// Where the older of this computer's changes are, beside the ledger.
+  Future<void> _attachHistory() async {
+    final db = backups.db;
+    if (db.history != null) return;
+    final path = await db.filePath();
+    if (path == null) return;
+    db.history = OwnHistory(
+      Directory('${File(path).parent.path}/Changes'),
+      backups.dataKey,
+    );
+  }
+
+  /// A ledger that was never shared has nobody to tell its changes to: whoever
+  /// joins later starts from the whole of it (#865).
+  Future<void> _clearUnshared() async {
+    final db = backups.db;
+    try {
+      if (value.path != null || (await db.syncState()).applied.isNotEmpty) {
+        return;
+      }
+      if (await db.compactChanges(await db.lastChangeSeq())) {
+        await db.shrinkIfMostlyEmpty();
+      }
+    } catch (e) {
+      debugPrint('The changes of a ledger not shared couldn’t be cleared: $e');
     }
   }
 
@@ -1299,6 +1331,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     bool replaceUnreadable = false,
   }) async {
     final path = value.path!;
+    await _attachHistory();
     _readLedger = false;
     // Twice at most: the second time when the file changed between being
     // read and being written over.
@@ -2285,9 +2318,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         digest: digest,
         sealedFrom: sealedFrom,
       ),
-      sealed
-          ? rowsAfter(await db.changesSince(0), _sealedTo)
-          : await db.changesSince(0),
+      sealed ? await db.changesFrom(_sealedTo) : await db.changesSince(0),
       scratch: await _scratch(),
     );
     _changesTries.clear();
@@ -2374,6 +2405,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         }
         _partsSeen = now;
       }
+      await _moveOlder(now);
       final last = _sealed.lastOrNull;
       // One at a time, and only once it has had the start of the change file.
       if (last != null && last.last > _sealedTo) {
@@ -2412,7 +2444,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       final oldest = DateTime.fromMillisecondsSinceEpoch(log.first.atMs);
       if (size <= sealOver && now.difference(oldest) < sealAfter) return;
       final rows = [
-        for (final r in rowsAfter(await db.changesSince(0), from))
+        for (final r in await db.changesFrom(from))
           if (r.seq <= to) r,
       ];
       if (rows.lastOrNull?.seq != to) return;
@@ -2451,6 +2483,25 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     } catch (e) {
       // Not sealed, so the change file still holds it all: tried again.
       debugPrint('This computer’s changes couldn’t be sealed: $e');
+    }
+  }
+
+  /// Moves this computer's changes that are in its parts out of the ledger's
+  /// file, which is copied whole at every backup (#865).
+  Future<void> _moveOlder(DateTime now) async {
+    final db = backups.db;
+    if (_sealedTo <= await db.logCutHere()) return;
+    try {
+      _moveTries.start(now);
+      final size = await db.logSize();
+      if (size > ledgerSoonOver) await backups.keepHistoryOnce(now);
+      await db.moveOlderChanges(_sealedTo);
+      await db.shrinkIfMostlyEmpty();
+      _moveTries.clear();
+    } on _TooSoon {
+      return;
+    } catch (e) {
+      debugPrint('Older changes couldn’t be moved out of the ledger: $e');
     }
   }
 

@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift_flutter/drift_flutter.dart';
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show debugPrint, listEquals, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/budget.dart' show Budget, BudgetKeys, CategoryType;
@@ -22,6 +23,8 @@ import '../import/mapping.dart';
 import 'encryption.dart';
 import 'ledger_file.dart';
 import 'ledger_seal.dart';
+import 'own_history.dart';
+import 'sealed_part.dart' show rowsAfter;
 
 part 'database.g.dart';
 
@@ -1944,12 +1947,96 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
 
-  /// This computer's changes after [seq], oldest first.
-  Future<List<ChangeRow>> changesSince(int seq) =>
-      (select(changes)
-            ..where((c) => c.seq.isBiggerThanValue(seq))
-            ..orderBy([(c) => OrderingTerm.asc(c.seq)]))
-          .get();
+  /// This computer's changes after [seq], oldest first. The older ones from
+  /// [history].
+  Future<List<ChangeRow>> changesSince(int seq) async {
+    final here =
+        await (select(changes)
+              ..where((c) => c.seq.isBiggerThanValue(seq))
+              ..orderBy([(c) => OrderingTerm.asc(c.seq)]))
+            .get();
+    final cut = here.isEmpty
+        ? null
+        : cutOfNote(here.first.op, here.first.before);
+    if (cut == null) return here;
+    final older = history?.upTo(cut) ?? const <HistoryFile>[];
+    if (older.isEmpty) return here;
+    return [
+      for (final (i, f) in older.indexed)
+        if (f.last > seq)
+          for (final (j, r) in history!.rows(f).indexed)
+            // The note each starts with stands for the file before it.
+            if (r.seq > seq &&
+                (i == 0 || j > 0 || cutOfNote(r.op, r.before) == null))
+              r,
+      ...here.skip(1),
+    ];
+  }
+
+  /// This computer's log as from after [cut] ([rowsAfter]), the older changes
+  /// read only when some of them are in it.
+  Future<List<ChangeRow>> changesFrom(int cut) async => rowsAfter(
+    cut >= await logCutHere()
+        ? await (select(
+            changes,
+          )..orderBy([(c) => OrderingTerm.asc(c.seq)])).get()
+        : await changesSince(0),
+    cut,
+  );
+
+  /// The older of this computer's changes, beside the file ([OwnHistory]);
+  /// null in a ledger that keeps them all in its own (tests).
+  OwnHistory? history;
+
+  /// The files of [history] that this log goes on from.
+  Future<List<HistoryFile>> _older() async =>
+      history?.upTo(await logCutHere()) ?? const [];
+
+  /// Moves the changes up to [to] out of the file, into [history]. Only what
+  /// the shared folder's ledger holds, so that a ledger parted from those
+  /// files is a log cut there, no worse. True when some were moved.
+  Future<bool> moveOlderChanges(int to) async {
+    final history = this.history;
+    if (history == null || to <= await logCutHere()) return false;
+    Future<List<ChangeRow>> upTo() =>
+        (select(changes)
+              ..where((c) => c.seq.isSmallerOrEqualValue(to))
+              ..orderBy([(c) => OrderingTerm.asc(c.seq)]))
+            .get();
+    final log = await upTo();
+    if (log.lastOrNull?.seq != to ||
+        log.first.op == appliedMarkerOp && log.length == 1) {
+      return false;
+    }
+    await history.keep(log);
+    await transaction(() async {
+      // The log may have been begun again meanwhile.
+      if (!listEquals(await upTo(), log)) return;
+      await _cutLog(to);
+    });
+    await history.only(await _older());
+    return await logCutHere() == to;
+  }
+
+  /// About how many bytes the changes in this file take.
+  Future<int> logSize() async => (await customSelect(
+    "SELECT COALESCE(SUM(LENGTH(COALESCE(before, '')) + "
+    "LENGTH(COALESCE(after, ''))), 0) AS n FROM $changeLogTable",
+  ).getSingle()).read<int>('n');
+
+  /// Gives back the room deleted rows took, once it is most of the file.
+  Future<void> shrinkIfMostlyEmpty() async {
+    Future<int> of(String pragma) async =>
+        (await customSelect('PRAGMA $pragma').getSingle()).data.values.first
+            as int;
+    final free = await of('freelist_count');
+    if (free * await of('page_size') < 1 << 20 ||
+        free * 2 < await of('page_count')) {
+      return;
+    }
+    await customStatement('VACUUM');
+    await customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+  }
 
   /// The last change recorded here; 0 when none. From the table's own
   /// counter, which a cleared log keeps (a ledger taken whole from the
@@ -1962,11 +2049,10 @@ class AppDatabase extends _$AppDatabase {
 
   /// This computer's answers to questions about things both computers
   /// changed, oldest first ([Resolution]s as logged).
-  Future<List<ChangeRow>> resolves() =>
-      (select(changes)
-            ..where((c) => c.op.equals('resolve'))
-            ..orderBy([(c) => OrderingTerm.asc(c.seq)]))
-          .get();
+  Future<List<ChangeRow>> resolves() async => [
+    for (final c in await changesSince(0))
+      if (c.op == 'resolve') c,
+  ];
 
   /// Which computer this file's log and its numbers are, and the machine it
   /// was on, as [CloudFolder] last wrote it; null for a file no computer has
@@ -2002,14 +2088,24 @@ class AppDatabase extends _$AppDatabase {
   static const _logOwnerView = 'log_owner';
 
   /// The first change still in the log; 0 when none.
-  Future<int> firstChangeSeq() async => (await customSelect(
-    'SELECT COALESCE(MIN(seq), 0) AS n FROM $changeLogTable',
-  ).getSingle()).read<int>('n');
+  Future<int> firstChangeSeq() async {
+    if ((await _older()).firstOrNull case final f?) {
+      return f.cut > 0 ? f.cut : f.first;
+    }
+    return (await customSelect(
+      'SELECT COALESCE(MIN(seq), 0) AS n FROM $changeLogTable',
+    ).getSingle()).read<int>('n');
+  }
 
   /// The last change dropped from the log ([compactChanges]); 0 when none
   /// was. What came up to it is in the folder's ledger and nowhere else for
   /// whoever hasn't read it.
-  Future<int> logCutAt() async {
+  Future<int> logCutAt() async =>
+      (await _older()).firstOrNull?.cut ?? await logCutHere();
+
+  /// Where the log in this file starts after, the changes before in [history] or
+  /// nowhere.
+  Future<int> logCutHere() async {
     final first = await customSelect(
       'SELECT op, before FROM $changeLogTable ORDER BY seq LIMIT 1',
     ).getSingleOrNull();
@@ -2020,7 +2116,11 @@ class AppDatabase extends _$AppDatabase {
 
   /// Whether an erase, a restore, or the undo of one is in the log after
   /// [seq]: the whole ledger is another one since.
-  Future<bool> actedSince(int seq) async => (await customSelect(
+  Future<bool> actedSince(int seq) async =>
+      (await _older()).any((f) => f.acts.any((s) => s > seq)) ||
+      await _actedHere(seq);
+
+  Future<bool> _actedHere(int seq) async => (await customSelect(
     'SELECT EXISTS(SELECT 1 FROM $changeLogTable WHERE seq > ? '
     "AND op IN ('$actOp', 'restore', 'erase')) AS n",
     variables: [Variable.withInt(seq)],
@@ -2035,7 +2135,23 @@ class AppDatabase extends _$AppDatabase {
   /// log was cut ([cutOfNote]): a reader still knows what the writer had
   /// seen of it, and the file says its changes start after [cut]. Nothing
   /// of the ledger's rows changes. False when there was nothing to drop.
-  Future<bool> compactChanges(int cut) => transaction(() async {
+  Future<bool> compactChanges(int cut) async {
+    final older = await _older();
+    if (cut >= await logCutHere()) {
+      final dropped = await _cutLog(cut);
+      if (dropped || older.isNotEmpty) await history?.only(const []);
+      return dropped || older.isNotEmpty;
+    }
+    final kept = [
+      for (final f in older)
+        if (f.last > cut) f,
+    ];
+    if (kept.length == older.length) return false;
+    await history!.only(kept);
+    return true;
+  }
+
+  Future<bool> _cutLog(int cut) => transaction(() async {
     final last = await lastChangeSeq();
     if (cut > last) cut = last;
     if (cut <= 0) return false;
