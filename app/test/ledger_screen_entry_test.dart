@@ -114,6 +114,74 @@ void main() {
       await tidy(tester, db);
     });
 
+    testWidgets('typed in an edit, it stays when Date is clicked or changed', (
+      tester,
+    ) async {
+      final db = await pumpLedger(tester);
+      await add(tester);
+      await tester.tap(find.text('Zaya'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Zaya'));
+      await tester.pumpAndSettle();
+      await tester.enterText(time, '18:45');
+      final date = find.widgetWithText(TextField, '2026.09.16');
+      await tester.tap(date);
+      await tester.pumpAndSettle();
+      expect(said(tester), '18:45');
+      await tester.enterText(date, '2026.09.15');
+      await tester.pump();
+      expect(said(tester), '18:45');
+      await tidy(tester, db);
+    });
+
+    testWidgets('left as it was offered on the day of the opening balance, it '
+        'is no proof of when: still offered; and one taken out, corrected to '
+        'after, is put back', (tester) async {
+      final db = await pumpLedger(tester);
+      late int savings;
+      await tester.runAsync(() async {
+        db.clock = () => DateTime(2026, 9, 16, 9, 30);
+        final data = await db.loadLedger();
+        savings = await db.createAccount(
+          name: 'New savings',
+          type: AccountType.asset,
+        );
+        await db.postOpeningBalance(
+          accountId: savings,
+          date: DateTime(2026, 9, 16),
+          balance: 50000000,
+        );
+        expect(data.txns, isNotEmpty);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New savings').first);
+      await tester.pumpAndSettle();
+      await add(tester);
+      expect(await kept(tester, db), '10:00');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Take it out of the opening balance'));
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+      Future<int> balance() async =>
+          (await tester.runAsync(db.loadLedger))!.balanceOf(savings);
+      expect(await balance(), 50000000);
+      await tester.tap(find.text('Zaya'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Zaya'));
+      await tester.pumpAndSettle();
+      await tester.enterText(time, '20:00');
+      await save(tester);
+      await tester.runAsync(() async {
+        await tester.tap(find.textContaining('Opening balance back to'));
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+      expect(await balance(), 45000000);
+      await tidy(tester, db);
+    });
+
     for (final (at, offered) in [('09:00', true), ('14:05', false)]) {
       testWidgets('on the day the opening balance was typed, a row at $at is '
           '${offered ? '' : 'not '}offered to come out of it', (tester) async {
@@ -138,6 +206,17 @@ void main() {
         expect(
           find.text('Take it out of the opening balance'),
           offered ? findsOneWidget : findsNothing,
+        );
+        // Corrected to the other side of it, the offer is the other way.
+        await tester.tap(find.text('Zaya'));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(find.text('Zaya'));
+        await tester.pumpAndSettle();
+        await tester.enterText(time, offered ? '20:00' : '08:00');
+        await save(tester);
+        expect(
+          find.text('Take it out of the opening balance'),
+          offered ? findsNothing : findsOneWidget,
         );
         await tidy(tester, db);
       });

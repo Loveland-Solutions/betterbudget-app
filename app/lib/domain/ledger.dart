@@ -107,7 +107,8 @@ DateTime openingAsOf(String? kept, int transactionId, DateTime date) {
 /// The setting holding when [accountId]'s opening balance was typed, kept
 /// when it was typed on the day it was true for (#909): a row that day with
 /// a later time isn't in it.
-String openingTypedKey(int accountId) => 'opening.typed.$accountId';
+String openingTypedKey(int accountId) => '$openingTypedPrefix$accountId';
+const openingTypedPrefix = 'opening.typed.';
 
 /// The value kept under [openingTypedKey]: the opening balance's row, the
 /// day and the time.

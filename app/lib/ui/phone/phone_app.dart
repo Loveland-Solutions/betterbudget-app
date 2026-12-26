@@ -1055,6 +1055,9 @@ class _Draft extends ChangeNotifier {
   bool timePicked = false;
   bool timeKept = false;
 
+  /// The time and day [keepTime] was given, for a day changed and put back.
+  (String?, DateTime?) _kept = (null, null);
+
   String? timeAt(DateTime now) =>
       timePicked || timeKept ? time : (date == null ? timeKey(now) : null);
 
@@ -1063,8 +1066,9 @@ class _Draft extends ChangeNotifier {
     timePicked = true;
   }
 
-  /// The time [entry] was saved with, or none.
+  /// The time an entry was saved with, or none; [date] is set first.
   void keepTime(String? of) {
+    _kept = (of, date);
     time = of;
     timePicked = false;
     timeKept = true;
@@ -1072,7 +1076,7 @@ class _Draft extends ChangeNotifier {
 
   /// Another day: a time nobody picked was the other day's.
   void moveTo(DateTime? day) {
-    if (day != date && !timePicked) time = null;
+    if (day != date && !timePicked) time = day == _kept.$2 ? _kept.$1 : null;
     date = day;
   }
 

@@ -25,6 +25,7 @@ import 'ledger.dart'
         billPaidPrefix,
         billPartKey,
         billPrefsPrefix,
+        openingTypedPrefix,
         billSkippedPrefix,
         billSkippedValue,
         dateKey,
@@ -1879,6 +1880,17 @@ class _Combine {
         final value = ids.join(',');
         if (here['value'] != value) {
           _update('preferences', {'key': k, 'value': value});
+        }
+        continue;
+      }
+      if (k.startsWith(openingTypedPrefix) && !_same(here, was)) {
+        // One opening balance corrected on both: the later time, or none
+        // when either knows none, so no purchase is taken for a later one.
+        if (here == null) continue;
+        if (there == null) {
+          _delete('preferences', here);
+        } else if ('${there['value']}'.compareTo('${here['value']}') > 0) {
+          _update('preferences', there);
         }
         continue;
       }

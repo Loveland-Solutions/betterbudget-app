@@ -11020,6 +11020,10 @@ using the moment a row was typed, which is not when the money moved.
 - Rows from before have none, and none is made up for them.
 - An opening balance keeps when it was typed (`openingTypedKey`). On its own day a row
   with a later time isn't in it: no offer to take it out, and an import adds it on top.
-  With an earlier time, the same minute or none, it is as before.
+  With an earlier time, the same minute or none, it is as before, and so is a new row whose
+  time was left as offered: that is when it was typed, and the lunch before the balance
+  may be typed after it. Correcting a row's time to the other side of it offers to take
+  the row out, or to put it back.
+- Two computers that both corrected one opening balance keep the later time, unasked.
 - Matching with a bank file stays day and amount. Of two typed rows that both fit, the one
   nearest in time is taken.

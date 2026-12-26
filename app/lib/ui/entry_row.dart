@@ -30,6 +30,7 @@ class EntryDraft {
     required this.amount,
     this.memo,
     this.time,
+    this.timeOffered = false,
     this.keepOwed = false,
     this.newCategory,
     this.account,
@@ -86,6 +87,10 @@ class EntryDraft {
 
   /// The time of day (#909), as it's stored; null when the field is empty.
   final String? time;
+
+  /// [time] is the one a new row started with, left as it was: when it was
+  /// typed, perhaps not when it was bought.
+  final bool timeOffered;
   final String payee;
 
   /// Null for a split, and when the category can't be changed here.
@@ -373,7 +378,7 @@ class _EntryRowState extends State<EntryRow> {
 
   /// What the row itself last put in the time field. While that's what it
   /// says, it follows the date ([_followTime]).
-  late String _timeGiven = _time.text;
+  late String _timeGiven;
   late final _memo = TextEditingController(text: _initial?.memo ?? '');
   late final _category = TextEditingController(
     // A transfer to one of two accounts with one name opens on its
@@ -694,6 +699,7 @@ class _EntryRowState extends State<EntryRow> {
     }
     _category.addListener(_rememberTyped);
     _date.addListener(_followTime);
+    _timeGiven = _time.text;
     _splitStart; // the lines it opened with
     widget.controller.isDirty = () =>
         _all.any((c) => _textOf(c) != _start[c]) || _splitSig != _splitStart;
@@ -2068,6 +2074,7 @@ class _EntryRowState extends State<EntryRow> {
             : (isInflow ? parsed.abs() : -parsed.abs()),
         memo: _memo.text,
         time: parseTime(_time.text),
+        timeOffered: !_editing && _time.text == _timeGiven,
         keepOwed: _shortBy != null && _keepOwedFor(_shortBy!),
         newCategory: newCategory,
         payId: expected?.pay.id ?? _payPicked,

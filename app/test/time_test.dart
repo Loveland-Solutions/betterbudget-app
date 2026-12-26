@@ -62,6 +62,15 @@ void main() {
       return here != null;
     }
 
+    ImportRow bankRow(DateTime at, int amount, {bool hasTime = true}) =>
+        ImportRow(
+          sourceRow: 1,
+          date: at,
+          hasTime: hasTime,
+          amount: amount,
+          payee: 'Shop $amount',
+        );
+
     test('a purchase timed after it is not in it; one before, at the same '
         'minute or with no time may be', () async {
       expect(await held(today, '09:31'), isFalse);
@@ -86,6 +95,85 @@ void main() {
       expect(await held(today, '15:01'), isFalse);
     });
 
+    test('undone, it is true from when it was first typed; changed the next '
+        'day, no time is known', () async {
+      final before = await db.snapshot(opening);
+      db.clock = () => DateTime(2026, 9, 16, 15);
+      Future<void> edit(int amount) => db.editTransaction(
+        transactionId: opening,
+        accountId: bank,
+        date: today,
+        today: today,
+        amount: amount,
+      );
+      await edit(70000000);
+      final after = await db.snapshot(opening);
+      await db.restoreSnapshot(before);
+      expect(await held(today, '14:05'), isFalse);
+      await db.restoreSnapshot(after);
+      expect(await held(today, '14:05'), isTrue);
+      db.clock = () => DateTime(2026, 9, 17, 8);
+      await edit(60000000);
+      expect(await held(today, '23:00'), isTrue);
+    });
+
+    test('changed that day after a row was taken out of it, it is true from '
+        'then too', () async {
+      final id = await db.postSimple(
+        accountId: bank,
+        date: today,
+        today: today,
+        payee: 'Lunch',
+        counterAccountId: food,
+        amount: -1500000,
+        time: '08:00',
+      );
+      await db.takeOutOfOpening(
+        accountId: bank,
+        date: today,
+        amount: -1500000,
+        rowId: id,
+      );
+      expect(await held(today, '14:05'), isFalse);
+      db.clock = () => DateTime(2026, 9, 16, 15);
+      await db.editTransaction(
+        transactionId: opening,
+        accountId: bank,
+        date: DateTime(2026, 9, 15),
+        today: today,
+        amount: 90000000,
+      );
+      expect(await held(today, '14:05'), isTrue);
+    });
+
+    test('a typed row the bank dates in another month takes the bank\'s time, '
+        'and undo gives its own back', () async {
+      final id = await db.postSimple(
+        accountId: bank,
+        date: DateTime(2026, 9, 30),
+        today: DateTime(2026, 10, 2),
+        payee: 'Shop',
+        counterAccountId: food,
+        amount: -500000,
+        time: '14:05',
+      );
+      final rows = [bankRow(DateTime(2026, 10, 1, 8, 10), -500000)];
+      final plan = await db.planImport(bank, rows, importKeys(bank, rows));
+      final done = await db.applyImport(
+        accountId: bank,
+        plan: plan.rows,
+        uncategorizedNames: const ['Not categorized'],
+      );
+      Future<(String, String?)> when() async {
+        final h = (await db.snapshot(id)).header;
+        return (h.date, h.time);
+      }
+
+      expect(await when(), ('2026-10-01', '08:10'));
+      await db.undoImport(done);
+      expect(await when(), ('2026-09-30', '14:05'));
+    });
+
     test('typed for a day gone by, no time is known', () async {
       final cash = await db.createAccount(
         name: 'Cash',
@@ -106,15 +194,6 @@ void main() {
         isNotNull,
       );
     });
-
-    ImportRow bankRow(DateTime at, int amount, {bool hasTime = true}) =>
-        ImportRow(
-          sourceRow: 1,
-          date: at,
-          hasTime: hasTime,
-          amount: amount,
-          payee: 'Shop $amount',
-        );
 
     test('the bank\'s rows from before it move it, and one after it comes in '
         'on top', () async {
@@ -230,6 +309,22 @@ void main() {
     expect(await time(), isNull);
     await db.restoreSnapshot(before);
     expect(await time(), '14:05');
+  });
+
+  test('one opening balance corrected on two computers: the later time '
+      'stands on both, and nothing is asked (#909)', () {
+    LedgerRows typed(String at) => {
+      'preferences': [
+        {'key': openingTypedKey(1), 'value': '7|2026-09-16|$at'},
+      ],
+    };
+    final base = typed('09:30'), a = typed('15:00'), b = typed('16:00');
+    final onA = combine(base: base, mine: a, theirs: b);
+    expect(onA.conflict, isNull);
+    expect(onA.ops.single.row!['value'], '7|2026-09-16|16:00');
+    final onB = combine(base: base, mine: b, theirs: a);
+    expect(onB.conflict, isNull);
+    expect(onB.ops, isEmpty);
   });
 
   group('two computers, one not updated yet', () {

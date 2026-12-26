@@ -588,9 +588,9 @@ ReadResult readRows(Sheet sheet, ImportMapping m, {int decimals = 2}) {
     );
   }
 
-  // One time on every row is the file's way of writing none.
-  if (rows.length > 1 &&
-      rows.map((r) => (r.date.hour, r.date.minute)).toSet().length == 1) {
+  // One time on every row is the file's way of writing none, and one row
+  // alone can't say which it is.
+  if (rows.map((r) => (r.date.hour, r.date.minute)).toSet().length <= 1) {
     rows.setAll(0, [for (final r in rows) r.withoutTime()]);
   }
 

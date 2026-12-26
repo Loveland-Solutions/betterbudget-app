@@ -562,7 +562,11 @@ typedef SplitPart = ({int categoryId, int amount});
 
 /// Everything needed to put a transaction back exactly as it was (undo).
 class TxnSnapshot {
-  const TxnSnapshot(this.header, this.entries);
+  const TxnSnapshot(this.header, this.entries, {this.openingTyped = const {}});
+
+  /// An opening balance's [openingTypedKey] setting, by key; empty for any
+  /// other row.
+  final Map<String, String?> openingTyped;
   final TransactionRow header;
   final List<EntryRow> entries;
 }
@@ -1126,6 +1130,8 @@ class MatchedImport {
     this.memo,
     this.dateBefore,
     this.dateAfter,
+    this.timeBefore,
+    this.timeAfter,
     this.amountBefore,
     this.amountAfter,
     this.confirmed = false,
@@ -1145,6 +1151,10 @@ class MatchedImport {
   /// Set when the match took the bank's date (another month).
   final DateTime? dateBefore;
   final DateTime? dateAfter;
+
+  /// The time goes with the date: the bank's, or none, on its day.
+  final String? timeBefore;
+  final String? timeAfter;
 
   /// The bank's text, put in as the memo when the typed row had none.
   final String? memo;
@@ -4051,14 +4061,27 @@ class AppDatabase extends _$AppDatabase {
         const TransactionsCompanion(deletedAt: Value(null)),
       );
 
-  Future<TxnSnapshot> snapshot(int transactionId) async => TxnSnapshot(
-    await (select(
+  Future<TxnSnapshot> snapshot(int transactionId) async {
+    final header = await (select(
       transactions,
-    )..where((t) => t.id.equals(transactionId))).getSingle(),
-    await (select(
+    )..where((t) => t.id.equals(transactionId))).getSingle();
+    final rows = await (select(
       entries,
-    )..where((e) => e.transactionId.equals(transactionId))).get(),
-  );
+    )..where((e) => e.transactionId.equals(transactionId))).get();
+    return TxnSnapshot(
+      header,
+      rows,
+      openingTyped: {
+        if (header.madeHow == MadeHow.opening)
+          for (final e in rows)
+            if (await _openingOf(e.accountId) case final o?
+                when o.transactionId == transactionId)
+              openingTypedKey(e.accountId): await preference(
+                openingTypedKey(e.accountId),
+              ),
+      },
+    );
+  }
 
   /// Puts back what an edit or a confirm changed: the header, and each
   /// entry's account and amount. Cleared state is left as it is now, since
@@ -4141,6 +4164,9 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
       if (n == 0) await into(entries).insert(e);
+    }
+    for (final MapEntry(:key, :value) in s.openingTyped.entries) {
+      if (await preference(key) != value) await setPreference(key, value);
     }
     await _assertBalanced(s.header.id);
   });
@@ -4336,7 +4362,15 @@ class AppDatabase extends _$AppDatabase {
       if (header.madeHow == MadeHow.opening &&
           (dateKey(date) != header.date ||
               amount != null && amount != mine.amountMinor)) {
-        await _openingTyped(accountId, transactionId, date);
+        await _openingTyped(
+          accountId,
+          transactionId,
+          openingAsOf(
+            await preference(openingAsOfKey(accountId)),
+            transactionId,
+            dateOnly(date),
+          ),
+        );
       }
 
       await _keepBill(
@@ -8690,18 +8724,19 @@ class AppDatabase extends _$AppDatabase {
 
   /// [accountId]'s opening balance [transactionId], true for [asOf], was
   /// typed just now: kept when that is today, so what's bought later today
-  /// is known not to be in it (#909).
+  /// is known not to be in it (#909). Of another day no time is known.
   Future<void> _openingTyped(
     int accountId,
     int transactionId,
     DateTime asOf,
   ) async {
     final now = clock();
-    if (dateKey(asOf) != dateKey(now)) return;
-    await setPreference(
-      openingTypedKey(accountId),
-      openingTypedValue(transactionId, now),
-    );
+    final key = openingTypedKey(accountId);
+    if (dateKey(asOf) == dateKey(now)) {
+      await setPreference(key, openingTypedValue(transactionId, now));
+    } else if (await preference(key) != null) {
+      await setPreference(key, null);
+    }
   }
 
   /// Setup's one date: every opening balance moves to [date], except one
@@ -11357,6 +11392,13 @@ class AppDatabase extends _$AppDatabase {
               p.key,
               dateBefore: redated == m.date ? null : m.date,
               dateAfter: redated == m.date ? null : redated,
+              timeBefore: redated == m.date
+                  ? null
+                  : (await (select(transactions)
+                              ..where((t) => t.id.equals(m.transactionId)))
+                            .getSingle())
+                        .time,
+              timeAfter: redated == m.date ? null : p.row.time,
               amountBefore: m.amount != null && m.amount != p.row.amount
                   ? m.amount
                   : null,
@@ -11785,6 +11827,7 @@ class AppDatabase extends _$AppDatabase {
           date: m.dateAfter == null
               ? const Value.absent()
               : Value(dateKey(m.dateAfter!)),
+          time: m.dateAfter == null ? const Value.absent() : Value(m.timeAfter),
           scheduled: m.confirmed ? const Value(false) : const Value.absent(),
           updatedAt: Value(_now),
         ),
@@ -11877,8 +11920,14 @@ class AppDatabase extends _$AppDatabase {
             .write(const TransactionsCompanion(memo: Value(null)));
       }
       if (m.dateBefore != null) {
-        await (update(transactions)..where((t) => t.id.equals(m.transactionId)))
-            .write(TransactionsCompanion(date: Value(dateKey(m.dateBefore!))));
+        await (update(
+          transactions,
+        )..where((t) => t.id.equals(m.transactionId))).write(
+          TransactionsCompanion(
+            date: Value(dateKey(m.dateBefore!)),
+            time: Value(m.timeBefore),
+          ),
+        );
       }
       // A bill it paid waits for Confirm again; one reconciled since stays.
       if (m.confirmed &&
