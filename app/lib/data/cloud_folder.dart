@@ -523,6 +523,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   final _changesTries = _Tries(const Duration(minutes: 5));
   final _partTries = _Tries(const Duration(hours: 6));
   final _moveTries = _Tries(const Duration(hours: 6));
+  var _shrinkTried = false;
 
   /// This look came too soon after a refusal to write this computer's change
   /// file again. It still takes in what the others sent.
@@ -1344,6 +1345,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   }) async {
     final path = value.path!;
     await _attachHistory();
+    backups.db.history?.retry();
     _readLedger = false;
     // Twice at most: the second time when the file changed between being
     // read and being written over.
@@ -2503,11 +2505,25 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
   /// file, which is copied whole at every backup (#865).
   Future<void> _moveOlder(DateTime now) async {
     final db = backups.db;
-    if (_sealedTo <= await db.logCutHere()) return;
+    if (_sealedTo <= await db.logCutHere()) {
+      // The room, when the app was closed or the disk full before it was
+      // given back.
+      if (_shrinkTried) return;
+      _shrinkTried = true;
+      try {
+        await db.shrinkIfMostlyEmpty();
+      } catch (e) {
+        debugPrint('The ledger’s file couldn’t be made smaller: $e');
+      }
+      return;
+    }
     try {
       _moveTries.start(now);
       final size = await db.logSize();
-      if (size > ledgerSoonOver) await backups.keepHistoryOnce(now);
+      // A phone has no list to open such a copy from, and little room.
+      if (writesLedger && size > ledgerSoonOver) {
+        await backups.keepHistoryOnce(now);
+      }
       await db.moveOlderChanges(_sealedTo);
       await db.shrinkIfMostlyEmpty();
       _moveTries.clear();

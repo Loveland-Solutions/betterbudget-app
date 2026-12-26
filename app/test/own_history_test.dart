@@ -116,12 +116,60 @@ void main() {
     ];
     await files.last.writeAsBytes(List.filled(9000, 7));
     db.history = OwnHistory(dir, key);
-    expect(await db.logCutAt(), a);
-    expect((await db.changesSince(a)).last.seq, b);
+    final log = await db.changesSince(0);
+    expect(cutOfNote(log.first.op, log.first.before), a);
+    expect(log.last.seq, b);
+    // Not that it was dropped: it may open at the next look.
+    expect(await db.logCutAt(), 0);
     await dir.delete(recursive: true);
     db.history = OwnHistory(dir, key);
     expect(await db.logCutAt(), b);
     expect(await db.changesSince(b), isEmpty);
+  });
+
+  test('a file whose head opens and whose changes don’t: a log cut there, and '
+      'whole again once it does', () async {
+    for (var i = 0; i < 300; i++) {
+      await db.setPreference('test.a$i', '${i * 7919}');
+    }
+    final a = await db.lastChangeSeq();
+    await change('b');
+    final before = await db.changesSince(0);
+    await db.moveOlderChanges(a);
+    final file = dir.listSync().whereType<File>().single;
+    final bytes = await file.readAsBytes();
+    expect(bytes.length, greaterThan(12000));
+    await file.writeAsBytes([
+      ...bytes.take(8192),
+      ...List.filled(bytes.length - 8192, 7),
+    ]);
+    db.history = OwnHistory(dir, key);
+    final log = await db.changesSince(0);
+    expect(cutOfNote(log.first.op, log.first.before), a);
+    expect(await db.firstChangeSeq(), a);
+    expect(await db.logCutAt(), 0);
+    await file.writeAsBytes(bytes);
+    db.history!.retry();
+    expect(await db.changesSince(0), before);
+  });
+
+  test('files another log left behind are never joined to this one', () async {
+    await db.moveOlderChanges(await db.lastChangeSeq());
+    expect(dir.listSync(), hasLength(1));
+    // Emptied, as taking another ledger from a folder does.
+    await db.customStatement('DELETE FROM $changeLogTable');
+    await change('b');
+    final mine = await db.changesSince(0);
+    expect(mine, hasLength(5));
+    final last = await db.lastChangeSeq();
+    await db.moveOlderChanges(last);
+    expect(dir.listSync(), hasLength(1));
+    expect(await db.changesSince(0), mine);
+    // A move cut short: the file is there, and the changes are still here.
+    await change('c');
+    await OwnHistory(dir, key).keep(await db.changesSince(last));
+    await db.moveOlderChanges(await db.lastChangeSeq());
+    expect(await db.changesSince(0), hasLength(10));
   });
 
   test(
@@ -140,7 +188,7 @@ void main() {
       final bytes = await dir.listSync().whereType<File>().single.readAsBytes();
       expect(String.fromCharCodes(bytes.take(15)), isNot('SQLite format 3'));
       db.history = OwnHistory(dir, null);
-      expect(await db.logCutAt(), await db.lastChangeSeq());
+      expect(await db.changesSince(0), hasLength(1));
     },
   );
 

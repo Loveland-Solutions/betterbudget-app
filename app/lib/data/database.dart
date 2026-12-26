@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show max, min;
 
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
@@ -2004,16 +2005,21 @@ class AppDatabase extends _$AppDatabase {
     if (cut == null) return here;
     final older = history?.upTo(cut) ?? const <HistoryFile>[];
     if (older.isEmpty) return here;
-    return [
-      for (final (i, f) in older.indexed)
-        if (f.last > seq)
-          for (final (j, r) in history!.rows(f).indexed)
-            // The note each starts with stands for the file before it.
-            if (r.seq > seq &&
-                (i == 0 || j > 0 || cutOfNote(r.op, r.before) == null))
-              r,
-      ...here.skip(1),
-    ];
+    final out = <ChangeRow>[];
+    for (final (i, f) in older.indexed) {
+      if (f.last <= seq) continue;
+      final rows = history!.rows(f);
+      // Read as cut after it, from now on.
+      if (rows == null) return changesSince(seq);
+      for (final (j, r) in rows.indexed) {
+        // The note each starts with stands for the file before it.
+        if (r.seq > seq &&
+            (i == 0 || j > 0 || cutOfNote(r.op, r.before) == null)) {
+          out.add(r);
+        }
+      }
+    }
+    return [...out, ...here.skip(1)];
   }
 
   /// This computer's log as from after [cut] ([rowsAfter]), the older changes
@@ -2040,7 +2046,8 @@ class AppDatabase extends _$AppDatabase {
   /// files is a log cut there, no worse. True when some were moved.
   Future<bool> moveOlderChanges(int to) async {
     final history = this.history;
-    if (history == null || to <= await logCutHere()) return false;
+    final cut = await logCutHere();
+    if (history == null || to <= cut) return false;
     Future<List<ChangeRow>> upTo() =>
         (select(changes)
               ..where((c) => c.seq.isSmallerOrEqualValue(to))
@@ -2051,13 +2058,15 @@ class AppDatabase extends _$AppDatabase {
         log.first.op == appliedMarkerOp && log.length == 1) {
       return false;
     }
+    // Another log's (the folder's ledger was taken, or an older file put
+    // back), or left when a move was cut short.
+    await history.dropPast(cut);
     await history.keep(log);
     await transaction(() async {
       // The log may have been begun again meanwhile.
       if (!listEquals(await upTo(), log)) return;
       await _cutLog(to);
     });
-    await history.only(await _older());
     return await logCutHere() == to;
   }
 
@@ -2143,8 +2152,14 @@ class AppDatabase extends _$AppDatabase {
   /// The last change dropped from the log ([compactChanges]); 0 when none
   /// was. What came up to it is in the folder's ledger and nowhere else for
   /// whoever hasn't read it.
-  Future<int> logCutAt() async =>
-      (await _older()).firstOrNull?.cut ?? await logCutHere();
+  Future<int> logCutAt() async {
+    final here = await logCutHere();
+    // By their names: one that can't be read just now wasn't dropped.
+    final first = history?.named(here).firstOrNull;
+    if (first == null) return here;
+    final read = (await _older()).firstOrNull;
+    return read?.first == first.first ? read!.cut : first.first - 1;
+  }
 
   /// Where the log in this file starts after, the changes before in [history] or
   /// nowhere.
@@ -2179,19 +2194,11 @@ class AppDatabase extends _$AppDatabase {
   /// seen of it, and the file says its changes start after [cut]. Nothing
   /// of the ledger's rows changes. False when there was nothing to drop.
   Future<bool> compactChanges(int cut) async {
-    final older = await _older();
-    if (cut >= await logCutHere()) {
-      final dropped = await _cutLog(cut);
-      if (dropped || older.isNotEmpty) await history?.only(const []);
-      return dropped || older.isNotEmpty;
-    }
-    final kept = [
-      for (final f in older)
-        if (f.last > cut) f,
-    ];
-    if (kept.length == older.length) return false;
-    await history!.only(kept);
-    return true;
+    final before = await logCutAt();
+    final here = await logCutHere();
+    final dropped = cut >= here && await _cutLog(cut);
+    await history?.dropUpTo(min(cut, max(here, await logCutHere())));
+    return dropped || await logCutAt() > before;
   }
 
   Future<bool> _cutLog(int cut) => transaction(() async {

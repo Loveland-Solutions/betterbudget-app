@@ -44,29 +44,42 @@ class OwnHistory {
   static const _extension = 'betterbudget-changes';
   static final _name = RegExp('^(\\d+)-(\\d+)\\.$_extension\$');
 
-  /// The files that lead up to change [last] without a gap, oldest first.
-  /// One that doesn't open ends it there: what is before it counts as cut.
-  List<HistoryFile> upTo(int last) {
-    if (last <= 0 || !dir.existsSync()) return const [];
-    final byLast = <int, (String, int)>{};
-    for (final f in dir.listSync()) {
-      final name = f.uri.pathSegments.last;
-      final m = _name.firstMatch(name);
-      if (m == null || _bad.contains(name)) continue;
-      byLast[int.parse(m[2]!)] = (name, int.parse(m[1]!));
-    }
-    final out = <HistoryFile>[];
-    var at = last;
-    while (at > 0) {
+  /// The files, by name, that lead up to change [last] without a gap, oldest
+  /// first, whether they open or not.
+  List<({String name, int first, int last})> named(int last) {
+    if (last <= 0) return const [];
+    final byLast = {for (final f in _all()) f.last: f};
+    final out = <({String name, int first, int last})>[];
+    for (var at = last; at > 0; at = out.first.first - 1) {
       final next = byLast[at];
-      if (next == null || next.$2 > at) break;
-      final head = _head(next.$1);
-      if (head == null || head.last != at || head.first != next.$2) break;
-      out.insert(0, head);
-      at = head.first - 1;
+      if (next == null || next.first > at) break;
+      out.insert(0, next);
     }
     return out;
   }
+
+  /// Those of [named] that can be read: one that can't ends it there, and
+  /// what is before it counts as cut.
+  List<HistoryFile> upTo(int last) {
+    final out = <HistoryFile>[];
+    for (final f in named(last).reversed) {
+      final head = _bad.contains(f.name) ? null : _head(f.name);
+      if (head == null || head.last != f.last || head.first != f.first) break;
+      out.insert(0, head);
+    }
+    return out;
+  }
+
+  List<({String name, int first, int last})> _all() => [
+    if (dir.existsSync())
+      for (final f in dir.listSync())
+        if (_name.firstMatch(f.uri.pathSegments.last) case final m?)
+          (name: m[0]!, first: int.parse(m[1]!), last: int.parse(m[2]!)),
+  ];
+
+  /// One that couldn't be read may have been held by another program: tried
+  /// again.
+  void retry() => _bad.clear();
 
   HistoryFile? _head(String name) {
     if (_heads[name] case final head?) return head;
@@ -99,30 +112,40 @@ class OwnHistory {
     }
   }
 
-  /// The changes in [file], with the note it may start with.
-  List<ChangeRow> rows(HistoryFile file) => _open(
-    file.file.uri.pathSegments.last,
-    (_, db) => [
-      for (final r in jsonDecode(
-        utf8.decode(
-          gzip.decode(
-            db.select('SELECT changes FROM packed').single['changes']
-                as Uint8List,
-          ),
-        ),
-      ) as List)
-        ChangeRow(
-          seq: (r as List)[0] as int,
-          tbl: r[1] as String,
-          pk: r[2] as String,
-          op: r[3] as String,
-          before: r[4] as String?,
-          after: r[5] as String?,
-          atMs: r[6] as int,
-          withSchema: r[7] as int,
-        ),
-    ],
-  );
+  /// The changes in [file], with the note it may start with. Null when they
+  /// can't be read: [upTo] then ends after it.
+  List<ChangeRow>? rows(HistoryFile file) {
+    final name = file.file.uri.pathSegments.last;
+    try {
+      return _open(
+        name,
+        (_, db) => [
+          for (final r in jsonDecode(
+            utf8.decode(
+              gzip.decode(
+                db.select('SELECT changes FROM packed').single['changes']
+                    as Uint8List,
+              ),
+            ),
+          ) as List)
+            ChangeRow(
+              seq: (r as List)[0] as int,
+              tbl: r[1] as String,
+              pk: r[2] as String,
+              op: r[3] as String,
+              before: r[4] as String?,
+              after: r[5] as String?,
+              atMs: r[6] as int,
+              withSchema: r[7] as int,
+            ),
+        ],
+      );
+    } catch (e) {
+      debugPrint('Older changes couldn’t be read: $e');
+      _bad.add(name);
+      return null;
+    }
+  }
 
   /// Writes [log], the ledger's log up to a change, and reads it back. Throws
   /// when it isn't there whole: the ledger then keeps it.
@@ -183,8 +206,9 @@ class OwnHistory {
     _heads.remove(name);
     _bad.remove(name);
     final head = _head(name);
-    final back = head == null ? const <ChangeRow>[] : rows(head);
-    if (back.length != log.length ||
+    final back = head == null ? null : rows(head);
+    if (back == null ||
+        back.length != log.length ||
         [for (var i = 0; i < log.length; i++) i]
             .any((i) => back[i] != log[i])) {
       await file.delete();
@@ -194,17 +218,22 @@ class OwnHistory {
     return head!;
   }
 
-  /// Deletes every file but [kept].
-  Future<void> only(List<HistoryFile> kept) async {
-    if (!dir.existsSync()) return;
-    final names = {for (final k in kept) k.file.uri.pathSegments.last};
-    for (final f in dir.listSync().whereType<File>()) {
-      final name = f.uri.pathSegments.last;
-      if (names.contains(name) || !name.contains(_extension)) continue;
+  /// Deletes the files of changes up to [cut]: nobody needs them.
+  Future<void> dropUpTo(int cut) => _drop((f) => f.last <= cut);
+
+  /// Deletes the files that go past [cut], where the ledger's log starts: they
+  /// are another log's, or the ledger still has what is in them.
+  Future<void> dropPast(int cut) => _drop((f) => f.last > cut);
+
+  Future<void> _drop(
+    bool Function(({String name, int first, int last}) file) which,
+  ) async {
+    for (final f in _all()) {
+      if (!which(f)) continue;
       try {
-        await f.delete();
-        _heads.remove(name);
-        _bad.remove(name);
+        await File('${dir.path}/${f.name}').delete();
+        _heads.remove(f.name);
+        _bad.remove(f.name);
       } catch (e) {
         debugPrint('A file of older changes couldn’t be deleted: $e');
       }
