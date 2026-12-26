@@ -11002,6 +11002,42 @@ to fix first: "Fix them, and payments already waiting".
 - **Undo on another page is that page's (#907).** With the empty next row left open on
   Ledger, ⌘Z in a field elsewhere deleted the last transaction.
 
+## The second round of people using the app (owner, 2026-12-26, #922, #929, #908, #911, #369)
+
+The owner answered one list of questions. What they said yes to, and how it's built:
+
+- **A payment stays on Budget until it's paid or skipped (#922).** Rent due 12.05, before
+  December's pay, was November's to set aside; if November didn't, December's page showed
+  only 01.05. The row now stays on 12.05 and December asks for what it lacks, as well as
+  its own part. Paid from somewhere else, what it lacked is still asked for, since the
+  category is overspent by it.
+- **Fill categories gives this month first (#929).** Among categories as important as each
+  other, what the period needs comes before payments due after it ends. ₮800,000 fills
+  December's rent and food before January's rent. A Can wait category still comes after
+  every Must have.
+- **A card that's paid off gives its money back (#925): a yes, not built yet.** A first
+  try, worked out from the day the card reached ₮0, was taken out after the reviews: with
+  interest left off, a loan reads ₮0 while the bank is still owed, and a card used again
+  the same month took back what was assigned for it.
+- **Rent asking for two months says why (#911):** "₮600,000 for December and ₮600,000 for
+  January" before the Assigned figure, or "₮600,000 Dec + ₮600,000 Jan" where there is
+  less room, only while something is still to set aside.
+- **Reconcile says what isn't cleared (#908):** "₮990,000 of your transactions aren’t
+  cleared yet. If the bank shows them, mark them cleared first.", in the place of "Clear
+  the rows your bank shows", when no one transaction explains the difference.
+  Money in and money out are added up as amounts, so the figure is never ₮0 or less than
+  what waits.
+- **A deleted account is said to be deleted**, not archived, and the window that asks
+  before deleting names the pay and categories that use it.
+- **The phone's add button goes while a transaction is open for editing.** While
+  reconciling it stays: it's how something the bank shows and the ledger lacks is added.
+- **"Android phones can’t open iCloud Drive."** is in Settings while the ledger is in a
+  folder there.
+- *Rejected by the owner:* a line about the monthly amount beside a changed plan ("make
+  sure it's very apparent in the title at the top that they're seeing their pay period,
+  not the month"), explanations under a bar's sum, "Due today" on the phone, asking about
+  loans in every currency, and money moved between currencies ("We don't do conversions").
+
 ## Money moves only within one currency (owner, 2026-12-26, #926)
 
 The app let ₮350,000 leave a tugrik account and arrive as $100, as one transfer. The

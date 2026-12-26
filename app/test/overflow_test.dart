@@ -389,7 +389,9 @@ void main() {
         look();
         // The register's rows, one opened, and the pad from Add.
         page = 'the register';
+        // Add shows again once the row is closed.
         await tap(_keyed('register-row-'));
+        await tap(find.byKey(const ValueKey('row-cancel')));
         await tap(find.byKey(const ValueKey('add-transaction')));
         // The biggest amount the pad takes, in a category with a long name.
         for (final k in '999999999999'.split('')) {

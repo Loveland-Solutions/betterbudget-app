@@ -3766,6 +3766,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       statement: statement,
       cleared: cleared.balance,
       toLock: cleared.toLock,
+      uncleared: data.unclearedThrough(s.accountId, date ?? today),
       hint: date == null || statement == null
           ? null
           : data.reconcileHint(s.accountId, date, statement - cleared.balance),
@@ -8350,7 +8351,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     final t = context.t;
     final preview = data.deletePreview(account.id);
     // Nothing in it and nothing kept elsewhere: nothing to read first.
-    final empty = preview.rows == 0 && preview.keptOn.isEmpty;
+    final empty =
+        preview.rows == 0 && preview.keptOn.isEmpty && preview.usedBy.isEmpty;
     final go =
         empty ||
         await showDialog<bool>(
@@ -10752,10 +10754,13 @@ class _SettingsPage extends StatelessWidget {
                             t.ledgerBackupsNote,
                             style: onest(13, color: Mid.ink3),
                           ),
-                          if (keptIn == null) ...[
+                          if (keptIn == null || inICloud(keptIn)) ...[
                             const SizedBox(height: 8),
                             Text(
-                              t.ledgerFolderNote,
+                              keptIn == null
+                                  ? t.ledgerFolderNote
+                                  : t.ledgerFolderICloud,
+                              key: const ValueKey('folder-note'),
                               style: onest(13, color: Mid.ink3),
                             ),
                           ],
