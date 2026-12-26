@@ -56,17 +56,10 @@ void main() {
     final asOf = DateTime(2026, 10, 7);
     await db.setPreference(SetupKeys.date, dateKey(asOf));
     final khan = await account('Khan Checking', 80000000, asOf);
-    await finishSetup(
-      db,
-      had: {Currency.mnt: 80000000},
-      emergency: 0,
-      today: today,
-      safetyNetName: 'Safety net',
-      follows: {Currency.mnt},
-    );
+    await finishSetup(db, today: today, safetyNetName: 'Safety net');
     var data = await db.loadLedger();
     expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
-    expect(hadBeforeOf(data, Currency.mnt, began), 80000000);
+    expect(hadOf(data, Currency.mnt, began).began, 80000000);
 
     // October's salary and rent, typed a week later, and November's food.
     final income = await db.incomeCategory();
@@ -77,7 +70,7 @@ void main() {
     await spend(khan, food, -5000000, DateTime(2026, 11, 1));
     data = await db.loadLedger();
     // What the bank showed on November 1: ₮800,000 + ₮2,500,000 − ₮900,000.
-    expect(hadBeforeOf(data, Currency.mnt, began), 240000000);
+    expect(hadOf(data, Currency.mnt, began).began, 240000000);
     // The budget counts it on its first day.
     final b = Budget.of(
       data,
@@ -86,12 +79,6 @@ void main() {
       today: today,
     );
     expect(b.pools.single.hadBefore, 240000000);
-
-    // A figure typed in Settings takes its place.
-    await db.setPreference(BudgetKeys.hadBefore(Currency.mnt), '100000000');
-    await db.setPreference(BudgetKeys.hadFrom(Currency.mnt), null);
-    data = await db.loadLedger();
-    expect(hadBeforeOf(data, Currency.mnt, began), 100000000);
   });
 
   test('balances as of a day in the budget\'s first period are what it had, '
@@ -99,44 +86,29 @@ void main() {
     final asOf = DateTime(2026, 11, 3);
     await db.setPreference(SetupKeys.date, dateKey(asOf));
     await account('Khan Checking', 80000000, asOf);
-    await finishSetup(
-      db,
-      had: {Currency.mnt: 80000000},
-      emergency: 0,
-      today: today,
-      safetyNetName: 'Safety net',
-      follows: {Currency.mnt},
-    );
+    await finishSetup(db, today: today, safetyNetName: 'Safety net');
     var data = await db.loadLedger();
-    // Kept as an amount: rows from the budget's first day on count in the
-    // period itself (code review: following them too counted them twice).
-    expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], isNull);
-    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], '80000000');
+    // Follows the accounts, their opening balances only: rows from the
+    // budget's first day on count in the period itself (#881).
+    expect(data.prefs[BudgetKeys.hadFrom(Currency.mnt)], '2026-11-03');
+    expect(data.prefs[BudgetKeys.hadBefore(Currency.mnt)], isNull);
     final khan = data.accounts.values.singleWhere(
       (a) => a.name == 'Khan Checking',
     );
     await spend(khan.id, await category('Food'), -5000000, asOf);
     data = await db.loadLedger();
-    expect(hadBeforeOf(data, Currency.mnt, began), 80000000);
+    expect(hadOf(data, Currency.mnt, began).began, 80000000);
   });
 
-  test('an overdrawn start is asked about, and the budget starts that much '
+  test('an overdrawn start: the budget starts that much '
       'short (#617)', () async {
     await db.setPreference(SetupKeys.date, dateKey(today));
     await account('Khan Checking', -40000000, today);
     var data = await db.loadLedger();
     expect(setupHeld(data), {Currency.mnt: -40000000});
-    expect(setupAsksMoney(data), isTrue);
-    await finishSetup(
-      db,
-      had: {Currency.mnt: -40000000},
-      emergency: 0,
-      today: today,
-      safetyNetName: 'Safety net',
-      follows: {Currency.mnt},
-    );
+    await finishSetup(db, today: today, safetyNetName: 'Safety net');
     data = await db.loadLedger();
-    expect(hadBeforeOf(data, Currency.mnt, began), -40000000);
+    expect(hadOf(data, Currency.mnt, began).began, -40000000);
     expect(data.prefs[BudgetKeys.began], dateKey(began));
     final b = Budget.of(
       data,
@@ -150,6 +122,59 @@ void main() {
     expect(b.pools.single.notAssigned, -40000000);
     expect(b.pools.single.shortBy().overdrawn, 40000000);
     expect(b.pools.single.shortBy().carried, 0);
+    // The Safety net is there, and nothing is asked about money there isn't.
+    expect(data.accounts.values.where(isSafetyNet), hasLength(1));
+    expect(data.prefs[WalkKeys.asksEmergency], isNull);
+    expect(walkOf(data, b, today)?.step, WalkStep.bills);
+  });
+
+  test('the first budget gets its Safety net, and Budget asks what of the '
+      'money is kept for emergencies until it has some or is passed; a '
+      'ledger whose setup asked is not asked again', () async {
+    await db.setPreference(SetupKeys.date, dateKey(today));
+    await account('Khan Checking', 120000000, today);
+    // Typed in an older version's setup, left part way.
+    await db.setPreference(SetupKeys.emergency, '50000000');
+    final done = await finishSetup(db, today: today, safetyNetName: 'Нөөц');
+    Future<Walk?> walk() async {
+      final data = await db.loadLedger();
+      return walkOf(
+        data,
+        Budget.of(
+          data,
+          start: began,
+          end: DateTime(2026, 11, 30),
+          today: today,
+        ),
+        today,
+      );
+    }
+
+    var w = (await walk())!;
+    expect(w.step, WalkStep.emergency);
+    expect(w.steps.first, WalkStep.emergency);
+    expect(w.net?.name, 'Нөөц');
+    expect((w.left, w.netAssigned, w.kept), (120000000, 0, 50000000));
+
+    // Some in it, typed on its own row: answered.
+    await db.setBudgetAmount(
+      w.net!.id,
+      began,
+      DateTime(2026, 11, 30),
+      10000000,
+    );
+    w = (await walk())!;
+    expect(w.step, WalkStep.bills);
+    expect(w.steps.first, WalkStep.emergency);
+
+    await db.setPreference(WalkKeys.asksEmergency, null);
+    expect((await walk())!.steps.first, WalkStep.bills);
+    await done.undo();
+    await done.redo();
+    expect(
+      (await db.loadLedger()).accounts.values.where(isSafetyNet),
+      hasLength(1),
+    );
   });
 
   test(
@@ -171,11 +196,8 @@ void main() {
 
       final done = await finishSetup(
         db,
-        had: {Currency.mnt: 120000000, Currency.usd: 800000},
-        emergency: 50000000,
         today: today,
         safetyNetName: 'Safety net',
-        follows: {Currency.mnt, Currency.usd},
         saveIn: Currency.mnt,
       );
       data = await db.loadLedger();
@@ -189,6 +211,20 @@ void main() {
       expect(data.prefs[SetupKeys.done], isNull);
       await done.redo();
       expect((await db.loadLedger()).prefs[BudgetKeys.currency], 'MNT');
+      // Undone, and finished in the other: the Safety net goes with it.
+      await done.undo();
+      await finishSetup(
+        db,
+        today: today,
+        safetyNetName: 'Safety net',
+        saveIn: Currency.usd,
+      );
+      data = await db.loadLedger();
+      expect(
+        data.accounts.values.singleWhere(isSafetyNet).currency,
+        Currency.usd,
+      );
+      expect(Budget.currencyOf(data), Currency.usd);
     },
   );
 }
