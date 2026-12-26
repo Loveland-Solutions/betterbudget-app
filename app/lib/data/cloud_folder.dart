@@ -585,6 +585,12 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           for (final e in names.entries) '${e.key}': '${e.value}',
         });
       }
+      if (saved['turns'] case final Map turns) {
+        _turns.addAll({
+          for (final e in turns.entries)
+            if (e.value case final int n) '${e.key}': n,
+        });
+      }
       if (saved['published'] case {
         'seq': final int seq,
         'vector': final String v,
@@ -652,6 +658,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         if (path != null && _writingMark) 'writing': true,
         if (path != null) 'askAbout': ?_askAbout,
         if (_names.isNotEmpty) 'names': _names,
+        if (_turns.isNotEmpty) 'turns': _turns,
         if (path != null && _publishedVector != null)
           'published': {
             'seq': _publishedSeq,
@@ -1388,6 +1395,15 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     }
     _mine = null;
     _plan = null;
+    if (plan.left) _ledgerNow = true;
+    if (plan.told.isNotEmpty ||
+        (picks?.keys.any(_turns.containsKey) ?? false)) {
+      for (final unit in plan.told) {
+        _turns[unit] = (_turns[unit] ?? 0) + 1;
+      }
+      picks?.keys.forEach(_turns.remove);
+      await _save();
+    }
     if (plan.file == null && plan.catchUp == null) {
       _broughtIn = plan.theirs;
     }
@@ -1683,6 +1699,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
             _cantCombine = '${mine.digest}|${plan.theirs}';
             return (standing: FolderStanding.apart, replaced: null);
           }
+          if (plan.left) _ledgerNow = true;
           applied[h.computer] = plan.upTo!;
           mine = await db.sealState();
           _mine = mine;
@@ -1854,14 +1871,23 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           replaced: null,
         );
       }
-      // Written afresh when the rows differ; a vector alone that moved on
-      // isn't worth a whole upload (the change files carry it), nor is every
-      // change: one that stands a day is new enough.
-      final at = theirs.savedAt ?? found.modified;
+      // Written afresh when it lacks something this one holds, but not for
+      // every change (the change files carry each): one that stands a day is
+      // new enough. When only how far each has read moved on, it is written
+      // then too: the others compare theirs with it ([_differPlan]), and
+      // can't for a thing changed after what it says it holds.
+      final old =
+          now.difference(theirs.savedAt ?? found.modified).abs() >= ledgerEvery;
+      final rowsDiffer = theirs.digest != mine.digest;
+      final readOn = vector.entries.any(
+        (e) => e.value > (theirs.applied[e.key] ?? 0),
+      );
       if (writesLedger &&
-          theirs.digest != mine.digest &&
-          (theirs.schemaVersion < db.schemaVersion ||
-              now.difference(at).abs() >= ledgerEvery)) {
+          (rowsDiffer &&
+                  (old ||
+                      _ledgerNow ||
+                      theirs.schemaVersion < db.schemaVersion) ||
+              readOn && old && ledgerEvery > Duration.zero)) {
         await _put(
           path,
           now,
@@ -2024,6 +2050,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       theirs,
       me: me,
       them: f.header.computer,
+      turns: _turns,
       here: (table, key) => rowIn(rows, table, key),
     );
     if (crossed.units.isNotEmpty) {
@@ -2106,6 +2133,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       found: found,
       file: f,
       taken: taken,
+      crossedLeft: crossed.left.isNotEmpty,
+      told: crossed.toldOf,
     );
   }
 
@@ -2407,8 +2436,13 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     if (at != _changed) return null;
     final things = <String>{};
     String? other;
-    final alike = {for (final e in rows.entries) e.key: [...e.value]};
-    final without = {for (final e in rows.entries) e.key: [...e.value]};
+    var later = false;
+    final alike = {
+      for (final e in rows.entries) e.key: [...e.value],
+    };
+    final without = {
+      for (final e in rows.entries) e.key: [...e.value],
+    };
     String thing(String table, Row row) => unitOf(
       FoldChange(
         tbl: table,
@@ -2428,7 +2462,10 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           for (final r in [here[k], its[k]])
             if (r != null) thing(table, r),
         };
-        if (about.any(since.contains)) continue;
+        if (about.any(since.contains)) {
+          later = true;
+          continue;
+        }
         if (table == 'transactions' ||
             table == 'entries' ||
             table == 'budget_amounts') {
@@ -2439,10 +2476,12 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       }
     }
     if (things.isEmpty && other == null) {
-      _foundSame = '${theirs.digest}|${encodeApplied(theirs.applied)}';
+      if (!later) {
+        _foundSame = '${theirs.digest}|${encodeApplied(theirs.applied)}';
+      }
       return null;
     }
-    debugPrint('DIFFERS ${things.length} ${other != null}: $things $other');
+    debugPrint('Held differently: ${things.length} ${other ?? ''}');
     _Plan plan(Combined found) => _Plan(
       mine: mineDigest,
       theirs: theirs.digest,
@@ -2473,6 +2512,15 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     );
     return plan(combined);
   }
+
+  /// How often this computer settled a thing by itself since a person last
+  /// chose here ([crossedAnswers]). Kept in `cloud-folder`: three devices can
+  /// go round for days.
+  final _turns = <String, int>{};
+
+  /// Something was left as it is here ([Combined.left]): the folder's ledger
+  /// is written now, for the others to compare theirs with.
+  var _ledgerNow = false;
 
   /// The folder's ledger last found to hold what this one does.
   String? _foundSame;
@@ -2659,6 +2707,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         rethrow;
       }
       _writingMark = false;
+      _ledgerNow = false;
       _seen = null;
       await _keepAgreed(made, wrote!, made: true);
       await io.delete(path, earlierFileName);
@@ -2698,12 +2747,23 @@ class _Plan {
     this.catchUp,
     this.folderBehind = false,
     this.differs = false,
+    this.crossedLeft = false,
+    this.told = const {},
   });
   final String mine;
 
   /// A catch-up that can't be worked out because the folder's ledger lacks
   /// what this one has: one still coming down, or one put back older.
   final bool folderBehind;
+
+  final bool crossedLeft;
+
+  /// The things [taken] answers for this computer.
+  final Set<String> told;
+
+  /// Something is left as it is here, for the two whole ledgers to be
+  /// compared ([Combined.left], [Crossed.left]).
+  bool get left => crossedLeft || found.left.isNotEmpty;
 
   /// What the two hold differently though neither has a change the other
   /// lacks ([CloudFolder._differPlan]).
