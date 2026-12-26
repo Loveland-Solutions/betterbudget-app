@@ -2431,6 +2431,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
         _sealedTo = last.last;
         await _save();
         await _publish(path, me, await db.syncState(), digest, now);
+        await _moveOlder(now);
         return;
       }
       // Nor what this log no longer has.
