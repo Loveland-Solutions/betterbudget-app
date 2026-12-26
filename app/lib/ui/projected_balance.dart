@@ -730,7 +730,7 @@ class BarSum extends StatelessWidget {
                         note: l.kind == BarLineKind.goal
                             ? null
                             : overdueNoteIn(t, r, l.date),
-                        onTap: r.txnId == 0 ? null : () => onOpenRow(r),
+                        onTap: r.txnId <= 0 ? null : () => onOpenRow(r),
                       )
                     else
                       line(
@@ -797,7 +797,7 @@ class BarSum extends StatelessWidget {
         note(
           n.key,
           n.says,
-          n.row == null || n.row!.txnId == 0 ? null : () => onOpenRow(n.row!),
+          n.row == null || n.row!.txnId <= 0 ? null : () => onOpenRow(n.row!),
         ),
       if (_first && maybePaid > 0)
         note(

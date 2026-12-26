@@ -460,7 +460,7 @@ class _ProjectedBars extends StatelessWidget {
       ),
     );
     VoidCallback? opens(RegisterRow? r) =>
-        r == null || r.txnId == 0 ? null : () => onRow(r);
+        r == null || r.txnId <= 0 ? null : () => onRow(r);
     return Column(
       key: const ValueKey('projected-sum'),
       crossAxisAlignment: CrossAxisAlignment.stretch,

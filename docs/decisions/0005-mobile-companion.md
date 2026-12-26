@@ -1943,7 +1943,7 @@ the change file twice, and an opening with nothing new wrote both again: hundred
 megabytes a day for a household whose rows take three. The owner: "we'll wait as long
 as we need to to get this fix out". It comes in five steps, each safe by itself:
 
-1. Nothing is written that isn't new (0.210.6, below).
+1. Nothing is written that isn't new (0.210.7, below).
 2. Each change file carries a digest of what its writer holds. Two devices that have
    read the same changes and hold different rows say so, and ask about those rows.
 3. The folder's whole ledger is written about once a day, and at once after a restore
@@ -1974,3 +1974,48 @@ else has them.
   and the others' changes still come in meanwhile (code review).
 - What a change costs is counted in bytes by a test (`two_computers_test.dart`,
   "nothing is written that isn't new").
+
+**Step 2.**
+
+- The change file's header has a `digest`: the writer's whole ledger with exactly its
+  `applied` vector taken in. Two files with the same vector (a device never heard of
+  counts as nothing taken in), the same ledger and the same tables must show the same.
+  A version without it is read as before and can't be compared.
+- When they don't, neither look is `ok` (`differs`, with its own line in Settings; phone
+  entries and programs' changes still come in). A device that writes the folder's ledger writes
+  it at once unless its own is already there; the one whose rows differ from the ledger
+  there, having read exactly what it holds, asks about each purchase or assigned amount
+  that differs in the window there is (`_differPlan`, `Combined` with `askAbout`). The
+  answer goes out as an ordinary change. Rows are never compared while one side still has
+  something to read: that may be all the difference (an import both made,
+  `phone_sync_test.dart`).
+- Settings each device keeps its own of (`viewOnlySettings`) are left out of that digest,
+  and of whether the folder's ledger is worth writing again: two computers that held
+  another would have written over each other at every look.
+- What the window can't ask in words the person can answer (a category's name, a cleared
+  mark, a payee) is settled the same on every device, and the usual popup says so: as the
+  folder's ledger has it, but a purchase reconciled on one stays as reconciled, and what
+  only one device has stays. A purchase reconciled two ways is still the whole-ledger
+  question.
+- Two phones with no computer see that they differ but can't ask yet: a phone writes the
+  folder's ledger from step 3 on.
+- A device behind a cut takes the folder's ledger with its own changes made on it
+  (`_catchUpPlan`), and what it had read of the others beyond that ledger is taken back
+  first (`takeBack`), so it isn't taken for its own.
+- Three devices answering the same question could go round for days: after three turns
+  without a person choosing (`mostTurns`), a device leaves the thing as it is, and the
+  digests then differ and ask.
+- A device's id goes with its log (`logOwner`, a view in the ledger file): an app erased
+  and set up again starts a new list, so it is a new device, whatever Mac it is on.
+- Made-up runs (three devices, late folders, the same two purchases changed over and
+  over): 144 of 144 of the hardest ended the same. In 48 of them the
+  digests differed 20 times, each settled by one question. 0.210.4 settled 25 of 48 of the hardest.
+
+**Rejected for step 4 (2026-12-26): dropping a change early.** The owner asked whether the
+history could die sooner. In the same runs, keeping a change until every device had read
+it ended the same 75 of 75 times; dropping it once the folder's ledger and the devices
+used in the last 2 days held it, 69 of 73; in the last 12 hours, 26 of 29. The rest stood
+at "which whole ledger do you keep?". So step 4 keeps a change until every device has it
+(45 days at most), in parts written once. Also rejected: only the changed fields of a row
+(22% smaller, and merging and older versions need the whole row). The sealed parts are
+compressed.

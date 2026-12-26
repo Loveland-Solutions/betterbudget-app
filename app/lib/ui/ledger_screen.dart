@@ -887,7 +887,12 @@ class _LedgerScreenState extends State<LedgerScreen>
     // Nor over a popup still on screen, whose Undo would be lost.
     if (_toast != null) return;
     // Nor while the folder's ledger isn't this computer's.
-    if (_cloud.value.standing != FolderStanding.ok) return;
+    if (!const {
+      FolderStanding.ok,
+      FolderStanding.differs,
+    }.contains(_cloud.value.standing)) {
+      return;
+    }
     _takingPhones = true;
     try {
       final inboxes = await readPhoneInboxes(
@@ -2460,7 +2465,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// the forecast's clicks are withheld rather than refused (#395).
   void _openScheduled(RegisterRow r) {
     // A savings goal's money in the forecast has no row (#418).
-    if (r.txnId == 0) return;
+    if (r.txnId <= 0) return;
     if (_editing != null) {
       if (_editing!.controller.isDirty()) {
         _showFailure(context.t.ledgerSaveOrDiscard);
@@ -10666,6 +10671,11 @@ class _SettingsPage extends StatelessWidget {
                                     FolderStanding.arriving =>
                                       t.ledgerFolderArriving(
                                         folderName(keptIn),
+                                      ),
+                                    FolderStanding.differs =>
+                                      t.ledgerFolderDiffers(
+                                        folderName(keptIn),
+                                        '${defaultTargetPlatform == TargetPlatform.macOS}',
                                       ),
                                     FolderStanding.ok ||
                                     FolderStanding.newer ||

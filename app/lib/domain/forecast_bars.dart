@@ -1,6 +1,7 @@
 import 'forecast.dart';
 import 'ledger.dart';
 import 'put_aside.dart';
+import 'unpaid_bills.dart';
 
 // The Projected Balance bars at the top of a bank account's Ledger (owner,
 // 2026-12-25, #405, #830): what is left in it just before each date money is
@@ -225,7 +226,8 @@ ForecastBars forecastBars(
   // Not putIfAbsent: one account's bars can ask for another's.
   final memo = _memo[data] ??= {};
   return memo[(account.id, start, horizon)] ??= _build(
-    data,
+    // With the bills still to pay that nothing schedules (#924).
+    withUnpaidBills(data, start),
     account,
     start,
     horizon,
