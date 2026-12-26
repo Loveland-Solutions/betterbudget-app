@@ -1,7 +1,8 @@
 import 'budget.dart';
 import 'money.dart';
 import 'ledger.dart';
-import 'readiness.dart' show fundCategoryIds, mainCurrency, savingsCurrency;
+import 'readiness.dart'
+    show fundCategoryIds, isSafetyNet, mainCurrency, savingsCurrency;
 
 /// The first half hour (ADR 0004, "Onboarding"): what the setup keeps in the
 /// `Preferences` table while it's open, and when it shows.
@@ -13,28 +14,31 @@ abstract final class SetupKeys {
   /// Set when setup is left for the ledger. It never opens again after.
   static const done = 'setup.done';
 
-  /// The step setup is on, so a quit comes back to it: [stepPay],
-  /// [stepMoney], or unset for the accounts.
+  /// The step setup is on, so a quit comes back to it: [stepPay], or unset
+  /// for the accounts. A setup left on Money you have by an older version
+  /// (`money`) comes back to Income.
   static const step = 'setup.step';
   static const stepAccounts = 'accounts';
   static const stepPay = 'pay';
-  static const stepMoney = 'money';
+  static const stepMoneyBefore = 'money';
 
-  /// How much of what a currency's accounts hold today the budget uses
-  /// (#475, "Money you have"): unset or [hadAll] for all of it, [hadNone],
-  /// or an amount in the currency's smallest units for part of it.
+  /// Asked until 0.207: how much of what a currency's accounts held the
+  /// budget uses (#475), unset or [hadAll] for all of it, `none`, or an
+  /// amount in the currency's smallest units. Setup always uses all of it
+  /// now (owner, 2026-12-26); only `correctHadBefore` still reads this.
   static String had(Currency c) => 'setup.had.${c.code}';
   static const hadAll = 'all';
-  static const hadNone = 'none';
 
   /// The currency the household saves in (owner, 2026-11-23, #616), asked
-  /// on Money you have while the accounts hold more than one: the Safety
+  /// on Accounts while they hold more than one: the Safety
   /// net, and with it the budget's own currency, are in it. A currency's
   /// code; unset, the one most accounts are in.
   static const saveIn = 'setup.saveIn';
 
   /// What the person said they keep for emergencies, in the budget's own
-  /// currency's smallest units: assigned to the Safety net when setup ends.
+  /// currency's smallest units. Setup asked it until 0.210; Budget's first
+  /// step does now ([WalkStep.emergency]) and starts with an amount a setup
+  /// left part way had kept.
   static const emergency = 'setup.emergency';
 
   /// Set to [backupOfferNo] once "Open your newest backup?" needn't be asked
@@ -64,7 +68,7 @@ bool inSetup(LedgerData whole) {
 }
 
 /// What the bank and cash accounts hold today, by currency, where it isn't
-/// nothing: what "Money you have" asks about (#475). Below zero, the
+/// nothing (#475). Below zero, the
 /// accounts are overdrawn, and the budget starts that much short (owner,
 /// 2026-11-23, #617). What a credit card or loan owes isn't taken off: its
 /// payment is a category's.
@@ -93,7 +97,7 @@ List<Currency> setupCurrencies(LedgerData data) {
   ];
 }
 
-/// The currency the household saves in: the one picked on Money you have,
+/// The currency the household saves in: the one picked on Accounts,
 /// else the one most bank and cash accounts are in (one of the answers
 /// offered, #616); with none, the one most accounts are in.
 Currency setupSaveIn(LedgerData data) {
@@ -114,11 +118,7 @@ Currency setupSaveIn(LedgerData data) {
   return most;
 }
 
-/// Whether setup has its Money you have step: while there's money to ask
-/// about.
-bool setupAsksMoney(LedgerData data) => setupHeld(data).isNotEmpty;
-
-/// The amount typed for emergencies, or 0.
+/// The amount an older version's setup kept for emergencies, or 0.
 int setupEmergency(LedgerData data) =>
     int.tryParse(data.prefs[SetupKeys.emergency] ?? '') ?? 0;
 
@@ -131,13 +131,18 @@ DateTime setupDate(LedgerData data, DateTime today) =>
 
 /// The first steps after setup, on the Budget page (#475, ADR 0004 "The
 /// first-time walkthrough"): a band names them and shows one at a time.
-enum WalkStep { bills, debts, dayToDay, assign }
+enum WalkStep { emergency, bills, debts, dayToDay, assign }
 
 abstract final class WalkKeys {
   /// Set when setup ends: this ledger came through setup since the walk
   /// was built, so its Budget page walks it through its first steps. A
   /// ledger set up before has none, and is never walked.
   static const started = 'walk.started';
+
+  /// Set when setup ends with money to ask about: the walk starts with the
+  /// emergency money (owner, 2026-12-26). A ledger whose setup asked it has
+  /// none, and isn't asked again.
+  static const asksEmergency = 'walk.asksEmergency';
 
   /// 'yes': the person went past [s] (That's all, or Not now). Their own
   /// answer, undone with ⌘Z.
@@ -158,10 +163,12 @@ List<AccountInfo> walkDebts(LedgerData data, Currency currency) => [
 /// The step the walk is on, given whether [anyToAssign] (a category's plan
 /// still has money to be assigned this period) and which of [debts] no
 /// category pays yet; null when there's no walk or it's done. A step is
-/// done when the person went past it, or, for the debts and Assign, when
-/// there's nothing left for it.
+/// done when the person went past it, or, for the emergency money, the
+/// debts and Assign, when there's nothing left for it ([asksEmergency]: the
+/// Safety net is there and holds nothing).
 WalkStep? walkStep(
   LedgerData data, {
+  required bool asksEmergency,
   required List<AccountInfo> unpaidDebts,
   required bool anyToAssign,
 }) {
@@ -170,6 +177,7 @@ WalkStep? walkStep(
   for (final s in WalkStep.values) {
     if (passed(s)) continue;
     switch (s) {
+      case WalkStep.emergency when !asksEmergency:
       case WalkStep.debts when unpaidDebts.isEmpty:
       case WalkStep.assign when !anyToAssign:
         continue;
@@ -203,6 +211,10 @@ class Walk {
     required this.waiting,
     required this.short,
     required this.nextPay,
+    this.net,
+    this.netAssigned = 0,
+    this.left = 0,
+    this.kept = 0,
   });
 
   /// The step on screen, and every step named across the top, in order.
@@ -230,6 +242,16 @@ class Walk {
   /// The next payday, when there's regular income.
   final DateTime? nextPay;
 
+  /// The Safety net, which the emergency money goes in, what it's assigned
+  /// this period, and what is left to assign in its currency; null in a
+  /// budget without one.
+  final AccountInfo? net;
+  final int netAssigned, left;
+
+  /// What an older version's setup was told is kept for emergencies: the
+  /// amount the step starts with, or 0.
+  final int kept;
+
   /// The setting Not now or That's all writes on [step]: on a card or
   /// loan, that one only (budget review: a salary loan, a card and лизинг
   /// at once).
@@ -255,8 +277,14 @@ Walk? walkOf(LedgerData data, Budget budget, DateTime today) {
     for (final c in data.categories)
       if (!c.isIncome && !isUncategorized(c) && !saved.contains(c.id)) c,
   ];
+  final net = data.prefs[WalkKeys.asksEmergency] == null
+      ? null
+      : data.accounts.values
+            .where((a) => isSafetyNet(a) && !a.archived)
+            .firstOrNull;
   final step = walkStep(
     data,
+    asksEmergency: net != null && (budget.lines[net.id]?.left ?? 0) == 0,
     unpaidDebts: unpaid,
     anyToAssign: listed.any((c) => (budget.lines[c.id]?.toAssign ?? 0) > 0),
   );
@@ -267,6 +295,7 @@ Walk? walkOf(LedgerData data, Budget budget, DateTime today) {
   return Walk(
     step: step,
     steps: [
+      if (net != null) WalkStep.emergency,
       WalkStep.bills,
       if (owing.isNotEmpty) WalkStep.debts,
       WalkStep.dayToDay,
@@ -280,5 +309,11 @@ Walk? walkOf(LedgerData data, Budget budget, DateTime today) {
     waiting: budget.notAssigned <= 0,
     short: budget.notAssigned < 0,
     nextPay: nextPayday(data, today),
+    net: net,
+    netAssigned: budget.lines[net?.id]?.assigned ?? 0,
+    left: budget.pools
+        .where((p) => p.currency == net?.currency)
+        .fold(0, (sum, p) => sum + p.notAssigned),
+    kept: setupEmergency(data),
   );
 }

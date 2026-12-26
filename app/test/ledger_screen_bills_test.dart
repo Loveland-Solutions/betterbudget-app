@@ -101,7 +101,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
-    expect(find.text('due 7 days ago · not in your balance yet'), findsOneWidget);
+    expect(
+      find.text('due 7 days ago · not in your balance yet'),
+      findsOneWidget,
+    );
     expect(find.text('Mobicom'), findsOneWidget); // now the next scheduled
     // The only late one: no count.
     expect(find.byKey(const ValueKey('overdue-count')), findsNothing);
@@ -163,7 +166,10 @@ void main() {
       const Offset(0, 4000),
     );
     await tester.pumpAndSettle();
-    expect(find.text('due 7 days ago · not in your balance yet'), findsOneWidget);
+    expect(
+      find.text('due 7 days ago · not in your balance yet'),
+      findsOneWidget,
+    );
     await tidy(tester, db);
   }, tags: 'picture');
 
@@ -199,7 +205,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pumpAndSettle();
-    expect(find.text('due 7 days ago · not in your balance yet'), findsOneWidget);
+    expect(
+      find.text('due 7 days ago · not in your balance yet'),
+      findsOneWidget,
+    );
     expect(find.text('· 1 more overdue'), findsOneWidget);
 
     // Asked on the bill's row, without opening it, and under the sum
@@ -223,15 +232,24 @@ void main() {
     await tapAndWrite(tester, find.byKey(const ValueKey('looks-paid-yes')));
     expect(find.text('Mobicom paid.'), findsOneWidget);
     // Univision is the next, and the only late one left.
-    expect(find.text('due 4 days ago · not in your balance yet'), findsOneWidget);
+    expect(
+      find.text('due 4 days ago · not in your balance yet'),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('overdue-count')), findsNothing);
     expect(find.byKey(const ValueKey('looks-paid')), findsNothing);
 
     await tapAndWait(tester, find.text('Undo'));
-    expect(find.text('due 7 days ago · not in your balance yet'), findsOneWidget);
+    expect(
+      find.text('due 7 days ago · not in your balance yet'),
+      findsOneWidget,
+    );
     expect(find.text('· 1 more overdue'), findsOneWidget);
     await redo(tester);
-    expect(find.text('due 4 days ago · not in your balance yet'), findsOneWidget);
+    expect(
+      find.text('due 4 days ago · not in your balance yet'),
+      findsOneWidget,
+    );
 
     // Nothing like it in the account: Confirm opens with no such line.
     await tapAndWait(tester, find.text('Confirm'));
@@ -383,7 +401,10 @@ void main() {
 
     // Late, so October's is scheduled too.
     await expectState([DateTime(2026, 9, 12), DateTime(2026, 10, 12)], null);
-    expect(find.text('due 4 days ago · not in your balance yet'), findsOneWidget);
+    expect(
+      find.text('due 4 days ago · not in your balance yet'),
+      findsOneWidget,
+    );
 
     const line = 'Paid on 09.14? IB TRANSFER 0412, −₮270,000.00';
     int outlined() =>
@@ -834,7 +855,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('looks-paid')), findsNothing);
-    expect(find.text('due 7 days ago · not in your balance yet'), findsOneWidget);
+    expect(
+      find.text('due 7 days ago · not in your balance yet'),
+      findsOneWidget,
+    );
     await tapAndWait(tester, find.text('Undo'));
     expect(find.byKey(const ValueKey('looks-paid')), findsOneWidget);
     await tidy(tester, db);
