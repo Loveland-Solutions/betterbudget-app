@@ -32,8 +32,9 @@ typedef FilledBank = ({
 ///   card's debt that is already taken out ([owed]) is not counted again.
 /// - Each payday to come puts aside what the plan asks for its budget period,
 ///   never more than comes in. What this period is still short is in the next
-///   money that comes in. A bill or a goal gets nothing in the period it is
-///   due: its cost comes out on its date.
+///   money that comes in; what its pay already brought and nobody has assigned
+///   yet is put aside today ([_fromHere], #924). A bill or a goal gets nothing
+///   in the period it is due: its cost comes out on its date.
 /// - A Safety net nothing says the account of is where there is most room for
 ///   it ([_netIn], #860).
 /// - [banks] are the second bank accounts this one fills: what their
@@ -162,7 +163,15 @@ List<Aside> asidesOf(
     out.add((date: day, amount: of.values.fold(0, (a, v) => a + v), of: of));
   }
 
-  note(today);
+  final plans = _savingPlans(
+    data,
+    account,
+    feeds: {
+      ...feeds,
+      for (final bank in banks.keys) ...{bank, ...fedBy(bank)},
+    },
+    funding: funding,
+  );
 
   // What a card owes today and is still to be paid by a scheduled payment
   // comes before what is charged to it later.
@@ -222,15 +231,6 @@ List<Aside> asidesOf(
     }
   }
 
-  final plans = _savingPlans(
-    data,
-    account,
-    feeds: {
-      ...feeds,
-      for (final bank in banks.keys) ...{bank, ...fedBy(bank)},
-    },
-    funding: funding,
-  );
   // The second bank each category is paid from.
   final bankOf = <int, int>{
     for (final p in plans)
@@ -269,6 +269,7 @@ List<Aside> asidesOf(
     ]..sort();
     final comesIn = paydays.fold(0, (a, d) => a + incomes[d]!);
     final asked = _asked(data, plans, p, saved: saved, today: today);
+    final first = !p.start.isAfter(today);
     // A second bank puts aside for its own what comes in there, as its own
     // bars have it ([fits] below); the rest is asked of this one.
     for (final MapEntry(key: bank, value: its) in banks.entries) {
@@ -293,6 +294,32 @@ List<Aside> asidesOf(
       asked[e.key] = (asked[e.key] ?? 0) + e.value;
     }
     missed.clear();
+    final now = !first
+        ? const <int, int>{}
+        : _fromHere(
+            data,
+            account,
+            p,
+            asked: {
+              for (final e in asked.entries)
+                // Its own bank's pay is in: that one puts it aside.
+                if (bankOf[e.key] == null ||
+                    _cameIn(data, bankOf[e.key]!, p, today) == 0)
+                  e.key: e.value,
+            },
+            comesIn: comesIn,
+            funding: funding,
+            today: today,
+          );
+    for (final MapEntry(key: id, value: v) in now.entries) {
+      asked[id] = asked[id]! - v;
+      saved[id] = (saved[id] ?? 0) + v;
+      final fits = v < room ? v : room;
+      if (fits <= 0) continue;
+      held[id] = (held[id] ?? 0) + fits;
+      room -= fits;
+    }
+    if (first) note(today);
     final whole = asked.values.fold(0, (a, v) => a + v);
     final fits = whole <= comesIn ? 1.0 : comesIn / whole;
     final toGive = <int, int>{};
@@ -324,6 +351,69 @@ List<Aside> asidesOf(
     if (!nextBudgetPeriod(p, by).start.isAfter(p.start)) break;
   }
   return out;
+}
+
+/// The part of [asked], what this period's plans are still short, that is
+/// already here (#924): a share for the pay of the period that is in, and
+/// what the pay to come ([comesIn]) can't cover. Without it, confirming the
+/// pay would set the money for a goal free while Budget still asks for it.
+/// Never more than is left to assign: money with another job is taken out as
+/// that.
+Map<int, int> _fromHere(
+  LedgerData data,
+  AccountInfo account,
+  BudgetSpan p, {
+  required Map<int, int> asked,
+  required int comesIn,
+  required bool funding,
+  required DateTime today,
+}) {
+  final whole = asked.values.fold(0, (a, v) => a + v);
+  if (whole <= 0) return const {};
+  final came = _cameIn(data, account.id, p, today);
+  if (!funding && came == 0) return const {};
+  final later = comesIn <= 0
+      ? 0.0
+      : comesIn / (came + comesIn > whole ? came + comesIn : whole);
+  final want = {
+    for (final e in asked.entries) e.key: e.value - (e.value * later).ceil(),
+  };
+  final all = want.values.fold(0, (a, v) => a + v);
+  if (all <= 0) return const {};
+  final free =
+      Budget.of(
+            data.viewOfBudget(account.budgetId),
+            start: p.start,
+            end: p.end,
+            today: today,
+          ).pools
+          .where((x) => x.currency == account.currency)
+          .fold(0, (a, x) => a + x.notAssigned);
+  if (free <= 0) return const {};
+  final fits = free >= all ? 1.0 : free / all;
+  return {
+    for (final e in want.entries)
+      if ((e.value * fits).floor() case final v when v > 0) e.key: v,
+  };
+}
+
+/// The income and money moved in that [bank] got in [p] through [today].
+int _cameIn(LedgerData data, int bank, BudgetSpan p, DateTime today) {
+  var sum = 0;
+  for (final t in data.txns) {
+    final d = dateOnly(t.date);
+    if (t.scheduled || d.isBefore(p.start) || d.isAfter(today)) continue;
+    if (t.entries.any((e) {
+      final type = data.accounts[e.accountId]?.type;
+      return type == AccountType.equity || type == AccountType.expense;
+    })) {
+      continue;
+    }
+    for (final e in t.entries) {
+      if (e.accountId == bank && e.amount > 0) sum += e.amount;
+    }
+  }
+  return sum;
 }
 
 void _take(Map<int, int> from, int id, int amount) {
@@ -537,10 +627,13 @@ Map<int, int> _asked(
         want = line(id)?.toAssign ?? 0;
       } else {
         final short = plan.amount - (saved[id] ?? 0);
+        // Through the pay it is asked of, as Budget counts it: one due 02.01
+        // is paid from January's.
+        final by = _payBefore(data, due);
         var n = 1;
         for (
           var q = p;
-          q.end.isBefore(due) && n < 5200;
+          q.end.isBefore(by) && n < 5200;
           q = nextBudgetPeriod(q, data.periodSchedule)
         ) {
           n++;
@@ -551,6 +644,16 @@ Map<int, int> _asked(
     if (want > 0) out[id] = want;
   }
   return out;
+}
+
+/// The last payday on or before [due]; [due] itself with no pay set up.
+DateTime _payBefore(LedgerData data, DateTime due) {
+  DateTime? last;
+  for (final s in data.paySchedules) {
+    final d = s.lastOnOrBefore(due);
+    if (d != null && (last == null || d.isAfter(last))) last = d;
+  }
+  return last ?? due;
 }
 
 /// The first date [plan] is due on or after [from], if it still is.

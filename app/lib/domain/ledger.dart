@@ -1731,6 +1731,23 @@ class LedgerData {
     holdCurrencies: _viewOf == null,
   ).._carry(this);
 
+  /// This ledger with [more] among its rows: a payment that is still to
+  /// come and has no row of its own.
+  LedgerData withRows(List<TxnData> more) => LedgerData(
+    accounts: accounts.values.toList(),
+    txns: [...txns, ...more],
+    reconciliations: reconciliations,
+    paySchedules: paySchedules,
+    payeeRules: payeeRules,
+    stoppedPaySchedules: stoppedPaySchedules,
+    prefs: prefs,
+    budgetAmounts: budgetAmounts,
+    paidFrom: paidFrom,
+    plans: plans.values.toList(),
+    otherBudgets: _others,
+    holdCurrencies: _viewOf == null,
+  ).._carry(this);
+
   /// This ledger with [more] among its settings: what one of them would do
   /// before it's saved.
   LedgerData withPrefs(Map<String, String> more) => LedgerData(
