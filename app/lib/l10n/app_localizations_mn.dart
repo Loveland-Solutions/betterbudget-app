@@ -2704,6 +2704,11 @@ class WordsMn extends Words {
       'Банкинд харагдаж буй гүйлгээг баталгаажуулна уу';
 
   @override
+  String rowsHintUncleared(String amount) {
+    return 'Таны $amount-ийн гүйлгээ хараахан баталгаажаагүй. Банкинд харагдаж байвал эхлээд баталгаажуулна уу.';
+  }
+
+  @override
   String rowsHintNotCleared(String payee, String date, String amount) {
     return '$payee ($date) $amount, баталгаажаагүй';
   }
@@ -2931,6 +2936,11 @@ class WordsMn extends Words {
   @override
   String setupWorthUpOwed(String amount) {
     return 'Энэ дансны өр цаашид тооцогдохгүй тул цэвэр хөрөнгө $amount өснө.';
+  }
+
+  @override
+  String setupDeleteUsedBy(String list) {
+    return 'Ашигладаг: $list.';
   }
 
   @override
@@ -4548,6 +4558,26 @@ class WordsMn extends Words {
   }
 
   @override
+  String planForMonths(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  ) {
+    return '$month: $amount, $month2: $amount2';
+  }
+
+  @override
+  String planForMonthsShort(
+    String amount,
+    String month,
+    String amount2,
+    String month2,
+  ) {
+    return '$month $amount + $month2 $amount2';
+  }
+
+  @override
   String planMonthShare(String amount, String month) {
     return 'энэ орлогын үед $monthын $amount';
   }
@@ -4701,6 +4731,9 @@ class WordsMn extends Words {
   String planShort(String amount) {
     return '$amount дутуу';
   }
+
+  @override
+  String get planPaidFromDeletedShort => 'Төлдөг дансыг устгасан';
 
   @override
   String get planPaidFromGoneShort => 'Төлдөг дансыг архивласан';
@@ -5475,6 +5508,11 @@ class WordsMn extends Words {
   }
 
   @override
+  String planPaidFromDeleted(String account) {
+    return '$account данснаас төлдөг, тэр данс устгагдсан: төсөөлөлд харахын тулд өөр данс сонгоно уу';
+  }
+
+  @override
   String planPaidFromGone(String account) {
     return '$account данснаас төлдөг, тэр данс архивласан: төсөөлөлд харахын тулд өөр данс сонгоно уу';
   }
@@ -5804,6 +5842,10 @@ class WordsMn extends Words {
   @override
   String get ledgerFolderNote =>
       'Google Drive, OneDrive, Box эсвэл Dropbox-ын энэ компьютер дээрх хавтас руу зөөвөл дэвтэр тань тэнд шифрлэгдэн хадгалагдаж, өөрчлөлт бүрийн дараа дахин хадгалагдана.';
+
+  @override
+  String get ledgerFolderICloud =>
+      'Android утас iCloud Drive-ыг нээж чадахгүй.';
 
   @override
   String ledgerFolderCopied(String folder, String when) {

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'income_ask.dart';
 import 'ledger.dart';
+import 'paid_off.dart';
 import 'money.dart';
 import 'pay.dart';
 import 'payee_rules.dart' show payeeWords;
@@ -291,6 +292,7 @@ class PlanLine {
     this.unpaidBefore,
     this.owed = 0,
     this.later = 0,
+    this.bills = const [],
     this.goalLeft = 0,
     this.goalLeftOf,
     this.overrun = 0,
@@ -338,6 +340,10 @@ class PlanLine {
   /// earlier period was to set it aside and didn't, and the payment is
   /// still to make, or was made in this period. In [planned].
   final int owed;
+
+  /// What of [planned] is for each payment, by its due date, where it is
+  /// for more than one.
+  final List<({DateTime date, int amount})> bills;
 
   /// The part of [planned] that is for payments due after this period ends:
   /// Fill categories gives it last (#929).
@@ -1112,6 +1118,8 @@ class Budget {
 
     final spent = <int, int>{}, spentCounted = <int, int>{};
     final spentBy = <int, int>{};
+    // What went out of the categories with no plan, by day.
+    final paidFromOf = <int, List<({DateTime date, int amount})>>{};
     final cameIn = <int, Map<Currency, int>>{};
     final cameInUncategorized = <Currency, int>{};
     final otherRows = <int, int>{}, otherAmount = <int, int>{};
@@ -1125,7 +1133,9 @@ class Budget {
       }
       if (counted) {
         if (!d.isAfter(e)) spentBy[id] = (spentBy[id] ?? 0) + amount;
-        dated[id]?.add((date: on ?? d, amount: -amount));
+        final went = (date: on ?? d, amount: -amount);
+        dated[id]?.add(went);
+        if (!dated.containsKey(id)) (paidFromOf[id] ??= []).add(went);
       }
     }
 
@@ -1387,6 +1397,39 @@ class Budget {
       }
     }
 
+    // Once the card or loan a category pays owes nothing, what the category
+    // still holds goes back to not assigned that day (owner, 2026-12-26,
+    // #925): what went back before the period, and in it.
+    final paidOff = <int, DateTime>{};
+    final returnedBefore = <int, int>{}, returnedIn = <int, int>{};
+    for (final MapEntry(key: c, value: off) in paidOffByCategory(
+      data,
+    ).entries) {
+      if (!envelopes.contains(c)) continue;
+      if (off.now) paidOff[c] = off.days.last;
+      final changes = [
+        ...?dated[c],
+        if (!dated.containsKey(c))
+          for (final b in data.budgetAmounts)
+            if (b.categoryId == c) (date: dateOnly(b.date), amount: b.amount),
+        if (!dated.containsKey(c)) ...?paidFromOf[c],
+      ];
+      for (final day in off.days) {
+        final held = changes.fold(
+          0,
+          (sum, x) => x.date.isAfter(day) ? sum : sum + x.amount,
+        );
+        if (held <= 0) continue;
+        final back = (date: day, amount: -held);
+        changes.add(back);
+        dated[c]?.add(back);
+        if (day.isBefore(s)) {
+          returnedBefore[c] = (returnedBefore[c] ?? 0) + held;
+        } else if (!day.isAfter(e)) {
+          returnedIn[c] = (returnedIn[c] ?? 0) + held;
+        }
+      }
+    }
     for (final changes in dated.values) {
       changes.sort((a, b) => a.date.compareTo(b.date));
     }
@@ -1405,7 +1448,10 @@ class Budget {
       final counted = spentCounted[id] ?? 0;
       final plan = plans[id];
       final changes = dated[id] ?? const [];
-      var left = (assignedBy[id] ?? 0) - (spentBy[id] ?? 0);
+      var left =
+          (assignedBy[id] ?? 0) -
+          (spentBy[id] ?? 0) -
+          (returnedBefore[id] ?? 0);
       var fromBefore = left - (assigned[id] ?? 0) + counted;
       var wentBack = 0;
       DateTime? wentBackOn;
@@ -1426,6 +1472,7 @@ class Budget {
         wentBackOn = walk.lastOn;
         left = fromBefore + (assigned[id] ?? 0) - counted - walk.emptiedInside;
       }
+      left -= returnedIn[id] ?? 0;
       final planLine = plan == null
           ? null
           : _planLine(
@@ -1458,6 +1505,7 @@ class Budget {
               waiting: billsWaiting[id] ?? const {},
               today: today,
               currency: currency,
+              paidOff: paidOff[id],
             );
       lines[id] = EnvelopeLine(
         assigned: assigned[id] ?? 0,
@@ -2139,7 +2187,20 @@ class Budget {
     Currency currency = Currency.mnt,
     bool goal = false,
     GoalMoved? moved,
+    DateTime? paidOff,
   }) {
+    // The card or loan it pays owes nothing since [paidOff]: no more is
+    // asked until it owes again (#925), but what it was overspent by.
+    if (paidOff != null && p.start.isAfter(paidOff)) {
+      return PlanLine(
+        plan: plan,
+        each: 0,
+        planned: left < 0 ? assigned - left : 0,
+        due: paidOff,
+        done: true,
+        ended: true,
+      );
+    }
     // The day a bill is counted in: the last payday on or before it is
     // due, since that pay is what has to cover it (owner, 2026-10-24).
     // Rent due 11.01 after the 10.25 pay is asked for in October. With no
@@ -2752,6 +2813,17 @@ class Budget {
       final usual = wanted - bill * moved;
       if (usual > each) each = usual;
     }
+    var short = towardEarlier;
+    final bills = [
+      if (owed > 0)
+        for (final d in earlier)
+          () {
+            final held = min(short, bill);
+            short -= held;
+            return (date: d, amount: bill - held);
+          }(),
+      for (final d in billsHere) (date: d, amount: d == due ? partHere : bill),
+    ];
     if (owed > 0) {
       billsHere.insertAll(0, earlier);
       wanted += owed;
@@ -2773,7 +2845,9 @@ class Budget {
     return PlanLine(
       plan: plan,
       each: each,
-      planned: wanted,
+      planned: paidOff != null && !p.end.isBefore(paidOff)
+          ? min(wanted, max(assigned, 0))
+          : wanted,
       overdue: behind + owed,
       due: several ? unpaid.firstOrNull ?? billsHere.last : due,
       billsLeft: several && unpaid.isNotEmpty,
@@ -2805,6 +2879,7 @@ class Budget {
               : null),
       owed: owed,
       later: later,
+      bills: bills.length > 1 ? bills : const [],
     );
   }
 }

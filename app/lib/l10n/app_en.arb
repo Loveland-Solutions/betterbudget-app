@@ -4058,6 +4058,15 @@
   "@rowsHintClearRows": {
     "description": "Reconcile panel, under the difference when no single row explains it"
   },
+  "rowsHintUncleared": "{amount} of your transactions aren’t cleared yet. If the bank shows them, mark them cleared first.",
+  "@rowsHintUncleared": {
+    "description": "Reconcile panel, above the button that adds the difference to the balance, when no single row explains it: what the rows through the statement’s date that aren’t cleared come to (#908).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "rowsHintNotCleared": "{payee} on {date} is {amount} and isn’t cleared",
   "@rowsHintNotCleared": {
     "description": "Reconcile panel, under the difference: this one uncleared row is exactly the difference. date is month and day; amount is formatted money",
@@ -4401,6 +4410,15 @@
     "description": "Delete-account warning: deleting a card or loan that still owes.",
     "placeholders": {
       "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDeleteUsedBy": "Used by: {list}.",
+  "@setupDeleteUsedBy": {
+    "description": "Delete-account warning: up to three names, comma-separated: the pay that goes into the account and the categories paid from it.",
+    "placeholders": {
+      "list": {
         "type": "String"
       }
     }
@@ -6784,6 +6802,42 @@
       }
     }
   },
+  "planForMonths": "{amount} for {month} and {amount2} for {month2}",
+  "@planForMonths": {
+    "description": "Budget page, before what a recurring payment is assigned, when this period puts aside for payments due in two months: “₮600,000 for December and ₮600,000 for January” (#911). month is a month name (monthNames), or its short one (monthShortNames) where there is less room.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "amount2": {
+        "type": "String"
+      },
+      "month2": {
+        "type": "String"
+      }
+    }
+  },
+  "planForMonthsShort": "{amount} {month} + {amount2} {month2}",
+  "@planForMonthsShort": {
+    "description": "Budget page: planForMonths where there is little room: “₮600,000 Dec + ₮600,000 Jan”. month is a short month name (monthShortNames).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      },
+      "amount2": {
+        "type": "String"
+      },
+      "month2": {
+        "type": "String"
+      }
+    }
+  },
   "planMonthShare": "{amount} of {month}’s this pay period",
   "@planMonthShare": {
     "description": "Budget page by pay period: under a monthly category's name, the part of a month's plan this pay period asks for, all of that month's rest (#468). month is a month name (monthNames).",
@@ -7080,6 +7134,10 @@
         "type": "String"
       }
     }
+  },
+  "planPaidFromDeletedShort": "Its account is deleted",
+  "@planPaidFromDeletedShort": {
+    "description": "Budget page: planPaidFromGoneShort, when the account was deleted. As short."
   },
   "planPaidFromGoneShort": "Its account is archived",
   "@planPaidFromGoneShort": {
@@ -8276,6 +8334,15 @@
       }
     }
   },
+  "planPaidFromDeleted": "Paid from {account}, which is deleted: pick another to see it in a forecast",
+  "@planPaidFromDeleted": {
+    "description": "Budget page: planPaidFromGone, when the account was deleted.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "planPaidFromGone": "Paid from {account}, which is archived: pick another to see it in a forecast",
   "@planPaidFromGone": {
     "description": "Budget page, under a category's name: the account it's paid from was archived or deleted, so its bills and spending are in no forecast. Clicking it opens Edit. {account} is like “Golomt Visa”.",
@@ -8658,6 +8725,10 @@
   "ledgerFolderNote": "Move it to a folder that Google Drive, OneDrive, Box or Dropbox keeps on this computer, and your ledger is stored there, encrypted, and saved again after each change.",
   "@ledgerFolderNote": {
     "description": "Settings, Backups: under the buttons, only while the ledger is stored on this computer. Says what “Move my ledger to a folder…” does."
+  },
+  "ledgerFolderICloud": "Android phones can’t open iCloud Drive.",
+  "@ledgerFolderICloud": {
+    "description": "Settings, Backups: under the buttons, while the folder the ledger was moved to is in iCloud Drive (#369)."
   },
   "ledgerFolderCopied": "{folder} · {when}",
   "@ledgerFolderCopied": {

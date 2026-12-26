@@ -123,6 +123,14 @@ void main() {
     }
   }
 
+  test('a folder in iCloud Drive is known by its path (#369)', () {
+    const mac = '/Users/a/Library/Mobile Documents/com~apple~CloudDocs/Money';
+    expect(inICloud(mac), isTrue);
+    expect(inICloud(r'C:\Users\a\iCloudDrive\Money'), isTrue);
+    expect(inICloud('/Users/a/Library/CloudStorage/GoogleDrive-x'), isFalse);
+    expect(inICloud(r'C:\Users\a\OneDrive\Money'), isFalse);
+  });
+
   group('the copy', () {
     setUp(() async {
       dir = await Directory.systemTemp.createTemp('bb-cloud');

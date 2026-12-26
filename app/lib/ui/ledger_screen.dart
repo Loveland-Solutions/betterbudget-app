@@ -40,6 +40,7 @@ import '../domain/forecast_bars.dart';
 import '../domain/income_ask.dart';
 import '../domain/ledger.dart';
 import '../domain/money.dart';
+import '../domain/paid_off.dart';
 import '../domain/pay.dart';
 import '../domain/payee_offers.dart';
 import '../domain/payee_rules.dart';
@@ -1074,7 +1075,8 @@ class _LedgerScreenState extends State<LedgerScreen>
               .then((_) => _splitOldMonths().catchError((Object _) {}))
               .then((_) => _correctHadBefore())
               .then(_sayAfterFrame),
-        ).asyncExpand((_) => db.watchLedger()).map((data) {
+        ).asyncExpand((_) => db.watchLedger()).map((loaded) {
+          final data = withoutPaidOffPayments(loaded);
           _ensureSafetyNet(data);
           _keepReached(data);
           // The first look isn't a change; [CloudFolder.load] copies at launch.
@@ -3739,6 +3741,7 @@ class _LedgerScreenState extends State<LedgerScreen>
       statement: statement,
       cleared: cleared.balance,
       toLock: cleared.toLock,
+      uncleared: data.unclearedThrough(s.accountId, date ?? today),
       hint: date == null || statement == null
           ? null
           : data.reconcileHint(s.accountId, date, statement - cleared.balance),
@@ -8314,7 +8317,8 @@ class _LedgerScreenState extends State<LedgerScreen>
     final t = context.t;
     final preview = data.deletePreview(account.id);
     // Nothing in it and nothing kept elsewhere: nothing to read first.
-    final empty = preview.rows == 0 && preview.keptOn.isEmpty;
+    final empty =
+        preview.rows == 0 && preview.keptOn.isEmpty && preview.usedBy.isEmpty;
     final go =
         empty ||
         await showDialog<bool>(
@@ -10706,10 +10710,13 @@ class _SettingsPage extends StatelessWidget {
                             t.ledgerBackupsNote,
                             style: onest(13, color: Mid.ink3),
                           ),
-                          if (keptIn == null) ...[
+                          if (keptIn == null || inICloud(keptIn)) ...[
                             const SizedBox(height: 8),
                             Text(
-                              t.ledgerFolderNote,
+                              keptIn == null
+                                  ? t.ledgerFolderNote
+                                  : t.ledgerFolderICloud,
+                              key: const ValueKey('folder-note'),
                               style: onest(13, color: Mid.ink3),
                             ),
                           ],

@@ -82,7 +82,12 @@ List<Say> deleteWarnings(AccountInfo a, int balance, AccountDeletePreview p) {
       kept.map((e) => t.setupKeptOn(e.value, e.key.name)).join(', '),
     ),
   };
-  return [rows, ?worth, ?keptLine, ?pendingLine];
+  final Say? used = p.usedBy.isEmpty
+      ? null
+      : (t) => t.setupDeleteUsedBy(
+          '${p.usedBy.take(3).join(', ')}${p.usedBy.length > 3 ? ', …' : ''}',
+        );
+  return [rows, ?worth, ?used, ?keptLine, ?pendingLine];
 }
 
 /// What changing [a]'s type to a card or loan ([toOwed]) or back does, said

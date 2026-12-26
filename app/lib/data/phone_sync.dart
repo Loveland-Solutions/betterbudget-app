@@ -55,6 +55,7 @@ import '../domain/ledger.dart'
         billSkippedValue,
         dateKey,
         spentAsPrefix;
+import '../domain/paid_off.dart';
 import '../domain/pay.dart'
     show
         PayRepeat,
@@ -1597,7 +1598,7 @@ class PhoneSync implements PhoneLedgerSource {
     // The budget open on this phone (#675, piece 5), as a computer's.
     data.viewing = (id: data.openHere);
     return snapshotOf(
-      data,
+      withoutPaidOffPayments(data),
       today: now,
       madeAt: await _looked() ?? now,
       mineIds: ids,

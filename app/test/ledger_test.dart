@@ -4919,6 +4919,11 @@ void main() {
         transfers.length,
       );
 
+      // What is paid from it is named.
+      final used = before.deletePreview(checking).usedBy;
+      expect(used.take(2), ['Groceries', 'Household']);
+      expect(before.deletePreview(savings).usedBy, isEmpty);
+
       // A transfer reconciled on Checking's side locks Savings' side, until
       // Checking is deleted: its statements no longer hold anything.
       await db.customStatement(
