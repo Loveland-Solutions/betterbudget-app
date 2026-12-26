@@ -643,7 +643,8 @@ class PhoneImport extends PhoneRowAct {
 
   /// What it wrote, once done, with how many bills its rows paid and how
   /// many more a row may have paid: the snack bar says them, and its Show
-  /// opens [checkRow], the first row that may have paid one.
+  /// opens [checkRow], the first row that may have paid one, or that asks
+  /// whether it is the paycheck.
   ({ImportRecord record, int billsPaid, int billsToCheck, int? checkRow})? done;
 }
 
@@ -2518,7 +2519,7 @@ Future<PhoneActed> actOnPay(
       // The categories per this pay go by the month, as the computer's
       // dialog starts them: one undo with the stop.
       final moved = <int, CategoryPlan>{};
-      final after = existing.nextAfter(today);
+      final after = existing.comingAfter(today);
       final next = after == payNever ? today : after;
       for (final p in data.plans.values) {
         if (p.payScheduleId == id) {
@@ -3115,6 +3116,16 @@ Future<PhoneActed> actOnImport(
       debugPrint('Looking for bills an import paid failed: $e');
     }
   }
+  // Income the file brought is asked about on its row, which Show opens when
+  // no bill is to be checked.
+  final asks = record.asked.isEmpty
+      ? null
+      : firstAsked(
+          await db.loadLedger(),
+          act.account,
+          record.asked,
+          dateOnly(now),
+        );
   // The rows are in either way, so a failure here only costs guessing the
   // columns again next time.
   if (act.mapping case final mapping?) {
@@ -3131,7 +3142,7 @@ Future<PhoneActed> actOnImport(
     record: record,
     billsPaid: ties.length,
     billsToCheck: toCheck,
-    checkRow: checkRow?.txnId,
+    checkRow: checkRow?.txnId ?? (record.doubts.isEmpty ? asks?.txnId : null),
   );
   return (
     snapshot: await again(),

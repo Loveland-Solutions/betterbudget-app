@@ -1,11 +1,14 @@
 import 'package:betterbudget/data/database.dart';
-import 'package:betterbudget/domain/budget.dart' show periodPay;
+import 'package:betterbudget/domain/budget.dart' show paydaysIn, periodPay;
 import 'package:betterbudget/domain/forecast.dart';
 import 'package:betterbudget/domain/income_ask.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart' show Currency;
 import 'package:betterbudget/domain/pay.dart';
 import 'package:betterbudget/domain/phone.dart';
+import 'package:betterbudget/domain/setup.dart' show nextPayday;
+import 'package:betterbudget/l10n/app_localizations_en.dart';
+import 'package:betterbudget/ui/data_words.dart' show rowPayee;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -660,4 +663,103 @@ void main() {
       expect(await scheduled(), unorderedEquals([late, dec]));
     });
   });
+
+  group('the first payday is the date typed (#923)', () {
+    final today = DateTime(2026, 11, 10);
+    final first = DateTime(2026, 12, 25);
+    Future<List<DateTime>> scheduled() async => [
+      for (final r in (await load()).registerFor(checking).scheduled) r.date,
+    ];
+    setUp(() async {
+      await db.stopPaySchedule(pay, sep);
+      await db.softDeleteMany([
+        for (final r in (await load()).registerFor(checking).scheduled) r.txnId,
+      ]);
+      pay = (await db.savePaySchedule(
+        accountId: checking,
+        name: 'Jenny',
+        amount: 200000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        anchor: first,
+        today: today,
+      )).after.id;
+    });
+
+    test('nothing is expected before it', () async {
+      expect(await scheduled(), [first]);
+      final data = await load();
+      expect(nextPayday(data, today), first);
+      expect(
+        paydaysIn(
+          data,
+          start: DateTime(2026, 11),
+          end: DateTime(2026, 11, 30),
+          today: today,
+        ),
+        isEmpty,
+      );
+      // Money in November isn't offered as a paycheck that isn't coming.
+      final choice = incomeChoices(
+        data,
+        accountId: checking,
+        date: DateTime(2026, 11, 24),
+        today: today,
+      ).single;
+      expect(choice.payday, first);
+      // The form opens on the date typed.
+      expect(data.paySchedules.single.asPlan(today).due, first);
+    });
+
+    test('a pay with a name and nobody it is from shows its name', () async {
+      final row = (await load()).registerFor(checking).scheduled.single;
+      expect(rowPayee(WordsEn(), row), 'Jenny');
+      expect(row.txnPayee, isNull);
+    });
+  });
+
+  test('a changed pay keeps its first payday until another is picked', () {
+    final today = DateTime(2026, 11, 10);
+    final p = PaySchedule(
+      id: 1,
+      categoryId: 1,
+      accountId: 1,
+      amount: 100,
+      rule: PayRule.monthly,
+      day1: 31,
+      anchor: DateTime(2026, 8, 31),
+    );
+    // The form shows a month that has a 31st; November's still comes.
+    final shown = p.asPlan(today);
+    expect(shown.due, DateTime(2026, 12, 31));
+    expect(p.firstKept(shown, today), DateTime(2026, 8, 31));
+    expect(p.comingAfter(today), DateTime(2026, 11, 30));
+    final later = CategoryPlan(
+      categoryId: 1,
+      kind: PlanKind.byDate,
+      amount: 100,
+      start: today,
+      due: DateTime(2027, 1, 31),
+      everyMonths: 1,
+    );
+    expect(p.firstKept(later, today), DateTime(2027, 1, 31));
+  });
+
+  test(
+    'a first payday on a weekend is paid the Friday before, not skipped',
+    () {
+      for (final rule in [PayRule.monthly, PayRule.everyWeeks]) {
+        final p = PaySchedule(
+          id: 1,
+          categoryId: 1,
+          accountId: 1,
+          amount: 100,
+          rule: rule,
+          day1: 10,
+          anchor: DateTime(2026, 10, 10), // a Saturday
+        );
+        expect(p.comingAfter(DateTime(2026, 9, 20)), DateTime(2026, 10, 9));
+      }
+    },
+  );
 }

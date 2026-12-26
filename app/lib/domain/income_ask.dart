@@ -130,7 +130,11 @@ List<IncomeChoice> incomeChoices(
                   if (r.payScheduleId == p.id && r.txnId != but)
                     if (typedAhead(data.prefs, r)) paydayOf(data, p, r),
             };
-            final near = p.plannedFor(date, paid: amount);
+            var near = p.plannedFor(date, paid: amount);
+            // Not one that isn't coming: the first payday is later.
+            if (p.beforeFirst(near) && !near.isBefore(dateOnly(today))) {
+              near = p.comingAfter(near);
+            }
             if (!ahead && near != dateOnly(date)) {
               // Pay that comes late is the late one's, not the next's.
               final late = [
@@ -143,7 +147,7 @@ List<IncomeChoice> incomeChoices(
               if (late.isNotEmpty) return late.last;
             }
             if (!came.contains(near)) return near;
-            final next = p.nextAfter(near);
+            final next = p.comingAfter(near);
             return next == payNever || came.contains(next) ? null : next;
           }()
           case final payday?)
@@ -178,6 +182,19 @@ List<IncomeChoice> incomeAsked(
     but: row.txnId,
   );
 }
+
+/// The earliest of [ids], rows a bank file brought into [accountId], that
+/// asks whether it is the paycheck; null when none does.
+RegisterRow? firstAsked(
+  LedgerData data,
+  int accountId,
+  List<int> ids,
+  DateTime today,
+) => ([
+  for (final r in data.registerFor(accountId).posted)
+    if (ids.contains(r.txnId) && incomeAsked(data, r, today: today).isNotEmpty)
+      r,
+]..sort((a, b) => a.date.compareTo(b.date))).firstOrNull;
 
 /// [rows] scheduled in an account, without income still to be asked about:
 /// it may be the paycheck already expected, and counting both would show

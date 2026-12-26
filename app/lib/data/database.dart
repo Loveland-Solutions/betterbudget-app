@@ -1150,7 +1150,7 @@ class ImportRecord {
     this.uncategorizedCount = 0,
     this.openingMove,
     this.openingId,
-    this.paid = const [],
+    this.asked = const [],
     this.openingFixes = const [],
     this.openingKept,
     this.joined = const [],
@@ -1207,8 +1207,9 @@ class ImportRecord {
   /// amount (Same purchase): the balance put right with it, by account.
   final List<(int, OpeningTake)> openingFixes;
 
-  /// New rows a payee rule made a pay's paychecks ([AppDatabase.takeAsPay]).
-  final List<PayTaken> paid;
+  /// New rows of income to ask about: the expected paycheck, or extra money
+  /// (`income_ask.dart`).
+  final List<int> asked;
 
   /// The opening balance made with the rows, when a new account was started
   /// from its bank file.
@@ -8245,7 +8246,7 @@ class AppDatabase extends _$AppDatabase {
           final from = latest == null || latest.isBefore(yesterday)
               ? yesterday
               : latest;
-          var date = schedule.nextAfter(from);
+          var date = schedule.comingAfter(from);
           var waits = false;
           while (typed.containsKey(date)) {
             final x = typed[date]!;
@@ -8255,7 +8256,7 @@ class AppDatabase extends _$AppDatabase {
               waits = true;
               break;
             }
-            date = schedule.nextAfter(date);
+            date = schedule.comingAfter(date);
           }
           // A pay that has ended has no payday left to schedule.
           if (waits || date == payNever) continue;
@@ -11117,7 +11118,22 @@ class AppDatabase extends _$AppDatabase {
       for (final r in await allPayeeRules())
         if (r.accountIds.contains(accountId)) r,
     ];
-    final paid = <PayTaken>[];
+    // The regular incomes into this account, and what is Income.
+    final payIds = {
+      for (final p
+          in await (select(paySchedules)..where(
+                (p) => p.accountId.equals(accountId) & p.deletedAt.isNull(),
+              ))
+              .get())
+        p.id,
+    };
+    final incomeIds = {
+      for (final a in await (select(
+        accounts,
+      )..where((a) => a.type.equalsValue(AccountType.income))).get())
+        a.id,
+    };
+    final asked = <int>[];
     final added = <int, String>{};
     final addedOn = <int, ({DateTime date, int amount})>{};
     final fixes = <(int, OpeningTake)>[];
@@ -11224,27 +11240,17 @@ class AppDatabase extends _$AppDatabase {
           );
           added[id] = p.key;
           addedOn[id] = (date: dateOnly(p.row.date), amount: p.row.amount);
-          // Money in from a payee the person said is a pay's paycheck.
-          final pay = rule?.payId;
-          if (pay != null && today != null && p.row.amount > 0) {
-            final schedule = await _livePaySchedule(pay);
-            if (schedule != null &&
-                schedule.accountId == accountId &&
-                schedule.categoryId == category) {
-              final taken = await _takePayday(id, accountId, schedule, today);
-              paid.add(
-                PayTaken(
-                  transactionId: id,
-                  accountId: accountId,
-                  scheduleId: pay,
-                  payBefore: null,
-                  categoryId: category,
-                  categoryBefore: const {},
-                  removed: taken.removed,
-                  created: taken.created,
-                ),
-              );
-            }
+          // Money in under Income is asked about on its row, as income typed
+          // by hand is: the paycheck, or extra money (owner, 2026-12-26).
+          if (p.row.amount > 0 &&
+              payIds.isNotEmpty &&
+              incomeIds.contains(category)) {
+            final from = rule?.payId;
+            await setPreference(
+              incomeAskKey(id),
+              incomeSource(payIds.contains(from) ? from : null),
+            );
+            asked.add(id);
           }
         case ImportFate.match:
           final m = p.match!;
@@ -11382,7 +11388,7 @@ class AppDatabase extends _$AppDatabase {
       uncategorizedCount: holding,
       openingMove: openingMove,
       openingId: openingId,
-      paid: paid,
+      asked: asked,
       openingFixes: fixes,
       openingKept: openingKept,
       joined: joined,
@@ -11725,9 +11731,6 @@ class AppDatabase extends _$AppDatabase {
     for (final (a, f) in r.openingFixes.reversed) {
       await redoTakeOutOfOpening(a, f, back: true);
     }
-    for (final p in r.paid.reversed) {
-      await _untakePayday(p);
-    }
     // A joined row goes back to the other account's row in Not
     // categorized; one reconciled since stays.
     for (final j in r.joined.reversed) {
@@ -11860,9 +11863,6 @@ class AppDatabase extends _$AppDatabase {
         }
         for (final (a, f) in r.openingFixes) {
           await redoTakeOutOfOpening(a, f);
-        }
-        for (final p in r.paid) {
-          await _retakePayday(p);
         }
         for (final (c, made) in r.nextBills) {
           await bringBackPlanBills(made, c);

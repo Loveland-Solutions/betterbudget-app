@@ -691,7 +691,7 @@ void main() {
     await spendEntry(tester, 'Transport', '8000', 'ub', pick: 'UB Cab');
     const says =
         'This transaction wasn’t saved because the phone’s storage is full. '
-        'Keep the app open, free up some space, then tap Save again.';
+        'Keep the app open, free up some space, then try again.';
     expect(find.text(says), findsOneWidget);
     expect(store.waiting, isEmpty);
     expect(find.text('−₮8,000'), findsOneWidget);

@@ -5035,7 +5035,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         final moved = <int, CategoryPlan>{};
         if (movePlans) {
           // One that has ended has no next payday: from today.
-          final after = existing!.nextAfter(today);
+          final after = existing!.comingAfter(today);
           final next = after == payNever ? today : after;
           for (final p in data.plans.values) {
             if (p.payScheduleId == existing.id) {
@@ -5068,7 +5068,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         // (budget review, #339); and when its pay periods were what the
         // Budget page ran by, that it goes by month now.
         final title = payTitle(t, data, existing!);
-        final next = existing.nextAfter(today);
+        final next = existing.comingAfter(today);
         final currency =
             data.accounts[existing.accountId]?.currency ?? Currency.mnt;
         final then = [
@@ -8025,6 +8025,10 @@ class _LedgerScreenState extends State<LedgerScreen>
           )
         // A row brought back may pay a bill too (#664).
         : await _settleIncoming({...record.added.keys, ...record.revived});
+    // Income the file brought is asked about on its row.
+    final asks = record.asked.isEmpty
+        ? null
+        : firstAsked(await db.loadLedger(), account.id, record.asked, today);
     if (!mounted) return;
     final doubt = record.doubts.firstOrNull;
     _did(
@@ -8039,6 +8043,11 @@ class _LedgerScreenState extends State<LedgerScreen>
           ? (
               label: t.ledgerShowMoved,
               onTap: () => _showIn(doubt.accountId, doubt.transactionId),
+            )
+          : asks != null
+          ? (
+              label: t.ledgerShowMoved,
+              onTap: () => _showIn(account.id, asks.txnId),
             )
           : null,
       // One write each way: a tie undone and the import refused would

@@ -193,7 +193,7 @@ DateTime? nextPayday(LedgerData data, DateTime today) {
   final from = DateTime(today.year, today.month, today.day - 1);
   DateTime? next;
   for (final p in data.paySchedules) {
-    final d = p.nextAfter(from);
+    final d = p.comingAfter(from);
     if (next == null || d.isBefore(next)) next = d;
   }
   return next;

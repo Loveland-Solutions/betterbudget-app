@@ -3045,8 +3045,11 @@ PeriodPay periodPay(
     var all = 0, ahead = 0;
     var d = p.nextAfter(DateTime(start.year, start.month, start.day - 1));
     for (var i = 0; i < 40 && !d.isAfter(end); i++) {
-      all += p.amountOn(d);
-      if (!d.isBefore(day)) ahead += p.amountOn(d);
+      // Before the first payday, nothing is coming.
+      if (d.isBefore(day) || !p.beforeFirst(d)) {
+        all += p.amountOn(d);
+        if (!d.isBefore(day)) ahead += p.amountOn(d);
+      }
       d = p.nextAfter(d);
     }
     expected[c] = (expected[c] ?? 0) + all;
@@ -3100,6 +3103,10 @@ List<Payday> paydaysIn(
     var came = tied[p.id] ?? 0;
     var d = p.nextAfter(DateTime(start.year, start.month, start.day - 1));
     for (var i = 0; i < 40 && !d.isAfter(end); i++) {
+      if (!d.isBefore(day) && p.beforeFirst(d)) {
+        d = p.nextAfter(d);
+        continue;
+      }
       final amount = p.amountOn(d);
       final PaydayState state;
       if (came > 0) {
