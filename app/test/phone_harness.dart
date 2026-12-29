@@ -375,6 +375,8 @@ class ActingSource {
           },
           redo: () async => _after(),
         );
+      case PhoneNetAccount():
+        return act.apply(db, _after);
       case PhoneAssign(:final category, :final amount):
         final data = await db.loadLedger();
         final c = data.accounts[category]!;

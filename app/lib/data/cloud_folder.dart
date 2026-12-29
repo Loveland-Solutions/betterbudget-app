@@ -1146,9 +1146,11 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     final path = value.path!;
     _ledgerTries.clear();
     _changesTries.clear();
+    final expected = await io.stat(path, fileName);
     // What the choice replaces is the folder's ledger with everything the
     // others changed since it was written, which can be a day's (#865).
-    final kept = await _keepWhatIsThere(path, now);
+    final snapshot = await _read(path);
+    final File? kept;
     // On change files, "keep this computer's" is a choice over everything
     // the others changed that isn't here: each of their rows is written
     // down as changed from their version to this computer's, so they take
@@ -1158,18 +1160,32 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     if (state.applied.isNotEmpty) {
       final db = backups.db;
       final me = await _computerId();
-      final files = await readChangeFiles(
-        io,
+      final choice = await _readForKeepMine(
         path,
-        backups.dataKey,
-        scratch: await _changesLook(),
-        butComputer: me,
-        afterSeq: state.applied,
-        ledger: state.ledger,
-        seen: _changeFiles,
-        parts: _parts,
+        me,
+        state,
+        snapshot,
+        expected,
+        now,
       );
-      for (final f in files) {
+      kept = choice.kept;
+      final fromLedger = choice.fromLedger;
+      if (fromLedger.isNotEmpty) {
+        final mine = await db.sealState();
+        final rows = await db.allRows();
+        final there = await _rowsAsHere(snapshot!, now);
+        await db.applyCombined(
+          const [],
+          onlyIfDigest: mine.digest,
+          vector: fromLedger,
+          resolutions: [
+            for (final d in _differentRows(rows, there))
+              Resolution(d.table, d.key, d.theirs, d.mine),
+          ],
+        );
+      }
+      for (final file in choice.files) {
+        final f = file.after(state.applied[file.header.computer] ?? 0);
         if (f.changes.isEmpty) continue;
         // Not a file from a newer build, nor another ledger's.
         if (f.header.schema > db.schemaVersion ||
@@ -1217,7 +1233,7 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       state = await db.syncState();
       final mine = await db.sealState();
       final found = await _read(path);
-      final differs = found == null
+      final differs = found == null || fromLedger.isNotEmpty
           ? null
           : await _heldApart(found, me, state, mine.digest, now);
       if (differs != null && differs.apart.isNotEmpty) {
@@ -1233,8 +1249,9 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       _plan = null;
       state = await db.syncState();
       await _publish(path, me, state, (await db.sealState()).shared, now);
+    } else {
+      kept = await _keepWhatIsThere(path, now, snapshot);
     }
-    final expected = await io.stat(path, fileName);
     // A member that doesn't write the folder's ledger has no such choice.
     assert(writesLedger, 'keepMine writes the folder’s whole ledger');
     final there = await _read(path);
@@ -1261,30 +1278,138 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
     );
   });
 
-  /// Keeps the folder's ledger in the app's backups, as it would read with
-  /// the changes in the others' files made on it: what [keepMine] is about to
-  /// replace. Null when there is none.
-  Future<File?> _keepWhatIsThere(String path, DateTime now) async {
-    if (await io.stat(path, fileName) == null) return null;
-    final found = await _read(path);
-    if (found == null || found.look.applied.isEmpty) {
-      return backups.keepFromFolder(found?.copy ?? await _copyOut(path), now);
-    }
-    final files = [
-      for (final f in await readChangeFiles(
+  Future<({List<ChangeFile> files, Map<String, int> fromLedger, File? kept})>
+  _readForKeepMine(
+    String path,
+    String me,
+    SyncState state,
+    FolderTheirs? snapshot,
+    FolderStat? expected,
+    DateTime now,
+  ) async {
+    final db = backups.db;
+    // A normal look can wait for a sealed part, then give up on it.
+    // This choice must account for it before overwriting anything (#958).
+    final awaited = <ChangeFileHeader>[];
+    final parts = SealedParts();
+    final same =
+        snapshot != null &&
+        state.ledger != null &&
+        snapshot.look.ledger == state.ledger;
+    final held = same ? snapshot.look.applied : const <String, int>{};
+    // One set of change files for the backup and the answers. Read
+    // from the earlier of the two ledgers, then trim each separately.
+    final after = {
+      for (final e in state.applied.entries)
+        e.key: same ? min(e.value, held[e.key] ?? 0) : e.value,
+    };
+    Future<List<ChangeFile>> readAfter() async {
+      final unreadable = <String>[];
+      awaited.clear();
+      final files = await readChangeFiles(
         io,
         path,
         backups.dataKey,
         scratch: await _changesLook(),
-        butComputer: await _computerId(),
-        afterSeq: found.look.applied,
-        ledger: found.look.ledger,
+        butComputer: me,
+        afterSeq: after,
+        ledger: state.ledger,
         seen: _changeFiles,
-        parts: _parts,
-      ))
+        parts: parts,
+        awaited: awaited,
+        unreadable: unreadable,
+      );
+      if (unreadable.any((id) => !awaited.any((h) => h.computer == id))) {
+        throw FolderLedgerUnreadable();
+      }
+      awaited.removeWhere((h) => h.ledger != null && h.ledger != state.ledger);
+      return files;
+    }
+
+    var files = await readAfter();
+    final missing = [
+      ...awaited,
+      // A cut before a sealed part can leave us too far behind for
+      // SealedParts.needed to even ask for it.
+      for (final f in files)
+        if (f.header.ledger == state.ledger &&
+            f.header.sealedFrom != null &&
+            f.header.firstSeq > (after[f.header.computer] ?? 0) + 1)
+          f.header,
+    ];
+    final fromLedger = <String, int>{};
+    if (missing.isNotEmpty) {
+      if (!same ||
+          !snapshot.look.sealed ||
+          snapshot.look.schemaVersion > db.schemaVersion) {
+        throw FolderLedgerUnreadable();
+      }
+      for (final h in missing) {
+        final through = held[h.computer] ?? 0;
+        if (h.ledger != state.ledger ||
+            h.schema > db.schemaVersion ||
+            through <= (after[h.computer] ?? 0)) {
+          throw FolderLedgerUnreadable();
+        }
+        after[h.computer] = through;
+        fromLedger[h.computer] = through;
+      }
+      files = await readAfter();
+      if (awaited.isNotEmpty) throw FolderLedgerUnreadable();
+      for (final h in missing) {
+        final next = files
+            .where((f) => f.header.computer == h.computer)
+            .firstOrNull
+            ?.header;
+        if (next == null ||
+            next.ledger != state.ledger ||
+            next.schema > db.schemaVersion ||
+            next.lastSeq < h.lastSeq ||
+            next.firstSeq > fromLedger[h.computer]! + 1) {
+          throw FolderLedgerUnreadable();
+        }
+      }
+    }
+    final kept = await _keepWhatIsThere(
+      path,
+      now,
+      snapshot,
+      changes: same ? files : null,
+    );
+    if (await io.stat(path, fileName) != expected) throw FolderMovedOn();
+    return (files: files, fromLedger: fromLedger, kept: kept);
+  }
+
+  /// Keeps the folder's ledger in the app's backups, as it would read with
+  /// the changes in the others' files made on it: what [keepMine] is about to
+  /// replace. Null when there is none.
+  Future<File?> _keepWhatIsThere(
+    String path,
+    DateTime now,
+    FolderTheirs? found, {
+    List<ChangeFile>? changes,
+  }) async {
+    if (await io.stat(path, fileName) == null) return null;
+    if (found == null || found.look.applied.isEmpty) {
+      return backups.keepFromFolder(found?.copy ?? await _copyOut(path), now);
+    }
+    final files = [
+      for (final f
+          in changes ??
+              await readChangeFiles(
+                io,
+                path,
+                backups.dataKey,
+                scratch: await _changesLook(),
+                butComputer: await _computerId(),
+                afterSeq: found.look.applied,
+                ledger: found.look.ledger,
+                seen: _changeFiles,
+                parts: _parts,
+              ))
         if (f.header.ledger == found.look.ledger &&
             f.header.schema <= backups.db.schemaVersion)
-          f,
+          f.after(found.look.applied[f.header.computer] ?? 0),
     ];
     if (!files.any(
       (f) => f.changes.any((c) => !c.isApplied && !c.isMarker && c.act == null),
@@ -1297,7 +1422,8 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       makeChangesOn(caughtUp, backups.dataKey, files);
       return await backups.keepFromFolder(caughtUp, now);
     } catch (e) {
-      // The ledger there is kept all the same.
+      if (changes != null) rethrow;
+      // A different ledger can still be saved as it stands.
       debugPrint('The others’ changes couldn’t be put in the copy: $e');
       return backups.keepFromFolder(found.copy, now);
     } finally {
@@ -3202,10 +3328,15 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
       return null;
     }
     if (at != _changed) return null;
-    final apart =
-        <
-          ({String table, Row key, Row? mine, Row? theirs, Set<String> about})
-        >[];
+    final apart = [
+      for (final d in _differentRows(rows, there))
+        if (!d.about.any(since.contains)) d,
+    ];
+    return (apart: apart, here: rows, there: there);
+  }
+
+  Iterable<({String table, Row key, Row? mine, Row? theirs, Set<String> about})>
+  _differentRows(LedgerRows rows, LedgerRows there) sync* {
     for (final table in combineKeys.keys) {
       String key(Row r) => combineKeys[table]!.map((k) => r[k]).join('|');
       final here = {for (final r in rows[table] ?? const <Row>[]) key(r): r};
@@ -3220,18 +3351,16 @@ class CloudFolder extends ValueNotifier<CloudFolderState> {
           for (final r in [here[k], its[k]])
             if (r != null) _thingOf(table, r),
         };
-        if (about.any(since.contains)) continue;
         final row = here[k] ?? its[k]!;
-        apart.add((
+        yield (
           table: table,
           key: {for (final c in combineKeys[table]!) c: row[c]},
           mine: here[k],
           theirs: its[k],
           about: about,
-        ));
+        );
       }
     }
-    return (apart: apart, here: rows, there: there);
   }
 
   /// Transaction [id]'s rows in [of], by table.

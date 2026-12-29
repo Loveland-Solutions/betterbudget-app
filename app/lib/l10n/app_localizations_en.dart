@@ -10,6 +10,31 @@ class WordsEn extends Words {
   WordsEn([String locale = 'en']) : super(locale);
 
   @override
+  String budgetCardPaymentAccount(String card) {
+    return 'Edit $card and choose a category under “Payments come out of”.';
+  }
+
+  @override
+  String budgetBankEmpty(String bank) {
+    return 'Nothing is left to assign in $bank';
+  }
+
+  @override
+  String budgetBankLimit(String bank, String amount) {
+    return 'You can assign up to $amount from $bank';
+  }
+
+  @override
+  String get budgetAccountIncomplete => 'Account amounts incomplete';
+
+  @override
+  String get budgetChooseAccount => 'Choose account';
+
+  @override
+  String get budgetAccountMismatch =>
+      'Account amounts don’t match this currency total.';
+
+  @override
   String get languageTitle => 'Language';
 
   @override
@@ -3324,7 +3349,7 @@ class WordsEn extends Words {
 
   @override
   String stopPayBillsMonthly(String names) {
-    return 'Recurring payments that came every payday will come every month, starting on their next payday: $names.';
+    return 'Bills that came every payday will come every month, starting on their next payday: $names.';
   }
 
   @override
@@ -4899,6 +4924,89 @@ class WordsEn extends Words {
   }
 
   @override
+  String budgetThroughMonth(String month, String date) {
+    return '$month · through $date';
+  }
+
+  @override
+  String budgetBillsCovered(String month, int total) {
+    return 'All $total $month bills covered';
+  }
+
+  @override
+  String budgetBillsProgress(String month, int covered, int total) {
+    return '$covered of $total $month bills covered';
+  }
+
+  @override
+  String budgetOneCovered(String month) {
+    return '$month bill covered';
+  }
+
+  @override
+  String budgetOneNeeded(String month) {
+    return '$month bill still needs funding';
+  }
+
+  @override
+  String budgetBillNeeded(String amount) {
+    return '$amount still needed';
+  }
+
+  @override
+  String budgetBillReady(String amount) {
+    return '$amount ready';
+  }
+
+  @override
+  String get budgetThroughPayday => 'Through payday';
+
+  @override
+  String budgetShortThroughPayday(String amount) {
+    return '$amount short through payday';
+  }
+
+  @override
+  String budgetCategoryGap(String category, String amount) {
+    return '$category needs $amount more';
+  }
+
+  @override
+  String budgetFundedThrough(int count, int total, String month, int day) {
+    return '$count of $total categories funded through $month $day';
+  }
+
+  @override
+  String budgetFundedAll(int total) {
+    return 'All $total categories funded through payday';
+  }
+
+  @override
+  String get budgetFundedOne => 'Category funded through payday';
+
+  @override
+  String budgetFundingOne(String month, int day) {
+    return 'More needed through $month $day';
+  }
+
+  @override
+  String budgetGoalCount(int count, int total) {
+    return '$count of $total goals on track';
+  }
+
+  @override
+  String get budgetGoalsOnTrack => 'All savings goals on track';
+
+  @override
+  String get budgetGoalCurrent => 'Savings goal on track';
+
+  @override
+  String get budgetGoalBehind => 'Savings goal needs funding';
+
+  @override
+  String get budgetBillPaid => 'Paid';
+
+  @override
   String planPaidOn(String date) {
     return 'paid $date';
   }
@@ -5090,10 +5198,6 @@ class WordsEn extends Words {
   String planKeyBeganInside(String date) {
     return 'Income and spending before $date, when the budget began, aren’t counted.';
   }
-
-  @override
-  String get planMoveNothingFrom =>
-      'No other category in this currency has money to move, and none is unassigned.';
 
   @override
   String get planKeyOver => 'Assigned too much';
@@ -6191,7 +6295,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String get phoneBills => 'Recurring payments';
+  String get phoneBills => 'Bills';
 
   @override
   String get phoneNewCategory => '+ New category';
@@ -7647,147 +7751,12 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planMoveFrom => 'From';
-
-  @override
-  String get planMoveTo => 'To';
-
-  @override
-  String get planMoveAmount => 'Amount';
-
-  @override
   String planMoveLeft(String amount) {
     return '$amount left';
   }
 
   @override
-  String planMoveOverspent(String amount) {
-    return '$amount overspent';
-  }
-
-  @override
-  String get planMoveButton => 'Move';
-
-  @override
-  String get planMoveEnterAmount => 'Enter an amount';
-
-  @override
-  String planMoveWarn(String category, String left, String short) {
-    return '$category has $left left. After this, it will be $short overspent.';
-  }
-
-  @override
-  String planMoveWarnOver(String category, String over, String short) {
-    return '$category is $over overspent. After this, it will be $short overspent.';
-  }
-
-  @override
-  String planMoveWarnNotAssigned(String amount, String over) {
-    return 'Only $amount is left to assign. After this, you will have assigned $over too much.';
-  }
-
-  @override
-  String planMoved(String amount, String from, String to) {
-    return 'Moved $amount from $from to $to';
-  }
-
-  @override
-  String planMoveUndo(String amount, String from, String to) {
-    return 'Move $amount from $from to $to';
-  }
-
-  @override
-  String planMovedMore(String amount, String category) {
-    return 'Assigned $amount more to $category';
-  }
-
-  @override
-  String planMovedBack(String amount, String category) {
-    return 'Moved $amount from $category back to Left to assign';
-  }
-
-  @override
-  String planMoveBackUndo(String amount, String category) {
-    return 'Move $amount from $category back to Left to assign';
-  }
-
-  @override
-  String get planMoveOutTip => 'Click to move this money to another category';
-
-  @override
-  String get planMoveInTip => 'Click to move money in from another category';
-
-  @override
-  String planMoveInto(String category) {
-    return 'Into $category';
-  }
-
-  @override
-  String planMoveOutOf(String category) {
-    return 'Out of $category';
-  }
-
-  @override
-  String planMoveThenLeft(String amount) {
-    return 'then $amount left';
-  }
-
-  @override
-  String planMoveThenOverspent(String amount) {
-    return 'then $amount overspent';
-  }
-
-  @override
-  String planMoveThenNotAssigned(String amount) {
-    return 'then $amount left to assign';
-  }
-
-  @override
-  String planMoveThenTooMuch(String amount) {
-    return 'then $amount assigned too much';
-  }
-
-  @override
-  String planMoveNeeds(String amount) {
-    return 'needs $amount';
-  }
-
-  @override
-  String planMoveNeedsGets(String need, String amount) {
-    return 'needs $need, a click moves $amount';
-  }
-
-  @override
-  String planMoveThenReady(String ready, String amount) {
-    return 'then $ready of $amount set aside';
-  }
-
-  @override
-  String planMoveWarnReady(String category, String ready, String amount) {
-    return 'After this, $category will have $ready of $amount set aside.';
-  }
-
-  @override
   String get planNotPaidYet => 'not paid yet';
-
-  @override
-  String planMoveStaysNotAssigned(String amount, String covered) {
-    return 'stays $amount: this $covered came off when it was spent';
-  }
-
-  @override
-  String planMoveThenNotAssignedPart(String amount, String covered) {
-    return 'then $amount left to assign: $covered of it came off when it was spent';
-  }
-
-  @override
-  String get planMoveNeedsHeading => 'Needs money';
-
-  @override
-  String get planMoveMoney => 'Move money';
-
-  @override
-  String get planMoveSwap => 'Swap';
 
   @override
   String planOnceMonth(String month) {
@@ -7861,6 +7830,19 @@ class WordsEn extends Words {
 
   @override
   String get planNote => 'Note';
+
+  @override
+  String get budgetPeriodMenu => 'Assignment options';
+
+  @override
+  String budgetMonthKeeps(String month, String amount) {
+    return '$month keeps $amount assigned.';
+  }
+
+  @override
+  String budgetClearCurrency(String label, String code) {
+    return '$label · $code';
+  }
 
   @override
   String planClearMonth(String month) {
@@ -7955,8 +7937,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String get planClearBills =>
-      'These recurring payments lose what was set aside for them:';
+  String get planClearBills => 'These bills lose what was set aside for them:';
 
   @override
   String planClearSafetyNet(String amount) {
@@ -8372,7 +8353,7 @@ class WordsEn extends Words {
       'For things like groceries, gas and car repairs. Spent as you need it.';
 
   @override
-  String get planTypeBill => 'Recurring payment';
+  String get planTypeBill => 'Bill';
 
   @override
   String get planTypeBillMeans =>
@@ -9124,7 +9105,7 @@ class WordsEn extends Words {
   }
 
   @override
-  String get walkStepBills => 'Recurring payments';
+  String get walkStepBills => 'Bills';
 
   @override
   String get walkStepDebts => 'Credit cards and loans';
@@ -9149,18 +9130,17 @@ class WordsEn extends Words {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'You have $count recurring payments. Add each one you make on a set date.',
-      one: 'You have 1 recurring payment. Add each one you make on a set date.',
+      other: 'You have $count bills. Add each one you make on a set date.',
+      one: 'You have 1 bill. Add each one you make on a set date.',
     );
     return '$_temp0';
   }
 
   @override
-  String get walkAddBill => 'Add a recurring payment';
+  String get walkAddBill => 'Add a bill';
 
   @override
-  String get walkAllBills => 'That’s all my recurring payments';
+  String get walkAllBills => 'That’s all my bills';
 
   @override
   String get walkNotNow => 'Not now';
@@ -9765,6 +9745,11 @@ class WordsEn extends Words {
   }
 
   @override
+  String planRecurringToSetAsideForMonth(String amount, String month) {
+    return '$amount still to set aside for $month';
+  }
+
+  @override
   String planRecurringToSetAsideMonth(String amount, String month) {
     return '$amount still to set aside in $month';
   }
@@ -10057,21 +10042,6 @@ class WordsEn extends Words {
   @override
   String planWorstShortFunds(String amount, String date) {
     return 'Short $amount on $date if the money put aside is spent today.';
-  }
-
-  @override
-  String phoneMoveNeedsGets(String need, String amount) {
-    return 'needs $need, a tap moves $amount';
-  }
-
-  @override
-  String phoneMoveTapFrom(String amount) {
-    return 'Tap where the $amount comes from';
-  }
-
-  @override
-  String phoneMoveTapTo(String amount) {
-    return 'Tap where the $amount goes';
   }
 
   @override
@@ -10371,6 +10341,30 @@ class WordsEn extends Words {
   }
 
   @override
+  String budgetPayday(String date) {
+    return 'Payday $date';
+  }
+
+  @override
+  String budgetProjectedCategory(String name) {
+    return 'Projected $name';
+  }
+
+  @override
+  String get budgetDeductions => 'Projected deductions';
+
+  @override
+  String get budgetAdditions => 'Projected additions';
+
+  @override
+  String get budgetAvailableAssumption =>
+      'Assumes you spend all available “As needed” money, including rollover.';
+
+  @override
+  String get budgetBeforePay =>
+      'Assumes you spend all available “As needed” money before payday, including rollover.';
+
+  @override
   String get barsToday => 'Working Balance today';
 
   @override
@@ -10381,6 +10375,26 @@ class WordsEn extends Words {
   @override
   String barsSpending(String names) {
     return 'Spending: $names';
+  }
+
+  @override
+  String barsPayToday(String amount) {
+    return 'Today’s $amount pay isn’t counted until you confirm it.';
+  }
+
+  @override
+  String barsRowToday(String name, String amount) {
+    return '$name is due today. Confirm it when the $amount arrives.';
+  }
+
+  @override
+  String netAccountQuestion(String amount) {
+    return 'Which account holds the $amount in Safety net?';
+  }
+
+  @override
+  String netAccountLow(String account, String balance) {
+    return '$account holds only $balance.';
   }
 
   @override
@@ -10461,6 +10475,16 @@ class WordsEn extends Words {
       'Nothing is left to assign after what was already spent';
 
   @override
+  String budgetIncludesMonth(String amount, String month) {
+    return 'Includes $amount from $month';
+  }
+
+  @override
+  String budgetRolledMonth(String amount, String month) {
+    return '$amount rolled over from $month';
+  }
+
+  @override
   String budgetCarriedIn(String amount, String date) {
     return 'Includes $amount from before $date';
   }
@@ -10495,7 +10519,7 @@ class WordsEn extends Words {
 
   @override
   String get barsNote =>
-      '*Based on budgeted spending. Assumes all “As needed” money is spent.';
+      '*Assumes you spend all available “As needed” money, including rollover.';
 
   @override
   String barsAheadMonths(int count) {

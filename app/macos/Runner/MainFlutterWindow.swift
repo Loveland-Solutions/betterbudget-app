@@ -3,9 +3,41 @@ import FlutterMacOS
 import IOKit
 
 class MainFlutterWindow: NSWindow {
+  // AppKit validates menu items synchronously, so keep just the availability
+  // here. Flutter owns both the focused editor and the saved action history.
+  private var history: FlutterMethodChannel?
+  private var historyState: [String: Bool] = [:]
+
+  override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    switch item.action {
+    case #selector(budgetUndo(_:)): return isKeyWindow && historyState["undo"] == true
+    case #selector(budgetRedo(_:)): return isKeyWindow && historyState["redo"] == true
+    default: return super.validateMenuItem(item)
+    }
+  }
+
+  @objc func budgetUndo(_ sender: Any?) {
+    history?.invokeMethod("undo", arguments: historyState["typing"])
+  }
+
+  @objc func budgetRedo(_ sender: Any?) {
+    history?.invokeMethod("redo", arguments: historyState["typing"])
+  }
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController
+    history = FlutterMethodChannel(
+      name: "betterbudget/history",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    history?.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "state", let state = call.arguments as? [String: Bool] else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self?.historyState = state
+      result(nil)
+    }
     // The register is a dense desktop layout; below this it stops fitting
     // (the header's key beside the forecast, and a payee column worth
     // reading). The same size as FitWindow.smallest: on a screen smaller

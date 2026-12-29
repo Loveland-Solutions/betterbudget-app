@@ -65,6 +65,13 @@ class ProjectedBalance extends StatelessWidget {
                 style: onest(16.5, weight: 600),
               ),
             ),
+            if (payTodayNote(t, bars) case final note?) ...[
+              Flexible(
+                flex: 3,
+                child: Text(note, style: onest(12.5, color: Mid.note)),
+              ),
+              const SizedBox(width: 8),
+            ],
             _AheadChoice(ahead: ahead, today: today, onAhead: onAhead),
           ],
         ),
@@ -584,6 +591,7 @@ class BarSum extends StatelessWidget {
   final AccountInfo account;
   final ForecastBars bars;
   final ForecastBar bar;
+
   final VoidCallback onBack;
 
   /// Shows a line's scheduled row in the list.
@@ -610,6 +618,7 @@ class BarSum extends StatelessWidget {
       String? note,
       Key? key,
     }) {
+      final value = roundedIn(context, amount);
       final shaded = !total && (stripe = !stripe);
       Widget draw(bool hover) => Container(
         constraints: const BoxConstraints(minHeight: 38),
@@ -648,7 +657,7 @@ class BarSum extends StatelessWidget {
             ),
             const SizedBox(width: 16),
             Text(
-              '${signed && amount > 0 ? '+' : ''}${roundedIn(context, amount)}',
+              '${signed && amount > 0 ? '+' : ''}$value',
               style: onest(
                 total ? 18 : 14,
                 weight: total ? 700 : 500,

@@ -323,6 +323,70 @@ void main() {
       expect(folder.asked, isEmpty);
     });
 
+    testWidgets('Safety net account on phone after assignment (#930)', (
+      tester,
+    ) async {
+      late AppDatabase db;
+      late LedgerData data;
+      await tester.runAsync(() async {
+        db = AppDatabase(NativeDatabase.memory());
+        data = await db.loadLedger();
+      });
+      addTearDown(() => tester.runAsync(db.close));
+      final store = await pumpPhone(
+        tester,
+        snapshot: snapshotOf(
+          data,
+          today: phoneNow,
+          madeAt: phoneNow,
+          onItsOwn: true,
+        ),
+      );
+      final source = ActingSource(db, () => phoneNow, (d) => data = d);
+      store.actRowIn = source.act;
+      Future<void> settle() async {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Finder key(String k) => find.byKey(ValueKey(k));
+      for (final name in ['Checking', 'Savings bank']) {
+        await tester.tap(key('setup-add-bank'));
+        await tester.pumpAndSettle();
+        await tester.enterText(key('account-name'), name);
+        await tester.enterText(key('account-balance'), '1000000');
+        await tester.tap(key('new-account-create'));
+        await settle();
+      }
+      await tester.tap(key('setup-continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('setup-no-pay'));
+      await settle();
+      await tester.tap(key('setup-done'));
+      await settle();
+      await tester.enterText(key('walk-emergency'), '300000');
+      await tester.pumpAndSettle();
+      await tester.tap(key('walk-emergency-assign'));
+      await settle();
+      await tester.tap(key('choose-net-account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Savings bank').last);
+      await settle();
+      final net = data.accounts.values.singleWhere(isSafetyNet).id;
+      expect(
+        data.paidFrom[net],
+        data.openAccounts.singleWhere((a) => a.name == 'Savings bank').id,
+      );
+      expect(key('choose-net-account'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await settle();
+      expect(data.paidFrom[net], isNull);
+      expect(key('choose-net-account'), findsOneWidget);
+    });
+
     testWidgets('a ledger just started on the phone opens on setup: an '
         'account, no regular income, Money you have, then Budget; Undo '
         'brings setup back (#534)', (tester) async {

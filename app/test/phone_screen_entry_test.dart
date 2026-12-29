@@ -83,7 +83,7 @@ void main() {
     await tester.pumpAndSettle();
     // Every category with what is left in it, the bills apart.
     expect(find.text('₮148,000.00'), findsOneWidget);
-    expect(find.text('Recurring payments'), findsOneWidget);
+    expect(find.text('Bills'), findsOneWidget);
     expect(find.text('+ New category'), findsOneWidget);
     await expectLater(
       find.byType(PhoneApp),

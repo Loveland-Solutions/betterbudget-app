@@ -22,15 +22,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-check=
-if [ "${1:-}" = --check ]; then
-  check=1
-fi
-
-if [ -n "$(git status --porcelain -- .)" ]; then
-  echo "Commit or set aside the changes first: a release is built from a commit." >&2
-  exit 1
-fi
+. ./tool/apple_release_preflight.sh
 
 version=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
 build=$(git rev-list --count HEAD)
@@ -73,6 +65,8 @@ options() {
 	<string>$1</string>
 	<key>teamID</key>
 	<string>$team</string>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
 	<key>signingStyle</key>
 	<string>automatic</string>
 	<key>uploadSymbols</key>

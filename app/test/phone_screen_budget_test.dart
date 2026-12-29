@@ -446,8 +446,8 @@ void main() {
     );
   }, tags: 'picture');
 
-  testWidgets('Budget is in the computer\'s sections: As needed, Recurring '
-      'payments, Savings goals, Saved', (tester) async {
+  testWidgets('Budget is in the computer\'s sections: As needed, Bills, '
+      'Savings goals, Saved', (tester) async {
     await pumpPhone(
       tester,
       snapshot: PhoneSnapshot(
@@ -523,7 +523,7 @@ void main() {
       'Food',
       'Eating out',
       '+ New category',
-      'Recurring payments',
+      'Bills',
       'Rent',
       'Savings goals',
       'Wedding',
@@ -573,6 +573,7 @@ void main() {
             name: 'Groceries',
             leftMinor: 14800000,
             assignedMinor: 20000000,
+            hadMinor: 20000000,
             spentMinor: 5200000,
           ),
           PhoneCategory(id: 't', name: 'Transport', leftMinor: 100000),
@@ -580,6 +581,14 @@ void main() {
       ),
     );
     await toBudget(tester);
+    // The ₮148,000 still available fills the left 74% of the bar.
+    final bar = find.byKey(const ValueKey('bar-g'));
+    final track = tester.getRect(bar);
+    final fill = tester.getRect(
+      find.descendant(of: bar, matching: find.byType(DecoratedBox)).last,
+    );
+    expect(fill.left, track.left);
+    expect(fill.width, closeTo(track.width * 0.74, 0.1));
     expect(find.text('Add a transaction'), findsNothing);
     await tester.tap(find.text('Groceries'));
     await tester.pumpAndSettle();

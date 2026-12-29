@@ -134,6 +134,17 @@ class ForecastBars {
   /// Income past due and not confirmed: in no bar until it arrives.
   final List<RegisterRow> late;
 
+  /// Scheduled pay due today stays out of every bar until confirmed.
+  /// A late paycheck, refund or transfer isn't today's pay.
+  late final int payDueToday = late
+      .where(
+        (r) =>
+            r.payScheduleId != null &&
+            r.amount > 0 &&
+            dateOnly(r.date) == today,
+      )
+      .fold<int>(0, (sum, r) => sum + r.amount);
+
   /// The first bill due on the day money comes in that what was left the
   /// day before can't pay: the bar counts the money first.
   final BarLine? needsPay;

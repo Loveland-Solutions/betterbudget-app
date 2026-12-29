@@ -13,6 +13,8 @@ import 'package:betterbudget/data/cloud_folder.dart';
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/ledger.dart' show AccountType;
 import 'package:betterbudget/data/demo_seed.dart';
+import 'package:betterbudget/data/encryption.dart' show applyCipherKey;
+import 'package:betterbudget/data/keys.dart' show RecoveryKey, deriveDataKey;
 import 'package:betterbudget/data/ledger_seal.dart' show lookAtLedger;
 import 'package:betterbudget/ui/ledger_screen.dart';
 import 'package:betterbudget/ui/theme.dart';
@@ -1599,6 +1601,107 @@ void main() {
       });
     });
 
+    for (final inFolder in [true, false]) {
+      testWidgets('recovery key restore warns only for a folder ledger '
+          '(inFolder: $inFolder, #949)', (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final recovery = RecoveryKey.generate();
+        final sourceKey = deriveDataKey(recovery);
+        final localKey = deriveDataKey(RecoveryKey.generate());
+        late File picked;
+        await tester.runAsync(() async {
+          dir = await Directory.systemTemp.createTemp('bb-recovery-copy');
+          drive = await Directory('${dir.path}/Shared').create();
+          final source = AppDatabase(
+            NativeDatabase(
+              File('${dir.path}/source.sqlite'),
+              setup: (raw) => applyCipherKey(raw, sourceKey),
+            ),
+          );
+          final shared = CloudFolder(
+            Backups(source, dataKey: sourceKey),
+            access: _OtherAccess(),
+          );
+          try {
+            await seedDemoIfEmpty(source, today);
+            await shared.keepIn(drive.path, today);
+          } finally {
+            shared.dispose();
+            await source.close();
+          }
+          picked = inFolder
+              ? copy()
+              : await copy().copy('${dir.path}/Saved copy.betterbudget');
+          // Download time must not replace the time in the shared ledger.
+          await picked.setLastModified(DateTime(2026, 10, 8, 17, 45));
+          final here = await Directory('${dir.path}/here').create();
+          db = AppDatabase(
+            NativeDatabase(
+              File('${here.path}/Ledger.betterbudget'),
+              setup: (raw) => applyCipherKey(raw, localKey),
+            ),
+          );
+        });
+        final local = db;
+        final temp = dir;
+        addTearDown(() => temp.deleteSync(recursive: true));
+
+        Finder key(String value) => find.byKey(ValueKey(value));
+        Future<void> waitFor(String value) async {
+          for (var i = 0; i < 100; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 50)),
+            );
+            await tester.pump(const Duration(milliseconds: 50));
+            if (key(value).evaluate().isNotEmpty) break;
+          }
+          await tester.pumpAndSettle();
+          expect(key(value), findsOneWidget);
+        }
+
+        try {
+          await tester.runAsync(() async {
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: appTheme(),
+                home: LedgerScreen(
+                  db: local,
+                  backups: Backups(local, dataKey: localKey),
+                  clock: () => today,
+                  folderAccess: _FakeAccess(),
+                  offerRestore: true,
+                  startFrom: StartFrom.backup,
+                  startPath: picked.path,
+                ),
+              ),
+            );
+          });
+          await waitFor('recovery-key-field');
+          await tester.enterText(key('recovery-key-field'), recovery.display);
+          await tester.runAsync(() => tester.tap(key('key-dialog-submit')));
+          await waitFor('restore-confirm');
+          expect(key('restore-keep-on-folder'), findsNothing);
+          final warning = key('restore-not-included');
+          expect(warning, inFolder ? findsOneWidget : findsNothing);
+          if (inFolder) {
+            expect(tester.widget<Text>(warning).data, contains('10:00'));
+          }
+          await tester.runAsync(() async {
+            await tester.tap(key('restore-cancel'));
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          });
+          await tester.pumpAndSettle();
+        } finally {
+          await tester.runAsync(() async {
+            await tester.pumpWidget(const SizedBox());
+            await local.close();
+          });
+        }
+      });
+    }
+
     testWidgets('a second computer is set up in one step: Restore from… the '
         'folder’s ledger keeps this computer on it, and nothing is asked', (
       tester,
@@ -1722,6 +1825,7 @@ void main() {
       dialogs.openPath = copy().path;
       await press(find.byKey(const ValueKey('restore')));
       expect(find.text(keepOn), findsOneWidget);
+      expect(find.byKey(const ValueKey('restore-not-included')), findsNothing);
       // It is the ledger in use, not a backup, and is called that.
       expect(find.text('Bring this ledger here?'), findsOneWidget);
       await drawing(tester, 'bring_ledger_here');

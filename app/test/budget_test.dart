@@ -122,6 +122,468 @@ void main() {
   Budget of(LedgerData d, ({DateTime start, DateTime end}) p) =>
       Budget.of(d, start: p.start, end: p.end, today: today);
 
+  group('Left to assign by account', () {
+    const tdb = 5;
+    final banks = [acct(tdb, 'TDB', AccountType.asset)];
+    final period = budgetPeriod(today, null);
+    final start = {BudgetKeys.began: dateKey(oct.start)};
+    final cash = [
+      move(oct.start, salary, checking, 74600000),
+      move(oct.start, salary, tdb, 24000000),
+    ];
+    AccountFunding funding(LedgerData d) {
+      final b = of(d, oct);
+      return b.byAccount(b.pools.first);
+    }
+
+    test('an archived account never increases the open bank’s limit', () {
+      final d = ledger(
+        more: [
+          const AccountInfo(
+            id: tdb,
+            name: 'Old bank',
+            type: AccountType.asset,
+            archived: true,
+            currency: Currency.mnt,
+          ),
+        ],
+        prefs: start,
+        rows: cash,
+        plans: [
+          CategoryPlan(
+            categoryId: food,
+            kind: PlanKind.each,
+            amount: 90000000,
+            start: oct.start,
+          ),
+        ],
+      );
+      final a = funding(d);
+      expect(a.leftIn(checking), 74600000);
+      expect(a.leftIn(tdb), 24000000);
+      expect(a.eligible.map((x) => x.id), [checking]);
+      expect(
+        assignPlannedWithin(
+          d,
+          of(d, oct),
+          period,
+          Currency.mnt,
+          [food],
+          today: today,
+          byAccount: true,
+        ),
+        {food: 74600000},
+      );
+    });
+
+    test(
+      'a missing payment bank is resolved on the card, never on Groceries',
+      () {
+        AccountFunding card(bool linked) => funding(
+          ledger(
+            more: banks,
+            prefs: {
+              ...start,
+              if (linked) '${BudgetKeys.loanPrefix}$visa': dining.toString(),
+            },
+            paidFrom: {food: visa},
+            rows: [...cash, move(oct.start, visa, food, 5000000)],
+            amounts: [put(food, oct.start, 10000000)],
+          ),
+        );
+        final linked = card(true);
+        expect(linked.complete, isFalse);
+        expect(linked.unresolved, {dining});
+        expect(linked.unlinkedCards, isEmpty);
+        final unlinked = card(false);
+        expect(unlinked.complete, isFalse);
+        expect(unlinked.unresolved, isEmpty);
+        expect(unlinked.unlinkedCards, {visa});
+      },
+    );
+
+    test(
+      'covering spending already funded next month cannot use another bank',
+      () {
+        final d = ledger(
+          more: banks,
+          prefs: start,
+          paidFrom: {food: checking},
+          plans: [
+            CategoryPlan(
+              categoryId: food,
+              kind: PlanKind.each,
+              amount: 60000,
+              start: oct.start,
+            ),
+          ],
+          amounts: [put(food, nov.start, 30000)],
+          rows: [
+            move(oct.start, salary, checking, 30000),
+            move(oct.start, checking, food, 30000),
+            move(oct.start, salary, tdb, 50000),
+          ],
+        );
+        final b = of(d, oct);
+        expect(funding(d).leftIn(checking), 0);
+        expect(funding(d).leftIn(tdb), 50000);
+        final once = onceAssigned(d, b, period, Currency.mnt, today: today);
+        expect(
+          assignPlannedWithin(
+            d,
+            b,
+            period,
+            Currency.mnt,
+            [food],
+            today: today,
+            byAccount: true,
+          ),
+          isEmpty,
+        );
+        expect(
+          assignRoomOf(once, period, food, today: today, byAccount: true).most,
+          0,
+        );
+      },
+    );
+
+    test('rent uses its own bank, even when another bank has enough', () {
+      final d = ledger(
+        more: banks,
+        prefs: start,
+        paidFrom: {housing: checking, food: tdb},
+        rows: [
+          ...cash,
+          move(today, salary, checking, 77000000, scheduled: true),
+        ],
+        plans: [
+          for (final id in [housing, food])
+            CategoryPlan(
+              categoryId: id,
+              kind: PlanKind.each,
+              amount: id == housing ? 80000000 : 30000000,
+              start: oct.start,
+            ),
+        ],
+        amounts: [put(housing, oct.start, 60000000)],
+      );
+      final b = of(d, oct);
+      final a = funding(d);
+      expect(b.notAssigned, 38600000);
+      expect(a.leftIn(checking), 14600000);
+      expect(a.leftIn(tdb), 24000000);
+      expect(
+        assignRoomOf(
+          onceAssigned(d, b, period, Currency.mnt, today: today),
+          period,
+          housing,
+          today: today,
+          byAccount: true,
+        ).most,
+        14600000,
+      );
+      expect(
+        assignPlannedWithin(
+          d,
+          b,
+          period,
+          Currency.mnt,
+          [housing, food],
+          today: today,
+          byAccount: true,
+        ),
+        {housing: 74600000, food: 24000000},
+      );
+      final preview = funding(
+        d.withCategory(d.accounts[housing]!, payingAccount: tdb),
+      );
+      expect(preview.leftIn(checking), 74600000);
+      expect(preview.leftIn(tdb), -36000000);
+      expect(d.paidFrom[housing], checking);
+      final given = d.withAmounts([put(housing, oct.start, 14600000)]);
+      expect(funding(given).leftIn(checking), 0);
+      expect(funding(given).leftIn(tdb), 24000000);
+      expect(of(given, oct).notAssigned, 24000000);
+    });
+
+    test('funded spending, uncovered spending, negative bank and transfer', () {
+      AccountFunding state(List<TxnData> changes) => funding(
+        ledger(
+          more: banks,
+          prefs: start,
+          paidFrom: {housing: checking},
+          rows: [...cash, ...changes],
+          amounts: [put(housing, oct.start, 80000000)],
+        ),
+      );
+      final rent = move(today, checking, housing, 50000000);
+      expect(state([]).leftIn(checking), -5400000);
+      expect(state([rent]).leftIn(checking), -5400000);
+      final extra = move(today, tdb, dining, 2000000);
+      final sent = move(today, tdb, checking, 5400000);
+      final a = state([rent, extra, sent]);
+      expect(a.leftIn(checking), 0);
+      expect(a.leftIn(tdb), 16600000);
+    });
+
+    test(
+      'counts rollover, later funding and opening money once per currency',
+      () {
+        final d = ledger(
+          more: banks,
+          prefs: {
+            ...start,
+            BudgetKeys.hadAll: 'yes',
+            BudgetKeys.began: '2026-09-01',
+          },
+          paidFrom: {housing: checking, food: tdb},
+          rows: cash,
+          amounts: [
+            put(housing, DateTime(2026, 9, 15), 20000000),
+            put(food, nov.start, 5000000),
+          ],
+        );
+        final b = of(d, oct);
+        final a = funding(d);
+        expect(a.leftIn(checking), 540000000 + 54600000);
+        expect(a.leftIn(tdb), 19000000);
+        expect(a.leftIn(checking)! + a.leftIn(tdb)!, b.notAssigned);
+        expect(
+          b
+              .byAccount(b.pools.singleWhere((x) => x.currency == Currency.usd))
+              .leftIn(dollars),
+          250000,
+        );
+      },
+    );
+
+    test('card payments cover purchases before the old balance (#925)', () {
+      Budget at(int month, {bool partial = false}) {
+        final data = ledger(
+          more: banks,
+          prefs: {...start, '${BudgetKeys.loanPrefix}$visa': '$housing'},
+          paidFrom: {housing: checking, food: visa},
+          amounts: [
+            put(food, oct.start, 44500000),
+            for (var m = 10; m <= month; m++)
+              put(housing, DateTime(2026, m), 30000000),
+          ],
+          plans: [
+            CategoryPlan(
+              categoryId: housing,
+              kind: PlanKind.byDate,
+              amount: 30000000,
+              due: DateTime(2026, 10, 8),
+              everyMonths: 1,
+              start: oct.start,
+            ),
+          ],
+          rows: [
+            // The fixture starts with ₮860,000 owed. Bring it to ₮900,000.
+            move(DateTime(2026, 9, 2), visa, food, 4000000),
+            move(oct.start, salary, checking, 194500000),
+            move(oct.start, salary, tdb, 24000000),
+            move(DateTime(2026, 10, 8), checking, visa, 30000000),
+            if (!partial) move(DateTime(2026, 10, 9), checking, visa, 44500000),
+            // A purchase imported later, dated before the first payment.
+            move(DateTime(2026, 10, 2), visa, food, 44500000),
+            for (var m = 11; m <= month; m++)
+              move(DateTime(2026, m, 8), checking, visa, 30000000),
+          ],
+        );
+        return Budget.of(
+          data,
+          start: DateTime(2026, month),
+          end: DateTime(2026, month + 1, 0),
+          today: DateTime(2026, month, 20),
+        );
+      }
+
+      final first = at(10, partial: true);
+      expect(first.lines[housing]!.spent, 0);
+      expect(first.lines[housing]!.left, 30000000);
+      for (var month = 10; month <= 12; month++) {
+        final b = at(month);
+        expect(b.lines[housing]!.spent, 30000000);
+        expect(b.lines[housing]!.left, 0);
+        final bank = b.byAccount(b.pools.first);
+        expect(bank.leftIn(tdb), 24000000);
+        expect(bank.leftIn(checking), 60000000 + (12 - month) * 30000000);
+        expect(b.notAssigned, bank.leftIn(checking)! + 24000000);
+      }
+      expect(first.notAssigned, at(10).notAssigned);
+    });
+
+    test('a refund, later purchase and scheduled charge cannot inflate the payment reserve', () {
+      final b = of(
+        ledger(
+          prefs: start,
+          amounts: [put(food, oct.start, 15000000)],
+          rows: [
+            move(oct.start, visa, food, 8000000),
+            move(DateTime(2026, 10, 2), food, visa, 3000000),
+            move(DateTime(2026, 10, 3), visa, food, 7000000, scheduled: true),
+            move(DateTime(2026, 10, 4), checking, visa, 9000000),
+            move(DateTime(2026, 10, 5), visa, food, 10000000),
+          ],
+        ),
+        oct,
+      );
+      expect(b.oldDebts[visa], (owed: 82000000, paid: 4000000));
+    });
+
+    test('a partial card payment carries purchases into the next month', () {
+      final d = ledger(
+        more: banks,
+        prefs: {...start, '${BudgetKeys.loanPrefix}$visa': '$housing'},
+        paidFrom: {housing: checking, food: visa},
+        amounts: [
+          put(food, oct.start, 10000000),
+          put(housing, nov.start, 2000000),
+        ],
+        rows: [
+          ...cash,
+          move(oct.start, visa, food, 10000000),
+          move(today, checking, visa, 4000000),
+          move(nov.start, checking, visa, 8000000),
+        ],
+      );
+      final b = of(d, nov);
+      expect(b.lines[housing]!.spent, 2000000);
+      expect(b.lines[housing]!.left, 0);
+      expect(b.byAccount(b.pools.first).leftIn(checking), 62600000);
+      expect(b.byAccount(b.pools.first).leftIn(tdb), 24000000);
+    });
+
+    test('paying a charge counts once before and after categorization', () {
+      const adjustments = 35;
+      for (final category in [waiting, dining, food, housing, adjustments]) {
+        final b = of(
+          ledger(
+            more: [
+              ...banks,
+              acct(adjustments, balanceAdjustmentsName, AccountType.equity),
+            ],
+            prefs: {...start, '${BudgetKeys.loanPrefix}$visa': '$housing'},
+            paidFrom: {housing: checking},
+            diningDeleted: true,
+            rows: [
+              ...cash,
+              move(oct.start, visa, category, 4000000),
+              move(today, checking, visa, 4000000),
+            ],
+          ),
+          oct,
+        );
+        expect(b.notAssigned, 94600000, reason: 'category $category');
+        expect(b.byAccount(b.pools.first).leftIn(checking), 70600000);
+        expect(b.lines[housing]!.spent, category == housing ? 4000000 : 0);
+      }
+    });
+
+    test(
+      'a refund after payment reduces old debt on the day of the return',
+      () {
+        for (final linked in [false, true]) {
+          final d = ledger(
+            more: banks,
+            prefs: {
+              ...start,
+              if (linked) '${BudgetKeys.loanPrefix}$visa': '$housing',
+            },
+            // The refunded category needs an explicit bank when the card
+            // has no payment category to identify one.
+            paidFrom: {housing: checking, food: linked ? visa : checking},
+            amounts: [put(food, oct.start, 10000000)],
+            rows: [
+              ...cash,
+              move(oct.start, visa, food, 10000000),
+              move(today, checking, visa, 10000000),
+              move(nov.start, food, visa, 10000000),
+            ],
+          );
+          final before = of(d, oct);
+          expect(before.notAssigned, 88600000);
+          expect(before.lines[housing]!.spent, 0);
+          final b = of(d, nov);
+          expect(b.lines[food]!.left, 10000000);
+          expect(b.lines[housing]!.spent, linked ? 10000000 : 0);
+          if (!linked) {
+            expect(b.oldDebts[visa], (owed: 76000000, paid: 10000000));
+          }
+          expect(b.byAccount(b.pools.first).leftIn(checking), 54600000);
+          expect(b.notAssigned, 78600000);
+        }
+      },
+    );
+
+    test('a card purchase and its payment consume the money once', () {
+      AccountFunding state(bool paid) => funding(
+        ledger(
+          more: banks,
+          prefs: {...start, '${BudgetKeys.loanPrefix}$visa': dining.toString()},
+          paidFrom: {dining: checking, food: visa},
+          amounts: [put(food, oct.start, 10000000)],
+          rows: [
+            ...cash,
+            move(DateTime(2026, 8, 5), checking, visa, 86000000),
+            move(oct.start, visa, food, 5000000),
+            if (paid) move(today, checking, visa, 5000000),
+          ],
+        ),
+      );
+      for (final paid in [false, true]) {
+        final a = state(paid);
+        expect(a.leftIn(checking), 64600000);
+        expect(a.leftIn(tdb), 24000000);
+      }
+    });
+
+    test(
+      'unlinked commitments are explicit and do not get guessed by Fill',
+      () {
+        LedgerData sample({bool one = false, Map<int, int> from = const {}}) =>
+            ledger(
+              more: one ? [] : banks,
+              prefs: start,
+              rows: [cash.first],
+              paidFrom: from,
+              amounts: [put(food, oct.start, 3000000)],
+              plans: [
+                CategoryPlan(
+                  categoryId: food,
+                  kind: PlanKind.each,
+                  amount: 4000000,
+                  start: oct.start,
+                ),
+              ],
+            );
+        final d = sample();
+        final b = of(d, oct);
+        expect(b.notAssigned, 71600000);
+        expect(funding(d).unresolved, {food});
+        expect(funding(d).leftIn(checking), isNull);
+        expect(
+          assignPlannedWithin(
+            d,
+            b,
+            period,
+            Currency.mnt,
+            [food],
+            today: today,
+            byAccount: true,
+          ),
+          isEmpty,
+        );
+        expect(funding(sample(one: true)).leftIn(checking), 71600000);
+        final chosen = sample(from: {food: tdb});
+        expect(of(chosen, oct).notAssigned, b.notAssigned);
+        expect(funding(chosen).leftIn(checking), 74600000);
+        expect(funding(chosen).leftIn(tdb), -3000000);
+      },
+    );
+  });
+
   // Since #461 (owner, 2026-11-14) Not assigned is income in, less what was
   // given out or spent, from the day the budget began: the ₮5,400,000 in
   // checking is no part of it.
@@ -201,8 +663,7 @@ void main() {
 
     // Paying the card is what takes it out of the bank. The category it
     // was bought in doesn't move again: the spending was counted when it
-    // was bought. This card still owes from before the budget, though, and
-    // payments pay that off first: that money is gone (2026-12-24).
+    // was bought. The purchase is covered before old debt (#925).
     final paid = of(
       ledger(
         amounts: amounts,
@@ -213,8 +674,9 @@ void main() {
       ),
       oct,
     );
-    expect(paid.notAssigned, before.notAssigned - 8800000);
-    expect(paid.pools.first.oldDebt, 8800000);
+    expect(paid.notAssigned, before.notAssigned);
+    expect(paid.pools.first.oldDebt, 0);
+    expect(paid.oldDebts[visa], (owed: 86000000, paid: 0));
     expect(paid.lines[food]!.left, after.lines[food]!.left);
   });
 
@@ -501,8 +963,8 @@ void main() {
   group('a card with no payment category (2026-12-24)', () {
     test('paying off what it owed when the budget began is money gone', () {
       // ₮1,000,000 came in, ₮100,000 went to Groceries and was spent on the
-      // card, which already owed ₮860,000. ₮900,000 paid on it: ₮860,000
-      // was the old debt, and ₮40,000 is Groceries, counted when bought.
+      // card, which already owed ₮860,000. Of the ₮900,000 paid, the
+      // first ₮100,000 covers Groceries, leaving ₮800,000 for old debt.
       final d = ledger(
         amounts: [put(food, oct.start, 10000000)],
         rows: [
@@ -516,13 +978,13 @@ void main() {
       final p = b.pools.first;
       expect(
         (p.loose, p.oldDebt, p.notAssigned),
-        (86000000, 86000000, 4000000),
+        (80000000, 80000000, 10000000),
       );
-      expect(b.oldDebts[visa], (owed: 0, paid: 86000000));
+      expect(b.oldDebts[visa], (owed: 6000000, paid: 80000000));
       expect(p.assigned, 10000000);
       // November starts from what is left.
       final n = of(d, nov).pools.first;
-      expect((n.oldDebt, n.fromBefore, n.notAssigned), (0, 4000000, 4000000));
+      expect((n.oldDebt, n.fromBefore, n.notAssigned), (0, 10000000, 10000000));
     });
 
     test('paying for what was bought since counts nothing twice', () {
@@ -2091,6 +2553,40 @@ void main() {
       },
     );
 
+    test('a fortnightly goal counts the shifted payday exactly once', () {
+      final pay = PaySchedule(
+        id: 1,
+        categoryId: salary,
+        accountId: checking,
+        amount: 100,
+        rule: PayRule.everyWeeks,
+        weeks: 2,
+        anchor: DateTime(2026, 10, 3), // Saturday, paid on Friday
+        weekend: PayWeekend.before,
+        definesPeriod: true,
+      );
+      final start = DateTime(2026, 10, 5);
+      final span = budgetPeriod(start, pay);
+      int each(DateTime due) {
+        final data = ledger(
+          pay: [pay],
+          plans: [plan(coffee, PlanKind.byDate, 12000000, due: due)],
+        );
+        return Budget.of(
+          data,
+          start: span.start,
+          end: span.end,
+          today: start,
+        ).lines[coffee]!.plan!.each;
+      }
+
+      // Oct 2, 16, 30 and Nov 13. A day before payday gets no share of it.
+      expect(each(DateTime(2026, 10, 29)), 6000000);
+      expect(each(DateTime(2026, 10, 30)), 4000000);
+      expect(each(DateTime(2026, 11, 12)), 4000000);
+      expect(each(DateTime(2026, 11, 13)), 3000000);
+    });
+
     test('paid weekly, a date years ahead is still quick', () {
       final pay = PaySchedule(
         id: 1,
@@ -2938,6 +3434,174 @@ void main() {
       final l = of(d, oct).lines[housing]!;
       expect((l.spent, l.plan!.owed), (0, 0));
     });
+
+    test('adding the payday gap preserves money for the later paycheck', () {
+      const pay = PaySchedule(
+        id: 1,
+        accountId: checking,
+        categoryId: salary,
+        amount: 210000000,
+        rule: PayRule.monthly,
+        day1: 25,
+      );
+      final day = nov.start;
+      final period = budgetPeriod(day, null);
+      final later = DateTime(2026, 11, 25);
+      for (final held in [0, 1000000]) {
+        final d = ledger(
+          pay: const [pay],
+          plans: [plan(food, PlanKind.each, 12000000)],
+          amounts: [
+            put(food, day, 9000000),
+            if (held > 0) put(food, later, held),
+          ],
+          rows: [move(day, salary, checking, 210000000)],
+        );
+        final b = Budget.of(d, start: day, end: nov.end, today: day);
+        final c = d.accounts[food]!;
+        for (final add in [if (held == 0) -100000, 300000, 600000]) {
+          final rows = budgetRows(
+            d,
+            b,
+            c,
+            period,
+            9000000 + held + add,
+            today: day,
+          );
+          expect(rows, [
+            (date: day, amount: 9000000 + add),
+            if (held > 0) (date: later, amount: held),
+          ]);
+        }
+      }
+    });
+
+    test(
+      'payday progress counts rollover and keeps ordinary spending funded',
+      () {
+        const pay = PaySchedule(
+          id: 1,
+          accountId: checking,
+          categoryId: salary,
+          amount: 210000000,
+          rule: PayRule.monthly,
+          day1: 25,
+        );
+        final day = nov.start;
+        final period = budgetPeriod(day, null);
+        bool funded(int carried, int spent, {int later = 0}) {
+          final d = ledger(
+            pay: const [pay],
+            plans: [plan(food, PlanKind.each, 93000000, rollover: true)],
+            amounts: [
+              put(food, oct.start, carried),
+              put(food, day, 70000000),
+              if (later > 0) put(food, DateTime(2026, 11, 25), later),
+            ],
+            rows: [
+              move(oct.start, salary, checking, 210000000),
+              if (spent > 0) move(day, checking, food, spent),
+            ],
+          );
+          final b = Budget.of(d, start: day, end: nov.end, today: day);
+          final progress = paydayProgress(
+            d,
+            b,
+            period,
+            d.categories,
+            [],
+            today: day,
+          )!;
+          expect(progress.through, DateTime(2026, 11, 24));
+          return progress.gaps.values.single == 0;
+        }
+
+        expect(funded(4400000, 0), isTrue);
+        expect(funded(4400000, 12000000), isTrue);
+        expect(funded(4400000, 75000000), isFalse);
+        expect(funded(0, 0, later: 4400000), isFalse);
+      },
+    );
+
+    test(
+      'day-to-day funding stops before payday and credits existing assignments',
+      () {
+        final day = DateTime(2026, 10, 23);
+        final period = budgetPeriod(day, null);
+        const pay = PaySchedule(
+          id: 1,
+          accountId: checking,
+          categoryId: salary,
+          amount: 210000000,
+          rule: PayRule.monthly,
+          day1: 25,
+        );
+        for (final rollover in [true, false]) {
+          final d = ledger(
+            pay: const [pay],
+            plans: [plan(food, PlanKind.each, 93000000, rollover: rollover)],
+            amounts: [
+              put(food, oct.start, 93000000),
+              put(food, nov.start, 10000000),
+              if (rollover) put(food, DateTime(2026, 11, 25), 18600000),
+            ],
+            rows: [
+              move(day, salary, checking, rollover ? 180000000 : 161400000),
+            ],
+          );
+          final shares = paydayShares(d, period, d.categories, today: day);
+          final s = shares.single;
+          expect(
+            (s.span.start, s.span.end, s.assigned, s.target),
+            (nov.start, DateTime(2026, 11, 24), 10000000, 74400000),
+          );
+          final b = Budget.of(d, start: oct.start, end: oct.end, today: day);
+          expect(b.notAssigned, 58400000);
+          expect(
+            paydayProgress(
+              d,
+              b,
+              period,
+              d.categories,
+              shares,
+              today: day,
+            )!.gaps.values.single,
+            64400000,
+          );
+          var added = 0;
+          final now = assignPlannedWithin(
+            d,
+            b,
+            period,
+            Currency.mnt,
+            [food],
+            today: day,
+            ahead: shares,
+            reserve: (share, amount) => added += amount,
+          );
+          expect(now, isEmpty);
+          expect(added, 58400000);
+          final funded = d.withAmounts([put(food, nov.start, added)]);
+          expect(
+            Budget.of(
+              funded,
+              start: oct.start,
+              end: oct.end,
+              today: day,
+            ).notAssigned,
+            0,
+          );
+          final next = Budget.of(
+            funded,
+            start: nov.start,
+            end: nov.end,
+            today: nov.start,
+          ).lines[food]!;
+          expect(next.assigned, rollover ? 87000000 : 68400000);
+          expect(next.fromBefore, rollover ? 93000000 : 0);
+        }
+      },
+    );
 
     test('Fill categories gives what this month needs before next month’s '
         'rent (#929)', () {

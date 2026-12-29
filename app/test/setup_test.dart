@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:betterbudget/data/database.dart';
 import 'package:betterbudget/domain/budget.dart';
+import 'package:betterbudget/domain/forecast_bars.dart';
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
 import 'package:betterbudget/domain/pay.dart';
@@ -906,6 +907,81 @@ void main() {
     await tidy(tester, db);
   });
 
+  testWidgets('Safety net stays in the selected bank after a bonus (#930)', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await open(tester, db);
+    await add(tester, 'setup-add-bank', 'Checking', '1,200,000');
+    await add(tester, 'setup-add-bank', 'Savings bank', '1,000,000');
+    await toPay(tester);
+    await press(tester, 'pay-none');
+    await press(tester, 'setup-done');
+    final choose = find.byKey(const ValueKey('choose-net-account'));
+    expect(choose, findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('walk-emergency')),
+      '1000000',
+    );
+    await tester.pumpAndSettle();
+    await press(tester, 'walk-emergency-assign');
+    expect(choose, findsOneWidget);
+    await tester.tap(choose);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Savings bank').last);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await settle(tester);
+    var data = await ledger(tester, db);
+    final net = data.accounts.values.singleWhere(isSafetyNet).id;
+    final bank = data.openAccounts
+        .singleWhere((a) => a.name == 'Savings bank')
+        .id;
+    final checking = data.openAccounts
+        .singleWhere((a) => a.name == 'Checking')
+        .id;
+    expect(data.paidFrom[net], bank);
+    expect(choose, findsNothing);
+    await undo(tester);
+    expect((await ledger(tester, db)).paidFrom[net], isNull);
+    expect(choose, findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyY);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await db.postSimple(
+        accountId: checking,
+        date: DateTime(2026, 10, 7),
+        today: DateTime(2026, 10, 7),
+        payee: 'Bonus',
+        counterAccountId: await db.incomeCategory(),
+        amount: 100000000,
+      );
+    });
+    await settle(tester);
+    data = await ledger(tester, db);
+    expect(data.paidFrom[net], bank);
+    expect(
+      forecastBars(
+        data,
+        data.accounts[checking]!,
+        today: DateTime(2026, 10, 7),
+      ).stretches.first.left,
+      220000000,
+    );
+    expect(
+      forecastBars(
+        data,
+        data.accounts[bank]!,
+        today: DateTime(2026, 10, 7),
+      ).stretches.first.left,
+      0,
+    );
+    await tidy(tester, db);
+  });
+
   testWidgets('Budget’s first step asks what is kept for emergencies: the '
       'button puts it in the Safety net, in one undo (owner, 2026-12-26)', (
     tester,
@@ -1127,11 +1203,11 @@ void main() {
     );
     expect(
       find.text(
-        'You have 1 recurring payment. Add each one you make on a set date.',
+        'You have 1 bill. Add each one you make on a set date.',
       ),
       findsOneWidget,
     );
-    expect(find.text('That’s all my recurring payments'), findsOneWidget);
+    expect(find.text('That’s all my bills'), findsOneWidget);
     await press(tester, 'walk-pass');
     // The credit card's: made, and the card's payments come out of
     // it, in one undo.

@@ -16,6 +16,12 @@ import 'ledger_harness.dart';
 void main() {
   setUpLedgerTests();
 
+  // Budget also lists Cash wallet in the Left to assign breakdown.
+  Finder sidebarWallet() => find.descendant(
+    of: find.byKey(const ValueKey('sidebar-accounts')),
+    matching: find.text('Cash wallet'),
+  );
+
   testWidgets('the search box shows its hint whole, beside Ctrl F too (#883)', (
     tester,
   ) async {
@@ -88,14 +94,14 @@ void main() {
 
   testWidgets('sidebar sections: the one you are in expands', (tester) async {
     final db = await pumpLedger(tester);
-    expect(find.text('Cash wallet'), findsOneWidget);
+    expect(sidebarWallet(), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pumpAndSettle();
     expect(find.text('Spending'), findsOneWidget); // the categories
-    expect(find.text('Cash wallet'), findsNothing); // Ledger collapsed
+    expect(sidebarWallet(), findsNothing); // Ledger collapsed
     await expectLater(
       find.byType(LedgerScreen),
       matchesGoldenFile('goldens/section_budget.png'),
@@ -103,7 +109,7 @@ void main() {
 
     await tester.tap(find.text('Ledger'));
     await tester.pumpAndSettle();
-    expect(find.text('Cash wallet'), findsOneWidget);
+    expect(sidebarWallet(), findsOneWidget);
     expect(find.text('Spending'), findsNothing);
     await tidy(tester, db);
   }, tags: 'picture');
@@ -157,7 +163,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(savingsTop(), inExclusiveRange(0, open)); // still closing
     await tester.pump(const Duration(milliseconds: 120));
-    expect(find.text('Cash wallet'), findsNothing); // closed within 200 ms
+    expect(sidebarWallet(), findsNothing); // closed within 200 ms
     final closed = savingsTop();
 
     await tester.tap(find.text('Ledger'));
@@ -210,10 +216,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('section-budget')));
     await tester.pump();
-    expect(find.text('Cash wallet'), findsNothing);
+    expect(sidebarWallet(), findsNothing);
     await tester.tap(find.text('Ledger'));
     await tester.pump();
-    expect(find.text('Cash wallet'), findsOneWidget);
+    expect(sidebarWallet(), findsOneWidget);
     expect(
       find.ancestor(
         of: find.text('Cash wallet'),

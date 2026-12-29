@@ -14,6 +14,8 @@ import 'readiness.dart'
         mainCurrency,
         parseGoalMoved;
 
+part 'account_funding.dart';
+
 /// The budget's envelopes (ADR 0004 rule 26). Each spending category keeps
 /// its own balance from period to period, below zero too: every amount
 /// assigned, less what it spent since the budget began. The money not
@@ -27,6 +29,12 @@ abstract final class BudgetKeys {
   /// assigned. It never moves on its own; only the first-month offer or
   /// the user moves it.
   static const began = 'budget.began';
+
+  // Cleared spending is already charged to the pool. Keep the amount
+  // that was covered before Clear from consuming a later reservation.
+  static const closedPrefix = 'budget.clearedSpend.';
+  static String closed(int category, DateTime end) =>
+      '$closedPrefix$category.${dateKey(end)}';
 
   /// [began] for a currency other than the budget's own, by its code
   /// (`budget.began.USD`): dollars assigned first don't start the tugrik
@@ -177,6 +185,34 @@ PaySchedule? splitScheduleOf(LedgerData data) =>
         .firstOrNull ??
     data.paySchedules.firstOrNull;
 
+/// The next expected paycheck in each pool. Prefer the actual scheduled
+/// date, including changes made in the register.
+Map<Currency, DateTime> nextPaydaysByCurrency(LedgerData data, DateTime day) {
+  final next = <Currency, DateTime>{};
+  for (final pay in data.paySchedules) {
+    final bank = data.accounts[pay.accountId];
+    if (bank == null || bank.archived || bank.deleted) continue;
+    final scheduled =
+        data
+            .registerFor(bank.id)
+            .scheduled
+            .where(
+              (r) =>
+                  r.payScheduleId == pay.id &&
+                  r.amount > 0 &&
+                  !dateOnly(r.date).isBefore(day),
+            )
+            .map((r) => dateOnly(r.date))
+            .toList()
+          ..sort();
+    final date = scheduled.firstOrNull ?? pay.comingAfter(day);
+    if (date.isBefore(next[bank.currency] ?? payNever)) {
+      next[bank.currency] = date;
+    }
+  }
+  return next;
+}
+
 /// One spending category in one period.
 class EnvelopeLine {
   const EnvelopeLine({
@@ -190,6 +226,9 @@ class EnvelopeLine {
     this.otherAmount = 0,
     this.otherCurrency,
     this.paidOn,
+    this.billPaymentsDue = const {},
+    this.nextBill,
+    this.nextAssigned = 0,
     this.counted = 0,
   });
 
@@ -208,6 +247,22 @@ class EnvelopeLine {
   /// 10.30 is November's. Null otherwise. For "paid 10.30" on its line
   /// (#274).
   final DateTime? paidOn;
+
+  /// Actual due dates in the viewed span and whether each has been paid.
+  /// A plan's funding period can start a month before the bill is due.
+  final Map<DateTime, bool> billPaymentsDue;
+
+  /// A payment due next month but funded before the next paycheck.
+  /// Its assignment belongs to the due month, outside this line's Assigned.
+  final BudgetSpan? nextBill;
+  final int nextAssigned;
+  int get laterNeed => max(0, (plan?.later ?? 0) - nextAssigned);
+
+  /// Older ledgers kept both installments together. Preserve the part
+  /// above this month's need when clearing or separating those dates.
+  int get carriedBill => nextBill == null
+      ? 0
+      : min(laterNeed, max(0, assigned - max(0, plan!.planned - plan!.later)));
 
   /// What it had this period to spend: what's left plus what it spent
   /// that counted, so it agrees with Left however Left was reached (money
@@ -245,7 +300,9 @@ class EnvelopeLine {
   /// What its plan still wants assigned this period.
   int get toAssign {
     final p = plan;
-    return p == null || p.planned <= assigned ? 0 : p.planned - assigned;
+    return p == null
+        ? 0
+        : max(0, p.planned - assigned - min(nextAssigned, p.later));
   }
 
   /// How much of [toAssign] should already have been in before this
@@ -715,6 +772,8 @@ Map<int, int> assignWithin(
   int free, {
   Map<int, int> covers = const {},
   Importance Function(int id)? importance,
+  int Function(List<int> ids, int left)? reserveAhead,
+  int Function(int category, int amount)? takeFromAccount,
 }) {
   var left = max(free, 0);
   final given = <int, int>{};
@@ -723,15 +782,16 @@ Map<int, int> assignWithin(
   final wants = <int, ({int now, int later})>{};
   for (final id in ids) {
     final line = budget.lines[id];
-    if (line == null || line.toAssign <= 0) continue;
+    if (line == null || (line.toAssign <= 0 && reserveAhead == null)) continue;
     final covered = covers[id] ?? min(max(-line.left, 0), line.toAssign);
     given[id] = covered;
     final rest = line.toAssign - covered;
-    final later = min(line.plan?.later ?? 0, rest);
+    final later = min(line.laterNeed, rest);
     wants[id] = (now: rest - later, later: later);
   }
   void give(int id, int most) {
-    final more = min(most, left);
+    final wanted = min(most, left);
+    final more = takeFromAccount?.call(id, wanted) ?? wanted;
     left -= more;
     given[id] = given[id]! + more;
   }
@@ -747,6 +807,7 @@ Map<int, int> assignWithin(
     for (final id in group) {
       give(id, wants[id]!.later);
     }
+    if (left > 0 && reserveAhead != null) left -= reserveAhead(group, left);
   }
   return {
     for (final MapEntry(key: id, value: v) in given.entries)
@@ -863,6 +924,16 @@ class BudgetSum {
   }
 }
 
+enum _DebtChange { purchase, payment, adjustment }
+
+typedef _DebtEvent = ({
+  DateTime d,
+  String time,
+  int id,
+  int amount,
+  _DebtChange kind,
+});
+
 class Budget {
   Budget._({
     required this.currency,
@@ -873,7 +944,13 @@ class Budget {
     required this.pools,
     required this.unassignedSpent,
     required this.oldDebts,
+    required this._funding,
   });
+
+  final AccountFunding Function(BudgetPool) _funding;
+  final _byAccount = <Currency, AccountFunding>{};
+  AccountFunding byAccount(BudgetPool pool) =>
+      _byAccount.putIfAbsent(pool.currency, () => _funding(pool));
 
   /// The budget's first currency: new categories start in it, and its
   /// pool comes first.
@@ -1100,13 +1177,14 @@ class Budget {
     // 2026-11-17, #461): what was bought on a credit card or loan since
     // the budget began was counted in its category when it was bought, so
     // paying the card counts in its payment category only for what the
-    // card already owed when the budget began. Paid in date order, the
-    // first payments pay that off; by transaction, the part that counts.
+    // card already owed when the budget began. Cover purchases already
+    // counted by the budget before applying the rest to old debt (#925).
     // A card or loan with no payment category counts the same part, as
     // money out with nothing behind it: that money is gone (2026-12-24).
     final loanPart = <int, Map<int, int>>{};
     final stillOwed = <int, int>{}, oldPaid = <int, int>{};
     final givenBack = <int, int>{};
+    final cardPurchases = <int, int>{};
     final openings = _openings(data);
     final owing = [
       ...loans.keys,
@@ -1118,8 +1196,9 @@ class Budget {
       final starts = beganFor(c);
       if (starts == null) continue;
       var owed = 0;
-      final paid = <({DateTime d, int id, int amount, bool adjusted})>[];
-      for (final t in data.txnsWithPaidOffCards) {
+      final card = !isLongLoan(data.accounts[loan]!);
+      final activity = <_DebtEvent>[];
+      for (final t in data.countedTxns) {
         if (t.scheduled) continue;
         final d = dateOnly(t.date);
         // An opening balance is owed from before, whatever day it's dated:
@@ -1135,14 +1214,48 @@ class Budget {
           return x.amount < 0 && x.currency == c && a != null && counts(a, c);
         });
         // A long loan's changes nothing (#902).
-        final adjusted =
-            _isAdjustment(data, t) && !isLongLoan(data.accounts[loan]!);
+        final adjusted = card && _isAdjustment(data, t);
         for (final x in t.entries) {
           if (x.accountId != loan || x.currency != c) continue;
+          if (!opening && !d.isBefore(starts) && !d.isAfter(e) && card) {
+            cardPurchases[loan] = (cardPurchases[loan] ?? 0) - x.amount;
+          }
           if (d.isBefore(starts) || opening) {
             owed -= x.amount;
           } else if (x.amount > 0 && (money || adjusted)) {
-            paid.add((d: d, id: t.id, amount: x.amount, adjusted: adjusted));
+            activity.add((
+              d: d,
+              time: t.time ?? '',
+              id: t.id,
+              amount: x.amount,
+              kind: adjusted ? _DebtChange.adjustment : _DebtChange.payment,
+            ));
+          } else if (card) {
+            // Match the outflows charged below, including expenses without
+            // a live category and an increase in debt at reconciliation.
+            // A receipt still in Not categorized isn't a refund yet.
+            var purchases = adjusted ? -x.amount : 0;
+            if (!adjusted) {
+              for (final line in t.entries) {
+                if (line.currency != c ||
+                    data.accounts[line.accountId]?.type !=
+                        AccountType.expense ||
+                    (line.amount < 0 &&
+                        uncategorized.contains(line.accountId))) {
+                  continue;
+                }
+                purchases += line.amount;
+              }
+            }
+            if (purchases != 0) {
+              activity.add((
+                d: d,
+                time: t.time ?? '',
+                id: t.id,
+                amount: purchases.clamp(min(0, -x.amount), max(0, -x.amount)),
+                kind: _DebtChange.purchase,
+              ));
+            }
           }
           // A payment out of the bank's opening balance but still in this
           // one's: what the card or loan is said to have owed was already
@@ -1155,18 +1268,44 @@ class Budget {
           }
         }
       }
-      paid.sort((a, b) {
+      // Imports can insert older purchases. Never charge a payment for
+      // something bought later, even in the same budget period.
+      activity.sort((a, b) {
         final byDay = a.d.compareTo(b.d);
-        return byDay != 0 ? byDay : a.id.compareTo(b.id);
+        if (byDay != 0) return byDay;
+        final byTime = a.time.compareTo(b.time);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
       });
       final parts = loanPart[loan] = {};
-      for (final p in paid) {
-        final part = min(p.amount, max(owed, 0));
+      var unpaid = 0, coveredPurchases = 0;
+      for (final p in activity) {
+        var towardDebt = p.amount;
+        if (p.kind == _DebtChange.purchase) {
+          unpaid += p.amount;
+          if (unpaid >= 0) continue;
+          // A refund after payment frees part of the earlier payment
+          // for old debt. Recognize it on the refund day so a later
+          // return can't rewrite a previous period or create bank cash.
+          towardDebt = min(-unpaid, coveredPurchases);
+          unpaid = 0;
+          coveredPurchases -= towardDebt;
+          if (towardDebt == 0) continue;
+        } else if (p.kind == _DebtChange.payment) {
+          final covered = min(unpaid, p.amount);
+          unpaid -= covered;
+          coveredPurchases += covered;
+          towardDebt -= covered;
+        }
+        final part = min(towardDebt, max(owed, 0));
         owed -= part;
+        if (!p.d.isAfter(e) && cardPurchases.containsKey(loan)) {
+          cardPurchases[loan] = cardPurchases[loan]! + part;
+        }
         // An adjustment that owes less takes off the old debt first, which
         // was never counted; only the rest gives money back.
-        if (p.adjusted) {
+        if (p.kind == _DebtChange.adjustment) {
           givenBack[p.id] = p.amount - part;
+          unpaid = max(0, unpaid - (p.amount - part));
           continue;
         }
         parts[p.id] = (parts[p.id] ?? 0) + part;
@@ -1435,8 +1574,9 @@ class Budget {
           }
           notePaid(a.id, d, planned);
         } else if (loans[a.id] case final c?
-            when x.amount > 0 && fromMoney(x.currency)) {
-          // A payment into a credit card or loan, from money that counts.
+            when x.amount > 0 &&
+                (fromMoney(x.currency) || loanPart[a.id]?[t.id] != null)) {
+          // A payment, or the part that now covers debt after a refund.
           final from = countsFrom[c];
           final starts = beganFor(x.currency);
           final begun = starts != null && !d.isBefore(starts);
@@ -1464,7 +1604,9 @@ class Budget {
           // left all the same (owner, 2026-10-27).
           tally(looseBefore, looseIn, x.currency, d, x.amount, out: true);
         } else if (loanPart[a.id] case final parts?
-            when loans[a.id] == null && x.amount > 0 && fromMoney(x.currency)) {
+            when loans[a.id] == null &&
+                x.amount > 0 &&
+                parts.containsKey(t.id)) {
           // A credit card or consumer loan with no payment category: only
           // the part paying what it owed when the budget began. The rest
           // was counted when it was bought.
@@ -1481,6 +1623,52 @@ class Budget {
       }
     }
 
+    // Recompute each closed month's uncovered portion after edits or
+    // refunds. This never creates positive carry-in, and ordinary
+    // overspending (including spending after Clear) still carries.
+    final closed = <int, List<({DateTime end, int limit})>>{};
+    for (final e in data.prefs.entries) {
+      if (!e.key.startsWith(BudgetKeys.closedPrefix)) continue;
+      final parts = e.key.substring(BudgetKeys.closedPrefix.length).split('.');
+      if (parts.length != 2) continue;
+      final id = int.tryParse(parts.first),
+          day = DateTime.tryParse(parts.last),
+          limit = int.tryParse(e.value);
+      if (id == null ||
+          day == null ||
+          limit == null ||
+          limit <= 0 ||
+          !day.isBefore(s)) {
+        continue;
+      }
+      (closed[id] ??= []).add((end: day, limit: limit));
+    }
+    final settled = <int, int>{};
+    for (final e in closed.entries) {
+      final changes = dated[e.key];
+      if (changes == null) continue;
+      e.value.sort((a, b) => a.end.compareTo(b.end));
+      for (final item in e.value) {
+        final balance = changes
+            .where((x) => !x.date.isAfter(item.end))
+            .fold<int>(0, (v, x) => v + x.amount);
+        final given = data.budgetAmounts
+            .where(
+              (b) =>
+                  b.categoryId == e.key &&
+                  b.date.year == item.end.year &&
+                  b.date.month == item.end.month,
+            )
+            .fold<int>(0, (v, b) => v + b.amount);
+        final covered = min<int>(
+          max(0, -balance),
+          max(0, item.limit - max(0, given)),
+        );
+        if (covered == 0) continue;
+        changes.add((date: item.end, amount: covered));
+        settled[e.key] = (settled[e.key] ?? 0) + covered;
+      }
+    }
     for (final changes in dated.values) {
       changes.sort((a, b) => a.date.compareTo(b.date));
     }
@@ -1499,7 +1687,8 @@ class Budget {
       final counted = spentCounted[id] ?? 0;
       final plan = plans[id];
       final changes = dated[id] ?? const [];
-      var left = (assignedBy[id] ?? 0) - (spentBy[id] ?? 0);
+      var left =
+          (assignedBy[id] ?? 0) - (spentBy[id] ?? 0) + (settled[id] ?? 0);
       var fromBefore = left - (assigned[id] ?? 0) + counted;
       var wentBack = 0;
       DateTime? wentBackOn;
@@ -1555,7 +1744,58 @@ class Budget {
               today: today,
               currency: currency,
             );
+      BudgetSpan? nextBill;
+      var nextAssigned = 0;
+      if (by == null &&
+          planLine != null &&
+          planLine.later > 0 &&
+          !isGoal(data, id) &&
+          s.day == 1 &&
+          e == DateTime(s.year, s.month + 1, 0)) {
+        final dates = planLine.bills.isEmpty
+            ? [if (planLine.due != null) planLine.due!]
+            : planLine.bills
+                  .where((b) => b.date.isAfter(e))
+                  .map((b) => b.date)
+                  .toList();
+        if (dates.length == 1 && dates.single.isAfter(e)) {
+          final due = dates.single;
+          final first = DateTime(due.year, due.month);
+          nextBill = (start: first, end: due, label: monthLabel);
+          final held = data.budgetAmounts
+              .where(
+                (b) =>
+                    b.categoryId == id &&
+                    !b.date.isBefore(first) &&
+                    !b.date.isAfter(due),
+              )
+              .fold<int>(0, (sum, b) => sum + b.amount);
+          nextAssigned = max(0, held);
+        }
+      }
+      final dueDates = <DateTime, bool>{};
+      if (planLine != null &&
+          planLine.plan.kind == PlanKind.byDate &&
+          !isGoal(data, id)) {
+        final dates = <DateTime>{
+          ...?billsWaiting[id],
+          ...?paidEver[id],
+          ?planLine.unpaidBefore,
+          if (planLine.dueHere) ...[
+            ?planLine.due,
+            ...planLine.bills.map((b) => b.date),
+          ],
+        };
+        for (final d in dates.where(within).toList()..sort()) {
+          final paid = paidEver[id]?.contains(d) ?? false;
+          if (!paid && (absentOf[id]?.contains(d) ?? false)) continue;
+          dueDates[d] = paid;
+        }
+      }
       lines[id] = EnvelopeLine(
+        billPaymentsDue: dueDates,
+        nextBill: nextBill,
+        nextAssigned: nextAssigned,
         assigned: assigned[id] ?? 0,
         spent: spent[id] ?? 0,
         left: left,
@@ -1601,16 +1841,48 @@ class Budget {
     // is read against today's too: what it left may have been given since.
     final finished = e.isBefore(dateOnly(today));
     final after = <DateTime, BudgetSpan>{};
+    // Today's day-to-day cash could all be spent. Don't offer the same
+    // money twice by counting a possible month-end release against the
+    // amount set aside to live on before the next paycheck.
+    final reserved = <Currency, int>{};
+    final reservedByCategory = <int, int>{};
     if (lookAhead) {
+      final next = by == null && within(dateOnly(today))
+          ? nextPaydaysByCurrency(data, dateOnly(today))
+          : const <Currency, DateTime>{};
       for (final b in data.budgetAmounts) {
         final d = dateOnly(b.date);
         if (!d.isAfter(e) || !envelopes.contains(b.categoryId)) continue;
         final p = budgetPeriod(d, by);
         after[p.start] = p;
+        final c = currencyOfCategory(b.categoryId);
+        final payday = next[c];
+        final plan = plans[b.categoryId];
+        if (payday != null &&
+            d.isBefore(payday) &&
+            plan != null &&
+            plan.kind == PlanKind.each &&
+            plan.spentEach &&
+            plan.payScheduleId == null) {
+          reserved[c] = (reserved[c] ?? 0) + b.amount;
+          reservedByCategory[b.categoryId] =
+              (reservedByCategory[b.categoryId] ?? 0) + b.amount;
+        }
       }
       if (finished) {
         final p = budgetPeriod(dateOnly(today), by);
         after[p.start] = p;
+      }
+    }
+    // A paid but unassigned expense has already left the account.
+    // It cannot consume the next payment's reserve a second time.
+    if (lookAhead && within(dateOnly(today))) {
+      for (final entry in lines.entries) {
+        final l = entry.value;
+        if (l.nextAssigned > 0) {
+          reservedByCategory[entry.key] = l.nextAssigned;
+          reserved[l.currency] = (reserved[l.currency] ?? 0) + l.nextAssigned;
+        }
       }
     }
     final afterCounts = [
@@ -1628,7 +1900,7 @@ class Budget {
           if (p.currency == c) least = min(least, p.notAssigned);
         }
       }
-      return raw - (finished ? max(least, 0) : least);
+      return max(reserved[c] ?? 0, raw - (finished ? max(least, 0) : least));
     }
 
     final pools = [
@@ -1697,6 +1969,16 @@ class Budget {
     ];
 
     return Budget._(
+      funding: (pool) => AccountFunding._calculate(
+        data,
+        pool,
+        lines,
+        s,
+        e,
+        beganFor(pool.currency),
+        cardPurchases,
+        reservedByCategory,
+      ),
       currency: main,
       began: began,
       lines: lines,
@@ -1991,6 +2273,18 @@ class Budget {
       if (!next.start.isAfter(p.start)) break;
       p = next;
       n++;
+      // A weekly payday always lands on the same weekday, even when moved
+      // off a weekend. Step once to respect a partial span or a future
+      // first payday. From this period's end the intervals are uniform.
+      if (by != null &&
+          by.rule == PayRule.everyWeeks &&
+          by.anchor != null &&
+          by.weeks > 0) {
+        final days = _daysThrough(p.end, day) - 1;
+        if (days <= 0) return n;
+        final step = 7 * by.weeks;
+        return min(_mostPeriods, n + (days + step - 1) ~/ step);
+      }
     }
     return n;
   }
@@ -2433,6 +2727,18 @@ class Budget {
     final firstDue = dueOf(0);
     DateTime counted(DateTime due) {
       final day = asked(due);
+      // A payment funded on its own month's page stays on that date.
+      // The preceding month can still ask for it before payday.
+      if (by == null &&
+          !goal &&
+          repeats &&
+          day.isBefore(p.start) &&
+          !due.isBefore(p.start) &&
+          !due.isAfter(p.end) &&
+          assignedIn(p.start, DateTime(due.year, due.month, due.day + 1)) > 0 &&
+          heldBefore(p.start) <= 0) {
+        return due;
+      }
       // The first as typed: a weekend rule may have moved it back a month.
       final on = due == firstDue ? dateOnly(plan.due ?? due) : due;
       final own = due == firstDue || !due.isBefore(planStart);

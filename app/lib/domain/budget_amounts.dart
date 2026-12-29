@@ -53,7 +53,59 @@ List<({DateTime date, int amount})> budgetRows(
       split != null &&
       data.periodSchedule == null &&
       period.label != payPeriodLabel) {
-    return byPaychecks(data, c, period, split, amount, today: today);
+    final rows = byPaychecks(data, c, period, split, amount, today: today);
+    final line = budget.lines[c.id];
+    if (line == null ||
+        amount <= 0 ||
+        plan?.kind != PlanKind.each ||
+        !plan!.spentEach ||
+        plan.payScheduleId != null) {
+      return rows;
+    }
+    // Increasing a monthly assignment must close the displayed payday
+    // gap before new money goes to a later paycheck. Reducing it must
+    // not move more than the reduction out of this stretch. Keep existing
+    // later assignments and the usual split wherever both can coexist.
+    final progress = paydayProgress(
+      data,
+      budget,
+      period,
+      [c],
+      const [],
+      today: today,
+    );
+    if (progress == null || !progress.through.isBefore(period.end)) return rows;
+    final gap = progress.gaps[c]!;
+    final prior = <DateTime, int>{};
+    for (final b in data.budgetAmounts) {
+      if (b.categoryId != c.id ||
+          !b.date.isAfter(progress.through) ||
+          b.date.isAfter(period.end)) {
+        continue;
+      }
+      prior[b.date] = (prior[b.date] ?? 0) + b.amount;
+    }
+    final later = prior.values.fold<int>(0, (a, b) => a + b);
+    final before = rows
+        .where((r) => !r.date.isAfter(progress.through))
+        .fold<int>(0, (n, r) => n + r.amount);
+    var move =
+        line.assigned - later + min<int>(gap, amount - line.assigned) - before;
+    if (move <= 0) return rows;
+    final adjusted = {for (final r in rows) r.date: r.amount};
+    final start = budgetPeriod(dateOnly(today), split).start;
+    final current = start.isBefore(period.start) ? period.start : start;
+    for (final r in rows.reversed) {
+      if (move <= 0 || !r.date.isAfter(progress.through)) break;
+      final take = min<int>(move, max<int>(0, r.amount - (prior[r.date] ?? 0)));
+      adjusted[r.date] = r.amount - take;
+      adjusted[current] = (adjusted[current] ?? 0) + take;
+      move -= take;
+    }
+    return [
+      for (final e in adjusted.entries)
+        if (e.value != 0) (date: e.key, amount: e.value),
+    ]..sort((a, b) => a.date.compareTo(b.date));
   }
   if (onePeriod) return [(date: period.start, amount: amount)];
   final kept = [
@@ -166,6 +218,157 @@ List<({DateTime date, int amount})> byPaychecks(
   ]..sort((a, b) => a.date.compareTo(b.date));
 }
 
+/// A purchase uses money already funded. Count the amount before spending,
+/// including rollover, but never count an overspent category as funded.
+/// Each month beyond this one has its own reserve, as in Fill categories.
+({DateTime through, Map<AccountInfo, int> gaps})? paydayProgress(
+  LedgerData data,
+  Budget budget,
+  BudgetSpan period,
+  Iterable<AccountInfo> categories,
+  List<PaydayShare> shares, {
+  required DateTime today,
+}) {
+  final day = dateOnly(today);
+  if (period.label != monthLabel ||
+      day.isBefore(period.start) ||
+      day.isAfter(period.end)) {
+    return null;
+  }
+  final paydays = nextPaydaysByCurrency(data, day);
+  final missing = <int, int>{};
+  for (final share in shares) {
+    final id = share.category.id;
+    missing[id] = (missing[id] ?? 0) + max(0, share.target - share.assigned);
+  }
+  final gaps = <AccountInfo, int>{};
+  DateTime? through;
+  for (final c in categories) {
+    final line = budget.lines[c.id];
+    final p = line?.plan;
+    if (line == null ||
+        p == null ||
+        p.waiting ||
+        p.plan.kind != PlanKind.each ||
+        !p.plan.spentEach ||
+        p.plan.payScheduleId != null) {
+      continue;
+    }
+    final amount = p.plan.amountIn(period.start);
+    if (amount <= 0) continue;
+    final pay = paydays[c.currency];
+    // A single heading cannot promise two different stretches.
+    if (pay == null || !pay.isAfter(day)) return null;
+    final last = DateTime(pay.year, pay.month, pay.day - 1);
+    if (through != null && through != last) return null;
+    through = last;
+    final target = last.isBefore(period.end)
+        ? Budget.byDays(amount, last.day, period.end.day, c.currency)
+        : amount;
+    // Money dated on or after payday belongs to the next stretch.
+    final later = last.isBefore(period.end)
+        ? data.budgetAmounts
+              .where(
+                (a) =>
+                    a.categoryId == c.id &&
+                    a.date.isAfter(last) &&
+                    !a.date.isAfter(period.end),
+              )
+              .fold<int>(0, (sum, a) => sum + a.amount)
+        : 0;
+    final cap = p.plan.rollover ? p.plan.upTo : null;
+    final gap =
+        min<int>(target, cap ?? target) - (line.had - max<int>(0, later));
+    gaps[c] = max<int>(0, max<int>(-line.left, gap)) + (missing[c.id] ?? 0);
+  }
+  return through == null ? null : (through: through, gaps: gaps);
+}
+
+/// A monthly day-to-day assignment kept separate until its own month.
+/// The end of the funded stretch is inclusive, so payday isn't counted.
+typedef PaydayShare = ({
+  BudgetSpan span,
+  AccountInfo category,
+  int target,
+  int assigned,
+});
+
+List<PaydayShare> paydayShares(
+  LedgerData data,
+  BudgetSpan period,
+  Iterable<AccountInfo> categories, {
+  required DateTime today,
+}) {
+  final day = dateOnly(today);
+  if (period.label != monthLabel ||
+      day.isBefore(period.start) ||
+      day.isAfter(period.end)) {
+    return const [];
+  }
+  final next = nextPaydaysByCurrency(data, day);
+  final shares = <PaydayShare>[];
+  final months = <DateTime, Budget>{};
+  for (final c in categories) {
+    final pay = next[c.currency];
+    final plan = data.plans[c.id];
+    if (pay == null ||
+        plan == null ||
+        plan.kind != PlanKind.each ||
+        !plan.spentEach ||
+        plan.payScheduleId != null) {
+      continue;
+    }
+    final last = DateTime(pay.year, pay.month, pay.day - 1);
+    for (
+      var month = nextBudgetPeriod(period, null);
+      !month.start.isAfter(last);
+      month = nextBudgetPeriod(month, null)
+    ) {
+      final through = month.end.isBefore(last) ? month.end : last;
+      if (through.isBefore(dateOnly(plan.start)) &&
+          !plan.once.containsKey(month.start)) {
+        continue;
+      }
+      final budget = months.putIfAbsent(
+        month.start,
+        () => Budget.of(data, start: month.start, end: month.end, today: day),
+      );
+      final line = budget.lines[c.id];
+      if (line == null) continue;
+      final full = line.plan?.planned ?? 0;
+      // The rest of the month may already have an assignment of its
+      // own. Leave it on its original date and respect the monthly cap.
+      final later = data.budgetAmounts
+          .where(
+            (b) =>
+                b.categoryId == c.id &&
+                b.date.isAfter(through) &&
+                !b.date.isAfter(month.end),
+          )
+          .fold<int>(0, (sum, b) => sum + b.amount);
+      final assigned = line.assigned - later;
+      final target = min(
+        max(0, full - later),
+        Budget.byDays(
+          plan.amountIn(month.start),
+          through.day,
+          month.end.day,
+          c.currency,
+        ),
+      );
+      if (target <= 0 && assigned == 0) continue;
+      shares.add((
+        span: (start: month.start, end: through, label: month.label),
+        category: c,
+        target: target,
+        assigned: assigned,
+      ));
+    }
+  }
+  final dates = shares.map((s) => s.span.end).toSet().toList()..sort();
+  return [for (final d in dates) ...shares.where((s) => s.span.end == d)];
+}
+
 /// What "Assign what's planned" gives in [period], as [assignWithin] says
 /// it, to [categories] of [currency] in the order the money should run out
 /// in. The first amount
@@ -180,6 +383,9 @@ Map<int, int> assignPlannedWithin(
   Currency currency,
   List<int> categories, {
   required DateTime today,
+  List<PaydayShare> ahead = const [],
+  bool byAccount = false,
+  void Function(PaydayShare share, int amount)? reserve,
 }) {
   final (data: once, budget: b, :begins) = onceAssigned(
     data,
@@ -190,6 +396,26 @@ Map<int, int> assignPlannedWithin(
   );
   final pool = b.pools.where((p) => p.currency == currency).firstOrNull;
   if (pool == null || (begins && pool.notAssigned < 0)) return const {};
+  final funding = byAccount ? b.byAccount(pool) : null;
+  if (funding != null && !funding.complete) return const {};
+  if (funding != null) {
+    categories = categories
+        .where((id) => funding.sourceOf(id) != null)
+        .toList();
+  }
+  final remaining = <int, int>{};
+  // One limit per source, shared across priority groups, bills and
+  // next month's shares. Covering already-counted overspending is free.
+  int take(int id, int wanted) {
+    if (funding == null) return wanted;
+    final source = funding.sourceOf(id);
+    if (source == null) return 0;
+    final room = remaining[source] ?? max(0, funding.leftIn(source) ?? 0);
+    final amount = min(wanted, room);
+    remaining[source] = room - amount;
+    return amount;
+  }
+
   // A later period's money may cover an overspent category already, and
   // then covering it here takes from what is left (#871). Tried one after
   // another, each with the ones before it in: together they can use up what
@@ -223,7 +449,25 @@ Map<int, int> assignPlannedWithin(
     categories,
     pool.notAssigned,
     covers: covers,
+    takeFromAccount: take,
     importance: (id) => importanceOf(data, id),
+    reserveAhead: ahead.isEmpty || reserve == null
+        ? null
+        : (group, available) {
+            var left = available;
+            for (final share in ahead) {
+              if (left == 0) break;
+              if (!group.contains(share.category.id)) continue;
+              final add = take(
+                share.category.id,
+                max(0, min(left, share.target - share.assigned)),
+              );
+              if (add <= 0) continue;
+              reserve(share, add);
+              left -= add;
+            }
+            return available - left;
+          },
   );
 }
 
@@ -288,6 +532,7 @@ AssignRoom assignRoomOf(
   BudgetSpan period,
   int id, {
   required DateTime today,
+  bool byAccount = false,
 }) {
   final (:data, :budget, :begins) = once;
   final line = budget.lines[id];
@@ -302,7 +547,14 @@ AssignRoom assignRoomOf(
   if (line == null || (begins && now < 0)) {
     return (most: 0, of: begins ? RoomIs.afterSpent : RoomIs.left);
   }
-  final free = max<int>(now, 0);
+  final pool = budget.pools
+      .where((p) => p.currency == line.currency)
+      .firstOrNull;
+  final account = byAccount && pool != null
+      ? budget.byAccount(pool).forCategory(id)
+      : now;
+  if (account == null) return (most: 0, of: RoomIs.left);
+  final free = max<int>(min(now, account), 0);
   final covers = max<int>(-line.left, 0);
   var most = free + covers;
   if (covers > 0) {
@@ -317,7 +569,10 @@ AssignRoom assignRoomOf(
       end: period.end,
       today: today,
     );
-    most = max<int>(most - max<int>(min<int>(now, 0) - leftIn(then), 0), 0);
+    // The trial must fit both the currency and the paying bank, even
+    // when a future assignment has already covered this overspend.
+    final cost = now - leftIn(then);
+    most = max<int>(most - max<int>(cost - free, 0), 0);
   }
   if (line.currency == Currency.mnt && most < 100) most = 0;
   return (

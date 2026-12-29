@@ -689,7 +689,7 @@ void main() {
     expect(find.text('Due 10.20'), findsOneWidget);
     final groceries = tester.getTopLeft(find.text('Groceries')).dy;
     final add = tester.getTopLeft(find.text('+ New category')).dy;
-    final heading = tester.getTopLeft(find.text('Recurring payments')).dy;
+    final heading = tester.getTopLeft(find.text('Bills')).dy;
     final rent = tester.getTopLeft(find.text('Rent')).dy;
     expect(groceries, lessThan(add));
     expect(add, lessThan(heading));

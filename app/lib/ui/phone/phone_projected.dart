@@ -120,6 +120,8 @@ class _ProjectedBars extends StatelessWidget {
             children: [title, _aheadChoice(context)],
           ),
         ),
+        if (payTodayNote(t, bars) case final note?)
+          Text(note, style: onest(14, color: Mid.note)),
         _lines(context, view),
         const SizedBox(height: 4),
         ends(

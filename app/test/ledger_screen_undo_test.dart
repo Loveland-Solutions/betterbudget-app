@@ -15,6 +15,175 @@ import 'ledger_harness.dart';
 void main() {
   setUpLedgerTests();
 
+  group('Mac Edit menu', () {
+    late TestDefaultBinaryMessenger messenger;
+    late Map<String, bool> menu;
+    const channel = MethodChannel('betterbudget/history');
+    setUp(() {
+      messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      menu = {};
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'state');
+        menu = Map<String, bool>.from(call.arguments as Map);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    });
+    Future<void> pick(
+      WidgetTester tester,
+      String method, {
+      bool typing = false,
+    }) async {
+      await tester.runAsync(() async {
+        await messenger.handlePlatformMessage(
+          channel.name,
+          channel.codec.encodeMethodCall(MethodCall(method, typing)),
+          (reply) => channel.codec.decodeEnvelope(reply!),
+        );
+      });
+      await settle(tester);
+    }
+
+    testWidgets('follows assignments and keeps typing separate', (
+      tester,
+    ) async {
+      final db = await pumpLedger(tester);
+      await openBudget(tester);
+      final id = (await tester.runAsync(db.loadLedger))!.categories
+          .firstWhere((c) => c.name == 'Groceries')
+          .id;
+      Future<int> amount() async =>
+          (await tester.runAsync(db.loadLedger))!.budgetAmounts
+              .where((r) => r.categoryId == id)
+              .fold<int>(0, (sum, row) => sum + row.amount);
+      expect(menu['undo'], false);
+      await assignOnRow(tester, id, '400000');
+      await assignOnRow(tester, id, '350000');
+      expect(menu, {'undo': true, 'redo': false, 'typing': false});
+      await pick(tester, 'undo');
+      expect(await amount(), 40000000);
+      expect(menu['redo'], true);
+      await pick(tester, 'redo');
+      expect(await amount(), 35000000);
+      expect(menu['redo'], false);
+
+      await tester.tap(find.byKey(ValueKey('assigned-$id')));
+      await tester.pumpAndSettle();
+      const delay = Duration(milliseconds: 600);
+      await tester.pump(delay);
+      final field = find.byType(EditableText);
+      String draft() => tester.widget<EditableText>(field).controller.text;
+      final before = draft();
+      await tester.enterText(field, '300000');
+      await tester.pump(delay);
+      await tester.pump();
+      final typed = draft();
+      expect(typed, isNot(before));
+      expect(menu['typing'], true);
+      expect(menu['undo'], true);
+      // A command sent just before focus changed cannot undo the ledger.
+      await pick(tester, 'undo');
+      expect(draft(), typed);
+      await pick(tester, 'undo', typing: true);
+      expect(draft(), before);
+      await pick(tester, 'redo', typing: true);
+      expect(draft(), typed);
+      expect(await amount(), 35000000);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await chord(tester, LogicalKeyboardKey.keyZ, meta: true);
+      await settle(tester);
+      expect(await amount(), 40000000);
+      expect(menu['redo'], true);
+      await assignOnRow(tester, id, '310000');
+      expect(menu['redo'], false);
+      await tidy(tester, db);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('opening correction stays undoable until the next draft', (
+      tester,
+    ) async {
+      final db = await pumpLedger(tester);
+      await tester.tap(find.text('Khan Savings').first);
+      await tester.pumpAndSettle();
+      await openEntry(tester);
+      final payee = find.widgetWithText(TextField, 'New transaction — payee');
+      await tester.enterText(
+        find.widgetWithText(TextField, '2026.09.16'),
+        '08.30',
+      );
+      await tester.enterText(payee, 'ATM');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Category'),
+        'Household',
+      );
+      await tester.enterText(find.widgetWithText(TextField, '₮0.00'), '50000');
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Take it out of the opening balance'));
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('₮12,600,000.00'), findsWidgets);
+      expect(menu, {'undo': true, 'redo': false, 'typing': false});
+      await pick(tester, 'undo');
+      expect(find.text('₮12,550,000.00'), findsWidgets);
+      await pick(tester, 'redo');
+      expect(find.text('₮12,600,000.00'), findsWidgets);
+
+      // A late ledger command must leave the next draft and balance alone.
+      await tester.enterText(payee, 'Next draft');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
+      expect(menu['typing'], true);
+      await pick(tester, 'undo');
+      expect(find.text('Next draft'), findsOneWidget);
+      expect(find.text('₮12,600,000.00'), findsWidgets);
+      await tidy(tester, db);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('only the untouched row after Add undoes the transaction', (
+      tester,
+    ) async {
+      final db = await pumpLedger(tester);
+      await openEntry(tester);
+      final payee = find.widgetWithText(TextField, 'New transaction — payee');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Category'),
+        'Dining out',
+      );
+      await tester.enterText(payee, 'Modern Nomads');
+      await tester.enterText(find.widgetWithText(TextField, '₮0.00'), '42000');
+      await tester.runAsync(() async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+      expect(menu, {'undo': true, 'redo': false, 'typing': false});
+      await pick(tester, 'undo');
+      expect(find.text('Modern Nomads'), findsNothing);
+      await pick(tester, 'redo');
+      expect(find.text('Modern Nomads'), findsOneWidget);
+      const delay = Duration(milliseconds: 600);
+      await tester.pump(delay);
+      await tester.enterText(payee, 'Draft');
+      await tester.pump(delay);
+      await tester.enterText(payee, '');
+      await tester.pump(delay);
+      await tester.pump();
+      expect(menu['typing'], true);
+      await pick(tester, 'undo', typing: true);
+      expect(find.text('Draft'), findsOneWidget);
+      expect(find.text('Modern Nomads'), findsOneWidget);
+      await tidy(tester, db);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  });
+
   testWidgets('reconcile: match the statement, then lock', (tester) async {
     final db = await pumpLedger(tester);
     await tester.tap(find.byKey(const ValueKey('reconcile')));
