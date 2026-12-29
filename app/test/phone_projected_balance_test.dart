@@ -173,7 +173,7 @@ void main() {
     expect(find.text('Projected Balance*'), findsOneWidget);
     expect(
       find.text(
-        '*Based on budgeted spending. Assumes all “As needed” money is spent.',
+        '*Assumes you spend all available “As needed” money, including rollover.',
       ),
       findsOneWidget,
     );

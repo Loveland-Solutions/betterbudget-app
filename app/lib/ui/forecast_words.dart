@@ -3,6 +3,7 @@ import 'dart:math';
 import '../domain/forecast.dart';
 import '../domain/forecast_bars.dart';
 import '../domain/ledger.dart';
+import '../domain/money.dart' show formatShort;
 import 'data_words.dart';
 import 'language.dart';
 
@@ -166,6 +167,13 @@ String barDay(Words t, DateTime d, DateTime today) =>
 String runsOutSays(Words t, DateTime on, DateTime today) =>
     on == today ? t.planRunsOutToday : t.planRunsOutZero(barDay(t, on, today));
 
+String? payTodayNote(Words t, ForecastBars bars) {
+  if (bars.payDueToday == 0) return null;
+  return t.barsPayToday(
+    formatShort(bars.payDueToday, currency: bars.late.first.currency),
+  );
+}
+
 /// The one warning the bars give, however far they look: below zero now, or
 /// the day the account runs out; null with nothing to warn about. [bar] is
 /// the one whose sum shows why.
@@ -269,7 +277,9 @@ List<({String key, String says, RegisterRow? row})> barNotes(
     for (final r in bars.late)
       (
         key: 'forecast-late',
-        says: t.barsLate(rowPayee(t, r), money(r.amount), sayDate(t, r.date)),
+        says: dateOnly(r.date) == bars.today
+            ? t.barsRowToday(rowPayee(t, r), money(r.amount))
+            : t.barsLate(rowPayee(t, r), money(r.amount), sayDate(t, r.date)),
         row: r,
       ),
   ];

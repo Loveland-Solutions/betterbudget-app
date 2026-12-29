@@ -1661,14 +1661,16 @@ void main() {
         File('${drive.path}/${changeFileName(computer)}').lengthSync();
 
     /// The Mac with 600 KB of changes the laptop hasn't read, sealed.
-    Future<DateTime> macSeals() async {
+    Future<DateTime> macSeals({bool olderLedger = false}) async {
       await agree();
+      final before = olderLedger ? await folderLedger().readAsBytes() : null;
       await mac.spend('Nomin', tuesday);
       await fill(mac, 'a');
       await mac.cloud.check(tuesday, fresh: true);
       await mac.cloud.check(tuesday, fresh: true);
       final later = tuesday.add(partLead);
       await mac.cloud.check(later, fresh: true);
+      if (before != null) await folderLedger().writeAsBytes(before);
       return later;
     }
 
@@ -1760,6 +1762,100 @@ void main() {
       );
     });
 
+    test(
+      'keep mine uses the folder ledger for a missing part (#958)',
+      () async {
+        final later = await macSeals();
+        // The ledger has the sealed part. A newer transaction is still
+        // only in the small file that follows it.
+        mac.cloud.ledgerEvery = const Duration(days: 1);
+        final snapshot = await folderLedger().readAsBytes();
+        await mac.spend('Shangri-La', later);
+        await mac.cloud.check(later, fresh: true);
+        expect(await folderLedger().readAsBytes(), snapshot);
+        final part = drive.listSync().whereType<File>().singleWhere(
+          (f) => partOfName(f.uri.pathSegments.last) != null,
+        );
+        final aside = await part.rename('${root.path}/part');
+        await laptop.spend('E-Mart', later);
+        final kept = await laptop.cloud.keepMine(later);
+        await aside.rename(part.path);
+        await settle(laptop, later);
+        await settle(mac, later);
+        await settle(laptop, later);
+        for (final c in [laptop, mac]) {
+          expect(await c.payees(), contains('E-Mart'));
+          expect(await c.payees(), isNot(contains('Nomin')));
+          expect(await c.payees(), isNot(contains('Shangri-La')));
+          expect(await c.cloud.check(later, fresh: true), FolderStanding.ok);
+          expect(await c.db.preference('test.a0'), isNull);
+        }
+        expect(
+          (await laptop.db.sealState()).shared,
+          (await mac.db.sealState()).shared,
+        );
+        await mac.spend('New purchase', later);
+        await settle(mac, later);
+        await settle(laptop, later);
+        expect(await laptop.payees(), contains('New purchase'));
+        final restored = await laptop.backups.inspect(kept.theirs!.path, later);
+        await laptop.backups.restore(restored, later);
+        expect(await laptop.payees(), containsAll(['Nomin', 'Shangri-La']));
+      },
+    );
+
+    test(
+      'keep mine cannot trust a missing part to an unsealed ledger (#958)',
+      () async {
+        final later = await macSeals();
+        final part = drive.listSync().whereType<File>().singleWhere(
+          (f) => partOfName(f.uri.pathSegments.last) != null,
+        );
+        await part.rename('${root.path}/part');
+        final raw = sqlite3.open(folderLedger().path);
+        raw.execute(
+          "UPDATE accounts SET name = 'Food' WHERE name = 'Groceries'",
+        );
+        raw.close();
+        expect((await lookAtLedger(folderLedger(), null)).sealed, isFalse);
+        final original = await folderLedger().readAsBytes();
+        final before = await laptop.db.syncState();
+        await expectLater(
+          laptop.cloud.keepMine(later),
+          throwsA(isA<FolderLedgerUnreadable>()),
+        );
+        expect(await folderLedger().readAsBytes(), original);
+        expect((await laptop.db.syncState()).applied, before.applied);
+        expect(await laptop.db.lastChangeSeq(), before.lastSeq);
+      },
+    );
+
+    test(
+      'keep mine refuses a missing part absent from the folder ledger (#958)',
+      () async {
+        final later = await macSeals(olderLedger: true);
+        final part = drive.listSync().whereType<File>().singleWhere(
+          (f) => partOfName(f.uri.pathSegments.last) != null,
+        );
+        final aside = await part.rename('${root.path}/part');
+        await laptop.spend('E-Mart', later);
+        final original = await folderLedger().readAsBytes();
+        final before = await laptop.db.syncState();
+        await expectLater(
+          laptop.cloud.keepMine(later),
+          throwsA(isA<FolderLedgerUnreadable>()),
+        );
+        expect(await folderLedger().readAsBytes(), original);
+        expect((await laptop.db.syncState()).applied, before.applied);
+        expect(await laptop.db.lastChangeSeq(), before.lastSeq);
+        await aside.rename(part.path);
+        await laptop.cloud.keepMine(later);
+        await settle(mac, later);
+        expect(await mac.payees(), isNot(contains('Nomin')));
+        expect(await mac.payees(), contains('E-Mart'));
+      },
+    );
+
     test('a part that isn’t here yet is waited for, and never said to be up to '
         'date; after a day the folder’s ledger is taken instead', () async {
       final later = await macSeals();
@@ -1802,11 +1898,13 @@ void main() {
       final bytes = await part.readAsBytes();
       await part.writeAsBytes(bytes.sublist(0, bytes.length - 4096));
       await laptop.cloud.check(later, fresh: true);
-      final from = _bytesWritten();
+      // Only Linux exposes /proc/self/io. Exercise restart and recovery
+      // on every platform, and measure write volume on Linux as well.
+      final from = Platform.isLinux ? _bytesWritten() : null;
       for (var i = 0; i < 10; i++) {
         await laptop.cloud.check(later.add(Duration(seconds: 15 * i)));
       }
-      expect(_bytesWritten() - from, lessThan(5000));
+      if (from != null) expect(_bytesWritten() - from, lessThan(5000));
       await part.delete();
       FolderStanding? found;
       for (final hours in [6, 12, 18, 25]) {

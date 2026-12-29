@@ -208,6 +208,10 @@ void main() {
   testWidgets('a future bill turns the forecast into a warning', (
     tester,
   ) async {
+    // The entry row stays open with a blinking cursor; hold it steady so the
+    // capture doesn't depend on when it's taken.
+    EditableText.debugDeterministicCursor = true;
+    addTearDown(() => EditableText.debugDeterministicCursor = false);
     final db = await pumpLedger(tester);
     await openEntry(tester);
     await tester.tap(find.widgetWithText(TextField, 'Date'));
@@ -247,10 +251,6 @@ void main() {
       find.byTooltip('Runs out on 09.30 · ₮707,750 short'),
       findsOneWidget,
     );
-    // The entry row stays open with a blinking cursor; hold it steady so the
-    // capture doesn't depend on when it's taken.
-    EditableText.debugDeterministicCursor = true;
-    addTearDown(() => EditableText.debugDeterministicCursor = false);
     // The row refocuses its payee once the save has come back.
     await settle(tester);
     await expectLater(

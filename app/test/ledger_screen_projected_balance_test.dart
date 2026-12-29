@@ -123,6 +123,42 @@ void main() {
     await settle(tester);
   }
 
+  testWidgets(
+    'Budget keeps account projections in Ledger with multiple banks',
+    (tester) async {
+      final db = await pumpLedger(tester);
+      await paid(tester, db);
+      final data = (await tester.runAsync(db.loadLedger))!;
+      expect(
+        data.openAccounts.map((a) => a.name),
+        containsAll(['TDB Checking', 'Khan Savings']),
+      );
+      expect(find.text('Projected Balance*'), findsOneWidget);
+      await openBudget(tester);
+      void checkBudget() {
+        expect(key('not-assigned'), findsOneWidget);
+        expect(key('budget-forecast'), findsNothing);
+        expect(key('budget-forecast-bank'), findsNothing);
+        expect(key('budget-projected-left'), findsNothing);
+        expect(find.text('Projected Balance*'), findsNothing);
+        expect(find.text('Before payday on September 25'), findsNothing);
+      }
+
+      checkBudget();
+      for (final control in [
+        'budget-tab-income',
+        'budget-tab-spending',
+        'period-next',
+        'period-prev',
+      ]) {
+        await tester.tap(key(control));
+        await tester.pumpAndSettle();
+        checkBudget();
+      }
+      await tidy(tester, db);
+    },
+  );
+
   testWidgets('the balances take a third and the bars the rest; the dropdown '
       'looks further ahead, and a day can be picked', (tester) async {
     final db = await pumpLedger(tester);
@@ -130,7 +166,7 @@ void main() {
     expect(find.text('Projected Balance*'), findsOneWidget);
     expect(
       find.text(
-        '*Based on budgeted spending. Assumes all “As needed” money is spent.',
+        '*Assumes you spend all available “As needed” money, including rollover.',
       ),
       findsOneWidget,
     );

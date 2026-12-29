@@ -22,15 +22,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-check=
-if [ "${1:-}" = --check ]; then
-  check=1
-fi
-
-if [ -n "$(git status --porcelain -- .)" ]; then
-  echo "Commit or set aside the changes first: a release is built from a commit." >&2
-  exit 1
-fi
+. ./tool/apple_release_preflight.sh
 
 version=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
 team=$(sed -n 's/.*DEVELOPMENT_TEAM = \([A-Z0-9]*\);/\1/p' \
@@ -72,6 +64,8 @@ options() {
 	<string>$1</string>
 	<key>teamID</key>
 	<string>$team</string>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
 	<key>signingStyle</key>
 	<string>automatic</string>
 </dict>
@@ -92,22 +86,7 @@ signed -exportArchive -archivePath "$work/BetterBudget.xcarchive" \
   -exportPath "$work/export" -exportOptionsPlist "$work/export.plist"
 pkgutil --expand-full "$work/export/BetterBudget.pkg" "$work/expanded"
 app=$(find "$work/expanded" -name BetterBudget.app -type d -prune | head -n 1)
-built=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
-  "$app/Contents/Info.plist")
-if [ "$built" != "$version" ]; then
-  echo "The app says $built, not $version. Not uploading it." >&2
-  exit 1
-fi
-entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null)
-case $entitlements in
-  *security.network*)
-    echo "The signed app asks for network access. Not uploading it." >&2
-    exit 1 ;;
-  *app-sandbox*) ;;
-  *)
-    echo "The signed app isn't sandboxed. Not uploading it." >&2
-    exit 1 ;;
-esac
+/usr/bin/python3 tool/verify_mac.py "$app"
 build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' \
   "$app/Contents/Info.plist")
 

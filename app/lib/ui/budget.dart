@@ -59,6 +59,7 @@ class _BudgetPage extends StatefulWidget {
     required this.onTakeBack,
     required this.onAddPaying,
     required this.onEmergency,
+    required this.onNetAccount,
     required this.onWalkPass,
   });
 
@@ -69,6 +70,7 @@ class _BudgetPage extends StatefulWidget {
   /// The walkthrough's That's all or Not now: the setting it writes, and
   /// what undo calls it.
   final void Function(String key, String label) onWalkPass;
+  final void Function(AccountInfo, AccountInfo) onNetAccount;
 
   /// The first step's money for emergencies: how much more goes in the
   /// Safety net.
@@ -115,12 +117,13 @@ class _BudgetPage extends StatefulWidget {
   final VoidCallback onAskAgain;
 
   /// "Assign what's planned": each category's new Assigned for the period.
-  final void Function(BudgetSpan, Map<AccountInfo, int>) onAssignPlanned;
+  final void Function(BudgetSpan, Map<AccountInfo, int>, Map<PaydayShare, int>)
+  onAssignPlanned;
 
   /// "Clear October's Assigned", after its window: these categories'
   /// amounts in the period go back to Not assigned (#100). [done] is what
   /// the popup and undo say.
-  final void Function(BudgetSpan, List<AccountInfo>, String done)
+  final void Function(_ClearWrites, Map<String, String>, String done)
   onClearAssigned;
 
   /// The first-period offer: start the budget in the next period instead.
@@ -202,6 +205,7 @@ class _BudgetPageState extends State<_BudgetPage> {
 
   /// The category whose Assigned is being typed.
   int? _editing;
+  PaydayShare? _editingAhead;
 
   /// The category open in Edit under its row.
   int? _open;
@@ -408,6 +412,12 @@ class _BudgetPageState extends State<_BudgetPage> {
       for (final (_, xs) in sections) ...xs,
       ...listed.where((c) => saved.contains(c.id)),
     ];
+    final shares = paydayShares(
+      data,
+      period,
+      sections.first.$2,
+      today: widget.today,
+    );
     // Where each group's heading goes.
     final groupAt = {
       for (final g in groupKeys)
@@ -435,15 +445,36 @@ class _BudgetPageState extends State<_BudgetPage> {
     }
     // What this period's recurring payments still ask to be assigned,
     // beside their heading (owner's pick, sketch A with the total).
-    var stillToSetAside = 0;
+    var stillToSetAside = 0, laterTotal = 0;
+    // Name the destination month only when the entire amount is for it.
+    // Fill categories funds earlier bills before the later portion.
+    final fundingMonths = <DateTime>{};
     if (!period.end.isBefore(dateOnly(widget.today))) {
       for (final c in bills) {
         if (c.currency != budget.currency) continue;
         // One already paid: what it still asks covers money gone, which
         // Not assigned has already counted (budget review), so it isn't
         // money still to set aside before the next paycheck.
-        if (budget.lines[c.id]?.paidOn != null) continue;
-        stillToSetAside += budget.lines[c.id]?.toAssign ?? 0;
+        final line = budget.lines[c.id];
+        if (line == null || line.paidOn != null || line.toAssign <= 0) continue;
+        final need = line.plan!.billsLeft && line.nextAssigned > 0
+            ? min(line.toAssign, line.laterNeed)
+            : line.toAssign;
+        if (need == 0) continue;
+        stillToSetAside += need;
+        laterTotal += min(need, line.laterNeed);
+        final plan = line.plan!;
+        if (need > line.laterNeed) fundingMonths.add(period.start);
+        if (line.laterNeed > 0) {
+          final dates = plan.bills.isEmpty
+              ? [if (plan.due != null) plan.due!]
+              : plan.bills.where((b) => b.amount > 0).map((b) => b.date);
+          for (final date in dates) {
+            if (date.isAfter(period.end)) {
+              fundingMonths.add(DateTime(date.year, date.month));
+            }
+          }
+        }
       }
     }
     final firstSaved = spending.indexWhere((c) => saved.contains(c.id));
@@ -475,7 +506,10 @@ class _BudgetPageState extends State<_BudgetPage> {
     ];
 
     void edit(int? id) {
-      setState(() => _editing = id);
+      setState(() {
+        _editingAhead = null;
+        _editing = id;
+      });
       if (id == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) widget.onKeysBack();
@@ -591,9 +625,144 @@ class _BudgetPageState extends State<_BudgetPage> {
         if (p.notAssigned < 0) p.currency,
     };
     bool isShort(Currency c) => shortIn.contains(c);
+    // Count actual due dates. A monthly plan can include a second bill
+    // for next payday, or several installments within this month.
+    final coverage = <bool>[];
+    if (shortIn.isEmpty &&
+        period.label != payPeriodLabel &&
+        !period.end.isBefore(dateOnly(widget.today))) {
+      for (final c in bills) {
+        final line = budget.lines[c.id];
+        final plan = line?.plan;
+        if (line == null || plan == null || plan.plan.amount <= 0) continue;
+        final ready = shared.readyOf(data, budget, c.id);
+        var held =
+            ready == null || (ready.unpaid?.isBefore(period.start) ?? false)
+            ? 0
+            : ready.ready;
+        for (final paid in line.billPaymentsDue.values) {
+          coverage.add(paid || held >= plan.plan.amount);
+          if (!paid) held -= plan.plan.amount;
+        }
+      }
+    }
+    final funding = shortIn.isEmpty
+        ? paydayProgress(
+            data,
+            budget,
+            period,
+            sections.first.$2,
+            shares,
+            today: widget.today,
+          )
+        : null;
+    // With two months visible, name the gap where it can be edited.
+    final aheadGaps = <int, int>{};
+    for (final share in shares) {
+      final id = share.category.id;
+      aheadGaps[id] =
+          (aheadGaps[id] ?? 0) + max(0, share.target - share.assigned);
+    }
+    final goals = <bool>[];
+    if (shortIn.isEmpty && !finished) {
+      for (final c in sections.last.$2) {
+        final line = budget.lines[c.id];
+        final p = line?.plan;
+        if (line == null ||
+            p == null ||
+            p.waiting ||
+            p.ended ||
+            p.finished ||
+            (p.planned <= 0 && !p.done && p.toward <= 0)) {
+          continue;
+        }
+        goals.add(
+          line.left >= 0 &&
+              line.toAssign == 0 &&
+              (!p.pastDate || p.toward >= p.plan.amount),
+        );
+      }
+    }
+    Widget? progress(CategoryType? type) {
+      final items = switch (type) {
+        CategoryType.dayToDay =>
+          funding?.gaps.values.map((gap) => gap == 0).toList(),
+        CategoryType.goal => goals,
+        CategoryType.bill => coverage,
+        _ => null,
+      };
+      if (items == null || items.isEmpty) return null;
+      final total = items.length;
+      final count = items.where((v) => v).length;
+      final done = count == total;
+      final month = monthName(t, period.start.month);
+      final label = switch (type) {
+        CategoryType.dayToDay =>
+          done
+              ? total == 1
+                    ? t.budgetFundedOne
+                    : t.budgetFundedAll(total)
+              : total == 1
+              ? t.budgetFundingOne(
+                  monthName(t, funding!.through.month),
+                  funding.through.day,
+                )
+              : t.budgetFundedThrough(
+                  count,
+                  total,
+                  monthName(t, funding!.through.month),
+                  funding.through.day,
+                ),
+        CategoryType.goal =>
+          total == 1
+              ? done
+                    ? t.budgetGoalCurrent
+                    : t.budgetGoalBehind
+              : done
+              ? t.budgetGoalsOnTrack
+              : t.budgetGoalCount(count, total),
+        _ =>
+          total == 1
+              ? done
+                    ? t.budgetOneCovered(month)
+                    : t.budgetOneNeeded(month)
+              : done
+              ? t.budgetBillsCovered(month, total)
+              : t.budgetBillsProgress(month, count, total),
+      };
+      final meter = _SectionProgress(
+        name: type == CategoryType.bill ? 'bills' : type!.name,
+        label: label,
+        coverage: items,
+      );
+      if (type != CategoryType.dayToDay || funding == null || done) {
+        return meter;
+      }
+      return Tooltip(
+        key: const ValueKey('funding-gaps'),
+        message: [
+          for (final entry in funding.gaps.entries)
+            if (entry.value > 0)
+              t.budgetCategoryGap(
+                entry.key.name,
+                formatGlance(
+                  entry.value,
+                  up: true,
+                  currency: entry.key.currency,
+                ),
+              ),
+        ].join('\n'),
+        child: meter,
+      );
+    }
+
     // The first steps after setup (#475): in the Savings band's spot, in
     // the period today is in, until they're done.
-    final walk = isCurrent ? walkOf(data, budget, widget.today) : null;
+    final walking = isCurrent ? walkOf(data, budget, widget.today) : null;
+    final walk =
+        walking?.step == WalkStep.assign && budget.pools.any((p) => p.later > 0)
+        ? null
+        : walking;
     // What the budget is once a row's Assign is clicked, by currency.
     final once = <Currency, OnceAssigned>{};
     AssignRoom roomOf(AccountInfo c) => assignRoomOf(
@@ -605,6 +774,7 @@ class _BudgetPageState extends State<_BudgetPage> {
       period,
       c.id,
       today: widget.today,
+      byAccount: true,
     );
     Widget row(AccountInfo c, {required bool striped}) {
       final line = budget.lines[c.id];
@@ -744,15 +914,89 @@ class _BudgetPageState extends State<_BudgetPage> {
               pair.last,
             );
       final room = tone == shared.RowTone.short ? roomOf(c) : null;
+      final accountFunding = pool.isEmpty ? null : budget.byAccount(pool.first);
+      // A surplus in a second bank can make the currency total look
+      // sufficient. Name the bank that actually limits this suggestion.
+      String? accountLimit() {
+        if (room == null || accountFunding == null) return null;
+        if (!accountFunding.complete) return t.budgetAccountIncomplete;
+        final bank = data.accounts[accountFunding.sourceOf(c.id)];
+        if (bank == null) return t.budgetAccountIncomplete;
+        if (accountFunding.leftIn(bank.id)! >= pool.first.notAssigned ||
+            room.of == RoomIs.covers) {
+          return null;
+        }
+        return room.most <= 0
+            ? t.budgetBankEmpty(bank.name)
+            : t.budgetBankLimit(
+                bank.name,
+                formatGlance(room.most, currency: currency),
+              );
+      }
+
+      // Separate the completed and upcoming assignments when
+      // the period's spending belongs to one completed installment and
+      // exactly one later installment remains. Carry-in pays the first one
+      // before any of this period's assignment.
+      final paid =
+          isBill(c) &&
+              line != null &&
+              planLine != null &&
+              planLine.billsLeft &&
+              planLine.bills.length == 2 &&
+              planLine.unpaidHere.length == 1 &&
+              planLine.unpaidHere.single == planLine.bills.last.date &&
+              planLine.noBills.isEmpty &&
+              owed == null &&
+              line.spent > 0 &&
+              (line.nextAssigned > 0 ||
+                  line.assigned >= line.spent - max(0, line.fromBefore)) &&
+              line.assigned >= 0 &&
+              line.counted == line.spent
+          ? (
+              date: planLine.bills.first.date,
+              assigned: min(
+                line.assigned,
+                max<int>(0, line.spent - max(0, line.fromBefore)),
+              ),
+            )
+          : null;
+      final paidAssigned = paid?.assigned ?? 0;
+      final separate = paid != null && line!.nextBill != null;
+      final reserved = line?.nextAssigned ?? 0;
+      final openBills =
+          line?.billPaymentsDue.values.where((paid) => !paid).length ?? 0;
+      final singleBill =
+          typeIn(c) == CategoryType.bill &&
+          coverage.isNotEmpty &&
+          openBills == 1 &&
+          stoodOn != null &&
+          !stoodOn.isBefore(dateOnly(widget.today)) &&
+          line?.billPaymentsDue[stoodOn] == false &&
+          whole > 0;
       final row = _CategoryRow(
+        paydayGap: switch (funding?.gaps[c]) {
+          final gap? => gap - (aheadGaps[c.id] ?? 0),
+          null => null,
+        },
+        splitFunding: aheadGaps.containsKey(c.id),
+        readyThisMonth: singleBill && toward >= whole,
+        missingThisMonth: singleBill && planLine!.later > 0 && toward < whole
+            ? whole - toward
+            : null,
         key: ValueKey('category-${c.id}'),
         category: c,
         menuFocus: _dotsOf(c.id),
         striped: striped,
         saved: saved.contains(c.id),
-        tone: tone,
-        asked: asked,
-        shortBy: tone == shared.RowTone.short
+        tone: separate && reserved + line.carriedBill >= whole
+            ? shared.RowTone.enough
+            : tone,
+        paidAssigned: paid?.assigned,
+        asked: paid == null ? asked : null,
+        shortBy: separate
+            ? max(0, whole - reserved - line.carriedBill)
+            : tone == shared.RowTone.short
             ? shared.restOf(
                 part: toAssign,
                 over: aheadOf(c) == null
@@ -761,8 +1005,13 @@ class _BudgetPageState extends State<_BudgetPage> {
               )
             : 0,
         room: room,
+        accountLimit: accountLimit(),
         // Overspent, with nothing left to assign (owner, 2026-12-26).
-        cover: room == null || room.of != RoomIs.covers || room.most <= 0
+        cover:
+            separate ||
+                room == null ||
+                room.of != RoomIs.covers ||
+                room.most <= 0
             ? null
             : (
                 overspent: -line!.left - (planLine?.overrun ?? 0),
@@ -775,10 +1024,29 @@ class _BudgetPageState extends State<_BudgetPage> {
         aside: !saving
             ? null
             : (
-                amount: heldNow!.amount,
-                tone: heldNow.tone,
+                amount: paid != null
+                    ? min(whole, heldNow!.amount + reserved)
+                    : heldNow!.amount,
+                tone: paid != null && heldNow.amount + reserved >= whole
+                    ? shared.RowTone.enough
+                    : heldNow.tone,
                 whole: typeIn(c) == CategoryType.bill ? whole : null,
               ),
+        rollover:
+            line != null &&
+                line.fromBefore > 0 &&
+                typeIn(c) == CategoryType.dayToDay &&
+                period.label != payPeriodLabel
+            ? (line.left >= line.fromBefore
+                  ? t.budgetIncludesMonth
+                  : t.budgetRolledMonth)(
+                formatGlance(line.fromBefore, currency: currency),
+                monthName(
+                  t,
+                  DateTime(period.start.year, period.start.month, 0).month,
+                ),
+              )
+            : null,
         carried: switch (line?.fromBefore ?? 0) {
           > 0 && final v => t.budgetCarriedIn(
             formatGlance(v, currency: currency),
@@ -846,8 +1114,28 @@ class _BudgetPageState extends State<_BudgetPage> {
         editing: _editing == c.id,
         onEdit: () => edit(c.id),
         onAssign: (amount, {required int next}) {
-          if (amount != null && amount != (line?.assigned ?? 0)) {
-            widget.onSetAmount(c, period, amount);
+          if (separate) {
+            if (amount != null && amount != reserved + line.carriedBill) {
+              if (line.carriedBill == 0) {
+                widget.onSetAmount(c, line.nextBill!, amount);
+              } else {
+                widget.onAssignPlanned(
+                  period,
+                  {c: paidAssigned},
+                  {
+                    (
+                      span: line.nextBill!,
+                      category: c,
+                      target: whole,
+                      assigned: reserved,
+                    ): amount - reserved,
+                  },
+                );
+              }
+            }
+          } else if (amount != null &&
+              amount + paidAssigned != (line?.assigned ?? 0)) {
+            widget.onSetAmount(c, period, amount + paidAssigned);
           }
           next != 0 ? editNext(c, next) : edit(null);
         },
@@ -861,7 +1149,33 @@ class _BudgetPageState extends State<_BudgetPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (paid != null)
+              _PaidBillRow(
+                key: ValueKey('paid-bill-${c.id}'),
+                date: shortDate(paid.date),
+                name: splitEmoji(c.name).rest,
+                assigned: paid.assigned,
+                spent: line!.spent,
+                currency: currency,
+                onShowRows: () => widget.onShowRows(c, period),
+              ),
             row,
+            if (!finished &&
+                !isSafetyNet(c) &&
+                accountFunding != null &&
+                accountFunding.sourceOf(c.id) == null &&
+                accountFunding.eligible.isNotEmpty &&
+                paidAccount?.isOwed != true &&
+                toAssign > 0 &&
+                !accountFunding.unresolved.contains(c.id))
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _ChooseFundingAccount(
+                  category: c,
+                  funding: accountFunding,
+                  choose: widget.onNetAccount,
+                ),
+              ),
             if (pair != null)
               _GoalLeftLine(
                 key: ValueKey('goal-left-${c.id}'),
@@ -1030,9 +1344,15 @@ class _BudgetPageState extends State<_BudgetPage> {
       ),
     );
 
-    // "₮550,000 still to set aside before 10.01". Right of the heading, or
-    // on a line of its own when Recurring payments is the first section,
-    // where Assigned and Spent's titles have that place.
+    // Keep the next month separate even while this month is short.
+    final laterMonths = fundingMonths
+        .where((m) => m.isAfter(period.end))
+        .toList();
+    final splitStill =
+        period.label != payPeriodLabel &&
+        laterMonths.length == 1 &&
+        laterTotal > 0 &&
+        stillToSetAside > laterTotal;
     Widget stillLine() => Text(
       period.label == payPeriodLabel
           ? t.planRecurringToSetAsidePay(
@@ -1041,8 +1361,17 @@ class _BudgetPageState extends State<_BudgetPage> {
               // schedule (a weekend can move it).
               shortDate(nextBudgetPeriod(period, by).start),
             )
-          : t.planRecurringToSetAsideMonth(
+          : fundingMonths.length == 1 &&
+                fundingMonths.single.isAfter(period.end)
+          ? t.planRecurringToSetAsideForMonth(
               planMoney(stillToSetAside, budget.currency),
+              monthName(t, fundingMonths.single.month),
+            )
+          : t.planRecurringToSetAsideMonth(
+              planMoney(
+                splitStill ? stillToSetAside - laterTotal : stillToSetAside,
+                budget.currency,
+              ),
               monthName(t, period.start.month),
             ),
       key: const ValueKey('recurring-to-set-aside'),
@@ -1050,9 +1379,6 @@ class _BudgetPageState extends State<_BudgetPage> {
       overflow: TextOverflow.ellipsis,
       style: onest(13.5, color: Mid.ink2, tabular: true),
     );
-    final stillFirst =
-        filled.firstOrNull?.$1 == CategoryType.bill && stillToSetAside > 0;
-
     // A type's section (#469), named above its rows (owner, 2026-11-16,
     // #489: "wasting it horizontally is a no-no. … Let's move those headers
     // above"; before it, #482's margin on the left). Bold and bigger than a
@@ -1066,18 +1392,170 @@ class _BudgetPageState extends State<_BudgetPage> {
         type == null ? 'budget-saved' : 'budget-section-${type.name}',
       ),
       color: Mid.panel,
-      height: _headHeight,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: _HeadLine(
-        name: type == null ? t.planSaved : typeName(type),
-        left: leftHead(type),
-        // On the right, where Assigned and Spent's titles stand while this
-        // section is at the top of the list.
-        right: type != CategoryType.bill || stillToSetAside <= 0 || stillFirst
-            ? null
-            : stillLine(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: _headHeight,
+            child: _HeadLine(
+              name: type == null ? t.planSaved : typeName(type),
+              left: leftHead(type),
+            ),
+          ),
+          ?progress(type),
+        ],
       ),
     );
+
+    // Clear is scoped to a month and currency, independently of the
+    // combined total. Keep the safety net and negative moves intact.
+    final clearItems = <Widget>[];
+    if (_tab == _BudgetTab.spending) {
+      final periods = <BudgetSpan>{
+        period,
+        for (final s in shares) budgetPeriod(s.span.start, null),
+        for (final l in budget.lines.values)
+          if (l.nextBill != null && (l.nextAssigned > 0 || l.carriedBill > 0))
+            budgetPeriod(l.nextBill!.start, null),
+      };
+      final legacy = _splitEarlierBills(data, budget, period);
+      final view = legacy.data;
+      final options =
+          <
+            ({
+              BudgetSpan span,
+              Currency currency,
+              List<AccountInfo> categories,
+              int total,
+            })
+          >[];
+      for (final span in periods) {
+        final b = span == period && identical(view, data)
+            ? budget
+            : Budget.of(
+                view,
+                start: span.start,
+                end: span.end,
+                today: widget.today,
+              );
+        for (final c in b.pools.map((p) => p.currency)) {
+          final categories = spending
+              .where(
+                (x) =>
+                    x.currency == c &&
+                    !saved.contains(x.id) &&
+                    (b.lines[x.id]?.assigned ?? 0) > 0,
+              )
+              .toList();
+          if (categories.isEmpty) continue;
+          final total = categories.fold<int>(
+            0,
+            (v, x) => v + b.lines[x.id]!.assigned,
+          );
+          options.add((
+            span: span,
+            currency: c,
+            categories: categories,
+            total: total,
+          ));
+        }
+      }
+      final multiple = options.map((o) => o.currency).toSet().length > 1;
+      for (final o in options) {
+        final span = o.span, c = o.currency;
+        final month = span.label == payPeriodLabel
+            ? null
+            : monthName(t, span.start.month);
+        final label = month == null ? t.planClearPay : t.planClearMonth(month);
+        final key = span == period
+            ? 'clear-assigned'
+            : 'clear-assigned-${dateKey(span.start)}';
+        clearItems.add(
+          _menuItem(
+            multiple ? t.budgetClearCurrency(label, c.code) : label,
+            c == budget.currency ? key : '$key-${c.code}',
+            () async {
+              edit(null);
+              final keep = [
+                for (final other in options)
+                  if (other.currency == c && other.span != span)
+                    t.budgetMonthKeeps(
+                      monthName(t, other.span.start.month),
+                      formatShort(other.total, currency: c),
+                    ),
+              ];
+              final closed = <String, String>{};
+              if (month != null && span == period) {
+                for (final x in o.categories) {
+                  final line = budget.lines[x.id]!;
+                  final hasReserve =
+                      shares.any(
+                        (s) => s.category.id == x.id && s.assigned > 0,
+                      ) ||
+                      line.nextAssigned > 0 ||
+                      line.carriedBill > 0;
+                  if (!hasReserve) continue;
+                  final covered = min(
+                    line.assigned - line.carriedBill,
+                    max(0, line.counted - max(0, line.fromBefore)),
+                  );
+                  if (covered > 0) {
+                    final k = BudgetKeys.closed(x.id, span.end);
+                    closed[k] =
+                        '${max(covered, int.tryParse(data.prefs[k] ?? '') ?? 0)}';
+                  }
+                }
+              }
+              if (closed.isNotEmpty &&
+                  data.prefs[BudgetKeys.began] == null &&
+                  budget.began != null) {
+                closed[BudgetKeys.began] = dateKey(budget.began!);
+              }
+              final go = await showDialog<bool>(
+                context: context,
+                builder: (_) => _ClearAssignedWindow(
+                  sums: _clearSums(
+                    t,
+                    closed.isEmpty ? view : view.withPrefs(closed),
+                    span,
+                    o.categories,
+                    c,
+                    saved,
+                    today: widget.today,
+                  ),
+                  month: month,
+                  currency: c,
+                  keep: keep,
+                ),
+              );
+              if (go != true || !mounted) return;
+              final amount = formatShort(o.total, currency: c);
+              final ids = o.categories.map((x) => x.id).toSet();
+              final writes =
+                  <BudgetSpan, Map<int, List<({DateTime date, int amount})>>>{
+                    span: {for (final id in ids) id: []},
+                  };
+              for (final entry in legacy.writes.entries) {
+                if (entry.key == span) continue;
+                for (final row in entry.value.entries) {
+                  if (ids.contains(row.key)) {
+                    (writes[entry.key] ??= {})[row.key] = row.value;
+                  }
+                }
+              }
+              widget.onClearAssigned(
+                writes,
+                closed,
+                month == null
+                    ? t.planClearedPay(amount)
+                    : t.planClearedMonth(month, amount),
+              );
+            },
+          ),
+        );
+      }
+    }
 
     // Under the everyday categories and the bills: this period's Assigned
     // Spent and Left added up, a row per currency, only with two or more
@@ -1089,62 +1567,29 @@ class _BudgetPageState extends State<_BudgetPage> {
         final l = budget.lines[c.id];
         if (l == null) continue;
         final (a, s, left, n) = sums[c.currency] ?? (0, 0, 0, 0);
-        sums[c.currency] = (a + l.assigned, s + l.spent, left + l.left, n + 1);
-      }
-      // Start the period over (#100): on the Total row, beside the Assigned
-      // total it empties (owner, 2026-12-13, #762, of its place at the end
-      // of the sum's row: "takes up a ton of space and is in the wrong
-      // space anyway"), offered while anything in the period is assigned.
-      // Not the Safety net's, which is kept apart. The row is its
-      // currency's, so the words name none.
-      VoidCallback? clearFor(Currency c) {
-        // What was put in: a category Move money took from this period
-        // (its Assigned below zero) is left as it is, or clearing would
-        // quietly undo the move (code review).
-        final clears = [
-          for (final x in spending)
-            if (x.currency == c &&
-                !saved.contains(x.id) &&
-                (budget.lines[x.id]?.assigned ?? 0) > 0)
-              x,
-        ];
-        if (clears.isEmpty) return null;
-        final byPay = period.label == payPeriodLabel;
-        final month = monthName(t, period.start.month);
-        final total = clears.fold(
-          0,
-          (sum, x) => sum + budget.lines[x.id]!.assigned,
+        // What Clear uncovered was already spent. It stays on its
+        // month's row and cannot reduce the following month's reserve.
+        final protected =
+            int.tryParse(
+              data.prefs[BudgetKeys.closed(c.id, period.end)] ?? '',
+            ) ??
+            0;
+        final spentBeforeClear = min<int>(
+          max(0, -l.left),
+          max(0, protected - max(0, l.assigned)),
         );
-        return () async {
-          setState(() => _editing = null);
-          final go = await showDialog<bool>(
-            context: context,
-            builder: (_) => _ClearAssignedWindow(
-              sums: _clearSums(
-                t,
-                data,
-                period,
-                clears,
-                c,
-                saved,
-                today: widget.today,
-              ),
-              month: byPay ? null : month,
-              currency: c,
-            ),
-          );
-          if (go != true) return;
-          final amount = formatShort(total, currency: c);
-          widget.onClearAssigned(
-            period,
-            clears,
-            byPay
-                ? t.planClearedPay(amount)
-                : t.planClearedMonth(month, amount),
-          );
-        };
+        sums[c.currency] = (
+          a + l.assigned + l.nextAssigned,
+          s + l.spent,
+          left + l.left + l.nextAssigned + spentBeforeClear,
+          n + 1,
+        );
       }
-
+      for (final share in shares) {
+        final c = share.category.currency;
+        final (a, s, left, n) = sums[c] ?? (0, 0, 0, 0);
+        sums[c] = (a + share.assigned, s, left + share.assigned, n + 1);
+      }
       return [
         for (final MapEntry(key: c, value: (a, s, left, n)) in sums.entries)
           if (n >= 2)
@@ -1156,15 +1601,6 @@ class _BudgetPageState extends State<_BudgetPage> {
               short: isShort(c),
               currency: c,
               onShowRows: () => widget.onShowPeriodRows(period),
-              clearKey: ValueKey(
-                c == budget.currency
-                    ? 'clear-assigned'
-                    : 'clear-assigned-${c.code}',
-              ),
-              clearLabel: period.label == payPeriodLabel
-                  ? t.planClearPay
-                  : t.planClearMonth(monthName(t, period.start.month)),
-              onClear: clearFor(c),
             ),
       ];
     }
@@ -1182,13 +1618,8 @@ class _BudgetPageState extends State<_BudgetPage> {
       CategoryType? type;
       var named = false;
       var n = 0;
-      if (stillFirst && !headed) {
-        body.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-            child: stillLine(),
-          ),
-        );
+      if (!headed) {
+        if (progress(filled.firstOrNull?.$1) case final meter?) body.add(meter);
       }
       void close() {
         if (body.isEmpty) return;
@@ -1225,14 +1656,15 @@ class _BudgetPageState extends State<_BudgetPage> {
           type = i == firstSaved ? null : sectionAt[i];
           named = true;
           n = 0;
-          if (stillFirst && type == CategoryType.bill) {
-            body.add(
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                child: stillLine(),
-              ),
-            );
-          }
+        }
+        if (shares.isNotEmpty && i == 0) {
+          body.add(
+            heading(
+              monthName(t, period.start.month),
+              'as-needed-current',
+              first: true,
+            ),
+          );
         }
         if (groupAt[i] case final g?) {
           body.add(heading(g, 'budget-group-$g', first: body.isEmpty));
@@ -1243,7 +1675,71 @@ class _BudgetPageState extends State<_BudgetPage> {
           n = 0;
         }
         body.add(row(c, striped: n.isOdd));
+        if (c == bills.lastOrNull && stillToSetAside > 0) {
+          body.add(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 24,
+                  children: [
+                    stillLine(),
+                    if (splitStill)
+                      Text(
+                        t.planRecurringToSetAsideForMonth(
+                          planMoney(laterTotal, budget.currency),
+                          monthName(t, laterMonths.single.month),
+                        ),
+                        style: onest(13.5, color: Mid.ink2, tabular: true),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
         n++;
+        if (i == everyday.length - 1 && shares.isNotEmpty) {
+          DateTime? through;
+          for (final share in shares) {
+            if (through != share.span.end) {
+              through = share.span.end;
+              body.add(
+                heading(
+                  t.budgetThroughMonth(
+                    monthName(t, through.month),
+                    shortDate(through),
+                  ),
+                  'as-needed-${dateKey(through)}',
+                  first: false,
+                ),
+              );
+            }
+            body.add(
+              _PaydayShareRow(
+                key: ValueKey(
+                  'ahead-${dateKey(share.span.start)}-${share.category.id}',
+                ),
+                share: share,
+                showProgress:
+                    funding?.gaps.containsKey(share.category) ?? false,
+                editing: _editingAhead == share,
+                onEdit: () => setState(() {
+                  _editing = null;
+                  _editingAhead = share;
+                }),
+                onDone: (amount, {required next}) {
+                  if (amount != null && amount != share.assigned) {
+                    widget.onSetAmount(share.category, share.span, amount);
+                  }
+                  edit(null);
+                },
+              ),
+            );
+          }
+        }
       }
       body.addAll(totals());
       close();
@@ -1294,15 +1790,45 @@ class _BudgetPageState extends State<_BudgetPage> {
     // planned, in every currency with money left, for as long as there is
     // money. Empty when there's nothing it could do.
     final toFill = <AccountInfo, int>{};
+    final reserve = <PaydayShare, int>{};
     if (!finished) {
       for (final p in budget.pools) {
         if (p.notAssigned <= 0) continue;
         final order = fillOrder(p.currency);
-        final give = assignPlannedWithin(data, budget, period, p.currency, [
-          for (final x in order) x.id,
-        ], today: widget.today);
+        final give = assignPlannedWithin(
+          data,
+          budget,
+          period,
+          p.currency,
+          [for (final x in order) x.id],
+          today: widget.today,
+          ahead: shares,
+          byAccount: true,
+          reserve: (share, add) => reserve[share] = add,
+        );
         for (final x in order) {
-          if (give[x.id] case final amount?) toFill[x] = amount;
+          final amount = give[x.id];
+          if (amount == null) continue;
+          final l = budget.lines[x.id]!;
+          final span = l.nextBill;
+          if (span == null) {
+            toFill[x] = amount;
+            continue;
+          }
+          // Fund this month's portion first, then store the payment
+          // due next month on the first of that month.
+          final now = max(l.assigned, l.plan!.planned - l.plan!.later);
+          final later = max(0, amount - now);
+          if (amount - later != l.assigned) toFill[x] = amount - later;
+          if (later > 0) {
+            reserve[(
+                  span: span,
+                  category: x,
+                  target: l.plan!.later,
+                  assigned: l.nextAssigned,
+                )] =
+                later;
+          }
         }
       }
     }
@@ -1377,26 +1903,28 @@ class _BudgetPageState extends State<_BudgetPage> {
     // need is not helpful"): the period and one number. Its buttons
     // stand by the list they change, beside Add category. What
     // made the number is on the rows below. Each currency has its own.
-    Widget keyCard() {
-      final shown = [
-        for (final p in budget.pools)
-          if (p.currency == budget.currency ||
-              p.income != 0 ||
-              p.fromBefore != 0 ||
-              p.hadBefore != 0 ||
-              p.added != 0 ||
-              p.exchanged != 0 ||
-              p.adjusted != 0 ||
-              p.assigned != 0 ||
-              p.overspent != 0 ||
-              p.loose != 0)
-            p,
-      ];
+    final shown = [
+      for (final p in budget.pools)
+        if (p.currency == budget.currency ||
+            p.income != 0 ||
+            p.fromBefore != 0 ||
+            p.hadBefore != 0 ||
+            p.added != 0 ||
+            p.exchanged != 0 ||
+            p.adjusted != 0 ||
+            p.assigned != 0 ||
+            p.overspent != 0 ||
+            p.loose != 0)
+          p,
+    ];
 
+    Widget keyCard() {
       // The one thing to ask before any of that: the first period's offer,
       // else the walkthrough's step. Both are gone once answered.
       Widget? ask;
       var asks = false;
+      // Keep setup until the first assignment. Once money is assigned,
+      // let the result take the place of the instructions for filling.
       if (offerStart) {
         ask = _StartOffer(
           text: t.planStartOffer(
@@ -1445,9 +1973,12 @@ class _BudgetPageState extends State<_BudgetPage> {
               runSpacing: 12,
               children: [
                 for (final p in shown)
-                  _TopFigure(
-                    amount: p.notAssigned,
-                    currency: p.currency,
+                  _AccountFigure(
+                    pool: p,
+                    funding: budget.byAccount(p),
+                    budget: budget,
+                    data: data,
+                    choose: widget.onNetAccount,
                     tag: p.currency == budget.currency
                         ? ''
                         : '-${p.currency.code}',
@@ -1554,6 +2085,21 @@ class _BudgetPageState extends State<_BudgetPage> {
                     _period = nextBudgetPeriod(period, by);
                   }),
                 ),
+                if (clearItems.isNotEmpty)
+                  MenuAnchor(
+                    style: _menuStyle,
+                    menuChildren: focusFirstOnKeys(clearItems),
+                    builder: (context, menu, child) => IconButton(
+                      key: const ValueKey('period-menu'),
+                      tooltip: t.budgetPeriodMenu,
+                      icon: Icon(
+                        Icons.more_horiz_rounded,
+                        color: Mid.ink2,
+                        size: 20,
+                      ),
+                      onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                    ),
+                  ),
                 if (!isCurrent) ...[
                   const SizedBox(width: 8),
                   Hoverable(
@@ -1842,7 +2388,8 @@ class _BudgetPageState extends State<_BudgetPage> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (toFill.isNotEmpty) ...[
+                                if (toFill.isNotEmpty ||
+                                    reserve.isNotEmpty) ...[
                                   _PrimaryButton(
                                     key: const ValueKey('fill-categories'),
                                     label: t.planFill,
@@ -1852,7 +2399,11 @@ class _BudgetPageState extends State<_BudgetPage> {
                                     tooltip: '',
                                     onTap: () {
                                       setState(() => _editing = null);
-                                      widget.onAssignPlanned(period, toFill);
+                                      widget.onAssignPlanned(
+                                        period,
+                                        toFill,
+                                        reserve,
+                                      );
                                     },
                                   ),
                                   const SizedBox(width: 10),
@@ -1885,6 +2436,165 @@ class _BudgetPageState extends State<_BudgetPage> {
 
 /// The room an amount has where one is typed.
 const double _amountWidth = 136;
+
+/// An account choice changes only the category's Paid from setting.
+class _ChooseFundingAccount extends StatelessWidget {
+  const _ChooseFundingAccount({
+    required this.category,
+    required this.funding,
+    required this.choose,
+  });
+  final AccountInfo category;
+  final AccountFunding funding;
+  final void Function(AccountInfo, AccountInfo) choose;
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<AccountInfo>(
+    key: ValueKey('choose-account-${category.id}'),
+    tooltip: context.t.budgetChooseAccount,
+    onSelected: (bank) => choose(category, bank),
+    itemBuilder: (_) => [
+      for (final a in funding.eligible)
+        PopupMenuItem(value: a, child: Text(a.name)),
+    ],
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            context.t.budgetChooseAccount,
+            style: onest(14, weight: 600, color: Mid.blue),
+          ),
+          Icon(Icons.arrow_drop_down, color: Mid.blue),
+        ],
+      ),
+    ),
+  );
+}
+
+class _AccountFigure extends StatelessWidget {
+  const _AccountFigure({
+    required this.pool,
+    required this.budget,
+    required this.funding,
+    required this.tag,
+    required this.data,
+    required this.choose,
+  });
+  final BudgetPool pool;
+  final Budget budget;
+  final AccountFunding funding;
+  final String tag;
+  final LedgerData data;
+  final void Function(AccountInfo, AccountInfo) choose;
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = pool.currency;
+    final t = context.t;
+    final total = _TopFigure(
+      amount: pool.notAssigned,
+      currency: currency,
+      tag: tag,
+    );
+    if (funding.accounts.isEmpty) return total;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 408),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Shrink(total),
+          const SizedBox(height: 5),
+          if (funding.complete) ...[
+            for (final account in funding.accounts)
+              if (!account.archived || funding.leftIn(account.id) != 0)
+                if (funding.leftIn(account.id) case final amount?)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            account.archived
+                                ? t.ledgerArchivedName(account.name)
+                                : account.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: onest(14, color: Mid.ink2),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Flexible(
+                          child: Shrink(
+                            Text(
+                              formatShort(amount, currency: currency),
+                              key: ValueKey('left-in-account-${account.id}'),
+                              style: onest(
+                                16,
+                                weight: 650,
+                                tabular: true,
+                                color: amount < 0
+                                    ? Mid.coral
+                                    : amount == 0
+                                    ? Mid.ink
+                                    : Mid.green,
+                              ),
+                            ),
+                            end: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          ] else ...[
+            Text(
+              t.budgetAccountIncomplete,
+              key: ValueKey('account-incomplete-${currency.code}'),
+              style: onest(14, weight: 600, color: Mid.gold),
+            ),
+            for (final card in funding.unlinkedCards)
+              Text(
+                t.budgetCardPaymentAccount(data.accounts[card]!.name),
+                style: onest(13, color: Mid.ink2),
+              ),
+            if (funding.unresolved.isEmpty && funding.unlinkedCards.isEmpty)
+              Text(t.budgetAccountMismatch, style: onest(13, color: Mid.ink2))
+            else
+              for (final id in funding.unresolved)
+                if (data.accounts[id] case final category?)
+                  if (isSafetyNet(category) &&
+                      (budget.lines[id]?.left ?? 0) > 0 &&
+                      funding.eligible.where(hasForecastBars).length >= 2)
+                    NetAccountQuestion(
+                      data: data,
+                      net: category,
+                      amount: budget.lines[id]!.left,
+                      choose: (bank) => choose(category, bank),
+                    )
+                  else if (funding.eligible.isNotEmpty)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            category.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: onest(14),
+                          ),
+                        ),
+                        _ChooseFundingAccount(
+                          category: category,
+                          funding: funding,
+                          choose: choose,
+                        ),
+                      ],
+                    ),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 /// One currency's figure at the top of the Budget page:
 /// what's left to assign, green; nothing left, ordinary ink; or how far
@@ -2120,9 +2830,6 @@ class _TotalsRow extends StatelessWidget {
     required this.short,
     required this.currency,
     required this.onShowRows,
-    required this.clearLabel,
-    this.clearKey,
-    this.onClear,
   });
   final int assigned;
   final int spent;
@@ -2132,12 +2839,6 @@ class _TotalsRow extends StatelessWidget {
   final bool short;
   final Currency currency;
   final VoidCallback onShowRows;
-
-  /// "Clear September’s Assigned…", beside the Assigned total it empties
-  /// (#762); null while nothing in the period is assigned.
-  final VoidCallback? onClear;
-  final String clearLabel;
-  final Key? clearKey;
 
   @override
   Widget build(BuildContext context) {
@@ -2158,30 +2859,9 @@ class _TotalsRow extends StatelessWidget {
             children: [
               SizedBox(
                 width: w.name,
-                child: Row(
-                  children: [
-                    Text(
-                      t.planTotal,
-                      style: onest(13, weight: 600, color: Mid.ink2),
-                    ),
-                    const SizedBox(width: 12),
-                    // Takes what the row has left, and ends in an ellipsis
-                    // where a long label (Mongolian, by pay) has less than it
-                    // needs.
-                    if (onClear case final onClear?)
-                      Flexible(
-                        child: Hoverable(
-                          key: clearKey,
-                          onTap: onClear,
-                          builder: (hover) => Text(
-                            clearLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: onest(13, color: hover ? Mid.ink : Mid.blue),
-                          ),
-                        ),
-                      ),
-                  ],
+                child: Text(
+                  t.planTotal,
+                  style: onest(13, weight: 600, color: Mid.ink2),
                 ),
               ),
               SizedBox(
@@ -3057,6 +3737,286 @@ List<({int month, int amount})> _twoMonths(EnvelopeLine? line) {
       : [for (final e in byMonth.entries) (month: e.key, amount: e.value)];
 }
 
+/// Money reserved for the next month. No projected rollover is spendable
+/// here and a purchase today only changes the current month's row.
+class _PaydayShareRow extends StatelessWidget {
+  const _PaydayShareRow({
+    super.key,
+    required this.share,
+    required this.showProgress,
+    required this.editing,
+    required this.onEdit,
+    required this.onDone,
+  });
+  final PaydayShare share;
+  final bool showProgress;
+  final bool editing;
+  final VoidCallback onEdit;
+  final void Function(int? amount, {required int next}) onDone;
+  @override
+  Widget build(BuildContext context) {
+    final c = share.category;
+    final color = share.assigned >= share.target
+        ? Mid.green
+        : share.assigned == 0
+        ? Mid.ink3
+        : Mid.gold;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final w = _rowWidths(box.maxWidth);
+          return ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: w.name,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 34),
+                    child: Text(
+                      splitEmoji(c.name).rest,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: onest(14.5, color: Mid.ink),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: w.left,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Shrink(
+                      Text(
+                        formatGlance(share.assigned, currency: c.currency),
+                        style: onest(
+                          15,
+                          weight: 700,
+                          color: color,
+                          tabular: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: w.assigned,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _AssignField(
+                      key: ValueKey(
+                        'reserve-${dateKey(share.span.start)}-${c.id}',
+                      ),
+                      amount: share.assigned,
+                      asked: share.target,
+                      paydayGap: showProgress
+                          ? max(0, share.target - share.assigned)
+                          : null,
+                      splitFunding: true,
+                      color: color,
+                      currency: c.currency,
+                      editing: editing,
+                      onEdit: onEdit,
+                      onDone: onDone,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: w.spent,
+                  child: Text(
+                    '—',
+                    textAlign: TextAlign.right,
+                    style: onest(14.5, color: Mid.ink3),
+                  ),
+                ),
+                SizedBox(width: w.end),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SectionProgress extends StatelessWidget {
+  const _SectionProgress({
+    required this.name,
+    required this.label,
+    required this.coverage,
+  });
+  final String name, label;
+  final List<bool> coverage;
+  @override
+  Widget build(BuildContext context) {
+    final count = coverage.where((v) => v).length;
+    final total = coverage.length;
+    final done = count == total;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 260);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          AnimatedSwitcher(
+            duration: duration,
+            child: done
+                ? Icon(
+                    Icons.check_circle_rounded,
+                    key: ValueKey('$name-complete'),
+                    color: Mid.green,
+                    size: 18,
+                  )
+                : const SizedBox.shrink(),
+          ),
+          if (done) const SizedBox(width: 6),
+          Flexible(
+            child: Shrink(
+              Text(
+                label,
+                key: ValueKey('$name-progress'),
+                style: onest(
+                  14,
+                  weight: 650,
+                  color: done ? Mid.green : Mid.ink,
+                ),
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          SizedBox(
+            width: min(220.0, total * 32.0),
+            height: 7,
+            child: total > 24
+                ? LinearProgressIndicator(
+                    value: count / total,
+                    color: Mid.green,
+                    backgroundColor: Mid.rule,
+                  )
+                : Row(
+                    children: [
+                      for (final covered in coverage)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: AnimatedContainer(
+                              duration: duration,
+                              curve: Curves.easeOut,
+                              decoration: BoxDecoration(
+                                color: covered ? Mid.green : Mid.rule,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The completed payment shares the category's columns and drill-down.
+/// Only the next date has a menu and an editable assignment.
+class _PaidBillRow extends StatelessWidget {
+  const _PaidBillRow({
+    super.key,
+    required this.date,
+    required this.name,
+    required this.assigned,
+    required this.spent,
+    required this.currency,
+    required this.onShowRows,
+  });
+  final String date, name;
+  final int assigned, spent;
+  final Currency currency;
+  final VoidCallback onShowRows;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final w = _rowWidths(box.maxWidth);
+        return SizedBox(
+          height: 40,
+          child: Row(
+            children: [
+              SizedBox(
+                width: w.name,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: _dueWidth,
+                      child: Text(
+                        date,
+                        style: onest(13.5, color: Mid.ink3, tabular: true),
+                      ),
+                    ),
+                    const SizedBox(width: 34),
+                    Expanded(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: onest(14.5, color: Mid.ink2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: w.left,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Icon(Icons.check_rounded, color: Mid.green, size: 18),
+                    const SizedBox(width: 5),
+                    Text(
+                      context.t.budgetBillPaid,
+                      style: onest(14, color: Mid.ink2, weight: 600),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: w.assigned,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Shrink(
+                    Text(
+                      formatGlance(assigned, currency: currency),
+                      style: onest(14.5, color: Mid.ink2, tabular: true),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: w.spent,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _SpentAmount(
+                    spent,
+                    currency: currency,
+                    onTap: onShowRows,
+                  ),
+                ),
+              ),
+              SizedBox(width: w.end),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
 /// One category. A double-click opens it in Edit under the row; ⋯ or a
 /// right-click has Edit and Delete.
 class _CategoryRow extends StatefulWidget {
@@ -3083,14 +4043,21 @@ class _CategoryRow extends StatefulWidget {
     this.asked,
     this.shortBy = 0,
     this.room,
+    this.accountLimit,
     this.cover,
     this.aside,
     this.carried,
+    this.rollover,
+    this.paydayGap,
+    this.splitFunding = false,
     this.ahead,
     this.planNote,
     this.billState,
     this.dueDay,
     this.dueQuiet = false,
+    this.paidAssigned,
+    this.readyThisMonth = false,
+    this.missingThisMonth,
     this.flags = const [],
     this.bill = false,
   });
@@ -3107,6 +4074,7 @@ class _CategoryRow extends StatefulWidget {
 
   /// The most its Assign button gives, while it's gold (#858).
   final AssignRoom? room;
+  final String? accountLimit;
 
   /// It is overspent and nothing is left to assign.
   final _Cover? cover;
@@ -3119,6 +4087,9 @@ class _CategoryRow extends StatefulWidget {
   /// "Includes ₮300,000 from before 09.16", said when what's left is
   /// pointed at: Assigned less Spent isn't all of it.
   final String? carried;
+  final String? rollover;
+  final int? paydayGap;
+  final bool splitFunding;
 
   /// Saving for a bill, listed under Bills: its Left is quieter, since
   /// that money is spoken for (owner, 2026-10-07, on the phone).
@@ -3151,6 +4122,9 @@ class _CategoryRow extends StatefulWidget {
   /// null on any other row. [dueQuiet]: paid or skipped, in the quieter ink.
   final String? dueDay;
   final bool dueQuiet;
+  final int? paidAssigned;
+  final bool readyThisMonth;
+  final int? missingThisMonth;
 
   /// The plan's note was clicked: Edit, at the plan.
   final VoidCallback onPlan;
@@ -3224,6 +4198,7 @@ class _CategoryRowState extends State<_CategoryRow> {
     // is the next one's, worked out again: ordinary ink (#425).
     final line = widget.line;
     final overspent =
+        widget.paidAssigned == null &&
         line != null &&
         line.left < 0 &&
         widget.ahead == null &&
@@ -3270,7 +4245,10 @@ class _CategoryRowState extends State<_CategoryRow> {
         ),
     ];
     final spokenFor = widget.bill || widget.saved;
-    final months = widget.editing
+    final compactBill =
+        widget.readyThisMonth ||
+        (widget.missingThisMonth != null && !overspent);
+    final months = widget.editing || widget.paidAssigned != null || compactBill
         ? const <({int month, int amount})>[]
         : _twoMonths(line);
     // How much is left to spend; money for a payment or a goal has none.
@@ -3305,10 +4283,44 @@ class _CategoryRowState extends State<_CategoryRow> {
           ? Mid.ink2
           : toneColor(shared.RowTone.enough, over: widget.short);
       final whole = aside?.whole;
+      if (widget.readyThisMonth && whole != null && !overspent) {
+        return Shrink(
+          key: ValueKey('left-${c.id}'),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                t.budgetBillReady(
+                  formatGlance(whole, currency: widget.currency),
+                ),
+                style: onest(
+                  14.5,
+                  weight: 650,
+                  color: Mid.green,
+                  tabular: true,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.check_rounded, color: Mid.green, size: 18),
+            ],
+          ),
+        );
+      }
       final amount = Shrink(
         key: ValueKey('left-${c.id}'),
         Text.rich(
-          whole != null
+          widget.missingThisMonth != null && !overspent
+              ? TextSpan(
+                  text: t.budgetBillNeeded(
+                    formatGlance(
+                      widget.missingThisMonth!,
+                      up: true,
+                      currency: widget.currency,
+                    ),
+                  ),
+                  style: onest(14, weight: 600, color: Mid.gold, tabular: true),
+                )
+              : whole != null
               ? twoAmounts(
                   t.planFundOf,
                   first: formatGlance(aside!.amount, currency: widget.currency),
@@ -3396,8 +4408,7 @@ class _CategoryRowState extends State<_CategoryRow> {
             constraints: const BoxConstraints(minHeight: 40),
             padding: EdgeInsets.symmetric(
               horizontal: 12,
-              // Every row is one height (owner, 2026-11-16, #471, #483).
-              vertical: 0,
+              vertical: widget.rollover == null ? 0 : 5,
             ),
             decoration: BoxDecoration(
               color: Color.alphaBlend(
@@ -3458,7 +4469,23 @@ class _CategoryRowState extends State<_CategoryRow> {
                         width: w.left,
                         child: Align(
                           alignment: Alignment.centerRight,
-                          child: leftOf(line),
+                          child: widget.rollover == null
+                              ? leftOf(line)
+                              : Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    leftOf(line),
+                                    Shrink(
+                                      Text(
+                                        widget.rollover!,
+                                        style: onest(12.5, color: Mid.ink2),
+                                        maxLines: 1,
+                                        softWrap: false,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                         ),
                       ),
                       if (w.bar > 0 && months.isEmpty)
@@ -3485,13 +4512,22 @@ class _CategoryRowState extends State<_CategoryRow> {
                           currency: widget.currency,
                           child: _AssignField(
                             key: ValueKey('assigned-${c.id}'),
-                            amount: line.assigned,
-                            asked: widget.asked,
-                            color: line.assigned == 0 && widget.shortBy <= 0
+                            amount:
+                                line.assigned +
+                                line.nextAssigned -
+                                (widget.paidAssigned ?? 0),
+                            asked: compactBill ? null : widget.asked,
+                            paydayGap: widget.paydayGap,
+                            splitFunding: widget.splitFunding,
+                            color: compactBill
+                                ? Mid.ink
+                                : line.assigned + line.nextAssigned == 0 &&
+                                      widget.shortBy <= 0
                                 ? Mid.ink3
                                 : toneColor(widget.tone, over: widget.short),
                             shortBy: widget.shortBy,
                             room: widget.room,
+                            accountLimit: widget.accountLimit,
                             cover: widget.cover,
                             fix: fix,
                             currency: widget.currency,
@@ -3506,12 +4542,14 @@ class _CategoryRowState extends State<_CategoryRow> {
                         width: w.spent,
                         child: Align(
                           alignment: Alignment.centerRight,
-                          child: _SpentAmount(
-                            line.spent,
-                            key: ValueKey('spent-${c.id}'),
-                            currency: widget.currency,
-                            onTap: widget.onShowRows,
-                          ),
+                          child: widget.paidAssigned != null
+                              ? Text('—', style: onest(14.5, color: Mid.ink3))
+                              : _SpentAmount(
+                                  line.spent,
+                                  key: ValueKey('spent-${c.id}'),
+                                  currency: widget.currency,
+                                  onTap: widget.onShowRows,
+                                ),
                         ),
                       ),
                     ],
@@ -3984,6 +5022,54 @@ class _NewCategoryWindowState extends State<_NewCategoryWindow> {
 /// Deleting a category with rows: they need somewhere to go, so the dialog
 /// asks where, and says how many move. Opened from a rename onto another
 /// category's name, it's the same merge with that one already picked.
+typedef _ClearWrites =
+    Map<BudgetSpan, Map<int, List<({DateTime date, int amount})>>>;
+
+/// Existing ledgers may have both installments dated in the funding
+/// month. Split those rows in memory for the dialog. Only a confirmed
+/// clear writes the affected categories, with their original dates in Undo.
+({LedgerData data, _ClearWrites writes}) _splitEarlierBills(
+  LedgerData data,
+  Budget budget,
+  BudgetSpan period,
+) {
+  final writes = <BudgetSpan, Map<int, List<({DateTime date, int amount})>>>{};
+  for (final MapEntry(key: id, value: l) in budget.lines.entries) {
+    if (l.carriedBill <= 0) continue;
+    final next = budgetPeriod(l.nextBill!.start, null);
+    var take = l.carriedBill;
+    final rows = data.budgetAmounts.where((b) => b.categoryId == id).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final current = <({DateTime date, int amount})>[];
+    final future = <DateTime, int>{next.start: take};
+    for (final b in rows) {
+      if (!b.date.isBefore(period.start) && !b.date.isAfter(period.end)) {
+        final part = min(take, max(0, b.amount));
+        take -= part;
+        if (part != b.amount) {
+          current.add((date: b.date, amount: b.amount - part));
+        }
+      } else if (!b.date.isBefore(next.start) && !b.date.isAfter(next.end)) {
+        future[b.date] = (future[b.date] ?? 0) + b.amount;
+      }
+    }
+    (writes[period] ??= {})[id] = current;
+    (writes[next] ??= {})[id] = [
+      for (final e in future.entries) (date: e.key, amount: e.value),
+    ];
+  }
+  for (final e in writes.entries) {
+    data = data
+        .withoutAmounts(e.value.keys.toSet(), e.key.start, e.key.end)
+        .withAmounts([
+          for (final row in e.value.entries)
+            for (final b in row.value)
+              BudgetAmount(categoryId: row.key, date: b.date, amount: b.amount),
+        ]);
+  }
+  return (data: data, writes: writes);
+}
+
 /// What clearing [clears]' Assigned in [period] would do, worked out on
 /// the ledger without those amounts, so the window says what the page
 /// will (budget review: an overspent category's Assigned was covering
@@ -4076,11 +5162,13 @@ _ClearSums _clearSums(
 class _ClearAssignedWindow extends StatelessWidget {
   const _ClearAssignedWindow({
     required this.sums,
+    required this.keep,
     required this.month,
     required this.currency,
   });
 
   final _ClearSums sums;
+  final List<String> keep;
 
   /// The month's name; null for a pay period.
   final String? month;
@@ -4157,6 +5245,7 @@ class _ClearAssignedWindow extends StatelessWidget {
                     t.planClearBody(money(s.total), s.count),
                     key: const ValueKey('clear-assigned-body'),
                   ),
+                  for (final text in keep) line(text),
                   // Where it goes: all of it to Not assigned, or only part
                   // when some was covering what was already spent.
                   if (covering > 0)
@@ -4419,13 +5508,20 @@ class _AssignField extends StatefulWidget {
     required this.onDone,
     required this.color,
     this.asked,
+    this.paydayGap,
+    this.splitFunding = false,
     this.shortBy = 0,
     this.room,
+    this.accountLimit,
     this.cover,
     this.fix,
     this.planText,
   });
   final int amount;
+
+  /// Same gap as the section meter. Null outside its funding window.
+  final int? paydayGap;
+  final bool splitFunding;
 
   /// Green, gold or quiet, as the row's plan has it (#856).
   final Color color;
@@ -4442,6 +5538,7 @@ class _AssignField extends StatefulWidget {
   /// The most the button gives, so that it never over-allocates; null, all
   /// of [shortBy] (#858).
   final AssignRoom? room;
+  final String? accountLimit;
 
   /// Overspent with nothing left to assign: the button covers it, and says
   /// so, in place of [fix].
@@ -4579,6 +5676,9 @@ class _AssignFieldState extends State<_AssignField> {
   Widget _rest(BuildContext context) {
     final t = context.t;
     final limit = switch (widget.room) {
+      final room?
+          when widget.shortBy > room.most && widget.accountLimit != null =>
+        widget.accountLimit,
       final room? => assignLimitSays(
         t,
         rest: widget.shortBy,
@@ -4799,41 +5899,83 @@ class _AssignFieldState extends State<_AssignField> {
       );
     }
     final asked = widget.asked;
+    final gap = widget.paydayGap;
+    final monthly = asked != null && widget.amount >= asked;
+    final figure = Text.rich(
+      asked == null
+          ? TextSpan(
+              text: formatGlance(widget.amount, currency: widget.currency),
+              style: onest(14.5, color: widget.color, tabular: true),
+            )
+          : twoAmounts(
+              t.planFundOf,
+              first: formatGlance(widget.amount, currency: widget.currency),
+              second: formatGlance(
+                asked,
+                // A cent rounded two ways would read as short.
+                up: widget.amount < asked,
+                currency: widget.currency,
+              ),
+              size: 14.5,
+              color: widget.color,
+            ),
+      maxLines: 1,
+      softWrap: false,
+    );
+    Widget checked(Widget child) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        child,
+        const SizedBox(width: 4),
+        Icon(Icons.check_rounded, size: 16, color: Mid.green),
+      ],
+    );
+    // Keep a fully assigned month on one line unless the next month's
+    // reserve is still short. Both lines open the same assignment editor.
     final cell = Hoverable(
       focusNode: _cell,
       onTap: widget.onEdit,
-      // A field: a click types in it.
       builder: (hover) => _Outlined(
         on: hover,
-        child: Shrink(
-          Text.rich(
-            asked == null
-                ? TextSpan(
-                    text: formatGlance(
-                      widget.amount,
-                      currency: widget.currency,
-                    ),
-                    style: onest(14.5, color: widget.color, tabular: true),
-                  )
-                : twoAmounts(
-                    t.planFundOf,
-                    first: formatGlance(
-                      widget.amount,
-                      currency: widget.currency,
-                    ),
-                    second: formatGlance(
-                      asked,
-                      // A cent rounded two ways would read as short.
-                      up: widget.amount < asked,
-                      currency: widget.currency,
-                    ),
-                    size: 14.5,
-                    color: widget.color,
+        child: gap == null
+            ? Shrink(figure)
+            : (monthly || widget.splitFunding) && gap == 0
+            ? Shrink(checked(figure))
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Shrink(figure),
+                  Shrink(
+                    gap == 0
+                        ? checked(
+                            Text(
+                              t.budgetThroughPayday,
+                              style: onest(12.5, color: Mid.green, weight: 600),
+                            ),
+                          )
+                        : Text(
+                            (widget.splitFunding
+                                ? t.budgetBillNeeded
+                                : t.budgetShortThroughPayday)(
+                              formatGlance(
+                                gap,
+                                up: true,
+                                currency: widget.currency,
+                              ),
+                            ),
+                            style: onest(
+                              12.5,
+                              color: Mid.gold,
+                              weight: 600,
+                              tabular: true,
+                            ),
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
                   ),
-            maxLines: 1,
-            softWrap: false,
-          ),
-        ),
+                ],
+              ),
       ),
     );
     if (widget.fix case final fix?) {
@@ -6652,22 +7794,22 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             .firstOrNull;
         final keeps = !(_p.kind == PlanKind.each && !_p.rollover);
         final holds = _currency == c.currency ? widget.holds : null;
-        // What's free there: the account less what's left in every
-        // category paid from it, this one included.
+        // Preview Paid from with the same reservations as Left to assign.
+        // A raw account balance can include money promised to a future bill.
         var free = 0;
         if (kept != null && keeps && holds != null && holds > 0) {
-          final lines = Budget.of(
-            data,
+          final preview = Budget.of(
+            data.paidFrom[c.id] == kept.id
+                ? data
+                : data.withCategory(c, payingAccount: kept.id),
             start: widget.period.start,
             end: widget.period.end,
             today: widget.today,
-          ).lines;
-          free = data.balanceOf(kept.id) - holds;
-          for (final MapEntry(key: id, value: l) in lines.entries) {
-            if (id != c.id && data.paidFrom[id] == kept.id && l.left > 0) {
-              free -= l.left;
-            }
-          }
+          );
+          final pool = preview.pools
+              .where((p) => p.currency == _currency)
+              .firstOrNull;
+          if (pool != null) free = preview.byAccount(pool).leftIn(kept.id) ?? 0;
         }
         final rest = kept == null || free <= 0
             ? null

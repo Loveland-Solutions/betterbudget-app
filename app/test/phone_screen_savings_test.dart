@@ -611,7 +611,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('walk-pass')));
     await settle();
     expect(data.prefs[WalkKeys.passed(WalkStep.bills)], 'yes');
-    expect(find.text('“Recurring payments” skipped for now'), findsOneWidget);
+    expect(find.text('“Bills” skipped for now'), findsOneWidget);
     expect(
       find.text(
         'Golomt Visa owes ₮300,000. Add the payment that pays it off, so your '

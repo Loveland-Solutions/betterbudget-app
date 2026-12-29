@@ -3,6 +3,7 @@ import 'package:betterbudget/domain/budget.dart'
 import 'package:betterbudget/domain/forecast.dart' show goalStillExpected;
 import 'package:betterbudget/domain/ledger.dart';
 import 'package:betterbudget/domain/money.dart';
+import 'package:betterbudget/domain/pay.dart' show PayRule;
 import 'package:betterbudget/domain/readiness.dart';
 import 'package:betterbudget/domain/row_ready.dart' show LeftTone;
 import 'package:betterbudget/ui/budget_figures.dart' show LeftBar;
@@ -18,6 +19,165 @@ import 'ledger_harness.dart';
 
 void main() {
   setUpLedgerTests();
+
+  testWidgets('Assign names the empty bank when another has a surplus', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester);
+    final data = (await tester.runAsync(db.loadLedger))!;
+    final bank = data.openAccounts
+        .singleWhere((a) => a.name == 'Khan Savings')
+        .id;
+    final gifts = data.categories.singleWhere((c) => c.name == 'Gifts').id;
+    final childcare = data.categories
+        .singleWhere((c) => c.name == 'Childcare')
+        .id;
+    final start = DateTime(2026, 9);
+    await tester.runAsync(() async {
+      for (final id in [childcare, gifts]) {
+        await db.setCategoryMoney(id, currency: Currency.mnt, paidFrom: bank);
+      }
+      await db.setBudgetAmount(gifts, start, DateTime(2026, 9, 30), 50000000);
+      await db.setCategoryPlan(
+        childcare,
+        CategoryPlan(
+          categoryId: childcare,
+          kind: PlanKind.each,
+          amount: 6000000,
+          start: start,
+        ),
+      );
+    });
+    await openBudget(tester);
+    await settle(tester);
+    await shown(tester, find.byKey(ValueKey('category-row-$childcare')));
+    await tester.tap(find.byKey(ValueKey('assigned-$childcare')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Nothing is left to assign in Khan Savings'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('assign-rest')), findsNothing);
+    await tidy(tester, db);
+  });
+
+  testWidgets(
+    'Choose account assigns an existing commitment once and supports undo',
+    (tester) async {
+      final db = await pumpLedger(tester);
+      final data = (await tester.runAsync(db.loadLedger))!;
+      final gifts = data.categories.singleWhere((c) => c.name == 'Gifts').id;
+      final bank = data.balanceSheetAccounts
+          .singleWhere((a) => a.name == 'Khan Savings')
+          .id;
+      await tester.runAsync(() async {
+        await db.setCategoryMoney(
+          gifts,
+          currency: Currency.mnt,
+          paidFrom: null,
+        );
+        await db.setBudgetAmount(
+          gifts,
+          DateTime(2026, 9),
+          DateTime(2026, 9, 30),
+          10000000,
+        );
+      });
+      await openBudget(tester);
+      await settle(tester);
+      final choice = find.byKey(ValueKey('choose-account-$gifts'));
+      final left = find.byKey(ValueKey('left-in-account-$bank'));
+      String total() =>
+          tester.widget<Text>(find.byKey(const ValueKey('not-assigned'))).data!;
+      final before = total();
+      expect(choice, findsOneWidget);
+      expect(left, findsNothing);
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      await tapAndWait(tester, find.text('Khan Savings').last);
+      await settle(tester);
+      expect(choice, findsNothing);
+      expect(total(), before);
+      expect(tester.widget<Text>(left).data, formatShort(40000000));
+      await chord(tester, LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(choice, findsOneWidget);
+      expect(total(), before);
+      await tidy(tester, db);
+    },
+  );
+
+  testWidgets(
+    'Fill categories reserves the next month and undoes both months together',
+    (tester) async {
+      final db = await pumpLedger(tester);
+      final today = DateTime(2026, 9, 16);
+      final ledger = (await tester.runAsync(db.loadLedger))!;
+      final bank = ledger.balanceSheetAccounts.firstWhere(
+        (a) => a.name == 'TDB Checking',
+      );
+      final id = await tester.runAsync(() async {
+        final id = await db.createCategory('Market');
+        await db.savePaySchedule(
+          accountId: bank.id,
+          amount: 210000000,
+          rule: PayRule.monthly,
+          day1: 12,
+          today: today,
+        );
+        await db.setCategoryPlan(
+          id,
+          CategoryPlan(
+            categoryId: id,
+            kind: PlanKind.each,
+            amount: 3100000,
+            start: today,
+            paidFrom: bank.id,
+          ),
+        );
+        return id;
+      });
+      await settle(tester);
+      await openBudget(tester);
+      final fill = find.byKey(const ValueKey('fill-categories'));
+      final key = 'reserve-2026-10-01-$id';
+      await tapAndWrite(tester, fill);
+      expect(amountOf(tester, key), '₮11,000 of ₮11,000');
+      expect(await septemberLeft(tester, db, id!), 3100000);
+      final field = find.byKey(ValueKey('assigned-$id'));
+      expect(
+        find.descendant(of: field, matching: find.byIcon(Icons.check_rounded)),
+        findsOneWidget,
+      );
+      await chord(tester, LogicalKeyboardKey.keyZ, meta: true);
+      await settle(tester);
+      expect(amountOf(tester, key), '₮0 of ₮11,000');
+      expect(await septemberLeft(tester, db, id), 0);
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.text('₮11,000 still needed'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: field, matching: find.text('₮31,000 still needed')),
+        findsOneWidget,
+      );
+      await chord(tester, LogicalKeyboardKey.keyZ, meta: true, shift: true);
+      await settle(tester);
+      expect(amountOf(tester, key), '₮11,000 of ₮11,000');
+      expect(await septemberLeft(tester, db, id), 3100000);
+      const rollover = 'Includes ₮31,000 from September';
+      expect(find.text(rollover), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('period-next')));
+      await settle(tester);
+      expect(find.text(rollover), findsOneWidget);
+      expect(amountOf(tester, 'left-$id'), '₮42,000');
+      await tidy(tester, db);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   group('categories', () {
     testWidgets('an emoji picked before a row\'s name renames it, with undo '
@@ -221,8 +381,7 @@ void main() {
       // The heading says what the money is and until when (#856).
       expect(find.text('Available'), findsOneWidget);
       expect(amountOf(tester, 'left-$groceries'), '₮623,349');
-      // Its bar (owner, 2026-12-25): gold once some is spent, what's left
-      // at the right end; whole and green with nothing spent.
+      // Option B keeps the left edge fixed as spending reduces the fill.
       LeftBar bar(int id) => tester.widget(find.byKey(ValueKey('bar-$id')));
       expect(toneIn(tester, 'left-$groceries'), Mid.gold);
       expect(bar(groceries).tone, LeftTone.some);
@@ -236,7 +395,8 @@ void main() {
             )
             .last,
       );
-      expect(part.right, track.right);
+      expect(part.left, track.left);
+      expect(part.right, lessThan(track.right));
       expect(part.width, closeTo(track.width * 0.6926, 0.1));
       expect(toneIn(tester, 'left-$health'), Mid.green);
       expect(bar(health).tone, LeftTone.all);
@@ -278,15 +438,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('period-next')));
       await tester.pumpAndSettle();
       expect(find.text('October 2026'), findsOneWidget);
-      // No line under Left says so, and the row is as tall as one that
-      // carried nothing (owner, 2026-11-16: "I want each row to be the
-      // same height. Kill the text").
-      expect(find.textContaining('from September'), findsNothing);
+      // The monthly view explains rollover directly below Available.
+      expect(find.text('Includes ₮623,349 from September'), findsOneWidget);
       expect(find.textContaining('from before'), findsNothing);
-      expect(
-        tester.getSize(find.byKey(ValueKey('category-row-$groceries'))).height,
-        tester.getSize(find.byKey(ValueKey('category-row-$health'))).height,
-      );
       expect(amountOf(tester, 'left-$groceries'), '₮623,349');
       await tester.tap(find.byKey(const ValueKey('period-today')));
       await tester.pumpAndSettle();
@@ -407,6 +561,18 @@ void main() {
       expect(top(order[2]), lessThan(top(order[3])));
       // No line under a name says what its Left is (#482).
       expect(find.textContaining('Left is what'), findsNothing);
+      expect(find.text('Bills'), findsOneWidget);
+      expect(find.text('Savings goal needs funding'), findsOneWidget);
+      await tester.runAsync(
+        () => db.setBudgetAmount(
+          laptop,
+          DateTime(2026, 9),
+          DateTime(2026, 9, 30),
+          7500000,
+        ),
+      );
+      await settle(tester);
+      expect(find.text('Savings goal on track'), findsOneWidget);
       // Money built up has a Group as any As needed category does.
       await editCategory(tester, 'Car repairs');
       expect(find.byKey(const ValueKey('category-group')), findsOneWidget);
@@ -594,13 +760,23 @@ void main() {
       expect(preview(), '₮600,000 by 12.31 · ₮150,000 a month');
       await save();
 
+      // Tuition is paid from savings. The three additional plans fit
+      // across the two banks but would exceed Checking alone.
+      await tester.runAsync(
+        () => db.setCategoryMoney(
+          tuition,
+          currency: Currency.mnt,
+          paidFrom: data.openAccounts
+              .singleWhere((a) => a.name == 'Khan Savings')
+              .id,
+        ),
+      );
+      await settle(tester);
+
       // The top button does it, in one undo; no amounts in it.
       expect(find.text('Fill categories'), findsOneWidget);
       // Back to the top of the list: opening Tuition's plan scrolled it.
-      await tester.drag(
-        find.byKey(ValueKey('category-row-$groceries')),
-        const Offset(0, 400),
-      );
+      await reveal(tester, find.byKey(ValueKey('category-row-$groceries')));
       await tester.pumpAndSettle();
       // The top is one number: September's income, less what was assigned
       // and what categories overspent. No bank figure is in it: ₮16,868,950
@@ -626,8 +802,7 @@ void main() {
       final add = tester.getRect(find.byKey(const ValueKey('add-category')));
       expect(add.left - fill.right, 10);
       expect((fill.top, fill.bottom), (add.top, add.bottom));
-      // What the month's recurring payments still ask, beside their
-      // heading (owner, 2026-12-02).
+      // What the month's recurring payments still ask, below the rows.
       expect(
         find.text('₮550,000 still to set aside in September'),
         findsOneWidget,
@@ -666,7 +841,7 @@ void main() {
       // The list at its top, where no section's name is stuck over rows.
       await shown(tester, find.byKey(ValueKey('category-row-$groceries')));
       double top(Key k) => tester.getTopLeft(find.byKey(k)).dy;
-      // In sections by type (#469): As needed, then Recurring payments,
+      // In sections by type (#469): As needed, then Bills,
       // grouped by how often (owner, 2026-12-02): Tuition, every year,
       // before Clothing, once, which comes last. No funds or goals: no
       // heading.
@@ -1367,7 +1542,7 @@ void main() {
     }, tags: 'picture');
 
     testWidgets(
-      'clearing a month from the Total row, undone with ⌘Z (#100, #762)',
+      'clearing a month from the period menu, undone with ⌘Z (#100, #762)',
       (tester) async {
         final db = await pumpLedger(tester);
         await openBudget(tester);
@@ -1406,7 +1581,9 @@ void main() {
             .fold<int>(0, (sum, b) => sum + b.amount);
         final before = assigned();
         expect(before, greaterThan(0));
-        // On the Total row, beside the Assigned total it empties (#762).
+        final menu = find.byKey(const ValueKey('period-menu'));
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
         final clear = find.byKey(const ValueKey('clear-assigned'));
         expect(clear, findsOneWidget);
         expect(
@@ -1414,7 +1591,7 @@ void main() {
             of: find.byKey(const ValueKey('budget-total-MNT')),
             matching: clear,
           ),
-          findsOneWidget,
+          findsNothing,
         );
         expect(
           tester
@@ -1452,6 +1629,8 @@ void main() {
         await tester.pumpAndSettle();
         await reload();
         expect(assigned(), before);
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
         await tester.tap(clear);
         await tester.pumpAndSettle();
         await tester.runAsync(() async {
@@ -1478,8 +1657,7 @@ void main() {
     );
 
     testWidgets(
-      'Clear on a second currency’s Total row clears only that currency; '
-      'one with a single category has no Total row and no Clear (#753)',
+      'Clear on a second currency in the menu clears only that currency (#753)',
       (tester) async {
         final db = await pumpLedger(tester);
         final sep = DateTime(2026, 9), end = DateTime(2026, 9, 30);
@@ -1505,24 +1683,26 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 300));
         });
         await openBudget(tester);
-        // One dollar category: nothing to add up, so no Total row, and its
-        // Clear would be the category's own Clear Assigned.
-        expect(find.byKey(const ValueKey('budget-total-USD')), findsNothing);
-        expect(find.byKey(const ValueKey('clear-assigned-USD')), findsNothing);
+        // The menu also works with a single category and no Total.
+        final menu = find.byKey(const ValueKey('period-menu'));
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('clear-assigned-USD')),
+          findsOneWidget,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
         await tester.runAsync(() async {
           gifts = await db.createCategory('Gifts', currency: Currency.usd);
           await db.setBudgetAmount(gifts, sep, end, 5000);
           await Future<void>.delayed(const Duration(milliseconds: 300));
         });
         await settle(tester);
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
         final clearUsd = find.byKey(const ValueKey('clear-assigned-USD'));
-        expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('budget-total-USD')),
-            matching: clearUsd,
-          ),
-          findsOneWidget,
-        );
+        expect(find.textContaining('· USD'), findsWidgets);
         await tester.ensureVisible(clearUsd);
         await tester.pumpAndSettle();
         await tester.tap(clearUsd);
@@ -1542,6 +1722,8 @@ void main() {
         expect(assigned(gifts), 0);
         // The tugrik's Assigned is untouched, and its Clear still there.
         expect(assigned(groceries), 10000000);
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('clear-assigned')), findsOneWidget);
         expect(clearUsd, findsNothing);
         await tidy(tester, db);
@@ -1581,8 +1763,20 @@ void main() {
       await settle(tester);
       // Never more than there is: the ₮2,500,000 less the ₮295,090.50 other
       // categories had already spent, which counts from the first amount,
-      // and the ₮350,000 paid on what the Visa owed before.
-      expect(await given(), 250000000 - 29509050 - 35000000);
+      // the ₮350,000 paid on what the Visa owed before, and the ₮500,000
+      // transferred to savings. Only Checking pays for Groceries.
+      expect(await given(), 250000000 - 29509050 - 35000000 - 50000000);
+      String left(String name) {
+        final id = data.balanceSheetAccounts
+            .singleWhere((a) => a.name == name)
+            .id;
+        return tester
+            .widget<Text>(find.byKey(ValueKey('left-in-account-$id')))
+            .data!;
+      }
+
+      expect(left('Khan Savings'), formatShort(50000000));
+      expect(left('TDB Checking'), formatShort(0));
       expect(find.byKey(const ValueKey('assigned-over')), findsNothing);
       // Nothing is left for the button to do.
       expect(find.byKey(const ValueKey('fill-categories')), findsNothing);
@@ -2038,6 +2232,27 @@ void main() {
       await tester.runAsync(() async {
         // ₮600,000 by 12.25 asks ₮150,000 a month, ₮90,000 of it in.
         trip = await db.createCategory('Trip');
+        // Keep the row and the whole currency at the same limit for
+        // this keyboard test. The demo moved ₮500,000 to Savings.
+        int bank(String name) =>
+            data.balanceSheetAccounts.singleWhere((a) => a.name == name).id;
+        final checking = bank('TDB Checking');
+        await db.postTransaction(
+          date: DateTime(2026, 9, 16),
+          lines: [
+            (
+              accountId: bank('Khan Savings'),
+              amount: -50000000,
+              cleared: Cleared.cleared,
+            ),
+            (accountId: checking, amount: 50000000, cleared: Cleared.cleared),
+          ],
+        );
+        await db.setCategoryMoney(
+          trip,
+          currency: Currency.mnt,
+          paidFrom: checking,
+        );
         await db.setPreference(ReadyKeys.goal(trip), 'yes');
         await db.setCategoryPlan(
           trip,
@@ -2628,6 +2843,8 @@ void main() {
         find.textContaining('which this category doesn’t use'),
         findsNothing,
       );
+      // The sticky heading can cover Groceries after the editor closes.
+      await shown(tester, find.byKey(ValueKey('category-row-$groceries')));
       await tester.drag(
         find.byKey(ValueKey('category-row-$groceries')),
         const Offset(0, 400),

@@ -66,7 +66,8 @@ import '../domain/payee_offers.dart';
 import '../domain/payee_rules.dart' show PayeeBefore, PayeeRuleInfo, Remembered;
 import '../domain/phone.dart';
 import '../domain/money.dart' show Currency;
-import '../domain/readiness.dart' show ReadyKeys, ReadyStep, Readiness;
+import '../domain/readiness.dart'
+    show isSafetyNet, ReadyKeys, ReadyStep, Readiness;
 import '../domain/setup.dart' show SetupKeys, inSetup;
 import '../domain/sync.dart'
     show PersonAct, SyncKeys, parseSaved, actOp, appliedMarkerOp, sharedRowId;
@@ -315,6 +316,53 @@ class PhoneEditCategory extends PhoneRowAct {
 
   /// Null when Paid from wasn't changed.
   final int? paidFrom;
+}
+
+/// Set just the Safety net's account, preserving its name and plan.
+class PhoneNetAccount extends PhoneRowAct {
+  const PhoneNetAccount(this.category, this.bank);
+  final int category, bank;
+
+  Future<PhoneActed> apply(
+    AppDatabase db,
+    Future<PhoneSnapshot> Function() again,
+  ) async {
+    Future<CategoryMoney> write() async {
+      final data = await db.loadLedger();
+      final c = data.accounts[category];
+      final a = data.accounts[bank];
+      if (c == null ||
+          !isSafetyNet(c) ||
+          c.deleted ||
+          c.archived ||
+          a == null ||
+          a.type != AccountType.asset ||
+          a.archived ||
+          a.deleted ||
+          a.currency != c.currency ||
+          a.budgetId != c.budgetId) {
+        throw NotFoundException(DbProblem.notCategory);
+      }
+      return db.setCategoryMoney(
+        category,
+        currency: c.currency,
+        paidFrom: bank,
+      );
+    }
+
+    var before = await write();
+    return (
+      snapshot: await again(),
+      undo: () async {
+        await db.restoreCategoryMoney(category, before);
+        return again();
+      },
+      redo: () async {
+        before = await write();
+        return again();
+      },
+    );
+  }
 }
 
 /// A category put away, or brought back, as the computer's Archive does
@@ -1930,6 +1978,8 @@ class PhoneSync implements PhoneLedgerSource {
         );
       case PhoneNotTheBill():
         return _notTheBill(db, act, now);
+      case PhoneNetAccount():
+        return act.apply(db, again);
       case PhoneAssign(:final category, :final amount, :final passes):
         final data = await db.loadLedger();
         data.viewing = (id: null);

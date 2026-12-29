@@ -4,6 +4,7 @@ import 'package:betterbudget/data/phone_sync.dart' show PhoneBillPaid, tieBill;
 import 'package:betterbudget/domain/budget.dart'
     show Budget, BudgetKeys, billPayments;
 import 'package:betterbudget/domain/ledger.dart';
+import 'package:betterbudget/domain/pay.dart' show PayRule;
 import 'package:betterbudget/ui/data_words.dart' show billsOwedWords;
 import 'package:betterbudget/ui/language.dart' show lookupWords;
 import 'package:betterbudget/ui/ledger_screen.dart';
@@ -20,6 +21,157 @@ import 'ledger_harness.dart';
 
 void main() {
   setUpLedgerTests();
+
+  testWidgets('monthly bill coverage keeps a paid bill green', (tester) async {
+    final db = await pumpLedger(tester);
+    final today = DateTime(2026, 9, 16);
+    final due = DateTime(2026, 9, 20);
+    final rent = await billPlan(tester, db, 'Test rent', 4000000, due);
+    final id = rent.category;
+    await settle(tester);
+    await openBudget(tester);
+    final meter = find.byKey(const ValueKey('bills-progress'));
+    String label() => tester.widget<Text>(meter).data!;
+    final before = label();
+    await tester.runAsync(
+      () => db.setBudgetAmount(
+        id,
+        DateTime(2026, 9),
+        DateTime(2026, 9, 30),
+        4000000,
+      ),
+    );
+    await settle(tester);
+    final funded = label();
+    expect(funded, isNot(before));
+    expect(amountOf(tester, 'left-$id'), '₮40,000 ready');
+    await tester.runAsync(() async {
+      final bill = (await db.loadLedger()).txns.firstWhere(
+        (x) => x.scheduled && x.planCategoryId == id && x.date == due,
+      );
+      await db.editTransaction(
+        transactionId: bill.id,
+        accountId: rent.checking,
+        date: today,
+        today: today,
+        confirm: true,
+      );
+    });
+    await settle(tester);
+    expect(label(), funded);
+    await tidy(tester, db);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('paid rent and the next assignment share one category', (
+    tester,
+  ) async {
+    final db = await pumpLedger(tester);
+    final due = DateTime(2026, 9, 15);
+    final today = DateTime(2026, 9, 16);
+    final rent = await billPlan(tester, db, 'Home rent', 80000000, due);
+    final id = rent.category;
+    Future<void> fund(int amount) async {
+      await tester.runAsync(
+        () => db.setBudgetAmount(
+          id,
+          DateTime(2026, 9),
+          DateTime(2026, 9, 30),
+          amount,
+        ),
+      );
+      await settle(tester);
+    }
+
+    await tester.runAsync(() async {
+      await db.savePaySchedule(
+        accountId: rent.checking,
+        amount: 210000000,
+        rule: PayRule.monthly,
+        day1: 25,
+        today: today,
+      );
+      final bill = (await db.loadLedger()).txns.firstWhere(
+        (x) => x.scheduled && x.planCategoryId == id && x.date == due,
+      );
+      await db.editTransaction(
+        transactionId: bill.id,
+        accountId: rent.checking,
+        date: due,
+        today: today,
+        confirm: true,
+      );
+    });
+    await fund(80000000);
+    await openBudget(tester);
+    expect(
+      find.text('₮800,000 still to set aside for October'),
+      findsOneWidget,
+    );
+    final paid = find.byKey(ValueKey('paid-bill-$id'));
+    await reveal(tester, find.byKey(ValueKey('assigned-$id')));
+    expect(
+      find.descendant(of: paid, matching: find.text('Paid')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: paid, matching: find.text('09.15')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: paid, matching: find.text('₮800,000')),
+      findsNWidgets(2),
+    );
+    expect(amountOf(tester, 'assigned-$id'), '₮0');
+    await assignOnRow(tester, id, '100000');
+    expect(amountOf(tester, 'assigned-$id'), '₮100,000');
+    expect(
+      find.text('₮700,000 still to set aside for October'),
+      findsOneWidget,
+    );
+    expect(await septemberLeft(tester, db, id), 0);
+    Future<int> nextRent() async {
+      final data = (await tester.runAsync(db.loadLedger))!;
+      return Budget.of(
+        data,
+        start: DateTime(2026, 10),
+        end: DateTime(2026, 10, 31),
+        today: today,
+      ).lines[id]!.left;
+    }
+
+    expect(await nextRent(), 10000000);
+    await chord(tester, LogicalKeyboardKey.keyZ, meta: true);
+    await settle(tester);
+    expect(amountOf(tester, 'assigned-$id'), '₮0');
+    // Existing combined assignments are separated on Clear. Undo
+    // restores their previous dates, including the combined entry.
+    await fund(160000000);
+    await tester.tap(find.byKey(const ValueKey('period-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('clear-assigned')));
+    await tester.pumpAndSettle();
+    await tapAndWrite(
+      tester,
+      find.byKey(const ValueKey('clear-assigned-confirm')),
+    );
+    expect(await nextRent(), 80000000);
+    expect(await septemberLeft(tester, db, id), -80000000);
+    await chord(tester, LogicalKeyboardKey.keyZ, meta: true);
+    await settle(tester);
+    expect(await septemberLeft(tester, db, id), 80000000);
+    await fund(60000000);
+    expect(paid, findsNothing);
+    expect(
+      find.text('₮200,000 still to set aside in September'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('₮800,000 still to set aside for October'),
+      findsOneWidget,
+    );
+    expect(await septemberLeft(tester, db, id), -20000000);
+    await tidy(tester, db);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('a late bill\'s note goes onto a second line in a narrow '
       'window, never cut (#556)', (tester) async {

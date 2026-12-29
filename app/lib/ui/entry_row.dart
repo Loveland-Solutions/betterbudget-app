@@ -163,6 +163,9 @@ class EntryRowController {
   /// Set by the row: whether anything has been typed or changed.
   bool Function() isDirty = () => false;
 
+  /// Only until the next edit. Erasing typed text is itself undoable.
+  bool untouchedAfterAdd = false;
+
   /// Set by the row: what Esc or Cancel does, for when focus is elsewhere.
   void Function() cancel = () {};
 
@@ -699,6 +702,8 @@ class _EntryRowState extends State<EntryRow> {
   @override
   void initState() {
     super.initState();
+    // Switching pages remounts the same controller. A fresh controller
+    // starts false, but remounting alone does not edit the next blank row.
     _start.length; // capture starting values now, before any edits
     for (final f in _focuses) {
       f.addListener(_focusChanged);
@@ -784,6 +789,9 @@ class _EntryRowState extends State<EntryRow> {
   void _edited() {
     // A sum turned into its answer is the same amount, not an edit (#547).
     if (!mounted || SumAnswers.answering) return;
+    if (widget.controller.untouchedAfterAdd && widget.controller.isDirty()) {
+      widget.controller.untouchedAfterAdd = false;
+    }
     _problem(null);
   }
 
@@ -1213,6 +1221,7 @@ class _EntryRowState extends State<EntryRow> {
       _start[c] = _textOf(c);
     }
     _problem(null);
+    widget.controller.untouchedAfterAdd = keepFocus;
     if (keepFocus) _payeeFocus.requestFocus();
   }
 
@@ -1287,6 +1296,7 @@ class _EntryRowState extends State<EntryRow> {
     if (!mounted) return;
     final now = _splitSig;
     if (now == _splitSeen) return;
+    widget.controller.untouchedAfterAdd = false;
     _splitSeen = now;
     setState(() {});
     if (!SumAnswers.answering) _problem(null);

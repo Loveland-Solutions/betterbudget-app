@@ -111,10 +111,9 @@ Color leftColor(LeftTone tone) => switch (tone) {
   LeftTone.ahead => Mid.ink,
 };
 
-/// How much is left to spend, as a bar that empties from left to right
-/// (owner, 2026-12-25): what's left stands at the right end. With nothing
-/// left it is empty, outlined in coral. The amount beside it says the same,
-/// so a screen reader skips it.
+/// Available money fills from the left. Spending moves the right edge
+/// toward the left, leaving an empty coral outline at zero or below.
+/// The amount beside it says the same, so a screen reader skips the bar.
 class LeftBar extends StatelessWidget {
   const LeftBar({super.key, required this.tone, required this.share});
   final LeftTone tone;
@@ -142,7 +141,7 @@ class LeftBar extends StatelessWidget {
             ? null
             : LayoutBuilder(
                 builder: (context, box) => Align(
-                  alignment: Alignment.centerRight,
+                  alignment: Alignment.centerLeft,
                   child: Container(
                     // Never shorter than a dot, so a little money is seen.
                     width: max(height, box.maxWidth * share),

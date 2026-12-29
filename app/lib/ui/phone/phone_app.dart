@@ -47,6 +47,7 @@ import '../../data/phone_sync.dart'
         PhoneArchiveAccount,
         PhoneArchiveCategory,
         PhoneAssign,
+        PhoneNetAccount,
         PhoneAsking,
         PhoneBillPaid,
         PhoneFilePayees,
@@ -134,6 +135,7 @@ import '../restore_words.dart';
 import '../../data/setup_finish.dart' show HadCorrected;
 import '../data_words.dart';
 import '../forecast_words.dart';
+import '../budget_forecast.dart' show NetAccountQuestion;
 import '../import_words.dart';
 import '../income_ask_line.dart';
 import '../brand.dart';
@@ -2151,6 +2153,27 @@ class _BudgetScreenState extends State<_BudgetScreen> {
     );
   }
 
+  Future<void> _chooseNet(AccountInfo net, AccountInfo bank) async {
+    final t = context.t;
+    try {
+      final done = await store.actRow(PhoneNetAccount(net.id, bank.id));
+      if (mounted) {
+        _saidWithUndo(
+          context,
+          store,
+          done,
+          t.planMoneyUndo(net.name),
+          'net-account-saved',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(t.ledgerCouldntSave)));
+      }
+    }
+  }
+
   /// Sets [category]'s Assigned and offers Undo in a snack bar, as the
   /// register's actions do; says why when the ledger refuses.
   Future<void> _assign(
@@ -2293,6 +2316,16 @@ class _BudgetScreenState extends State<_BudgetScreen> {
               formatShort(stillAsked, currency: inBudget),
               monthName(t, today.month),
             );
+      NetAccountQuestion question(
+        LedgerData data,
+        AccountInfo net,
+        int amount,
+      ) => NetAccountQuestion(
+        data: data,
+        net: net,
+        amount: amount,
+        choose: (bank) => _chooseNet(net, bank),
+      );
       final listed = <Object>[
         for (final sum in snapshot.sums)
           _PhoneSum(
@@ -2311,6 +2344,17 @@ class _BudgetScreenState extends State<_BudgetScreen> {
               ),
             ),
           ),
+        if (snapshot.walk?.net case final net?)
+          if (snapshot.data case final data?)
+            question(
+              data,
+              net,
+              snapshot.categories
+                      .where((c) => c.id == '${net.id}')
+                      .firstOrNull
+                      ?.leftMinor ??
+                  0,
+            ),
         ?band,
         ..._inSections(store.categories),
       ];
@@ -2434,10 +2478,11 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                     if (item is _PhoneStepBand || item is _PhoneWalkBand) {
                       return item as Widget;
                     }
+                    if (item is NetAccountQuestion) return item;
                     if (item is _PhoneSum) return item;
                     if (item is String) return _GroupHeading(item);
                     final category = item as PhoneCategory;
-                    return _CategoryRow(
+                    final row = _CategoryRow(
                       category: category,
                       short: snapshot.sums.any(
                         (s) => s.over && s.pool.currency == category.currency,
@@ -2485,6 +2530,20 @@ class _BudgetScreenState extends State<_BudgetScreen> {
                             )
                           : null,
                     );
+                    final data = snapshot.data;
+                    final net = data?.accounts[int.tryParse(category.id)];
+                    if (snapshot.walk?.net == null &&
+                        data != null &&
+                        net != null &&
+                        isSafetyNet(net)) {
+                      return Column(
+                        children: [
+                          row,
+                          question(data, net, leftNow(category, store.waiting)),
+                        ],
+                      );
+                    }
+                    return row;
                   },
                 ),
               ),

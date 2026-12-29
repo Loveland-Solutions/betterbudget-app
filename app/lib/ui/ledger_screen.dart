@@ -81,6 +81,7 @@ import 'import_words.dart';
 import 'brand.dart';
 import 'savings_steps.dart';
 import 'savings_words.dart';
+import 'budget_forecast.dart';
 import 'budget_figures.dart';
 import 'budget_sum_words.dart';
 import 'copy_details.dart';
@@ -327,6 +328,69 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// Undone actions, newest last. ⌘⇧Z (Ctrl+Y on Windows) redoes them; any
   /// new action clears it.
   final _redo = <_Undoable>[];
+
+  static const _macHistory = OptionalMethodChannel('betterbudget/history');
+  bool _changingHistory = false;
+  ({bool undo, bool redo, bool typing})? _lastMenu;
+
+  // Right after Add, focus moves to the next empty entry. Undo takes
+  // back the Add, but never reaches past another field or a dialog.
+  bool get _emptyEntryFocused =>
+      _section == AppSection.ledger &&
+      _adding &&
+      _entry.untouchedAfterAdd &&
+      _entry.holdsFocus() &&
+      !_entry.isDirty();
+
+  // A dialog can edit text, but cannot undo the ledger behind it. Never
+  // fall through from a field with an empty typing history to a saved edit.
+  ({bool undo, bool redo, bool typing}) get _menuState {
+    final editor = UndoManager.client;
+    if ((editor != null || _typing) && !_emptyEntryFocused) {
+      return (
+        undo: editor?.canUndo ?? false,
+        redo: editor?.canRedo ?? false,
+        typing: true,
+      );
+    }
+    final ready =
+        _registerFocus.hasFocus &&
+        !_restoring &&
+        !_takingPrograms &&
+        !_changingHistory;
+    return (
+      undo: ready && _history.isNotEmpty,
+      redo: ready && _redo.isNotEmpty,
+      typing: false,
+    );
+  }
+
+  // Flutter's text history changes independently of ledger rebuilds. Sample
+  // after focus settles, without requesting frames or sending unchanged state.
+  void _updateMacMenu(Duration _) {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback(_updateMacMenu);
+    final state = _menuState;
+    if (state == _lastMenu) return;
+    _lastMenu = state;
+    _macHistory.invokeMethod<void>('state', {
+      'undo': state.undo,
+      'redo': state.redo,
+      'typing': state.typing,
+    });
+  }
+
+  Future<void> _handleMacMenu(MethodCall call) async {
+    final state = _menuState;
+    if (call.arguments != state.typing) return;
+    if (call.method == 'undo' && state.undo) {
+      if (state.typing) return UndoManager.client!.undo();
+      await _undo();
+    } else if (call.method == 'redo' && state.redo) {
+      if (state.typing) return UndoManager.client!.redo();
+      await _redoLast();
+    }
+  }
 
   /// A reconcile in progress, if any.
   ReconcileSession? _reconcile;
@@ -821,6 +885,9 @@ class _LedgerScreenState extends State<LedgerScreen>
     late KeptMine kept;
     try {
       kept = await _cloud.keepMine(widget.clock());
+    } on FolderLedgerUnreadable {
+      if (mounted) _showFailure(t.ledgerFolderAwaitedAlert);
+      return;
     } catch (e) {
       debugPrint('Writing this computer’s ledger to the folder failed: $e');
       _showFailure(t.ledgerFolderCouldnt, error: e);
@@ -1060,6 +1127,10 @@ class _LedgerScreenState extends State<LedgerScreen>
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_keepKeys);
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      _macHistory.setMethodCallHandler(_handleMacMenu);
+      WidgetsBinding.instance.addPostFrameCallback(_updateMacMenu);
+    }
     // Each pay schedule's next payday is scheduled before the first look,
     // and after the folder has been looked at (ADR 0005): a row this
     // computer scheduled before taking in a newer ledger would be a change
@@ -1343,6 +1414,10 @@ class _LedgerScreenState extends State<LedgerScreen>
   @override
   void dispose() {
     FocusManager.instance.removeListener(_keepKeys);
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      _macHistory.setMethodCallHandler(null);
+      _macHistory.invokeMethod<void>('state', <String, bool>{});
+    }
     _lookTimer?.cancel();
     _shownLedger.dispose();
     _search.dispose();
@@ -1908,6 +1983,9 @@ class _LedgerScreenState extends State<LedgerScreen>
       ].join(' · ');
       _did(
         said,
+        // The opening correction is a follow-up to Add. The blank row
+        // still has focus, but the correction has its own undo step.
+        keepBlankEntryUndo: _emptyEntryFocused,
         undo: () => db.transaction(() async {
           for (final (a, m) in done.reversed) {
             await db.redoTakeOutOfOpening(a, m, back: true);
@@ -1977,6 +2055,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     String label, {
     required Future<void> Function() undo,
     required Future<void> Function() redo,
+    bool keepBlankEntryUndo = false,
     bool toast = true,
     String? message,
     String? detail,
@@ -1993,6 +2072,9 @@ class _LedgerScreenState extends State<LedgerScreen>
       run.said.add(toast ? message ?? label : label);
       return;
     }
+    // Unrelated saves end the blank row's shortcut. Only resetting a
+    // successful Add can enable it, never a correction while typing.
+    if (!keepBlankEntryUndo) _entry.untouchedAfterAdd = false;
     _history.add(action);
     _redo.clear();
     if (toast) {
@@ -2029,7 +2111,7 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// Undoes the newest action.
   Future<void> _undo() async {
     // Not into a program's file going in: it joins the history whole.
-    if (_restoring || _takingPrograms) return;
+    if (_restoring || _takingPrograms || _changingHistory) return;
     final a = _history.lastOrNull;
     if (a == null) {
       _showFailure(context.t.ledgerNothingToUndo);
@@ -2037,6 +2119,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     _history.removeLast();
     _unlight();
+    _changingHistory = true;
     try {
       await a.undo();
     } catch (e) {
@@ -2049,13 +2132,15 @@ class _LedgerScreenState extends State<LedgerScreen>
         );
       }
       return;
+    } finally {
+      _changingHistory = false;
     }
     _redo.add(a);
     if (mounted) _showToast(context.t.ledgerUndone(a.label), detail: a.detail);
   }
 
   Future<void> _redoLast() async {
-    if (_restoring || _takingPrograms) return;
+    if (_restoring || _takingPrograms || _changingHistory) return;
     final a = _redo.lastOrNull;
     if (a == null) {
       _showFailure(context.t.ledgerNothingToRedo);
@@ -2063,6 +2148,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     _redo.removeLast();
     _unlight();
+    _changingHistory = true;
     try {
       await a.redo();
     } catch (e) {
@@ -2075,6 +2161,8 @@ class _LedgerScreenState extends State<LedgerScreen>
         );
       }
       return;
+    } finally {
+      _changingHistory = false;
     }
     _history.add(a);
     if (mounted) _showToast(context.t.ledgerRedone(a.label), detail: a.detail);
@@ -2286,15 +2374,7 @@ class _LedgerScreenState extends State<LedgerScreen>
             (!_isMac && event.logicalKey == LogicalKeyboardKey.keyY));
     if (_restoring) return KeyEventResult.handled;
     if (undo || redo) {
-      // Right after Add the next row is empty: ⌘Z undoes the Add, not
-      // typing that isn't there. Only on Ledger: on another page the
-      // typing is in that page's field (#907).
-      final emptyRow =
-          _section == AppSection.ledger &&
-          _adding &&
-          !_entry.isDirty() &&
-          !_searchFocus.hasFocus;
-      if (_typing && !emptyRow) return KeyEventResult.ignored;
+      if (_typing && !_emptyEntryFocused) return KeyEventResult.ignored;
       if (event is KeyDownEvent) undo ? _undo() : _redoLast();
       return KeyEventResult.handled;
     }
@@ -2808,6 +2888,14 @@ class _LedgerScreenState extends State<LedgerScreen>
     return first;
   }
 
+  bool _needsOpeningBalance(
+    int id,
+    ({List<RegisterRow> posted, List<RegisterRow> scheduled}) register,
+  ) =>
+      register.posted.isEmpty &&
+      register.scheduled.isEmpty &&
+      !_startedEmpty.contains(id);
+
   BarsAhead _ahead(LedgerData data) =>
       BarsAhead.parse(data.prefs[BarsAhead.prefKey], dateOnly(today));
 
@@ -2827,13 +2915,16 @@ class _LedgerScreenState extends State<LedgerScreen>
   /// already brings them back. The list keeps its filter, search and place
   /// meanwhile, but not a row half typed: that is saved or discarded first.
   void _showBar(AccountInfo account, ForecastBar bar) {
-    final b = (account: account.id, from: bar.from, to: bar.to);
-    if (_bar == b) return _closeBar();
+    if (_bar?.account == account.id &&
+        _bar?.from == bar.from &&
+        _bar?.to == bar.to) {
+      return _closeBar();
+    }
     if (!_mayLeave()) return;
     setState(() {
       _adding = false;
       _selected = null;
-      _bar = b;
+      _bar = (account: account.id, from: bar.from, to: bar.to);
     });
     _registerFocus.requestFocus();
   }
@@ -6937,7 +7028,13 @@ class _LedgerScreenState extends State<LedgerScreen>
   }) async {
     final t = context.t;
     final data = _data!;
-    final began = beganBy(data, period.start, [c.currency]);
+    // Editing the second month must not move an implicit earlier start.
+    final first = Budget.firstDayOf(data, c.currency);
+    final began = beganBy(
+      data,
+      first != null && first.isBefore(period.start) ? first : period.start,
+      [c.currency],
+    );
     final start = period.start, end = period.end;
     final rows = budgetRows(
       data,
@@ -7012,75 +7109,117 @@ class _LedgerScreenState extends State<LedgerScreen>
   Future<void> _assignPlanned(
     BudgetSpan period,
     Map<AccountInfo, int> amounts,
+    Map<PaydayShare, int> reserve,
   ) async {
-    if (amounts.isEmpty) return;
+    if (amounts.isEmpty && reserve.isEmpty) return;
+    final categories = {
+      ...amounts.keys,
+      for (final s in reserve.keys) s.category,
+    };
     final t = context.t;
     final data = _data!;
     final began = beganBy(
       data,
       period.start,
-      amounts.keys.map((c) => c.currency),
+      categories.map((c) => c.currency),
     );
     final start = period.start, end = period.end;
     final b = Budget.of(data, start: start, end: end, today: today);
     final total = amounts.entries.fold(
-      0,
+      reserve.values.fold<int>(0, (a, b) => a + b),
       (sum, e) => sum + e.value - (b.lines[e.key.id]?.assigned ?? 0),
     );
     final byId = {
       for (final e in amounts.entries)
         e.key.id: budgetRows(data, b, e.key, period, e.value, today: today),
     };
-    late Map<int, List<BudgetAmount>> before;
-    Future<void> write() async {
-      before = await db.setBudgetAmounts(byId, start, end);
-      await _writeBegan(began);
+    final writes = <BudgetSpan, Map<int, List<({DateTime date, int amount})>>>{
+      if (byId.isNotEmpty) period: byId,
+    };
+    for (final MapEntry(key: share, value: add) in reserve.entries) {
+      final month = share.span;
+      final id = share.category.id;
+      // Preserve any amounts already dated to another paycheck.
+      final kept = <DateTime, int>{month.start: add};
+      for (final b in data.budgetAmounts) {
+        if (b.categoryId != id ||
+            b.date.isBefore(month.start) ||
+            b.date.isAfter(month.end)) {
+          continue;
+        }
+        final d = dateOnly(b.date);
+        kept[d] = (kept[d] ?? 0) + b.amount;
+      }
+      (writes[month] ??= {})[id] = [
+        for (final e in kept.entries) (date: e.key, amount: e.value),
+      ];
     }
+    final before = <BudgetSpan, Map<int, List<BudgetAmount>>>{};
+    Future<void> write() => db.transaction(() async {
+      for (final e in writes.entries) {
+        before[e.key] = await db.setBudgetAmounts(
+          e.value,
+          e.key.start,
+          e.key.end,
+        );
+      }
+      await _writeBegan(began);
+    });
 
     if (!await _accountWrite(write, what: 'category')) return;
     final moved = _beganMoved(began);
-    final currencies = {for (final c in amounts.keys) c.currency};
+    final currencies = {for (final c in categories) c.currency};
     // Two currencies' amounts don't add up to one figure.
     final filled = currencies.length > 1
-        ? t.planFilledCount(amounts.length)
+        ? t.planFilledCount(categories.length)
         : t.planFilled(
-            amounts.length,
+            categories.length,
             formatShort(total, currency: currencies.single),
           );
     _did(
       filled,
       message: moved == null ? null : '$filled · $moved',
-      undo: () async {
-        await db.restoreBudgetAmountsOf(before, start, end);
+      undo: () => db.transaction(() async {
+        for (final e in before.entries) {
+          await db.restoreBudgetAmountsOf(e.value, e.key.start, e.key.end);
+        }
         await _writeBegan(began, back: true);
-      },
+      }),
       redo: write,
     );
   }
 
-  /// "Clear October's Assigned" (#100): every amount [categories] have in
-  /// [period] goes, back to Not assigned, in one write and one undo. Its
-  /// window said what first.
+  /// Clear and any separation of an old combined bill are one action.
   Future<void> _clearAssigned(
-    BudgetSpan period,
-    List<AccountInfo> categories,
+    _ClearWrites writes,
+    Map<String, String> closed,
     String done,
   ) async {
-    if (categories.isEmpty) return;
-    final start = period.start, end = period.end;
-    late Map<int, List<BudgetAmount>> before;
-    Future<void> write() async {
-      before = await db.setBudgetAmounts(
-        {for (final c in categories) c.id: const []},
-        start,
-        end,
-      );
-    }
-
+    final old = {for (final k in closed.keys) k: _data!.prefs[k]};
+    final before = <BudgetSpan, Map<int, List<BudgetAmount>>>{};
+    Future<void> write() => db.transaction(() async {
+      for (final e in closed.entries) {
+        await db.setPreference(e.key, e.value);
+      }
+      for (final e in writes.entries) {
+        before[e.key] = await db.setBudgetAmounts(
+          e.value,
+          e.key.start,
+          e.key.end,
+        );
+      }
+    });
     if (!await _accountWrite(write, what: 'category')) return;
     _did(
       done,
-      undo: () => db.restoreBudgetAmountsOf(before, start, end),
+      undo: () => db.transaction(() async {
+        for (final e in old.entries) {
+          await db.setPreference(e.key, e.value);
+        }
+        for (final e in before.entries) {
+          await db.restoreBudgetAmountsOf(e.value, e.key.start, e.key.end);
+        }
+      }),
       redo: write,
     );
   }
@@ -8467,6 +8606,10 @@ class _LedgerScreenState extends State<LedgerScreen>
     }
     if (!mounted) return false;
     final candidate = found!;
+    // The recovery key opens a snapshot only (#949). Use the same filename
+    // as Backups._writtenAt even when folder sharing is unavailable.
+    final recoveredFolderLedger =
+        !ownKey && path.split(RegExp(r'[/\\]')).last == CloudFolder.fileName;
     // The ledger another computer keeps in a folder: this computer can be
     // kept on it in the same step (a second computer set up). Offered only
     // while the ledger here is stored on this computer.
@@ -8517,6 +8660,7 @@ class _LedgerScreenState extends State<LedgerScreen>
         barrierColor: Colors.black.withValues(alpha: 0.55),
         builder: (_) => _RestoreDialog(
           candidate: candidate,
+          recoveredFolderLedger: recoveredFolderLedger,
           transactionsNow: data?.txns.length ?? 0,
           accountsNow: data?.balanceSheetAccounts.length ?? 0,
           folder: folder == null ? null : _folderName(folder),
@@ -9148,6 +9292,12 @@ class _LedgerScreenState extends State<LedgerScreen>
                                   onTakeBack: _takeBack,
                                   onAddPaying: _addCategoryPaying,
                                   onEmergency: _assignEmergency,
+                                  onNetAccount: (net, bank) =>
+                                      _setCategoryMoney(
+                                        net,
+                                        net.currency,
+                                        bank.id,
+                                      ),
                                   onWalkPass: (key, label) =>
                                       _setPref(key, 'yes', label),
                                   onStartLater: _startBudgetLater,
@@ -9307,10 +9457,7 @@ class _LedgerScreenState extends State<LedgerScreen>
     final maybePaid = _maybePaid(data, account);
     final register = data.registerFor(account.id);
     // Nothing in it yet: ask what's in it first.
-    final fresh =
-        register.posted.isEmpty &&
-        register.scheduled.isEmpty &&
-        !_startedEmpty.contains(account.id);
+    final fresh = _needsOpeningBalance(account.id, register);
     _rows = {
       for (final r in [...register.posted, ...register.scheduled]) r.txnId: r,
     };
@@ -11037,6 +11184,7 @@ class WhereRow extends StatelessWidget {
 class _RestoreDialog extends StatefulWidget {
   const _RestoreDialog({
     required this.candidate,
+    required this.recoveredFolderLedger,
     required this.transactionsNow,
     required this.accountsNow,
     this.folder,
@@ -11045,6 +11193,7 @@ class _RestoreDialog extends StatefulWidget {
     this.sharedWith = const [],
     required this.year,
   });
+  final bool recoveredFolderLedger;
   final RestoreCandidate candidate;
 
   /// This year, which the card's dates leave out.
@@ -11089,6 +11238,13 @@ class _RestoreDialogState extends State<_RestoreDialog> {
     final accountsNow = widget.accountsNow;
     final made = candidate.madeAt;
     String two(int v) => v.toString().padLeft(2, '0');
+    Widget notIncluded() => Text(
+      t.ledgerRestoreNotIncluded(
+        '${fullDate(made)} ${two(made.hour)}:${two(made.minute)}',
+      ),
+      key: const ValueKey('restore-not-included'),
+      style: onest(13, color: Mid.ink2, height: 1.4),
+    );
     Widget line(String label, String value, {bool strong = false}) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -11183,6 +11339,10 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                         : t.ledgerBringLedgerNote,
                     style: onest(13, color: Mid.ink2, height: 1.4),
                   ),
+                  if (widget.recoveredFolderLedger) ...[
+                    const SizedBox(height: 6),
+                    notIncluded(),
+                  ],
                   if (widget.folder case final folder?) ...[
                     const SizedBox(height: 16),
                     Hoverable(
@@ -11222,17 +11382,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                                 ),
                                 if (!_keep) ...[
                                   const SizedBox(height: 6),
-                                  Text(
-                                    t.ledgerRestoreNotIncluded(
-                                      '${fullDate(made)} ${two(made.hour)}:${two(made.minute)}',
-                                    ),
-                                    key: const ValueKey('restore-not-included'),
-                                    style: onest(
-                                      13,
-                                      color: Mid.ink2,
-                                      height: 1.4,
-                                    ),
-                                  ),
+                                  notIncluded(),
                                 ],
                               ],
                             ),
